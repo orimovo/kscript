@@ -28,10 +28,13 @@ public class FastLoopTests
 
     private static (string Output, string Error) Same(string code, long? maxSteps = null)
     {
-        var interpreted = Run(code, Compilation.Off, maxSteps);
-        Assert.Equal(interpreted, Run(code, Compilation.Scopes, maxSteps));
-        Assert.Equal(interpreted, Run(code, Compilation.Regions, maxSteps));
-        Assert.Equal(interpreted, Run(code, Compilation.Full, maxSteps));
+        // The four ways share nothing, so they run side by side.
+        var results = new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full }
+            .AsParallel().AsOrdered().Select(compile => Run(code, compile, maxSteps)).ToArray();
+        var interpreted = results[0];
+        Assert.Equal(interpreted, results[1]);
+        Assert.Equal(interpreted, results[2]);
+        Assert.Equal(interpreted, results[3]);
         return interpreted;
     }
 
@@ -278,22 +281,6 @@ public class FastLoopTests
         }
         echo @run()
         """, "29 100\n")]
-    // More steps than one stretch of the second copy may count.
-    [InlineData("""
-        fn run(n) {
-            $t = 0
-            for i in 0..$n {
-                $t = $t + $i % 7
-            }
-            $j = 0
-            while $j < $n {
-                $j = $j + 1
-                $t = $t - 1
-            }
-            return $t
-        }
-        echo @run(700000)
-        """, "1400000\n")]
     // Whole numbers that stop being whole: a range that starts on a fraction, a variable given one part of the way
     // through, minus zero from arithmetic, and an index past what an int holds.
     [InlineData("""
@@ -796,6 +783,33 @@ public class FastLoopTests
         Assert.False(result.Error?.StartsWith("Syntax", StringComparison.Ordinal) == true, result.Error);
     }
 
+    /// <summary>
+    /// More steps than one stretch of the second copy may count (<see cref="Interpreter.StepBatch"/>). Only the
+    /// compiled ways have second copies; the interpreter, which takes seconds over this many steps, is checked on the
+    /// same loops by the cases above.
+    /// </summary>
+    [Fact]
+    public void LoopsLongerThanAStretchAgree()
+    {
+        const string code = """
+            fn run(n) {
+                $t = 0
+                for i in 0..$n {
+                    $t = $t + $i % 7
+                }
+                $j = 0
+                while $j < $n {
+                    $j = $j + 1
+                    $t = $t - 1
+                }
+                return $t
+            }
+            echo @run(700000)
+            """;
+        var results = new[] { Compilation.Regions, Compilation.Full }.AsParallel().AsOrdered().Select(compile => Run(code, compile)).ToArray();
+        Assert.All(results, result => Assert.Equal(("1400000\n", (string)null), result));
+    }
+
     private static readonly object Switch = new object();
 
     // With the second copies and without.
@@ -882,190 +896,222 @@ public class FastLoopTests
         echo @run(12)
         """;
 
+    /// <summary>
+    /// Limits to try a program at, a few at a time: each run compiles the program afresh, about 50ms, so each case
+    /// takes a handful and the cases together cover every limit.
+    /// </summary>
+    private const int LimitsPerCase = 4;
+
+    private static IEnumerable<object[]> Cases(IEnumerable<long> limits) =>
+        Enumerable.Range(0, (limits.Count() + LimitsPerCase - 1) / LimitsPerCase).Select(n => new object[] { n });
+
+    private static long[] Case(IEnumerable<long> limits, int n) => limits.Skip(n * LimitsPerCase).Take(LimitsPerCase).ToArray();
+
+    /// <summary>Each case's limits, with and without the second copies, stop at the same statement.</summary>
+    private static void SameAt(string code, long[] limits)
+    {
+        var differ = BothAt(code, limits).Where(r => r.With != r.Without)
+            .Select(r => $"{r.Max}: {r.Without.Error?.Split('@')[1]} / {r.With.Error?.Split('@')[1]}").ToList();
+        Assert.True(differ.Count == 0, differ.Count + ": " + string.Join("; ", differ));
+    }
+
+    private static IEnumerable<long> CountedLimits => Limits(1, 1200, 5);
+
+    public static IEnumerable<object[]> CountedCases => Cases(CountedLimits);
+
     /// <summary>The limit on steps stops a loop at the same statement with its second copy and without, wherever that is.</summary>
+    [Theory]
+    [MemberData(nameof(CountedCases))]
+    public void StepsAreCountedTheSame(int part) => SameAt(Counted, Case(CountedLimits, part));
+
+    /// <summary>The limits <see cref="StepsAreCountedTheSame"/> tries land all through the program, and past its end.</summary>
     [Fact]
-    // Compiles and runs the program twice for each of some hundreds of step limits.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void StepsAreCountedTheSame()
+    public void StepsAreCountedTheSameThroughTheProgram()
     {
         Assert.Null(Same(Counted).Error);
-        int stopped = 0;
-        var differ = new List<string>();
-        foreach (var (max, with, without) in BothAt(Counted, Limits(1, 1200, 5)))
-        {
-            if (with.Error != null) stopped++;
-            if (with != without) differ.Add($"{max}: {without.Error?.Split('@')[1]} / {with.Error?.Split('@')[1]}");
-        }
-        Assert.True(differ.Count == 0, differ.Count + ": " + string.Join("; ", differ.Take(60)));
-        Assert.InRange(stopped, 20, 220);
-        Assert.Null(SameSteps(Counted, 100000).Error);
+        // Some 20 of the limits stop it, and fewer than 220 do.
+        var ends = BothAt(Counted, new[] { CountedLimits.ElementAt(19), CountedLimits.ElementAt(220), 100000 });
+        Assert.All(ends, end => Assert.Equal(end.Without, end.With));
+        Assert.NotNull(ends[0].With.Error);
+        Assert.Null(ends[1].With.Error);
+        Assert.Null(ends[2].With.Error);
     }
+
+    private const string WithLists = """
+        fn run(n) {
+            $list = []
+            for i in 0..$n {
+                $list[$i] = $i
+            }
+            $t = 0
+            for a in 0..$n {
+                for b in 0..$n {
+                    if $list[$b] > $a {
+                        $t = $t + $list[$a]
+                    }
+                }
+            }
+            return $t
+        }
+        echo @run(12)
+        """;
+
+    public static IEnumerable<object[]> ListCases => Cases(Limits(1, 600, 3));
 
     /// <summary>Reading and setting lists as well.</summary>
-    [Fact]
-    // Compiles and runs the program twice for each of some hundreds of step limits.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void StepsAreCountedTheSameWithLists()
-    {
-        const string code = """
-            fn run(n) {
-                $list = []
-                for i in 0..$n {
-                    $list[$i] = $i
-                }
-                $t = 0
-                for a in 0..$n {
-                    for b in 0..$n {
-                        if $list[$b] > $a {
-                            $t = $t + $list[$a]
-                        }
+    [Theory]
+    [MemberData(nameof(ListCases))]
+    public void StepsAreCountedTheSameWithLists(int part) => SameAt(WithLists, Case(Limits(1, 600, 3), part));
+
+    private const string WithCommands = """
+        import KScript.Math
+        fn run(n) {
+            $list = []
+            for i in 0..$n {
+                $list[$list->count()] = @abs($i - 5) + 2 ** ($i % 4)
+            }
+            $t = 0
+            for a in 0..$n {
+                for b in 0..$list->count() {
+                    if @max($list[$b], $a) > @min(6, $b) {
+                        $t = $t + @floor($list[$a] / 3) + @ceil($b / 2)
                     }
                 }
-                return $t
             }
-            echo @run(12)
-            """;
-        foreach (var (_, with, without) in BothAt(code, Limits(1, 600, 3)))
+            return $t
+        }
+        echo @run(12)
+        """;
+    private const string Walked = """
+        fn run(n) {
+            $list = [3, 1, 4, 1, 5]
+            $t = 0
+            for a in 0..$n {
+                for x in $list {
+                    if $x > $a % 4 {
+                        $t = $t + $x
+                    } else {
+                        $list[$list->count()] = $a
+                        continue
+                    }
+                    for y in $list {
+                        if $y == 4 {
+                            break
+                        }
+                        $t = $t + 1
+                    }
+                }
+            }
+            return "{ $t } { $list->count() }"
+        }
+        echo @run(9)
+        """;
+
+    public static IEnumerable<object[]> CommandCases => Cases(Limits(1, 700, 3));
+
+    public static IEnumerable<object[]> WalkedCases => Cases(Limits(1, 900, 2));
+
+    /// <summary>With the commands, powers and counts the second copy works out itself.</summary>
+    [Theory]
+    [MemberData(nameof(CommandCases))]
+    public void StepsAreCountedTheSameWithCommands(int part) => SameAt(WithCommands, Case(Limits(1, 700, 3), part));
+
+    /// <summary>With a list that grows while it is walked, and a break and continue inside the walks.</summary>
+    [Theory]
+    [MemberData(nameof(WalkedCases))]
+    public void StepsAreCountedTheSameInWalks(int part) => SameAt(Walked, Case(Limits(1, 900, 2), part));
+
+    [Fact]
+    public void CommandsAndWalksRunTheSameEveryWay()
+    {
+        Assert.Null(Same(WithCommands).Error);
+        Assert.Null(Same(Walked).Error);
+    }
+
+    private const string WholeNumbersAndWalks = """
+        import KScript.Math
+        fn run(n) {
+            $list = [3, 1, 4, 1, 5]
+            $other = [2, 7, 1]
+            $w = 0
+            $t = 0
+            for a in 0..$n {
+                $w = $w + @max($a, 2) %% 7 - @min($a ~/ 2, 3)
+                if $a == 4 {
+                    $w = $w + 0.5
+                }
+                for x in $list {
+                    if $x > 4 {
+                        $t = $t + 2 ** ($x % 3) + @abs($x - $a)
+                    } elif $x == 1 {
+                        $list[$list->count()] = $a % 3
+                        continue
+                    } else {
+                        $t = $t + @floor($w) + @ceil($x / 2)
+                    }
+                    if $t > 100000 {
+                        return -1
+                    }
+                    $k = 0
+                    while $k < $x {
+                        $k = $k + 1
+                        if $k * $k > $a {
+                            break
+                        }
+                    }
+                    $t = $t + $k
+                }
+                $list = $a % 4 == 3 ? $other : $list
+            }
+            for x in $list {
+                if $x == 7 {
+                    return "{ $t } { $w } { $list->count() }"
+                }
+            }
+            return 'none'
+        }
+        echo @run(6)
+        """;
+
+    /// <summary>Every limit through the first turns, then every seventh, up to past the one it runs to the end under.</summary>
+    private static IEnumerable<long> WholeNumberLimits
+    {
+        get
         {
-            Assert.Equal(without, with);
+            for (long next = 1; next < 2000; next += next < 160 ? 1 : 7)
+            {
+                yield return next;
+            }
         }
     }
 
-    /// <summary>With the commands, powers and counts the second copy works out itself.</summary>
-    [Fact]
-    // Compiles and runs two programs twice for each of some hundreds of step limits.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void StepsAreCountedTheSameWithCommands()
-    {
-        const string code = """
-            import KScript.Math
-            fn run(n) {
-                $list = []
-                for i in 0..$n {
-                    $list[$list->count()] = @abs($i - 5) + 2 ** ($i % 4)
-                }
-                $t = 0
-                for a in 0..$n {
-                    for b in 0..$list->count() {
-                        if @max($list[$b], $a) > @min(6, $b) {
-                            $t = $t + @floor($list[$a] / 3) + @ceil($b / 2)
-                        }
-                    }
-                }
-                return $t
-            }
-            echo @run(12)
-            """;
-        Assert.Null(Same(code).Error);
-        foreach (var (_, with, without) in BothAt(code, Limits(1, 700, 3)))
-        {
-            Assert.Equal(without, with);
-        }
-        const string walked = """
-            fn run(n) {
-                $list = [3, 1, 4, 1, 5]
-                $t = 0
-                for a in 0..$n {
-                    for x in $list {
-                        if $x > $a % 4 {
-                            $t = $t + $x
-                        } else {
-                            $list[$list->count()] = $a
-                            continue
-                        }
-                        for y in $list {
-                            if $y == 4 {
-                                break
-                            }
-                            $t = $t + 1
-                        }
-                    }
-                }
-                return "{ $t } { $list->count() }"
-            }
-            echo @run(9)
-            """;
-        Assert.Null(Same(walked).Error);
-        foreach (var (_, with, without) in BothAt(walked, Limits(1, 900, 2)))
-        {
-            Assert.Equal(without, with);
-        }
-    }
+    public static IEnumerable<object[]> WholeNumberCases => Cases(WholeNumberLimits.Where(limit => limit <= WholeNumbersEnd));
+
+    // The first of the limits it runs to the end under; the cases stop there.
+    private const long WholeNumbersEnd = 454;
 
     /// <summary>
     /// With whole numbers that turn into fractions part way, a for-each over a list that grows and is replaced, and
     /// returns from inside the loops: wherever the limit lands, it stops at the same statement.
     /// </summary>
+    [Theory]
+    [MemberData(nameof(WholeNumberCases))]
+    public void StepsAreCountedTheSameWithWholeNumbersAndWalks(int part) =>
+        SameAt(WholeNumbersAndWalks, Case(WholeNumberLimits.Where(limit => limit <= WholeNumbersEnd), part));
+
+    /// <summary>The program gives its answer every way, and the limits stop it up to <see cref="WholeNumbersEnd"/> and no further.</summary>
     [Fact]
-    // Compiles and runs the program twice for each of some hundreds of step limits.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void StepsAreCountedTheSameWithWholeNumbersAndWalks()
+    public void WholeNumbersAndWalksEndWhereTheLimitsDo()
     {
-        const string code = """
-            import KScript.Math
-            fn run(n) {
-                $list = [3, 1, 4, 1, 5]
-                $other = [2, 7, 1]
-                $w = 0
-                $t = 0
-                for a in 0..$n {
-                    $w = $w + @max($a, 2) %% 7 - @min($a ~/ 2, 3)
-                    if $a == 4 {
-                        $w = $w + 0.5
-                    }
-                    for x in $list {
-                        if $x > 4 {
-                            $t = $t + 2 ** ($x % 3) + @abs($x - $a)
-                        } elif $x == 1 {
-                            $list[$list->count()] = $a % 3
-                            continue
-                        } else {
-                            $t = $t + @floor($w) + @ceil($x / 2)
-                        }
-                        if $t > 100000 {
-                            return -1
-                        }
-                        $k = 0
-                        while $k < $x {
-                            $k = $k + 1
-                            if $k * $k > $a {
-                                break
-                            }
-                        }
-                        $t = $t + $k
-                    }
-                    $list = $a % 4 == 3 ? $other : $list
-                }
-                for x in $list {
-                    if $x == 7 {
-                        return "{ $t } { $w } { $list->count() }"
-                    }
-                }
-                return 'none'
-            }
-            echo @run(6)
-            """;
-        Assert.Equal(("217 12.5 6\n", (string)null), Same(code));
-        // Every limit through the first turns, then every seventh, up to the one it runs to the end under.
-        var limits = new List<long>();
-        for (long next = 1; next < 2000; next += next < 160 ? 1 : 7) limits.Add(next);
-        long max = 2000;
-        // A batch at a time, so the limits past the first that lets it finish aren't all run.
-        foreach (long[] batch in limits.Chunk(64))
-        {
-            foreach (var (limit, with, without) in BothAt(code, batch))
-            {
-                Assert.Equal(without, with);
-                if (with.Error == null)
-                {
-                    max = limit;
-                    break;
-                }
-            }
-            if (max < 2000) break;
-        }
-        Assert.InRange(max, 300, 1999);
+        long before = WholeNumberLimits.Last(limit => limit < WholeNumbersEnd);
+        var ends = BothAt(WholeNumbersAndWalks, new[] { before, WholeNumbersEnd });
+        Assert.All(ends, end => Assert.Equal(end.Without, end.With));
+        Assert.NotNull(ends[0].With.Error);
+        Assert.Null(ends[1].With.Error);
     }
+
+    [Fact]
+    public void WholeNumbersAndWalksRunTheSameEveryWay() => Assert.Equal(("217 12.5 6\n", (string)null), Same(WholeNumbersAndWalks));
 
     /// <summary>A limit far into a long loop is kept to the step.</summary>
     [Fact]

@@ -33,6 +33,9 @@ namespace KScript.Runtime
             if (inCode == null && module != null) inCode = module.IsCode;
         }
 
+        /// <summary>True once the error knows its form of script, so placing it again changes nothing.</summary>
+        internal bool KnowsItsFile => inCode != null;
+
         /// <summary>The error type, such as Error, Syntax, Type, Name, FileNotFound or a name from &lt;throw type&gt;.</summary>
         public string Type { get; }
 

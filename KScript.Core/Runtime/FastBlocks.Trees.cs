@@ -63,6 +63,7 @@ namespace KScript.Runtime
         private static readonly MethodInfo LoopRangeMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.LoopRange), Any);
         private static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
         private static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
+        private static readonly MethodInfo ChangesErrorMethod = typeof(FastBlocks).GetMethod(nameof(ChangesError), Any);
         private static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
         private static readonly MethodInfo ReadOuterMethod = typeof(FastBlocks).GetMethod(nameof(ReadOuter), Any);
         private static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
@@ -393,7 +394,8 @@ namespace KScript.Runtime
             all.Add(Expression.TryCatch(
                 Expression.Block(typeof(void), body, t.Leaving(), Expression.Return(t.Exit, Expression.Constant(null, typeof(ControlSignal)))),
                 Expression.Catch(error, Expression.Throw(Expression.Call(Expression.Constant(this), StatementErrorMethod, error,
-                    Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))))));
+                    Expression.ArrayIndex(Expression.Constant(t.Elements.ToArray()), t.At))),
+                    Expression.Call(Expression.Constant(this), ChangesErrorMethod, error))));
             all.Add(Expression.Label(t.Exit, Expression.Constant(null, typeof(ControlSignal))));
             return Expression.Block(typeof(ControlSignal), new[] { t.Slots, t.InScope, t.At, t.Calls, t.Counted, t.Budget }.Concat(t.Locals), all);
         }
@@ -423,6 +425,13 @@ namespace KScript.Runtime
             scope.DeclareFresh(names, values);
             return scope;
         }
+
+        /// <summary>
+        /// False for what <see cref="StatementError"/> would give back unchanged: a return, break or continue, and an
+        /// error already placed. Those pass the statement without a catch and a throw again, which cost about as much as
+        /// the stack is deep.
+        /// </summary>
+        private bool ChangesError(Exception ex) => ex is not ControlSignal && !(ex is KScriptException error && it.Settled(error));
 
         /// <summary>What a statement's error becomes, as <see cref="Guarded"/> places it: at the statement, unless it has a place.</summary>
         private Exception StatementError(Exception ex, MarkupElement e)
