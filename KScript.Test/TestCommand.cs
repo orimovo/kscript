@@ -63,6 +63,9 @@ namespace KScript.Testing
 
         private static int RunTests(string[] args, TextWriter output, TextWriter error, CancellationToken cancellation, bool? color, string cwd)
         {
+            // Tests hash passwords at the lowest cost, as Laravel's test settings do, unless the run says otherwise.
+            if (Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing) == null)
+                Environment.SetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing, "1");
             var paths = new List<string>();
             var settings = new TestRunSettings { Cancellation = cancellation, BaseDirectory = cwd };
             string junit = null;

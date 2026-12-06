@@ -668,6 +668,7 @@
 "nIuOfBjAFtLBtMJBqO56bu":" クライアントコードが KScriptLive.call() で @live-action に指定された操作を呼び出したときに実行されます。送信された内容は…",
 "nKH6QkYqRN4S67Q8_Wg38x":"アドレスがブロック内にある場合に true になります(例: '10.0.0.0/8')。",
 "nLrmauWj9nl-UkMTAPP7FD":"パスへの POST リクエスト用のルート。コントローラ（to）、ビュー、リダイレクト、または…で応答されます。",
+"nORHJ5baAW7XcT3dCUoJP7":"1 に設定すると、-&gt;hash() は argon2id と bcrypt の最も低いコストを使うので、パスワードをハッシュするテストが…",
 "nRhw4VYsLb-icL561nK4Z5":"リレーションにレコードを追加します。たとえば $user-&gt;posts()-&gt;create(title: &#39;Hi&#39;) は、投稿の作成者をそのユーザーに設定します。…",
 "nVbgfE751t-6r1D_b85HDj":"テキスト内の単語をリストで返します。スペースや句読点は含みません。どの文字体系の文字もカウントし、don'tや…",
 "nYsqivho4_f8e4ijnXcgYG":"値(レコードのバージョンや更新日時など)から作成した ETag を応答に付けます。リクエストの…",

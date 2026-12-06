@@ -36,6 +36,7 @@ namespace KScript.Runtime
         public const string Switched = "KSCRIPT_SWITCHED";
         public const string NoModifyPath = "KSCRIPT_NO_MODIFY_PATH";
         public const string Interpret = "KSCRIPT_INTERPRET";
+        public const string FastPasswordHashing = "KSCRIPT_FAST_PASSWORD_HASHING";
         public const string NoRegions = "KSCRIPT_NO_REGIONS";
         public const string NoTrees = "KSCRIPT_NO_TREES";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
@@ -59,6 +60,9 @@ namespace KScript.Runtime
             new Variable(Locale, "Running scripts", "the computer's language",
                 "The locale for translations when the script doesn't choose one with `locale(set: ...)` and `$config.i18n.locale` isn't set.",
                 "KSCRIPT_LOCALE=fr kscript invoice.kscript", "/guide/language"),
+            new Variable(FastPasswordHashing, "Running scripts", "full cost: argon2id with 19 MiB and 2 passes, bcrypt cost 12; `kscript test` sets it to `1`",
+                "Set to `1` and `->hash()` uses the lowest argon2id and bcrypt costs, so tests that hash passwords run in milliseconds. Hashes made this way still verify, and `->needs_rehash()` is true for them once the variable is off, so a real run makes them again at the next sign-in. Never set it where real passwords are stored.",
+                "KSCRIPT_FAST_PASSWORD_HASHING=1 kscript seed.kscript", "/guide/testing#running-tests"),
             new Variable(Interpret, "Running scripts", "loop and function bodies are compiled the first time they run",
                 "Set to `1` to run every statement through the interpreter instead of compiling loop and function bodies, to check whether the compiler changes what a script does. Scripts run several times slower.",
                 "KSCRIPT_INTERPRET=1 kscript solve.kscript", "/guide/language"),

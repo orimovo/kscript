@@ -320,11 +320,19 @@ public sealed class AuthPackageTests : IDisposable
         Assert.NotNull(Map(Post(b, "/attempt", """{ "email": "joan@example.com", "password": "correct horse battery", "session": false }"""))["user"]);
         Assert.Equal(registered, Values.ToStr(auth.Users.Get(id)["password_hash"]));
 
-        // A weaker one is made again, still with bcrypt.
-        Dictionary<string, object> record = auth.Users.Get(id);
-        record["password_hash"] = BCrypt.Net.BCrypt.HashPassword("correct horse battery", 4);
-        auth.Users.Put(id, record);
-        Assert.NotNull(Map(Post(b, "/attempt", """{ "email": "joan@example.com", "password": "correct horse battery", "session": false }"""))["user"]);
+        // A weaker one is made again, still with bcrypt. The tests hash at the lowest cost (cost 4, as this one was
+        // made), so it is weaker only once hashing is back at the full cost.
+        Assert.StartsWith("$2a$04$", registered.Replace("$2b$", "$2a$"));
+        string fast = Environment.GetEnvironmentVariable(EnvironmentVariables.FastPasswordHashing);
+        Environment.SetEnvironmentVariable(EnvironmentVariables.FastPasswordHashing, "0");
+        try
+        {
+            Assert.NotNull(Map(Post(b, "/attempt", """{ "email": "joan@example.com", "password": "correct horse battery", "session": false }"""))["user"]);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(EnvironmentVariables.FastPasswordHashing, fast);
+        }
         Assert.StartsWith("$2a$12$", Values.ToStr(auth.Users.Get(id)["password_hash"]).Replace("$2b$", "$2a$"));
     }
 

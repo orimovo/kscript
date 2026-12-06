@@ -43,6 +43,7 @@
 "246WuVni_tZHqs1G0rtojQ":"KScript.Cache의 명령어예요",
 "25UWQWtPm4wSkGxBNl08Ez":"같은 시드에 대해 모든 머신과 모든 버전에서 같은 숫자를 주는 난수 생성기예요. 나중에 시드로부터 다시 만들기 위해…",
 "2JF_HlSgS-I1c8H5hFq-UH":"배경에서 가장 잘 읽히는 텍스트 색이에요: 밝은 색 위에는 dark(기본값 #000000), 어두운 색 위에는 light(기본값…",
+"2X6pcjVzuSzGfnAVCanyh8":"1로 설정하면 -&gt;hash()가 argon2id와 bcrypt의 가장 낮은 비용을 써서, 비밀번호를 해시하는 테스트가…",
 "2ZgidyL7LCJ7vInX6NLisU":"스크립트 위에 Run을, 각 테스트 위에 Run test를 표시하고, 각 함수가 사용된 횟수를 보여줍니다.",
 "2fQE1k5JzuN-TFcIEO-gt_":"다른 단위로 길이를 바꿔요. 예: @convert_length(12, in, cm)은 30.48이에요. 단위: mm, cm, m, km, in, ft, yd, mi, pt, px…",
 "2ghhR9aDInrldhZMJJHLfN":"regex의 메서드입니다.",

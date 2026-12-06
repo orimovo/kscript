@@ -485,7 +485,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 double ms = (run.Seconds("duration") ?? 0) * 1000;
-                if (ms > 0) Task.Delay(TimeSpan.FromMilliseconds(ms), run.Interpreter.Options.Cancellation).GetAwaiter().GetResult();
+                if (ms > 0) run.Interpreter.Options.Wait(TimeSpan.FromMilliseconds(ms));
                 return null;
             });
 
@@ -1086,7 +1086,7 @@ namespace KScript.Runtime
                 }
                 catch (KScriptException ex) when (attempt < times && (when == null || Values.Truthy(c.Call(when, ex.ToValue()))))
                 {
-                    if (wait > 0) Task.Delay(TimeSpan.FromSeconds(wait), c.Interpreter.Options.Cancellation).GetAwaiter().GetResult();
+                    if (wait > 0) c.Interpreter.Options.Wait(TimeSpan.FromSeconds(wait));
                 }
             }
         }

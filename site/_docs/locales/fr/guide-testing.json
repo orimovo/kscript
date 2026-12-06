@@ -76,6 +76,7 @@
 "J3nHIFP48_Tq5MKTMGVG7m":"<a href=\"#writing-tests\">Écrire des tests</a>",
 "JihZFhU_wmF_9zV5XW3wd1":"<a href=\"../../guide/testing/introduction.html\" aria-current=\"page\">Introduction</a>",
 "JmRxFKZneos0kjGco22r3p":"<a href=\"../guide/testing/testing-an-api.html\">Tester une API</a>",
+"KVJdUwKU2hcP_vj7ktSNh4":"Pendant <code>kscript test</code>, les mots de passe sont hachés au coût le plus bas, comme le font les réglages de test de Laravel : un test qui connecte quelqu'un prend quelques millisecondes au lieu d'un quart de seconde par hachage. Les hachages se vérifient toujours. Définissez <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> pour tester avec le coût complet.",
 "KbyEmg0dKR9crA_r2wiOBd":"<a href=\"../../guide/testing/checks.html\">Vérifications</a>",
 "KokX9mXSNlWueUDZR2nyE-":"Exécuter les tests",
 "Kx0CrHqxqU7ebPM0FLyayE":"kscript compare chaque fichier modifié tel qu'il était à la base avec le fichier actuel, déclaration par déclaration, et exécute les tests qui ont atteint une partie différente, ainsi que les nouveaux tests et les tests modifiés par le diff. Il lui faut tout de même une trace d'une exécution antérieure pour savoir ce que chaque test atteint ; sans elle, il exécute tous les tests.",

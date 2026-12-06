@@ -100,6 +100,9 @@ namespace KScript.Docs
         /// <summary>Cancels a run once its time is up; tests replace it with one that is already cancelled.</summary>
         internal static Func<TimeSpan, CancellationTokenSource> StartTimer = limit => new CancellationTokenSource(limit);
 
+        /// <summary>How an example pauses (<see cref="InterpreterOptions.Pause"/>); tests that run every example skip the time.</summary>
+        internal static Action<TimeSpan, CancellationToken> Pause;
+
         public static PlaygroundResult Run(string code, string format = "xml", string input = null, TimeSpan? timeout = null)
         {
             format = format == "kscript" ? "kscript" : "xml";
@@ -130,7 +133,7 @@ namespace KScript.Docs
                     MemoryDatabase = true,
                     HideEnvironment = true,
                 };
-                var options = new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 300, Timeout = limit, Cancellation = cancel.Token };
+                var options = new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 300, Timeout = limit, Cancellation = cancel.Token, Pause = Pause };
                 var interpreter = new Interpreter(host, CreateRegistry(), options);
                 result.ExitCode = interpreter.RunText(AsScript(code, format), path);
             }

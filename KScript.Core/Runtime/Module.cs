@@ -31,6 +31,19 @@ namespace KScript.Runtime
         public CancellationToken Cancellation { get; set; }
 
         /// <summary>
+        /// How a script pauses, for <c>wait</c> and <c>retry</c>'s wait between attempts. Null, the default, really
+        /// waits; a test that only needs the script to run replaces it so the time isn't spent.
+        /// </summary>
+        public Action<TimeSpan, CancellationToken> Pause { get; set; }
+
+        /// <summary>Pauses as <see cref="Pause"/> says.</summary>
+        internal void Wait(TimeSpan time)
+        {
+            if (Pause != null) Pause(time, Cancellation);
+            else Task.Delay(time, Cancellation).GetAwaiter().GetResult();
+        }
+
+        /// <summary>
         /// A step debugger told about each statement before it runs (kscript debug sets one). Null: none, and the run
         /// keeps no call stack for it.
         /// </summary>

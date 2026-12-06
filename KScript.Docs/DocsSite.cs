@@ -182,8 +182,23 @@ namespace KScript.Docs
         public DocPage Find(string path)
         {
             path = "/" + (path ?? string.Empty).Trim('/');
+            // Looked up by path, as the link check and the export do for every link of every page. The index is made
+            // again when the list of pages changes size; a page it gives must still have the path, and a path it
+            // hasn't is looked for in the list itself, so a change that keeps the size is still found.
+            Dictionary<string, DocPage> index = pathIndex;
+            if (index == null || indexedCount != Pages.Count)
+            {
+                index = new Dictionary<string, DocPage>(StringComparer.Ordinal);
+                foreach (DocPage page in Pages) index.TryAdd(page.Path, page);
+                pathIndex = index;
+                indexedCount = Pages.Count;
+            }
+            if (index.TryGetValue(path, out DocPage found) && found.Path == path && Pages.Count == indexedCount) return found;
             return Pages.FirstOrDefault(p => p.Path == path);
         }
+
+        private Dictionary<string, DocPage> pathIndex;
+        private int indexedCount;
 
         #region Embedded files
 

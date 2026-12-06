@@ -126,6 +126,7 @@
 "YOluA7-Kv8HSufsh07R-n1":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/call-binding.test.kscript\">命名调用与管道调用</a> · <a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/recursion-and-scope.test.kscript\">递归与作用域</a>",
 "YPul5vsdrl-f7bKj-NvrgO":"在 CI 中,即设置了 <code>CI</code> 变量的情况(GitHub Actions 和大多数 CI 服务都会设置该变量)。",
 "Ywl3agWBXaRyc1-f4ryWS5":"测试文件和文件夹",
+"ZAxQV84wQ0qfRbSCdyWhCR":"在 <code>kscript test</code> 期间，密码会以最低成本进行哈希，和 Laravel 的测试设置一样，所以登录的测试每次哈希只需几毫秒，而不是四分之一秒。这些哈希照样可以验证。设置 <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> 即可用完整成本测试。",
 "ZJx79e6oCZQZVMKU4jfleB":"<a href=\"#running-tests\">运行测试</a>",
 "_53i8QA-F5fpcyG3LdqhC-":"kscript.json 中的设置",
 "_CsNSz9UEdEmVIx-F5rzRU":"编写测试",
