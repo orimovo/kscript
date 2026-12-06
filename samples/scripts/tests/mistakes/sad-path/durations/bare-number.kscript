@@ -1,5 +1,5 @@
-// expect check: warning KS6018 at 5:16: Write the length of time with its unit and no quotes: duration: 1s. A plain number is seconds.
-// expect fix: Write 1s
+// expect check: warning KS6018 at 5:16: Write the length of time with its unit and no quotes: duration: 0.01s. A plain number is seconds.
+// expect fix: Write 0.01s
 // expect run: ok
 
-wait(duration: 1)
+wait(duration: 0.01)
