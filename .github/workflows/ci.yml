@@ -31,10 +31,12 @@ jobs:
   # Which parts of the repository this change touches, so jobs with nothing to test skip. A skipped job counts as
   # passed for the "CI result" check at the end, which is the one check the "main" ruleset requires.
   #
-  # - dotnet: anything but the files listed below. That's the solution, the tests, docs, samples, the libraries and
-  #   the VS Code grammars and README (the tests read those), and this file (a change here can affect any job). It
-  #   runs the Linux build, the Linux tests and the docs translations.
-  # - full: dotnet, unless every file is docs or site: docs/, site/, README.md and .github/release-notes/. It runs
+  # - dotnet: anything but the configuration files listed below (.mergify.yml, VERSION, the release and site
+  #   workflows and their scripts, deploy/, the install scripts). That's the solution, the tests, docs, samples, the
+  #   libraries and the VS Code grammars and README (the tests read those), and this file and the two ci-train files
+  #   (a change there can affect any job). It runs the Linux build, the Linux tests and the docs translations. A
+  #   file of a kind not listed counts as code, so a new kind of file is tested until it is listed.
+  # - full: dotnet, unless every file is docs or site: docs/, site/, README.md, AGENTS.md and .github/release-notes/. It runs
   #   the rest: Windows and macOS, Native AOT, the databases and the project templates. The Linux tests still run
   #   for docs, as they check the docs (examples, links, error tables) and the docs are built into kscript.
   # - vscode: the VS Code extension, or anything full covers (the extension runs the language server).
@@ -74,11 +76,17 @@ jobs:
           count=$(printf '%s\n' "$files" | grep -c . || true)
           echo "$count changed files:"; printf '%s\n' "$files"
 
-          # Files no .NET job reads.
-          not_dotnet='^(\.github/workflows/(release|update-prs)\.yml|\.github/scripts/merge-queue\.sh|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.github/[^/]+\.md)$'
+          # Files no job here reads: configuration and scripts for other workflows, the release and the site's
+          # server. A pull request with only these skips every build and test, on its own run and on its batch.
+          # (site.yml tests deploy/server and its own files on a pull request that changes them.)
+          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs)\.yml'
+          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|site-releases\.sh|check-site-art\.py)'
+          not_dotnet_github='\.github/([^/]+\.md|dependabot\.yml|CODEOWNERS)'
+          not_dotnet_root='\.mergify\.yml|VERSION|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.dockerignore'
+          not_dotnet="^($not_dotnet_workflows|$not_dotnet_scripts|$not_dotnet_github|$not_dotnet_root)\$|^deploy/"
           not_dotnet_vscode='^editors/vscode/(syntaxes/|README\.md$)'
           # Docs and site text: only the Linux build, its tests and the docs translations read them.
-          docs='^(docs/|site/|README\.md$|\.github/release-notes/)'
+          docs='^(docs/|site/|README\.md$|AGENTS\.md$|\.github/release-notes/)'
 
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ]; then
             dotnet=true
