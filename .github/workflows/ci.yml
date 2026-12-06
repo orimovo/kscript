@@ -240,6 +240,8 @@ jobs:
     if: always() && github.event.action != 'closed'
     needs: [ changes, build-linux, docs-translations, train-own-build, train-linux ]
     timeout-minutes: 5
+    # Reads only the needs context: no token access at all.
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - uses: orimovo/mergify-config/ci-ok@v1
