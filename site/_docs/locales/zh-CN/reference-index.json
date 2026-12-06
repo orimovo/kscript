@@ -192,6 +192,7 @@
 "D2AxLV6yuHIAAcOCvykjcQ":"发出 HTTP 请求并返回响应。请提供绝对的 HTTP(S) URL,或像 '/api/notes' 这样的路径以访问……",
 "D52bkyJFLa8fon1bAk1IhC":"KScript.Storage 中的命令",
 "DBwgsVfhkCWThaMeTxe1cQ":"会话的方法",
+"DDm24uXDiIzoQxJ6Jor-4H":"设为 1 时，-&gt;hash() 使用 argon2id 和 bcrypt 的最低成本，让哈希密码的测试…",
 "DFrFCmFiOoNZLNh_PcXJze":"密码的猜测难度：{ score（0 到 4）、label、ok、problems }。规则：最小长度（8）、最大长度、大写……",
 "DIv1Tviiz8CK_FPVy0jatP":"在try块、函数调用,或类型或模型的方法调用中处理匹配的错误。最近的……",
 "DIyY8811mO9vM2IifQ2NrV":"当 fn 对任一项为真时返回真;若不提供 fn,则集合不为空时返回真。",

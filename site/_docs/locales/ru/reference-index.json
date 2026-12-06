@@ -794,6 +794,7 @@
 "wEhx0yuV9JZ2xgqhJ9_tMD":"Куда перейти после входа: страница, с которой промежуточный обработчик auth перенаправил пользователя, иначе default…",
 "wOV2P0HZkOK2a0TDtiqhe5":"Поля в одну строку, как параметры fn: id: int, kind: string = 'item' . Большие события перечисляют их по одному на строку.",
 "wTmeX6-_Dsb6g6fMD64Wnk":"Окружение, в котором запускаются тесты (KSCRIPT_ENV), так что kscript.test.json может дать тестам собственную базу данных…",
+"wbZOpqU7kf0vbufZiU8G1n":"Если задать 1, -&gt;hash() использует минимальную стоимость argon2id и bcrypt, и тесты, которые хешируют пароли,…",
 "wdMltiuXsU4m52QoKnDeNy":"метод password_hash",
 "wgJCwEIxAT_rfRBrwAqquQ":"Папка относительно kscript.json, файлы которой отдаются из корня сайта как есть: /brand/logo.png…",
 "wkPlfNqvVn8sMglvSWzY2a":"Возможность KScript 1, которой нет в KScript 2.",

@@ -428,6 +428,7 @@
 "W2reprZCrh0VLIXqbMS0II":"Tâches envoyées ensemble, dont la queue suit la progression : @batch($rows->map(fn(r) => ImportRow(id…",
 "W3hK3HRy4ipDSNr8b2HlwP":"La fonction qu'un script exécute tout seul une fois son code de premier niveau terminé, lorsqu'il est le script exécuté (et non une…",
 "WG9jbRhNJbMJ5qGsr1w3hd":"Prévient chaque écouteur d'un événement : exécute chaque écouteur pour function avec lui, dans l'ordre, puis met en file chaque tâche que…",
+"WI2hfin528dj7jsDkVfs1g":"Réglée sur 1, -&gt;hash() utilise les coûts les plus bas d'argon2id et de bcrypt, et les tests qui hachent des mots de passe…",
 "WIH0yvrfRQ-eANvG0RfYon":"méthode de grouped_query",
 "WJ6J2QrqSxMz6JEizGaELm":"Un fichier de migration, dans database/migrations : les étapes qui modifient les tables, exécutées dans l'ordre par kscript db migrate…",
 "WNOuvGcPLUT0gOl8LOrF_P":"Où aller après la connexion : la page vers laquelle le middleware d'authentification a renvoyé la personne, sinon default…",

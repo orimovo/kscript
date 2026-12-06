@@ -729,6 +729,7 @@
 "puq5_FYUg3FOezy2neRvnU":"tipo",
 "pvA4uSyTK351zgWl88YWUc":"Chiede a ogni app con un data_export_uri una copia di ciò che conserva sull'utente, tutte insieme, per i dati dell'utente…",
 "q-UnMJL2cg9XpyRHtRsfne":"Un rettangolo: una cella colorata, una card o un pannello. Può contenere altri elementi, e on_click (o una scorciatoia come…",
+"qCPrWas6pQnePWe6BfDVbs":"Impostata a 1, -&gt;hash() usa i costi più bassi di argon2id e bcrypt, così i test che fanno l'hash delle password…",
 "qF6PjDdnZtHLyZNBFarX72":"Il testo con ogni corrispondenza sostituita. with è un testo, dove $1 e ${name} sono gruppi, oppure fn(match) che restituisce…",
 "qHAmgDXOvGCHo3d6EB76KT":"Dà a questo componente un nome che resta lo stesso tra gli aggiornamenti, così due componenti uguali mantengono ciascuno il proprio…",
 "qLnft-aKL5BEQnt6adaI_S":"In un test, agisce da ospite fino alla fine del test, nel test e nelle route che richiama con @api(/...) oppure…",

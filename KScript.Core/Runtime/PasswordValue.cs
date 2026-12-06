@@ -15,11 +15,14 @@ namespace KScript.Runtime
         public const string Mask = "********";
         public const int MaxLength = 1024;
 
-        // Argon2id settings: OWASP's recommended minimum (19 MiB, 2 passes, 1 lane).
-        internal const int ArgonMemory = 19456;
-        internal const int ArgonPasses = 2;
+        // Argon2id settings: OWASP's recommended minimum (19 MiB, 2 passes, 1 lane). With KSCRIPT_FAST_PASSWORD_HASHING=1,
+        // as kscript test sets, the lowest costs instead (64 KiB, 1 pass; bcrypt 4), so tests that hash run in
+        // milliseconds; such hashes still verify, and need rehashing once the setting is off.
+        private static bool Fast => Environment.GetEnvironmentVariable(EnvironmentVariables.FastPasswordHashing) == "1";
+        internal static int ArgonMemory => Fast ? 64 : 19456;
+        internal static int ArgonPasses => Fast ? 1 : 2;
         internal const int ArgonLanes = 1;
-        internal const int BcryptCost = 12;
+        internal static int BcryptCost => Fast ? 4 : 12;
         private const int SaltBytes = 16;
         private const int HashBytes = 32;
 
@@ -84,8 +87,9 @@ namespace KScript.Runtime
                 case "argon2id":
                 {
                     byte[] salt = RandomNumberGenerator.GetBytes(SaltBytes);
-                    byte[] hash = Argon2(secret, salt, ArgonMemory, ArgonPasses, ArgonLanes, HashBytes);
-                    return $"$argon2id$v=19$m={ArgonMemory},t={ArgonPasses},p={ArgonLanes}${B64(salt)}${B64(hash)}";
+                    int memory = ArgonMemory, passes = ArgonPasses;
+                    byte[] hash = Argon2(secret, salt, memory, passes, ArgonLanes, HashBytes);
+                    return $"$argon2id$v=19$m={memory},t={passes},p={ArgonLanes}${B64(salt)}${B64(hash)}";
                 }
                 case "bcrypt":
                     if (Encoding.UTF8.GetByteCount(secret) > 72)

@@ -114,6 +114,7 @@
 "VM8wvukFSp61-K8iJiqWWQ":"<a href=\"../guide/testing/introduction.html\">はじめに</a>",
 "Vbsc4oIUxPf-WGRmpK73Ao":"<a href=\"../../guide/testing/running-tests.html\" aria-current=\"page\">テストの実行</a>",
 "Vcu0YVEts25cXsaizRfbqo":"<a href=\"../../guide/testing/in-the-editor.html\">エディターで</a>",
+"Ve22k28XET8NhH7QU9F40N":"<code>kscript test</code> の実行中は、Laravel のテスト設定と同じように、パスワードを最も低いコストでハッシュします。そのため、ログインするテストはハッシュ 1 回につき 0.25 秒ではなく数ミリ秒で終わります。ハッシュはそのまま検証できます。フルコストでテストするには <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> を設定します。",
 "VpN7-PpU3r_kX6_1NijByx":"<code>slugify</code>関数のテストファイルは次のとおりです:",
 "Vu3rdSbRZjfSKBiEZptuDK":"<code>kscript tests/cart.test.kscript</code> は 1 つのファイルでも実行されます。",
 "WOErVGtuhCYwYjlADkdTrJ":"<a href=\"../../guide/testing/checks.html\">チェック</a>",
