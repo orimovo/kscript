@@ -190,7 +190,10 @@ namespace KScript.Language.Tests
                 Find(a, DiagnosticCodes.UnusedVariable, "LOST").Message);
 
             ProjectUses uses = ProjectUsage.Find(path, files.ReadText(path), files);
-            Assert.Equal(new[] { "PI", "shout", "slugify", "whisper" }, uses.Names.OrderBy(n => n, StringComparer.Ordinal));
+            Assert.All(new[] { "PI", "shout", "slugify", "whisper" }, name => Assert.True(uses.Uses(name), name));
+            Assert.False(uses.Uses("orphan"));
+            Assert.False(uses.Uses("LOST"));
+            Assert.False(uses.Uses(null));
             Assert.Equal(3, uses.Importers.Count);
             Assert.DoesNotContain(uses.Importers, file => file.EndsWith("README.md", StringComparison.Ordinal));
         }
@@ -298,10 +301,75 @@ namespace KScript.Language.Tests
             Assert.Empty(Unused(routesFile));
         }
 
+        /// <summary>Notes which files a project-wide search analysed (its Used calls), over MemoryFiles.</summary>
+        private sealed class AnalysedFiles : IFileSystem
+        {
+            private readonly MemoryFiles inner;
+
+            public AnalysedFiles(MemoryFiles inner) => this.inner = inner;
+
+            public List<string> Analysed { get; } = new List<string>();
+
+            public bool FileExists(string path) => inner.FileExists(path);
+
+            public bool DirectoryExists(string path) => inner.DirectoryExists(path);
+
+            public string ReadText(string path) => inner.ReadText(path);
+
+            public IEnumerable<string> ListFiles(string directory, string pattern) => inner.ListFiles(directory, pattern);
+
+            public IEnumerable<string> ListDirectories(string directory) => inner.ListDirectories(directory);
+
+            public void Used(string path, string text) => Analysed.Add(Path.GetFileName(path));
+        }
+
+        [Fact]
+        public void OnlyFilesThatSpellANameAreAnalysedForIt()
+        {
+            string lib = At("spell", "lib.kscript");
+            MemoryFiles memory = new MemoryFiles()
+                .Add(At("spell", "kscript.json"), "{}")
+                .Add(lib, "fn shout(text) => $text->upper()\nfn whisper(text) => $text->lower()\n")
+                .Add(At("spell", "loud.kscript"), "import \"lib.kscript\" as lib\necho \"{ 'hi' |> lib.shout() }\"\n")
+                .Add(At("spell", "quiet.kscript"), "import \"lib.kscript\" as lib\necho 'nothing to say'\n")
+                .Add(At("spell", "other.kscript"), "import \"lib.kscript\" as lib\n");
+            var files = new AnalysedFiles(memory);
+            ProjectUsage.ClearCache();
+            try
+            {
+                ProjectUses uses = ProjectUsage.Find(lib, memory.ReadText(lib), files);
+                // loud.kscript is the only file that writes shout, so it is the only one analysed for it.
+                Assert.True(uses.Uses("shout"));
+                Assert.Equal(new[] { "loud.kscript" }, files.Analysed);
+                // No file writes whisper, so none is analysed to find it isn't used.
+                files.Analysed.Clear();
+                Assert.False(uses.Uses("whisper"));
+                Assert.Empty(files.Analysed);
+                // index is a name a <Resource> route reaches without writing it: a file that names Resource is read for it.
+                files.Analysed.Clear();
+                Assert.False(uses.Uses("index"));
+                Assert.Empty(files.Analysed);
+                // The importers are every file that imports lib, whatever they call.
+                Assert.Equal(3, uses.Importers.Count);
+
+                // Editing lib keeps what each importer imports: only the file that writes shout is analysed again.
+                files.Analysed.Clear();
+                ProjectUses edited = ProjectUsage.Find(lib, memory.ReadText(lib) + "// edited\n", files);
+                Assert.True(edited.Uses("shout"));
+                Assert.Equal(3, edited.Importers.Count);
+                Assert.Equal("loud.kscript", files.Analysed[0]);
+            }
+            finally
+            {
+                ProjectUsage.ClearCache();
+            }
+        }
+
         [Fact]
         public void ProjectUsageEdgeCases()
         {
-            Assert.Empty(ProjectUsage.Find(null, "", null).Names);
+            Assert.False(ProjectUsage.Find(null, "", null).Uses("anything"));
+            Assert.Empty(ProjectUsage.Find(null, "", null).Importers);
             Assert.Empty(ProjectUsage.Find(At("nowhere", "x.ks.xml"), "", new MemoryFiles()).Importers);
             Assert.Empty(((IFileSystem)EmptyFileSystem.Instance).ListDirectories(Root));
 

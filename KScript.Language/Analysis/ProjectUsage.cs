@@ -4,14 +4,42 @@ using KScript.Syntax.Markup;
 
 namespace KScript.Language.Analysis
 {
-    /// <summary>What the rest of a project uses from one script: the names other files call, and how many import it.</summary>
+    /// <summary>
+    /// What the rest of a project uses from one script: the names other files call, and the files that import it. Each
+    /// is worked out when first asked, and a name only from the files whose text mentions it, so a check that asks about
+    /// one function doesn't analyse every file that could reach the script.
+    /// </summary>
     public sealed class ProjectUses
     {
-        /// <summary>Functions and constants of the script that another file in the project uses.</summary>
-        public HashSet<string> Names { get; } = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Func<string, bool> uses;
+        private readonly Func<List<string>> importers;
+        private readonly Dictionary<string, bool> answers = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private List<string> importerList;
 
-        /// <summary>The files in the project that import the script.</summary>
-        public List<string> Importers { get; } = new List<string>();
+        internal ProjectUses(Func<string, bool> uses, Func<List<string>> importers)
+        {
+            this.uses = uses;
+            this.importers = importers;
+        }
+
+        internal static ProjectUses None { get; } = new ProjectUses(_ => false, () => new List<string>());
+
+        /// <summary>
+        /// True when another file in the project uses the function, constant or method of the script that
+        /// <paramref name="name"/> names (its <c>ProjectUseName</c>: <c>slugify</c>, <c>Entry-&gt;describe</c>, <c>Entry.value</c>).
+        /// </summary>
+        public bool Uses(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            if (!answers.TryGetValue(name, out bool used))
+            {
+                answers[name] = used = uses(name);
+            }
+            return used;
+        }
+
+        /// <summary>The files in the project that import the script: scripts first, then pages.</summary>
+        public IReadOnlyList<string> Importers => importerList ??= importers();
     }
 
     /// <summary>
@@ -45,10 +73,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         public static ProjectUses Find(string path, string text, IFileSystem files, LanguageCatalog catalog = null)
         {
-            ProjectUses found = new ProjectUses();
             if (string.IsNullOrEmpty(path))
             {
-                return found;
+                return ProjectUses.None;
             }
             files ??= DiskFileSystem.Instance;
             string target = Path.GetFullPath(path);
@@ -66,36 +93,73 @@ namespace KScript.Language.Analysis
             }
             HashSet<string> reaching = Reaching(texts, stem, files, DeclaredTypeNames(target, text));
 
+            // The files that may use the script, each with whether it is a component template of the script.
+            var candidates = new List<(string File, string Text, bool Companion)>();
             foreach ((string file, string other) in texts)
             {
                 // Component templates import their companion automatically and may never spell its filename.
                 bool companion = MarkupParser.KindFromPath(file) != DocumentKind.Script
                     && SamePath(TemplateContracts.CompanionFile(files, file), target);
-                if (!companion && !reaching.Contains(file))
+                if (companion || reaching.Contains(file))
                 {
-                    continue;
-                }
-                files.Used(file, other);
-
-                var (uses, imports) = UsesOf(file, other, target, text, files, catalog);
-                if (companion || imports.Any(i => SamePath(i, target)))
-                {
-                    found.Importers.Add(file);
-                }
-                foreach ((string usedPath, string name) in uses)
-                {
-                    if (SamePath(usedPath, target))
-                    {
-                        found.Names.Add(name);
-                    }
+                    candidates.Add((file, other, companion));
                 }
             }
-            // Scripts first, then pages, so a message names a script that imports it.
-            List<string> scripts = found.Importers.Where(f => MarkupParser.KindFromPath(f) == DocumentKind.Script).ToList();
-            List<string> pages = found.Importers.Except(scripts).ToList();
-            found.Importers.Clear();
-            found.Importers.AddRange(scripts.Concat(pages));
-            return found;
+
+            bool Uses(string name)
+            {
+                // A file can only use a name it spells: a call, a method call or a field read writes the name. The one
+                // exception is a <Resource> route, which reaches a controller's index, store, show, update and destroy.
+                string word = SpelledName(name);
+                string resource = Analyzer.ResourceActions.Contains(name, StringComparer.Ordinal) ? "Resource" : null;
+                foreach ((string file, string other, _) in candidates)
+                {
+                    bool mentions = other.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                    files.Scanned(file, word, mentions);
+                    if (!mentions && resource != null)
+                    {
+                        mentions = other.IndexOf(resource, StringComparison.OrdinalIgnoreCase) >= 0;
+                        files.Scanned(file, resource, mentions);
+                    }
+                    if (!mentions)
+                    {
+                        continue;
+                    }
+                    files.Used(file, other);
+                    if (UsesOf(file, other, target, text, files, catalog).Any(u => u.Name == name && SamePath(u.Path, target)))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            List<string> Importers()
+            {
+                var found = new List<string>();
+                foreach ((string file, string other, bool companion) in candidates)
+                {
+                    files.Used(file, other);
+                    if (companion || ImportsOf(file, other, target, text, files, catalog).Any(i => SamePath(i, target)))
+                    {
+                        found.Add(file);
+                    }
+                }
+                // Scripts first, then pages, so a message names a script that imports it.
+                List<string> scripts = found.Where(f => MarkupParser.KindFromPath(f) == DocumentKind.Script).ToList();
+                return scripts.Concat(found.Except(scripts)).ToList();
+            }
+
+            return new ProjectUses(Uses, Importers);
+        }
+
+        /// <summary>The name as another file writes it: a method's or field's own name, without its type.</summary>
+        private static string SpelledName(string name)
+        {
+            int arrow = name.LastIndexOf("->", StringComparison.Ordinal);
+            int dot = name.LastIndexOf('.');
+            int cut = Math.Max(arrow < 0 ? -1 : arrow + 2, dot < 0 ? -1 : dot + 1);
+            return cut > 0 ? name.Substring(cut) : name;
         }
 
         /// <summary>
@@ -172,17 +236,42 @@ namespace KScript.Language.Analysis
             }
         }
 
-        private static (HashSet<(string Path, string Name)> Uses, HashSet<string> Imports) UsesOf(string file, string text, string target, string targetText, IFileSystem files, LanguageCatalog catalog)
+        /// <summary>
+        /// What <paramref name="file"/> uses from other files, worked out with the script's text as it is now: its
+        /// functions' return types and its types can change what the file's calls reach.
+        /// </summary>
+        private static HashSet<(string Path, string Name)> UsesOf(string file, string text, string target, string targetText, IFileSystem files, LanguageCatalog catalog)
         {
             string key = Path.GetFullPath(file);
             lock (Gate)
             {
                 if (Cache.TryGetValue(key, out var cached) && cached.Text == text && cached.TargetText == targetText)
                 {
-                    return (cached.Uses, cached.Imports);
+                    return cached.Uses;
                 }
             }
+            return Analyse(key, file, text, targetText, files, catalog).Uses;
+        }
 
+        /// <summary>
+        /// The files <paramref name="file"/> imports. Which files an import names doesn't depend on what is in them, so
+        /// these are kept while the file's own text stays the same, however the script changes.
+        /// </summary>
+        private static HashSet<string> ImportsOf(string file, string text, string target, string targetText, IFileSystem files, LanguageCatalog catalog)
+        {
+            string key = Path.GetFullPath(file);
+            lock (Gate)
+            {
+                if (Cache.TryGetValue(key, out var cached) && cached.Text == text)
+                {
+                    return cached.Imports;
+                }
+            }
+            return Analyse(key, file, text, targetText, files, catalog).Imports;
+        }
+
+        private static (HashSet<(string Path, string Name)> Uses, HashSet<string> Imports) Analyse(string key, string file, string text, string targetText, IFileSystem files, LanguageCatalog catalog)
+        {
             DocumentAnalysis analysis = Analyzer.Analyze(text, file, files, catalog, kind: null, projectWide: false);
             HashSet<string> imports = new HashSet<string>(analysis.Links.Where(l => l.Kind == "import").Select(l => l.TargetPath), StringComparer.Ordinal);
             lock (Gate)

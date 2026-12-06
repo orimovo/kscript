@@ -84,6 +84,7 @@ namespace KScript.Language.Analysis
                 next.knownParameters = parameters;
                 next.knownBuiltInErrorFields = analyzer.builtInErrorFields;
                 next.importCache = analyzer.importCache;
+                next.projectFileLists = analyzer.projectFileLists;
                 next.Run();
                 analyzer = next;
             }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace KScript.Metadata
 {
@@ -111,7 +112,10 @@ namespace KScript.Metadata
     public static class NativeTypes
     {
         private static readonly object Gate = new object();
-        private static readonly Dictionary<string, NativeTypeInfo> Types = new Dictionary<string, NativeTypeInfo>(StringComparer.Ordinal);
+        // Replaced whole (never changed in place) when a type registers, so lookups read them without the lock: the
+        // analyzer asks for a native type on most expressions.
+        private static Dictionary<string, NativeTypeInfo> Types = new Dictionary<string, NativeTypeInfo>(StringComparer.Ordinal);
+        private static NativeTypeInfo[] all = Array.Empty<NativeTypeInfo>();
 
         /// <summary>The string methods most native types keep: searching, measuring, cutting up and showing their text.</summary>
         public static readonly string[] Searchable =
@@ -137,7 +141,9 @@ namespace KScript.Metadata
             {
                 if (Types.TryGetValue(info.Name, out NativeTypeInfo existing) && existing.Package != info.Package)
                     throw new InvalidOperationException($"There is already a native type called {info.Name}" + (existing.Package != null ? $" (from {existing.Package})." : "."));
-                Types[info.Name] = info;
+                var types = new Dictionary<string, NativeTypeInfo>(Types, StringComparer.Ordinal) { [info.Name] = info };
+                Volatile.Write(ref all, types.Values.ToArray());
+                Volatile.Write(ref Types, types);
                 Version++;
             }
         }
@@ -149,7 +155,7 @@ namespace KScript.Metadata
         public static NativeTypeInfo Get(string name)
         {
             if (name == null) return null;
-            lock (Gate) return Types.TryGetValue(name, out NativeTypeInfo info) ? info : null;
+            return Volatile.Read(ref Types).TryGetValue(name, out NativeTypeInfo info) ? info : null;
         }
 
         public static bool IsNative(string name) => Get(name) != null;
@@ -179,7 +185,7 @@ namespace KScript.Metadata
         /// <summary>Every native type, the language's own first.</summary>
         public static IReadOnlyList<NativeTypeInfo> All
         {
-            get { lock (Gate) return Types.Values.ToList(); }
+            get { return Volatile.Read(ref all); }
         }
 
         public static IEnumerable<string> Names => All.Select(t => t.Name);
