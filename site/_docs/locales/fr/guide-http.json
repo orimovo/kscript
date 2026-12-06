@@ -107,7 +107,7 @@
 "GW5UONkckSzo7btoNA5tyv":"@response() , @view() et @redirect() donnent une valeur de réponse, et le middleware en reçoit une de $next($request) . Vous pouvez la lire et la modifier :",
 "Gt3fhnlJpfGi0cHnt-XolX":"du HTML.",
 "GzCNi-OYd73Rez1BM8ptv6":"Statut",
-"H1IBwyhvUyy1M7Y7Q1_Pkt":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/http-app\"><code>samples/http-app</code></a> est un site complet avec des routes web, des routes API, un contrôleur, des vues, un middleware personnalisé et un <code>kscript.json</code>.",
+"H1IBwyhvUyy1M7Y7Q1_Pkt":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/http-app\"><code>samples/http-app</code></a> est un site complet avec des routes web, des routes API, un contrôleur, des vues, un middleware personnalisé et un <code>kscript.json</code>.",
 "H5AcSf-x2Zj66vmv9ZavR3":"Nom",
 "HBMGHMF9Q8PW1jMKkMZGxF":"<a href=\"#how-a-route-answers\">Comment une route répond</a>",
 "HImgxJEBITmT-18R05yhTm":"Avec <code>model:</code>, chaque action interroge la <a href=\"../guide/auth.html#policies\">politique</a> du modèle avant l'exécution du contrôleur :",

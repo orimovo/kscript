@@ -17,7 +17,7 @@
 "BwowLaYf97lFEK4g57KtTi":"<a href=\"#building-the-app\">构建应用</a>",
 "CNaekiKpxA6JFqoQefCNeM":"适用于所有平台。",
 "DGUPcUg_AzFq1MEuOT725-":"在项目中，<a href=\"../../guide/projects.html#project-settings-kscriptjson\"><code>app</code> 部分的 <code>kscript.json</code></a> 指定主脚本以及应用的名称、版本和图标，因此 <code>kscript compile</code> 无需参数。有关目标、图标和签名，请参阅 <a href=\"../../guide/compile.html\">程序</a>。",
-"DgIWoMAQ2uyu09d3P0rftf":"<a href=\"https://github.com/kylepantall/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>是一个完整示例：带可点击棋盘、计时器和控件的生命游戏，它与终端版和浏览器版共享相同的规则。",
+"DgIWoMAQ2uyu09d3P0rftf":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>是一个完整示例：带可点击棋盘、计时器和控件的生命游戏，它与终端版和浏览器版共享相同的规则。",
 "DtMvcAW6snZ9M_Bfk5Cuci":"窗口的工作方式类似于页面中的 <code>&lt;live&gt;</code> 块。直接位于 <code>Window</code> 内的变量和 <code>fn</code> 函数只运行一次，并保存窗口的状态。其他内容都属于布局。",
 "EprKjwGhWy3nrX7famIu-h":"按钮或框也可以直接使用<a href=\"../../guide/components.html#handler-shorthands\">处理程序简写</a>，例如 <code>Button(toggle: $open) &quot;Details&quot;</code>。处理程序中的 <code>@close_window()</code> 会关闭窗口。",
 "GUD_tK-AQLWGdaYHfrziRZ":"如果处理程序失败，错误会显示在窗口顶部，窗口继续运行。",

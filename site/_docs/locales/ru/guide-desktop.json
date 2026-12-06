@@ -16,7 +16,7 @@
 "EY3cYaC03yd6m-s5ZYPopf":"bind: $name связывает TextBox, CheckBox, Select или Slider с переменной состояния. Когда пользователь меняет элемент, переменная меняется и окно отрисовывается заново. В on_change …",
 "FNHZwhw37uiaqX1z7oBwt1":"Это собирает <code>dist/mac-arm64/Counter.app</code> для Mac, <code>dist/win-x64/Counter.exe</code> для Windows (со значком приложения и без окна консоли) и <code>dist/linux-x64/Counter</code> с файлом <code>.desktop</code> для Linux. В каждом случае в сборку входит папка скрипта или весь проект <code>kscript.json</code>, чтобы импорты и файлы данных тоже попали в сборку, а также только те части kscript, которые использует приложение.",
 "FdVkFK88pOoh79by6VhTPt":"Обработка событий",
-"Gg1V3dI5Ct-280QinXM-Tl":"<a href=\"https://github.com/kylepantall/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a> — полный пример: игра «Жизнь» с кликабельным полем, таймером и элементами управления, которая разделяет правила с версиями для терминала и браузера.",
+"Gg1V3dI5Ct-280QinXM-Tl":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a> — полный пример: игра «Жизнь» с кликабельным полем, таймером и элементами управления, которая разделяет правила с версиями для терминала и браузера.",
 "H9_1YBsdUqNAdQ8Ogne1Ri":"<a href=\"../../guide/desktop/inputs.html\">Элементы ввода</a>",
 "HCT77nVeHj0NJBEKPLqn3U":"<a href=\"#handling-events\">Обработка событий</a>",
 "HHLI7q3GtBWzgqr7qhPdJw":"Оформление",

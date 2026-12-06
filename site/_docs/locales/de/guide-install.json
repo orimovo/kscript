@@ -108,7 +108,7 @@
 "TwjswjXXh-W2_Vg1IFQlaf":"das Installationsskript oder <code>kscript update</code>",
 "U39gjFl7RjlqVkYsZanc6X":"<a class=\"prev\" href=\"../../guide/install/updating.html\"><span>Zurück</span>Aktualisieren</a><a class=\"next\" href=\"../../guide/install/checking-downloads.html\"><span>Weiter</span>Downloads prüfen</a>",
 "U5SVpXoA2guRhfoqS9Sktp":"Unter Linux und macOS führe aus:",
-"U72TH85hfdYkZZk5rN9P97":"<code>kscript check &lt;folder&gt;</code> meldet dieselben Probleme auf der Kommandozeile, für CI. Siehe <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/language-server.md\">den Language Server</a>, um zu erfahren, wie er funktioniert.",
+"U72TH85hfdYkZZk5rN9P97":"<code>kscript check &lt;folder&gt;</code> meldet dieselben Probleme auf der Kommandozeile, für CI. Siehe <a href=\"https://github.com/orimovo/kscript/blob/master/docs/language-server.md\">den Language Server</a>, um zu erfahren, wie er funktioniert.",
 "U8nljgrL5CoPSdP1vdguag":"Standard dieses Computers",
 "UkcHDKKCmRvbjpno0aH9nf":"Manuelle Installation · KScript-Dokumentation",
 "UoUOSOYDXEU9XUvRi3ncxD":"<code>--hide</code> lässt Seiten und Referenzeinträge weg, mit allen Links darauf und ihren Sucheinträgen, als durch Kommas getrennte Liste:",

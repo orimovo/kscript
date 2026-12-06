@@ -1,6 +1,6 @@
 # KScript for VS Code
 
-Language support for [KScript](https://github.com/kylepantall/kscript): scripts (`.kscript`, and `.ks.xml` for the XML form) and the HTML and Markdown pages that `kscript serve` runs.
+Language support for [KScript](https://github.com/orimovo/kscript): scripts (`.kscript`, and `.ks.xml` for the XML form) and the HTML and Markdown pages that `kscript serve` runs.
 
 - Errors and warnings as you type, with quick fixes
 - Completion for statements, arguments, `$variables`, `@commands` and `->methods`
@@ -24,13 +24,13 @@ The extension uses the language server built into the `kscript` command, version
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/kylepantall/kscript/master/install.ps1 | iex
+irm https://raw.githubusercontent.com/orimovo/kscript/master/install.ps1 | iex
 ```
 
 The extension finds `kscript` where the installers put it (`~/.kscript/bin`, or `%LOCALAPPDATA%\Programs\kscript` on Windows), then on your `PATH`. Keep it up to date with `kscript update`, which updates this extension too. When the `kscript` binary changes, the extension restarts the language server on its own, so you never keep getting errors from the old version. **KScript: Restart Language Server** does the same by hand.
@@ -60,9 +60,9 @@ In a project (a folder with a `kscript.json`), the Problems panel lists every fi
 
 ## Project settings
 
-A `kscript.json` at the top of a project (created by `kscript make project`) sets the lint rules the editor uses: `lint.rules` changes or turns off a diagnostic by code (`"KS3003": "off"`), and `lint.exclude` silences files and folders such as `_templates`. The extension validates `kscript.json` and completes its settings. See [Project settings](https://github.com/kylepantall/kscript/blob/master/docs/projects.md#project-settings-kscriptjson) for every setting.
+A `kscript.json` at the top of a project (created by `kscript make project`) sets the lint rules the editor uses: `lint.rules` changes or turns off a diagnostic by code (`"KS3003": "off"`), and `lint.exclude` silences files and folders such as `_templates`. The extension validates `kscript.json` and completes its settings. See [Project settings](https://github.com/orimovo/kscript/blob/master/docs/projects.md#project-settings-kscriptjson) for every setting.
 
-The `format` section of `kscript.json` sets the formatting style (`"indent": 4`, `"indent": "tab"`, `"print_width": 100` and more); without it, Format Document follows your editor's tab settings. The extension is the default formatter for KScript scripts. For `.html` pages, choose **KScript** when VS Code asks which formatter to use. See [Formatting](https://github.com/kylepantall/kscript/blob/master/docs/formatting.md).
+The `format` section of `kscript.json` sets the formatting style (`"indent": 4`, `"indent": "tab"`, `"print_width": 100` and more); without it, Format Document follows your editor's tab settings. The extension is the default formatter for KScript scripts. For `.html` pages, choose **KScript** when VS Code asks which formatter to use. See [Formatting](https://github.com/orimovo/kscript/blob/master/docs/formatting.md).
 
 ## Commands
 

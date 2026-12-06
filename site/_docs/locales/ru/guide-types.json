@@ -267,7 +267,7 @@
 "VGILYmch_TLKMFcsk-e3qO":"Вызов родителя читает метку и возвращает то, что из неё сделала фабрика. Каждое значение сохраняет свой тип, а его текст по-прежнему равен метке:",
 "VIj6z-HnZfGJKl18KDhXxm":"Тип с полями принимает любое из них при создании значения. Блок <code>construct</code> сужает это: он перечисляет, что вызывающая сторона может передать, а все остальные поля становятся собственным состоянием значения.",
 "W8i4g7VWwOTUFizTkFGzkn":"<a class=\"prev\" href=\"../../guide/types/slash-paths.html\"><span>Предыдущая</span>Пути со слешем</a><a class=\"next\" href=\"../../guide/types/csv.html\"><span>Далее</span>CSV</a>",
-"WPARRfULT4qGg_QniOWJXU":"<code>as set</code> и <code>as list</code> переходят между списком и <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/methods/set.md\">множеством</a>. Множество хранит каждый элемент один раз, поэтому <code>['tea', 'milk', 'tea'] as set</code> содержит два элемента, а <code>$set as list</code> возвращает их обратно в виде списка в порядке добавления:",
+"WPARRfULT4qGg_QniOWJXU":"<code>as set</code> и <code>as list</code> переходят между списком и <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">множеством</a>. Множество хранит каждый элемент один раз, поэтому <code>['tea', 'milk', 'tea'] as set</code> содержит два элемента, а <code>$set as list</code> возвращает их обратно в виде списка в порядке добавления:",
 "WScXbv6gUnx4wTJ1tvgDwR":"возвращает значение первого варианта, правила которого проходит метка.",
 "WXbFwf0sZVYi_GDQbiR-N7":"Обычный регистр: <code>en_gb</code> становится <code>en-GB</code>.",
 "WZsGFGDKIOCGc9IjrzUyfZ":"<a href=\"#arguments-for-the-newer-types\">Аргументы для новых типов</a>",

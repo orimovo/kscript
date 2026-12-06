@@ -22,7 +22,7 @@
 "An3BQCa21fWBlSt8DfHVKw":"Impostalo a <code>1</code> per mantenere i corpi compilati come catene di piccole funzioni invece di trasformare quelli intensi in metodi .NET, per verificare se questo passaggio cambia ciò che fa uno script. Altro in <a href=\"../guide/language.html\">Il linguaggio</a>.",
 "BGPg7cGwdbvDunlMGzeKBw":"La cartella in cui lo script di installazione mette kscript. Il binario va nella sua cartella <code>bin</code>. Maggiori dettagli in <a href=\"../guide/install.html\">Installazione ed editor</a>.",
 "BUCFNuRoKBpJM9SbmUCmVt":"Imposta una variabile per un solo comando mettendola davanti, oppure esportala nella shell, nelle impostazioni CI o nel Dockerfile. I valori dei file <code>.env</code> di un progetto diventano anch'essi variabili d'ambiente, a meno che una non sia già impostata.",
-"BaX14UV4NHtKFo7Xbs2v1Y":"Quando non è impostato: <code>kylepantall/kscript</code>.",
+"BaX14UV4NHtKFo7Xbs2v1Y":"Quando non è impostato: <code>orimovo/kscript</code>.",
 "BdbFLr3dzbuPvBjVnIVnZI":"Se impostata a un valore qualsiasi, kscript, <code>echo</code> e KScript.Terminal stampano senza colori. Maggiori dettagli in <a href=\"../guide/testing.html\">Test</a>.",
 "DobDOQCrAA6pBh3JIH1Z60":"Invia le richieste di KScript.AI a un altro host, ad esempio un proxy o un server sostitutivo per i test. Maggiori dettagli in <a href=\"../guide/language.html\">Il linguaggio</a>.",
 "E94Eun0DOGwKWHVYfpg37t":"Quando non è impostata: KScript.AI usa <code>ANTHROPIC_AUTH_TOKEN</code>, oppure il profilo <code>ant auth login</code>.",

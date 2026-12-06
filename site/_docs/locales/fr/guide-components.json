@@ -417,7 +417,7 @@
 "woiB3PR3Ydc4W98I40t6wP":"Utilisez des contrôles HTML tels que <code>required</code> pour un retour immédiat, et des types ou règles KScript pour la validation côté serveur. Pour enregistrer dans une base de données, utilisez les <a href=\"../guide/web.html#model-forms\">formulaires de modèle</a>.",
 "woxMI7dhPeCzK_6OqPMQYg":"<code>live-stream</code> et <code>@stream()</code>",
 "wsP2trwehjvO-o-sJcyTQc":"bool",
-"wwAuLoxZninyZ_YDfuuK_2":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> contient une fiche avec les quatre : une page, une fenêtre de bureau, le terminal et un document.",
+"wwAuLoxZninyZ_YDfuuK_2":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> contient une fiche avec les quatre : une page, une fenêtre de bureau, le terminal et un document.",
 "x0JfatYVSusY17xuePUCZQ":"<a href=\"#state-and-binding\">État et liaison</a>",
 "x443aXH0bpXQCwlaFxn_1a":"Seul un composant peut contenir des déclarations de cette façon. Une déclaration imbriquée ne voit pas les champs du composant, et elle ne compte pas comme un second type dans le fichier, donc la règle <a href=\"../guide/projects.html#where-files-go-the-recommended-layout\">un type par fichier</a> reste valable. <code>kscript db diff</code> et <code>kscript db status</code> lisent les modèles situés dans les composants ainsi que le dossier des modèles.",
 "xHSj-kO-d45DuC34HL8joc":"<a class=\"prev\" href=\"../../guide/components/portals.html\"><span>Précédent</span>Portails</a><a class=\"next\" href=\"../../guide/components/test-a-component.html\"><span>Suivant</span>Tester un composant</a>",

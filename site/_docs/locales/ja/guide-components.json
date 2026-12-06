@@ -166,7 +166,7 @@
 "NY_k2qrmLLMh4IHU5hTsae":"ポータルは、テンプレートの内容を、ライブのコンポーネントの外にある一致するHTMLコンテナへ移動します。これにより、オーバーレイはローカルのクリッピングを回避しつつ、そのイベントとバインディングは引き続き元のコンポーネントに属します。",
 "NZiDYCnWjuS8cpluFWpAZd":"ライフサイクル",
 "Ndfih44y_g2O4YeU44vWC1":"ラジオボタンには同じバインディングを設定し、それぞれに個別の<code>value</code>を指定してください。",
-"NyWPlLXgF8BsPsxr-w-92L":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> には、ページ、デスクトップウィンドウ、ターミナル、ドキュメントの4つすべてを含むレシピカードが1枚あります。",
+"NyWPlLXgF8BsPsxr-w-92L":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> には、ページ、デスクトップウィンドウ、ターミナル、ドキュメントの4つすべてを含むレシピカードが1枚あります。",
 "O70esyyxwvYfAQY6ZEzqTA":"<a href=\"#components-in-documents\">ドキュメント内のコンポーネント</a>",
 "OATOvlGcekqL9l199xy1iH":"トレイの項目をボードに新しいノートとしてドロップする場合は<code>copy</code>を使います:",
 "ODQyQPnfZ2D2UBdTxHGMCZ":"成功後にストリーミングのプレビューが消える",

@@ -85,7 +85,7 @@
 "JIXgf-nXTQvEPuEdOFwXiI":"이 명령은 설치된 <code>kscript</code>에서 <code>kscript lsp</code>를 실행하므로, <code>kscript update</code>로 최신 상태를 유지하세요. 다른 <code>kscript</code>를 사용하려면 편집기 설정에서 <code>kscript.server.path</code>를 지정하세요. 확장 프로그램의 모든 명령과 설정은 <a href=\"../reference/editor.html\">VS Code 명령 및 설정</a>에 나와 있어요.",
 "JP8dcxPQQCL549oSV48eKd":"설치된 kscript",
 "JcU7T_zEmPMj-GUOC2Bi_5":"<a class=\"prev\" href=\"../../guide/install/installing-by-hand.html\"><span>이전</span>직접 설치하기</a><a class=\"next\" href=\"../../guide/install/the-jit-runtime.html\"><span>다음</span>JIT 런타임</a>",
-"Jiv4sqC7ZjoZc2wS4IGay1":"<code>kscript check &lt;folder&gt;</code>은 CI를 위해 명령줄에서 같은 문제를 보고합니다. 동작 방식은 <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/language-server.md\">언어 서버</a>를 참고하세요.",
+"Jiv4sqC7ZjoZc2wS4IGay1":"<code>kscript check &lt;folder&gt;</code>은 CI를 위해 명령줄에서 같은 문제를 보고합니다. 동작 방식은 <a href=\"https://github.com/orimovo/kscript/blob/master/docs/language-server.md\">언어 서버</a>를 참고하세요.",
 "JmZu3PSEtRvDxO9IDxS-lm":"<a href=\"../../guide/install/updating.html\">업데이트</a>",
 "Jr_5JaFFWF8pL8aMYr3kDT":"보관된 버전",
 "L4lBDJ1BtpuE18Yk_OWjsb":"이전 릴리스를 실행하거나 프로젝트 고유 버전을 사용하려면 대신 <a href=\"../../guide/install.html#switching-versions\"><code>kscript version</code></a>를 사용하세요. 각 버전을 현재 버전 옆에 보관하므로 다시 전환할 수 있어요.",

@@ -18,7 +18,7 @@
 "3LIAR-MN3wMg9mTWiQoHK-":"<code>Letter</code> 요소와 함께 사용하세요: 주소, 날짜, 제목, 인사말 및 서명.",
 "3jLO5Jt4B1aZT9ImiXd4W8":"<a href=\"../guide/documents/parts-as-components.html\">구성 요소로서의 부분</a>",
 "3mj0eJBtp5IqqQ18FiiCEZ":"편지와 청구서",
-"40GE3sQDBI9QG15zD2ZNKn":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> 폴더에는 전체 논문, 보고서, 편지, 송장이 들어 있어요. <code>kscript make document</code>은 새 문서를 시작해요.",
+"40GE3sQDBI9QG15zD2ZNKn":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> 폴더에는 전체 논문, 보고서, 편지, 송장이 들어 있어요. <code>kscript make document</code>은 새 문서를 시작해요.",
 "41snJIHcvzKjzff_D8NCeC":"<code>List(style, start)</code> 및 <code>Item</code>",
 "45D_6yzRXzE-CMCTfXe7pe":"그림",
 "4eqqITnRdSIl2FBsNBySYs":"<code>into:</code>는 대신 (또는 함께) 문서를 변수에 보관하므로, 나중에 저장하거나 텍스트로 변환할 수 있어요:",

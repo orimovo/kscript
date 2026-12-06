@@ -69,7 +69,7 @@
 "GRYecyyi-EJzfprKJOc_De":"期間：<code>$date + 3h</code>、<code>$date - 45m</code>",
 "Gm0hI-HoPyUvQ9dgn9bwd-":"<code>symbols: { '#': '#', '.': null }</code>、すべての文字を列挙",
 "Gpga_09APXCjiKKw6inr8W":"最初の項目が<code>-&gt;scan()</code>と同様に最初の合計になります：<code>[3, 5, 2]-&gt;reduce(fn(total, n) =&gt; $total + $n)</code>は<code>10</code>です",
-"HA91DTjslU-wJXTHz-Fisd":"組み込みの名前がこれらの規則から外れることはなくなりました。パッケージを登録するたびに、エンジンが各文、引数、コマンド、メソッド、フィールドを確認し、規則に違反するものは受け付けません。そのため、新しいパッケージがハイフン付きの引数を持ち込んだり、<code>-&gt;count()</code>に2つ目の名前を付けたりすることはできません。規則の一覧は<a href=\"https://github.com/kylepantall/kscript/blob/master/docs/contributing.md\">KScriptの開発</a>にあります。",
+"HA91DTjslU-wJXTHz-Fisd":"組み込みの名前がこれらの規則から外れることはなくなりました。パッケージを登録するたびに、エンジンが各文、引数、コマンド、メソッド、フィールドを確認し、規則に違反するものは受け付けません。そのため、新しいパッケージがハイフン付きの引数を持ち込んだり、<code>-&gt;count()</code>に2つ目の名前を付けたりすることはできません。規則の一覧は<a href=\"https://github.com/orimovo/kscript/blob/master/docs/contributing.md\">KScriptの開発</a>にあります。",
 "Hl2Bg8Ka-VTOeZ7Srk-T-A":"<code>-&gt;with(query: values)</code>；<code>-&gt;without(query, fragment)</code>は部分をまるごと取り除きます",
 "HsML-tsGDhfGAHzP2JdMlo":"リスト、マップ",
 "I1zpbI0yavb_DplDDxAhnW":"独自の名前にも組み込みの名前と同じ規則が適用されます。規則に外れた名前は警告になります(KS6013)。関数、変数、フィールド、引数は<code>snake_case</code>で、型、モデル、列挙型、エラー型は<code>PascalCase</code>で書いてください。<code>fn sendEmail()</code>の名前は<code>fn send_email()</code>に、<code>type repo</code>の名前は<code>type Repo</code>に変更してください。",

@@ -106,7 +106,7 @@
 "Q4t1BDkp84S5GrtTK5MMym":"<a class=\"prev\" href=\"../../guide/documents/letters-and-invoices.html\"><span>Anterior</span>Cartas y facturas</a><a class=\"next\" href=\"../../guide/documents/fonts-and-characters.html\"><span>Siguiente</span>Tipografías y caracteres</a>",
 "RCTHn5jkiXQwkFrpgMa33i":"El resumen debajo del título.",
 "RSSl--080Zjn4h7lPhLWQv":"Una parte que usas en varios documentos, como un hallazgo, un método o un bloque de firma, puede ser un <a href=\"../../guide/components.html#components-in-documents\">componente</a>. Su <code>render</code> contiene elementos del documento, o devuelve la parte como un bloque <code>md</code> o <code>latex</code>, y un documento la dibuja por su nombre: <code>Finding(title: 'Gliders', count: 3)</code>.",
-"RV_1D5y4JTKyyOleB8_ECW":"La carpeta <a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> contiene un artículo completo, un informe, una carta y una factura. <code>kscript make document</code> crea uno nuevo.",
+"RV_1D5y4JTKyyOleB8_ECW":"La carpeta <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> contiene un artículo completo, un informe, una carta y una factura. <code>kscript make document</code> crea uno nuevo.",
 "RbecFk0yo4c1sSPgGoQcSP":"path: es un PNG o JPEG, relativo al script. width: es la proporción del ancho del texto ( 0.5 o '50%' ). Las figuras con leyenda se numeran para [#id] .",
 "RrzFCoPCrgmbI4PpzBEUYo":"LaTeX a partir de su texto, un valor de <code>latex</code> o un archivo <code>.tex</code>: <a href=\"../../guide/documents.html#latex\">consulta abajo</a>.",
 "S8NiVnBNcj2KhEoFpSlMMw":"<a href=\"../../guide/documents/structure.html\">Estructura</a>",

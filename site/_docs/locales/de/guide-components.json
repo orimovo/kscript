@@ -259,7 +259,7 @@
 "ZABw8fb8NZgVSs8dG4xMms":"<code>@pending</code> ist die Klassenform von <code>live-loading</code>, das ein Element ein- und ausblendet. Verwende es für eine Animation, während eine Aktion läuft, und umschließe die Animation in deinem Stylesheet mit <code>@media (prefers-reduced-motion: no-preference)</code>, damit Besucher, die weniger Bewegung wünschen, sie nicht sehen.",
 "ZOoUmMZUr6E1eyNRHhuUZW":"fn oder method",
 "Z_oYHIXKibftFUoJd6htrm":"Ein Dokument wird einmal gezeichnet, daher behält eine Komponente darin keinen Zustand zwischen den Zeichnungen.",
-"ZeNMOFWAK0-dQWIFrKHoxS":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> hat eine Rezeptkarte mit allen vier: einer Seite, einem Desktopfenster, dem Terminal und einem Dokument.",
+"ZeNMOFWAK0-dQWIFrKHoxS":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> hat eine Rezeptkarte mit allen vier: einer Seite, einem Desktopfenster, dem Terminal und einem Dokument.",
 "Zh47iHHrl8IgT-6tfW2KnP":"Fokus, wachsender Text und ausstehende Klassen",
 "ZiqDpyjqvxSBKJJRn4RXuF":"Eine Komponente ist ein wiederverwendbarer Teil einer KScript-Website. Gib ihr typisierte Eingaben und rendere sie mit einem Tag. Zustand, Ereignishandler, Bindings und Direktiven wie <code>@focus()</code> machen die Komponente automatisch lebendig. Die Seitenlaufzeit sendet Aktionen und aktualisiert die Komponente.",
 "ZwU-KxQUv9RxpS6KX4a47T":"<a href=\"../../guide/components/test-a-component.html\">Eine Komponente testen</a>",

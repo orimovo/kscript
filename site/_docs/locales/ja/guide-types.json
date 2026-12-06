@@ -344,7 +344,7 @@
 "dl52fBAp1PLqTz7uHTla2J":"独自のメッセージにするには、<code>try each</code> の最後にスローする <code>_ =&gt;</code> 行を置きます:",
 "dpCs6wuw-1HzzQ725p-t0v":"パスワードは ******** と表示されます。これは echo、ログ、JSON、エラーメッセージのいずれにも当てはまります。また、== で比較することはできません。タイミングから情報が漏れるおそれがあるためです。保存する場合はハッシュ化してください。そして…",
 "dqgty0GDVrtDxYwOu4KAg8":"<code>:</code>で区切られた6組の小文字のペア。",
-"dsNRRcJBZ9MvG3R8JoZrkO":"<code>as set</code>と<code>as list</code>はリストと<a href=\"https://github.com/kylepantall/kscript/blob/master/docs/methods/set.md\">セット</a>の間を変換します。セットは各項目を1回だけ保持するため、<code>['tea', 'milk', 'tea'] as set</code>は2項目を保持し、<code>$set as list</code>は追加された順序でリストとして返します：",
+"dsNRRcJBZ9MvG3R8JoZrkO":"<code>as set</code>と<code>as list</code>はリストと<a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">セット</a>の間を変換します。セットは各項目を1回だけ保持するため、<code>['tea', 'milk', 'tea'] as set</code>は2項目を保持し、<code>$set as list</code>は追加された順序でリストとして返します：",
 "dtnYGMyLHGyN3YPvFVgt8x":"引用符なしの値",
 "eGCQS_xg5B1FsCUpVuZfg2":"<code>strength</code> が問題を検出しなかった場合は True になります。",
 "eGatESul-8ey5fONOnTuhI":"<code>natives/</code>以下（サブフォルダを含む）のすべてのファイル内の型と列挙型は、プロジェクト自身のネイティブ型です。<a href=\"../../guide/projects.html#project-settings-kscriptjson\">kscript.json</a>内の<code>&quot;natives&quot;</code>は、他のフォルダやグロブを指定し、<code>kscript make native</code>はリストされた最初のフォルダに書き込みます：",

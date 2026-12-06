@@ -89,7 +89,7 @@
 "hpvTF9U88oCL04QWXlkJXH":"Variables de entorno · Documentación de KScript",
 "iAmOZ3F8Ov1g4qQQIM5A7W":"Ponlo a <code>1</code> para mantener cada variable de un cuerpo compilado en ámbitos buscados por nombre, como hace el intérprete, y comprobar si las ranuras cambian lo que hace un script. Más en <a href=\"../guide/language.html\">El lenguaje</a>.",
 "iR4JLP_LMJcpGdw7Rm4gXF":"Un token de GitHub que <code>kscript update</code> y <code>kscript ide install</code> envían con sus peticiones, para que no tengan los mismos límites que las peticiones sin token, por ejemplo en un runner de CI compartido. Más información en <a href=\"../guide/install.html\">Instalación y editores</a>.",
-"jpyeP694nUmh6EVsPa3TBP":"Cuando no se define: <code>kylepantall/kscript</code>.",
+"jpyeP694nUmh6EVsPa3TBP":"Cuando no se define: <code>orimovo/kscript</code>.",
 "l5yBQNSmaVXG37rMmwja8p":"<a href=\"#env-kscript-secret\">KSCRIPT_SECRET</a>",
 "lKBvAY0vHDBxPAoSaZpp5w":"<a class=\"prev\" href=\"../reference/editor.html\"><span>Anterior</span>Comandos y ajustes de VS Code</a><a class=\"next\" href=\"../reference/types.html\"><span>Siguiente</span>Tipos integrados</a>",
 "mAQEWGUz2q2pi6vZIYVf4m":"<a href=\"#env-kscript-serve-in-docker\">KSCRIPT_SERVE_IN_DOCKER</a>",

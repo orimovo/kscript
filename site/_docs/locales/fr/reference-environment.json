@@ -97,7 +97,7 @@
 "ph2ffma6b5egE3KXrdnHA1":"Service et Docker",
 "qZpDyOjtyoFNrW3mgvpa3k":"<a href=\"#env-kscript-use\">KSCRIPT_USE</a>",
 "rWetsl1kBrXzSgGENYh4sF":"<a href=\"#env-kscript-storage-root\">KSCRIPT_STORAGE_ROOT</a>",
-"r_XS7kIGl6i5x5eG6mlgIC":"Quand elle n'est pas définie : <code>kylepantall/kscript</code>.",
+"r_XS7kIGl6i5x5eG6mlgIC":"Quand elle n'est pas définie : <code>orimovo/kscript</code>.",
 "rc6I9XF17aORfHUlpjZG5R":"Quand elle n'est pas définie : le dossier du projet.",
 "rqfbtpAI_-JN2CGFsOKRp5":"Un jeton OAuth que KScript.AI envoie à la place d'une clé d'API, lorsque <code>ANTHROPIC_API_KEY</code> n'est pas défini. Sans l'un ni l'autre, il utilise le profil <code>ant auth login</code> enregistré. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
 "rz117s1n3CNBxf8cZFPKeY":"Quand elle n'est pas définie : la dernière version publiée.",

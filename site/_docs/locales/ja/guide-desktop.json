@@ -29,7 +29,7 @@
 "GoJQxBWOSLosdmDf7JXWvH":"<a href=\"#how-a-window-works\">ウィンドウの仕組み</a>",
 "HJ43ACxPiQzy68fUuFga2j":"<a href=\"#inputs\">入力</a>",
 "Idi4rDNgr_eagXrhrW1G0T":"<a href=\"../guide/desktop.html\" aria-current=\"page\">デスクトップアプリ</a>",
-"JKQIZALohnU4hq5TYogWta":"<a href=\"https://github.com/kylepantall/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>は完全な例です。クリック可能なボード、タイマー、コントロールを備えたライフゲームで、ルールはターミナル版とブラウザ版で共有されています。",
+"JKQIZALohnU4hq5TYogWta":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>は完全な例です。クリック可能なボード、タイマー、コントロールを備えたライフゲームで、ルールはターミナル版とブラウザ版で共有されています。",
 "Jid_LJcqjsC6FpgbNBmpCx":"スタイル",
 "JrFgBR3fkHeR01nVonmAri":"使い始めるには、パッケージをインポートして<code>Window { }</code>ブロック(XMLでは<code>&lt;KScript.Window&gt;</code>)を記述します。",
 "LITMufGR0NCJWHAZ6pGSZ3":"<code>Column</code>は内容を上から下へ、<code>Row</code>は左から右へ、<code>Grid</code>は等幅の列に配置します。<code>Column</code>は<code>gap</code>、<code>align</code>、<code>scroll</code>を、<code>Row</code>は<code>gap</code>、<code>align</code>、<code>wrap</code>を、<code>Grid</code>は<code>columns</code>と<code>gap</code>を受け取ります。<code>Box</code>はセル、カード、パネルなどの矩形で、他の要素を入れることができ、<code>on_click</code>と<code>border</code>を受け取ります。<code>Spacer(size)</code>は余白を追加します:",

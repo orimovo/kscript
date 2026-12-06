@@ -2,7 +2,7 @@
 "-YJDUiGisCHHICJUFxC2zs":"<a href=\"../guide/formatting/what-it-changes.html\">변경되는 항목</a>",
 "-xio7YgE4dQ-VGbq6O11fD":"본문은 <code>=&gt;</code> 줄에 그대로 둬요.",
 "0X9C4c24nIjiT4kiSLTAtp":"프로젝트 규칙",
-"1V4XFuAjNM9j14_Mr7YYPB":"<a href=\"https://github.com/kylepantall/kscript/blob/master/KScript.Language/Formatting/Styles/base.kscript\">내장 KScript 스타일</a>은 CLI와 편집기의 기본값을 설정해요. <code>kscript.json</code> 옆에 <code>kscript.rules.kscript</code>을 두세요. 명령줄과 편집기 모두 프로젝트 파일을 검사하거나 서식을 지정할 때 이 파일을 읽어요.",
+"1V4XFuAjNM9j14_Mr7YYPB":"<a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Language/Formatting/Styles/base.kscript\">내장 KScript 스타일</a>은 CLI와 편집기의 기본값을 설정해요. <code>kscript.json</code> 옆에 <code>kscript.rules.kscript</code>을 두세요. 명령줄과 편집기 모두 프로젝트 파일을 검사하거나 서식을 지정할 때 이 파일을 읽어요.",
 "1afqf48IohgeLdT_zdWzgz":"<a href=\"../../guide/formatting/in-the-editor.html\" aria-current=\"page\">편집기에서</a>",
 "2Jm8bu-NCpNFZtIMWYWjkx":"체인은 한 줄에 유지돼요.",
 "2M02SBlZUtmA6UL4l4IqHd":"레이아웃 함수는 일반 배치를 사용하도록 <code>'one_per_line'</code>, <code>'inline'</code> 또는 <code>null</code>을 반환해요. 예를 들어, 이 규칙은 빈 블록을 <code>Something(val1, val2) {}</code>로 축약하고, 블록에 내용이 있을 때는 끝에 쉼표를 붙여 인수를 펼쳐요.",

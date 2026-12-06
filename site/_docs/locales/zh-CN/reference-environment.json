@@ -77,7 +77,7 @@
 "flE8xu9meCvh5Wou74mzhi":"在命令前面加上变量来为单次命令设置，或在shell、CI设置或Dockerfile中导出。项目<code>.env</code>文件中的值也会成为环境变量，除非该变量已被设置。",
 "fvg_EovIS9k-ZdWs_yFmY8":"<a href=\"#env-anthropic-api-key\">ANTHROPIC_API_KEY</a>",
 "gcPS2iJyljGQXeSEwC7tx2":"<a href=\"#env-force-color\">FORCE_COLOR</a>",
-"h_Pbea0VwFn6UfNyaT5tg8":"未设置时:<code>kylepantall/kscript</code>。",
+"h_Pbea0VwFn6UfNyaT5tg8":"未设置时:<code>orimovo/kscript</code>。",
 "hdllhATSoGcp9oiLEHgZb2":"<a href=\"#env-kscript-no-modify-path\">KSCRIPT_NO_MODIFY_PATH</a>",
 "hp4Z8ePd3C-fMFh_791DRX":"由GitHub Actions等CI服务设置。设置后（且不为<code>false</code>或<code>0</code>），<code>kscript test</code>会运行所有测试，与<code>--all</code>的行为一致。更多内容见<a href=\"../guide/testing.html\">测试</a>。",
 "i5h6CAw6rHOj9whge3UQC3":"设置为 <code>1</code> 后，编译后的代码体会保持为一系列小函数，而不会将繁忙的代码体转换为 .NET 方法，用于检查这一步是否改变了脚本的行为。更多内容参见 <a href=\"../guide/language.html\">语言</a>。",

@@ -1,5 +1,5 @@
 {
-"0MVsb_YvtFSL0E-BAc4jgx":"<a href=\"https://github.com/kylepantall/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>은 완전한 예제입니다. 클릭 가능한 보드, 타이머, 조작 버튼을 갖춘 생명 게임이며, 같은 규칙을 터미널 버전과 브라우저 버전이 공유합니다.",
+"0MVsb_YvtFSL0E-BAc4jgx":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>은 완전한 예제입니다. 클릭 가능한 보드, 타이머, 조작 버튼을 갖춘 생명 게임이며, 같은 규칙을 터미널 버전과 브라우저 버전이 공유합니다.",
 "0jc4ExevPNfh_F-mXnoTxm":"kscript compile는 창 스크립트를 KScript나 .NET이 설치되지 않은 컴퓨터에서도 실행되는 앱으로 바꿔요:",
 "4dMYkjjbcpwCPcC2STeTjF":"<code>Timer</code>은 <code>when</code>가 참인 동안 타이머에 따라 <code>on_tick</code> 핸들러를 실행해요:",
 "4h-XCSZMRlNZJh_WwFaKL1":"<a href=\"../../guide/desktop/building-the-app.html\" aria-current=\"page\">앱 빌드하기</a>",

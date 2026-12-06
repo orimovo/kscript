@@ -41,7 +41,7 @@
 "7PcaBR8ao5luBG9cXYIH2V":"le terrain de jeu",
 "7bIjS_FufzOrSguriI1eOz":"Le code de sortie est 0, le code passé à <code>exit</code>, ou 3 lorsque le script s'arrête sur une erreur, affichée sous la forme <code>file:line:column: Type: message</code>. 2 signifie que la ligne de commande elle-même était incorrecte (voir <a href=\"../guide/projects.html#exit-codes\">codes de sortie</a>). Ctrl+C arrête un script, et ses blocs <code>finally</code> s'exécutent quand même.",
 "8L4OoB2mEUXUUZgACr7ljw":"Exécutez un script.",
-"8miE1bqSFqSzFGK1DUfAhF":"<code>kscript check &lt;folder&gt;</code> signale les mêmes problèmes en ligne de commande, pour l'intégration continue. Voir <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/language-server.md\">le serveur de langage</a> pour son fonctionnement.",
+"8miE1bqSFqSzFGK1DUfAhF":"<code>kscript check &lt;folder&gt;</code> signale les mêmes problèmes en ligne de commande, pour l'intégration continue. Voir <a href=\"https://github.com/orimovo/kscript/blob/master/docs/language-server.md\">le serveur de langage</a> pour son fonctionnement.",
 "9OHDPbkO2FtrMRLY511aYM":"<code>--hide</code> retire des pages et des entrées de référence, ainsi que tous les liens vers elles et leurs entrées de recherche, sous forme de liste séparée par des virgules :",
 "9hgIpLdGoQ2gLeX8cqjkxP":"<a href=\"../guide/install/reading-the-docs.html\">Lire la documentation</a>",
 "9zV1WoiqgzuV4JehOn3qEK":"<a class=\"prev\" href=\"../../guide/install/installing-by-hand.html\"><span>Précédent</span>Installation manuelle</a><a class=\"next\" href=\"../../guide/install/reading-the-docs.html\"><span>Suivant</span>Lire la documentation</a>",

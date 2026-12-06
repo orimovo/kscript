@@ -210,7 +210,7 @@
 "tQJnF3cfj6gi6AskQKXx-J":"Struktur · KScript-Dokumentation",
 "tkZnACoIdYVQoruUWYYEEe":"Eine Vorlage ist das Gesamtbild eines Dokuments. template: wählt das Gesamtbild. Jede Einstellung unter Seite und Stil kann es dann weiter ändern.",
 "uMQG1H_3VwJq9SnXfjK2XJ":"<a class=\"prev\" href=\"../../guide/documents/fonts-and-characters.html\"><span>Zurück</span>Schriftarten und Zeichen</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Weiter</span>Skripte testen: kscript test</a>",
-"ugL5p8_KjlHTK60bvMy61l":"Der Ordner <a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> enthält ein vollständiges Papier, einen Bericht, einen Brief und eine Rechnung. <code>kscript make document</code> startet ein neues Dokument.",
+"ugL5p8_KjlHTK60bvMy61l":"Der Ordner <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> enthält ein vollständiges Papier, einen Bericht, einen Brief und eine Rechnung. <code>kscript make document</code> startet ein neues Dokument.",
 "unbrVyHo4KNVMGs43B8eb5":"Tabellen · KScript-Dokumentation",
 "v9WElD2XFFXi-4lmaNr3rV":"Ein Markdown-Fence ist bereits ein Dokument. Er hat die <code>-&gt;convert(to: html)</code>, <code>-&gt;convert(to: latex)</code>, <code>-&gt;words()</code> und <code>-&gt;pages()</code> des Dokuments, und <code>-&gt;save()</code> rendert es als PDF, Word, LaTeX oder HTML anhand der Dateiendung des Pfads oder <code>as:</code>.",
 "vcLiMnkHxJd6vV6DK_kNBv":"Text in <code>Paragraph</code>, <code>Item</code>, Beschriftungen und Titeln kann Folgendes verwenden:",

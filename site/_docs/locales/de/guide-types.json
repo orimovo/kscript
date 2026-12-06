@@ -205,7 +205,7 @@
 "N36Y11R_c2dYg07rLQnVdZ":"Zeichenkettenmethoden, die es beibehält",
 "N4pY62HuZ1SX4-lSKhADxG":"<a href=\"../../guide/types/csv.html\" aria-current=\"page\">CSV</a>",
 "NBEhV5fWkk_mM2_a1_uVrL":"Ein Wert wird zuerst in den Basistyp umgewandelt, dann normalisiert, dann gegen die Regeln geprüft, und zuletzt ermittelt seine <code>value</code>-Regel, falls er eine hat, wofür er steht. Ein Wert, der durchfällt, meldet jede Regel, gegen die er verstößt. Regeln an einem Feld funktionieren genauso: <code>title: string(min: 1)</code>.",
-"NCuYGzBr8DPYG6Yd0v-tJ_":"<code>as set</code> und <code>as list</code> wechseln zwischen einer Liste und einem <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/methods/set.md\">Set</a>. Ein Set behält jedes Element nur einmal, daher enthält <code>['tea', 'milk', 'tea'] as set</code> zwei Elemente, und <code>$set as list</code> gibt sie als Liste in der Reihenfolge zurück, in der sie hinzugefügt wurden:",
+"NCuYGzBr8DPYG6Yd0v-tJ_":"<code>as set</code> und <code>as list</code> wechseln zwischen einer Liste und einem <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Set</a>. Ein Set behält jedes Element nur einmal, daher enthält <code>['tea', 'milk', 'tea'] as set</code> zwei Elemente, und <code>$set as list</code> gibt sie als Liste in der Reihenfolge zurück, in der sie hinzugefügt wurden:",
 "NN5h-ef1c1Ri56ACE4gNJs":"In Kleinbuchstaben.",
 "NQcfehvtk0cTM_ib2EP9TG":"Ein Regex-Literal wird zwischen Schrägstrichen geschrieben, die Flags folgen danach. Benannte Gruppen werden über ihren Namen zurückgegeben:",
 "NQtiP-hXF5mB5Pz7tb--IZ":"Projektvorgaben in kscript.json",

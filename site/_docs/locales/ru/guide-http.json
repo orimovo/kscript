@@ -412,7 +412,7 @@
 "u-6caFhhJ6TbdbWJ_quiH-":"Путь",
 "u0ohf5wUEgXLRes_TxybGG":"Требует CSRF-токен сеанса в каждом запросе, кроме <code>GET</code>, <code>HEAD</code> и <code>OPTIONS</code>, передаваемый как поле формы <code>_token</code> или заголовок <code>X-CSRF-Token</code>. Без него <code>419 Page Expired</code>. Веб-маршруты в файле, который импортирует KScript.Auth, получают токен автоматически (см. <a href=\"../../guide/auth.html#forms-and-csrf\">Формы и CSRF</a>).",
 "u8xhLNysZrZLoXqKWxeiBB":"<a href=\"../../guide/http/basic-routing.html\" aria-current=\"page\">Базовая маршрутизация</a>",
-"uJbDHHI7y3niHwNu8dJov5":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/http-app\"><code>samples/http-app</code></a> — это полноценный сайт с веб-маршрутами, API-маршрутами, контроллером, представлениями, собственным промежуточным ПО и <code>kscript.json</code>.",
+"uJbDHHI7y3niHwNu8dJov5":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/http-app\"><code>samples/http-app</code></a> — это полноценный сайт с веб-маршрутами, API-маршрутами, контроллером, представлениями, собственным промежуточным ПО и <code>kscript.json</code>.",
 "ucLxIunzw20rd1DdoNwueO":"<a href=\"../../guide/http/api-docs-openapi.html\">Документация API: OpenAPI</a>",
 "utUDyiZANzXcEgPCIbZayO":"Контроллеры",
 "uwEn-hY1w6doWI6C-5MLX9":"Промежуточное ПО применяется на четырёх уровнях, и самый внешний из них выполняется первым:",

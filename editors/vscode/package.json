@@ -6,7 +6,7 @@
   "publisher": "kylepantall",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kylepantall/kscript"
+    "url": "https://github.com/orimovo/kscript"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -952,9 +952,9 @@
     "vscode-textmate": "^9.3.2"
   },
   "icon": "icon.png",
-  "homepage": "https://github.com/kylepantall/kscript#readme",
+  "homepage": "https://github.com/orimovo/kscript#readme",
   "bugs": {
-    "url": "https://github.com/kylepantall/kscript/issues"
+    "url": "https://github.com/orimovo/kscript/issues"
   },
   "keywords": [
     "kscript",

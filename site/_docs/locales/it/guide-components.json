@@ -242,7 +242,7 @@
 "ZHuH6c5-xNUzv_bXeVROaW":"<a href=\"#switching-classes\">Cambiare classi</a>",
 "ZS5Has_WvbqmX7bzQSjym2":"Il frammento finale normale è quello autorevole. Renderizza il contenuto finale dallo stato oppure usa <code>@skip_render()</code> per conservare l'output in streaming.",
 "ZXaWH5BYxgYhLC0JA7i380":"Un valore letto come tipo (rifiutato se non lo è)",
-"ZZVArCXJiO7QyXp6qcmug_":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> ha una scheda ricetta con tutti e quattro: una pagina, una finestra desktop, il terminale e un documento.",
+"ZZVArCXJiO7QyXp6qcmug_":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> ha una scheda ricetta con tutti e quattro: una pagina, una finestra desktop, il terminale e un documento.",
 "Z_yKPwc3iAKhRLpIG3POns":"Il contenitore che scorre quando il puntatore si avvicina ai bordi. Il valore predefinito è il primo antenato scorrevole.",
 "ZcQTs2twQCntqY5y7EPrN2":"All'interno di <code>Document</code>, un componente disegna con il proprio <code>render</code> del documento. Ciò che aggiunge va dove è scritto, quindi un titolo in una parte inserita in un <code>Section</code> diventa una sottosezione.",
 "Zp1Pbr_qYoJLSihKaGgzva":"<code>wire:click</code> e <code>wire:submit</code>",

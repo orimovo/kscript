@@ -30,7 +30,7 @@
 "4Oa7v2Rc4zS0QqXBKxr_z2":"<code>Invoice</code> 根据项目列表生成整张发票。每个项目包含 <code>description</code>、<code>quantity</code>（默认为 1）以及 <code>price</code> 或 <code>amount</code>。小计、税额和总额会自动计算：",
 "4Rh44ilIP51SCJbOwPj705":"<code>numeric</code> 或 <code>author-year</code>。",
 "4bOfFxXiyDtCKVgZ33qL2_":"以文件扩展名或 <code>as:</code> 所选的格式保存。",
-"4iq8ThGpyNXmYsePKhltGO":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> 文件夹中包含一篇完整的论文、一份报告、一封信函和一张发票。<code>kscript make document</code> 用于新建一个文档。",
+"4iq8ThGpyNXmYsePKhltGO":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> 文件夹中包含一篇完整的论文、一份报告、一封信函和一张发票。<code>kscript make document</code> 用于新建一个文档。",
 "4nzgio-g4XoBT4LEDvWt0s":"<a href=\"../guide/documents/parts-as-components.html\">将部件作为组件</a>",
 "4o3qnBH_F8Kp0VI91Ue3TC":"编写文本",
 "5-nt5s2wE-4FP6vcIoPanI":"<a href=\"#footnotes-and-cross-references\">脚注与交叉引用</a>",

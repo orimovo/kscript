@@ -255,7 +255,7 @@
 "amDEQeYyBvB-Hij9iYb2Th":"<a href=\"../../guide/components/component-styles.html\" aria-current=\"page\">组件样式</a>",
 "arjQmyyySsBQMfTblE66hY":"在事件停止持续该时长后等待,然后只运行一次。",
 "as4WCRGreIC2GZf_HA3Rt5":"<a href=\"../guide/components/build-your-first-component.html\">构建你的第一个组件</a>",
-"b23KZeyLU3n3IwScOH8XWd":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> 只有一张包含全部四项的配方卡：一个页面、一个桌面窗口、终端和一份文档。",
+"b23KZeyLU3n3IwScOH8XWd":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> 只有一张包含全部四项的配方卡：一个页面、一个桌面窗口、终端和一份文档。",
 "bELGUbKdYTnzWiq5ay-ck1":"拖动的是元素的一个幻影副本而非元素本身,并拖到<code>on-drop</code>目标上。普通点击仍会运行元素的<code>on-click</code>。",
 "bFAlkrFS_eE0u9L4_C5VsD":"<a href=\"../guide/components/nesting-identity-and-lazy-rendering.html\">嵌套、标识与惰性渲染</a>",
 "bKUI3gOHRvG9ZQUjctlqs8":"将此代码块粘贴到 <code>index.html</code> 中，然后点击<strong>运行</strong>。该操作会将文本发送到名为 <code>progress</code> 的元素。在较长的操作中，每个数据块都可以在操作完成前显示。",

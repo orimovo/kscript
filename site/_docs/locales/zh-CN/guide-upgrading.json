@@ -246,7 +246,7 @@
 "uLLuA8M8bpoeGND28uG8Hg":"可拥有的行与文件用户 · KScript 文档",
 "uQDfnzr_6-59GlG1CJ3GK7":"无:<code>.env</code> 和 <code>.env.&lt;env&gt;</code> 单独读取,用于 <code>@env()</code>",
 "uTrHHmMwN77WYReH4WGK5a":"<code>kebab-case</code> 文件名:<code>middleware/request-id.kscript</code>、<code>lib/notes-client.kscript</code>",
-"v-8KMnyyFLesFea79R2R3P":"内置名称不会再偏离这些规则。引擎会在包注册每个语句、参数、命令、方法和字段时进行检查,并拒绝违反规则的名称,因此新包无法重新引入带连字符的参数,或为 <code>-&gt;count()</code> 引入第二个名称。<a href=\"https://github.com/kylepantall/kscript/blob/master/docs/contributing.md\">KScript 开发</a>中列出了这些规则。",
+"v-8KMnyyFLesFea79R2R3P":"内置名称不会再偏离这些规则。引擎会在包注册每个语句、参数、命令、方法和字段时进行检查,并拒绝违反规则的名称,因此新包无法重新引入带连字符的参数,或为 <code>-&gt;count()</code> 引入第二个名称。<a href=\"https://github.com/orimovo/kscript/blob/master/docs/contributing.md\">KScript 开发</a>中列出了这些规则。",
 "vCems1GjFpx6KbDecCyPwE":"<code>redirect</code> 语句",
 "vJcVlYjO-VSlTU0oD2HNc7":"关于某个值的简单事实是字段,使用点号读取,不带方括号:<code>$file.name</code>、<code>$file.size</code>、<code>$response.status</code>、<code>$date.year</code>。调用字段(<code>$file-&gt;name()</code>)会报错并说明原因。对任何值都可用 <code>-&gt;count()</code> 进行计数。",
 "vQL7EvETHtNKNglgCiFMZG":"<a href=\"../guide/upgrading/ownable-rows-and-file-users.html\">可拥有的行与文件用户</a>",

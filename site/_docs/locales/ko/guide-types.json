@@ -464,7 +464,7 @@
 "qr6Akf1SdRPhF5sYN1P1fb":"생성자",
 "qsFoQSZCARyuItMDagqBeR":"<a href=\"../../guide/types/date-formats.html\">날짜 형식</a>",
 "r4PIGpkTfoNrHYLNpKzlcj":"이름의 개수: <code>2</code>.",
-"r7Y9DiwLuYxdd51PSa7h7B":"<code>as set</code>과 <code>as list</code>는 목록과 <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/methods/set.md\">집합</a> 사이를 오가요. 집합은 각 항목을 한 번만 보관하므로, <code>['tea', 'milk', 'tea'] as set</code>는 두 항목을 가지고, <code>$set as list</code>는 추가된 순서대로 목록으로 돌려줘요:",
+"r7Y9DiwLuYxdd51PSa7h7B":"<code>as set</code>과 <code>as list</code>는 목록과 <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">집합</a> 사이를 오가요. 집합은 각 항목을 한 번만 보관하므로, <code>['tea', 'milk', 'tea'] as set</code>는 두 항목을 가지고, <code>$set as list</code>는 추가된 순서대로 목록으로 돌려줘요:",
 "rA4cIo0EdYV55tcTbj_oq2":"<a href=\"../../guide/types/slash-paths.html\">슬래시 경로</a>",
 "rC5VWiLMx8WFa2d29w5Z67":"네이티브 값도 여전히 텍스트이며, 정리 후에는 같은 텍스트와 같다고 비교됩니다. 이메일은 도메인을 소문자로 만들어 비교합니다. 의미가 있는 문자열 메서드는 그대로 유지되며…",
 "rGHJcjhgI3xawqvFPQDNhz":"<a href=\"#constructors\">생성자</a>",

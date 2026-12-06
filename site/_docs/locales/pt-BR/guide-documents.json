@@ -64,7 +64,7 @@
 "EUSyRrwgLSBvKXhFFtkiHM":"Um link: um endereço web, <code>mailto:</code>, ou um arquivo ou <code>#place</code> sem esquema. Qualquer outra coisa, como <code>javascript:</code>, permanece como texto.",
 "EjkTrjFo5mb_ktR96Ztefw":"<a class=\"prev\" href=\"../../guide/documents/tables.html\"><span>Anterior</span>Tabelas</a><a class=\"next\" href=\"../../guide/documents/citations-and-references.html\"><span>Próximo</span>Citações e referências</a>",
 "Es73Ezc7z3X1UlzKheq_jS":"<a href=\"#citations-and-references\">Citações e referências</a>",
-"FAwZQv4lu0MkebWg210Eqv":"A pasta <a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> tem um artigo completo, um relatório, uma carta e uma fatura. <code>kscript make document</code> inicia um novo.",
+"FAwZQv4lu0MkebWg210Eqv":"A pasta <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> tem um artigo completo, um relatório, uma carta e uma fatura. <code>kscript make document</code> inicia um novo.",
 "FQCeaPbjoUjMUOa8ZPSQSq":"to: salva o documento quando o bloco termina. A extensão define o formato, e uma lista de caminhos salva vários formatos:",
 "FWsc8i7RrnF-whyyfZvrla":"<a href=\"../guide/documents/templates.html\">Modelos</a>",
 "FrPc7SZpFA_TO6M2E_Y4St":"<a href=\"#saving-documents\">Salvando documentos</a>",

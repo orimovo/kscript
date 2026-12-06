@@ -43,7 +43,7 @@
 "LVyofvOoTkuI_JrQVAcY4v":"Wenn nicht gesetzt: von deinem Terminal gesetzt.",
 "LrOBJzLMkGYFoX2r_g6XMh":"Setze <code>1</code> und <code>kscript serve</code> wendet ausstehende Migrationen vor dem Ausliefern an und bricht ab, wenn eine fehlschlägt. <code>kscript serve --docker</code> setzt sie im Container, sodass du es nicht selbst tun musst. Mehr unter <a href=\"../guide/projects.html\">Projekte und kscript.json</a>.",
 "MFB5_Kt5IHk8wZX57ZgUda":"Wenn nicht gesetzt: der veröffentlichte KScript-Quellcode.",
-"MPvlNHDD80wEQfUMFSu0HU":"Wenn nicht gesetzt: <code>kylepantall/kscript</code>.",
+"MPvlNHDD80wEQfUMFSu0HU":"Wenn nicht gesetzt: <code>orimovo/kscript</code>.",
 "NYWBW2tqR1rkhZi9Zu9mRc":"<a href=\"#env-kscript-source\">KSCRIPT_SOURCE</a>",
 "Nt-bZnT_trS2Frsjatu8lP":"<a href=\"#env-kscript-jit-handover\">KSCRIPT_JIT_HANDOVER</a>",
 "OMHzTykrTCJPP2tGC8p0jJ":"Das Geheimnis der App: <code>kscript serve</code> signiert damit Live-Seiten und Komponenten, und <code>@signed_url()</code>, <code>@encrypt()</code> und <code>@decrypt()</code> verwenden daraus abgeleitete Schlüssel. Setze einen langen, zufälligen Wert, damit bereits geöffnete Seiten, signierte Links und verschlüsselte Werte nach einem Neustart weiter funktionieren und jeder Server hinter einem Load Balancer sie akzeptiert. Mehr unter <a href=\"../guide/components.html\">Komponenten</a>.",

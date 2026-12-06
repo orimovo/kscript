@@ -11,8 +11,8 @@ public sealed class RepoCommandTests : IDisposable
         RepoCommand.Run(new[] { "add", repository }, TextWriter.Null, TextWriter.Null, cwd ?? root);
 
     [Theory]
-    [InlineData("kylepantall/kscript")]
-    [InlineData("waggr-gb/isolink-connect")]
+    [InlineData("orimovo/kscript")]
+    [InlineData("orimovo/isolink-connect")]
     [InlineData("waggr-gb/new-library")]
     [InlineData("orimovo/another-repository")]
     public void OfficialRepositoriesAreAvailableWithoutWritingARegistry(string repository)

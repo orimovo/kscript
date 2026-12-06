@@ -217,7 +217,7 @@
 "l1fNKUy2Klj5nF2JtuMySy":"<a href=\"#kscriptjson\">kscript.json</a>",
 "lM9-0WyWvroGjR7NVkZPpq":"fix (KS6012)",
 "lTWbUhrQvmJPGJq9r4mw24":"<code>-&gt;cells(header?, as?)</code>, <code>-&gt;cells(column: at, header?, as?)</code>; <code>-&gt;cells(row: 0)</code>는 한 행을, <code>-&gt;cells(columns)</code>는 모든 열을, <code>-&gt;cells(row: 0, column: 'price')</code>는 한 셀을 읽습니다. 숫자로 적힌 셀은 숫자이며, 헤더는 첫 줄에서 결정됩니다",
-"ll5O-2U-59sQ4V5dC0nklc":"기본 제공 이름이 이 규칙에서 벗어날 수는 없습니다. 엔진은 패키지가 등록하는 각 구문, 인자, 명령, 메서드, 필드를 검사하고 규칙을 어기면 거부하므로, 새 패키지가 하이픈이 붙은 인자나 <code>-&gt;count()</code>의 두 번째 이름을 다시 들여올 수 없습니다. <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/contributing.md\">KScript 작업</a>에 규칙이 나와 있습니다.",
+"ll5O-2U-59sQ4V5dC0nklc":"기본 제공 이름이 이 규칙에서 벗어날 수는 없습니다. 엔진은 패키지가 등록하는 각 구문, 인자, 명령, 메서드, 필드를 검사하고 규칙을 어기면 거부하므로, 새 패키지가 하이픈이 붙은 인자나 <code>-&gt;count()</code>의 두 번째 이름을 다시 들여올 수 없습니다. <a href=\"https://github.com/orimovo/kscript/blob/master/docs/contributing.md\">KScript 작업</a>에 규칙이 나와 있습니다.",
 "lvrtYIGw8OjH3HVZo09yvP":"<code>-&gt;convert(to: json, indented)</code>, <code>-&gt;convert(to: yaml)</code>, <code>-&gt;convert(to: csv, headers: [...])</code>; <code>-&gt;to(type: json)</code>는 짧은 형식입니다",
 "m3JjWoqYpJvKJX81xKCnDh":"(위의) 테스트를 도는 <code>for</code> 반복문",
 "mC9_ArMyED-jV7pWa06eXq":"<code>--output</code>는 항상 결과를 출력하는 방식이고, <code>--syntax</code>는 항상 스크립트를 두 형식 중 무엇으로 작성하는지를 나타냅니다.",

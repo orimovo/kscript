@@ -135,7 +135,7 @@
 "ThbVfko5oIDMfW1YYHx8oF":"<a href=\"../../guide/upgrading/arguments.html\" aria-current=\"page\">Argumentos</a>",
 "TjgEm0hmSuHDmB2RDgkIq6":"<a href=\"../guide/upgrading/text-names-and-values.html\">Texto, nombres y valores</a>",
 "UOVktlt2DSOl-0rWULvCtg":"<code>if $n lt 10</code>, <code>ge</code>, <code>eq</code>, <code>ne</code> en un archivo <code>.kscript</code>",
-"UjYUCZZDfduNJxreuIjwHg":"Los nombres integrados ya no pueden desviarse de estas reglas. El motor comprueba cada sentencia, argumento, comando, método y campo a medida que un paquete lo registra, y rechaza el que incumpla una regla, así que un paquete nuevo no puede volver a introducir un argumento con guiones ni un segundo nombre para <code>-&gt;count()</code>. <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/contributing.md\">Trabajar en KScript</a> enumera las reglas.",
+"UjYUCZZDfduNJxreuIjwHg":"Los nombres integrados ya no pueden desviarse de estas reglas. El motor comprueba cada sentencia, argumento, comando, método y campo a medida que un paquete lo registra, y rechaza el que incumpla una regla, así que un paquete nuevo no puede volver a introducir un argumento con guiones ni un segundo nombre para <code>-&gt;count()</code>. <a href=\"https://github.com/orimovo/kscript/blob/master/docs/contributing.md\">Trabajar en KScript</a> enumera las reglas.",
 "UmbEjsiVewhDTw4f7fuL08":"cualquier tipo con <code>layout: string = ...</code> y <code>symbols: map = ...</code>",
 "UvPm6X9RhYgL6CFJHwrq83":"<a href=\"../guide/upgrading/commands.html\">Comandos</a>",
 "UxFVu46tsRGZidsCQTl2A-":"la sentencia <code>delete</code>",

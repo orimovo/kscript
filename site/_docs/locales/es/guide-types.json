@@ -511,7 +511,7 @@
 "vEKAD2D1jzkKhLf3Id5f82":"En XML, los mismos tipos son atributos y elementos de <type>:",
 "vRDB1rx9janGWGWfKlPucF":"Un tipo registrado con <code>@set_exchange_rate()</code> para esta ejecución.",
 "vX_udYkynHN2cbRUpbAs00":"<a href=\"#checked-conversions-with-as\">Conversiones comprobadas con as</a>",
-"v_3cExZenDgSTa9_ZhWioz":"<code>as set</code> y <code>as list</code> pasan de una lista a un <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/methods/set.md\">conjunto</a>. Un conjunto guarda cada elemento una sola vez, así que <code>['tea', 'milk', 'tea'] as set</code> contiene dos elementos, y <code>$set as list</code> los devuelve como lista en el orden en que se añadieron:",
+"v_3cExZenDgSTa9_ZhWioz":"<code>as set</code> y <code>as list</code> pasan de una lista a un <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">conjunto</a>. Un conjunto guarda cada elemento una sola vez, así que <code>['tea', 'milk', 'tea'] as set</code> contiene dos elementos, y <code>$set as list</code> los devuelve como lista en el orden en que se añadieron:",
 "vdi19sJA_NoAqFbiYd6rKJ":"Leer lo que capturó el patrón",
 "veJuDXfq2eBkzhTChR3lWf":"En el editor, <code>-&gt;</code> sobre un valor del tipo ofrece los métodos del resultado (aquí, los de un número) junto con los del propio tipo, y un método de texto sobre él se marca, ya que fallaría al ejecutarse.",
 "vkxR08gJTcP4TbBhXg2Ia7":"<code>.name</code> (sin el <code>@</code>)",

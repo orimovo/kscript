@@ -69,7 +69,7 @@ namespace KScript.Docs
     /// </summary>
     public sealed partial class DocsSite
     {
-        public const string Repository = "https://github.com/kylepantall/kscript";
+        public const string Repository = "https://github.com/orimovo/kscript";
 
         /// <summary>A guide in docs/: its URL slug, file, sidebar section and title.</summary>
         public sealed record Guide(string Slug, string File, string Section, string NavTitle, string FenceLanguage = "text");

@@ -227,7 +227,7 @@
 "xdG2tuxrSaSLsskTvUW0nE":"<a href=\"../guide/documents/templates.html\">Modèles</a>",
 "yFpJEQUWi6W8facV2cNQpA":"Documents : KScript.Document",
 "yMTQsABJxjImzOWf63RNTD":"<a class=\"prev\" href=\"../../guide/documents/footnotes-and-cross-references.html\"><span>Précédent</span>Notes de bas de page et renvois croisés</a><a class=\"next\" href=\"../../guide/documents/latex.html\"><span>Suivant</span>LaTeX</a>",
-"yPdLYRJMwfOwd65h6Pu5QA":"Le dossier <a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> contient un article complet, un rapport, une lettre et une facture. <code>kscript make document</code> crée un nouveau document.",
+"yPdLYRJMwfOwd65h6Pu5QA":"Le dossier <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> contient un article complet, un rapport, une lettre et une facture. <code>kscript make document</code> crée un nouveau document.",
 "yQq6ugoM5rgVAjsycVYyPi":"<code>Markdown</code> ajoute Markdown comme contenu de document : <code>#</code> les titres deviennent des sections (imbriquées selon leur niveau), avec des paragraphes, des listes, des tableaux, des blocs de code, des citations, des <code>---</code> séparateurs et des <code>![caption](image.png){#id}</code> figures. Les titres et les formules mathématiques peuvent recevoir des identifiants : <code>## Results {#results}</code>, <code>\\[ E = mc^2 \\] {#eq-energy}</code>.",
 "z0OCi8jr7gcA-TGG4j60Iy":"<a href=\"#page-and-style\">Mise en page et style</a>",
 "z8vlpyhqqzXvtQ3ioLpgqJ":"Un modèle est l'apparence générale d'un document. template : choisit l'apparence générale. Chaque réglage sous Page et style peut ensuite la modifier.",

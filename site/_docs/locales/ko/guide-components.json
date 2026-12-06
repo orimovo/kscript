@@ -213,7 +213,7 @@
 "Utyc6FWYrkxiOioByR7XCi":"<a class=\"prev\" href=\"../../guide/components/test-a-component.html\"><span>이전</span>컴포넌트 테스트하기</a><a class=\"next\" href=\"../../guide/components/coming-from-livewire-4.html\"><span>다음</span>Livewire 4에서 오셨나요?</a>",
 "V60eF-XWh44abUtZPhYDw1":"<a href=\"#portals\">포털</a>",
 "VBM3iIIL9PWdkfAi50WjTX":"마크업",
-"VGbofw8G5-Epq1tutiSD5e":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a>에는 네 가지가 모두 담긴 레시피 카드가 하나 있어요: 페이지, 데스크톱 창, 터미널, 문서.",
+"VGbofw8G5-Epq1tutiSD5e":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a>에는 네 가지가 모두 담긴 레시피 카드가 하나 있어요: 페이지, 데스크톱 창, 터미널, 문서.",
 "VU61Cfzt1vNu45yUGor_nL":"컴포넌트의 동작이 실행되는 동안 요소에 클래스를 추가하고, 동작이 끝나거나 실패하면 제거해요.",
 "VheKZsxmuldqIKn3wO2E50":"<code>copy</code>과 함께 쓰면, 드롭 핸들러가 <code>$event.drag_value</code>로 읽는 값입니다.",
 "VhfRPmHpzM-P1V6b7-LbWf":"컴포넌트 · KScript 문서",

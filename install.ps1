@@ -1,6 +1,6 @@
 # Installs the kscript CLI from the latest GitHub release.
 #
-#   irm https://raw.githubusercontent.com/kylepantall/kscript/master/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/orimovo/kscript/master/install.ps1 | iex
 #
 # Options (environment variables, set before running):
 #   $env:KSCRIPT_VERSION = 'v0.1.0'   install a specific release instead of the latest
@@ -12,7 +12,7 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far slower wit
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 & {
-    $repo = if ($env:KSCRIPT_REPO) { $env:KSCRIPT_REPO } else { 'kylepantall/kscript' }
+    $repo = if ($env:KSCRIPT_REPO) { $env:KSCRIPT_REPO } else { 'orimovo/kscript' }
     $version = if ($env:KSCRIPT_VERSION) { $env:KSCRIPT_VERSION } else { 'latest' }
     $installDir = if ($env:KSCRIPT_INSTALL) { $env:KSCRIPT_INSTALL } else { Join-Path $env:LOCALAPPDATA 'Programs\kscript' }
 
@@ -32,7 +32,7 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far slower wit
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("kscript-install-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-        if ($repo -ne 'kylepantall/kscript') { Write-Host "Using releases from $repo (KSCRIPT_REPO)." }
+        if ($repo -ne 'orimovo/kscript') { Write-Host "Using releases from $repo (KSCRIPT_REPO)." }
         Write-Host "Downloading $asset ($version)..."
         $zip = Join-Path $tmp $asset
         Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing

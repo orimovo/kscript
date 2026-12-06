@@ -162,7 +162,7 @@
 "dnNixFJlJjdkK1WJsnpyrQ":"Lettere e fatture",
 "e_P07ZIk6s2m9JbzwG-fkw":"<a href=\"../../guide/documents/writing-text.html\" aria-current=\"page\">Scrivere il testo</a>",
 "efCAghmBdElY3dMZauYnG3":"Figure · Documentazione di KScript",
-"fIcgPzX_BCHhRusKkYAoX5":"La cartella <a href=\"https://github.com/kylepantall/kscript/tree/master/samples/documents\">samples/documents</a> contiene un articolo completo, un report, una lettera e una fattura. <code>kscript make document</code> ne crea uno nuovo.",
+"fIcgPzX_BCHhRusKkYAoX5":"La cartella <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> contiene un articolo completo, un report, una lettera e una fattura. <code>kscript make document</code> ne crea uno nuovo.",
 "fRyg5dkw8OJsDIDKFQW1Qx":"<a href=\"../../guide/documents/templates.html\" aria-current=\"page\">Modelli</a>",
 "fh4njFtdBukCwWbTlr8x5g":"<a href=\"#citations-and-references\">Citazioni e riferimenti</a>",
 "frwbpTVkVyQpasMlJfzCWa":"<code>Latex</code> aggiunge LaTeX come contenuto del documento, letto come lo legge una <a href=\"../guide/components.html#components-in-documents\">parte di documento</a>. Il suo testo viene usato come scritto, quindi graffe e barre rovesciate sono quelle di LaTeX. Accetta anche un valore <code>latex</code> con <code>value:</code>, oppure un file <code>.tex</code> con <code>path:</code>.",

@@ -243,7 +243,7 @@
 "wobeATWocMBfhcTanzRj-G":"une durée",
 "xGcFv1ZGNHvutwlBfk_Ftb":"texte, une réponse",
 "xGdwpFudnB0auPYOLru_OI":"Instructions renommées · Documentation KScript",
-"xJV9jx5eF_vjTGLVLw0H8w":"Les noms intégrés ne peuvent plus s'écarter de ces règles. Le moteur vérifie chaque instruction, argument, commande, méthode et champ au moment où un paquet l'enregistre, et refuse celui qui enfreint une règle ; ainsi, un nouveau paquet ne peut pas réintroduire un argument avec tiret ni un second nom pour <code>-&gt;count()</code>. <a href=\"https://github.com/kylepantall/kscript/blob/master/docs/contributing.md\">Travailler sur KScript</a> liste les règles.",
+"xJV9jx5eF_vjTGLVLw0H8w":"Les noms intégrés ne peuvent plus s'écarter de ces règles. Le moteur vérifie chaque instruction, argument, commande, méthode et champ au moment où un paquet l'enregistre, et refuse celui qui enfreint une règle ; ainsi, un nouveau paquet ne peut pas réintroduire un argument avec tiret ni un second nom pour <code>-&gt;count()</code>. <a href=\"https://github.com/orimovo/kscript/blob/master/docs/contributing.md\">Travailler sur KScript</a> liste les règles.",
 "xMzHn2PX-oKB59O8g-bYf_":"un document, markdown, latex",
 "xOIjmQrD2m9KLbxKxJUATL":"<code>kscript version use 0.34.0</code>, qui garde les deux côte à côte pour pouvoir revenir en arrière (voir <a href=\"../../guide/install.html#switching-versions\">Changer de version</a>)",
 "xXdqXjPOy9p1jMszMIi-uS":"l'instruction <code>write</code>",

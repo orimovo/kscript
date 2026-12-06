@@ -63,7 +63,7 @@
 "lLrmYDSMeCZOi56pNLIOQD":"Ereignisse behandeln · KScript-Dokumentation",
 "lrh3irwJlg5Ah5YJBpfmmG":"Eingaben · KScript-Dokumentation",
 "nkfRbDEiP-2vvNB8EoaWaG":"<code>Column</code> ordnet seinen Inhalt von oben nach unten an, <code>Row</code> nebeneinander und <code>Grid</code> in gleich breiten Spalten. <code>Column</code> nimmt <code>gap</code>, <code>align</code> und <code>scroll</code>, <code>Row</code> nimmt <code>gap</code>, <code>align</code> und <code>wrap</code>, und <code>Grid</code> nimmt <code>columns</code> und <code>gap</code>. <code>Box</code> ist ein Rechteck, etwa für eine Zelle, eine Karte oder ein Feld, das andere Elemente aufnehmen kann und <code>on_click</code> und <code>border</code> annimmt. <code>Spacer(size)</code> fügt Abstand hinzu:",
-"o7RIellNEd6YNZ8AN2106B":"<a href=\"https://github.com/kylepantall/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a> ist ein vollständiges Beispiel: das Game of Life mit einem klickbaren Spielfeld, einem Timer und Bedienelementen, das seine Regeln mit einer Terminal- und einer Browser-Version teilt.",
+"o7RIellNEd6YNZ8AN2106B":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a> ist ein vollständiges Beispiel: das Game of Life mit einem klickbaren Spielfeld, einem Timer und Bedienelementen, das seine Regeln mit einer Terminal- und einer Browser-Version teilt.",
 "p6YDRNDV24HsCc6x8H25nT":"<a href=\"../../guide/desktop/handling-events.html\">Ereignisse behandeln</a>",
 "pLyNOR6h2uyXEM5HeEynzD":"<a href=\"../guide/desktop/introduction.html\">Einführung</a>",
 "qSsJQqCSEGLaz0DT4b31jV":"<a href=\"#how-a-window-works\">Wie ein Fenster funktioniert</a>",

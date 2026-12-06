@@ -16,7 +16,7 @@
 "6fGD_4dzFaAhqST2I-aKt6":"<code>1</code> に設定すると、コンパイル済みの本体のすべての変数を、インタープリターと同様に、名前で見つかるスコープに保持します。スロットがスクリプトの動作を変えていないかを確認するために使います。詳細は <a href=\"../guide/language.html\">言語</a>を参照してください。",
 "77ApoTiJ-_SeOOL-zh-6vc":"インストールスクリプトがインストするリリースです(例: <code>v0.34.0</code>)。<code>kscript make project</code> が書き出す Dockerfile は、これをビルド引数として受け取り、バージョンを固定できます。すでに kscript があるコンピューターで別のバージョンを実行するには <code>kscript version use</code> または <code>KSCRIPT_USE</code> を使います。詳しくは <a href=\"../guide/install.html\">インストールとエディター</a> を参照してください。",
 "7_li_XIhSbtPHewg8tEVki":"<a href=\"#env-kscript-live-reload\">KSCRIPT_LIVE_RELOAD</a>",
-"7szeN3pvLt_Wa7Y9ozza_v":"設定されていない場合: <code>kylepantall/kscript</code>。",
+"7szeN3pvLt_Wa7Y9ozza_v":"設定されていない場合: <code>orimovo/kscript</code>。",
 "9jQl1v2Hf-BaNdG9Nr20MA":"<a href=\"#env-kscript-no-modify-path\">KSCRIPT_NO_MODIFY_PATH</a>",
 "9m8zc-xlU9g_B3t-rRCj59":"<a href=\"#env-kscript-install\">KSCRIPT_INSTALL</a>",
 "A3fhAmFTbpSi8X8RGaIu5w":"kscript が読み取るすべての環境変数です。ほとんどのプロジェクトでは環境変数は不要です。設定は kscript.json と設定ファイルに記述してください。ここに記載するのは、コンピューター、コンテナー、実行ごとに変わる内容（サーバーの実行環境やデータの保存先など）のためのものです。",
