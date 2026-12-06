@@ -9,8 +9,14 @@ using Xunit;
 namespace KScript.Tests;
 
 /// <summary><c>kscript docs --export-to</c>: the docs as plain files that work offline.</summary>
-public sealed class DocsExportTests : IDisposable
+public sealed class DocsExportTests : IDisposable, IClassFixture<DocsExportTests.ExportedSite>
 {
+    /// <summary>Exports the site before the first test, so no one test's time includes it.</summary>
+    public sealed class ExportedSite
+    {
+        public ExportedSite() => _ = Exported.Value;
+    }
+
     private static readonly Lazy<(DocsSite Site, string Folder)> Exported = new Lazy<(DocsSite, string)>(() =>
     {
         string folder = Path.Combine(Path.GetTempPath(), "kscript-docs-export-test-" + Guid.NewGuid().ToString("N"));
