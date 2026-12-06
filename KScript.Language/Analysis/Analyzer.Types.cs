@@ -36,8 +36,10 @@ namespace KScript.Language.Analysis
             new System.Collections.Concurrent.ConcurrentDictionary<string, (string, LanguageCatalog, Dictionary<string, ImportedName>)>(StringComparer.Ordinal);
 
         /// <summary>
-        /// For a project native type file: the paths and texts of every native file of its project, which is all its
-        /// exports depend on besides what it imports. Null for any other file.
+        /// For a project native type file: what its exports depend on besides what it imports. That is the list of the
+        /// project's native files, its own text, and the texts of the native files whose types it names (and those they
+        /// name, and so on): a file can only use a type it, or a type it uses, spells. So an edit to one native file
+        /// works out again only the native files that use it. Null for any other file.
         /// </summary>
         private string NativesFingerprint(string path)
         {
@@ -49,9 +51,42 @@ namespace KScript.Language.Analysis
             var key = new System.Text.StringBuilder();
             foreach (string native in natives)
             {
+                key.Append(native).Append('\0');
+            }
+            var reached = new HashSet<string>(StringComparer.Ordinal) { path };
+            var pending = new Queue<string>();
+            pending.Enqueue(path);
+            while (pending.Count > 0)
+            {
+                string text = files.ReadText(pending.Dequeue()) ?? string.Empty;
+                foreach (string native in natives)
+                {
+                    if (reached.Contains(native)) continue;
+                    IReadOnlyList<string> declared = DeclaredNativeNames(native);
+                    // A file whose types can't be read off its text counts as named, so nothing it declares is missed.
+                    if (declared.Count == 0 || declared.Any(name => text.Contains(name, StringComparison.Ordinal)))
+                    {
+                        reached.Add(native);
+                        pending.Enqueue(native);
+                    }
+                }
+            }
+            foreach (string native in natives.Where(reached.Contains))
+            {
                 key.Append(native).Append('\0').Append(files.ReadText(native)).Append('\0');
             }
             return key.ToString();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex DeclaredNativeName =
+            new System.Text.RegularExpressions.Regex(@"(?:^|\n)\s*(?:type|enum)\s+([A-Za-z_]\w*)|<(?:type|enum)\b[^>]*\bname\s*=\s*[""']\s*([A-Za-z_]\w*)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>The names of the types and enums a native file declares, read off its text.</summary>
+        private IReadOnlyList<string> DeclaredNativeNames(string native)
+        {
+            string text = files.ReadText(native);
+            if (text == null) return Array.Empty<string>();
+            return DeclaredNativeName.Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct(StringComparer.Ordinal).ToList();
         }
 
         /// <summary>True when the file at <paramref name="path"/> imports another script, whose changes its exports would follow.</summary>

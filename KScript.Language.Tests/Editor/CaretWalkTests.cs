@@ -19,15 +19,133 @@ namespace KScript.Language.Tests.Editor
     /// </list>
     /// The typing checks rebuild the line up to the caret, with the rest of the file below it, each spacing variant
     /// tried: the brace as written, then one, several and tab-and-space after it.
+    /// <para>
+    /// Each script is walked in parts, so every test stays short and a failure names the lines: one part per stretch
+    /// of about <see cref="WalkChars"/> characters for the caret and hover checks, and one per
+    /// <see cref="TypingChecks"/> typing checks, each of which analyses the file again as the editor does.
+    /// </para>
     /// </summary>
-    [Trait(KScript.Tests.TimeLimitFramework.SpeedTrait, KScript.Tests.TimeLimitFramework.Slow)]
-    public abstract class CaretWalkTests
+    public abstract class CaretWalkTests : IClassFixture<EditorWarmUp>
     {
-        /// <summary>The scripts are split into four classes, which xUnit runs side by side.</summary>
+        /// <summary>The scripts are split into four classes, which xUnit runs side by side; a script's parts stay in one.</summary>
         private const int Shards = 4;
 
+        /// <summary>About how many characters of a script one part walks the caret through.</summary>
+        internal const int WalkChars = 1200;
+
+        /// <summary>How many typing checks (each a fresh analysis of the file, which for a native type file reaches across the project) one part makes.</summary>
+        internal const int TypingChecks = 1;
+
         protected static IEnumerable<object[]> Shard(int shard) =>
-            Scripts().Where((_, i) => i % Shards == shard);
+            Scripts().SelectMany((script, i) => i % Shards == shard
+                ? Parts((string)script[0]).Select(part => new object[] { script[0], part })
+                : Enumerable.Empty<object[]>());
+
+        /// <summary>The parts of a script's walk: <c>lines 1-40</c> for the caret and hover checks, <c>typing 3</c> for a group of typing checks.</summary>
+        internal static IEnumerable<string> Parts(string script)
+        {
+            string text = ReadScript(script);
+            foreach ((int first, int last) in LineRanges(text))
+                yield return $"lines {first}-{last}";
+            int typing = TypingJobs(text).Count();
+            for (int group = 0; group * TypingChecks < typing; group++)
+                yield return $"typing {group + 1}";
+        }
+
+        private static string ReadScript(string script) =>
+            File.ReadAllText(Path.Combine(Root, script)).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        /// <summary>Runs one part of a script's walk.</summary>
+        protected static void WalkPart(string script, string part)
+        {
+            string path = Path.Combine(Root, script);
+            string text = ReadScript(script);
+            List<string> problems = new List<string>();
+            string[] words = part.Split(' ');
+            if (words[0] == "lines")
+            {
+                string[] range = words[1].Split('-');
+                int first = int.Parse(range[0], System.Globalization.CultureInfo.InvariantCulture);
+                int last = int.Parse(range[1], System.Globalization.CultureInfo.InvariantCulture);
+                problems.AddRange(CaretChecks(path, text, LineStart(text, first), LineStart(text, last + 1)));
+            }
+            else
+            {
+                int group = int.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture) - 1;
+                foreach (TypingJob job in TypingJobs(text).Skip(group * TypingChecks).Take(TypingChecks))
+                    problems.AddRange(QuietWhileTyping(path, text, job.Offset, job.Spacing, job.Trigger, job.What));
+            }
+            Assert.True(problems.Count == 0, $"{script} ({part}): {problems.Count} problem(s)\n" + string.Join("\n", problems.Distinct().Take(40)));
+        }
+
+        /// <summary>Lines of about <see cref="WalkChars"/> characters together, counted from 1.</summary>
+        private static IEnumerable<(int First, int Last)> LineRanges(string text)
+        {
+            string[] lines = text.Split('\n');
+            int first = 1, chars = 0;
+            for (int line = 1; line <= lines.Length; line++)
+            {
+                chars += lines[line - 1].Length + 1;
+                if (chars >= WalkChars || line == lines.Length)
+                {
+                    yield return (first, line);
+                    first = line + 1;
+                    chars = 0;
+                }
+            }
+        }
+
+        /// <summary>The offset where line <paramref name="line"/> (from 1) starts, or the end of the text past the last.</summary>
+        private static int LineStart(string text, int line)
+        {
+            int at = 0;
+            for (int n = 1; n < line; n++)
+            {
+                int next = text.IndexOf('\n', at);
+                if (next < 0) return text.Length + 1;
+                at = next + 1;
+            }
+            return at;
+        }
+
+        private sealed record TypingJob(int Offset, string Spacing, string Trigger, string What);
+
+        /// <summary>Every typing check of the script, in order: each spacing after a block's brace, and each space typed in a comment.</summary>
+        private static IEnumerable<TypingJob> TypingJobs(string text)
+        {
+            for (int offset = 1; offset <= text.Length; offset++)
+            {
+                if (text[offset - 1] == '{' && OpensBlock(text, offset - 1))
+                {
+                    foreach (string spacing in BraceSpacings)
+                        yield return new TypingJob(offset, spacing, spacing.Length == 0 ? "{" : " ", "a block's opening brace");
+                }
+                else if (text[offset - 1] == ' ' && InComment(text, offset - 1) && text[offset - 2] != ' ')
+                {
+                    yield return new TypingJob(offset, string.Empty, " ", "a space in a comment");
+                }
+            }
+        }
+
+        /// <summary>The script analysed as the editor has it open, kept for its parts: the last few, as each class runs a script's parts in a row.</summary>
+        private static Walker Opened(string path, string text)
+        {
+            lock (OpenedGate)
+            {
+                Walker found = OpenedWalkers.FirstOrDefault(w => w.Path == path && w.Text == text);
+                if (found != null) return found;
+            }
+            Walker walker = new Walker(path, text);
+            lock (OpenedGate)
+            {
+                OpenedWalkers.Insert(0, walker);
+                if (OpenedWalkers.Count > Shards * 2) OpenedWalkers.RemoveAt(OpenedWalkers.Count - 1);
+            }
+            return walker;
+        }
+
+        private static readonly object OpenedGate = new object();
+        private static readonly List<Walker> OpenedWalkers = new List<Walker>();
 
         private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "samples", "scripts");
 
@@ -42,14 +160,12 @@ namespace KScript.Language.Tests.Editor
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .Select(p => new object[] { p });
 
-        protected static void Walk(string script)
+        /// <summary>The caret and hover checks for the offsets from <paramref name="from"/> up to <paramref name="to"/>.</summary>
+        private static List<string> CaretChecks(string path, string text, int from, int to)
         {
-            string path = Path.Combine(Root, script);
-            string text = File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
             List<string> problems = new List<string>();
-
-            Walker walker = new Walker(path, text);
-            for (int offset = 0; offset <= text.Length; offset++)
+            Walker walker = Opened(path, text);
+            for (int offset = from; offset <= text.Length && offset < to; offset++)
             {
                 // Where a person pauses: after a trigger character, at the end of a word, and at the start of a line.
                 // Hover is asked at the start of each word.
@@ -70,7 +186,7 @@ namespace KScript.Language.Tests.Editor
                 }
             }
 
-            foreach (SymbolReference reference in walker.Analysis.References.Where(r => r.Span.Length > 0 && r.Span.End <= text.Length && r.Symbol?.Name is { Length: > 0 }))
+            foreach (SymbolReference reference in walker.Analysis.References.Where(r => r.Span.Length > 0 && r.Span.End <= text.Length && r.Span.Start >= from && r.Span.Start < to && r.Symbol?.Name is { Length: > 0 }))
             {
                 string written = text.Substring(reference.Span.Start, reference.Span.Length).TrimStart('$', '@', '.');
                 if (written != reference.Symbol.Name) continue;
@@ -78,21 +194,7 @@ namespace KScript.Language.Tests.Editor
                 if (hover == null || !hover.Markdown.Contains(reference.Symbol.Name, StringComparison.Ordinal))
                     problems.Add($"{Where(text, reference.Span.Start)}: hovering {written} shows {(hover == null ? "nothing" : "'" + Short(hover.Markdown) + "'")}, not its name");
             }
-
-            for (int offset = 1; offset <= text.Length; offset++)
-            {
-                if (text[offset - 1] == '{' && OpensBlock(text, offset - 1))
-                {
-                    foreach (string spacing in BraceSpacings)
-                        problems.AddRange(QuietWhileTyping(path, text, offset, spacing, spacing.Length == 0 ? "{" : " ", "a block's opening brace"));
-                }
-                else if (text[offset - 1] == ' ' && InComment(text, offset - 1) && text[offset - 2] != ' ')
-                {
-                    problems.AddRange(QuietWhileTyping(path, text, offset, string.Empty, " ", "a space in a comment"));
-                }
-            }
-
-            Assert.True(problems.Count == 0, $"{script}: {problems.Count} problem(s)\n" + string.Join("\n", problems.Distinct().Take(40)));
+            return problems;
         }
 
         /// <summary>
@@ -189,12 +291,14 @@ namespace KScript.Language.Tests.Editor
         {
             public Walker(string path, string text)
             {
+                Path = path;
                 Text = text;
                 OverlayFiles files = new OverlayFiles(SnapshotFiles.Shared, path, text);
                 Service = new LanguageService(files: files);
                 Analysis = Service.Analyze(text, path, rules: DocumentRules.ForProject(Root, files));
             }
 
+            public string Path { get; }
             public string Text { get; }
             public LanguageService Service { get; }
             public DocumentAnalysis Analysis { get; }
@@ -218,7 +322,7 @@ namespace KScript.Language.Tests.Editor
 
         [Theory]
         [MemberData(nameof(Scripts0))]
-        public void CaretWalk(string script) => Walk(script);
+        public void CaretWalk(string script, string part) => WalkPart(script, part);
     }
 
     public class CaretWalkTests1 : CaretWalkTests
@@ -227,7 +331,7 @@ namespace KScript.Language.Tests.Editor
 
         [Theory]
         [MemberData(nameof(Scripts1))]
-        public void CaretWalk(string script) => Walk(script);
+        public void CaretWalk(string script, string part) => WalkPart(script, part);
     }
 
     public class CaretWalkTests2 : CaretWalkTests
@@ -236,7 +340,7 @@ namespace KScript.Language.Tests.Editor
 
         [Theory]
         [MemberData(nameof(Scripts2))]
-        public void CaretWalk(string script) => Walk(script);
+        public void CaretWalk(string script, string part) => WalkPart(script, part);
     }
 
     public class CaretWalkTests3 : CaretWalkTests
@@ -245,6 +349,6 @@ namespace KScript.Language.Tests.Editor
 
         [Theory]
         [MemberData(nameof(Scripts3))]
-        public void CaretWalk(string script) => Walk(script);
+        public void CaretWalk(string script, string part) => WalkPart(script, part);
     }
 }

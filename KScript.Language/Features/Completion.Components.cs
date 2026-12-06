@@ -20,7 +20,9 @@ namespace KScript.Language.Features
         {
             if (analysis.Markup.Syntax != SourceSyntax.Code || analysis.Kind != DocumentKind.Script) yield break;
             Scope scope = analysis.ScopeAt(offset);
-            var parsed = new Dictionary<string, MarkupDocument>(StringComparer.Ordinal);
+            // The imported files parsed for the analysis, kept with it: completion asks on every request.
+            var parsed = (System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, MarkupDocument Doc)>)analysis.ProjectScans.GetOrAdd("component-docs",
+                _ => new System.Collections.Concurrent.ConcurrentDictionary<string, (string, MarkupDocument)>(StringComparer.Ordinal));
             foreach (Symbol s in scope.VisibleAt(offset).Where(s => s.IsTypeDeclaration && s.Name.Length > 0 && char.IsUpper(s.Name[0])).GroupBy(s => s.Name).Select(g => g.First()))
             {
                 MarkupElement type = ComponentTypeOf(analysis, s, parsed);
@@ -28,17 +30,18 @@ namespace KScript.Language.Features
             }
         }
 
-        private MarkupElement ComponentTypeOf(DocumentAnalysis analysis, Symbol s, Dictionary<string, MarkupDocument> parsed)
+        private MarkupElement ComponentTypeOf(DocumentAnalysis analysis, Symbol s, System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, MarkupDocument Doc)> parsed)
         {
             MarkupDocument doc = analysis.Markup;
             if (s.SourcePath != null)
             {
-                if (!parsed.TryGetValue(s.SourcePath, out doc))
+                string text = Files.ReadText(s.SourcePath);
+                if (!parsed.TryGetValue(s.SourcePath, out var kept) || kept.Text != text)
                 {
-                    string text = Files.ReadText(s.SourcePath);
-                    doc = text == null ? null : MarkupParser.Parse(new SourceText(text), MarkupParser.KindFromPath(s.SourcePath), s.SourcePath);
-                    parsed[s.SourcePath] = doc;
+                    kept = (text, text == null ? null : MarkupParser.Parse(new SourceText(text), MarkupParser.KindFromPath(s.SourcePath), s.SourcePath));
+                    parsed[s.SourcePath] = kept;
                 }
+                doc = kept.Doc;
             }
             MarkupElement type = doc == null ? null : ComponentScript.FindType(doc, s.Name);
             return type != null && type.GetAttributeValue("name")?.Trim() == s.Name && !ComponentScript.IsNestedDeclaration(type) ? type : null;

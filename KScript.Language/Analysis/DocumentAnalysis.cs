@@ -71,6 +71,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         internal System.Collections.Concurrent.ConcurrentDictionary<string, object> ProjectScans { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Each symbol's hover markdown, once written: completion shows it for every variable and function in scope on each request.</summary>
+        internal System.Runtime.CompilerServices.ConditionalWeakTable<Symbol, string> SymbolDocs { get; } = new();
+
         public MarkupDocument Markup { get; }
         internal List<(TextSpan Span, MarkupDocument Markup)> ComponentMarkup { get; } = new();
         internal MarkupDocument MarkupAt(int offset) => ComponentMarkup.FirstOrDefault(m => m.Span.Contains(offset)).Markup ?? Markup;

@@ -59,13 +59,18 @@ namespace KScript.Language.Analysis
 
         private static readonly HashSet<string> SkippedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules" };
 
-        internal static int CacheLimit = 512;
+        internal static int CacheLimit = 4096;
 
         private static readonly object Gate = new object();
 
-        // By importer path: the texts its uses were worked out from, and what it uses from where.
-        private static readonly Dictionary<string, (string Text, string TargetText, HashSet<(string Path, string Name)> Uses, HashSet<string> Imports)> Cache =
-            new Dictionary<string, (string, string, HashSet<(string, string)>, HashSet<string>)>(StringComparer.Ordinal);
+        // By importer and script: the texts the importer's uses of the script were worked out from, and those uses. Kept
+        // per script, so working on two files that one file imports doesn't throw away the answers for the other.
+        private static readonly Dictionary<(string File, string Target), (string Text, string TargetText, HashSet<(string Path, string Name)> Uses)> Cache =
+            new Dictionary<(string, string), (string, string, HashSet<(string, string)>)>();
+
+        // By importer: its text and the files it imports, which don't depend on what is in them.
+        private static readonly Dictionary<string, (string Text, HashSet<string> Imports)> ImportsCache =
+            new Dictionary<string, (string, HashSet<string>)>(StringComparer.Ordinal);
 
         /// <summary>
         /// What the other files of <paramref name="path"/>'s project use from it. <paramref name="text"/> is its
@@ -112,9 +117,13 @@ namespace KScript.Language.Analysis
                 // exception is a <Resource> route, which reaches a controller's index, store, show, update and destroy.
                 string word = SpelledName(name);
                 string resource = Analyzer.ResourceActions.Contains(name, StringComparer.Ordinal) ? "Resource" : null;
+                // A method is called on a value: ->name, ?->name, .name inside a type, or |> name.
+                System.Text.RegularExpressions.Regex call = name.Contains("->", StringComparison.Ordinal)
+                    ? new System.Text.RegularExpressions.Regex(@"(->|\.|\|>)\s*" + System.Text.RegularExpressions.Regex.Escape(word) + @"(?![A-Za-z0-9_])", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    : null;
                 foreach ((string file, string other, _) in candidates)
                 {
-                    bool mentions = other.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool mentions = other.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0 && (call == null || call.IsMatch(other));
                     files.Scanned(file, word, mentions);
                     if (!mentions && resource != null)
                     {
@@ -233,6 +242,7 @@ namespace KScript.Language.Analysis
             lock (Gate)
             {
                 Cache.Clear();
+                ImportsCache.Clear();
             }
         }
 
@@ -245,12 +255,12 @@ namespace KScript.Language.Analysis
             string key = Path.GetFullPath(file);
             lock (Gate)
             {
-                if (Cache.TryGetValue(key, out var cached) && cached.Text == text && cached.TargetText == targetText)
+                if (Cache.TryGetValue((key, target), out var cached) && cached.Text == text && cached.TargetText == targetText)
                 {
                     return cached.Uses;
                 }
             }
-            return Analyse(key, file, text, targetText, files, catalog).Uses;
+            return Analyse(key, file, text, target, targetText, files, catalog).Uses;
         }
 
         /// <summary>
@@ -262,15 +272,15 @@ namespace KScript.Language.Analysis
             string key = Path.GetFullPath(file);
             lock (Gate)
             {
-                if (Cache.TryGetValue(key, out var cached) && cached.Text == text)
+                if (ImportsCache.TryGetValue(key, out var cached) && cached.Text == text)
                 {
                     return cached.Imports;
                 }
             }
-            return Analyse(key, file, text, targetText, files, catalog).Imports;
+            return Analyse(key, file, text, target, targetText, files, catalog).Imports;
         }
 
-        private static (HashSet<(string Path, string Name)> Uses, HashSet<string> Imports) Analyse(string key, string file, string text, string targetText, IFileSystem files, LanguageCatalog catalog)
+        private static (HashSet<(string Path, string Name)> Uses, HashSet<string> Imports) Analyse(string key, string file, string text, string target, string targetText, IFileSystem files, LanguageCatalog catalog)
         {
             DocumentAnalysis analysis = Analyzer.Analyze(text, file, files, catalog, kind: null, projectWide: false);
             HashSet<string> imports = new HashSet<string>(analysis.Links.Where(l => l.Kind == "import").Select(l => l.TargetPath), StringComparer.Ordinal);
@@ -280,7 +290,12 @@ namespace KScript.Language.Analysis
                 {
                     Cache.Clear();
                 }
-                Cache[key] = (text, targetText, analysis.ExternalUses, imports);
+                if (ImportsCache.Count >= CacheLimit)
+                {
+                    ImportsCache.Clear();
+                }
+                Cache[(key, target)] = (text, targetText, analysis.ExternalUses);
+                ImportsCache[key] = (text, imports);
             }
             return (analysis.ExternalUses, imports);
         }

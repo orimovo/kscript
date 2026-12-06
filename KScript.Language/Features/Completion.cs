@@ -1409,17 +1409,21 @@ namespace KScript.Language.Features
             var packages = new HashSet<string>(analysis.UnqualifiedCommandPackages, StringComparer.OrdinalIgnoreCase);
             if (analysis.Kind == DocumentKind.Script && analysis.MarkupAt(replace.Start).Kind == DocumentKind.Page)
                 packages.UnionWith(global::KScript.Pages.PageElementNames.DefaultPackages.SelectMany(Catalog.WithRequired));
+            var offered = new HashSet<string>(items.Select(i => i.FilterText).Where(f => f != null), StringComparer.Ordinal);
+            var importChanges = new Dictionary<string, TextChange>(StringComparer.OrdinalIgnoreCase);
             foreach (CallableInfo command in Catalog.Commands.Where(c => !c.Planned))
             {
                 TextChange import = null;
                 if (command.Package != null && !packages.Contains(command.Package))
                 {
                     // A command from a package the script doesn't import comes with the import, so it works when picked.
-                    if (analysis.Kind != DocumentKind.Script || items.Any(i => i.FilterText == command.Name))
+                    if (analysis.Kind != DocumentKind.Script || offered.Contains(command.Name))
                         continue;
-                    import = Analyzer.ImportChange(analysis, command.Package);
+                    if (!importChanges.TryGetValue(command.Package, out import))
+                        importChanges[command.Package] = import = Analyzer.ImportChange(analysis, command.Package);
                     if (import == null || replace.Contains(import.Span.Start)) continue;
                 }
+                offered.Add(command.Name);
                 items.Add(new CompletionItem
                 {
                     Label = sigil + command.Name,
