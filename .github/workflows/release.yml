@@ -178,8 +178,8 @@ jobs:
           #!/bin/sh
           set -eu
           case "$2" in
-            "https://github.com/kylepantall/kscript/releases/download/$KSCRIPT_VERSION/$ASSET") cp "/tmp/$ASSET" "$4" ;;
-            "https://github.com/kylepantall/kscript/releases/download/$KSCRIPT_VERSION/SHA256SUMS") cp "${SUMS:-/tmp/SHA256SUMS}" "$4" ;;
+            "https://github.com/orimovo/kscript/releases/download/$KSCRIPT_VERSION/$ASSET") cp "/tmp/$ASSET" "$4" ;;
+            "https://github.com/orimovo/kscript/releases/download/$KSCRIPT_VERSION/SHA256SUMS") cp "${SUMS:-/tmp/SHA256SUMS}" "$4" ;;
             *) exit 22 ;;
           esac
           CURL

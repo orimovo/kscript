@@ -6,7 +6,7 @@ namespace KScript.Cli
 {
     internal static class LibraryRepositories
     {
-        internal const string DefaultRepository = "kylepantall/kscript";
+        internal const string DefaultRepository = "orimovo/kscript";
         internal static IReadOnlyList<string> PublisherOwners { get; } = new[] { "orimovo", "waggr-gb" };
 
         internal static bool IsPublisherRepository(string repository)

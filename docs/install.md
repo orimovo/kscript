@@ -9,13 +9,13 @@ KScript is one program, `kscript`, that runs scripts, serves sites, checks code 
 On Linux and macOS, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
 ```
 
 On Windows, run this in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/kylepantall/kscript/master/install.ps1 | iex
+irm https://raw.githubusercontent.com/orimovo/kscript/master/install.ps1 | iex
 ```
 
 The scripts pick the build for your operating system and CPU and install it to `~/.kscript/bin` (on Windows, `%LOCALAPPDATA%\Programs\kscript`). They then add that folder to your PATH. On macOS they also clear the quarantine flag, since the binary isn't notarized.
@@ -35,7 +35,7 @@ The install scripts read a few [environment variables](/reference/environment#in
 - `KSCRIPT_NO_MODIFY_PATH=1` leaves your PATH alone.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | KSCRIPT_VERSION=v0.34.0 sh
+curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | KSCRIPT_VERSION=v0.34.0 sh
 ```
 
 ## Updating
@@ -128,7 +128,7 @@ strategy:
   matrix:
     kscript: ["0.53", "0.54", "0.55"]
 steps:
-  - run: curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh
+  - run: curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
   - run: kscript test
     env:
       KSCRIPT_USE: ${{ matrix.kscript }}

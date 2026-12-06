@@ -483,7 +483,7 @@ namespace KScript.Language.Agents
             return generated.Insert(Math.Min(guidanceAt, generated.IndexOf(End, StringComparison.Ordinal)), guidance);
         }
 
-        private const string Guides = "https://github.com/kylepantall/kscript/blob/master/docs/";
+        private const string Guides = "https://github.com/orimovo/kscript/blob/master/docs/";
 
         private static void WriteTaskGuide(StringBuilder w, AgentProject project, bool web, bool http)
         {

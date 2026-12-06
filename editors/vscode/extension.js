@@ -17,7 +17,7 @@ const { registerDocsMcp } = require('./src/mcp');
 const { registerDocs, POPUP_COMMAND, OPEN_COMMAND } = require('./src/docs');
 const { fenceScheme, embeddedFormatting } = require('./src/embedded-formatting');
 
-const INSTALL_URL = 'https://github.com/kylepantall/kscript#install-no-net-needed';
+const INSTALL_URL = 'https://github.com/orimovo/kscript#install-no-net-needed';
 
 let client;
 let binaryWatcher;

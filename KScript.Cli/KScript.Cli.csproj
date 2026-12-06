@@ -16,7 +16,7 @@
   </PropertyGroup>
 
   <!-- Only tagged release builds can promise a Git revision the Docker generator can fetch. -->
-  <ItemGroup Condition="'$(GITHUB_REF_TYPE)' == 'tag' and '$(GITHUB_REPOSITORY)' == 'kylepantall/kscript'">
+  <ItemGroup Condition="'$(GITHUB_REF_TYPE)' == 'tag' and '$(GITHUB_REPOSITORY)' == 'orimovo/kscript'">
     <AssemblyMetadata Include="KScriptPublishedRevision" Value="$(GITHUB_SHA)" />
   </ItemGroup>
 

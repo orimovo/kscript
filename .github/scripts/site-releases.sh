@@ -13,7 +13,7 @@
 # GitHub outage never empties the page; with neither, it fails.
 set -euo pipefail
 
-repo=${1:-${GITHUB_REPOSITORY:-kylepantall/kscript}}
+repo=${1:-${GITHUB_REPOSITORY:-orimovo/kscript}}
 out=site/assets/releases.json
 live=https://kscript.orimovo.co.uk/assets/releases.json
 tmp=$(mktemp -d)

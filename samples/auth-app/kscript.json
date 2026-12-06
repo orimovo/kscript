@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/kylepantall/kscript/master/editors/vscode/schemas/kscript.schema.json",
+  "$schema": "https://raw.githubusercontent.com/orimovo/kscript/master/editors/vscode/schemas/kscript.schema.json",
   // New passwords (@register, @reset_password) must be at least this long.
   "types": { "password": { "min": 10 } },
   "name": "auth-app",

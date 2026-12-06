@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the kscript CLI from the latest GitHub release.
 #
-#   curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
 #
 # Options (environment variables):
 #   KSCRIPT_VERSION=v0.1.0    install a specific release instead of the latest
@@ -9,7 +9,7 @@
 #   KSCRIPT_NO_MODIFY_PATH=1  don't add the bin folder to your shell profile
 set -eu
 
-REPO="${KSCRIPT_REPO:-kylepantall/kscript}"
+REPO="${KSCRIPT_REPO:-orimovo/kscript}"
 INSTALL_DIR="${KSCRIPT_INSTALL:-$HOME/.kscript}"
 BIN_DIR="$INSTALL_DIR/bin"
 VERSION="${KSCRIPT_VERSION:-latest}"
@@ -64,7 +64,7 @@ sha256() {
   fi
 }
 
-if [ "$REPO" != kylepantall/kscript ]; then say "Using releases from $REPO (KSCRIPT_REPO)."; fi
+if [ "$REPO" != orimovo/kscript ]; then say "Using releases from $REPO (KSCRIPT_REPO)."; fi
 say "Downloading $asset ($VERSION)..."
 download "$url" "$tmp/$asset" || fail "could not download $url"
 
