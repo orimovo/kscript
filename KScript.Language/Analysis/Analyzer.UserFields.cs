@@ -31,7 +31,7 @@ namespace KScript.Language.Analysis
             if (symbol?.Shape.Type == KType.Type && symbol.Shape.Instance is TypeShape instance && instance.Fields.Count > 0)
                 return instance;
 
-            string file = KScript.Projects.ProjectConfig.ModelFileFor(ProjectFiles((config, d, f, l, ds) => config.ModelFiles(d, f, l, ds)) ?? new List<string>(), name);
+            string file = KScript.Projects.ProjectConfig.ModelFileFor(ProjectFiles("models", (config, d, f, l, ds) => config.ModelFiles(d, f, l, ds)) ?? new List<string>(), name);
             if (file == null || files.ReadText(file) is not string text) return null;
             MarkupElement model = MarkupParser.Parse(new SourceText(text), MarkupParser.KindFromPath(file), file).DescendantElements()
                 .FirstOrDefault(e => e.Name == "model" && e.GetAttributeValue("name")?.Trim() == name);

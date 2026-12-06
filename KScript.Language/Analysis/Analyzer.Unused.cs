@@ -24,7 +24,8 @@ namespace KScript.Language.Analysis
         // Variables that 'single-quoted text' names ('Hello $name'): KS2005 says the text isn't filled in, so the variable isn't unused too.
         private readonly HashSet<Symbol> mentionedInText = new HashSet<Symbol>();
 
-        private static readonly string[] ResourceActions = { "index", "store", "show", "update", "destroy" };
+        /// <summary>The functions a &lt;Resource&gt; route reaches by name without spelling them.</summary>
+        internal static readonly string[] ResourceActions = { "index", "store", "show", "update", "destroy" };
 
         // Uses of each symbol (references that are not its declaration).
         private ILookup<Symbol, SymbolReference> uses;
@@ -176,7 +177,7 @@ namespace KScript.Language.Analysis
             foreach (Symbol fn in candidates)
             {
                 ProjectUses uses = project();
-                if (uses.Names.Contains(fn.ProjectUseName))
+                if (uses.Uses(fn.ProjectUseName))
                 {
                     continue;
                 }
@@ -288,7 +289,7 @@ namespace KScript.Language.Analysis
             foreach (Symbol s in exported)
             {
                 ProjectUses uses = project();
-                if (!uses.Names.Contains(s.Name))
+                if (!uses.Uses(s.Name))
                 {
                     ReportUnusedVariable(s, uses);
                 }
@@ -380,7 +381,7 @@ namespace KScript.Language.Analysis
                     (int, string) key = (fn.Span.Start, p.Name);
                     bool nested = fn.Parent?.Name == "fn";
                     bool callsKnown = nested || ((fn.Parent == null || fn.Parent.Name == "kscript")
-                        && project != null && !project().Names.Contains(fn.GetAttributeValue("name")?.Trim() ?? string.Empty));
+                        && project != null && !project().Uses(fn.GetAttributeValue("name")?.Trim()));
                     List<QuickFix> fixes = new List<QuickFix>();
                     if (callsKnown && i == parameters.Count - 1 && !callArguments.ContainsKey(key))
                     {

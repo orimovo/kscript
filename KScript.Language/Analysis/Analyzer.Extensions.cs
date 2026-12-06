@@ -85,13 +85,28 @@ namespace KScript.Language.Analysis
 
         /// <summary>The project's extension files, from the nearest kscript.json (none outside a project).</summary>
         private List<string> ProjectExtensionFiles() =>
-            ProjectFiles((config, d, f, l, ds) => config.ExtensionFiles(d, f, l, ds));
+            ProjectFiles("extensions", (config, d, f, l, ds) => config.ExtensionFiles(d, f, l, ds));
 
         /// <summary>The project's native type files (the natives folder, or kscript.json's "natives").</summary>
         private List<string> ProjectNativeFiles() =>
-            ProjectFiles((config, d, f, l, ds) => config.NativeFiles(d, f, l, ds));
+            ProjectFiles("natives", (config, d, f, l, ds) => config.NativeFiles(d, f, l, ds));
 
-        private List<string> ProjectFiles(Func<ProjectConfig, Func<string, bool>, Func<string, bool>, Func<string, IEnumerable<string>>, Func<string, IEnumerable<string>>, List<string>> pick)
+        /// <summary>
+        /// The project's files of one kind, worked out once for the whole analysis (every pass and every import asks):
+        /// reading kscript.json and listing the folders each time was a good part of analysing a file.
+        /// </summary>
+        private Dictionary<string, List<string>> projectFileLists = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+        private List<string> ProjectFiles(string kind, Func<ProjectConfig, Func<string, bool>, Func<string, bool>, Func<string, IEnumerable<string>>, Func<string, IEnumerable<string>>, List<string>> pick)
+        {
+            if (!projectFileLists.TryGetValue(kind, out List<string> found))
+            {
+                projectFileLists[kind] = found = ReadProjectFiles(pick);
+            }
+            return found;
+        }
+
+        private List<string> ReadProjectFiles(Func<ProjectConfig, Func<string, bool>, Func<string, bool>, Func<string, IEnumerable<string>>, Func<string, IEnumerable<string>>, List<string>> pick)
         {
             for (string dir = directory; dir != null; dir = System.IO.Path.GetDirectoryName(dir))
             {
