@@ -52,6 +52,9 @@ namespace KScript.Language.Analysis
                     // A ```csv block is a csv value, so a line that doesn't read is an error where it is written, as the run says.
                     if (StringBlock.ValueType(literal.FenceTag) == KType.Csv && KScript.Runtime.Csv.Problem(literal.Value, out int csvLine) is string csv)
                         Report(FenceLine(region.Source.ToSource(literal.Span), csvLine), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This ```csv block isn't csv: {csv}.");
+                    // A ```graph block is a graph: a line that doesn't read is marked where it is written.
+                    if (StringBlock.ValueType(literal.FenceTag) == KType.Graph && GraphText.Problem(literal.Value, out int graphLine) is string graph)
+                        Report(FenceLine(region.Source.ToSource(literal.Span), graphLine + 1), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"This ```graph block isn't a graph: {graph}.");
                     if (literal.Kind == LiteralKind.String && literal.FenceTag == null && region.Kind != RegionKind.Template) CheckPlainTextQuotes(region.Source.ToSource(literal.Span));
                     return;
 
@@ -647,7 +650,7 @@ namespace KScript.Language.Analysis
 
             TextSpan span = region.Source.ToSource(id.Span);
             // any in a mask's symbols ({ '.': any }) is the word for a cell that isn't part of the shape.
-            if (id.Name is MaskContract.Any or MaskContract.Same && maskAnySpans.Contains(span)) return;
+            if (id.Name is MaskContract.Any or MaskContract.Same or MaskContract.Link && maskAnySpans.Contains(span)) return;
             Symbol symbol = scope.Lookup(id.Name, span.Start);
             if (symbol == null && allowPattern && TryPatternLiteral(id, region, scope)) return;
             List<QuickFix> fixes = new List<QuickFix>();

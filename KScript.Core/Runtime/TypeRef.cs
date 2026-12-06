@@ -14,9 +14,10 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class TypeRef
     {
-        private TypeRef(string name, int listDepth, bool optional, IKObject inline, TypeRef argBase = null, IReadOnlyDictionary<string, object> args = null, string argsText = null, TypeRef setItem = null)
+        private TypeRef(string name, int listDepth, bool optional, IKObject inline, TypeRef argBase = null, IReadOnlyDictionary<string, object> args = null, string argsText = null, TypeRef setItem = null, GraphShape graph = null)
         {
             SetItem = setItem;
+            Graph = graph;
             Name = name;
             ListDepth = listDepth;
             Optional = optional;
@@ -50,6 +51,15 @@ namespace KScript.Runtime
         /// <summary>For <c>set(of: string)</c>: the type of each item, which every item is converted to. Null for a plain <c>set</c>.</summary>
         public TypeRef SetItem { get; }
 
+        /// <summary>For <c>graph(of: City, edge: Road, directed)</c>: what each node and edge is converted to, and one-way edges. Null for a plain <c>graph</c>.</summary>
+        public GraphShape Graph { get; }
+
+        /// <summary>The options of a graph type: each type null when not given.</summary>
+        public sealed record GraphShape(TypeRef Of, TypeRef Edge, bool Directed)
+        {
+            public override string ToString() => "graph(" + string.Join(", ", new[] { Of == null ? null : $"of: {Of}", Edge == null ? null : $"edge: {Edge}", Directed ? "directed" : null }.Where(x => x != null)) + ")";
+        }
+
         /// <summary>The arguments: plain values by name, such as v = 4.</summary>
         public IReadOnlyDictionary<string, object> Args { get; }
 
@@ -73,9 +83,9 @@ namespace KScript.Runtime
 
         internal static TypeRef Any(bool optional = false) => new TypeRef("any", 0, optional, null);
 
-        internal TypeRef WithOptional(bool optional) => optional == Optional ? this : new TypeRef(Name, ListDepth, optional, Inline, ArgBase, Args, ArgsText, SetItem);
+        internal TypeRef WithOptional(bool optional) => optional == Optional ? this : new TypeRef(Name, ListDepth, optional, Inline, ArgBase, Args, ArgsText, SetItem, Graph);
 
-        internal TypeRef Item => new TypeRef(Name, ListDepth - 1, false, Inline, ArgBase, Args, ArgsText, SetItem);
+        internal TypeRef Item => new TypeRef(Name, ListDepth - 1, false, Inline, ArgBase, Args, ArgsText, SetItem, Graph);
 
         /// <summary>The underlying type after following refinements and rules. Lists give "list".</summary>
         internal string Root(Scope scope)
@@ -95,7 +105,7 @@ namespace KScript.Runtime
 
         internal string RuntimeName(Scope scope)
         {
-            var element = new TypeRef(Name, 0, false, Inline, ArgBase, Args, ArgsText, SetItem);
+            var element = new TypeRef(Name, 0, false, Inline, ArgBase, Args, ArgsText, SetItem, Graph);
             string name = element.Root(scope) switch
             {
                 "int" or "float" or "port" => "number",
@@ -106,7 +116,7 @@ namespace KScript.Runtime
             return name + string.Concat(Enumerable.Repeat("[]", ListDepth));
         }
 
-        private TypeRef ListOf() => new TypeRef(Name, ListDepth + 1, false, Inline, ArgBase, Args, ArgsText, SetItem);
+        private TypeRef ListOf() => new TypeRef(Name, ListDepth + 1, false, Inline, ArgBase, Args, ArgsText, SetItem, Graph);
 
         private TypeRef WithArgs(IReadOnlyDictionary<string, object> args, string text) => new TypeRef(Name, 0, false, null, this, args, text.Trim());
 
@@ -134,7 +144,7 @@ namespace KScript.Runtime
         /// <summary>True for a built-in type that ignores the project's defaults (they were merged into its arguments).</summary>
         internal bool NoDefaults { get; private init; }
 
-        internal TypeRef WithoutDefaults() => new TypeRef(Name, ListDepth, Optional, Inline, ArgBase, Args, ArgsText, SetItem) { NoDefaults = true };
+        internal TypeRef WithoutDefaults() => new TypeRef(Name, ListDepth, Optional, Inline, ArgBase, Args, ArgsText, SetItem, Graph) { NoDefaults = true };
 
         // A type's text means the same until a package registers another native type, and a function call asks for each
         // parameter's type every time, so parsed types are kept (null included) for the registry version they were read under.
@@ -186,6 +196,16 @@ namespace KScript.Runtime
                     type = new TypeRef(KType.Set, 0, false, null, setItem: item);
                     continue;
                 }
+                // graph(of: City, edge: Road, directed): nodes and edges converted to those types.
+                if (type.Name == KType.Graph && type.ListDepth == 0 && type.Graph == null && type.Args == null)
+                {
+                    if (TypeText.GraphInside(inside, out _) is not TypeText.GraphOptions options) return null;
+                    TypeRef nodeType = null, edgeType = null;
+                    if (options.Of != null && (nodeType = Parse(options.Of)) == null) return null;
+                    if (options.Edge != null && (edgeType = Parse(options.Edge)) == null) return null;
+                    type = new TypeRef(KType.Graph, 0, false, null, graph: new GraphShape(nodeType, edgeType, options.Directed));
+                    continue;
+                }
                 IReadOnlyDictionary<string, object> args = ParseArgs(inside);
                 if (args == null) return null;
                 type = type.WithArgs(args, inside);
@@ -222,7 +242,7 @@ namespace KScript.Runtime
             return options;
         }
 
-        private string ToItemString() => SetItem != null ? $"set(of: {SetItem})" : Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
+        private string ToItemString() => SetItem != null ? $"set(of: {SetItem})" : Graph != null ? Graph.ToString() : Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
 
         /// <summary>What a derived type (<c>Post.title</c>, <c>a|b</c>) is in <paramref name="scope"/>, or null when it can't be found.</summary>
         internal object TryDerived(Scope scope)

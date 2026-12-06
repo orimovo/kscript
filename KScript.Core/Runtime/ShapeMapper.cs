@@ -118,6 +118,28 @@ namespace KScript.Runtime
                 foreach (object item in given) converted.Add(Convert(item, true, type.SetItem, $"{path}[{at++}]", field, depth + 1));
                 return SetValue.Of(converted, type.SetItem.ToString());
             }
+            if (type.Name == KType.Graph && type.Inline == null)
+            {
+                // A graph is a graph already, a ```graph block's text, or a list of pairs; graph(of:, edge:) converts each node and edge.
+                object given = Values.Unwrap(value) is string text && !FromRequest ? (object)GraphValue.FromText(text, out _) ?? value : value;
+                bool directed = type.Graph?.Directed == true;
+                if (GraphValue.FromValue(given, directed, listNodes: type.Graph?.Of is { ListDepth: > 0 }, out string why) is not GraphValue graph)
+                {
+                    Problem(path, field, $"needs a graph, or a list of pairs [from, to]: {why ?? "got " + Values.Describe(value)}.");
+                    return null;
+                }
+                if (type.Graph == null) return graph;
+                if (graph.Directed != directed && !directed)
+                {
+                    Problem(path, field, "needs a two-way graph, and this one's edges go one way. Write graph(directed) to keep them one way.");
+                    return null;
+                }
+                int at = 0;
+                return graph.Map(
+                    type.Graph.Of == null ? null : node => Convert(node, true, type.Graph.Of, $"{path}.nodes[{at++}]", field, depth + 1),
+                    type.Graph.Edge == null ? null : edge => Convert(edge.Value, true, type.Graph.Edge, $"{path}.edges[{GraphEdge.NodeText(edge.From)} {(edge.Directed ? GraphText.OneWay : GraphText.TwoWay)} {GraphEdge.NodeText(edge.To)}]", field, depth + 1),
+                    type.Graph.Of?.ToString(), type.Graph.Edge?.ToString());
+            }
             if (type.Args != null && !type.IsDerived) return MapRefined(value, type.Refined(scope, module), path, field, depth, replaceRates: type.Args.ContainsKey("rates"));
             if (type.IsBuiltIn && !type.NoDefaults && TypeDefaults.For(module, type.Name) is TypeRules defaults)
             {

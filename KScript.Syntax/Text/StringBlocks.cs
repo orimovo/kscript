@@ -198,6 +198,7 @@ namespace KScript.Syntax.Text
             "latex" or "tex" => KType.Latex,
             "kscript" => KType.FormattedFile,
             "csv" => KType.Csv,
+            "graph" => KType.Graph,
             null => KType.String,
             string language when Languages.Contains(language, StringComparer.Ordinal) && language != "ps1" => KType.String,
             _ => KType.FormattedFile,
