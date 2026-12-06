@@ -1197,7 +1197,7 @@ namespace KScript.Runtime
                 }
                 return result;
             }
-            catch (KScriptException ex)
+            catch (KScriptException ex) when (!Settled(ex))
             {
                 Pending = null;
                 throw DebugThrown(Located(ex, module, e.Span.Start));
@@ -1211,7 +1211,7 @@ namespace KScript.Runtime
                 Pending = null;
                 throw Located(new KScriptException("The script was stopped.", ErrorTypes.Cancelled), module, e.Span.Start);
             }
-            catch (Exception ex) when (Wrap(ex) is KScriptException wrapped)
+            catch (Exception ex) when (ex is not KScriptException && Wrap(ex) is KScriptException wrapped)
             {
                 Pending = null;
                 throw DebugThrown(Located(wrapped, module, e.Span.Start));
@@ -1230,6 +1230,16 @@ namespace KScript.Runtime
             stack.Top.At(module, e, scope);
             Options.Debugger.Statement(this, stack);
         }
+
+        /// <summary>
+        /// True when an error coming through a statement is already placed, cleared and told to the debugger, so catching
+        /// it there would change nothing. Statements let such an error pass instead of catching and throwing it again:
+        /// each throw costs about as much as the stack is deep, so a throw at every call of a deep recursion added up to
+        /// seconds.
+        /// </summary>
+        internal bool Settled(KScriptException error) =>
+            error.HasLocation && error.KnowsItsFile && Pending == null
+            && (Options.Debugger == null || debugStack.Value is not Debugging.DebugStack stack || ReferenceEquals(stack.LastThrown, error));
 
         /// <summary>Tells the debugger about an error where it was thrown, before the calls it came through end.</summary>
         internal KScriptException DebugThrown(KScriptException error)
