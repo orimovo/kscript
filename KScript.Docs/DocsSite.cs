@@ -155,6 +155,45 @@ namespace KScript.Docs
         /// <summary>Builds every page. <paramref name="readGuide"/> reads a docs/ file (by default, the copy built into kscript).</summary>
         public static DocsSite Build(LanguageCatalog catalog = null, string version = null, Func<string, string> readGuide = null, bool includeInstallGuide = true)
         {
+            // The built-in docs are the same every time in one process (the catalog and guides are built into kscript),
+            // and building them takes a while: the first build is kept and each caller gets its own copy to change.
+            if (catalog == null && version == null && readGuide == null)
+                return BuiltIn.GetOrAdd(includeInstallGuide, install => new Lazy<DocsSite>(() => BuildNow(null, null, null, install))).Value.Copy();
+            return BuildNow(catalog, version, readGuide, includeInstallGuide);
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<bool, Lazy<DocsSite>> BuiltIn = new();
+
+        /// <summary>A copy to change: its own pages and lists, sharing the search entries, which don't change.</summary>
+        private DocsSite Copy()
+        {
+            var copy = new DocsSite(Catalog, Version, includeInstallGuide)
+            {
+                Format = Format, VersionsUrl = VersionsUrl, Stylesheet = Stylesheet, Published = Published, EditLinks = EditLinks,
+            };
+            var copies = new Dictionary<DocPage, DocPage>(ReferenceEqualityComparer.Instance);
+            DocPage CopyOf(DocPage page)
+            {
+                if (copies.TryGetValue(page, out DocPage made)) return made;
+                made = new DocPage
+                {
+                    Path = page.Path, Title = page.Title, Section = page.Section, Description = page.Description, Body = page.Body,
+                    NavTitle = page.NavTitle, Source = page.Source, ParentPath = page.ParentPath, TopicMarkdown = page.TopicMarkdown,
+                    Markdown = page.Markdown,
+                };
+                copies[page] = made;
+                made.Toc.AddRange(page.Toc);
+                foreach (var kv in page.TocCode) made.TocCode[kv.Key] = kv.Value;
+                foreach (DocPage topic in page.Topics) made.Topics.Add(CopyOf(topic));
+                return made;
+            }
+            foreach (DocPage page in Pages) copy.Pages.Add(CopyOf(page));
+            copy.Search.AddRange(Search);
+            return copy;
+        }
+
+        private static DocsSite BuildNow(LanguageCatalog catalog, string version, Func<string, string> readGuide, bool includeInstallGuide)
+        {
             var site = new DocsSite(catalog ?? LanguageCatalog.Default, version ?? KScript.Updates.SelfUpdater.CurrentVersion, includeInstallGuide);
             readGuide ??= ReadEmbeddedGuide;
 
