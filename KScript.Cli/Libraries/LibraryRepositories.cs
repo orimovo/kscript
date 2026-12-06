@@ -6,8 +6,8 @@ namespace KScript.Cli
 {
     internal static class LibraryRepositories
     {
-        internal const string DefaultRepository = "orimovo/kscript";
-        internal static IReadOnlyList<string> PublisherOwners { get; } = new[] { "orimovo", "waggr-gb" };
+        internal const string DefaultRepository = GitHubProject.Repository;
+        internal static IReadOnlyList<string> PublisherOwners { get; } = new[] { GitHubProject.Owner, "waggr-gb" };
 
         internal static bool IsPublisherRepository(string repository)
         {

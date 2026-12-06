@@ -164,7 +164,7 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="0.0.0-dev"; fi
           docker run --rm -i --env "KSCRIPT_VERSION=v$VERSION" --env "ASSET=$ASSET" \
-            --env KSCRIPT_INSTALL=/opt/kscript --env KSCRIPT_NO_MODIFY_PATH=1 \
+            --env KSCRIPT_INSTALL=/opt/kscript --env KSCRIPT_NO_MODIFY_PATH=1 --env GITHUB_REPOSITORY \
             --mount "type=bind,source=$PWD/$ASSET,target=/tmp/$ASSET,readonly" \
             --mount "type=bind,source=$PWD/install.sh,target=/tmp/install.sh,readonly" \
             debian:bookworm-slim sh -eu <<'SCRIPT'
@@ -178,8 +178,8 @@ jobs:
           #!/bin/sh
           set -eu
           case "$2" in
-            "https://github.com/orimovo/kscript/releases/download/$KSCRIPT_VERSION/$ASSET") cp "/tmp/$ASSET" "$4" ;;
-            "https://github.com/orimovo/kscript/releases/download/$KSCRIPT_VERSION/SHA256SUMS") cp "${SUMS:-/tmp/SHA256SUMS}" "$4" ;;
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$KSCRIPT_VERSION/$ASSET") cp "/tmp/$ASSET" "$4" ;;
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$KSCRIPT_VERSION/SHA256SUMS") cp "${SUMS:-/tmp/SHA256SUMS}" "$4" ;;
             *) exit 22 ;;
           esac
           CURL
