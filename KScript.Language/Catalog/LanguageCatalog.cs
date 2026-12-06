@@ -27,6 +27,11 @@ namespace KScript.Language.Catalog
         private readonly Dictionary<string, CallableInfo> commands = new Dictionary<string, CallableInfo>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, RetiredInfo> retiredCommands = new Dictionary<string, RetiredInfo>(StringComparer.OrdinalIgnoreCase);
         private readonly List<CallableInfo> methods = new List<CallableInfo>();
+
+        // The methods by name (any case), each name's in the order they were added, and the names in the order first seen:
+        // the analyzer looks methods up by name for every call, and a scan of every method each time was most of its work.
+        private readonly Dictionary<string, List<CallableInfo>> methodsByName = new Dictionary<string, List<CallableInfo>>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<List<CallableInfo>> methodGroups = new List<List<CallableInfo>>();
         private readonly Dictionary<string, IReadOnlyList<ValueFieldInfo>> variableFields = new Dictionary<string, IReadOnlyList<ValueFieldInfo>>(StringComparer.Ordinal);
         private readonly Dictionary<string, (string Type, string Description)> builtInVariables = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> variablePackages = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -103,19 +108,38 @@ namespace KScript.Language.Catalog
         public RetiredInfo GetRetiredCommand(string name) => name != null && retiredCommands.TryGetValue(name, out RetiredInfo r) ? r : null;
 
         /// <summary>Methods with this name, best match for the receiver type first.</summary>
-        public IEnumerable<CallableInfo> GetMethods(string name, string receiverType = KType.Any, ReceiverFacts facts = null) =>
-            methods.Where(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))
-                   .OrderBy(m => MethodRank(m, receiverType, facts));
+        public IEnumerable<CallableInfo> GetMethods(string name, string receiverType = KType.Any, ReceiverFacts facts = null)
+        {
+            if (name == null || !methodsByName.TryGetValue(name, out List<CallableInfo> named)) return Enumerable.Empty<CallableInfo>();
+            if (named.Count == 1) return named;
+            // Every method of a group has the same name up to case, which the receivers a value looks up don't depend on.
+            List<string> receivers = Receivers(receiverType, named[0].Name, facts);
+            return named.OrderBy(m => MethodRank(m, receivers));
+        }
 
         /// <summary>Every type some method is for, such as date, list or response.</summary>
         public IEnumerable<string> MethodReceivers => methods.Select(m => m.ReceiverType).Distinct(StringComparer.Ordinal);
 
         /// <summary>Applicable methods, once per name. A native list (such as semver[]) also has every list method.</summary>
-        public IEnumerable<CallableInfo> MethodsFor(string receiverType, ReceiverFacts facts = null) =>
-            methods.Select(m => (Method: m, Rank: MethodRank(m, receiverType, facts)))
-                   .Where(match => match.Rank < NoMatch)
-                   .GroupBy(match => match.Method.Name, StringComparer.OrdinalIgnoreCase)
-                   .Select(group => group.MinBy(match => match.Rank).Method);
+        public IEnumerable<CallableInfo> MethodsFor(string receiverType, ReceiverFacts facts = null)
+        {
+            foreach (List<CallableInfo> named in methodGroups)
+            {
+                List<string> receivers = Receivers(receiverType, named[0].Name, facts);
+                CallableInfo best = null;
+                int bestRank = NoMatch;
+                foreach (CallableInfo method in named)
+                {
+                    int rank = MethodRank(method, receivers);
+                    if (rank < bestRank)
+                    {
+                        best = method;
+                        bestRank = rank;
+                    }
+                }
+                if (best != null) yield return best;
+            }
+        }
 
         private const int NoMatch = int.MaxValue;
 
@@ -124,17 +148,30 @@ namespace KScript.Language.Catalog
         /// (<see cref="KScript.Metadata.MethodReceivers.CandidatesFor"/>), or <see cref="NoMatch"/>. A value of no known type
         /// may have any method: its exact receiver's first, then any value's, then the rest.
         /// </summary>
-        private static int MethodRank(CallableInfo method, string receiverType, ReceiverFacts facts)
+        private static int MethodRank(CallableInfo method, List<string> receivers)
         {
-            if (receiverType == null || receiverType == KType.Any)
+            if (receivers == null)
                 return method.ReceiverType == KType.Any ? 0 : 1;
-            int rank = 0;
-            foreach (string receiver in KScript.Metadata.MethodReceivers.CandidatesFor(receiverType, method.Name, facts))
+            int rank = receivers.IndexOf(method.ReceiverType);
+            return rank < 0 ? NoMatch : rank;
+        }
+
+        /// <summary>The receivers a value of the type looks a method of this name up under, first to last; null for a value of no known type.</summary>
+        private static List<string> Receivers(string receiverType, string methodName, ReceiverFacts facts) =>
+            receiverType == null || receiverType == KType.Any ? null : KScript.Metadata.MethodReceivers.CandidatesFor(receiverType, methodName, facts).ToList();
+
+        private bool HasMethod(string name, string receiver) =>
+            methodsByName.TryGetValue(name, out List<CallableInfo> named) && named.Any(m => m.Name == name && m.ReceiverType == receiver);
+
+        private void AddMethod(CallableInfo method)
+        {
+            methods.Add(method);
+            if (!methodsByName.TryGetValue(method.Name, out List<CallableInfo> named))
             {
-                if (receiver == method.ReceiverType) return rank;
-                rank++;
+                methodsByName[method.Name] = named = new List<CallableInfo>();
+                methodGroups.Add(named);
             }
-            return NoMatch;
+            named.Add(method);
         }
 
         /// <summary>Variables that exist without being declared, such as <c>$args</c> or <c>$request</c> in pages.</summary>
@@ -194,7 +231,7 @@ namespace KScript.Language.Catalog
         /// <summary>A method of this name that was renamed on some type, for a value whose type is not known, or null.</summary>
         public RetiredInfo GetRetiredMethod(string name) =>
             // ->where() left lists but is still a query's: an unknown value may be one, so only names nothing has any more.
-            methods.Any(m => !m.Planned && m.Name == name) ? null : RetiredMembers.Named(name).FirstOrDefault();
+            name != null && methodsByName.TryGetValue(name, out List<CallableInfo> named) && named.Any(m => !m.Planned && m.Name == name) ? null : RetiredMembers.Named(name).FirstOrDefault();
 
         private static readonly IReadOnlyDictionary<string, ValueFieldInfo> NoFields = new Dictionary<string, ValueFieldInfo>();
 
@@ -227,7 +264,7 @@ namespace KScript.Language.Catalog
             }
             foreach (MethodDefinition m in package.Methods)
             {
-                if (!methods.Any(x => x.Name == m.Name && x.ReceiverType == m.Info.ReceiverType)) methods.Add(m.Info);
+                if (!HasMethod(m.Name, m.Info.ReceiverType)) AddMethod(m.Info);
             }
             foreach (ValueFieldDefinition f in package.Fields)
             {
@@ -304,8 +341,8 @@ namespace KScript.Language.Catalog
 
         private void AddPlannedMethod(string receiver, string name, string parameters, string description, string returns)
         {
-            if (methods.Any(m => m.Name == name && m.ReceiverType == receiver)) return;
-            methods.Add(new CallableInfo(CallableKind.Method, name, description, new[] { Signature.Parse(parameters) }) { ReceiverType = receiver, ReturnType = returns });
+            if (HasMethod(name, receiver)) return;
+            AddMethod(new CallableInfo(CallableKind.Method, name, description, new[] { Signature.Parse(parameters) }) { ReceiverType = receiver, ReturnType = returns });
         }
 
         #endregion

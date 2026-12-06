@@ -309,7 +309,7 @@ namespace KScript.Language.Analysis
                 if (sources.Count == 0) continue;
                 // The project's own copy of a package script (kscript publish) replaces it, as it does when the
                 // script runs. A copy sees the package's other scripts (Ownable's copy sees User), not itself.
-                modelFiles ??= ProjectFiles((config, d, f, l, ds) => config.ModelFiles(d, f, l, ds)) ?? new List<string>();
+                modelFiles ??= ProjectFiles("models", (config, d, f, l, ds) => config.ModelFiles(d, f, l, ds)) ?? new List<string>();
                 foreach (KScript.Runtime.PackageSource source in sources)
                 {
                     if (self != null && self.StartsWith(System.IO.Path.Combine(KScript.Runtime.PackageSource.Root, source.Package), StringComparison.Ordinal)) continue;
@@ -528,7 +528,7 @@ namespace KScript.Language.Analysis
                 .Distinct(StringComparer.Ordinal);
             foreach (string name in named)
             {
-                modelFiles ??= ProjectFiles((config, d, f, l, ds) => config.ModelFiles(d, f, l, ds));
+                modelFiles ??= ProjectFiles("models", (config, d, f, l, ds) => config.ModelFiles(d, f, l, ds));
                 string full = KScript.Projects.ProjectConfig.ModelFileFor(modelFiles, name);
                 string text = full != null && !string.Equals(full, self, StringComparison.Ordinal) ? files.ReadText(full) : null;
                 if (text == null)

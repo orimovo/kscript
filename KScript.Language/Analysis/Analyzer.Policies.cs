@@ -35,7 +35,7 @@ namespace KScript.Language.Analysis
             Read(result.Markup);
 
             var pending = new Stack<string>();
-            if (ProjectFiles((config, _, _, _, _) => new List<string> { PolicyRules.FolderOf(config) }).FirstOrDefault() is string root) pending.Push(root);
+            if (ProjectFiles("policies", (config, _, _, _, _) => new List<string> { PolicyRules.FolderOf(config) }).FirstOrDefault() is string root) pending.Push(root);
             while (pending.Count > 0)
             {
                 string folder = pending.Pop();
