@@ -90,7 +90,11 @@ public class SemanticTypeEdgeTests
         string result;
         try
         {
-            result = ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), code.StartsWith('<') ? "edges.ks.xml" : "edges.kscript")).TrimEnd('\n');
+            string path = Path.Combine(Path.GetTempPath(), code.StartsWith('<') ? "edges.ks.xml" : "edges.kscript");
+            // The rows whose pattern never finishes are stopped by the regex timeout: they wait a short one.
+            result = (code.Contains("(a+)+", StringComparison.Ordinal)
+                ? ScriptRunner.WithShortRegexTimeout(() => ScriptRunner.Run(code, path: path))
+                : ScriptRunner.Run(code, path: path)).TrimEnd('\n');
         }
         catch (KScript.Runtime.KScriptException e)
         {

@@ -86,13 +86,17 @@ public sealed class SecurityTests : IDisposable
     [Fact]
     public void Expired_signed_urls_stop_working()
     {
-        var b = new Browser(App());
+        HttpApp app = App();
+        var b = new Browser(app);
         string fresh = Values.ToStr(Json(b.Send("POST", "/api/link", json: "{ \"user\": 1, \"expires\": 3600 }"))["url"]);
         Assert.Contains("?expires=", fresh);
         Assert.Equal(true, Json(b.Get(fresh))["valid"]);
         string stale = Values.ToStr(Json(b.Send("POST", "/api/link", json: "{ \"user\": 1, \"expires\": 0.001 }"))["url"]);
-        Thread.Sleep(1100);
+        // The link carries its expiry in whole seconds, so the app's clock moves on two rather than the test waiting.
+        app.Clock = () => DateTime.UtcNow.AddSeconds(2);
         Assert.Equal(false, Json(b.Get(stale))["valid"]);
+        Assert.Equal(true, Json(b.Get(fresh))["valid"]);
+        app.Clock = () => DateTime.UtcNow;
         // Moving expires later breaks the signature.
         int at = fresh.IndexOf("expires=", StringComparison.Ordinal) + 8;
         string later = fresh.Substring(0, at) + "9" + fresh.Substring(at);

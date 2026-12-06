@@ -71,6 +71,8 @@ public sealed class TemplateConventionTests : IDisposable
     }
 
     [Theory]
+    // Runs every generator into a new project and checks it.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     [InlineData("kscript")]
     [InlineData("xml")]
     public void Every_generator_writes_files_with_no_warnings(string syntax)

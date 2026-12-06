@@ -707,6 +707,8 @@ public sealed class McpTests : IDisposable
     }
 
     [Fact]
+    // Each run of the command builds the docs site, and this runs it three times.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void The_command_serves_stdio_and_checks_its_options()
     {
         var (code, output, log) = Command("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n");
@@ -733,6 +735,8 @@ public sealed class McpTests : IDisposable
     }
 
     [Fact]
+    // Each run of the command builds the docs site, and this runs it three times.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void The_command_stops_when_cancelled()
     {
         using var stop = new CancellationTokenSource();

@@ -6,6 +6,9 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- The test classes run side by side and analysing allocates a lot: with the workstation collector they queue for
+         its one heap, and the suite takes about twice as long. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,9 +33,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\samples\xml\**\*" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\samples\scripts\**\*" LinkBase="samples\scripts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\samples\xml\**\*" Exclude="..\samples\xml\**\.kscript\**" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\samples\scripts\**\*" Exclude="..\samples\scripts\**\.kscript\**" LinkBase="samples\scripts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The time limit on each test (KSCRIPT_TEST_TIME_LIMIT_MS), the same one KScript.Tests has. -->
+    <Compile Include="..\KScript.Tests\TimeLimitFramework.cs" Link="TimeLimitFramework.cs" />
+    <AssemblyAttribute Include="Xunit.TestFrameworkAttribute">
+      <_Parameter1>KScript.Tests.TimeLimitFramework</_Parameter1>
+      <_Parameter2>KScript.Language.Tests</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

@@ -818,6 +818,37 @@ public class FastLoopTests
         }
     }
 
+    /// <summary>
+    /// <see cref="Both"/> at each of <paramref name="limits"/>, in their order. Each run compiles the program afresh,
+    /// which is most of its time, and runs share nothing but the switch: so every limit runs side by side with the
+    /// second copies, then every limit without.
+    /// </summary>
+    private static List<(long Max, (string Output, string Error) With, (string Output, string Error) Without)> BothAt(string code, IEnumerable<long> limits)
+    {
+        long[] all = limits.ToArray();
+        lock (Switch)
+        {
+            bool loops = FastBlocks.Loops;
+            try
+            {
+                Assert.True(loops);
+                var with = all.AsParallel().AsOrdered().Select(max => Run(code, Compilation.Full, max)).ToArray();
+                FastBlocks.Loops = false;
+                var without = all.AsParallel().AsOrdered().Select(max => Run(code, Compilation.Full, max)).ToArray();
+                return all.Select((max, i) => (max, with[i], without[i])).ToList();
+            }
+            finally
+            {
+                FastBlocks.Loops = loops;
+            }
+        }
+    }
+
+    private static IEnumerable<long> Limits(long from, long below, long step)
+    {
+        for (long max = from; max < below; max += step) yield return max;
+    }
+
     private static (string Output, string Error) SameSteps(string code, long maxSteps)
     {
         var (with, without) = Both(code, maxSteps);
@@ -853,14 +884,15 @@ public class FastLoopTests
 
     /// <summary>The limit on steps stops a loop at the same statement with its second copy and without, wherever that is.</summary>
     [Fact]
+    // Compiles and runs the program twice for each of some hundreds of step limits.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void StepsAreCountedTheSame()
     {
         Assert.Null(Same(Counted).Error);
         int stopped = 0;
         var differ = new List<string>();
-        for (long max = 1; max < 1200; max += 5)
+        foreach (var (max, with, without) in BothAt(Counted, Limits(1, 1200, 5)))
         {
-            var (with, without) = Both(Counted, max);
             if (with.Error != null) stopped++;
             if (with != without) differ.Add($"{max}: {without.Error?.Split('@')[1]} / {with.Error?.Split('@')[1]}");
         }
@@ -871,6 +903,8 @@ public class FastLoopTests
 
     /// <summary>Reading and setting lists as well.</summary>
     [Fact]
+    // Compiles and runs the program twice for each of some hundreds of step limits.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void StepsAreCountedTheSameWithLists()
     {
         const string code = """
@@ -891,15 +925,16 @@ public class FastLoopTests
             }
             echo @run(12)
             """;
-        for (long max = 1; max < 600; max += 3)
+        foreach (var (_, with, without) in BothAt(code, Limits(1, 600, 3)))
         {
-            var (with, without) = Both(code, max);
             Assert.Equal(without, with);
         }
     }
 
     /// <summary>With the commands, powers and counts the second copy works out itself.</summary>
     [Fact]
+    // Compiles and runs two programs twice for each of some hundreds of step limits.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void StepsAreCountedTheSameWithCommands()
     {
         const string code = """
@@ -922,9 +957,8 @@ public class FastLoopTests
             echo @run(12)
             """;
         Assert.Null(Same(code).Error);
-        for (long max = 1; max < 700; max += 3)
+        foreach (var (_, with, without) in BothAt(code, Limits(1, 700, 3)))
         {
-            var (with, without) = Both(code, max);
             Assert.Equal(without, with);
         }
         const string walked = """
@@ -952,9 +986,8 @@ public class FastLoopTests
             echo @run(9)
             """;
         Assert.Null(Same(walked).Error);
-        for (long max = 1; max < 900; max += 2)
+        foreach (var (_, with, without) in BothAt(walked, Limits(1, 900, 2)))
         {
-            var (with, without) = Both(walked, max);
             Assert.Equal(without, with);
         }
     }
@@ -964,6 +997,8 @@ public class FastLoopTests
     /// returns from inside the loops: wherever the limit lands, it stops at the same statement.
     /// </summary>
     [Fact]
+    // Compiles and runs the program twice for each of some hundreds of step limits.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void StepsAreCountedTheSameWithWholeNumbersAndWalks()
     {
         const string code = """
@@ -1012,12 +1047,22 @@ public class FastLoopTests
             """;
         Assert.Equal(("217 12.5 6\n", (string)null), Same(code));
         // Every limit through the first turns, then every seventh, up to the one it runs to the end under.
-        long max = 1;
-        for (; max < 2000; max += max < 160 ? 1 : 7)
+        var limits = new List<long>();
+        for (long next = 1; next < 2000; next += next < 160 ? 1 : 7) limits.Add(next);
+        long max = 2000;
+        // A batch at a time, so the limits past the first that lets it finish aren't all run.
+        foreach (long[] batch in limits.Chunk(64))
         {
-            var (with, without) = Both(code, max);
-            Assert.Equal(without, with);
-            if (with.Error == null) break;
+            foreach (var (limit, with, without) in BothAt(code, batch))
+            {
+                Assert.Equal(without, with);
+                if (with.Error == null)
+                {
+                    max = limit;
+                    break;
+                }
+            }
+            if (max < 2000) break;
         }
         Assert.InRange(max, 300, 1999);
     }

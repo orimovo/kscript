@@ -50,7 +50,7 @@ namespace KScript.Language.Tests.Editor
             int caret = edited.IndexOf(TestHelpers.Caret);
             Offset = caret;
             Text = caret >= 0 ? edited.Remove(caret, 1) : edited;
-            Files = new OverlayFiles(DiskFileSystem.Instance, Path, Text);
+            Files = new OverlayFiles(SnapshotFiles.Shared, Path, Text);
             Service = new LanguageService(files: Files);
             analysis = new Lazy<DocumentAnalysis>(() => Service.Analyze(Text, Path, rules: DocumentRules.ForProject(Root, Files)));
         }
@@ -108,5 +108,45 @@ namespace KScript.Language.Tests.Editor
         }
 
         public IEnumerable<string> ListDirectories(string directory) => disk.ListDirectories(directory);
+    }
+
+    /// <summary>
+    /// The disk as it was when first asked: each answer is read once and kept. For tests that analyse files nothing
+    /// writes while they run (samples/ and Fixtures/project), where one analysis asks for the same files of the
+    /// project many times over.
+    /// </summary>
+    internal sealed class SnapshotFiles : IFileSystem
+    {
+        /// <summary>One snapshot for every test of the samples and the fixture project, which only read them.</summary>
+        public static readonly SnapshotFiles Shared = new SnapshotFiles(DiskFileSystem.Instance);
+
+        private readonly IFileSystem disk;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> files = new(StringComparer.Ordinal);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> directories = new(StringComparer.Ordinal);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> texts = new(StringComparer.Ordinal);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), string[]> listed = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> folders = new(StringComparer.Ordinal);
+
+        public SnapshotFiles(IFileSystem disk) => this.disk = disk;
+
+        public bool FileExists(string path) => !string.IsNullOrEmpty(path) && files.GetOrAdd(path, disk.FileExists);
+
+        public bool DirectoryExists(string path) => !string.IsNullOrEmpty(path) && directories.GetOrAdd(path, disk.DirectoryExists);
+
+        public string ReadText(string path)
+        {
+            if (path == null) return null;
+            // A file that can't be read is null; the dictionary can't hold null, so that answer is kept as Missing.
+            string text = texts.GetOrAdd(path, p => disk.ReadText(p) ?? Missing);
+            return ReferenceEquals(text, Missing) ? null : text;
+        }
+
+        public IEnumerable<string> ListFiles(string directory, string pattern) =>
+            directory == null ? Array.Empty<string>() : listed.GetOrAdd((directory, pattern), key => disk.ListFiles(key.Item1, key.Item2).ToArray());
+
+        public IEnumerable<string> ListDirectories(string directory) =>
+            directory == null ? Array.Empty<string>() : folders.GetOrAdd(directory, d => disk.ListDirectories(d).ToArray());
+
+        private static readonly string Missing = new string('\0', 1);
     }
 }

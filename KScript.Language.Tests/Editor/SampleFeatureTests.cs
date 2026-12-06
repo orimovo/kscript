@@ -9,6 +9,7 @@ namespace KScript.Language.Tests.Editor
     /// file, and the files are split into four classes, which xUnit runs side by side: as one test it took over six
     /// minutes on Linux and longer than the Windows job's time limit.
     /// </summary>
+    [Trait(KScript.Tests.TimeLimitFramework.SpeedTrait, KScript.Tests.TimeLimitFramework.Slow)]
     public abstract class SampleFeatureTests
     {
         private const int Shards = 4;
@@ -18,6 +19,9 @@ namespace KScript.Language.Tests.Editor
         public static IEnumerable<object[]> Files() =>
             Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)
                 .Select(p => Path.GetRelativePath(Root, p).Replace('\\', '/'))
+                // Not what kscript itself keeps there: other tests check the samples, which writes .kscript/cache, and
+                // a run after that would walk megabytes of cache a character at a time.
+                .Where(p => !p.Split('/').Contains(".kscript"))
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .Select(p => new object[] { p });
 
@@ -28,7 +32,7 @@ namespace KScript.Language.Tests.Editor
         {
             string path = Path.Combine(Root, file);
             string text = File.ReadAllText(path);
-            var service = new LanguageService(files: DiskFileSystem.Instance);
+            var service = new LanguageService(files: SnapshotFiles.Shared);
             DocumentAnalysis a = service.Analyze(text, path);
             for (int offset = 0; offset <= text.Length; offset++)
             {

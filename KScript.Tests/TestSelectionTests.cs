@@ -225,6 +225,8 @@ public sealed class TestSelectionTests : IDisposable
     }
 
     [Fact]
+    // Makes a git repository and commits to it with the real git.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Changed_runs_the_tests_the_git_diff_can_affect()
     {
         Git("init", "-q");
