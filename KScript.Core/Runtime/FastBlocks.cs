@@ -652,7 +652,7 @@ namespace KScript.Runtime
                 {
                     return inner(env, chain);
                 }
-                catch (KScriptException ex)
+                catch (KScriptException ex) when (!interpreter.Settled(ex))
                 {
                     Interpreter.Pending = null;
                     throw interpreter.DebugThrown(Interpreter.Located(ex, m, e.Span.Start));
@@ -666,7 +666,7 @@ namespace KScript.Runtime
                     Interpreter.Pending = null;
                     throw Interpreter.Located(new KScriptException("The script was stopped.", ErrorTypes.Cancelled), m, e.Span.Start);
                 }
-                catch (Exception ex) when (Interpreter.Wrap(ex) is KScriptException wrapped)
+                catch (Exception ex) when (ex is not KScriptException && Interpreter.Wrap(ex) is KScriptException wrapped)
                 {
                     Interpreter.Pending = null;
                     throw interpreter.DebugThrown(Interpreter.Located(wrapped, m, e.Span.Start));
