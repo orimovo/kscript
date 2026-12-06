@@ -1225,7 +1225,7 @@ public sealed class DocsTests
         Assert.DoesNotContain("href=\"/guide/install\"", homePage);
         Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/guide/install")).StatusCode);
         string gettingStarted = await http.GetStringAsync("/guide/getting-started");
-        Assert.Contains("https://github.com/kylepantall/kscript/blob/master/docs/install.md", gettingStarted);
+        Assert.Contains("https://github.com/orimovo/kscript/blob/master/docs/install.md", gettingStarted);
         Assert.Contains("The KScript language", await http.GetStringAsync("/guide/language"));
         Assert.Contains("string methods", await http.GetStringAsync("/reference/methods/string/"));
         Assert.Contains("--accent", await http.GetStringAsync("/assets/docs.css"));

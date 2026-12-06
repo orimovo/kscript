@@ -7,8 +7,8 @@ namespace KScript.Tests;
 
 public sealed class PublisherDiscoveryTests : IDisposable
 {
-    private const string Main = "kylepantall/kscript";
-    private const string Sdk = "waggr-gb/isolink-connect";
+    private const string Main = "orimovo/kscript";
+    private const string Sdk = "waggr-gb/isolink-connect"; // served by the second publisher in LibraryRepositories.PublisherOwners
     private const string Name = "isolink-connect";
     private const string Sha = "1234567890abcdef1234567890abcdef12345678";
     private readonly string project = Directory.CreateTempSubdirectory("kscript-publisher-").FullName;
