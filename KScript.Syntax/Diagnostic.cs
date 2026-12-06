@@ -278,7 +278,7 @@ namespace KScript.Syntax
 
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
-            "https://github.com/orimovo/kscript/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();
+            GitHubProject.Url + "/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();
 
         public static bool IsBuiltIn(string code) => BuiltInCodes.Contains(code);
 

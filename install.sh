@@ -9,7 +9,8 @@
 #   KSCRIPT_NO_MODIFY_PATH=1  don't add the bin folder to your shell profile
 set -eu
 
-REPO="${KSCRIPT_REPO:-orimovo/kscript}"
+DEFAULT_REPO=orimovo/kscript
+REPO="${KSCRIPT_REPO:-$DEFAULT_REPO}"
 INSTALL_DIR="${KSCRIPT_INSTALL:-$HOME/.kscript}"
 BIN_DIR="$INSTALL_DIR/bin"
 VERSION="${KSCRIPT_VERSION:-latest}"
@@ -64,7 +65,7 @@ sha256() {
   fi
 }
 
-if [ "$REPO" != orimovo/kscript ]; then say "Using releases from $REPO (KSCRIPT_REPO)."; fi
+if [ "$REPO" != "$DEFAULT_REPO" ]; then say "Using releases from $REPO (KSCRIPT_REPO)."; fi
 say "Downloading $asset ($VERSION)..."
 download "$url" "$tmp/$asset" || fail "could not download $url"
 
