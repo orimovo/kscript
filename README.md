@@ -1,6 +1,6 @@
 # KScript
 
-[![CI](https://github.com/kylepantall/kscript/actions/workflows/ci.yml/badge.svg)](https://github.com/kylepantall/kscript/actions/workflows/ci.yml)
+[![CI](https://github.com/orimovo/kscript/actions/workflows/ci.yml/badge.svg)](https://github.com/orimovo/kscript/actions/workflows/ci.yml)
 
 **One readable language for your scripts, your websites and your desktop apps.** [kscript.orimovo.co.uk](https://kscript.orimovo.co.uk)
 
@@ -60,7 +60,7 @@ You get real values (strings, numbers, lists, maps, dates, files), methods on al
 
 ```kscript
 import KScript.Net
-$repo = @api('https://api.github.com/repos/kylepantall/kscript')->check()->convert(from: json)
+$repo = @api('https://api.github.com/repos/orimovo/kscript')->check()->convert(from: json)
 echo "{$repo.full_name} has {$repo.stargazers_count} stars"
 ```
 
@@ -143,7 +143,7 @@ These native packages ship with KScript. Core operations such as `$text->trim()`
 kscript lib add isolink-connect
 ```
 
-A bare name searches the `kylepantall/kscript` catalog, public repositories owned by `orimovo` and `waggr-gb`, and any repositories registered in your project. If several packages match, the CLI lists their qualified names so you can choose one. To select the Isolink SDK directly, run `kscript lib add waggr-gb/isolink-connect@isolink-connect`.
+A bare name searches the `orimovo/kscript` catalog, public repositories owned by `orimovo` and `waggr-gb`, and any repositories registered in your project. If several packages match, the CLI lists their qualified names so you can choose one. To select the Isolink SDK directly, run `kscript lib add orimovo/isolink-connect@isolink-connect`.
 
 The installer prints the import path and records the publisher and exact commit in your project's `kscript.json`. Commit that file and run `kscript lib restore` on a fresh checkout. See the [installation guide for custom publishers and libraries](docs/projects.md#installing-source-libraries).
 
@@ -214,13 +214,13 @@ test(name: 'greets by name') {
 macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kylepantall/kscript/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/kylepantall/kscript/master/install.ps1 | iex
+irm https://raw.githubusercontent.com/orimovo/kscript/master/install.ps1 | iex
 ```
 
 Then save the first example above as `hello.kscript`, run `kscript hello.kscript`, and run `kscript ide install` to set up your editor. [`samples/scripts/`](samples/scripts) and [`Example Sites/team`](Example%20Sites/team) have more to read and run, and [`samples/xml/`](samples/xml) has the same scripts in the XML form.

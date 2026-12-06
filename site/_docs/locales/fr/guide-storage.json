@@ -66,7 +66,6 @@
 "ZXCaXiSIV4jHbKX8zM-c5I":"<a href=\"#which-app-the-folders-belong-to\">À quelle application appartiennent les dossiers</a>",
 "_MAOn26C2wqSGZE6rvWGIb":"<a href=\"../guide/storage/the-folders.html\">Les dossiers</a>",
 "aTlGoycemmfV5M7mEXy6EQ":"<a href=\"../guide/storage/where-storage-works.html\">Où le stockage fonctionne</a>",
-"ao5JqQ4XuTWykE_GpKPOnu":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> est une petite application de notes qui conserve ainsi ses notes, un compteur et les réglages propres à la personne.",
 "bM2gDcnjOb7PPlYcAFqJie":"Pour commencer, importez le paquet et demandez un dossier avec <code>@storage()</code> :",
 "bgugg6pXDQCIqpC4YQo_q6":"<a href=\"../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> est le dossier des chemins relatifs d'authentification et SQLite dans <code>kscript.json</code>, à la place du dossier du projet. Un chemin qui en sort est une erreur.",
 "bizvEshYQgzzEzjBPY69OB":"Un dossier possède des méthodes pour les fichiers qu'il contient. Le nom d'un fichier est son chemin à l'intérieur du dossier, avec <code>/</code> entre les dossiers sur toutes les plateformes. Un nom qui sortirait du dossier, comme <code>../other</code> ou un chemin absolu, est refusé.",
@@ -99,5 +98,6 @@
 "uY2yNImCDWzw_xVvS0VG02":"Les dossiers",
 "vQ8pLZWMa1NC-cu6pZiaSU":"<a href=\"../../guide/storage/reading-and-writing-files.html\">Lire et écrire des fichiers</a>",
 "w2PuC657zTt-DoNxHi3H5h":"Dossiers d'application : KScript.Storage · Documentation de KScript",
-"whsvq_Q_xgyxduWbvi4Ww6":"<a href=\"../guide/storage/the-persons-own-settings.html\">Les paramètres propres à la personne</a>"
+"whsvq_Q_xgyxduWbvi4Ww6":"<a href=\"../guide/storage/the-persons-own-settings.html\">Les paramètres propres à la personne</a>",
+"xmQHgvzvvP6B2TYnJ9tj0z":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> est une petite application de notes qui conserve ainsi ses notes, un compteur et les réglages propres à la personne."
 }

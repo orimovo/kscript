@@ -56,6 +56,7 @@
 "7HOXmmxdLEvUvN8LiHt1f_":"Устранение неполадок · Документация KScript",
 "7L7_blSc0W_6ugvHePk-HY":"Состояние доступно для записи только из серверных действий",
 "7RKwE9IbUbt6ViMnfQcz6T":"Сведения об окружающем сайте см. в разделе <a href=\"../../guide/web.html\">Веб-страницы</a>. Про промежуточное ПО, владение и контракты контроллеров см. <a href=\"../../guide/http.html\">Маршруты и API</a>. В клиенте MCP попросите <code>read_doc</code> открыть страницу <code>components</code>.",
+"7RPcSO9M_AFO3KTktR9VJ9":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/components\"><code>samples/components</code></a> содержит одну карточку-рецепт со всеми четырьмя: страница, окно рабочего стола, терминал и документ.",
 "7Zg8oICZFJOUbF_A9ecASu":"<a href=\"#in-page-navigation\">Навигация внутри страницы</a>",
 "88wzksQqORPd6j5xdYNcEh":"В XML место задаётся атрибутом <code>surface</code>, <code>&lt;fn name=&quot;render&quot; surface=&quot;terminal&quot;&gt;</code>, а компонент — элементом с именем его типа, <code>&lt;NoteCard title=&quot;Milk&quot; /&gt;</code>.",
 "8OQDgb-n40Fl-Z7xOSrJ4r":"Элементы <code>echo</code> или <a href=\"../guide/language.html#terminal-output\">KScript.Terminal</a>",
@@ -433,7 +434,6 @@
 "z7DDbz1ti84NcIxJpnQHmn":"KScript восстанавливает поля, которые экземпляр изменил в последующих действиях. Поля, которые компонент только читает, при каждом рендере могут получать новые значения от вызывающей стороны. Браузер может отправить изменения только для элементов управления, отрисованных с соответствующей привязкой. Для авторизации записи используйте текущую серверную сессию.",
 "z9a0eGXyGoccJrilFRlPZo":"Элементы <a href=\"../../guide/desktop.html\">KScript.UI</a>, такие как <code>Column</code>, <code>Text</code> и <code>Button</code>",
 "zBCy9ng6rKa9Spq6X_qB5P":"<a href=\"../../guide/components/build-your-first-component.html\" aria-current=\"page\">Создайте первый компонент</a>",
-"zQ3uPZtZyOzNUSuDVTXnfA":"<a href=\"https://github.com/kylepantall/kscript/tree/master/samples/components\"><code>samples/components</code></a> содержит одну карточку-рецепт со всеми четырьмя: страница, окно рабочего стола, терминал и документ.",
 "zZOlAnlljS8sS70iil_U__":"Стили компонентов",
 "zhURMra8AiR94xHdEJk_Iy":"<a href=\"../../guide/components/component-inputs-rendering-and-slots.html\" aria-current=\"page\">Входные данные компонентов, отрисовка и слоты</a>",
 "zzqji_B1yJ5p3GtIngn_Uw":"<a class=\"prev\" href=\"../../guide/components/focus-growing-text-and-pending-classes.html\"><span>Предыдущая</span>Фокус, растущий текст и классы ожидания</a><a class=\"next\" href=\"../../guide/components/in-page-navigation.html\"><span>Следующая</span>Навигация внутри страницы</a>"

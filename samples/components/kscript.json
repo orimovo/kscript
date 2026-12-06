@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/kylepantall/kscript/master/editors/vscode/schemas/kscript.schema.json",
+  "$schema": "https://raw.githubusercontent.com/orimovo/kscript/master/editors/vscode/schemas/kscript.schema.json",
   "name": "components",
   "standard": "kscript:recommended",
   "serve": { "root": ".", "port": 8080 },

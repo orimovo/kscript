@@ -102,7 +102,7 @@ namespace KScript.Runtime
             else if (error.Type == InternalType)
             {
                 text.Append("\nThis is a problem in kscript, not in your script. Run the command again with --stack-trace to see the details,")
-                    .Append(" and report it at https://github.com/kylepantall/kscript/issues.");
+                    .Append(" and report it at https://github.com/orimovo/kscript/issues.");
             }
             return text.ToString();
         }

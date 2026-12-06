@@ -71,7 +71,7 @@ namespace KScript.Updates
 
     public static class SelfUpdater
     {
-        public const string DefaultRepository = "kylepantall/kscript";
+        public const string DefaultRepository = "orimovo/kscript";
 
         /// <summary>The version this binary was built as, e.g. "0.1.0" (release builds pass it from the tag).</summary>
         public static string CurrentVersion

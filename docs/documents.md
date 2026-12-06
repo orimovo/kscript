@@ -26,7 +26,7 @@ Document(template: paper, title: 'How Gliders Move', author: 'Ada Lovelace', to:
 
 To get started, `import KScript.Document`, which brings in `Document` and the elements that go inside it. Everything inside a `Document` block is ordinary KScript, so `for`, `if`, variables and functions work between the elements: a table can come from data, and a section can repeat for each item of a list.
 
-The [samples/documents](https://github.com/kylepantall/kscript/tree/master/samples/documents) folder has a full paper, a report, a letter and an invoice. `kscript make document` starts a new one.
+The [samples/documents](https://github.com/orimovo/kscript/tree/master/samples/documents) folder has a full paper, a report, a letter and an invoice. `kscript make document` starts a new one.
 
 ## Saving documents
 

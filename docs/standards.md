@@ -56,7 +56,7 @@ A standard file holds `name`, `description`, `extends`, `lint` and `format`. Com
 ```jsonc
 // ../shared/acme/kscript-standard.json
 {
-  "$schema": "https://raw.githubusercontent.com/kylepantall/kscript/master/editors/vscode/schemas/kscript-standard.schema.json",
+  "$schema": "https://raw.githubusercontent.com/orimovo/kscript/master/editors/vscode/schemas/kscript-standard.schema.json",
   "name": "acme",
   "description": "Acme house style.",
   "extends": "kscript:recommended",

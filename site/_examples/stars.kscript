@@ -6,6 +6,6 @@ type Repo {
   owner: string from owner.login
 }
 
-$url = 'https://api.github.com/repos/kylepantall/kscript'
+$url = 'https://api.github.com/repos/orimovo/kscript'
 $repo = @api($url)->check()->convert(from: json, as: Repo)
 echo "{$repo.name} by {$repo.owner} has {$repo.stars} stars"
