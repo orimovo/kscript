@@ -46,6 +46,8 @@ jobs:
   #   other job runs only on the train that carries the pull request, once for all its riders, and reports as
   #   "Train result". The queue then marks each rider's "CI result" as passed and merges it. So a pull
   #   request can merge only after a train has tested it, and a broken build never boards one.
+  #   A batch of the shared Mergify queue (a draft pull request from mergify/merge-queue/..., see .mergify.yml)
+  #   counts as a train here, so it gets the same full run.
   changes:
     name: Changes
     if: github.event.action != 'closed'
@@ -64,7 +66,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE: ${{ github.base_ref || 'master' }}
-          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || inputs.train != '' }}
+          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || startsWith(github.head_ref, 'mergify/merge-queue/') || inputs.train != '' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -230,3 +232,16 @@ jobs:
           for r in $RESULTS; do
             case "$r" in success|skipped) ;; *) echo "::error::A job didn't pass ($r)"; exit 1 ;; esac
           done
+
+  # The same verdict under the one name the shared Mergify queue waits for (orimovo/mergify-config; the organization's
+  # "Merge queue" ruleset requires it once this repository's merge-queue property is on). The merge train doesn't
+  # read it: the train still goes by this run's conclusion and by "CI result".
+  ci-ok:
+    if: always() && github.event.action != 'closed'
+    needs: [ changes, build-linux, docs-translations, train-own-build, train-linux ]
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: orimovo/mergify-config/ci-ok@v1
+        with:
+          needs: ${{ toJSON(needs) }}
