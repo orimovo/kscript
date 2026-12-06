@@ -21,15 +21,18 @@ name: Update pull requests
 # writes (the update and the retarget) use it; every read uses GITHUB_TOKEN, which has a limit of its own. A busy API
 # doesn't fail the run: server errors and secondary limits are retried, and a spent hourly limit ends the run with a
 # warning saying when it resets (the next merge, failed CI run or a manual run carries on from there).
+# RETIRED: Mergify runs the merge queue now (.mergify.yml). The triggers below are switched off and the script is
+# kept, so that restoring them (and the "CI result" requirement in the "main" ruleset) brings the train back.
+# Don't run this by hand while Mergify is queueing: two queues on one branch undo each other's work.
 on:
-  push:
-    branches: [ master ]
-  pull_request:
-    # ready_for_review: a draft with auto-merge on joins the queue, and a train's pull request goes back to draft.
-    types: [ auto_merge_enabled, ready_for_review ]
-  workflow_run:
-    workflows: [ CI ]
-    types: [ completed ]
+  # push:
+  #   branches: [ master ]
+  # pull_request:
+  #   # ready_for_review: a draft with auto-merge on joins the queue, and a train's pull request goes back to draft.
+  #   types: [ auto_merge_enabled, ready_for_review ]
+  # workflow_run:
+  #   workflows: [ CI ]
+  #   types: [ completed ]
   workflow_dispatch:
 
 # One at a time, in order: each run looks at where the queue stands when it starts.
