@@ -1,23 +1,21 @@
-# A trial of the shared merge queue (orimovo/mergify-config) beside the merge train (.github/workflows/update-prs.yml).
-# Only a pull request carrying the mergify-queue label goes through Mergify; every other one stays on the train.
-# The default rule is redeclared in full: rules merge by name and the local one wins.
+# The merge queue. The policy is the shared one (orimovo/mergify-config); this file redeclares the default rule in
+# full, because rules merge by name and the local one wins.
+#
+# Two steps, as the merge train had: a pull request's own CI is a quick gate ("PR check"), and the full CI runs once
+# on a batch, a draft pull request Mergify opens from mergify/merge-queue/... ("Train result", see ci.yml). Having
+# merge_conditions that differ from queue_conditions is what makes Mergify always build that batch, so a pull request
+# is never merged on its quick gate alone, not even when it is alone in the queue and up to date.
 extends: mergify-config
 queue_rules:
   - name: default
     queue_conditions:
-      - base~=^(main|master)$
+      - base=master
       - -draft
       - -conflict
       - label!=do-not-merge
-      - label=mergify-queue
-    # Squash, as the train merges.
+      - check-success=PR check
+    merge_conditions:
+      - check-success=Train result
     merge_method: squash
     batch_size: 10
     batch_max_wait_time: 10 seconds
-
-merge_protections_settings:
-  auto_merge_conditions:
-    - base~=^(main|master)$
-    - -draft
-    - -conflict
-    - label=mergify-queue
