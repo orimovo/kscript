@@ -420,7 +420,10 @@ namespace KScript.Language.Features
                 return new List<CompletionItem>();
             }
             HashSet<string> taken = new HashSet<string>(already.Select(n => n.Trim()), StringComparer.Ordinal);
-            DocumentAnalysis imported = Analyze(source, full);
+            // Kept with the analysis it completes, while the imported file's text stays the same: the caret moving along
+            // an import line asks again at each character.
+            var kept = ((string Source, DocumentAnalysis Analysis))analysis.ProjectScans.GetOrAdd("import-names|" + full, _ => (source, Analyze(source, full)));
+            DocumentAnalysis imported = kept.Source == source ? kept.Analysis : Analyze(source, full);
             return imported.Symbols
                 .Where(s => s.Kind != SymbolKind.Function || (s.SourcePath == null && imported.RootScope.Lookup(s.Name, int.MaxValue) == s))
                 .Where(s => (s.Kind is SymbolKind.Function or SymbolKind.Constant || s.EnumValues != null || s.Shape.Type == KType.Type) && !taken.Contains(s.Name))

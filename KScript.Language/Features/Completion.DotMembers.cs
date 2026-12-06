@@ -36,6 +36,8 @@ namespace KScript.Language.Features
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
 
+            // A dot in text (a mask's ```text rows, 'a.b') is a character, not a member.
+            if (InStringToken(analysis, dot)) return null;
             DotSlot slot = SlotOfDot(analysis, dot, wordStart == wordEnd);
             if (slot == null) return null;
             if (slot.Words != null)
@@ -103,6 +105,19 @@ namespace KScript.Language.Features
             if (start > 0 && text[start - 1] is '$' or '@' or '.') return false;
             return text.Substring(start, end - start) is "echo" or "return" or "in" or "and" or "or" or "not" or "if" or "elif" or "while"
                 or "log" or "throw" or "match" or "yield" or "print" or "else" or "guard";
+        }
+
+        /// <summary>True when <paramref name="offset"/> is inside a quoted string or a text block of an expression.</summary>
+        private static bool InStringToken(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.RegionAt(offset) is not ExpressionRegion region || region.Source.FromSource(offset) < 0) return false;
+            int local = region.Source.FromSource(offset);
+            var lexer = new Lexer(region.Source.Value, 0, region.Source.Value.Length);
+            for (Token t = lexer.Next(); t.Kind != TokenKind.EndOfInput && t.Span.Start < local; t = lexer.Next())
+            {
+                if (t.Kind == TokenKind.String && local < t.Span.End) return true;
+            }
+            return false;
         }
 
         /// <summary>What the checker read the dot at <paramref name="dot"/> as. With no name after it yet, the dot reads as a placeholder name would.</summary>

@@ -317,6 +317,12 @@ namespace KScript.Metadata
 
         public string Prefix => Kind == CallableKind.Method ? "->" : "@";
 
-        public IEnumerable<string> Labels => Signatures.Select(s => $"{Prefix}{Name}({s.Label})");
+        /// <summary>
+        /// Each signature as written, such as <c>->pad(width, with?)</c>. Worked out once, when first asked (after the
+        /// packages have registered): completion asks for the labels of every command on every request.
+        /// </summary>
+        public IReadOnlyList<string> Labels => labels ??= Signatures.Select(s => $"{Prefix}{Name}({s.Label})").ToArray();
+
+        private string[] labels;
     }
 }
