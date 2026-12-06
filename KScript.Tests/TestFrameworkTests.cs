@@ -529,7 +529,8 @@ public class TestFrameworkTests
         KScript.Testing.ScriptChecks.Checker = KScript.LanguageServer.ProjectChecker.ProblemsAsValues;
         string samples = ScriptRunner.RepoFile("samples", folder);
         string f = Path.Combine(samples, file);
-        TestFileResult r = TestRunner.RunFile(f, new TestRunSettings { BaseDirectory = samples, Filter = tests });
+        // A test's name holds its script's path as the system writes it, so on Windows with \ where the pick has /.
+        TestFileResult r = TestRunner.RunFile(f, new TestRunSettings { BaseDirectory = samples, Filter = tests?.Replace('/', Path.DirectorySeparatorChar) });
         Assert.Null(r.Error);
         Assert.Contains(r.Tests, t => t.Outcome != TestOutcome.Skipped);
         Assert.All(r.Tests, t => Assert.True(t.Outcome == TestOutcome.Passed, $"{f}: {t.FullName}: {t.Message}"));
