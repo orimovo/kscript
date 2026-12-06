@@ -372,6 +372,8 @@ public sealed class MakeGeneratorTests : IDisposable
     }
 
     [Fact]
+    // Runs every example of every generator in both formats, then checks and formats the project.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void EveryBuiltInTypeIsInTheDirectoryWithAnExampleThatWorks()
     {
         var types = Scaffolder.BuiltInTemplates();

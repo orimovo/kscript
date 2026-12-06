@@ -22,7 +22,7 @@ public class TypedFunctionTests
     {
         KScriptException bad = Assert.Throws<KScriptException>(() => Code("echo 'x'->matches('[')"));
         Assert.Contains("'[' isn't a regular expression for ->matches()", bad.Message);
-        KScriptException slow = Assert.Throws<KScriptException>(() => Code("echo '" + new string('a', 40) + "!'->replace(/^(a+)+$/, 'x')"));
+        KScriptException slow = Assert.Throws<KScriptException>(() => ScriptRunner.WithShortRegexTimeout(() => Code("echo '" + new string('a', 40) + "!'->replace(/^(a+)+$/, 'x')")));
         Assert.Equal("Timeout", slow.Type);
     }
 

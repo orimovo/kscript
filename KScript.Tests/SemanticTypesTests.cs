@@ -83,7 +83,7 @@ public class SemanticTypesTests
     public void LongBcryptPasswordsAndRegexTimeoutsAreErrors()
     {
         Assert.Contains("72 bytes", CodeFails("$p: password = '" + new string('a', 80) + "'\necho $p->hash(algorithm: bcrypt)").Message);
-        KScriptException slow = CodeFails("$r = /^(a+)+$/\necho $r->test('" + new string('a', 40) + "!')");
+        KScriptException slow = ScriptRunner.WithShortRegexTimeout(() => CodeFails("$r = /^(a+)+$/\necho $r->test('" + new string('a', 40) + "!')"));
         Assert.Equal("Timeout", slow.Type);
         Assert.Contains("took longer than a second", slow.Message);
     }

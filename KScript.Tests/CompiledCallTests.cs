@@ -79,6 +79,8 @@ public class CompiledCallTests
     }
 
     [Fact]
+    // Goes a thousand calls deep and unwinds them, in each of the four ways of running.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void RecursionLimitStopsTheSameWay()
     {
         Expect("""
@@ -560,6 +562,8 @@ public class CompiledCallTests
 
     // A deep recursion of a compiled function hits the same limit at the same place.
     [Fact]
+    // Goes a thousand calls deep and unwinds them, in each of the four ways of running.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void RecursionLimitInCompiledCallees()
     {
         Expect("""

@@ -169,6 +169,8 @@ public sealed class DocsExportTests : IDisposable
     }
 
     [Fact]
+    // Writes the whole docs site to disk.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Docs_export_to_writes_the_folder()
     {
         string folder = NewFolder();
@@ -239,6 +241,8 @@ public sealed class DocsExportTests : IDisposable
     }
 
     [Fact]
+    // Writes the whole docs site to disk.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void A_published_copy_has_no_playground_edit_links_or_notes_about_the_export()
     {
         string folder = NewFolder();
@@ -266,6 +270,8 @@ public sealed class DocsExportTests : IDisposable
     }
 
     [Fact]
+    // Writes the whole docs site to disk.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Hide_leaves_out_pages_paths_and_entries_with_every_link_to_them()
     {
         string folder = NewFolder();

@@ -49,6 +49,43 @@ public sealed class CommandLineTests : IDisposable
 
     private (int Code, string Out, string Err) Kscript(params string[] args) => Run(args);
 
+    /// <summary>
+    /// Writes through to <paramref name="inner"/> and calls <paramref name="seen"/> the first time
+    /// <paramref name="mark"/> has been written, so a test stops a server when it says it is up, not after a wait.
+    /// </summary>
+    private sealed class Marked : TextWriter
+    {
+        private readonly TextWriter inner;
+        private readonly string mark;
+        private Action seen;
+        private int matched;
+
+        public Marked(TextWriter inner, string mark, Action seen)
+        {
+            this.inner = inner;
+            this.mark = mark;
+            this.seen = seen;
+        }
+
+        public override System.Text.Encoding Encoding => inner.Encoding;
+
+        public override void Write(char value)
+        {
+            Action call = null;
+            lock (inner)
+            {
+                inner.Write(value);
+                if (seen == null) return;
+                matched = value == mark[matched] ? matched + 1 : value == mark[0] ? 1 : 0;
+                if (matched == mark.Length) (call, seen) = (seen, null);
+            }
+            call?.Invoke();
+        }
+    }
+
+    /// <summary>The address a server prints once it has its port.</summary>
+    private const string ServerAddress = "http://";
+
     [Fact]
     public void Main_runs_the_command_line()
     {
@@ -477,9 +514,13 @@ public sealed class CommandLineTests : IDisposable
         Write("site/index.html", "<h1>Hi</h1>");
         Write("site/blog/index.html", "<h1>Blog</h1>");
         Write("site/kscript.json", "{ \"serve\": { \"port\": 0, \"host\": \"127.0.0.1\" } }");
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        var (code, _, error) = Run(new[] { "serve", Path.Combine(dir, "site", "blog"), "--port", "0", "--host", "127.0.0.1" }, (o, e) => new CommandLine { Cancellation = stop.Token });
+        // Stopped as soon as it says where it is serving; the time limit only ends a server that never says so.
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        bool started = false;
+        var (code, _, error) = Run(new[] { "serve", Path.Combine(dir, "site", "blog"), "--port", "0", "--host", "127.0.0.1" },
+            (o, e) => new CommandLine { Out = new Marked(o, ServerAddress, () => { started = true; stop.Cancel(); }), Cancellation = stop.Token });
         Assert.True(code == 0, error);
+        Assert.True(started);
     }
 
     [Fact]
@@ -487,9 +528,17 @@ public sealed class CommandLineTests : IDisposable
     {
         Write("site/index.html", "<h1>Hi</h1>");
         Write("site/kscript.json", "{ \"queue\": { \"default\": \"sync\" } }");
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        var (code, _, error) = Run(new[] { "serve", Path.Combine(dir, "site"), "--port", "0", "--host", "127.0.0.1", "--with-worker" }, (o, e) => new CommandLine { Cancellation = stop.Token });
+        // Stopped once the server says where it is serving and the worker has said it stopped, in either order.
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        int said = 0;
+        void Said()
+        {
+            if (Interlocked.Increment(ref said) == 2) stop.Cancel();
+        }
+        var (code, _, error) = Run(new[] { "serve", Path.Combine(dir, "site"), "--port", "0", "--host", "127.0.0.1", "--with-worker" },
+            (o, e) => new CommandLine { Out = new Marked(o, ServerAddress, Said), Error = new Marked(e, "Worker: stopped.", Said), Cancellation = stop.Token });
         Assert.True(code == 0, error);
+        Assert.Equal(2, said);
         // The sync connection runs jobs as they are dispatched, so its worker stops straight away and says so.
         Assert.Contains("nothing for a worker to do", error);
         Assert.Contains("Worker: stopped.", error);
@@ -556,9 +605,12 @@ public sealed class CommandLineTests : IDisposable
     {
         string manifest = Write("site/kscript-app/kscript-app.json", "{ \"name\": \"Site\", \"kind\": \"site\", \"main\": \"app\" }");
         Write("site/kscript-app/app/index.html", "<h1>Hi</h1>");
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        var (code, output, error) = Run(new[] { "--port", "0", "--host", "127.0.0.1" }, (o, e) => new CommandLine { Cancellation = stop.Token }, manifest);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        bool started = false;
+        var (code, output, error) = Run(new[] { "--port", "0", "--host", "127.0.0.1" },
+            (o, e) => new CommandLine { Out = new Marked(o, ServerAddress, () => { started = true; stop.Cancel(); }), Cancellation = stop.Token }, manifest);
         Assert.True(code == 0, error);
+        Assert.True(started);
     }
 
     [Fact]

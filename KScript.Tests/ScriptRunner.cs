@@ -17,6 +17,18 @@ public static class ScriptRunner
         return output.ToString().Replace("\r\n", "\n");
     }
 
+    /// <summary>
+    /// Runs <paramref name="run"/> with the regex timeout cut from a second to a few milliseconds, for scripts whose
+    /// pattern never finishes: they are stopped the same way without the test waiting out the whole second.
+    /// </summary>
+    public static T WithShortRegexTimeout<T>(Func<T> run)
+    {
+        TimeSpan saved = RegexValue.MatchTimeout;
+        RegexValue.MatchTimeout = TimeSpan.FromMilliseconds(20);
+        try { return run(); }
+        finally { RegexValue.MatchTimeout = saved; }
+    }
+
     /// <summary>Runs the body inside &lt;kscript&gt;, with optional imports.</summary>
     public static string RunBody(string body, string input = "", params string[] packages) =>
         Run("<kscript>" + string.Concat(packages.Select(p => $"<import package=\"{p}\" />")) + body + "</kscript>", input);

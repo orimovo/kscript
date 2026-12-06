@@ -18,6 +18,9 @@ namespace KScript.Runtime
         public string Flags { get; }
         public System.Text.RegularExpressions.Regex Regex { get; }
 
+        /// <summary>How long one match may take before it is stopped with a Timeout error. Tests shorten it.</summary>
+        internal static TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
         private System.Text.RegularExpressions.Regex wholeWord;
 
         internal bool MatchesWholeWord(string word) =>
@@ -102,7 +105,7 @@ namespace KScript.Runtime
             }
             try
             {
-                regex = new RegexValue(pattern, flags, new System.Text.RegularExpressions.Regex(pattern, options, TimeSpan.FromSeconds(1)));
+                regex = new RegexValue(pattern, flags, new System.Text.RegularExpressions.Regex(pattern, options, MatchTimeout));
                 reason = null;
                 return true;
             }

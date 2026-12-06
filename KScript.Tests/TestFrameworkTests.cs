@@ -479,6 +479,8 @@ public class TestFrameworkTests
     }
 
     [Fact]
+    // Runs every test file of the samples.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void TheSampleTestsPass()
     {
         // The samples' @check_script() asks the checker the kscript command hands over when it starts. Hand it over here

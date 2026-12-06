@@ -66,6 +66,8 @@ public sealed class TypeConventionTests
         pattern.Matches(code).Select(m => $"{where}:{firstLine + code.Substring(0, m.Index).Count(c => c == '\n')}: {what}: {m.Value.Trim()}");
 
     [Fact]
+    // Analyses every sample in its project.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Samples_write_types_the_one_way()
     {
         var problems = new List<string>();
