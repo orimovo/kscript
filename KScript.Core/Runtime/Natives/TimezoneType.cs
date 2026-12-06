@@ -28,7 +28,7 @@ namespace KScript.Runtime
         public override IEnumerable<NativeValueSuggestion> Suggest(NativeValueContext context)
         {
             var names = new SortedSet<string>(StringComparer.Ordinal) { "UTC" };
-            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones())
+            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones(skipSorting: true))
             {
                 string id = z.HasIanaId ? z.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out string iana) ? iana : null;
                 if (id != null && id.Contains('/') && !id.StartsWith("Etc/", StringComparison.Ordinal)) names.Add(id);
@@ -104,7 +104,7 @@ namespace KScript.Runtime
         private static readonly Lazy<Dictionary<string, string>> KnownNames = new(() =>
         {
             var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones())
+            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones(skipSorting: true))
             {
                 if (z.HasIanaId) names.TryAdd(z.Id, z.Id);
                 else if (TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out string iana)) names.TryAdd(iana, iana);
@@ -116,7 +116,7 @@ namespace KScript.Runtime
 
         private static TimeZoneInfo WithoutCase(string id)
         {
-            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones())
+            foreach (TimeZoneInfo z in TimeZoneInfo.GetSystemTimeZones(skipSorting: true))
             {
                 if (string.Equals(z.Id, id, StringComparison.OrdinalIgnoreCase)) return z;
                 if (!z.HasIanaId && TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out string iana) && string.Equals(iana, id, StringComparison.OrdinalIgnoreCase)) return z;
