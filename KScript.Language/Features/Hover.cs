@@ -462,7 +462,14 @@ namespace KScript.Language.Features
         }
 
         /// <summary>An element's docs, written for the file: <paramref name="code"/> shows names and the example in .kscript form.</summary>
-        internal static string ElementMarkdown(ElementInfo e, bool code = false)
+        // Each element's markdown, as code and as XML, kept: statement completion lists every element's on each request.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ElementInfo, string> CodeElementMarkdown = new();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ElementInfo, string> XmlElementMarkdown = new();
+
+        internal static string ElementMarkdown(ElementInfo e, bool code = false) =>
+            (code ? CodeElementMarkdown : XmlElementMarkdown).GetValue(e, element => WriteElementMarkdown(element, code));
+
+        private static string WriteElementMarkdown(ElementInfo e, bool code)
         {
             StringBuilder sb = new StringBuilder();
             string codeHelp = code ? CodeStatementHelp.For(e.Name) : null;
@@ -604,7 +611,13 @@ namespace KScript.Language.Features
             return converted.Warnings.Count > 0 ? null : Tidy(converted.Text);
         }
 
-        internal static string CallableMarkdown(CallableInfo c, TypeShape receiver = null)
+        /// <summary>Each command's and method's markdown for no particular receiver, kept: completion lists every command's on each request.</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallableInfo, string> PlainMarkdown = new();
+
+        internal static string CallableMarkdown(CallableInfo c, TypeShape receiver = null) =>
+            receiver == null ? PlainMarkdown.GetValue(c, callable => WriteCallableMarkdown(callable, null)) : WriteCallableMarkdown(c, receiver);
+
+        private static string WriteCallableMarkdown(CallableInfo c, TypeShape receiver)
         {
             StringBuilder sb = new StringBuilder("```kscript-code\n");
             foreach (string label in c.Labels)
@@ -693,7 +706,10 @@ namespace KScript.Language.Features
             : s.Alias.DeclaringElement?.GetAttributeValue("path")?.Trim() is { Length: > 0 } path ? path
             : s.Alias.SourcePath != null ? System.IO.Path.GetFileName(s.Alias.SourcePath) : null;
 
-        internal string SymbolMarkdown(DocumentAnalysis analysis, Symbol s)
+        internal string SymbolMarkdown(DocumentAnalysis analysis, Symbol s) =>
+            analysis.SymbolDocs.GetValue(s, symbol => WriteSymbolMarkdown(analysis, symbol));
+
+        private string WriteSymbolMarkdown(DocumentAnalysis analysis, Symbol s)
         {
             StringBuilder sb = new StringBuilder("```kscript-code\n");
             switch (s.Kind)
