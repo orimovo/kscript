@@ -1,5 +1,4 @@
 {
-"0MVsb_YvtFSL0E-BAc4jgx":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>은 완전한 예제입니다. 클릭 가능한 보드, 타이머, 조작 버튼을 갖춘 생명 게임이며, 같은 규칙을 터미널 버전과 브라우저 버전이 공유합니다.",
 "0jc4ExevPNfh_F-mXnoTxm":"kscript compile는 창 스크립트를 KScript나 .NET이 설치되지 않은 컴퓨터에서도 실행되는 앱으로 바꿔요:",
 "4dMYkjjbcpwCPcC2STeTjF":"<code>Timer</code>은 <code>when</code>가 참인 동안 타이머에 따라 <code>on_tick</code> 핸들러를 실행해요:",
 "4h-XCSZMRlNZJh_WwFaKL1":"<a href=\"../../guide/desktop/building-the-app.html\" aria-current=\"page\">앱 빌드하기</a>",
@@ -19,6 +18,7 @@
 "CJ-If0VPB17m3qL-3-gy0G":"<a href=\"../guide/desktop/how-a-window-works.html\">창이 작동하는 방식</a>",
 "DgWjACOtmKhJ5yvv-l3NXn":"<a class=\"prev\" href=\"../../guide/desktop/inputs.html\"><span>이전</span>입력</a><a class=\"next\" href=\"../../guide/desktop/building-the-app.html\"><span>다음</span>앱 빌드</a>",
 "E_3GlMUQnxD1-1cxoNN1kZ":"<code>Window</code>는 스크립트 중간에도 놓을 수 있어요. 창이 열려 있는 동안 스크립트는 기다렸다가, 창에서 바뀐 내용을 반영해 계속 실행돼요.",
+"F82L92-g8_DsKlsoEGYhiR":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>은 완전한 예제입니다. 클릭 가능한 보드, 타이머, 조작 버튼을 갖춘 생명 게임이며, 같은 규칙을 터미널 버전과 브라우저 버전이 공유합니다.",
 "FSDrZ_p0EmOidIpfmDoZGM":"버튼이나 상자는 <a href=\"../../guide/components.html#handler-shorthands\">핸들러 축약 표기</a>도 직접 사용할 수 있어요. 예: <code>Button(toggle: $open) &quot;Details&quot;</code>. 핸들러 안의 <code>@close_window()</code>는 창을 닫아요.",
 "I_hK-MbjMrUXPEiXmB5B43":"<code>bind: $name</code>는 <code>TextBox</code>, <code>CheckBox</code>, <code>Select</code> 또는 <code>Slider</code>를 상태 변수에 연결해요. 사용자가 입력을 바꾸면 변수가 바뀌고 창이 다시 그려져요. <code>on_change</code>에서 <code>$event.value</code>는 새 값을 담아요:",
 "IfAXpYsV2fWoQCZ7oDj_6U":"<a href=\"#layout\">레이아웃</a>",

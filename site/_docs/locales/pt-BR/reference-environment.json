@@ -1,6 +1,5 @@
 {
 "-dxcBEqyQRBH6q9J-CAutY":"Quando não está definida: os corpos de loops e funções são compilados na primeira vez que rodam.",
-"-vtVmD1Lg1wm3tL8_EgdWM":"Quando não estiver definido: <code>orimovo/kscript</code>.",
 "093Z_yQNUs73vW7qFOrIfP":"<a href=\"#env-kscript-stack-trace\">KSCRIPT_STACK_TRACE</a>",
 "0axuy2cBMMX7eR_5op5nc6":"<a class=\"prev\" href=\"../reference/editor.html\"><span>Anterior</span>Comandos e configurações do VS Code</a><a class=\"next\" href=\"../reference/types.html\"><span>Próximo</span>Tipos integrados</a>",
 "0wS4J4w0PZBCdtTfeW1gVG":"Quando não estiver definido: o script de instalação adiciona o kscript ao seu PATH.",
@@ -57,6 +56,7 @@
 "S6eHYmHv3As-gwsHTbS9S7":"Quando não estiver definido: cores são usadas apenas em um terminal.",
 "T1_XF4T9JJvQIB2mUvcpwg":"<a href=\"#env-kscript-secret\">KSCRIPT_SECRET</a>",
 "TqixPtYfk34QDZg-FKsrw8":"Informa a <code>kscript serve</code> que ele já está dentro de um contêiner, então inicia o servidor web em vez de passar o controle ao Docker. Os Dockerfiles que <code>kscript make docker</code> escreve a definem. Defina você mesmo em uma imagem personalizada que executa <code>kscript serve</code>. Mais em <a href=\"../guide/projects.html\">Projetos e kscript.json</a>.",
+"U6baCm1JI4uO3LaCrB1mwa":"Quando não estiver definido: <code>orimovo/kscript</code>.",
 "V9gAWoxSUPVayl9eaDp4So":"Um token do GitHub que <code>kscript update</code> e <code>kscript ide install</code> enviam com suas requisições, para que não sejam limitadas como as requisições sem um, por exemplo em um runner de CI compartilhado. Mais em <a href=\"../guide/install.html\">Instalação e editores</a>.",
 "W7hQP4lojpCuCDVnvrQKEp":"Quando não está definida: as migrações ficam a cargo de <code>kscript db migrate</code>.",
 "WMuLwf_JP3nc6-yXY90gGq":"Quando não estiver definido: a configuração <code>&quot;kscript&quot;</code> do projeto, senão o padrão de <code>kscript version use</code>.",

@@ -97,7 +97,7 @@
 "vpBJ-ZNMtpff5MwXF1588-":"Папки · документация KScript",
 "vs0DAvk7jMJt63Q2YNzhPb":"Для обоих требуется абсолютный путь. В Docker разместите оба на томе, иначе пользователи, сессии и сохранённые файлы будут потеряны при пересоздании контейнера. Файлы, которые записывает <code>kscript make docker</code>, делают это автоматически (см. <a href=\"../guide/projects.html#where-a-container-keeps-its-data\">Где контейнер хранит свои данные</a>).",
 "y6HhiqQAJCZoyY9fLsxmBA":"<a href=\"#binary-files-moving-and-copying\">Двоичные файлы, перемещение и копирование</a>",
-"yDb_BGgUjeDP2i2-joojO3":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> — небольшое приложение для заметок, которое так хранит свои заметки, счётчик и собственные настройки пользователя.",
+"yR8XHJo6aadgURHlDQtoFq":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> — небольшое приложение для заметок, которое так хранит свои заметки, счётчик и собственные настройки пользователя.",
 "z-X3BpZw9UqFtH40v79M2w":"В Windows настройки хранятся в папке роуминга <code>AppData</code>, поэтому они переносятся вместе с пользователем на другой компьютер, а всё остальное находится в <code>LocalAppData</code>. В macOS настройки, данные и состояние хранятся вместе в Application Support, как и в других приложениях для Mac. В Linux имя папки записывается строчными буквами через дефис, поэтому <code>Life Lab</code> превращается в <code>life-lab</code>, а переменные <code>XDG_*</code> используются, если они содержат абсолютный путь.",
 "zJLTHg-lKmPzJ9hK8I8aZi":"Папки внутри папок"
 }
