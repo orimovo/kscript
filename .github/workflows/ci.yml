@@ -247,9 +247,11 @@ jobs:
   ci-ok:
     if: always() && github.event.action != 'closed'
     needs: [ changes, build-linux, docs-translations, train-own-build, train-linux ]
+    # Reads the needs context and times this run's jobs against the
+    # repo's test-time-limit property.
+    permissions:
+      actions: read
     timeout-minutes: 5
-    # Reads only the needs context: no token access at all.
-    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - uses: orimovo/mergify-config/ci-ok@v1
