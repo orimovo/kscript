@@ -34,6 +34,8 @@ public sealed class ConvertProjectTests : IDisposable
     private string Read(string name) => File.ReadAllText(Path.Combine(dir, name));
 
     [Fact]
+    // Makes a project, converts it both ways, and checks and tests each.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void ANewProjectConvertsChecksAndPassesItsTestsInEitherFormat()
     {
         string previous = Environment.GetEnvironmentVariable("KSCRIPT_TEMPLATES");

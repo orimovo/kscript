@@ -1,4 +1,5 @@
 [assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Xunit.TestFramework("KScript.Tests.TimeLimitFramework", "KScript.Tests")]
 
 namespace KScript.Tests
 {

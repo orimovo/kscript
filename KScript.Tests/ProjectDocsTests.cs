@@ -263,6 +263,8 @@ public sealed class ProjectDocsTests : IDisposable
     }
 
     [Fact]
+    // Starts the server three times and gives each 400 ms to show that it serves no docs.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void The_docs_are_off_for_compiled_sites_production_and_no_docs()
     {
         Write("kscript.json", "{ \"name\": \"shop\", \"serve\": { \"docs\": true } }");

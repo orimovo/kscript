@@ -110,7 +110,7 @@ namespace KScript.Http
         /// <summary>Reads environment variables (the auth middleware's token). Tests replace it.</summary>
         public Func<string, string> Environment { get; set; } = System.Environment.GetEnvironmentVariable;
 
-        /// <summary>The clock for the throttle middleware. Tests replace it.</summary>
+        /// <summary>The clock for the throttle middleware and for when a signed link runs out. Tests replace it.</summary>
         public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
         /// <summary>The steps one request may take, so an endless loop can't hang the server.</summary>
@@ -397,7 +397,7 @@ namespace KScript.Http
             return result;
         }
 
-        private static void Complete(Dictionary<string, object> request)
+        private void Complete(Dictionary<string, object> request)
         {
             request.TryAdd(RequestFields.Method.Name, "GET");
             request.TryAdd(RequestFields.Scheme.Name, "http");
@@ -412,7 +412,7 @@ namespace KScript.Http
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
             request[RequestFields.Params.Name] = new Dictionary<string, object>();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
-            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, DateTime.UtcNow);
+            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock());
         }
 
         private PageResult HandleHere(Dictionary<string, object> request)

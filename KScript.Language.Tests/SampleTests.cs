@@ -17,7 +17,7 @@ namespace KScript.Language.Tests
         public void SampleHasNoDiagnostics(string relative)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "samples", relative);
-            DocumentAnalysis analysis = Analyzer.Analyze(File.ReadAllText(path), path);
+            DocumentAnalysis analysis = Analyzer.Analyze(File.ReadAllText(path), path, Editor.SnapshotFiles.Shared);
             Assert.True(analysis.Diagnostics.Count == 0,
                 string.Join("\n", analysis.Diagnostics.Select(d => $"{analysis.Source.GetPosition(d.Span.Start)} {d}")));
         }

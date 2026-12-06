@@ -200,8 +200,10 @@ public sealed class ClaudeModelTests : IDisposable
 
         // ant itself: missing, failing, and a program that prints something and exits 0.
         Assert.Null(ClaudeConnection.RunAnt("kscript-no-such-program-" + Guid.NewGuid().ToString("N"), "auth print-credentials --access-token"));
-        Assert.Null(ClaudeConnection.RunAnt("dotnet", "no-such-command-here"));
-        Assert.NotNull(ClaudeConnection.RunAnt("dotnet", "--version"));
+        // The system's own shell stands in for ant: it starts in a few milliseconds, where dotnet takes seconds.
+        (string shell, string run) = OperatingSystem.IsWindows() ? ("cmd", "/c") : ("sh", "-c");
+        Assert.Null(ClaudeConnection.RunAnt(shell, run + " \"exit 3\""));
+        Assert.NotNull(ClaudeConnection.RunAnt(shell, run + " \"echo token\""));
         _ = ClaudeConnection.AntToken();
     }
 

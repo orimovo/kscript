@@ -16,14 +16,17 @@ namespace KScript.Language.Tests
             (string text, int at) = WithCaret(KeyType + "$k = passkey_‸login\n$quoted = 'passkey_login'\necho $k");
             DocumentAnalysis a = Analyze(text, "main.kscript");
             AssertClean(a);
+            // The file is analysed with no others around it, and is renamed the same way: with the disk, renaming a
+            // type with a pattern analyses every script under the folder the tests run in.
+            LanguageService service = new LanguageService(files: EmptyFileSystem.Instance);
             Assert.Equal("SessionKey", a.Symbols.Single(s => s.Name == "k").Shape.Name);
             Assert.Null(a.Symbols.Single(s => s.Name == "quoted").Shape.Name);
-            Assert.Equal("SessionKey", a.Source[Assert.Single(Service.GetDefinition(a, at)).Span]);
-            Assert.Contains("passkey_login: SessionKey", Service.GetHover(a, at).Markdown);
-            Assert.Contains("$k: SessionKey", Service.GetHover(a, text.LastIndexOf("$k", StringComparison.Ordinal) + 1).Markdown);
-            Assert.Contains(Service.GetSemanticTokens(a), t => t.Span.Contains(at) && t.Type == SemanticTokenType.String);
-            Assert.Null(Service.PrepareRename(a, at));
-            var rename = Service.Rename(a, text.IndexOf("SessionKey", StringComparison.Ordinal), "Key");
+            Assert.Equal("SessionKey", a.Source[Assert.Single(service.GetDefinition(a, at)).Span]);
+            Assert.Contains("passkey_login: SessionKey", service.GetHover(a, at).Markdown);
+            Assert.Contains("$k: SessionKey", service.GetHover(a, text.LastIndexOf("$k", StringComparison.Ordinal) + 1).Markdown);
+            Assert.Contains(service.GetSemanticTokens(a), t => t.Span.Contains(at) && t.Type == SemanticTokenType.String);
+            Assert.Null(service.PrepareRename(a, at));
+            var rename = service.Rename(a, text.IndexOf("SessionKey", StringComparison.Ordinal), "Key");
             Assert.Null(rename.Error);
             Assert.Equal(text.Replace("type SessionKey", "type Key"), AnalyzerTests.Apply(text, rename.Changes));
         }

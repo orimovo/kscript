@@ -118,6 +118,8 @@ public sealed class DocsTests
     #region The examples
 
     [Fact]
+    // Runs every example of the docs, over a thousand, in both formats.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Every_runnable_example_runs_without_an_error_in_both_formats()
     {
         var failures = new List<string>();
@@ -660,6 +662,8 @@ public sealed class DocsTests
     }
 
     [Fact]
+    // Renders every page of the docs and follows each link.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Every_link_between_pages_goes_somewhere()
     {
         DocsSite site = Site.Value;

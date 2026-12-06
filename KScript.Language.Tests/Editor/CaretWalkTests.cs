@@ -20,6 +20,7 @@ namespace KScript.Language.Tests.Editor
     /// The typing checks rebuild the line up to the caret, with the rest of the file below it, each spacing variant
     /// tried: the brace as written, then one, several and tab-and-space after it.
     /// </summary>
+    [Trait(KScript.Tests.TimeLimitFramework.SpeedTrait, KScript.Tests.TimeLimitFramework.Slow)]
     public abstract class CaretWalkTests
     {
         /// <summary>The scripts are split into four classes, which xUnit runs side by side.</summary>
@@ -189,7 +190,7 @@ namespace KScript.Language.Tests.Editor
             public Walker(string path, string text)
             {
                 Text = text;
-                OverlayFiles files = new OverlayFiles(DiskFileSystem.Instance, path, text);
+                OverlayFiles files = new OverlayFiles(SnapshotFiles.Shared, path, text);
                 Service = new LanguageService(files: files);
                 Analysis = Service.Analyze(text, path, rules: DocumentRules.ForProject(Root, files));
             }

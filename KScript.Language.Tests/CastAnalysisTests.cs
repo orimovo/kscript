@@ -62,15 +62,17 @@ namespace KScript.Language.Tests
                 $product = $products[0]
                 echo $product.titel
                 """);
-            DocumentAnalysis analysis = Service.Analyze(text, "/tmp/cast.kscript");
+            // A file on its own: a rename looks through every script of the file's folder, and /tmp can hold anything.
+            LanguageService service = new LanguageService(files: EmptyFileSystem.Instance);
+            DocumentAnalysis analysis = service.Analyze(text, "/tmp/cast.kscript");
             Assert.Equal("titel", analysis.Source[AssertSingle(analysis, DiagnosticCodes.UnknownField).Span]);
             Assert.Contains("title", analysis.Symbols.Single(s => s.Name == "products").Shape.Element.Fields.Keys);
-            SourceLocation definition = Assert.Single(Service.GetDefinition(analysis, offset));
+            SourceLocation definition = Assert.Single(service.GetDefinition(analysis, offset));
             Assert.Equal(text.IndexOf("Product", StringComparison.Ordinal), definition.Span.Start);
-            RenameResult rename = Service.Rename(analysis, offset, "Item");
+            RenameResult rename = service.Rename(analysis, offset, "Item");
             Assert.Null(rename.Error);
             Assert.Contains("as Item[]?", AnalyzerTests.Apply(text, rename.Changes));
-            List<SemanticToken> tokens = Service.GetSemanticTokens(analysis);
+            List<SemanticToken> tokens = service.GetSemanticTokens(analysis);
             Assert.Contains(tokens, t => analysis.Source[t.Span] == "as" && t.Type == SemanticTokenType.Keyword);
             Assert.Contains(tokens, t => t.Span.Contains(offset) && t.Type == SemanticTokenType.Type);
         }
