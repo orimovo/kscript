@@ -117,25 +117,51 @@ public sealed class DocsTests
 
     #region The examples
 
+    /// <summary>
+    /// The examples, a few at a time: each case is a page's examples from <c>first</c> on, up to
+    /// <see cref="ExamplesPerCase"/> of them, so the thousand and more examples run as short cases.
+    /// </summary>
+    public static IEnumerable<object[]> ExampleCases() =>
+        Examples().GroupBy(example => example.Page)
+            .SelectMany(page => Enumerable.Range(0, (page.Count() + ExamplesPerCase - 1) / ExamplesPerCase)
+                .Select(n => new object[] { page.Key, n * ExamplesPerCase }));
+
+    private const int ExamplesPerCase = 8;
+
     [Fact]
-    // Runs every example of the docs, over a thousand, in both formats.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void Every_runnable_example_runs_without_an_error_in_both_formats()
+    public void The_docs_have_hundreds_of_runnable_examples()
+    {
+        int count = Examples().Count();
+        Assert.True(count > 500, $"Only {count} examples were found.");
+    }
+
+    [Theory]
+    [MemberData(nameof(ExampleCases))]
+    public void Every_runnable_example_runs_without_an_error_in_both_formats(string page, int first)
     {
         var failures = new List<string>();
-        int count = 0;
-        foreach (var (page, format, code, input) in Examples())
+        var examples = Examples().Where(example => example.Page == page).Skip(first).Take(ExamplesPerCase).ToList();
+        Action<TimeSpan, CancellationToken> pause = Playground.Pause;
+        // A wait in an example would only spend the time: the example still has to run without an error.
+        Playground.Pause = (_, _) => { };
+        try
         {
-            count++;
-            PlaygroundResult result = Playground.Run(code, format, input);
-            bool exits = code.Contains("exit", StringComparison.Ordinal);
-            if (result.Error != null || (result.ExitCode != 0 && !exits))
-                failures.Add($"{page} ({format}):\n{code}\n=> {result.Error ?? "exit " + result.ExitCode}\n{result.Output}");
-            else if (PrintsItsOwnCode(code, result.Output) is string echoed)
-                failures.Add($"{page} ({format}):\n{code}\n=> printed its own code instead of a result: {echoed}");
+            foreach (var (_, format, code, input) in examples)
+            {
+                PlaygroundResult result = Playground.Run(code, format, input);
+                bool exits = code.Contains("exit", StringComparison.Ordinal);
+                if (result.Error != null || (result.ExitCode != 0 && !exits))
+                    failures.Add($"{page} ({format}):\n{code}\n=> {result.Error ?? "exit " + result.ExitCode}\n{result.Output}");
+                else if (PrintsItsOwnCode(code, result.Output) is string echoed)
+                    failures.Add($"{page} ({format}):\n{code}\n=> printed its own code instead of a result: {echoed}");
+            }
         }
-        Assert.True(count > 500, $"Only {count} examples were found.");
-        Assert.True(failures.Count == 0, $"{failures.Count} of {count} examples failed:\n\n" + string.Join("\n\n", failures));
+        finally
+        {
+            Playground.Pause = pause;
+        }
+        Assert.NotEmpty(examples);
+        Assert.True(failures.Count == 0, $"{failures.Count} of {examples.Count} examples failed:\n\n" + string.Join("\n\n", failures));
     }
 
     /// <summary>
@@ -662,15 +688,15 @@ public sealed class DocsTests
     }
 
     [Fact]
-    // Renders every page of the docs and follows each link.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Every_link_between_pages_goes_somewhere()
     {
         DocsSite site = Site.Value;
         var broken = new List<string>();
+        // Each page is rendered once, in parallel; a link's fragment is looked for in the target's rendering.
+        var rendered = site.Pages.AsParallel().ToDictionary(page => page, page => site.Render(page));
         foreach (DocPage page in site.Pages)
         {
-            string html = site.Render(page);
+            string html = rendered[page];
             foreach (Match m in Regex.Matches(html, @"href=""(/[^""#]*)?(#[^""]*)?"""))
             {
                 string path = m.Groups[1].Success ? m.Groups[1].Value : page.Path;
@@ -684,7 +710,8 @@ public sealed class DocsTests
                 if (m.Groups[2].Success && m.Groups[2].Value.Length > 1)
                 {
                     string id = WebUtility.HtmlDecode(m.Groups[2].Value.Substring(1));
-                    if (!site.Render(target).Contains($"id=\"{id}\"")) broken.Add($"{page.Path} -> {path}#{id}");
+                    if (!rendered.TryGetValue(target, out string targetHtml)) targetHtml = site.Render(target);
+                    if (!targetHtml.Contains($"id=\"{id}\"")) broken.Add($"{page.Path} -> {path}#{id}");
                 }
             }
         }

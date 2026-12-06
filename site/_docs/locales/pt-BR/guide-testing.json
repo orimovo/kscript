@@ -49,6 +49,7 @@
 "BQU3KGbg9RyeZ-jHaQukPD":"Testando um git diff",
 "BUsobY7A5nqHLL2_2UuJFa":"<a href=\"#running-only-what-changed\">Executando apenas o que mudou</a>",
 "BeSbCc9aSYV8fVSvlQJj5z":"Uma lista ou mapa tem esse número de itens, ou um texto tem esse número de caracteres.",
+"BuA0KXuePkRQRVa_PIWjLi":"Durante o <code>kscript test</code>, as senhas recebem hash com o menor custo, como fazem as configurações de teste do Laravel, então um teste que faz login leva milissegundos em vez de um quarto de segundo por hash. Os hashes continuam sendo verificados. Defina <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> para testar com o custo completo.",
 "C1PU3PMjZJd3iUlCAc4Md0":"<a href=\"../../guide/testing/testing-an-api.html\" aria-current=\"page\">Testando uma API</a>",
 "C1zA7oq6EpGG1kTtvuOoKt":"<a href=\"#settings-in-kscriptjson\">Configurações em kscript.json</a>",
 "CHAA_U0VFL1KQ7-_nuIkAi":"<a class=\"prev\" href=\"../guide/documents/commands.html\"><span>Anterior</span>Comandos</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Próximo</span>Introdução</a>",

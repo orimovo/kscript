@@ -15,5 +15,13 @@ namespace KScript.Tests
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))) Environment.SetEnvironmentVariable("CI", "true");
         }
+
+        /// <summary>Passwords are hashed at the lowest cost, as kscript test does, so the tests that hash take milliseconds.</summary>
+        [System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void HashPasswordsFast()
+        {
+            if (Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing) == null)
+                Environment.SetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing, "1");
+        }
     }
 }

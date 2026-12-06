@@ -183,6 +183,7 @@
 "C6xTv8G966-wFl6x1TCE9S":"Um link que somente este aplicativo poderia ter gerado, para links de cancelamento de inscrição, verificação e download: o nome de uma rota com o seu…",
 "CDBeaGNW4xIhdyodm2vZHV":"Move as linhas de modelos Ownable de um convidado para a conta dele quando ele faz login.",
 "CDBjoWL-JvyCYFJSiuMPIg":"método de record",
+"CEdF068p46cKoGUBQMU0m-":"Defina como 1 e -&gt;hash() usa os menores custos de argon2id e bcrypt, então os testes que fazem hash de senhas…",
 "CH7Ch0dAVy-U7sYkaM4VhP":"comando em KScript.UI",
 "CHlY2tNNXWTX0FJuRmCUER":"Defina como 1 para rodar cada instrução pelo interpretador, em vez de compilar os corpos de loops e funções, para verificar…",
 "CJJBSuW9KGUikAd6QXHb_m":"Um arquivo JSON com uma amostra dos dados. Suas chaves se tornam campos; os elementos &lt;field&gt; e os campos substituem os que...",

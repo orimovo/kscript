@@ -267,6 +267,8 @@ kscript test --junit test-results.xml     # also write a JUnit XML report
 
 `kscript tests/cart.test.kscript` runs one file too.
 
+Passwords are hashed at the lowest cost during `kscript test`, as Laravel's test settings do, so a test that signs someone in takes milliseconds rather than a quarter of a second per hash. The hashes still verify. Set `KSCRIPT_FAST_PASSWORD_HASHING=0` to test with the full cost.
+
 Colours are used when the output is a terminal; set `NO_COLOR` to turn them off or `FORCE_COLOR` to keep them. Ctrl+C stops the run after the current test.
 
 `--junit` writes the results in the JUnit XML format that GitHub Actions reporters, GitLab, Jenkins and Azure Pipelines can show. A failed check is a `<failure>`, another error is an `<error>`, and a file that couldn't run is reported as an `<error>` on a test named `(load)`.

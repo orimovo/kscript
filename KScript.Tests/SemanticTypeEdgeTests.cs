@@ -44,7 +44,7 @@ public class SemanticTypeEdgeTests
     [InlineData("type A { a: int }\ntype B with [A] {}\nfn f(x: A) => $x.a\necho @f(B({ a: 1 }))", "1")]
     [InlineData("type A { a: int }\ntype Later { b: int }\nfn f(x: A) => $x.a\necho @f(Later({ b: 1 }))", "needs an int, but it is missing")]
     [InlineData("type A { a: int }\ntype B with [A] {}\ntype C { b: B }\necho C({ b: { a: 1 } }).b.a", "1")]
-    [InlineData("$p: password = 'abc'\necho $p->verify('$2b$12$' + 'x' * 53)", "false")]
+    [InlineData("$p: password = 'abc'\necho $p->verify('$2b$04$' + 'x' * 53)", "false")]
     [InlineData("$p: password = 'abc'\necho $p->verify('$argon2id$v=19$m=1,t=1,p=1,x=3$c2FsdA$aGFzaA')", "needs a hash made by ->hash()")]
     [InlineData("$p: password = 'abc'\necho $p->verify('$argon2id$v=19$m=65536,t=3,p=1$!!!$aGFzaA')", "needs a hash made by ->hash()")]
     [InlineData("$p: password = 'abc'\necho $p->needs_rehash('nope')", "needs a hash made by ->hash()")]
