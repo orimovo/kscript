@@ -84,7 +84,7 @@ Every push to `master` and every pull request runs [the CI workflow](../.github/
 - **Windows** runs the tests as three jobs at once: `KScript.Language.Tests` with the sample checks, and `KScript.Tests` split in two by class (the test job's matrix in `ci.yml` lists the filters).
 - **Windows** and **macOS** run on GitHub-hosted `windows-latest` and `macos-latest` runners; macOS is one job, as the account has only five macOS runners.
 
-A pull request that changes only docs or site text (`docs/`, `site/`, `README.md`, `.github/release-notes/`) runs the Linux build, the Linux tests and `Docs translations`, and skips Windows, macOS, Native AOT, the databases, the project templates and the VS Code extension. The Linux tests still run because they check the docs and the docs are built into kscript. Any other file in the change, this workflow included, runs everything.
+A pull request that changes only docs or site text (`docs/`, `site/`, `README.md`, `AGENTS.md`, `.github/release-notes/`) runs the Linux build, the Linux tests and `Docs translations`, and skips Windows, macOS, Native AOT, the databases, the project templates and the VS Code extension. The Linux tests still run because they check the docs and the docs are built into kscript. A pull request that changes only configuration no job reads (`.mergify.yml`, `VERSION`, `deploy/`, the install scripts, the release and site workflows and their scripts) skips every build and test, on its own run and on its batch. Any other file in the change, this workflow included, runs everything.
 
 ### The merge queue
 
