@@ -10,31 +10,50 @@ internal static class JsonConfigEdit
 {
     internal static string Quote(string value) => "\"" + JsonEncodedText.Encode(value).ToString() + "\"";
 
+    /// <summary>
+    /// Sets the property at <paramref name="path"/> to <paramref name="value"/> (JSON text), keeping comments and
+    /// everything else as it was. A property that isn't there yet goes after the object's last one, on a line of its
+    /// own, and objects it needs on the way are written out the same way, two spaces a level.
+    /// </summary>
     internal static string SetProperty(string json, string[] path, string value, Func<Exception> expectedObject = null)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(json);
+        string newline = json.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        string Indent(int level) => new string(' ', level * 2);
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         reader.Read();
         for (int depth = 0; depth < path.Length; depth++)
         {
             if (reader.TokenType != JsonTokenType.StartObject)
                 throw expectedObject?.Invoke() ?? new ProjectConfigException("Expected an object in kscript.json.");
-            int insert = (int)reader.BytesConsumed;
+            int open = (int)reader.BytesConsumed;
+            int lastEnd = -1;
             reader.Read();
-            bool empty = reader.TokenType == JsonTokenType.EndObject;
             while (reader.TokenType == JsonTokenType.PropertyName && !reader.ValueTextEquals(path[depth]))
             {
                 reader.Read();
                 reader.Skip();
+                lastEnd = (int)reader.BytesConsumed;
                 reader.Read();
             }
             if (reader.TokenType == JsonTokenType.EndObject)
             {
-                for (int i = path.Length - 1; i > depth; --i) value = "{ " + Quote(path[i]) + ": " + value + " }";
-                string newline = json.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-                string property = newline + new string(' ', (depth + 1) * 2) + Quote(path[depth]) + ": " + value +
-                    (empty ? newline + new string(' ', depth * 2) : ",");
-                return Encoding.UTF8.GetString(bytes, 0, insert) + property + Encoding.UTF8.GetString(bytes, insert, bytes.Length - insert);
+                for (int i = path.Length - 1; i > depth; --i)
+                    value = "{" + newline + Indent(i + 1) + Quote(path[i]) + ": " + value + newline + Indent(i) + "}";
+                string property = Indent(depth + 1) + Quote(path[depth]) + ": " + value;
+                if (lastEnd < 0)
+                {
+                    int close = (int)reader.TokenStartIndex;
+                    return Encoding.UTF8.GetString(bytes, 0, open) + newline + property + newline + Indent(depth) +
+                        Encoding.UTF8.GetString(bytes, close, bytes.Length - close);
+                }
+                // A trailing comma after the last property stays where it is, and serves.
+                int after = lastEnd;
+                while (after < bytes.Length && (bytes[after] == ' ' || bytes[after] == '\t')) after++;
+                string comma = ",";
+                if (after < bytes.Length && bytes[after] == ',') { lastEnd = after + 1; comma = ""; }
+                return Encoding.UTF8.GetString(bytes, 0, lastEnd) + comma + newline + property +
+                    Encoding.UTF8.GetString(bytes, lastEnd, bytes.Length - lastEnd);
             }
             reader.Read();
             if (depth + 1 < path.Length) continue;
@@ -45,6 +64,7 @@ internal static class JsonConfigEdit
         }
         throw new InvalidOperationException();
     }
+
     /// <summary>
     /// Takes a top-level property out of a JSONC object, with its comma, leaving comments and everything else as it
     /// was. The text is returned unchanged when the property isn't there.

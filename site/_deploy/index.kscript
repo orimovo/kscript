@@ -1,0 +1,61 @@
+// The release index. kscript deploy --upload runs it after each upload (the
+// environment's on_upload), in the website's image, with the deploy folder
+// (/opt/kscript-site) as the folder it runs in.
+//
+// Writes v/index.json (oldest first) and docs/versions.json (newest first),
+// each with the newest release (not a prerelease) as latest, or '' when there
+// is none yet, and points v/latest and docs/latest at it. Removes the platform
+// builds (.tar.gz, .zip) of all but the newest [keep] releases (10 unless an
+// argument says), so the disk doesn't fill; their language files and
+// SHA256SUMS stay.
+import KScript.IO
+
+const $version_name = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+
+/// The release folders in a folder of the deploy folder, oldest first. None
+/// is fine.
+fn versions(folder: string): semver[] {
+  $path = @join_path(@cwd(), $folder)
+  if not @is_folder($path) {
+    return []
+  }
+  $names: semver[] = @folders($path)
+    ->map(fn(found) => $found.name)
+    ->filter(fn(name) => $name->matches($version_name))
+  return $names->sort()
+}
+
+/// Points folder/latest at the newest release, swapping the link in one step
+/// so a visitor never finds it missing.
+fn link_latest(folder: string, latest: string) {
+  if $latest != '' {
+    @link($latest, at: @join_path(@cwd(), $folder, 'latest'))
+  }
+}
+
+$keep = $args->count() > 0 ? $args[0]->to_int() : 10
+
+$releases = @versions('v')
+$latest = $releases->latest() ?? ''
+for old in $releases->take($releases->count() - $keep) {
+  for build in @files(@join_path(@cwd(), 'v', "{ $old }")) {
+    if $build.name->ends_with('.tar.gz') or $build.name->ends_with('.zip') {
+      @delete($build)
+    }
+  }
+}
+@write(
+  @join_path(@cwd(), 'v', 'index.json'),
+  { latest: $latest, versions: $releases }
+)
+@link_latest('v', "{ $latest }")
+echo "v { $latest }"
+
+$docs = @versions('docs')
+$docs_latest = $docs->latest() ?? ''
+@write(
+  @join_path(@cwd(), 'docs', 'versions.json'),
+  { latest: $docs_latest, versions: $docs->reverse() }
+)
+@link_latest('docs', "{ $docs_latest }")
+echo "docs { $docs_latest }"
