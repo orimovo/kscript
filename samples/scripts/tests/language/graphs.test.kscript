@@ -67,6 +67,14 @@ describe(name: 'Making a graph') {
     )
   }
 
+  test(name: 'as takes a typed graph, flags and named values in brackets') {
+    $recipe = [['boil', 'tea'], ['tea', 'pour']] as graph(directed)
+    expect($recipe->is_directed(), same: true)
+    expect($recipe->order(), same: ['boil', 'tea', 'pour'])
+    $wired = [['1', '2', '5']] as graph(of: int, edge: int, directed)
+    expect($wired->type(), same: 'graph(of: int, edge: int, directed)')
+  }
+
   test(name: 'an empty graph grows with add and connect') {
     $plan: graph = []
     $plan = $plan->add('Bath', x: 1, y: 0)

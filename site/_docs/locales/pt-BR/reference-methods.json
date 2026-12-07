@@ -87,6 +87,7 @@
 "0ImI-26lnmJSjCZDbBKZrd":"<code>-&gt;save(path, as?)</code> grava o conteúdo em um arquivo. A extensão do arquivo escolhe o formato: <code>.md</code> mantém o código-fonte como está, e <code>.pdf</code>, <code>.docx</code>, <code>.tex</code> ou <code>.html</code> o renderizam. Sem extensão, <code>as:</code> escolhe o formato, e sem nenhuma das duas o arquivo é salvo como <code>.md</code>:",
 "0Jt8FtCoKCTBHPIBSXE6j7":"Subtrai outro valor, na moeda deste valor, convertendo um valor em moeda estrangeira da mesma forma que -&gt;add(): rate, depois a tabela de taxas, @set_exchange_rate() e money.exchange_rates.",
 "0KWNe7-5NqpJIgJbPPCJbx":"<code>both</code> <span class=\"opt\">opcional</span>",
+"0LRSst0Gc4o6Mo3P1av6FG":"<code>as</code> aceita o mesmo tipo, então uma lista de pares vira um grafo direcionado em um só passo:",
 "0M_bCvBSt2mAetnvdLWVUh":"<code>-&gt;find(text)</code> dá onde o texto aparece pela primeira vez no código-fonte, como uma posição contada a partir de 0, ou <code>-1</code> quando não está lá. Use-o com <a href=\"#m-insert\"><code>-&gt;insert()</code></a> para acrescentar algo ao lado de uma linha que você conhece:",
 "0Qrtv53GZCpRiYhdu6O8IR":"Métodos de fake_queue · Documentação do KScript",
 "0QsB_H7tGReDB7rLVlhZvA":"<a href=\"#from-kscript-storage\">De KScript.Storage</a>",
