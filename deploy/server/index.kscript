@@ -33,12 +33,12 @@ for old in $releases->take($releases->count() - $keep) {
     }
   }
 }
-@write_json('v/index.json', { latest: $latest, versions: $releases })
+@write('v/index.json', { latest: $latest, versions: $releases })
 echo "v { $latest }"
 
 $docs = @versions('docs')
 $docs_latest = $docs->latest() ?? ''
-@write_json(
+@write(
   'docs/versions.json',
   { latest: $docs_latest, versions: $docs->reverse() }
 )

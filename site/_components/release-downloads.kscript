@@ -8,7 +8,7 @@ import "../lib/releases.kscript"
 type ReleaseDownloads extends Component {
   fn render() {
     $latest = @latest_release()
-    $builds = @read_json('_data/site.json').builds
+    $builds = @read('_data/site.json').builds
     return ```html
     <h2 class="dl-h">{@t('download.latest')} <span
       class="dl-version"

@@ -4,7 +4,7 @@
 <if test="$elsewhere != null">
   <respond redirect="{$elsewhere}" />
 </if>
-<let name="site" value="@read_json('_data/site.json')" />
+<let name="site" value="@read('_data/site.json')" />
 <let
   name="on_windows"
   value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
