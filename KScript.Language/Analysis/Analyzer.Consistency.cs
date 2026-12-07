@@ -47,6 +47,11 @@ namespace KScript.Language.Analysis
                 ReportDurationUnit(written, attr.Name, duration);
                 return;
             }
+            // A model's settings have rules of their own (timestamps: false is retired for the mixins), so they're left to those.
+            if (a.Kind == AttributeKind.Bool && attr.Quote == '\0' && text is "true" or "false" && e.Name != "model" && CheckElementFlag(attr, text))
+            {
+                return;
+            }
             foreach (OldSpelling found in OldSpellings.InArgument(e, attr, a, source.Text))
             {
                 Report(found.Span, DiagnosticSeverity.Error, found.Code, found.Message, found.Fix == null ? null : new[] { found.Fix });
@@ -55,6 +60,25 @@ namespace KScript.Language.Analysis
             {
                 CheckPlainTextQuotes(written);
             }
+        }
+
+        /// <summary>
+        /// KS6024 on an element: <c>Tr(header: true)</c> and <c>Task(..., without_overlapping: true)</c> are written as
+        /// flags, <c>Tr(header)</c>, and false as <c>not numbered</c>, as a method's yes/no options are. True when it
+        /// was reported.
+        /// </summary>
+        private bool CheckElementFlag(MarkupAttribute attr, string text)
+        {
+            if (attr.NameSpan.Length == 0 || attr.NameSpan.End > source.Length || attr.Span.End > source.Length) return false;
+            int colon = attr.NameSpan.End;
+            while (colon < attr.Span.End && char.IsWhiteSpace(source.Text[colon])) colon++;
+            if (colon >= attr.Span.End || source.Text[colon] != ':') return false;
+            string flag = text == "true" ? attr.Name : "not " + attr.Name;
+            TextSpan span = TextSpan.FromBounds(attr.NameSpan.Start, ValueSpan(attr).End);
+            Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.FlagValue,
+                $"'{attr.Name}' is a yes/no option, so write it as a flag: {flag}. A flag on its own means true, and not in front means false.",
+                new[] { new QuickFix($"Write {flag}", new TextChange(span, flag)) });
+            return true;
         }
 
         /// <summary>

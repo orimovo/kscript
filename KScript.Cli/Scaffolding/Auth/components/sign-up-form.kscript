@@ -21,7 +21,7 @@ type SignUpForm extends Component {
   construct({ name: string = '', email: string = '', problems: map[] = [] })
 
   fn render() => ```html
-    <if test="$problems->count() > 0">
+    <if test="not $problems->is_empty()">
       <ul class="error">
         <li @each($problems, as: problem)><if test="$problem.field != null"><strong>{$problem.field}</strong>: </if>{$problem.message}</li>
       </ul>

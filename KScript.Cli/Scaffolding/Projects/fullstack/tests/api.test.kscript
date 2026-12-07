@@ -8,8 +8,8 @@ import KScript.Auth
 
 /// Makes a user for one test, with the headers that send their API token.
 fn test_user() {
-  $user = @register('test-' + @uuid() + '@example.com', 'correct horse battery staple', name: 'Test')
-  return { id: $user.id, headers: { Authorization: 'Bearer ' + @api_token($user, name: 'test') } }
+  $user = @register("test-{@uuid()}@example.com", 'correct horse battery staple', name: 'Test')
+  return { id: $user.id, headers: { Authorization: "Bearer {@api_token($user, name: 'test')}" } }
 }
 {{/if}}
 
