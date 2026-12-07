@@ -76,17 +76,22 @@ public static partial class LibCommand
 
     private static async Task<Source> LocateLibrary(HttpClient client, Source root, string name, string revision)
     {
-        var folder = root with { Folder = "libraries/" + name };
+        // libraries/<name>/, then a package declared at the root, then a provider of that name (providers/<name>/).
+        var folder = root with { Folder = LibrariesFolder + "/" + name };
         try
         {
             await ResolveSubmodule(client, folder, revision);
             return folder;
         }
-        catch (MissingCatalogEntry)
+        catch (MissingCatalogEntry) { }
+        if (await PublisherRootMatches(client, root, name, revision, discovering: true)) return root with { RootPackageName = name };
+        var provider = root with { Folder = ProvidersFolder + "/" + name };
+        try
         {
-            return await PublisherRootMatches(client, root, name, revision, discovering: true)
-                ? root with { RootPackageName = name } : null;
+            await ResolveSubmodule(client, provider, revision);
+            return provider;
         }
+        catch (MissingCatalogEntry) { return null; }
     }
 
     private static async Task<JsonDocument> ReadPublisherConfig(HttpClient client, string repository, string revision, string folder = null)

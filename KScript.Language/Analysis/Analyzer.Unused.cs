@@ -140,11 +140,13 @@ namespace KScript.Language.Analysis
         /// True for a method a contract asks for (<c>fn provide</c> in a type that extends Provider), and for the methods
         /// KScript.Run calls on a provider (start, deploy...): whatever uses the contract calls them.
         /// </summary>
-        private bool ImplementsContract(Symbol s)
+        private bool ImplementsContract(Symbol s) => ImplementsContract(s.DeclaringElement, s.Name);
+
+        private bool ImplementsContract(MarkupElement fn, string name)
         {
-            if (s.DeclaringElement.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract) return false;
-            if (contract == KScript.Projects.RunEnvironments.ProviderContract && KScript.Projects.RunEnvironments.ProviderMethods.Contains(s.Name)) return true;
-            return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(s.Name) == true;
+            if (fn?.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract || name == null) return false;
+            if (contract == KScript.Projects.RunEnvironments.ProviderContract && KScript.Projects.RunEnvironments.ProviderMethods.Contains(name)) return true;
+            return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(name) == true;
         }
 
         private HashSet<Symbol> CheckUnusedFunctions(Func<ProjectUses> project)
@@ -378,7 +380,9 @@ namespace KScript.Language.Analysis
             {
                 // An unused function is reported once, not once more for each of its parameters.
                 // A policy's abilities are always handed the user and the record, whichever of them one reads.
-                if (fn.GetAttribute("signature") != null || fn.Parent?.Name is "policy" or "listener" || unusedFunctions.Any(f => f.DeclaringElement == fn))
+                // A contract's method (fn provide(setup: Setup)) and an environment's build take what their caller passes.
+                if (fn.GetAttribute("signature") != null || fn.Parent?.Name is "policy" or "listener" or "environment" || unusedFunctions.Any(f => f.DeclaringElement == fn)
+                    || ImplementsContract(fn, fn.GetAttributeValue("name")?.Trim()))
                 {
                     continue;
                 }

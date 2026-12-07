@@ -53,8 +53,10 @@ namespace KScript.Cli
                     return ExitCodes.Usage;
                 }
                 project ??= ProjectConfig.Default(workingDirectory);
-                string libraryFolder = Path.GetFullPath(Path.Combine(project.SiteRoot, project.PathFor("lib")));
-                CheckDestination(project.Directory, libraryFolder);
+                var libraryFolder = new Folders(Path.GetFullPath(Path.Combine(project.SiteRoot, project.PathFor("lib"))),
+                    Path.GetFullPath(Path.Combine(project.Directory, ProjectConfig.ProvidersFolder)));
+                CheckDestination(project.Directory, libraryFolder.Libraries);
+                CheckDestination(project.Directory, libraryFolder.Providers);
                 if (restore)
                 {
                     var pins = project.Libraries.Values.Select(d => (Source: Source.FromDependency(d), d.Commit)).ToArray();
@@ -82,6 +84,15 @@ namespace KScript.Cli
             }
         }
 
+        /// <summary>
+        /// Where installs go: a library into the project's lib folder, a provider (providers/&lt;name&gt;/ in a publisher
+        /// repository) into its providers folder, where every environment sees it without an import.
+        /// </summary>
+        private sealed record Folders(string Libraries, string Providers)
+        {
+            internal string For(Source source) => source.Provider ? Providers : Libraries;
+        }
+
         internal static bool TryParseRepository(string input, out string repository)
         {
             repository = null;
@@ -95,7 +106,9 @@ namespace KScript.Cli
             internal string Repository => Owner + "/" + Repo;
             internal bool Named => Ref == null && Folder.Length > 0;
             internal bool Ambiguous => Folder.Length > 0 && Ref != null && !Ref.Contains('/');
-            internal bool CatalogEntry => Folder.StartsWith("libraries/", StringComparison.Ordinal) && Folder.LastIndexOf('/') == "libraries".Length;
+            internal bool CatalogEntry => EntryIn(LibrariesFolder) || Provider;
+            internal bool Provider => EntryIn(ProvidersFolder);
+            private bool EntryIn(string top) => Folder.StartsWith(top + "/", StringComparison.Ordinal) && Folder.LastIndexOf('/') == top.Length;
             internal string RootPackageName { get; init; }
             internal string Name => RootPackageName ?? (Folder.Length == 0 ? Repo : Folder.Split('/')[^1]);
             // A GitHub slug can be ".github" or "con". It can publish a library with a portable local name.
@@ -149,7 +162,7 @@ namespace KScript.Cli
             {
                 if (!TryParseDirect(url, out var parsed) || parsed.Url != url || !eligible(parsed.Repository)) return null;
                 if (parsed.IsRoot) return parsed with { RootPackageName = name };
-                return parsed.Ref == "HEAD" && parsed.Folder == "libraries/" + name ? parsed : null;
+                return parsed.Ref == "HEAD" && (parsed.Folder == LibrariesFolder + "/" + name || parsed.Folder == ProvidersFolder + "/" + name) ? parsed : null;
             }
 
             internal static bool TryParse(string input, out Source source)
@@ -161,7 +174,7 @@ namespace KScript.Cli
                 if (!IsLibraryName(name)) return false;
                 string repository = at < 0 ? LibraryRepositories.DefaultRepository : input[..at];
                 if (repository.EndsWith('/') || !TryParseDirect(repository, out var root) || root.Ref != null) return false;
-                source = root with { Folder = "libraries/" + name };
+                source = root with { Folder = LibrariesFolder + "/" + name };
                 return true;
             }
 
@@ -185,6 +198,9 @@ namespace KScript.Cli
             }
         }
 
+        private const string LibrariesFolder = "libraries";
+        private const string ProvidersFolder = ProjectConfig.ProvidersFolder;
+
         private static bool IsLibraryName(string name) => Regex.IsMatch(name, @"\A[A-Za-z0-9][A-Za-z0-9._-]*\z") && IsSafePathComponent(name);
 
         private static bool IsRepositorySlug(string name) => Regex.IsMatch(name, @"\A[a-zA-Z0-9._-]+\z")
@@ -202,14 +218,14 @@ namespace KScript.Cli
             }
         }
 
-        private static async Task<LibraryDependency> Add(HttpClient client, Source source, bool bareName, ProjectConfig project, string libraryFolder, TextWriter output)
+        private static async Task<LibraryDependency> Add(HttpClient client, Source source, bool bareName, ProjectConfig project, Folders libraryFolder, TextWriter output)
         {
             var candidates = source.Interpretations().ToArray();
             foreach (var candidate in candidates)
             {
                 if (!project.Libraries.TryGetValue(candidate.Name, out var dependency)) continue;
                 var pinned = Source.FromDependency(dependency);
-                if (bareName || pinned.Url == candidate.Url || source.Named && pinned.IsRoot && pinned.Repository == source.Repository
+                if (bareName || pinned.Url == candidate.Url || source.Named && (pinned.IsRoot || pinned.Provider) && pinned.Repository == source.Repository
                     || await RootReferencesPin(client, candidate, pinned, dependency.Commit))
                 {
                     if (!bareName && source.Named && pinned.IsRoot) pinned = pinned with { RootPackageName = candidate.Name };
@@ -224,9 +240,10 @@ namespace KScript.Cli
             foreach (var possibilities in candidates.GroupBy(c => c.Name))
             {
                 if (project.Libraries.ContainsKey(possibilities.Key)) continue;
-                string destination = Path.Combine(libraryFolder, possibilities.Key);
+                string folder = libraryFolder.For(possibilities.First());
+                string destination = Path.Combine(folder, possibilities.Key);
                 if (source.Ambiguous && new DirectoryInfo(destination).LinkTarget != null) continue;
-                CheckDestination(libraryFolder, destination);
+                CheckDestination(folder, destination);
                 var existing = Existing(possibilities, null, destination, project.SiteRoot, output, probe: source.Ambiguous,
                     published: source.Named ? url => Source.Published(url, source.Name,
                         repo => bareName ? LibraryRepositories.Contains(project.Directory, repo) : repo == source.Repository) : null);
@@ -240,7 +257,7 @@ namespace KScript.Cli
             return await Download(client, source, project, libraryFolder, output);
         }
 
-        private static async Task<LibraryDependency> Download(HttpClient client, Source source, ProjectConfig project, string libraryFolder, TextWriter output)
+        private static async Task<LibraryDependency> Download(HttpClient client, Source source, ProjectConfig project, Folders libraryFolder, TextWriter output)
         {
             string requested = source.Url;
             bool ambiguous = source.Ambiguous;
@@ -267,10 +284,17 @@ namespace KScript.Cli
             }
             if (project.Libraries.ContainsKey(source.Name)) throw Conflict(source.Name);
             try { return await Install(client, source, commit, libraryFolder, project.SiteRoot, output, requested, requireCommit: false); }
-            catch (MissingCatalogEntry) when (source.Named)
+            catch (MissingCatalogEntry) when (source.Named && !source.Provider)
             {
+                // owner/repo@roots: a package declared at the repository's root, else a provider (providers/docker/).
                 var root = source with { Folder = "", RootPackageName = source.Name };
-                if (!await PublisherRootMatches(client, root, source.Name, commit)) throw;
+                if (!await PublisherRootMatches(client, root, source.Name, commit))
+                {
+                    var provider = source with { Folder = ProvidersFolder + "/" + source.Name };
+                    try { return await Install(client, provider, commit, libraryFolder, project.SiteRoot, output, provider.Url, requireCommit: false); }
+                    catch (MissingCatalogEntry) { }
+                    throw;
+                }
                 return await Install(client, root, commit, libraryFolder, project.SiteRoot, output, root.Url, requireCommit: true);
             }
         }
@@ -288,9 +312,10 @@ namespace KScript.Cli
         private static IOException Conflict(string name) =>
             new IOException($"A dependency named '{name}' already exists in kscript.json with a different source.");
 
-        private static async Task<LibraryDependency> Install(HttpClient client, Source source, string commit, string libraryFolder,
+        private static async Task<LibraryDependency> Install(HttpClient client, Source source, string commit, Folders folders,
             string site, TextWriter output, string requested, bool requireCommit)
         {
+            string libraryFolder = folders.For(source);
             string destination = Path.Combine(libraryFolder, source.Name);
             CheckDestination(libraryFolder, destination);
             var existing = Existing(new[] { source }, requireCommit ? commit : null, destination, site, output);
@@ -339,7 +364,7 @@ namespace KScript.Cli
                     if (existing != null) return existing;
                     throw;
                 }
-                Report(output, "Installed", archiveCommit, site, destination, entry, manifest?.Version);
+                Report(output, "Installed", archiveCommit, site, destination, entry, manifest?.Version, source.Provider);
                 return new LibraryDependency(source.Name, source.Url, commit);
             }
             catch (ProjectConfigException ex) { throw new InvalidDataException($"Invalid library manifest: {ex.Message}", ex); }
@@ -356,7 +381,7 @@ namespace KScript.Cli
 
         private static async Task<Submodule> ResolveSubmodule(HttpClient client, Source source, string commit)
         {
-            string path = "libraries/" + Uri.EscapeDataString(source.Name);
+            string path = string.Join('/', source.Folder.Split('/').Select(Uri.EscapeDataString));
             byte[] contents;
             try { contents = await client.GetByteArrayAsync($"https://api.github.com/repos/{source.Repository}/contents/{path}?ref={commit}"); }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
@@ -405,7 +430,7 @@ namespace KScript.Cli
                     CheckDestination(destination, Path.Combine(destination, entry));
                     if (!File.Exists(Path.Combine(destination, entry))) throw new IOException($"The installed library is missing {entry}.");
                     string pinned = (saved["submodule"] as JsonObject)?["commit"]?.ToString();
-                    Report(output, "Already installed", IsCommit(pinned) ? pinned : commit, site, destination, entry, saved["version"]?.ToString());
+                    Report(output, "Already installed", IsCommit(pinned) ? pinned : commit, site, destination, entry, saved["version"]?.ToString(), source.Provider);
                     return new LibraryDependency(source.Name, source.Url, commit);
                 }
             }
@@ -413,12 +438,17 @@ namespace KScript.Cli
             throw new IOException($"{destination} already exists. Move it before installing this library.");
         }
 
-        private static void Report(TextWriter output, string action, string commit, string site, string destination, string entry, string version)
+        private static void Report(TextWriter output, string action, string commit, string site, string destination, string entry, string version, bool provider)
         {
             string name = Path.GetFileName(destination);
             if (!string.IsNullOrEmpty(version) && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.'))
                 name += " " + version;
             output.WriteLine($"{action} {name} at {commit}.");
+            if (provider)
+            {
+                output.WriteLine($"Every environment in this project can use it, with no import: {Path.GetRelativePath(site, destination).Replace('\\', '/')}/{entry}");
+                return;
+            }
             output.WriteLine($"From a script in {site}: import \"{Path.GetRelativePath(site, Path.Combine(destination, entry)).Replace('\\', '/')}\"");
         }
 

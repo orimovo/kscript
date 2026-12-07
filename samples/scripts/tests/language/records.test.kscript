@@ -53,3 +53,18 @@ test(name: 'mapping a list checks every row and preserves its order') {
 test(name: 'a missing required field raises a Shape error at conversion') {
   expect(Account({}), throws: Shape)
 }
+
+/// A crate as a warehouse packs it: a true/false field is set by naming it.
+type Crate {
+  label: string = 'parts'
+  fragile: bool = false
+  stacked: bool = true
+}
+
+test(name: 'a true/false field is set by its bare name, and not name sets it false') {
+  $crate = Crate(label: 'glass', fragile, not stacked)
+  expect($crate.label, equals: 'glass')
+  expect($crate.fragile, same: true)
+  expect($crate.stacked, same: false)
+  expect(Crate().fragile, same: false)
+}

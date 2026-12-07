@@ -348,6 +348,19 @@ namespace KScript.Runtime
         /// </summary>
         internal object Construct(Interpreter interpreter, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named)
         {
+            // Docker(mount) and Docker(not mount): a bare word naming a true/false field sets it, as a flag does for a function.
+            if (args.Any(a => a is BareWord w && IsFlagField(w.Name)))
+            {
+                var flags = new Dictionary<string, object>(named, StringComparer.Ordinal);
+                var rest = new List<object>();
+                foreach (object a in args)
+                {
+                    if (a is BareWord w && IsFlagField(w.Name)) flags[w.Name] = !w.Negated;
+                    else rest.Add(a);
+                }
+                args = rest;
+                named = flags;
+            }
             if (args.Count > 1 || (args.Count == 1 && named.Count > 0))
             {
                 throw new KScriptException($"{Name}() takes the data to check ({Name}($data)) or its fields by name ({Name}({Example()})).", ErrorTypes.Argument);
@@ -380,6 +393,8 @@ namespace KScript.Runtime
             }
             return data;
         }
+
+        private bool IsFlagField(string name) => fields.Any(f => f.Name == name && f.Type is { } t && t.IsSimple && t.Name == KType.Bool);
 
         private string Example() => fields.Count == 0 ? "..." : string.Join(", ", fields.Take(2).Select(f => f.Name + ": ..."));
 

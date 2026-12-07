@@ -62,6 +62,7 @@
 "BcBVVxv6rC78drpT4eENhN":"스크립트가 오류로 중단되었어요 (또는 <code>exit</code>에 전달한 코드로 중단되었어요).",
 "Bf3DKaEwqEIe3ilIpCxT-U":"프로젝트 안에서: _templates/project로 복사해요.",
 "C8gYxHiwdTWg8Kb3iWTzDm":"Types/size.kscript.",
+"CCfr_z9sYVkL23kKzwEvun":"<code>kscript lib add</code>는 공개 GitHub 저장소에서 KScript 소스 파일을 설치합니다. 이름만 주면 KScript는 자체 <code>orimovo/kscript</code> 카탈로그, <code>orimovo/*</code>와 <code>waggr-gb/*</code>에 맞는 신뢰할 수 있는 공개 저장소, 프로젝트에 등록된 저장소의 기본 브랜치를 검색합니다. 각 저장소에서는 먼저 <code>libraries/&lt;name&gt;/</code>를 확인합니다. 그 폴더가 없으면 루트의 <code>kscript.json</code>가 요청한 이름의 라이브러리를 선언하거나 그것을 선언한 폴더를 가리킬 수 있습니다. 둘 다 아니면 <code>providers/&lt;name&gt;/</code>는 <code>kscript lib add docker</code>처럼 실행 환경용 프로바이더입니다. 프로젝트의 <code>providers/</code> 폴더에 설치되며, 모든 환경에서 import 없이 쓸 수 있습니다.",
 "CkGNhVLmBTUdy0JKafxJCz":"Get(…, to: @users.show)를 추가하고, 컨트롤러에 show(id)를 추가해요.",
 "Cqu4JXuIqRJGapwgyoQGiU":"이름을 쉼표로 구분하면 명령 하나로 이름마다 파일을 하나씩 만듭니다. 모든 이름에 같은 옵션이 적용되며, 만들어진 파일이 차례로 표시됩니다.",
 "CrpEHUj8EpE2NNn40q2b38":"스크립트와 테스트는 <code>.kscript</code> 파일로 작성해요. <code>--syntax xml</code>은 대신 <code>.ks.xml</code>을 작성하고, <code>kscript.json</code>에서 <code>&quot;make&quot;: { &quot;syntax&quot;: &quot;xml&quot; }</code>을 설정하면 이것이 프로젝트의 기본값이 돼요.",

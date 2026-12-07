@@ -241,7 +241,7 @@ kscript make project my-app --template ../starters/api   # any folder
 
 ## Installing source libraries
 
-`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of its own `orimovo/kscript` catalog, the trusted public repositories matching `orimovo/*` and `waggr-gb/*`, and repositories registered in your project. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it.
+`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of its own `orimovo/kscript` catalog, the trusted public repositories matching `orimovo/*` and `waggr-gb/*`, and repositories registered in your project. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Failing both, `providers/<name>/` is a provider for run environments, such as `kscript lib add docker`: it installs into the project's `providers/` folder, where every environment can use it without an import.
 
 A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both trusted and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
 
