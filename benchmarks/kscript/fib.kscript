@@ -1,0 +1,6 @@
+// Recursive function calls: fib(30) makes 1.6 million calls.
+fn fib(n: int): int {
+  if $n < 2 => return $n
+  return @fib($n - 1) + @fib($n - 2)
+}
+echo @fib(30)

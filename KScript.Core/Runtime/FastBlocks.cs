@@ -62,7 +62,7 @@ namespace KScript.Runtime
             public double D;
 
             /// <summary>The variable's value, or <see cref="Unset"/>.</summary>
-            public readonly object Value => O == Number ? Boxes.Of(D) : O;
+            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText ? ScopeVariables.Read(O) : O;
         }
 
         /// <summary>In a <see cref="Cell"/>: the value is the number beside it.</summary>
@@ -96,6 +96,89 @@ namespace KScript.Runtime
             blocks = new BlockTable(shared);
             regions = new BlockTable(shared);
             functions = new BlockTable(shared);
+            if (shared) ownedLambdas = new Dictionary<LambdaNode, LambdaBody>(ReferenceEqualityComparer.Instance);
+            else weakLambdas = new ConditionalWeakTable<LambdaNode, LambdaBody>();
+        }
+
+        /// <summary>A lambda's <c>=&gt; value</c>, compiled for the place it was written (see <see cref="Lambda"/>).</summary>
+        internal sealed record LambdaBody(DecodedText Origin, Expr Body, int Slots = -1)
+        {
+            public object Run(Scope scope) => Body(new Env(scope, null));
+
+            /// <summary>Whether the body keeps its parameters in slots, so a call runs it with <see cref="RunWith"/> and makes no scope.</summary>
+            public bool Slotted => Slots >= 0;
+
+            /// <summary>
+            /// A call of a body that keeps its parameters in slots: the values go into them, and the body runs with the
+            /// closure as its scope. The call's own scope is made only if something asks for it (see CallerScope).
+            /// </summary>
+            public object RunWith(Scope closure, object[] values)
+            {
+                Cell[] frame = Frame(Slots);
+                for (int i = 0; i < values.Length; i++) frame[i].O = values[i];
+                frame[Slots - 1].O = null;
+                return Body(new Env(closure, frame));
+            }
+        }
+
+        // Kept as the blocks are (see BlockTable): weakly, unless the parsed scripts outlive this interpreter.
+        private readonly ConditionalWeakTable<LambdaNode, LambdaBody> weakLambdas;
+        private readonly Dictionary<LambdaNode, LambdaBody> ownedLambdas;
+
+        /// <summary>
+        /// The body of <c>fn(...) =&gt; value</c>, compiled once for every lambda made from that node, to run in the
+        /// scope a call makes (its parameters declared in a child of the closure). It does what the interpreter's
+        /// Evaluate of the body does; the parts the compiler doesn't know still go to the interpreter.
+        /// </summary>
+        internal LambdaBody Lambda(LambdaNode node, EvalContext ctx)
+        {
+            LambdaBody known;
+            if (weakLambdas != null)
+            {
+                if (weakLambdas.TryGetValue(node, out known) && ReferenceEquals(known.Origin, ctx.Origin)) return known;
+            }
+            else
+            {
+                lock (ownedLambdas)
+                {
+                    if (ownedLambdas.TryGetValue(node, out known) && ReferenceEquals(known.Origin, ctx.Origin)) return known;
+                }
+            }
+            var made = SlottedLambda(node, ctx) ?? new LambdaBody(ctx.Origin, Compile(node.Body, ctx, null));
+            if (weakLambdas != null) weakLambdas.AddOrUpdate(node, made);
+            else lock (ownedLambdas) ownedLambdas[node] = made;
+            return made;
+        }
+
+        /// <summary>
+        /// <c>fn(a, b) =&gt; value</c> compiled with its parameters in slots of a region of its own, when the body
+        /// is an expression that sets nothing and makes no lambda; null when it isn't, or the region can't hold it.
+        /// </summary>
+        private LambdaBody SlottedLambda(LambdaNode node, EvalContext ctx)
+        {
+            if (node.Body is FunctionBlockNode || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return null;
+            string[] names = node.Parameters.Select(p => p.Name).ToArray();
+            if (names.Length == 0 || names.Length > 8 || names.Distinct(StringComparer.Ordinal).Count() != names.Length) return null;
+            if (node.Body.DescendantsAndSelf().Any(n => n is AssignmentNode or LambdaNode or FunctionBlockNode)) return null;
+            var region = new Region();
+            var root = new Lex(region, null);
+            foreach (string name in names)
+            {
+                root.Declare(name);
+                region.Assign(name);
+            }
+            region.Parameters = names;
+            region.OwnCell = region.Count++;
+            Expr body;
+            try
+            {
+                body = Compile(node.Body, ctx, root);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            return region.Refused ? null : new LambdaBody(ctx.Origin, body, region.Count);
         }
 
         /// <summary>
@@ -214,17 +297,82 @@ namespace KScript.Runtime
         {
             private readonly Statement[] statements;
             private readonly int slots;
+            private readonly string[] parameters;
 
-            public RegionBlock(Statement[] statements, int slots)
+            public RegionBlock(Statement[] statements, int slots, string[] parameters = null)
             {
                 this.statements = statements;
                 this.slots = slots;
+                this.parameters = parameters;
             }
 
             public override ControlSignal Run(Scope scope)
             {
-                return RunStatements(statements, new Env(scope, Frame(slots)));
+                ControlSignal signal = RunStatements(statements, new Env(scope, Frame(slots)));
+                return signal == Returning ? new ReturnSignal(TakeReturned()) : signal;
             }
+
+            public override ControlSignal RunFunction(Scope scope, out object returned)
+            {
+                ControlSignal signal = RunStatements(statements, new Env(scope, Frame(slots)));
+                return Taken(signal, out returned);
+            }
+
+            /// <summary>
+            /// A call that gave every parameter: the values go straight into the parameters' slots and the statements run
+            /// with the closure as their scope. The call's own scope is made only if something asks for it (see CallerScope).
+            /// </summary>
+            public override ControlSignal RunCall(Scope closure, string[] names, object[] values, out object returned)
+            {
+                if (parameters == null || !ReferenceEquals(names, parameters) && !names.AsSpan().SequenceEqual(parameters))
+                    return base.RunCall(closure, names, values, out returned);
+                Cell[] frame = Frame(slots);
+                for (int i = 0; i < values.Length; i++) frame[i].O = values[i];
+                // Null, not Unset: a call's scope that hasn't been made yet.
+                frame[slots - 1].O = null;
+                ControlSignal signal = RunStatements(statements, new Env(closure, frame));
+                return Taken(signal, out returned);
+            }
+
+            private static ControlSignal Taken(ControlSignal signal, out object returned)
+            {
+                if (signal == Returning)
+                {
+                    returned = TakeReturned();
+                    return null;
+                }
+                returned = null;
+                return signal;
+            }
+        }
+
+        private static object TakeReturned()
+        {
+            object value = ReturnedValue;
+            ReturnedValue = null;
+            return value;
+        }
+
+        /// <summary>
+        /// The scope a region's code hands to what it calls: the call's own scope, with its parameters, for a function's
+        /// body run without one (see RegionBlock.RunCall), made the first time it is asked for; else the region's scope.
+        /// </summary>
+        private static Scope CallerScope(Env env, Lex lex)
+        {
+            if (lex == null) return env.Scope;
+            Region region = lex.Region;
+            if (region.Parameters == null) return env.Scope;
+            Cell[] cells = env.Slots;
+            object held = cells[region.OwnCell].O;
+            if (held is Scope made) return made;
+            if (held != null) return env.Scope;
+            string[] names = region.Parameters;
+            var values = new object[names.Length];
+            for (int i = 0; i < values.Length; i++) values[i] = cells[i].Value;
+            Scope scope = env.Scope.Child();
+            scope.DeclareFresh(names, values);
+            cells[region.OwnCell].O = scope;
+            return scope;
         }
 
         /// <summary>
@@ -250,7 +398,7 @@ namespace KScript.Runtime
         /// </summary>
         internal Block GetFunction(IReadOnlyList<MarkupNode> nodes, string[] names)
         {
-            if (names == null || it.Options.Compile != Compilation.Full) return Get(nodes, scratch: true);
+            if (names == null || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return Get(nodes, scratch: true);
             if (!functions.TryGetValue(nodes, out Block function))
                 function = functions.GetValue(nodes, list => CompileRegion(list, names));
             return function is NotCompiled ? Get(nodes, scratch: true) : function;
@@ -260,11 +408,44 @@ namespace KScript.Runtime
         {
             if (!Plain(nodes)) return null;
             var statements = new List<Statement>();
-            foreach (MarkupNode node in nodes)
+            MarkupElement[] elements = nodes.OfType<MarkupElement>().ToArray();
+            for (int i = 0; i < elements.Length; i++)
             {
-                if (node is MarkupElement e) statements.Add(CompileStatement(e, null));
+                MarkupElement e = elements[i];
+                // An <else> after a <for> reads whether it looped, which a loop region doesn't hand back.
+                bool chained = i + 1 < elements.Length && elements[i + 1].Name is "else" or "elif";
+                statements.Add((chained ? null : LoopRegion(e)) ?? CompileStatement(e, null));
             }
             return new ScopeBlock(statements.ToArray());
+        }
+
+        /// <summary>
+        /// A loop among statements whose variables live in scopes (a script's own top level, a page): the loop on its
+        /// own is a region, since its scope, and every scope inside it, goes when it ends. Its variables then live in
+        /// slots and the method tier can compile it, as it would in a function. Null when the loop can't be one.
+        /// </summary>
+        private Statement LoopRegion(MarkupElement e)
+        {
+            if (e.Name is not ("for" or "while") || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return null;
+            var nodes = new MarkupNode[] { e };
+            Block region;
+            try
+            {
+                region = regions.GetValue(nodes, CompileRegion);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            if (region is NotCompiled) return null;
+            // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
+            return (env, _) =>
+            {
+                GC.KeepAlive(nodes);
+                ControlSignal signal = region.Run(env.Scope);
+                if (signal != null) Interpreter.Pending = signal;
+                return null;
+            };
         }
 
         private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
@@ -274,17 +455,35 @@ namespace KScript.Runtime
             if (!Plain(nodes)) return NotCompiled.Instance;
             var region = new Region();
             var root = new Lex(region, null);
+            // Without the method tier, a function's parameters are the region's first slots, so a call needs no scope.
+            bool slotted = parameters != null && it.Options.Compile == Compilation.Regions
+                && parameters.Distinct(StringComparer.Ordinal).Count() == parameters.Length;
+            if (slotted)
+            {
+                foreach (string parameter in parameters)
+                {
+                    root.Declare(parameter);
+                    region.Assign(parameter);
+                }
+            }
             try
             {
                 if (!Declare(nodes, root)) return NotCompiled.Instance;
+                if (slotted)
+                {
+                    // A parameter the body sets again would part from the scope made for it, so such a body keeps scopes.
+                    if (parameters.Any(p => region.Assigned[p] != 1)) return CompileRegion(nodes, null);
+                    region.Parameters = parameters;
+                    region.OwnCell = region.Count++;
+                }
                 var statements = new List<Statement>();
                 foreach (MarkupNode node in nodes)
                 {
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
                 if (region.Refused) return NotCompiled.Instance;
-                var block = new RegionBlock(statements.ToArray(), region.Count);
-                if (it.Options.Compile != Compilation.Full) return block;
+                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters);
+                if (it.Options.Compile != Compilation.Full || region.Appends) return block;
                 if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
             }
@@ -332,6 +531,16 @@ namespace KScript.Runtime
             public readonly HashSet<LambdaNode> SafeLambdas = new HashSet<LambdaNode>(ReferenceEqualityComparer.Instance);
 
             public void Assign(string name) => Assigned[name] = Assigned.TryGetValue(name, out int n) ? n + 1 : 1;
+
+            // A function's body whose parameters are its first slots (see RegionBlock.RunCall): their names, and the cell
+            // after the variables', which holds the call's scope once something has asked for it.
+            public string[] Parameters;
+            public int OwnCell = -1;
+
+            // Whether <c>+=</c> gives a variable a list or text, which the first tier builds up in place (in a slot or in
+            // the scope): the method tier, which keeps values in locals and reads them as it likes, would copy them each
+            // time, so such a region stays in the first tier.
+            public bool Appends;
         }
 
         /// <summary>The region's declarations, then which of its lambdas may keep a copy of its variables.</summary>
@@ -372,7 +581,9 @@ namespace KScript.Runtime
         {
             foreach (AssignmentNode a in node.DescendantsAndSelf().OfType<AssignmentNode>())
             {
-                if (a.Target is VariableNode or IdentifierNode) region.Assign(a.Name);
+                if (a.Target is not (VariableNode or IdentifierNode)) continue;
+                region.Assign(a.Name);
+                if (a.Operator == "+=" && a.Value is ListNode or LiteralNode { Kind: LiteralKind.String }) region.Appends = true;
             }
         }
 
@@ -785,6 +996,7 @@ namespace KScript.Runtime
                         if (!scope.TryAssignPlain(name, v)) interpreter.AssignValue(node, v, scope, ctx, false);
                         return;
                     }
+                    if (op == "+=" && scope.TryAppend(name, v, interpreter, ctx.Module)) return;
                     if (scope.TryGet(name, out object current))
                     {
                         object combined = binary != null && current is double x && v is double y
@@ -829,11 +1041,12 @@ namespace KScript.Runtime
                     return;
                 }
                 object k = key(env);
-                // The usual case, an item of a list that is already there.
-                if (c is List<object> list && k is double d && node.Operator == "=" && typedItems == null)
+                // The usual case, an item of a list that is already there, of the type the list was declared with, if any.
+                if (c is List<object> list && k is double d && node.Operator == "=")
                 {
                     int i = (int)d;
-                    if (i == d && i >= 0 && i < list.Count)
+                    if (i == d && i >= 0 && i < list.Count
+                        && (typedItems == null || env.Scope.DeclaredType(typedItems) is not string type || TypeDefaults.NoneNow(ctx.Module) && Scope.AlreadyItem(type, v)))
                     {
                         list[i] = v;
                         return;
@@ -871,9 +1084,12 @@ namespace KScript.Runtime
                 Cell[] slots = env.Slots;
                 foreach (int c in candidates)
                 {
-                    object current = slots[c].Value;
-                    if (current == Unset) continue;
-                    slots[c].O = op == "=" ? v : Combined(current, v, binary, node, ctx);
+                    object held = slots[c].O;
+                    if (held == Unset) continue;
+                    if (op == "=") slots[c].O = v;
+                    // $list += [...] and $text += '...' add to what the variable keeps to itself (see ScopeVariables.OwnedList).
+                    else if (op == "+=" && ScopeVariables.Appended(held, v) is object appended) slots[c].O = appended;
+                    else slots[c].O = Combined(slots[c].Value, v, binary, node, ctx);
                     return;
                 }
                 AssignOutside(env, v, node, ctx, lex, mayDeclare, own, binary);
@@ -900,6 +1116,8 @@ namespace KScript.Runtime
                 if (!scope.TryAssignPlain(name, v)) it.AssignValue(node, v, Materialize(env, lex), ctx, false);
                 return;
             }
+            if (binary != null && v is double by && scope.TryUpdateNumber(name, binary, by)) return;
+            if (node.Operator == "+=" && scope.TryAppend(name, v, it, ctx.Module)) return;
             if (scope.TryGet(name, out object outer))
             {
                 object combined = Combined(outer, v, binary, node, ctx);
@@ -1179,6 +1397,31 @@ namespace KScript.Runtime
                     (items, keys, count) = CorePackage.ForItems(run, naming != null ? () => walked : () => source(env));
                 }
                 Cell[] slots = env.Slots;
+                if (items is NumberRange numbers && count == 1 && atSlot < 0 && itemSlot < 0 && loopSlot < 0)
+                {
+                    // Counting: each number goes straight into its cell, with no box made for it.
+                    double start = numbers.Start, step = numbers.Step;
+                    int total = numbers.Count;
+                    for (int i = 0; i < total; i++)
+                    {
+                        Reset(slots, own);
+                        slots[first].O = Number;
+                        slots[first].D = start + i * step;
+                        ControlSignal signal;
+                        try
+                        {
+                            signal = RunStatements(statements, env);
+                        }
+                        catch (BreakSignal) { break; }
+                        catch (ContinueSignal) { continue; }
+                        if (signal == null) continue;
+                        if (signal is BreakSignal) break;
+                        if (signal is ContinueSignal) continue;
+                        Interpreter.Pending = signal;
+                        break;
+                    }
+                    return total > 0;
+                }
                 for (int i = 0; i < items.Count; i++)
                 {
                     Reset(slots, own);
@@ -1246,9 +1489,19 @@ namespace KScript.Runtime
             // So the interpreter takes it as plain too, should it run this return.
             CorePackage.PlainReturns.AddOrUpdate(e, null);
             Expr value = Attribute(e, "value", lex) ?? (_ => null);
+            if (lex == null)
+            {
+                return (env, _) =>
+                {
+                    Interpreter.Pending = new ReturnSignal(value(env));
+                    return null;
+                };
+            }
+            // In a region the value is left aside, as a compiled method's is: the region's block takes it (see RegionBlock).
             return (env, _) =>
             {
-                Interpreter.Pending = new ReturnSignal(value(env));
+                ReturnedValue = value(env);
+                Interpreter.Pending = Returning;
                 return null;
             };
         }
@@ -1311,6 +1564,28 @@ namespace KScript.Runtime
             return env => env.Scope.TryGet(name, out object value) && (value is double || value is not IDeclaredType) ? value : interpreter.Evaluate(v, Materialize(env, lex), ctx);
         }
 
+        /// <summary>
+        /// A variable read for a use that doesn't keep the value (an item of it, its count): as <see cref="Variable"/>,
+        /// but a list the variable keeps to itself isn't handed out (see ScopeVariables.OwnedList), so a loop that reads
+        /// <c>$list[$i]</c> while it adds to the list with <c>+=</c> still adds in place.
+        /// </summary>
+        private Expr Peek(VariableNode v, EvalContext ctx, Lex lex)
+        {
+            Expr read = Variable(v, ctx, lex);
+            string name = string.Intern(v.Name);
+            int[] candidates = lex?.Candidates(name) ?? Array.Empty<int>();
+            return env =>
+            {
+                foreach (int c in candidates)
+                {
+                    object held = env.Slots[c].O;
+                    if (held == Unset) continue;
+                    return held is ScopeVariables.OwnedList owned ? owned.List : read(env);
+                }
+                return env.Scope.TryPeekList(name, out List<object> list) ? list : read(env);
+            };
+        }
+
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -1341,6 +1616,25 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>"Text with { $values }", as the interpreter's FillIn: each part, made text, in turn.</summary>
+        private Expr FillIn(Template template, EvalContext ctx, Lex lex)
+        {
+            if (template.Segments.Any(s => s.Kind != TemplateSegmentKind.Text && s.Node == null)) return null;
+            string[] texts = template.Segments.Select(s => s.Kind == TemplateSegmentKind.Text ? s.Text : null).ToArray();
+            Expr[] parts = template.Segments.Select(s => s.Kind == TemplateSegmentKind.Text ? null : Compile(s.Node, ctx, lex)).ToArray();
+            if (parts.Length == 2)
+            {
+                // The usual shapes, "text { $x }" and "{ $x } text", without a builder.
+                return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)));
+            }
+            return env =>
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < parts.Length; i++) sb.Append(texts[i] ?? Values.ToStr(parts[i](env)));
+                return sb.ToString();
+            };
+        }
+
         private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -1364,6 +1658,8 @@ namespace KScript.Runtime
                             string s = lit.Value;
                             return _ => s;
                         }
+                        case LiteralKind.String:
+                            return FillIn(lit.Template, ctx, lex);
                         case LiteralKind.Bool:
                         {
                             object b = Boxes.Of(lit.Value == "true");
@@ -1415,7 +1711,8 @@ namespace KScript.Runtime
 
                 case IndexNode index:
                 {
-                    Expr target = Compile(index.Target, ctx, lex);
+                    // $list[$i] reads an item, so the list stays its variable's own (see Peek).
+                    Expr target = index.Target is VariableNode held ? Peek(held, ctx, lex) : Compile(index.Target, ctx, lex);
                     Expr key = Compile(index.Index, ctx, lex);
                     return env => ReadIndex(target(env), key(env), index, ctx, env);
                 }
@@ -1443,17 +1740,21 @@ namespace KScript.Runtime
                         };
                     }
                     int core = Interpreter.CoreMethodCode(name, args.Length);
+                    // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
+                    Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
                     return env =>
                     {
-                        object t = target(env);
+                        object t = (peek ?? target)(env);
                         var a = new List<object>(args.Length);
                         foreach (Expr arg in args) a.Add(arg(env));
                         // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
                         if (core != 0 && interpreter.CoreMethod(t, core, a.Count > 0 ? a[0] : null, ctx.Module) is var found && found != Interpreter.NotCore)
                             return found;
+                        // Any other method may keep the value, so the variable hands it out.
+                        if (peek != null) t = target(env);
                         try
                         {
-                            return interpreter.InvokeMethod(t, name, a, null, env.Scope, ctx, method);
+                            return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
                         }
                         catch (Exception ex) when (NeedsPlace(ex))
                         {
@@ -1485,13 +1786,26 @@ namespace KScript.Runtime
                             }
                         };
                     }
+                    // As the method tier's CallCommand: the script function an undotted name found last time, while it still would.
+                    CallCache cache = name.Contains('.') ? null : new CallCache();
                     return env =>
                     {
-                        var a = new List<object>(args.Length);
-                        foreach (Expr arg in args) a.Add(arg(env));
+                        var a = new object[args.Length];
+                        for (int i = 0; i < a.Length; i++) a[i] = args[i](env);
                         try
                         {
-                            return interpreter.CallResolvedPlain(interpreter.ResolveCallable(name, env.Scope, ctx, command), name, a, env.Scope, ctx, command, site);
+                            Scope scope = env.Scope;
+                            object target;
+                            if (cache == null) target = interpreter.ResolveCallable(name, scope, ctx, command);
+                            else if (cache.Seen is { } seen && scope.SeenFunction(name, seen) is UserFunction known) target = known;
+                            else
+                            {
+                                target = interpreter.ResolveUndotted(name, scope, ctx, command);
+                                if (target is UserFunction && scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
+                            }
+                            // A script function doesn't look at the caller's scope; anything else is given the call's own.
+                            if (target is not UserFunction) scope = CallerScope(env, lex);
+                            return interpreter.CallResolvedPlain(target, name, a, scope, ctx, command, site);
                         }
                         catch (Exception ex) when (NeedsPlace(ex))
                         {
@@ -1641,6 +1955,12 @@ namespace KScript.Runtime
                     Expr l = Compile(bin.Left, ctx, lex), r = Compile(bin.Right, ctx, lex);
                     return env => Boxes.Of(Values.Truthy(l(env)) || Values.Truthy(r(env)));
                 }
+                // As the interpreter: a variable or field on the left that isn't there is null, which the interpreter works out.
+                case "??" when bin.Left is not (VariableNode or MemberNode):
+                {
+                    Expr l = Compile(bin.Left, ctx, lex), r = Compile(bin.Right, ctx, lex);
+                    return env => l(env) ?? r(env);
+                }
                 case "??" or ".":
                     return null;
             }
@@ -1648,13 +1968,90 @@ namespace KScript.Runtime
             if (op is "==" or "!=" or "===" or "!==" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }))
                 return null;
             Expr left = Compile(bin.Left, ctx, lex), right = Compile(bin.Right, ctx, lex);
-            return env =>
+            return PlainBinary(op, left, right, bin, ctx) ?? (env =>
             {
                 object a = left(env);
                 object b = right(env);
                 if (a is double x && b is double y && Interpreter.PlainNumbers(op, x, y) is object plain) return plain;
                 return BinarySlow(op, a, b, bin, ctx);
-            };
+            });
+        }
+
+        /// <summary>
+        /// The usual operators, written out for two numbers as <see cref="Interpreter.PlainNumbers"/> works them out,
+        /// so a turn of a loop doesn't look the operator up again; anything else takes the slow path. Null for other
+        /// operators.
+        /// </summary>
+        private Expr PlainBinary(string op, Expr left, Expr right, BinaryNode bin, EvalContext ctx)
+        {
+            const double limit = WholeNumbers.SafeLimit;
+            switch (op)
+            {
+                case "+":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        if (a is double x && b is double y && Math.Abs(x + y) < limit) return Boxes.Of(x + y);
+                        return BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "-":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        if (a is double x && b is double y && Math.Abs(x - y) < limit) return Boxes.Of(x - y);
+                        return BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "*":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        if (a is double x && b is double y && Math.Abs(x * y) < limit) return Boxes.Of(x * y);
+                        return BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "<":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x.CompareTo(y) < 0) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "<=":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x.CompareTo(y) <= 0) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case ">":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x.CompareTo(y) > 0) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case ">=":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x.CompareTo(y) >= 0) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "==":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x == y) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "!=":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y ? Boxes.Of(x != y) : BinarySlow(op, a, b, bin, ctx);
+                    };
+                case "%":
+                    return env =>
+                    {
+                        object a = left(env), b = right(env);
+                        return a is double x && b is double y && y != 0 ? Boxes.Of(x % y) : BinarySlow(op, a, b, bin, ctx);
+                    };
+            }
+            return null;
         }
 
         /// <summary>

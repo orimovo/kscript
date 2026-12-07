@@ -1,0 +1,15 @@
+// Indexed writes into a list: the sieve of Eratosthenes up to 2 million.
+$limit = 2000000
+$composite: bool[] = []
+for _i in 0..$limit + 1 {
+  $composite += [false]
+}
+$count = 0
+for i in 2..$limit + 1 {
+  if $composite[$i] => continue
+  $count += 1
+  for j in $i * $i..$limit + 1 step $i {
+    $composite[$j] = true
+  }
+}
+echo $count

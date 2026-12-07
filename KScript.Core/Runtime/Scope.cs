@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KScript.Syntax;
 using KScript.Syntax.Text;
 
@@ -68,7 +69,35 @@ namespace KScript.Runtime
             return false;
         }
 
-        public bool Has(string name) => TryGet(name, out _);
+        /// <summary>
+        /// The list a variable keeps to itself (see ScopeVariables.OwnedList), without handing it out: for a read that
+        /// doesn't keep it. False for anything else, which the caller reads as usual.
+        /// </summary>
+        internal bool TryPeekList(string name, out List<object> list)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.TryGetStored(name, out object stored)) continue;
+                if (stored is ScopeVariables.OwnedList owned)
+                {
+                    list = owned.List;
+                    return true;
+                }
+                break;
+            }
+            list = null;
+            return false;
+        }
+
+        public bool Has(string name)
+        {
+            // Without reading the value, so a list the variable keeps to itself stays its own (see ScopeVariables.OwnedList).
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (s.vars.ContainsKey(name)) return true;
+            }
+            return false;
+        }
 
         /// <summary>Where <see cref="SeeFunction"/> found a script function: how many scopes up, in which set, as it was then.</summary>
         internal sealed record FunctionSeen(int Depth, ScopeVariables Vars, long Version, UserFunction Function);
@@ -103,7 +132,7 @@ namespace KScript.Runtime
                 if (s.Normalizing.HasValue) return null;
                 // Read before the value, so a change made in between is one SeenFunction notices.
                 long version = s.vars.Version;
-                if (s.vars.TryGetValue(name, out object value)) return value is UserFunction fn ? new FunctionSeen(depth, s.vars, version, fn) : null;
+                if (s.vars.TryGetStored(name, out object value)) return value is UserFunction fn ? new FunctionSeen(depth, s.vars, version, fn) : null;
             }
             return null;
         }
@@ -123,7 +152,7 @@ namespace KScript.Runtime
             vars.TryGetValueAt(name, ref hint, out value) && value is not FieldBinding;
 
         /// <summary>True if this scope itself holds the variable as a plain value, not as a record's field.</summary>
-        internal bool HasOwnPlain(string name) => vars.TryGetValue(name, out object value) && value is not FieldBinding;
+        internal bool HasOwnPlain(string name) => vars.TryGetStored(name, out object value) && value is not FieldBinding;
 
         /// <summary>Declares (or redeclares) a variable in this scope.</summary>
         public void Declare(string name, object value, bool isConst = false) => Declare(name, value, isConst, type: null);
@@ -137,9 +166,10 @@ namespace KScript.Runtime
                     throw new KScriptException($"${name} is const and can't be declared again.", ErrorTypes.Const);
                 // The const first: IsConst reads the names without the lock.
                 if (isConst) (constants ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
-                SetValue(name, value);
+                // The type too: DeclaredType reads the names without the lock when the scope has no types.
                 if (type != null) (types ??= new Dictionary<string, string>(StringComparer.Ordinal))[name] = type;
                 else types?.Remove(name);
+                SetValue(name, value);
             }
         }
 
@@ -179,6 +209,8 @@ namespace KScript.Runtime
         {
             for (Scope s = this; s != null; s = s.Parent)
             {
+                if (!s.vars.ContainsKey(name)) continue;
+                if (Volatile.Read(ref s.types) == null) return null;
                 lock (s.vars)
                 {
                     if (s.vars.ContainsKey(name)) return s.types != null && s.types.TryGetValue(name, out string type) ? type : null;
@@ -194,7 +226,7 @@ namespace KScript.Runtime
             {
                 lock (s.vars)
                 {
-                    if (!s.vars.TryGetValue(name, out object old)) continue;
+                    if (!s.vars.TryGetStored(name, out object old)) continue;
                     if (s.constants != null && s.constants.Contains(name))
                         throw new KScriptException($"${name} is const, so it can't be changed.", ErrorTypes.Const);
                     if (old is FieldBinding field) field.Set(value);
@@ -218,7 +250,7 @@ namespace KScript.Runtime
                 if (!s.vars.ContainsKey(name)) continue;
                 lock (s.vars)
                 {
-                    if (!s.vars.TryGetValue(name, out object old) || old is FieldBinding) return false;
+                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return false;
                     if (s.constants != null && s.constants.Contains(name)) return false;
                     if (s.types != null && s.types.ContainsKey(name)) return false;
                     s.SetValue(name, value);
@@ -227,6 +259,133 @@ namespace KScript.Runtime
             }
             return false;
         }
+
+        /// <summary>
+        /// <c>$x op= number</c> for a variable that holds a number and has no const, type or record field to keep: read,
+        /// worked out and set with one look under the lock. False (and nothing changed) for anything else, which the
+        /// caller then does the long way.
+        /// </summary>
+        internal bool TryUpdateNumber(string name, string binary, double by)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (s.constants != null && s.constants.Contains(name) || s.types != null && s.types.ContainsKey(name) || s.visiblePatterns != null) return false;
+                    ref object place = ref s.vars.Place(name);
+                    if (Unsafe.IsNullRef(ref place) || place is not double x || Interpreter.PlainNumbers(binary, x, by) is not object result) return false;
+                    place = result;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Whether <see cref="TryAssignPlain"/> would set the variable, without setting it.</summary>
+        internal bool CanAssignPlain(string name)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return false;
+                    return (s.constants == null || !s.constants.Contains(name)) && (s.types == null || !s.types.ContainsKey(name));
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// <c>$list += [items]</c>, <c>$list += item</c> or <c>$text += 'more'</c>, done in place when the variable alone
+        /// holds its list or text: a loop that builds one up then takes time in step with its length, not its square.
+        /// The variable ends up exactly as <c>$x = $x + ...</c> would leave it: the first <c>+=</c> copies the value, as
+        /// <c>+</c> does, into a list or text the variable keeps to itself (see <see cref="ScopeVariables.OwnedList"/>),
+        /// and later ones add to that until the variable is read. False (and nothing changed) for anything else: a
+        /// const, a record field, a value of another kind, a declared type other than a list of a basic type or
+        /// string, or a result past the limits <c>+</c> has. The caller then takes the full path, which also gives
+        /// the errors.
+        /// </summary>
+        internal bool TryAppend(string name, object value, Interpreter interpreter, Module module)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                // Most += add numbers: those are told apart without the lock.
+                if (!s.vars.TryGetStored(name, out object seen)) continue;
+                if (seen is not (ScopeVariables.OwnedList or List<object> or ScopeVariables.OwnedText or string)) return false;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object stored) || stored is FieldBinding) return false;
+                    if (s.constants != null && s.constants.Contains(name)) return false;
+                    string type = s.types != null && s.types.TryGetValue(name, out string declared) ? declared : null;
+                    object appended = null;
+                    switch (stored)
+                    {
+                        case ScopeVariables.OwnedList or List<object>:
+                        {
+                            List<object> items = ScopeVariables.ItemsOf(value);
+                            if (items == null) return false;
+                            if (type != null)
+                            {
+                                if (!AppendsItems(type)) return false;
+                                // Items already of the type, with no project defaults for it, are what converting them gives.
+                                if (!TypeDefaults.NoneNow(module) || !AlreadyItems(type, items))
+                                {
+                                    try
+                                    {
+                                        items = Shapes.Convert(interpreter, items, type, "$" + name, this, module) as List<object>;
+                                    }
+                                    catch (KScriptException)
+                                    {
+                                        return false;
+                                    }
+                                    if (items == null) return false;
+                                }
+                            }
+                            appended = ScopeVariables.Appended(stored, items);
+                            break;
+                        }
+                        case ScopeVariables.OwnedText or string:
+                        {
+                            if (type != null && type != "string") return false;
+                            if (ScopeVariables.TextOf(value) is string more) appended = ScopeVariables.AppendedText(stored, more);
+                            break;
+                        }
+                    }
+                    if (appended == null) return false;
+                    if (!ReferenceEquals(appended, stored)) s.vars[name] = appended;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A declared list whose items convert one at a time, so the new ones can be converted on their own:
+        // int[], string[], ... (a list of a refinement type links its items to their neighbours, so it doesn't).
+        private static bool AppendsItems(string type) => type is "int[]" or "float[]" or "number[]" or "string[]" or "bool[]";
+
+        private static bool AlreadyItems(string type, List<object> items)
+        {
+            foreach (object item in items)
+            {
+                if (!AlreadyItem(type, item)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="item"/> is already an item of the list type <paramref name="type"/> (bool[], string[],
+        /// number[] or int[]), which converting it would give back as it is when the project sets no defaults for it.
+        /// </summary>
+        internal static bool AlreadyItem(string type, object item) => type switch
+        {
+            "bool[]" => item is bool,
+            "string[]" => item is string,
+            "number[]" => item is double d && double.IsFinite(d),
+            "int[]" => item is double w && Math.Abs(w) < WholeNumbers.SafeLimit && Math.Truncate(w) == w,
+            _ => false,
+        };
 
         public bool IsConst(string name)
         {
@@ -248,7 +407,7 @@ namespace KScript.Runtime
         private void SetValue(string name, object value)
         {
             if (visiblePatterns != null && (visiblePatterns.Contains(name) || value is RefinedType type && type.Name == name
-                || vars.TryGetValue(name, out object old) && old is RefinedType previous && previous.Name == name))
+                || vars.TryGetStored(name, out object old) && old is RefinedType previous && previous.Name == name))
                 visiblePatterns = null;
             vars[name] = value;
         }
