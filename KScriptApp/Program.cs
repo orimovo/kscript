@@ -437,6 +437,14 @@ namespace KScript
                         environment = value;
                         continue;
                     }
+                    if (!command && (a is "-r" or "--run" or "-"))
+                    {
+                        // kscript -r 'code' and kscript - (code on stdin): what follows is the code and its arguments.
+                        rest.Add(a);
+                        if (a != "-" && i + 1 < args.Length) rest.Add(args[++i]);
+                        open = false;
+                        continue;
+                    }
                     if (!a.StartsWith("-", StringComparison.Ordinal))
                     {
                         if (run) open = false;
@@ -908,6 +916,27 @@ namespace KScript
                 return KScript.Scaffolding.MakeCommand.Run(args.Skip(1).ToArray(), Out, Error);
             }
 
+            if (args[0] == "shell")
+            {
+                return RunShell(args.Skip(1).ToArray());
+            }
+
+            // kscript -r 'echo 1 + 2' runs code written on the command line; kscript - runs code piped in.
+            if (args[0] is "-r" or "--run")
+            {
+                if (args.Length < 2 || args[1].Trim().Length == 0)
+                {
+                    new KScript.Output.CliOutput(Error).Error($"{args[0]} needs the code to run, e.g. kscript {args[0]} 'echo 1 + 2'");
+                    return ExitCodes.Usage;
+                }
+                string code = args[1];
+                return RunInline(InlineFile, () => code, args.Skip(2).ToArray());
+            }
+            if (args[0] == "-")
+            {
+                return RunInline(StdinFile, () => In.ReadToEnd(), args.Skip(1).ToArray());
+            }
+
             if (args[0].StartsWith("-", StringComparison.Ordinal))
             {
                 new KScript.Output.CliOutput(Error).Error($"Unknown option '{args[0]}'.\nRun kscript --help for usage.");
@@ -1179,28 +1208,82 @@ namespace KScript
         /// <summary>The --break lines when kscript --debug runs the script (empty to pause on the first line), else null.</summary>
         IReadOnlyList<string> DebugBreaks;
 
-        int RunScript(string path, string[] scriptArgs)
-        {
-            // With --jit (or KSCRIPT_JIT=1, or "jit": true), the release kscript runs the script on the JIT runtime.
-            if (handoverArgs != null && DebugBreaks == null && HandOver(serve: false, Path.GetDirectoryName(path)) is int handedOver) return handedOver;
+        /// <summary>The file code from kscript -r counts as being written in, in the current folder (it needn't exist).</summary>
+        internal const string InlineFile = "inline.kscript";
 
-            var options = new InterpreterOptions();
-            ConfigOptions config = null;
+        /// <summary>The file code piped into kscript - counts as being written in.</summary>
+        internal const string StdinFile = "stdin.kscript";
+
+        /// <summary>
+        /// kscript -r 'code' and kscript -: runs code that isn't in a file, as if it were <paramref name="file"/> in the
+        /// current folder, so imports and the project's kscript.json work as they do for a script there.
+        /// </summary>
+        int RunInline(string file, Func<string> code, string[] scriptArgs)
+        {
+            if (DebugBreaks != null)
+            {
+                new KScript.Output.CliOutput(Error).Error("--debug steps through a script file. Save the code as a .kscript file and run kscript --debug with it.");
+                return ExitCodes.Usage;
+            }
+            return RunScript(Path.Combine(WorkingFolder.Current, file), scriptArgs, code);
+        }
+
+        /// <summary>
+        /// The options a script runs with: the packages and $config of the project <paramref name="folder"/> is in.
+        /// False, with the error written, when its kscript.json is broken.
+        /// </summary>
+        bool ScriptOptions(string folder, out InterpreterOptions options, out ConfigOptions config)
+        {
+            options = new InterpreterOptions();
+            config = null;
             try
             {
-                ProjectConfig project = ProjectConfig.FindAndLoad(Path.GetDirectoryName(path));
+                ProjectConfig project = ProjectConfig.FindAndLoad(folder);
                 if (project != null)
                 {
                     foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
                     options.DefaultPackages.AddRange(project.Packages);
                 }
                 config = project?.ConfigOptions(EnvironmentName);
+                return true;
             }
             catch (ProjectConfigException ex)
             {
                 ErrorReport.Write(Error, ex);
+                return false;
+            }
+        }
+
+        /// <summary>kscript shell: KScript a line at a time, in the current folder's project.</summary>
+        int RunShell(string[] args)
+        {
+            if (args.Length > 0)
+            {
+                new KScript.Output.CliOutput(Error).Error($"kscript shell takes no {(args[0].StartsWith('-') ? "option" : "argument")} '{args[0]}'. kscript help shell shows how to use it.");
                 return ExitCodes.Usage;
             }
+            if (!ScriptOptions(WorkingFolder.Current, out InterpreterOptions options, out ConfigOptions config)) return ExitCodes.Usage;
+            // At a terminal the shell edits lines itself; piped in, it reads them, and a script reading input gets none.
+            bool terminal = input == null && !Console.IsInputRedirected;
+            var host = terminal ? KScriptHost.Console() : new KScriptHost(Out, Error, TextReader.Null);
+            host.Config = config;
+            var interpreter = new Interpreter(host, options: options);
+            var session = new KScript.Runtime.ScriptSession(interpreter, Path.Combine(WorkingFolder.Current, "shell.kscript"));
+            var shell = new KScript.Shell.KScriptShell(session, options, In, Out, Error,
+                keys: terminal ? new KScript.Shell.ConsoleKeys() : null,
+                historyFile: terminal ? KScript.Shell.KScriptShell.DefaultHistoryFile : null)
+            {
+                Version = KScript.Updates.SelfUpdater.CurrentVersion,
+            };
+            return shell.Run();
+        }
+
+        int RunScript(string path, string[] scriptArgs, Func<string> source = null)
+        {
+            // With --jit (or KSCRIPT_JIT=1, or "jit": true), the release kscript runs the script on the JIT runtime.
+            if (handoverArgs != null && DebugBreaks == null && HandOver(serve: false, Path.GetDirectoryName(path)) is int handedOver) return handedOver;
+
+            if (!ScriptOptions(Path.GetDirectoryName(path), out InterpreterOptions options, out ConfigOptions config)) return ExitCodes.Usage;
 
             // In the debugger, the terminal's input is for its commands, so the script reads none (as in the editor).
             var host = DebugBreaks != null ? new KScriptHost(Out, Error, TextReader.Null) : KScriptHost.Console();
@@ -1216,7 +1299,8 @@ namespace KScript
 
             try
             {
-                return new Interpreter(host, options: options).RunFile(path);
+                var interpreter = new Interpreter(host, options: options);
+                return source != null ? interpreter.RunText(source(), path) : interpreter.RunFile(path);
             }
             catch (Exception ex) when ((cancel.IsCancellationRequested || debuggerEnded?.Invoke() == true) && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
             {

@@ -66,6 +66,8 @@ The default layout puts these files in `natives/item-key.kscript` and `requests/
 
 Test a valid normalized value, an invalid value, and the feature's observable result. Handle specific errors where the program can recover or report failure. Run `kscript check --output json --warnings-as-errors`, `kscript test`, and `kscript fmt --check`. Refresh the generated guidance with `kscript agents` and report the verification results. [Project layout and generators](projects.md#where-files-go-the-recommended-layout) · [Semantic types](types.md)
 
+The generated guidance also tells agents how to try code before they write it into a file: `kscript -r '...'` runs a snippet in the project, `kscript -` runs code piped in, and `kscript shell` prints the value of each line piped to it. [The shell and inline code](shell.md)
+
 ## Watching
 
 `kscript watch` builds everything the project makes from its code, then rebuilds it a moment after its files stop changing: the agent docs, the project's own docs (`.kscript/docs/project.md`, once `kscript docs --project` has written it; see [Docs while you work](web.md#docs-while-you-work)) and, when `http.openapi.file` is set, the [OpenAPI document](http.md#api-docs-openapi). Other generated files join the same watch as packages add them, so one command, the editor and `kscript serve` keep all of them in step with the code.

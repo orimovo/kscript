@@ -467,14 +467,21 @@ namespace KScript.Runtime
             try
             {
                 ControlSignal signal = FastBlocks.RunFrame(direct.Compiled.Block, Closure, frame, out object returned);
-                if (signal == null) return Returned(returned);
-                if (signal is ReturnSignal result) return Returned(result.Value);
+                if (signal == null) return ReturnedDirect(returned);
+                if (signal is ReturnSignal result) return ReturnedDirect(result.Value);
                 throw signal;
             }
-            catch (ReturnSignal r) { return Returned(r.Value); }
+            catch (ReturnSignal r) { return ReturnedDirect(r.Value); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
+
+        /// <summary>
+        /// <see cref="Returned"/> for a call <see cref="StillDirect"/> allowed: it found no project default for any type
+        /// as the call began, so a value already of the built-in return type is given back as it is.
+        /// </summary>
+        private object ReturnedDirect(object value) =>
+            returns == null || returnKind.Holds(value) && value is not DotMember ? value : CheckReturn(value, null);
 
         private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {

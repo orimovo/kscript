@@ -404,7 +404,7 @@ public class HttpAppTests
         <kscript>
           <import package="KScript.Http" />
           <fn name="stamp" params="request, next">
-            <return value="$next($request)->with_header('X-Stamp', 'yes')" />
+            <return value="$next($request)->with(headers: { 'X-Stamp': 'yes' })" />
           </fn>
           <fn name="admins_only" params="request, next">
             <if test="$request.query.admin != 'yes'">
@@ -600,7 +600,7 @@ public class HttpAppTests
                 """),
             ("middleware.kscript", """
                 import KScript.Http
-                fn stamp(request, next) => $next($request)->with_header('X-Stamp', 'yes')
+                fn stamp(request, next) => $next($request)->with(headers: { 'X-Stamp': 'yes' })
                 fn admins_only(request, next) {
                   if $request.query['admin'] != 'yes' {
                     return @abort(403)
@@ -744,7 +744,7 @@ public class HttpAppTests
         using var site = Site("""
             <KScript.Routes>
               <Get path="/a">
-                <let name="r" value="@response('hi', type: 'text/plain')->with_status(202)->with_header('X-A', 1)" />
+                <let name="r" value="@response('hi', type: 'text/plain')->with(status: 202, headers: { 'X-A': 1 })" />
                 <return value="$r" />
               </Get>
               <Get path="/b"><return value="@response('x').status + @response([1]).type" /></Get>

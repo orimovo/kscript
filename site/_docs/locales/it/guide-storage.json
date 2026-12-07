@@ -40,6 +40,7 @@
 "MsKrL6pNQY3Cx6JgnGI6Wv":"I file dell'app",
 "NJADK-7_ShxbTAcXkppvRg":"<a class=\"prev\" href=\"../guide/stylesheets/building-stylesheets.html\"><span>Precedente</span>Creazione dei fogli di stile</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>Successivo</span>Introduzione</a>",
 "N_zMbzEhy0QHfVfzEB6aUX":"<a href=\"../../guide/storage/reading-and-writing-files.html\">Leggere e scrivere file</a>",
+"Q1cXI5VAXlCJ1zthakjMzy":"L'istruzione <code>config</code> fa lo stesso per un singolo script: <code>config(user)</code>.",
 "QyFXKl76Qv6Qw24TjjEJsV":"<a href=\"../guide/storage/reading-and-writing-files.html\">Lettura e scrittura di file</a>",
 "S-24egIlUyjJseLZGu6zkX":"Le cartelle",
 "SBz-UIPK7rZPdryUZN2aB_":"Una cartella ha anche i campi <code>.app</code>, <code>.kind</code> e <code>.path</code> (il suo percorso completo) e si stampa come il suo percorso. Quando ti servono più di questi metodi, <code>-&gt;path_of()</code> restituisce il percorso completo di un file da passare a KScript.IO.",

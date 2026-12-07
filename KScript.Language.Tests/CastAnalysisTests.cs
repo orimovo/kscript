@@ -30,9 +30,9 @@ namespace KScript.Language.Tests
         [Fact]
         public void InlineRulesRetainTheListShapeAndRequireLiteralOptions()
         {
-            DocumentAnalysis analysis = Analyze("$words = ['ab'] as string(min: 1)[](max: 4)\n$bad = 'ab' as string(min: $n)", "example.kscript");
+            DocumentAnalysis analysis = Analyze("$words = ['ab'] as string(min: 1)[](max: 4)\n$bad = 'ab' as string(min: $n + 1)", "example.kscript");
             Assert.Equal("string", analysis.Symbols.Single(s => s.Name == "words").Shape.Element.Type);
-            Assert.Contains("literal values", AssertSingle(analysis, DiagnosticCodes.InvalidAttributeValue).Message);
+            Assert.Contains("written values or a const", AssertSingle(analysis, DiagnosticCodes.InvalidAttributeValue).Message);
         }
 
         [Fact]

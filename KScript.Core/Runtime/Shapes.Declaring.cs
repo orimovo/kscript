@@ -67,9 +67,11 @@ namespace KScript.Runtime
             type.Catches = TypeCatch.Collect(run, type.Bases.SelectMany(b => b.Catches), recordFields: true);
             if (run.Has("pattern"))
             {
-                if (!RegexValue.TryParse(PatternOf(run.Element), out RegexValue pattern, out string reason))
+                object written = RuleConstantValues.Read(run, "pattern", PatternOf(run.Element));
+                if (written is RegexValue named) type.Pattern = named;
+                else if (!RegexValue.TryParse(Values.ToStr(written), out RegexValue pattern, out string reason))
                     throw run.Error($"pattern on <type name=\"{name}\"> isn't a regular expression: {reason}.", "pattern", ErrorTypes.Syntax);
-                type.Pattern = pattern;
+                else type.Pattern = pattern;
             }
             if (run.Element.GetAttribute("parse")?.Value is DecodedText parse) type.Parse = parse;
 
@@ -261,7 +263,7 @@ namespace KScript.Runtime
             };
             type.Catches = TypeCatch.Collect(run, type.BaseRefinement?.Catches ?? Array.Empty<TypeCatch>(), recordFields: false);
             // The same check the editor makes: each rule against the type's base, such as one_of values an int can't be.
-            if (TypeRules.DeclarationProblems(run.Raw, type.Root(), name).FirstOrDefault() is { Message: not null } ruleProblem)
+            if (TypeRules.DeclarationProblems(rule => rules.Options.GetValueOrDefault(rule), type.Root(), name).FirstOrDefault() is { Message: not null } ruleProblem)
                 throw run.Error(ruleProblem.Message, run.Has(ruleProblem.Rule) ? ruleProblem.Rule : null, ErrorTypes.Syntax);
             return type;
         }

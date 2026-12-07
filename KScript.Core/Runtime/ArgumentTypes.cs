@@ -13,23 +13,12 @@ namespace KScript.Runtime
     /// </summary>
     internal static class ArgumentTypes
     {
-        private static readonly HashSet<string> Converted = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "int", "float", "number", KType.Bool, KType.Date, "duration",
-        };
-
         /// <summary>True when the binder converts an argument for <paramref name="parameter"/>.</summary>
         public static bool Converts(ParameterInfo parameter) =>
             !parameter.Variadic && parameter.Values.Count == 0 && (parameter.IsNonEmptyText || TypeOf(parameter) != null);
 
-        private static string TypeOf(ParameterInfo parameter) => ConvertedTypes.GetValue(parameter, static p =>
-        {
-            string type = p.Type == null ? null : TypeText.WithoutOptional(p.Type);
-            return new StrongBox<string>(type != null && Converted.Contains(type) ? type : null);
-        }).Value;
-
-        // A parameter's type is fixed, so what it converts to is worked out once.
-        private static readonly ConditionalWeakTable<ParameterInfo, StrongBox<string>> ConvertedTypes = new();
+        // A parameter's type is fixed, so what it converts to is worked out once, by the parameter.
+        private static string TypeOf(ParameterInfo parameter) => parameter.ConvertedType;
 
         /// <summary>The argument as its parameter's declared type, or a <see cref="KScriptException"/> that says what it needs.</summary>
         public static object Convert(CallContext call, ParameterInfo parameter, object value)

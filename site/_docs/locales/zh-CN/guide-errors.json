@@ -1,4 +1,5 @@
 {
+"--YElJTBVV9sSZ8IAxA4uo":"<strong>本该写 true/false 的地方写了 yes/no。</strong>在 <code>.kscript</code> 文件中这是错误。<code>.kscript</code> 中布尔值处处都是 <code>true</code> 和 <code>false</code>,而是/否选项是一个标志:<code>Section(numbered)</code> 表示 true,<code>Section(not numbered)</code> 表示 false。<code>kscript check --fix</code> 会改写它。",
 "-8cSdCTKcP1m--JmCukZcl":"在更适合用提前 return、continue 或 break 的地方使用 else 会更易读。参见“用提前返回代替 else”。",
 "-J6VmUH0JIozKMOnY0rWRs":"KS2001 · KScript 文档",
 "-KydIlnLy1Ef-BmgllBM2E":"<a href=\"#ks5007\">KS5007</a>",
@@ -101,6 +102,7 @@
 "7Ze8Fyx4Bbm97cuDo38hf6":"<a class=\"prev\" href=\"../../guide/errors/ks6010.html\"><span>上一页</span>KS6010</a><a class=\"next\" href=\"../../guide/errors/ks6012.html\"><span>下一页</span>KS6012</a>",
 "7j95PcJuhIa_qN3Z2u6FCy":"<a href=\"#ks3012\">KS3012</a>",
 "84LuYt3mVaoNk5z-Ya265e":"重命名后的内置类型会报错，修复建议会写出新名称：<code>QueryError</code> 现在是 <code>Query</code>，<code>ConnectionError</code> 现在是 <code>Connection</code>。",
+"84wGzUXd-uOJjsSoFv9O_N":"本该写 true/false 的地方写了 yes/no。在 .kscript 文件中这是错误。.kscript 中布尔值处处都是 true 和 false,而是/否选项是一个标志:Section(numbered) 表示 true,而……",
 "876g45bIRg90MaYK2Z38C7":"KScript 的写法",
 "8OnaDWvKQUe9KaPh_Pc679":"KS1005",
 "8PlMWot8AEMdIAIvmvDuWb":"<a href=\"#ks6009\">KS6009</a>",
@@ -278,6 +280,7 @@
 "LqF87nM3zHl8OuIMlu8n3N":"KS2004 · KScript 文档",
 "LxIRCsrMXwXtT_HM_GGamS":"<a class=\"prev\" href=\"../../guide/errors/ks5018.html\"><span>上一页</span>KS5018</a><a class=\"next\" href=\"../../guide/errors/style.html\"><span>下一页</span>样式</a>",
 "M0tRzcWwksw_H35u8WLNAL":"<a href=\"../guide/errors/ks1004.html\">KS1004</a>",
+"M2zE7aGFOigV8zZ4I527MY":"语句和指令也同样检查:<code>Tr(header: true)</code> 写作 <code>Tr(header)</code>,<code>Section(numbered: false)</code> 写作 <code>Section(not numbered)</code>,<code>@on-click(toggle: $open, once: true)</code> 写作 <code>@on-click(toggle: $open, once)</code>,<code>@bind($name, trim: true)</code> 写作 <code>@bind($name, trim)</code>。",
 "MB-sodWzpU1SbHZrPHb8VC":"<a href=\"../../guide/errors/ks5019.html\">KS5019</a>",
 "MPXfxHCoCJ7NCb0auLNXWJ":"KS3010 · KScript 文档",
 "MSV6D5gLEGvoFE5ENoeEZl":"<strong>没有类型的函数参数。</strong>写上类型，让调用方和编辑器知道它接受什么：<code>fn cached(key: string, compute: fn)</code>。当文件中的每次调用都传入相同类型时，编辑器会在名称旁显示该类型，快速修复会把它写进去。有默认值的参数（<code>$count = 0</code>）从默认值获取类型，<code>job</code> 中的函数不受影响，因为它们由队列调用。在 <a href=\"../../guide/language.html#strict-types\">strict</a> 文件中这是错误，无论标准如何规定。",

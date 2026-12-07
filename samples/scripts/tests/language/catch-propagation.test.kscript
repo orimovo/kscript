@@ -15,7 +15,7 @@ type StatusProbe {
 }
 
 test(name: 'a null fallback logs once and the original error reaches the caller') {
-  log_provider(type: 'memory', replace: true)
+  log_provider(type: 'memory', replace)
   $probe = StatusProbe()
   expect_error(type: Network, as: original) {
     $probe->read(null)
@@ -35,7 +35,7 @@ test(name: 'false, zero and empty text are valid recovery values') {
 }
 
 test(name: 'a caller can recover locally and continue') {
-  log_provider(type: 'memory', replace: true)
+  log_provider(type: 'memory', replace)
   $probe = StatusProbe()
   $status = 'starting'
   try {

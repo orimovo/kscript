@@ -2101,8 +2101,14 @@ namespace KScript.Runtime
             module == null || module.Extensions.Count > 0 || module.ProjectExtensions is { Modules.Count: > 0 };
 
         /// <summary>The call <see cref="InvokeMethod"/> makes for a method <see cref="PlainMethod"/> found.</summary>
-        internal object InvokeFound(MethodDefinition method, object target, List<object> args, Scope scope, EvalContext ctx) =>
-            InvokeMethodDefinition(method, target, args, null, scope, ctx);
+        internal object InvokeFound(MethodDefinition method, object target, List<object> args, Scope scope, EvalContext ctx)
+        {
+            // ->split(',') of text and the like: the handler's answer without binding, where the method has a quick one.
+            if (method.Quick is QuickMethod quick && args.Count <= 2 && Timing.Timings.Recorder == null
+                && quick(target, args.Count, args.Count > 0 ? args[0] : null, args.Count > 1 ? args[1] : null) is var answer && answer != NotCore)
+                return answer;
+            return InvokeMethodDefinition(method, target, args, null, scope, ctx);
+        }
 
         /// <summary>Calls <c>value->name(args)</c>.</summary>
         public object InvokeMethod(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node)

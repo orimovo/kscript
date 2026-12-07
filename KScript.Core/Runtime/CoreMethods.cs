@@ -303,7 +303,9 @@ namespace KScript.Runtime
                 return groups;
             });
             p.Method(l, "reverse", "", "A reversed copy.", l, (t, c) => { var copy = L(t).ToList(); copy.Reverse(); return copy; });
-            p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => string.Join(c.Str(0, ", "), L(t).Select(Values.ToStr)));
+            p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => string.Join(c.Str(0, ", "), L(t).Select(Values.ToStr)))
+                .Quick = (t, count, separator, _) => t is List<object> items && (count == 0 || count == 1 && separator is string)
+                    ? string.Join(count == 0 ? ", " : (string)separator, items.Select(Values.ToStr)) : Interpreter.NotCore;
             p.Method(l, "contains", "item", "True when the list contains the item.", KType.Bool, (t, c) => L(t).Any(x => Values.LooseEquals(x, c.Arg(0))));
             p.Method(l, "index_of", "item, last?: bool", "The index of an item (compared with ==), or of the first item for which a fn(item, index) is true; with last, the last one. -1 when there is none.", KType.Number, (t, c) =>
                 (double)(Values.Unwrap(c.Arg(0)) is ICallable fn ? FindIndex(L(t), c, fn, c.Bool(1))
@@ -532,7 +534,8 @@ namespace KScript.Runtime
                 return DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
             });
             p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => t is System.Numerics.BigInteger ? t : N(t));
-            p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Truncate(N(t)));
+            p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Truncate(N(t)))
+                .Quick = (t, count, _, _) => count == 0 && t is double number ? Math.Truncate(number) : Interpreter.NotCore;
             p.Method(n, "format", "pattern?", "Formats the number (.NET format, N0 by default: 1,234).", KType.String, (t, c) =>
             {
                 try
@@ -574,23 +577,29 @@ namespace KScript.Runtime
         private static void RegisterStringMethods(PackageBuilder p)
         {
             string s = KType.String;
-            p.Method(s, "upper", "", "The text in upper case.", s, (t, c) => S(t).ToUpperInvariant());
-            p.Method(s, "lower", "", "The text in lower case.", s, (t, c) => S(t).ToLowerInvariant());
+            p.Method(s, "upper", "", "The text in upper case.", s, (t, c) => S(t).ToUpperInvariant())
+                .Quick = (t, count, _, _) => count == 0 && t is string text ? text.ToUpperInvariant() : Interpreter.NotCore;
+            p.Method(s, "lower", "", "The text in lower case.", s, (t, c) => S(t).ToLowerInvariant())
+                .Quick = (t, count, _, _) => count == 0 && t is string text ? text.ToLowerInvariant() : Interpreter.NotCore;
             p.Method(s, "trim", "characters?, start?: bool, end?: bool", "The text without spaces (or the given characters) at either end, or only at the start or the end: ->trim(start), ->trim('/', end).", s, (t, c) =>
             {
                 bool start = c.Bool(1), end = c.Bool(2);
                 if (!start && !end) start = end = true;
                 return c.Has(0) && c.Arg(0) != null ? Trim(S(t), c.Str(0), start, end) : start && end ? S(t).Trim() : start ? S(t).TrimStart() : S(t).TrimEnd();
-            });
+            })
+                .Quick = (t, count, _, _) => count == 0 && t is string text ? text.Trim() : Interpreter.NotCore;
             p.Method(s, "count", "", "The number of characters.", KType.Number, (t, c) =>
                 c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", ErrorTypes.Argument) : (double)S(t).Length);
             p.Method(s, "count_of", "match", "How many times a piece of text occurs.", KType.Number, (t, c) =>
                 (double)(c.Str(0).Length == 0 ? 0 : (S(t).Length - S(t).Replace(c.Str(0), string.Empty, StringComparison.Ordinal).Length) / c.Str(0).Length));
             p.Method(s, "is_empty", "", "True when the text has zero characters.", KType.Bool, (t, c) => S(t).Length == 0);
             p.Method(s, "is_blank", "", "True when the text is empty or contains only whitespace.", KType.Bool, (t, c) => string.IsNullOrWhiteSpace(S(t)));
-            p.Method(s, "contains", "text, ignore_case?: bool", "True when the text contains this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).Contains(c.Str(0), CaseOf(c, 1)));
-            p.Method(s, "starts_with", "text, ignore_case?: bool", "True when the text starts with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).StartsWith(c.Str(0), CaseOf(c, 1)));
-            p.Method(s, "ends_with", "text, ignore_case?: bool", "True when the text ends with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), CaseOf(c, 1)));
+            p.Method(s, "contains", "text, ignore_case?: bool", "True when the text contains this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).Contains(c.Str(0), CaseOf(c, 1)))
+                .Quick = (t, count, part, _) => count == 1 && t is string text && part is string match ? text.Contains(match, StringComparison.Ordinal) : Interpreter.NotCore;
+            p.Method(s, "starts_with", "text, ignore_case?: bool", "True when the text starts with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).StartsWith(c.Str(0), CaseOf(c, 1)))
+                .Quick = (t, count, part, _) => count == 1 && t is string text && part is string match ? text.StartsWith(match, StringComparison.Ordinal) : Interpreter.NotCore;
+            p.Method(s, "ends_with", "text, ignore_case?: bool", "True when the text ends with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), CaseOf(c, 1)))
+                .Quick = (t, count, part, _) => count == 1 && t is string text && part is string match ? text.EndsWith(match, StringComparison.Ordinal) : Interpreter.NotCore;
             p.Method(s, "strip", "prefix?: string, suffix?: string", "The text without one exact prefix, suffix or both, where present: 'v1.2'->strip(prefix: 'v'), 'a.txt'->strip(suffix: '.txt').", s, (t, c) =>
             {
                 if (!c.Has(0) && !c.Has(1)) throw c.Error($"{c.Display} needs what to take off: prefix:, suffix: or both, such as ->strip(prefix: 'v').", ErrorTypes.Argument);
@@ -609,10 +618,15 @@ namespace KScript.Runtime
             }));
             p.Method(s, "replace", "old, new, ignore_case?: bool", "The text with every old replaced by new. old can be a regex: ->replace(/\\s+/, ' '), and new can use its groups as $1 or ${name}. With ignore_case, plain text matches in any case.", s, (t, c) =>
                 Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Replace(S(t), c.Str(1)))
-                : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)));
+                : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)))
+                .Quick = (t, count, old, replacement) => count == 2 && t is string text && old is string from && replacement is string to
+                    ? (from.Length == 0 ? text : text.Replace(from, to, StringComparison.Ordinal)) : Interpreter.NotCore;
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", "string[]", (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
-                : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToItems());
+                : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToItems())
+                .Quick = (t, count, separator, _) => t is not string text ? Interpreter.NotCore
+                    : count == 0 ? text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).ToItems()
+                    : count == 1 && separator is string by ? text.Split(by).ToItems() : Interpreter.NotCore;
             p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').ToItems());
             p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).ConvertAll(ch => (object)ch));
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
@@ -647,10 +661,12 @@ namespace KScript.Runtime
                 p.Method(KType.Type, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((IKObject)t).TryCallMethod(c, m.Name, out object r)
                     ? r : throw c.Error($"{((IKObject)t).ToText()} is made from another type, so it has no ->{m.Name}(). It has ->check() and .name.", ErrorTypes.Name));
             p.Method(s, "to_number", "default?", "The text as a number, or default when it isn't one.", KType.Number, (t, c) =>
-                WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type));
+                WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type))
+                .Quick = (t, count, _, _) => count == 0 && t is string text && WholeNumbers.TryParseSmall(text, out double small) ? small : Interpreter.NotCore;
             p.Method(s, "to_int", "default?", "The text as a whole number, or default when it isn't one.", KType.Number, (t, c) =>
                 WholeNumbers.TryParseSmall(S(t), out double small) ? small
-                : WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
+                : WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type))
+                .Quick = (t, count, _, _) => count == 0 && t is string text && WholeNumbers.TryParseSmall(text, out double small) ? small : Interpreter.NotCore;
             p.Method(s, "to_bool", "", "Text such as 'true', 'false', 'yes', 'no', '1' or '0' as a bool.", KType.Bool, (t, c) =>
                 Values.ParseBool(S(t)) ?? throw c.Error($"'{S(t)}' is not a true/false value.", ErrorTypes.Type));
             p.Method(s, "to_date", "format?: date_format", "Reads the text as a date: '2026-11-22'->to_date(), or with the way it is written, '22-11-2026'->to_date(dd-MM-yyyy).", KType.Date, (t, c) =>

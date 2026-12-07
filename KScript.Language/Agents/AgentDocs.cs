@@ -420,6 +420,7 @@ namespace KScript.Language.Agents
                 : "Scripts are `.kscript` files (code syntax, shown below). Tests end in `.test.kscript`.\n\n");
 
             w.Append($"Start with the [function and type index]({Folder}/index.md) and [package references]({Folder}/packages/).\n\n");
+            w.Append("To try code before putting it in a file, run `kscript -r '$prices = [2.5, 4]; echo $prices->sum()'` (single quotes; `;` separates statements), pipe a file to `kscript -`, or pipe lines to `kscript shell`, which prints each line's value and type. All three run in this project, with its packages and `$config`.\n\n");
             w.Append("## KScript docs\n\n");
             w.Append($"The full KScript docs for the installed kscript, with examples in this project's syntax, are Markdown files in `{DocsFolder}/` ([README.md]({DocsFolder}/README.md)): search them with grep. They aren't committed; `kscript agents` writes them. ");
             w.Append("To print a guide, a name or a search: `kscript docs http --print`, `kscript docs @read_json --print`, `kscript docs 'list->map' --print`, `kscript docs 'read a json file' --print`. ");

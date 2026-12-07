@@ -83,6 +83,7 @@
 "Vyb7Vr6IexFoL7JiaMI51_":"kscript watch compila tutto ciò che il progetto genera dal suo codice, poi lo ricompila poco dopo che i suoi file smettono di cambiare: la documentazione per agenti, la documentazione del progetto (…",
 "WFm0S9mEMcIsPLk6nTFIPR":"<a class=\"prev\" href=\"../../guide/agents/watching.html\"><span>Precedente</span>Monitoraggio</a><a class=\"next\" href=\"../../guide/agents/adding-project-guidance.html\"><span>Successivo</span>Aggiungere le linee guida del progetto</a>",
 "WMuU8Z3iOhdAoJYBfWPaw4":"<strong>i valori di un enum</strong>;",
+"Xve0QYJvdRlehzN1esTHwC":"Le indicazioni generate spiegano anche agli agenti come provare il codice prima di scriverlo in un file: <code>kscript -r '...'</code> esegue un frammento nel progetto, <code>kscript -</code> esegue codice ricevuto tramite pipe e <code>kscript shell</code> stampa il valore di ogni riga ricevuta tramite pipe. <a href=\"../guide/shell.html\">La shell e il codice in linea</a>",
 "YlS_YBljpHvensavMKFltn":"<a href=\"../../guide/agents/json-diagnostics.html\">Diagnostica in JSON</a>",
 "YsTUeEOg_k_8s6EDi9YyEQ":"<a href=\"../../guide/agents/watching.html\">Monitoraggio</a>",
 "ZF8VO7l_Jd2Ef0LhSYFCqo":"<strong>la firma</strong>: nomi, tipi e valori predefiniti dei parametri, e il tipo di ritorno che l'editor ricava (<code>@store(json): http_response</code>);",
@@ -164,6 +165,7 @@
 "y3eDKzIqLsELYWxMVKva9C":"Tutta la documentazione di KScript del kscript installato, un file Markdown per pagina, con <code>README.md</code> che li elenca. Non va nei commit",
 "ycX-Sgc2_3jL73cEBbRCWo":"<a class=\"prev\" href=\"../../guide/agents/what-gets-written.html\"><span>Precedente</span>Cosa viene scritto</a><a class=\"next\" href=\"../../guide/agents/made-from-the-code.html\"><span>Successivo</span>Generato dal codice</a>",
 "z3dWRhdMzVT6QHkNI-u0Kc":"<a href=\"#notes-on-built-in-commands\">Note sui comandi integrati</a>",
+"zJMPKStL0_NgdumG5XUHX_":"Le indicazioni generate spiegano anche agli agenti come provare il codice prima di scriverlo in un file: <code>kscript -r '...'</code> esegue un frammento nel progetto, <code>kscript -</code> esegue codice ricevuto tramite pipe e <code>kscript shell</code> stampa il valore di ogni riga ricevuta tramite pipe. <a href=\"../../guide/shell.html\">La shell e il codice in linea</a>",
 "zdWWyr3qOQpfCjczNj0Gf7":"Tag per agenti · Documentazione KScript",
 "zishvoxa4fu2O2_7MOFY7a":"<a href=\"../guide/agents.html\" aria-current=\"page\">Agenti di programmazione</a>",
 "zno-w38LjPtNfNZmdjxbo6":"<a href=\"../guide/agents/what-gets-written.html\">Cosa viene scritto</a>"

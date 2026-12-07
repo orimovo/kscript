@@ -63,6 +63,7 @@
 "6tqjmn9TPZQ3EIGkW1tdMB":"게스트 및 소유자 · KScript 문서",
 "6vt65hHMd2g-3OeFjlq14j":"<code>User</code>, <code>Guest</code>, <code>Ownable</code>는 KScript.Auth에 포함된 KScript 모델입니다. 하나를 변경하려면 <code>kscript publish</code>로 프로젝트에 복사한 뒤 복사본을 수정하세요. 복사본은 스크립트, 라우트, 테스트, 마이그레이션, 편집기 등 모든 곳에서 KScript.Auth의 모델을 대신합니다.",
 "6zyHBWk5xnIfXRsRQHzLIW":"사용자 필드를 바꿔요(<code>null</code>는 필드 하나를 지워요). 새 이메일은 <code>@register</code>와 같은 방식으로 확인해요.",
+"723GiczOC5cCImEFYhVujI":"<code>/auth</code>은 브라우저를 <code>{interaction}/{uid}</code>(기본값 <code>/interaction/{uid}</code>)로 보냅니다. 그 로그인 단계를 위한 페이지입니다. <code>@oidc_interaction($uid)</code>는 단계를 주며, 이 브라우저가 시작하지 않았거나 만료되면 null을 줍니다. 단계의 <code>prompt</code>는 무엇을 보여 줄지 알려 줍니다: <code>login</code>(로그인하거나 계정 만들기) 또는 <code>consent</code>(이 앱이 누구인지 알아도 되는지)입니다. 로그인이 끝나면 브라우저를 단계의 <code>resume</code>로 보냅니다. 동의는 자신의 라우트로 폼을 보내고 <code>@oidc_consent($uid, allow)</code>로 답하며, 이것이 다음 주소를 줍니다. <code>@oidc_abort($uid)</code>는 취소합니다.",
 "74OS7tzL7SxW_cWfrcXXjv":"계정이 삭제되면 <code>@oidc_account_deleted($user)</code>을(를) 호출해요. <code>account_deletion_uri</code>가 있는 각 앱에는 <code>account-purged</code> 이벤트와 사용자의 <code>sub</code>이(가) 담긴 서명된 Security Event Token(RFC 8417, RFC 8935에 따라 푸시)이 전송되며, 앱이 2xx로 응답할 때까지 1분, 5분, 30분 등 하루까지 점점 늘어나는 간격으로 재시도해요.",
 "7G73AtCnq84BSqhjT9Yqh8":"가입 및 로그인 · KScript 문서",
 "7SbwBauSvANbBAmQPGJWjq":"<a href=\"#your-own-browser-code\">직접 작성한 브라우저 코드</a>",

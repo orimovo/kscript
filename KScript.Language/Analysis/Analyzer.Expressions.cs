@@ -71,7 +71,7 @@ namespace KScript.Language.Analysis
                     if (cast.TypeName.Contains('(') && KScript.Runtime.TypeRef.Parse(cast.TypeName) == null)
                     {
                         Report(region.Source.ToSource(cast.TypeSpan), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
-                            $"'{cast.TypeName}' isn't a valid cast type. Type options take literal values.");
+                            $"'{cast.TypeName}' isn't a valid cast type. Type options take written values or a const, such as min: $shortest.");
                         return;
                     }
                     TextSpan nameSpan = region.Source.ToSource(new TextSpan(cast.TypeSpan.Start, TypeBase(cast.TypeName).Length));

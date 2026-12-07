@@ -143,7 +143,7 @@ Text in `Paragraph`, `Item`, captions and titles may use:
 
 A blank line in the text starts a new paragraph. `{ }` puts in a value as anywhere else in KScript, and `$name` puts in a variable, so maths uses `\( \)` rather than `$`. Inside `\( \)` braces are kept for LaTeX: `\( \frac{1}{2} \)` is a fraction, not KScript.
 
-`Paragraph(lines: true)` keeps the line breaks, as in an address or a poem. `align:` (left, center, right, justify) overrides the document's alignment.
+`Paragraph(lines)` keeps the line breaks, as in an address or a poem. `align:` (left, center, right, justify) overrides the document's alignment.
 
 ## Structure
 
@@ -167,7 +167,7 @@ Document(template: report, title: 'Annual Report', author: 'The team', to: 'repo
     }
   }
 
-  Section(title: 'Appendix', numbered: false, new_page: true) {
+  Section(title: 'Appendix', not numbered, new_page) {
     Quote(by: 'John Conway') "I'm not a mathematician who's interested in applications."
     Code(language: 'python') "print('hello')"
   }
@@ -197,7 +197,7 @@ import KScript.Document
 
 Document(title: 'Maths', to: 'maths.pdf') {
   Math(id: 'eq-gauss') "\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}"
-  Math(numbered: false) "\sum_{k=1}^{n} k = \frac{n(n+1)}{2}"
+  Math(not numbered) "\sum_{k=1}^{n} k = \frac{n(n+1)}{2}"
   Math "A = \begin{pmatrix} a & b \\\\ c & d \end{pmatrix}, \quad \det A = ad - bc"
 }
 ```
@@ -250,7 +250,7 @@ import KScript.Document
 
 Document(title: 'Scores', to: 'scores.pdf') {
   Table(caption: 'Scores.', align: ['left', 'right', 'right'], widths: [3, 1, 1], rules: grid) {
-    Tr(header: true) "Team | Played | Points"
+    Tr(header) "Team | Played | Points"
     Tr "Red | 3 | 7"
     Tr "Blue | 3 | **9**"
   }

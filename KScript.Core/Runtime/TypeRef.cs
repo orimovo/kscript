@@ -127,7 +127,7 @@ namespace KScript.Runtime
         internal RefinedType Refined(Scope scope, Module module)
         {
             if (refined != null && refinedScope == scope) return refined;
-            TypeRules rules = TypeRules.FromOptions(Args, out string error) ?? throw new KScriptException($"{this}: {error}", ErrorTypes.Type);
+            TypeRules rules = TypeRules.FromOptions(RuleConstantValues.Resolve(Args, scope, module), out string error) ?? throw new KScriptException($"{this}: {error}", ErrorTypes.Type);
             TypeRef baseType = ArgBase;
             if (baseType.IsBuiltIn)
             {
@@ -235,12 +235,20 @@ namespace KScript.Runtime
                     options[entry.Key] = table;
                     continue;
                 }
-                object value = TypeRules.PlainValue(entry.Value);
+                object value = TypeRules.Attributes.Contains(entry.Key) && ConstNamed(entry.Value) is ConstArgument constant ? constant : TypeRules.PlainValue(entry.Value);
                 if (value is TypeRules.Unplain) return null;
                 options[entry.Key] = value;
             }
             return options;
         }
+
+        /// <summary><c>$slug_re</c> or <c>words.slug_re</c> as a rule's argument: a const read where the type is used (see <see cref="RuleConstantValues"/>).</summary>
+        private static ConstArgument ConstNamed(ExprNode node) => node switch
+        {
+            VariableNode { Name: { Length: > 0 } name } when !name.StartsWith('.') => new ConstArgument(null, name, "$" + name),
+            MemberNode { NullSafe: false, Target: IdentifierNode alias } member when char.IsLower(member.Name[0]) => new ConstArgument(alias.Name, member.Name, alias.Name + "." + member.Name),
+            _ => null,
+        };
 
         private string ToItemString() => SetItem != null ? $"set(of: {SetItem})" : Graph != null ? Graph.ToString() : Args != null ? ArgBase + "(" + ArgsText + ")" : Name;
 
