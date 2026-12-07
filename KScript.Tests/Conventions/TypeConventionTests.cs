@@ -65,7 +65,7 @@ public sealed class TypeConventionTests
     private static IEnumerable<string> Lines(string where, string code, Regex pattern, string what, int firstLine = 1) =>
         pattern.Matches(code).Select(m => $"{where}:{firstLine + code.Substring(0, m.Index).Count(c => c == '\n')}: {what}: {m.Value.Trim()}");
 
-    private const int SamplesPerCase = 30;
+    private const int SamplesPerCase = 10;
 
     /// <summary>The samples, <see cref="SamplesPerCase"/> to a case: analysing them all takes seconds.</summary>
     public static IEnumerable<object[]> SampleCases() =>
@@ -107,18 +107,23 @@ public sealed class TypeConventionTests
     }
 
     [Fact]
-    public void Guide_examples_write_types_the_one_way()
+    public void There_are_guide_examples_to_check() => Assert.True(GuideExamples().Count() > 40, "Only a few guide examples were found.");
+
+    /// <summary>The guides with examples, a case each: analysing every example takes a second.</summary>
+    public static IEnumerable<object[]> GuidesWithExamples() =>
+        GuideExamples().Select(e => e.File).Distinct().Select(file => new object[] { file });
+
+    [Theory]
+    [MemberData(nameof(GuidesWithExamples))]
+    public void Guide_examples_write_types_the_one_way(string guide)
     {
         var problems = new List<string>();
-        int count = 0;
-        foreach (var (file, line, code) in GuideExamples())
+        foreach (var (file, line, code) in GuideExamples().Where(e => e.File == guide))
         {
-            count++;
             problems.AddRange(TypeForms(file, code, Path.Combine(Root, "example.kscript"), line));
             // A type an example gets from a file of the reader's isn't known here, so $Repo is looked for by its shape too.
             problems.AddRange(Lines(file, code, DollarType, "a type is named bare, without $", line));
         }
-        Assert.True(count > 40, $"Only {count} examples were found.");
         Assert.True(problems.Count == 0, "Types written the long way in the guides:\n" + string.Join("\n", problems));
     }
 

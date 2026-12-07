@@ -129,12 +129,13 @@ public sealed class DocsExportTests : IDisposable, IClassFixture<DocsExportTests
         Assert.DoesNotContain("open-playground", html);
         Assert.Contains("<div class=\"kscript-example\" data-example=\"guide-getting-started-1\">", html);
         Assert.Contains($"<template class=\"{DocsSite.ExamplePlaceholderClass}\" data-example=\"guide-getting-started-1\" data-format=\"kscript\"", html);
+        // Ordinal: xUnit compares text the culture's way by default, a hundred times slower over every page.
         foreach (string file in PageFiles)
         {
             string page = File.ReadAllText(file);
-            Assert.DoesNotContain("class=\"try\"", page);
-            Assert.DoesNotContain(DocsSite.TryItIntro, page);
-            Assert.DoesNotContain("Open in playground", page);
+            Assert.DoesNotContain("class=\"try\"", page, StringComparison.Ordinal);
+            Assert.DoesNotContain(DocsSite.TryItIntro, page, StringComparison.Ordinal);
+            Assert.DoesNotContain("Open in playground", page, StringComparison.Ordinal);
         }
     }
 
@@ -261,9 +262,9 @@ public sealed class DocsExportTests : IDisposable, IClassFixture<DocsExportTests
         foreach (string page in Directory.GetFiles(folder, "*.html", SearchOption.AllDirectories))
         {
             string html = File.ReadAllText(page);
-            Assert.DoesNotContain("Edit this page on GitHub</a>", html);
-            Assert.DoesNotContain("playground.html", html);
-            Assert.DoesNotContain("written by <code>kscript docs --export-to</code>", html);
+            Assert.DoesNotContain("Edit this page on GitHub</a>", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("playground.html", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("written by <code>kscript docs --export-to</code>", html, StringComparison.Ordinal);
         }
         string home = File.ReadAllText(Path.Combine(folder, "index.html"));
         Assert.Contains("run it with <code>kscript</code>", home);
@@ -296,10 +297,10 @@ public sealed class DocsExportTests : IDisposable, IClassFixture<DocsExportTests
         foreach (string page in Directory.GetFiles(folder, "*.html", SearchOption.AllDirectories))
         {
             string html = File.ReadAllText(page);
-            Assert.DoesNotContain("roadmap.html", html);
-            Assert.DoesNotContain("href=\"reference/methods/", html.Replace("../", string.Empty));
-            Assert.DoesNotContain("#cmd-chat\"", html);
-            Assert.DoesNotContain("Edit this page on GitHub</a>", html);
+            Assert.DoesNotContain("roadmap.html", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("href=\"reference/methods/", html.Replace("../", string.Empty), StringComparison.Ordinal);
+            Assert.DoesNotContain("#cmd-chat\"", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Edit this page on GitHub</a>", html, StringComparison.Ordinal);
         }
         string search = File.ReadAllText(Path.Combine(folder, "assets", "search.js"));
         Assert.DoesNotContain("roadmap", search);
