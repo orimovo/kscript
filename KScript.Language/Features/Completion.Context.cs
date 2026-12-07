@@ -185,7 +185,7 @@ namespace KScript.Language.Features
         /// <summary>True when <paramref name="p"/> is just after the <c>=&gt;</c> of a one-line if (<c>if $done =&gt; ‸</c>), where its statement starts.</summary>
         private static bool AfterIfArrow(DocumentAnalysis analysis, int p) =>
             p >= 2 && analysis.Source.Text[p - 2] == '=' && analysis.Source.Text[p - 1] == '>'
-            && analysis.Markup.DescendantNodes().OfType<MarkupElement>().Any(e => e.IsArrowBody && e.StartTagSpan.Start < p && p <= e.StartTagSpan.End);
+            && analysis.Markup.ElementsAround(p).Any(e => e.IsArrowBody && e.StartTagSpan.Start < p && p <= e.StartTagSpan.End);
 
         /// <summary>True when the line before <paramref name="newline"/> ends with an operator, so the next line continues its expression.</summary>
         private static bool ContinuesExpression(DocumentAnalysis analysis, int newline)
@@ -197,7 +197,7 @@ namespace KScript.Language.Features
                 p--;
             }
             // A comment, or front matter's closing ---, ends the line however it ends.
-            bool commented = analysis.Markup.DescendantNodes().OfType<MarkupComment>().Any(c => p > c.Span.Start && p <= c.Span.End);
+            bool commented = analysis.Markup.NodesAround(p).OfType<MarkupComment>().Any(c => p > c.Span.Start && p <= c.Span.End);
             bool frontMatter = p >= 3 && text.Substring(p - 3, 3) == "---";
             return p > 0 && !commented && !frontMatter && "+-*/%=,([|&?:<>.".IndexOf(text[p - 1]) >= 0;
         }

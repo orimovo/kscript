@@ -307,6 +307,8 @@ public sealed class AuthPackageTests : IDisposable
     }
 
     [Fact]
+    // Hashes once at bcrypt's full cost (12) on purpose: that is the hash a weaker one is made again as.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void AProjectThatHashesWithBcryptKeepsItsHashesAtSignIn()
     {
         HttpApp app = App(types: "\"types\": { \"password\": { \"min\": 10, \"algorithm\": \"bcrypt\" } },");
