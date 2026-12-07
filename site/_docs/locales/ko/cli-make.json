@@ -152,6 +152,7 @@
 "j3OStnVJA7ROL4XIqDBCPM":"연결할 스타일시트를 쉼표로 구분하여 지정합니다.",
 "jH9bFgMBwCL2kuL0heRoDI":"<a class=\"anchor\" href=\"#make-scripts-and-data\">#</a>스크립트와 데이터",
 "jNEjwcRH6VwtBIUubnUakE":"<a class=\"anchor\" href=\"#make-locale\">#</a>kscript make locale",
+"j_MviYnw9E9Ndt4LziV5jo":"<code>kscript make &lt;type&gt; &lt;name&gt;</code>는 프로젝트가 그 종류의 파일을 두는 곳에 파일을 만들고, 필요한 폴더도 만듭니다. 스크립트는 프로젝트의 형식으로 작성됩니다(kscript.json의 <code>make.syntax</code>가 <code>xml</code>가 아니면 <code>.kscript</code>). 이름을 쉼표로 구분하면 여러 개를 한 번에 만들 수 있습니다(<code>kscript make type Line,Row,Column</code>). 파일 중 하나라도 이미 있으면 아무것도 만들지 않습니다. <code>kscript make --list</code>는 이 목록을, <code>kscript make &lt;type&gt; --help</code>는 항목 하나를 출력합니다.",
 "k4O9XxpHnzWvOVtIwhOg5i":"<a class=\"anchor\" href=\"#make-cache\">#</a>kscript make cache",
 "k6P2G1HKL24vxC71LlAS6B":"이 모델의 행을 record로 받는 컴포넌트도 만듭니다",
 "kgYGrDXnPEBracWYIRqTj8":"<a href=\"#make-documents\">문서</a>",

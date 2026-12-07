@@ -189,6 +189,7 @@
 "rqJrM1PevHFy6ITvvWlZNW":"何分間か結果を保持するファイルキャッシュ（lib/ 内）。遅い結果（API 呼び出しや大きなファイル）に使います。",
 "rxv5_j7wFdgevLBUwU53L4":"リソースのアクションを、モデルのレコードで埋めます（Post->paginate、->find_or_fail、->create、->update、->delete）。--resource を含みます",
 "sK5IB6ASe9hHwC2e38t8ZC":"events/ 内のイベント。何かが起きたことを示し、@dispatch_event() ですべてのリスナーに送られます。",
+"soukl3sSPIYKozd8Pnyv4X":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> は、プロジェクトがその種類のファイルを置く場所にファイルを作り、必要なフォルダーも作ります。スクリプトはプロジェクトの形式で書かれます（kscript.json の <code>make.syntax</code> が <code>xml</code> でなければ <code>.kscript</code>）。名前をカンマで区切ると、まとめて複数作れます（<code>kscript make type Line,Row,Column</code>）。ファイルのどれかが既にある場合は、何も作られません。<code>kscript make --list</code> はこの一覧を表示し、<code>kscript make &lt;type&gt; --help</code> は 1 件を表示します。",
 "tBVfkRFVpLUF00UoyWgwme":"データベースにレコードを投入するスクリプト（database/seeders 内）。kscript db seed で実行されます。",
 "tOYNsomEfuGnaxT1lupuTh":"<a href=\"#make-window\">window</a>",
 "ukEn6AUNTPSCALSZakEyXr":"テーブルを変更するステップを含む、手書き用のマイグレーション（database/migrations 内）。kscript db migrate で実行されます。代わりに kscript db diff を使うと、モデルから生成されます。",

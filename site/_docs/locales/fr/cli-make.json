@@ -123,6 +123,7 @@
 "_w05MjdbUnonHtYM3OHDV-":"<a class=\"anchor\" href=\"#make-window\">#</a>kscript make window",
 "aOhTVv6VTLnKgNKLAVkUT3":"Une politique dans policies/ : qui peut créer, lire, mettre à jour et supprimer les enregistrements d'un modèle, vérifié avec @can et @authorize",
 "aU2dUXaYuvLGLNwDzZtM2h":"<a href=\"#make-pages-and-styles\">Pages et styles</a>",
+"aVlHFF2yARtwHkHM6W5MVV":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> crée un fichier là où le projet range ce type de fichier, et crée les dossiers nécessaires. Les scripts sont écrits dans le format du projet (<code>.kscript</code>, sauf si <code>make.syntax</code> dans kscript.json indique <code>xml</code>). Séparez les noms par des virgules pour en créer plusieurs à la fois (<code>kscript make type Line,Row,Column</code>) ; rien n’est créé si l’un des fichiers existe déjà. <code>kscript make --list</code> affiche cette liste, et <code>kscript make &lt;type&gt; --help</code> affiche une entrée.",
 "ac38-QRzNzj2PNOhemMknq":"<a class=\"anchor\" href=\"#make-storage\">#</a>kscript make storage",
 "bYNRtsPUKOcNiFGaotvX5q":"<a href=\"#make-cache\">cache</a>",
 "b_-7qxmMW-BAPCS91zy4ee":"<a href=\"#make-enum\">enum</a>",
