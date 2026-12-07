@@ -300,11 +300,17 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void ReportKindForType(string name, ExprNode value, TypeShape shape, string type, ExpressionRegion region)
         {
-            string problem = (shape?.Type is KType.List or KType.Map ? AssignProblem(shape, type) : null)
+            // A number or true/false for text is fine (the run turns it into text), but nothing makes one value a list.
+            bool listWanted = type != null && TypeText.IsList(TypeText.WithoutOptional(type).Trim());
+            string problem = (shape?.Type is KType.List or KType.Map || listWanted ? AssignProblem(shape, type) : null)
                 ?? RecordProblem(shape, type, region.Source.ToSource(value.Span.Start));
             if (problem == null) return;
-            Report(region.Source.ToSource(value.Span), DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue,
-                $"${name} is declared {type}, but {problem}.");
+            TextSpan span = region.Source.ToSource(value.Span);
+            // $lights: Graph = []: an empty list where a record is wanted is most likely a new, empty record.
+            string record = TypeText.WithoutOptional(type).Trim();
+            QuickFix[] fixes = value is ListNode { Items.Count: 0 } && problem.Contains("is a record", StringComparison.Ordinal)
+                ? new[] { new QuickFix($"Change to {record}()", new TextChange(span, record + "()")) } : null;
+            Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue, $"${name} is declared {type}, but {problem}.", fixes);
         }
 
         private void AnalyzeAssignmentTarget(AssignmentNode assign, ExpressionRegion region, Scope scope)
