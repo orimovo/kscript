@@ -286,7 +286,11 @@ namespace KScript.Docs.Mcp
             }
             sb.Append($"\nPackage: {c.Package ?? "planned (not in the interpreter yet)"}");
             if (c.Package != null && c.Package != "KScript.Core") sb.Append($" (`{ImportLine(c.Package, format)}`)");
-            sb.Append($"\n{Deprecated(c.Deprecated)}\n{c.Description}\n{Agent(c.Agent)}");
+            // A method with a section in its type's method guide shows that section, as the reference page does: it
+            // explains the method in full with worked examples, where the catalog has a sentence and one example.
+            string guide = method && MethodGuide.For(c.ReceiverType)?.Sections.GetValueOrDefault(c.Name) is string section
+                ? GuideSection(section, c.ReceiverType, format) : null;
+            sb.Append($"\n{Deprecated(c.Deprecated)}\n{guide ?? c.Description}\n{Agent(c.Agent)}");
 
             var parameters = c.Signatures.SelectMany(s => s.Parameters).GroupBy(p => p.Name).Select(g => g.First()).ToList();
             // Parameters get a list when there is more to say than the signature shows, as on the site.
@@ -308,14 +312,55 @@ namespace KScript.Docs.Mcp
                 sb.Append($"\n**`{parameter.Name}` fields**\n\n");
                 WriteMapFields(sb, parameter, string.Empty);
             }
-            if (parameters.Any(p => p.Fields.Count > 0) && c.ReturnType != null)
+            if (c.ReturnType != null && c.ReturnType != KType.Null)
                 sb.Append($"\nReturns {TypeReference(c.ReturnType)}.\n");
             if (parameters.Count > 1)
             {
                 sb.Append($"\nArguments can be named: `{c.Prefix}{c.Name}(…, {string.Join(", ", parameters.Skip(1).Take(2).Select(p => p.Name + ": …"))})`.\n");
             }
-            if (c.Example != null) sb.Append(Example(c.Example, format));
+            if (guide == null && c.Example != null) sb.Append(Example(c.Example, format));
+            if (method && RelatedMethods(c) is string related) sb.Append('\n').Append(related);
             return sb.ToString();
+        }
+
+        private static readonly Regex MethodMention = new Regex(@"->([a-z_][a-z0-9_]*)\(", RegexOptions.Compiled);
+        private static readonly Regex GuideFileLink = new Regex(@"\]\((?:\.\./)?([a-z0-9-]+)\.md(#[^)\s]*)?\)", RegexOptions.Compiled);
+        private static readonly Regex MethodLink = new Regex(@"\]\(#-([a-z0-9_]+)\)", RegexOptions.Compiled);
+
+        /// <summary>
+        /// A method's section from its type's method guide, with its examples in the reader's format and its links
+        /// (to other guides, and to the type's other methods) pointing at the docs.
+        /// </summary>
+        private static string GuideSection(string section, string type, string format)
+        {
+            string text = GuideFileLink.Replace(section, m => DocsSite.Guides.FirstOrDefault(g => g.File == m.Groups[1].Value + ".md") is DocsSite.Guide g
+                ? $"]({UriOf("/guide/" + g.Slug)}{m.Groups[2].Value})" : m.Value);
+            text = MethodLink.Replace(text, m => $"]({UriOf(DocsSite.TypeSlug(type))}#m-{Html.Slug(m.Groups[1].Value)})");
+            return Guide(text, "kscript", format).TrimEnd('\n') + "\n";
+        }
+
+        /// <summary>
+        /// The methods to read next, as a line of links: the type's methods this one's guide section names and those
+        /// whose sections name it, or else the type's other methods. Null when the type has no other method.
+        /// </summary>
+        private string RelatedMethods(CallableInfo c)
+        {
+            MethodGuide guide = MethodGuide.For(c.ReceiverType);
+            if (guide == null) return null;
+            var others = guide.Sections.Keys.Where(n => n != c.Name).ToList();
+            if (others.Count == 0) return null;
+            string own = guide.Sections.GetValueOrDefault(c.Name) ?? string.Empty;
+            var named = new HashSet<string>(MethodMention.Matches(own).Select(m => m.Groups[1].Value));
+            var related = others.Where(n => named.Contains(n) || MethodMention.Matches(guide.Sections[n]).Any(m => m.Groups[1].Value == c.Name)).ToList();
+            const int Most = 12;
+            string all = UriOf(DocsSite.TypeSlug(c.ReceiverType));
+            // A short list of a type's other methods helps; a long one alphabetically cut off doesn't, so it is a link.
+            if (related.Count == 0 && others.Count > Most) return $"More methods: [every `{c.ReceiverType}` method]({all}).\n";
+            string label = related.Count > 0 ? "Related methods" : $"Other methods on `{c.ReceiverType}`";
+            if (related.Count == 0) related = others;
+            string links = string.Join(", ", related.Take(Most).Select(n => $"[`->{n}()`]({UriOf(DocsSite.TypeSlug(c.ReceiverType))}#m-{Html.Slug(n)})"));
+            string more = related.Count > Most ? $", and [{related.Count - Most} more]({all})" : string.Empty;
+            return $"{label}: {links}{more}.\n";
         }
 
         /// <summary>Link a type to its methods and fields when the reference has a page for it.</summary>
