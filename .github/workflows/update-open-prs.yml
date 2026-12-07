@@ -1,24 +1,10 @@
 name: Keep pull requests up to date
 
-# When master moves, merges master into each open pull request that is behind, so its own check ("PR check", with
-# the tests its changes affect) runs against what master is now, and a clash with what just merged shows at once.
-# It uses GitHub's "Update branch" (a merge commit, never a rebase), so nobody's branch is rewritten.
-#
-# Left alone:
-# - drafts, and forks (their branches aren't ours to push to);
-# - pull requests in the merge queue (Mergify's "Mergify Merge Queue" check is running and past "under evaluation"):
-#   a new head commit would take one out of its batch and start the batch again, and a batch is tested on top of
-#   master anyway;
-# - Mergify's own batch pull requests (mergify/merge-queue/...);
-# - pull requests that conflict with master: those get one comment saying so, for a person (or the agent on the
-#   pull request) to resolve.
-#
-# The update is pushed with QUEUE_TOKEN (a person's token): a commit GITHUB_TOKEN makes starts no CI, and the point is
-# the pull request's check running again. Without the secret, nothing is updated. (Mergify's own pull_request_rules
-# could do this, but Mergify is retiring them.)
+# When the default branch moves, merges it into each open pull request that is behind, so each one's own CI runs on
+# current code. The work is in orimovo/mergify-config (README: "Keeping pull requests up to date").
 on:
   push:
-    branches: [ master ]
+    branches: [main, master]
   workflow_dispatch:
 
 concurrency:
@@ -32,43 +18,6 @@ permissions:
 
 jobs:
   update:
-    name: Update pull requests behind master
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
-      WRITE_TOKEN: ${{ secrets.QUEUE_TOKEN }}
-    steps:
-      - name: Update each one
-        run: |
-          set -uo pipefail
-          if [ -z "$WRITE_TOKEN" ]; then echo "::warning::No QUEUE_TOKEN secret: nothing is updated."; exit 0; fi
-          marker='<!-- update-open-prs: conflict -->'
-          gh api "repos/$GH_REPO/pulls?state=open&base=master&per_page=100" \
-            --jq ".[] | select(.draft | not) | select(.head.repo.full_name == \"$GH_REPO\")
-                      | select(.head.ref | startswith(\"mergify/\") | not) | [.number, .head.sha] | @tsv" |
-          while IFS=$'\t' read -r number sha; do
-            state=$(gh api "repos/$GH_REPO/pulls/$number" --jq .mergeable_state)
-            if [ "$state" = dirty ]; then
-              if ! gh api "repos/$GH_REPO/issues/$number/comments?per_page=100" --jq '.[].body' | grep -qF "$marker"; then
-                gh api "repos/$GH_REPO/issues/$number/comments" -f body="$marker
-          This pull request conflicts with master, so it can't be brought up to date or queued. Merge master into it and resolve the conflicts." > /dev/null
-              fi
-              echo "#$number conflicts with master: left for a person."
-              continue
-            fi
-            behind=$(gh api "repos/$GH_REPO/compare/$sha...master" --jq .ahead_by)
-            if [ "${behind:-0}" -eq 0 ]; then echo "#$number is up to date."; continue; fi
-            queue=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=Mergify%20Merge%20Queue" \
-              --jq '.check_runs[0] | select(.status != "completed") | .output.title // ""')
-            if [ -n "$queue" ] && ! grep -qi "under evaluation" <<< "$queue"; then
-              echo "#$number is in the merge queue ($queue): left alone."
-              continue
-            fi
-            if GH_TOKEN="$WRITE_TOKEN" gh api -X PUT "repos/$GH_REPO/pulls/$number/update-branch" -f expected_head_sha="$sha" > /dev/null; then
-              echo "#$number was $behind commits behind: master merged in."
-            else
-              echo "::warning::#$number couldn't be updated."
-            fi
-          done
+    uses: orimovo/mergify-config/.github/workflows/update-open-prs.yml@main
+    secrets:
+      token: ${{ secrets.PR_UPDATE_TOKEN || secrets.QUEUE_TOKEN }}
