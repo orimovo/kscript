@@ -51,7 +51,10 @@ namespace KScript.AI
         }
 
         /// <summary>The access token of the active <c>ant</c> profile, or null when ant isn't installed or isn't logged in.</summary>
-        internal static string AntToken() => RunAnt("ant", "auth print-credentials --access-token");
+        internal static string AntToken() => RunAnt(AntProgram, "auth print-credentials --access-token");
+
+        /// <summary>The ant command line. Tests name another program: a CI machine may have Apache Ant, which takes seconds to start.</summary>
+        internal static string AntProgram = "ant";
 
         internal static string RunAnt(string program, string arguments)
         {
