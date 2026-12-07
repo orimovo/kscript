@@ -112,6 +112,7 @@
 "LK1WxuwDi3smWtcVJ6xxv6":"<a class=\"anchor\" href=\"#cli-queue\">#</a>kscript queue",
 "LMKR_ClTcTHgBmD10_GzLK":"ヘルプを表示します。kscript help &lt;command&gt; (または kscript &lt;command&gt; --help) で1つのコマンドを表示します。",
 "LVnFTzoulZDwZ1KsaXTsVn":"ジョブが1つあれば1つだけ実行して停止します。cronから使うと便利です。",
+"LhzwpK2tg2wism3HNSolk9":"ドキュメントを提供するポート（既定は 4180、使用中なら空いているポート）。指定しない場合、この kscript がすでに提供しているドキュメント（kscript docs または kscript serve --with-docs）を、別のサーバーを起動せずにそのまま開きます。",
 "LlB3EGim_LB5YIL-HhMzXP":"--export-to と併用: ドキュメント本体の後に読み込むスタイルシートです。公開先のサイトの見た目に合わせられます。",
 "LnqDfwXJUQoIfHKJrZ1WO8":"ブラウザーを開かず、アドレスだけを表示します。",
 "LtSYX9dm0ztnzaqPAO-OnX":"すべてのファイルを解析します。このオプションがない場合、前回のチェック以降変更されていないプロジェクトのファイルは、前回と同じ問題を出力します。",

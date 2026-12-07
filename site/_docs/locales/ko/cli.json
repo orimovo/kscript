@@ -211,6 +211,7 @@
 "gEhMp_7wBv3H_Z8PhxdWbP":"Neovim에서 언어 서버를 사용하기 위한 설정을 출력합니다.",
 "gIcrfryHo9DuokcLGACMua":"<a class=\"anchor\" href=\"#cli-agents\">#</a>kscript agents",
 "gNbTzGnwEcUdkwfXIzw7J_":"자세한 내용은 <a href=\"guide/install.html\">설치 및 편집기</a>를 참고하세요.",
+"gR-DpiUdJ8scpBrqm8vFIh":"문서를 제공할 포트입니다(기본값 4180, 사용 중이면 빈 포트). 지정하지 않으면 이 kscript가 이미 제공 중인 문서(kscript docs 또는 kscript serve --with-docs)를 새 서버를 시작하지 않고 그대로 엽니다.",
 "gZ35wbaqZx_5II8QbbtpBy":"더 알아보기: <a href=\"guide/scheduling.html\">작업 예약하기</a>.",
 "gb-oaLhH6DSQV6vphwo5pE":"my-site에 새 프로젝트를 만들고, 필요한 설정을 물어봅니다.",
 "gpT8uF2D2H0gi1ENMNDG__":"프로젝트의 메인 스크립트를 실행해요. kscript.json의 app.main, main.kscript, index.kscript 순서로 찾아요.",

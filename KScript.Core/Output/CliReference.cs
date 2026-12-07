@@ -208,7 +208,7 @@ namespace KScript
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
-                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken)."),
+                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
                     O("--project", "Write .kscript/docs/project.md, the docs of this project's own code (its conventions, routes, functions and types). From then on kscript watch, kscript serve and saving in the editor keep it up to date."),

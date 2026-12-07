@@ -46,6 +46,7 @@
 "7WIuqiBdvKEkx6qUd_8j1v":"Adiciona o exemplo opcional Notes a um projeto fullstack.",
 "7YZBeKdekM_QrqBe7RQJwj":"Também verifica cada arquivo que você salva e imprime seus problemas.",
 "7dylKTYwX3_QkV2L9-5lI3":"O ambiente para $config.",
+"8CtiW32hqunjUGPmxDx28i":"A porta em que os docs são servidos (4180 por padrão, ou uma porta livre se essa estiver ocupada). Sem ela, os docs que este kscript já está servindo (kscript docs ou kscript serve --with-docs) abrem onde estão, em vez de iniciar outro servidor.",
 "8Il_PbnRNsf36hMP9kpwwK":"<a class=\"anchor\" href=\"#cli-worker\">#</a>kscript worker",
 "8RQi4qe6dvjaD_liNhmcEQ":"Mais em <a href=\"guide/projects.html\">Projetos e kscript.json</a>.",
 "8jsqEoM4rcWTdrvtKmYuYg":"Executa um job, se houver, e então para: útil em cron.",

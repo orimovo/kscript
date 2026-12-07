@@ -143,6 +143,7 @@
 "UHP7PYJkO4xiXhvprkHzq3":"Muestra dónde se copiaría, sin escribir nada.",
 "UQDycs6rx1OEQB7l5HFTVj":"Con --export-to: páginas y entradas de referencia que omitir, junto con todos los enlaces a ellas, separadas por comas: playground, /guide/editor, /reference/methods/* (cada página bajo una ruta), /reference/ai#ask (una sola entrada), o edit-links.",
 "UdDdeMBURQQrR6nkYgNJ_4":"Ejecuta las tareas pendientes al inicio de cada minuto hasta que pulses Ctrl+C, lo que deja terminar las tareas en curso.",
+"UuVUilOCroAttmhsYeNlrs":"El puerto en el que se sirven los docs (4180 por defecto, o uno libre si ese está ocupado). Sin él, los docs que este kscript ya sirve (kscript docs o kscript serve --with-docs) se abren donde están en lugar de iniciar otro servidor.",
 "UyRs3_NjZmJIYdTTL-sVLb":"Ejecuta también un worker de colas, así los trabajos en cola se ejecutan mientras trabajas.",
 "Vcpkvt0EeJ-Mm8R8mmM4La":"Línea de comandos · Documentación de KScript",
 "VeB1nGLQqBZ8zM2W06GHfi":"Lista todas las versiones, marcando las que hay en este equipo.",

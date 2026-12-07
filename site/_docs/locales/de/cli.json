@@ -192,6 +192,7 @@
 "eZVO-HQwmXp5tKWI3h1Bks":"Schreibt nichts; schlägt fehl, wenn die Agenten-Dokumentation veraltet ist (für CI).",
 "ebRj_z4S70U6TjQQLuq-3N":"Führt nur die Tests aus, die durch Gits Änderungen betroffen sein können: die noch nicht committeten Änderungen oder alles seit base (ein Branch, Tag oder Commit).",
 "f15WJ1XSF3oJpEehTJSDUb":"Keinen Browser öffnen; nur die Adresse ausgeben.",
+"fG_wm5bJ388_RKQfshPm7X":"Der Port, auf dem die Docs bereitgestellt werden (Standard 4180, oder ein freier Port, wenn dieser belegt ist). Ohne ihn öffnen sich Docs, die dieses kscript bereits bereitstellt (kscript docs oder kscript serve --with-docs), dort, wo sie laufen, statt einen weiteren Server zu starten.",
 "fIBHcDP25VHqXBLGoV0f8u":"Startet zusätzlich einen Queue-Worker, sodass eingereihte Jobs laufen, während Sie arbeiten.",
 "fg7d7w2_YMh97kG0uAGsGh":"Gibt nur die Versionsnummer aus, die hier läuft.",
 "fqFSnzT-cEAITZloWLuUnN":"Zeigt jede Aufgabe und wann sie das nächste Mal läuft.",

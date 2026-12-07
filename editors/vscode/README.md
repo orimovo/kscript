@@ -79,7 +79,7 @@ The `format` section of `kscript.json` sets the formatting style (`"indent": 4`,
 - **KScript: Check Project**: runs `kscript check` and lists what it finds in Problems.
 - **KScript: Format Project**: runs `kscript fmt` on the whole project.
 - **KScript: New Project…**: asks for a name and a folder, runs `kscript make project`, and offers to open it.
-- **KScript: Open Docs**: runs `kscript docs`, which opens the docs in your browser.
+- **KScript: Open Docs**: runs `kscript docs`, which opens the docs in your browser. If the docs are already running, from VS Code, a terminal or `kscript serve --with-docs`, it opens those instead of starting another server.
 - **KScript: Refresh What Make Can Make**: reloads the types in the **Make** view, for after you add a template of your own.
 - **KScript: Search Docs**: opens the **KScript Docs** pane, which searches the docs as you type. Click a result to open its page as a tab next to your code, with a **Run** button on every example. The docs come from the `kscript` the extension runs, so they match it and work offline.
 

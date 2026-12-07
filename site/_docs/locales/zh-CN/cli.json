@@ -286,6 +286,7 @@
 "w5cnTRI65M2WvaNqY78leh":"运行尚未运行的迁移。",
 "wNDtnj_wzUPfVTum2u0XG6":"将 kscript 及其编辑器扩展更新到最新版本。",
 "wUKpvr4d1tDxy8ciU7FGtY":"设置样式表变量；可重复使用以设置多个。",
+"wYDq3oEh8NCZ8exfTNFbTk":"提供文档的端口（默认 4180，若已被占用则使用空闲端口）。不指定时，若此 kscript 已在提供文档（kscript docs 或 kscript serve --with-docs），会直接打开它，而不是再启动一个服务器。",
 "x8Rdtq-md_cDaeoDV8OfcF":"同时显示每个路由的中间件,以及其声明所在的文件和行号。",
 "xenv3mhwKS6JcUpiWrOAWi":"由已安装的 kscript 提供服务，而不使用 JIT 运行时。发布版的 kscript 会把服务交给 JIT 运行时（首次使用时下载），其编译器能让繁忙的路由快上几倍；kscript.json 中的 &quot;jit&quot;: false 或 KSCRIPT_JIT=0 与 --no-jit 效果相同。",
 "xhtXTGi6xcRx2NPVJuEsa3":"<a href=\"#cli-update\">kscript update</a>",

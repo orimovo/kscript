@@ -283,6 +283,7 @@
 "vZq78jO9PGuhuu9Eoq6eYR":"Exécute le script dans le débogueur et le met en pause à cette ligne, ou à fichier:ligne dans un autre script. Donnez l’option une fois par point d’arrêt.",
 "ve2gmFnOWyBBCEkoxxer8s":"<a href=\"#cli-watch\">kscript watch</a>",
 "vjsYNS8ORq-HsgE8vOMOd1":"Plus d'informations dans <a href=\"guide/testing.html\">Tests</a>.",
+"vvHeKG2C-4wBfNIKxnYjCL":"Le port sur lequel servir la doc (4180 par défaut, ou un port libre si celui-ci est pris). Sans lui, la doc que ce kscript sert déjà (kscript docs ou kscript serve --with-docs) s'ouvre là où elle tourne au lieu de démarrer un autre serveur.",
 "w5kwKUbGHM8uuh4FOkrnUn":"Applique les migrations de base de données en attente avant le démarrage du serveur.",
 "w789xRBhxyGfFMoQRQiuHj":"Compile hello.kscript en programme pour cet ordinateur.",
 "w7fxeYtIb782xDHmiEHe5H":"Écrit une copie façonnée par docs.json : pages masquées, ajoutées ou remplacées, pour votre site.",

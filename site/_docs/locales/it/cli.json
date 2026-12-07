@@ -240,6 +240,7 @@
 "mXDM-V6LeDCZy6DLZ-95yI":"Con --export-to: un foglio di stile da caricare dopo quello della documentazione, così da armonizzarsi con il sito su cui viene pubblicata.",
 "mpFLI_a9_D9X0L339Nzo-4":"Con rollback: annulla le ultime n migrazioni.",
 "n9VDbXpTbUIziRfmaBXu8h":"Mostra l'eccezione .NET e lo stack trace alla base di un errore (anche KSCRIPT_STACK_TRACE=1).",
+"nG_m9RLkXWtDKnu0d8qUud":"La porta su cui servire la documentazione (4180 per impostazione predefinita, o una porta libera se quella è occupata). Senza, la documentazione che questo kscript serve già (kscript docs o kscript serve --with-docs) si apre dove si trova invece di avviare un altro server.",
 "nW0MD3q47tuSrGQeINau6D":"Mostra le impostazioni di lint e formattazione applicate, e quale insieme di regole standard si applica a ciascuna.",
 "na-gWuzvRvkAnSxAEho09-":"Non modifica nulla e fallisce se un file non è formattato (per la CI).",
 "nwraNkNT_Puz4YX6MgjiUR":"Stampa la sezione generata di AGENTS.md invece di scrivere file.",
