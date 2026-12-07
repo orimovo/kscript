@@ -296,6 +296,41 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Code_runs_from_the_command_line_from_piped_input_and_in_the_shell()
+    {
+        var (code, output, error) = Kscript("-r", "echo 1 + 2");
+        Assert.True(code == 0, error);
+        Assert.Equal("3\n", output);
+
+        // Words after the code are its $args, and global options before -r still apply.
+        (code, output, error) = Kscript("--no-ansi", "--run", "echo \"Hello, {$args[0]}\"", "Joan");
+        Assert.True(code == 0, error);
+        Assert.Equal("Hello, Joan\n", output);
+
+        (code, _, error) = Kscript("-r", "$total =");
+        Assert.Equal(ExitCodes.ScriptError, code);
+        Assert.Contains("inline.kscript:1:", error);
+        (code, _, error) = Kscript("-r");
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("-r needs the code to run, e.g. kscript -r 'echo 1 + 2'", error);
+        (code, _, error) = Kscript("--debug", "-r", "echo 1");
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("Save the code as a .kscript file", error);
+
+        CommandLine Piped(string text) => new CommandLine { In = new StringReader(text) };
+        (code, output, error) = Run(new[] { "-", "Ann" }, (o, e) => Piped("$names = ['Bo', $args[0]]\necho $names->join(', ')\n"));
+        Assert.True(code == 0, error);
+        Assert.Equal("Bo, Ann\n", output);
+
+        (code, output, error) = Run(new[] { "shell" }, (o, e) => Piped("$price = 4\n$price * 2\nexit 3\n"));
+        Assert.Equal(3, code);
+        Assert.Equal("8  number\n", output);
+        (code, _, error) = Kscript("shell", "extra");
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("kscript shell takes no argument 'extra'", error);
+    }
+
+    [Fact]
     public void Debug_runs_a_script_in_the_terminal_debugger()
     {
         string script = Write("debugged/count.kscript", "$count = 1\n$count += 1\necho \"count {$count}\"\n");

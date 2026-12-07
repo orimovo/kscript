@@ -97,6 +97,7 @@
 "KshRy5bhaLJHORq_mZSyLZ":"<a href=\"#installing-source-libraries\">Installazione delle librerie sorgente</a>",
 "KvL9tju-KKVD1goq_sKMEm":"Le parentesi graffe singole vengono lasciate stare, quindi <code>{$value}</code> di KScript viene scritto così com'è.",
 "L-BQO3PXnYVkIsFiNCsgll":"<code>kscript make project</code> in un terminale senza opzioni chiede invece tutto: la cartella (se non l'hai indicata), il tipo di progetto e ciascuna opzione di quel modello, con il valore predefinito pronto a Invio. Se passi un'opzione, oppure <code>-n</code> (<code>--no-interaction</code>), non viene chiesto nulla: ciò che non hai indicato assume il valore predefinito, come vogliono script e CI. Quando input o output non sono un terminale, anche in questo caso non viene chiesto nulla.",
+"LH6-saBwXKy0qZfAkYB01j":"<a class=\"prev\" href=\"../guide/shell/the-shell.html\"><span>Precedente</span>La shell</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>Successivo</span>Introduzione</a>",
 "LQO8H7by0M_s__onldf1qc":"<a href=\"../../guide/projects/generating-files-kscript-make.html\">Generare file: kscript make</a>",
 "LaX2bfMvDKGajovj2kL3B_":"Impostata su",
 "LqF1d-1apkpjpxR3XO5WaT":"Tests/checkout.test.kscript.",

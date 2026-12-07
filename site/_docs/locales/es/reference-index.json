@@ -113,6 +113,7 @@
 "7XMbB5nUcYoaWdeD-Iog5r":"El color de texto que mejor se lee sobre un fondo: dark (por defecto #000000) sobre colores claros, light (por defecto…",
 "7d2u1jT4glhjtxjXpDyZFE":"El origen HTTPS público para las claves de acceso, o http://localhost con un puerto de desarrollo opcional. Al definir esto…",
 "7fo-nP5jgtfM-F-zm-xTh0":"Comprueba un valor y falla la prueba si la comprobación no se cumple. Indica el valor y una comprobación, como equals=&quot;5&quot;.",
+"7reoUG1KFfaJIKl1lQaFk7":"Escribe KScript línea a línea. Cada línea se ejecuta al pulsar Enter y ve las variables, funciones y…",
 "7vuOuUhdpUZ4rNtmWFwNvL":"La carpeta del sitio, relativa a kscript.json. Sus archivos y carpetas son las URL del sitio.",
 "7xhTks5xBcRSLPKJTOFTH3":"La sesión de la petición: valores que se conservan entre peticiones mediante una cookie. $session->set('cart', $items)…",
 "7yCGoYHJ2Abbh49d7hdGj7":"Comprueba otro script como lo hace kscript check, sin ejecutarlo, y devuelve sus problemas: una lista de { line…",

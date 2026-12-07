@@ -507,6 +507,7 @@
 "_j_2nqxwOZCmlHrxbjq6uy":"KScript.Auth 中的模型",
 "_lwI6Sn04BQLlYZt9XLJgu":"以步骤显示工作进度并存储进度:$bar->advance() 推进进度。元素文本即为……",
 "a1oiaS7oPqYr06NSlJoSyk":"无法读取的输入。",
+"a4ymdQDWjwsTh61vN_X8XR":"逐行输入 KScript。每一行在按下 Enter 时运行，并能看到之前各行的变量、函数和…",
 "aANsZji70H7dudj9WKHi8j":"你自定义的 kscript make 项目模板所在的文件夹。kscript make templates project 会复制内置模板……",
 "aBnUQLTxppU5MZybPhQF7W":"一个响应头(或 null)。对于多次发送的头,如 Set-Cookie,返回第一个;.headers 包含全部。",
 "aH--hjZ_kAyfgVhfoWxnyy":"从 views 文件夹（或 site 文件夹）渲染页面，并套用其布局，将命名值作为……传入。",

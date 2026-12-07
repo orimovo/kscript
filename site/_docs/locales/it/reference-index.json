@@ -543,6 +543,7 @@
 "bcjYvGb_dIrpSLF9mkGYwP":"Una media query per schermi più stretti di questo: @down('md') equivale a (max-width: 767.98px).",
 "bgbLqK0JgTv9IxLVmJhqd3":"Le istruzioni SQL inviate da questa esecuzione, dalla più vecchia alla più recente (le ultime 1000), ciascuna come { sql, bindings, database }. In a…",
 "biX4PLIkLguGOFIOuH6Jhd":"istruzione, nome scritto: tipo",
+"bn62v4UyF4aKbYFmD9c9uG":"Scrivi KScript una riga alla volta. Ogni riga viene eseguita quando premi Invio e vede le variabili, le funzioni e…",
 "btocyheSXPh1jLyUpEhneR":"Un file di migrazione, in database/migrations: i passaggi che modificano le tabelle, eseguiti in ordine da kscript db migrate…",
 "c2Bq5DylQfsGveu34uKL6g":"Troppe richieste in poco tempo, come accessi falliti. Risponde con 429, con Retry-After quando l'errore ha un…",
 "c4VRIBqfJOTOxnbM2qT-WH":"Dove si trovano i file delle estensioni del progetto: cartelle (tutto ciò che contengono, sottocartelle incluse) o glob, relativi a…",
