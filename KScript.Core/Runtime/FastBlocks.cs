@@ -391,6 +391,16 @@ namespace KScript.Runtime
             public int Slots => slots;
             public string[] Parameters => parameters;
 
+            /// <summary>The body run with numbers only, for a function's body that only works one out (see FastBlocks.Numbers).</summary>
+            public NumberRun NumberBody;
+            private int numberMisses;
+
+            /// <summary>A call <see cref="NumberBody"/> gave back: after a few, the body runs the usual way only.</summary>
+            public void Missed()
+            {
+                if (++numberMisses > NumberMissesAllowed) NumberBody = null;
+            }
+
             /// <summary>A call whose parameters' values are already in the first slots of <paramref name="frame"/> (see <see cref="RunCall"/>).</summary>
             public ControlSignal RunFrame(Scope closure, Cell[] frame, out object returned)
             {
@@ -435,7 +445,8 @@ namespace KScript.Runtime
         private static Cell[] FrameFor(int slots, int given)
         {
             var frame = new Cell[slots];
-            for (int i = given; i < frame.Length; i++) frame[i].O = Unset;
+            // The last slot is the call's scope, which RunFrame sets to null itself.
+            for (int i = given; i < frame.Length - 1; i++) frame[i].O = Unset;
             return frame;
         }
 
@@ -742,6 +753,17 @@ namespace KScript.Runtime
                 }
                 if (region.Refused || borrowed != null && region.Opaque) return NotCompiled.Instance;
                 var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells, Facts = factCells };
+                if (region.Parameters != null)
+                {
+                    try
+                    {
+                        block.NumberBody = NumberBody(nodes, root);
+                    }
+                    catch (Exception)
+                    {
+                        block.NumberBody = null;
+                    }
+                }
                 if (it.Options.Compile != Compilation.Full || region.Appends) return block;
                 if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
@@ -2281,6 +2303,22 @@ namespace KScript.Runtime
                                 {
                                     try
                                     {
+                                        // A body that only works out a number: run with numbers only, unless it gives the call back.
+                                        if (way.Compiled.Block is RegionBlock { NumberBody: { } numberBody } numberRegion && args.Length <= MaxNumberArguments)
+                                        {
+                                            Span<double> values = stackalloc double[args.Length];
+                                            bool plain = true;
+                                            for (int i = 0; i < args.Length && plain; i++)
+                                            {
+                                                plain = frame[i].O == Number;
+                                                values[i] = frame[i].D;
+                                            }
+                                            if (plain)
+                                            {
+                                                if (interpreter.CallNumber(way, numberBody, values, out double result)) return Boxes.Of(result);
+                                                numberRegion.Missed();
+                                            }
+                                        }
                                         return interpreter.CallDirect(way, frame);
                                     }
                                     catch (Exception ex) when (NeedsPlace(ex))
@@ -2632,48 +2670,54 @@ namespace KScript.Runtime
                 {
                     Num l = CompileNumber(bin.Left, lex), r = CompileNumber(bin.Right, lex);
                     if (l == null || r == null) return null;
-                    return code switch
-                    {
-                        1 => (Env env, out double value) =>
-                        {
-                            if (l(env, out double x) && r(env, out double y))
-                            {
-                                value = x + y;
-                                return Math.Abs(value) < WholeNumbers.SafeLimit;
-                            }
-                            value = 0;
-                            return false;
-                        },
-                        2 => (Env env, out double value) =>
-                        {
-                            if (l(env, out double x) && r(env, out double y))
-                            {
-                                value = x - y;
-                                return Math.Abs(value) < WholeNumbers.SafeLimit;
-                            }
-                            value = 0;
-                            return false;
-                        },
-                        3 => (Env env, out double value) =>
-                        {
-                            if (l(env, out double x) && r(env, out double y))
-                            {
-                                value = x * y;
-                                return Math.Abs(value) < WholeNumbers.SafeLimit;
-                            }
-                            value = 0;
-                            return false;
-                        },
-                        _ => (Env env, out double value) =>
-                        {
-                            value = 0;
-                            return l(env, out double x) && r(env, out double y) && NumberOp(code, x, y, out value);
-                        },
-                    };
+                    return NumberBinary(code, l, r);
                 }
                 default:
                     return null;
             }
+        }
+
+        /// <summary>Two numbers combined with the operator <see cref="NumberOperator"/> gives <paramref name="code"/>.</summary>
+        private static Num NumberBinary(int code, Num l, Num r)
+        {
+            return code switch
+            {
+                1 => (Env env, out double value) =>
+                {
+                    if (l(env, out double x) && r(env, out double y))
+                    {
+                        value = x + y;
+                        return Math.Abs(value) < WholeNumbers.SafeLimit;
+                    }
+                    value = 0;
+                    return false;
+                },
+                2 => (Env env, out double value) =>
+                {
+                    if (l(env, out double x) && r(env, out double y))
+                    {
+                        value = x - y;
+                        return Math.Abs(value) < WholeNumbers.SafeLimit;
+                    }
+                    value = 0;
+                    return false;
+                },
+                3 => (Env env, out double value) =>
+                {
+                    if (l(env, out double x) && r(env, out double y))
+                    {
+                        value = x * y;
+                        return Math.Abs(value) < WholeNumbers.SafeLimit;
+                    }
+                    value = 0;
+                    return false;
+                },
+                _ => (Env env, out double value) =>
+                {
+                    value = 0;
+                    return l(env, out double x) && r(env, out double y) && NumberOp(code, x, y, out value);
+                },
+            };
         }
 
         /// <summary>
