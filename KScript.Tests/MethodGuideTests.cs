@@ -115,10 +115,12 @@ public class MethodGuideTests
                 // Examples for a local JSON Lines service talk to port 8765: an echo service stands in for it.
                 if (type.StartsWith("loopback_json", StringComparison.Ordinal)) code = code.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
                 string output;
-                // Each example runs in a folder of its own, app folders included, so the files and databases it makes
-                // don't meet another's or the computer's own. KScript.Tests runs one test at a time, so the variable
+                // Each example runs in a folder of its own, app folders included, and as an app of its own (the app is
+                // named after the script), so the files, databases, memory queues and caches it makes don't meet
+                // another's or the computer's own. KScript.Tests runs one test at a time, so the variable
                 // can't leak into another test.
-                string folder = Path.Combine(Path.GetTempPath(), "kscript-method-guides", Guid.NewGuid().ToString("N"));
+                string id = Guid.NewGuid().ToString("N");
+                string folder = Path.Combine(Path.GetTempPath(), "kscript-method-guides", id);
                 Directory.CreateDirectory(folder);
                 foreach ((string file, string text) in files)
                 {
@@ -130,7 +132,7 @@ public class MethodGuideTests
                 Environment.SetEnvironmentVariable(AppFolders.RootVariable, Path.Combine(folder, "apps"));
                 try
                 {
-                    output = ScriptRunner.Run(code, path: Path.Combine(folder, $"method-guide-{type.Replace("[]", "-list")}.kscript"));
+                    output = ScriptRunner.Run(code, path: Path.Combine(folder, $"guide-{id}.kscript"));
                 }
                 catch (KScriptException e)
                 {
