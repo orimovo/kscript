@@ -460,3 +460,17 @@ test('words in a list argument are values, not flags, and type: enum is a column
   assert.match(scopeOf(tokens, 'key'), /entity\.other\.attribute-name\.flag\.kscript/);
   assert.match(scopeOf(tokens, 'auto'), /entity\.other\.attribute-name\.flag\.kscript/);
 });
+
+test("a type's field colon is coloured the same written tight or spaced, on any line", async () => {
+  const tokens = tokenize(await load(), [
+    'type Point {',
+    '  x: int',
+    '  y:int',
+    '  z?:Point',
+    '}',
+  ].join('\n'));
+  // y:int on its own line is a field, not an element named y:int.
+  assert.ok(!tokens.some((t) => t.scopes.includes('entity.name.tag')), tokens.filter((t) => t.scopes.includes('entity.name.tag')).map((t) => t.text).join(', '));
+  for (let n = 0; n < 3; n++) assert.match(scopeOf(tokens, ':', n), /punctuation\.separator\.type\.kscript/);
+  assert.match(scopeOf(tokens, 'int', 1), /support\.type\.builtin\.kscript/);
+});
