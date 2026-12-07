@@ -14,7 +14,7 @@ namespace KScript.Language.Tests.Editor
         private const int Shards = 4;
 
         /// <summary>About how many characters of a file one test asks every feature at.</summary>
-        internal const int PartChars = 500;
+        internal const int PartChars = 150;
 
         private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "samples");
 

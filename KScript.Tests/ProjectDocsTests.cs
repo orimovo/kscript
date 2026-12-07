@@ -232,6 +232,8 @@ public sealed class ProjectDocsTests : IDisposable
     }
 
     [Fact]
+    // Starts the site and the docs server beside it, which builds the project's docs pages before it answers.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public async Task The_docs_run_next_to_the_site_until_it_stops()
     {
         WriteProject();
@@ -302,7 +304,7 @@ public sealed class ProjectDocsTests : IDisposable
     }
 
     [Fact]
-    public void A_compiled_site_takes_its_environment_on_the_command_line()
+    public async Task A_compiled_site_takes_its_environment_on_the_command_line()
     {
         string manifest = Write("compiled/kscript-app/kscript-app.json", "{ \"name\": \"Shop\", \"kind\": \"site\", \"main\": \"app\" }");
         Write("compiled/kscript-app/app/index.html", "<h1>Hi</h1>");
@@ -311,11 +313,23 @@ public sealed class ProjectDocsTests : IDisposable
         {
             foreach (string[] args in new[] { new[] { "--env", "production" }, new[] { "--env=production" } })
             {
-                using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+                // The site starts and is stopped as soon as it says where it listens.
+                int port = TestServer.FreePort();
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                var output = new StringWriter();
+                TextWriter shared = TextWriter.Synchronized(output);
                 var error = new StringWriter();
-                var cli = new CommandLine { Out = new StringWriter(), Error = error, Cancellation = stop.Token };
-                int code = cli.RunCompiled(manifest, args.Concat(new[] { "--port", TestServer.FreePort().ToString() }).ToArray());
+                var cli = new CommandLine { Out = shared, Error = error, Cancellation = stop.Token };
+                Task listening = Task.Run(() =>
+                {
+                    SpinWait.SpinUntil(() => { lock (shared) return output.ToString().Contains(port.ToString(), StringComparison.Ordinal); }, 30_000);
+                    stop.Cancel();
+                });
+                int code = cli.RunCompiled(manifest, args.Concat(new[] { "--port", port.ToString() }).ToArray());
+                stop.Cancel();
+                await listening;
                 Assert.True(code == 0, error.ToString());
+                Assert.Contains(port.ToString(), output.ToString());
             }
 
             var missing = new StringWriter();

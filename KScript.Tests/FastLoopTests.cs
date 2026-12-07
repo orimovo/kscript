@@ -1423,7 +1423,7 @@ public class FastLoopTests
     /// Limits to try a program at, a few at a time: each run compiles the program afresh, about 50ms, so each case
     /// takes a handful and the cases together cover every limit.
     /// </summary>
-    private const int LimitsPerCase = 4;
+    private const int LimitsPerCase = 2;
 
     private static IEnumerable<object[]> Cases(IEnumerable<long> limits) =>
         Enumerable.Range(0, (limits.Count() + LimitsPerCase - 1) / LimitsPerCase).Select(n => new object[] { n });

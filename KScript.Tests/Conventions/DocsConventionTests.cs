@@ -273,13 +273,12 @@ public sealed class DocsConventionTests
         Assert.True(missing.Count == 0, "docs/upgrading.md doesn't mention:\n" + string.Join("\n", missing));
     }
 
-    /// <summary>The sample projects: each folder under samples/, and the sample site.</summary>
+    /// <summary>
+    /// The sample site. The folders under samples/ are checked a few files a test, with the same project settings and
+    /// warnings as errors, by CheckCommandTests.TheSamplesAreClean in KScript.Language.Tests.
+    /// </summary>
     public static IEnumerable<object[]> Samples()
     {
-        foreach (string folder in Directory.GetDirectories(Path.Combine(Root, "samples")).OrderBy(d => d, StringComparer.Ordinal))
-        {
-            yield return new object[] { "samples/" + Path.GetFileName(folder) };
-        }
         if (Directory.Exists(Path.Combine(Root, "Example Sites", "team"))) yield return new object[] { "Example Sites/team" };
     }
 

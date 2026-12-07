@@ -80,6 +80,25 @@ namespace KScript.Language.Analysis
             return analyzer.result;
         }
 
+        /// <summary>
+        /// The files a script's &lt;import path&gt; elements name that exist, as <see cref="DocumentAnalysis.Links"/> of
+        /// kind import has them after a full analysis, worked out from the parse alone: which file an import names
+        /// doesn't depend on anything else in either file. Finding the files that import a script reads every file that
+        /// mentions it, and this is all it needs from each.
+        /// </summary>
+        internal static HashSet<string> ImportTargets(string text, string path, IFileSystem files, LanguageCatalog catalog)
+        {
+            var analyzer = new Analyzer(new SourceText(text), path, MarkupParser.KindFromPath(path), files, catalog);
+            var targets = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MarkupElement import in analyzer.result.Markup.DescendantElements().Where(e => analyzer.IsKScriptElementName(e, "import")))
+            {
+                string relative = import.GetAttribute("path")?.ValueText?.Trim();
+                string full = relative == null ? null : analyzer.ResolveImportPath(relative);
+                if (full != null && analyzer.files.FileExists(full)) targets.Add(full);
+            }
+            return targets;
+        }
+
         #region Driver
 
         private void Run()
