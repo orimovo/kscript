@@ -40,7 +40,7 @@ public class OldSpellingTests
         { "$n = 1\nif $n lt 10 {\n  echo 'x'\n}\n", "Write <", "$n = 1\nif $n < 10 {\n  echo 'x'\n}\n", "x\n" },
         { "$n = 1\necho \"{ $n ge 10 ? 'a' : 'b' }\"\n", "Write >=", "$n = 1\necho \"{ $n >= 10 ? 'a' : 'b' }\"\n", "b\n" },
         // true and false
-        { "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: no)\n", "Write false", "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: false)\n", null },
+        { "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: no)\n", "Write false", "import KScript.Terminal\ntable(rows: [{ a: 1 }], not header)\n", null },
         // Types are named bare, and an optional field is marked on its name
         { "type Repo {\n  name: string\n}\n$r = $Repo(name: 'x')\necho $r.name\n", "Write Repo", "type Repo {\n  name: string\n}\n$r = Repo(name: 'x')\necho $r.name\n", "x\n" },
         { "type Repo {\n  name: string\n  age: int?\n}\necho Repo(name: 'x').name\n", "age?: int", "type Repo {\n  name: string\n  age?: int\n}\necho Repo(name: 'x').name\n", "x\n" },
@@ -156,7 +156,7 @@ public class OldSpellingTests
         Assert.Equal(DiagnosticCodes.RetiredAttribute, found.Code);
         Assert.Contains("'colour' is now color", found.Message);
         Assert.Contains("'colour' is now color", Assert.Throws<KScriptException>(() => ScriptRunner.Run(code, path: TestPath)).Message);
-        Assert.Contains("color: true", Fixer.Apply(code, "test.kscript").Text);
+        Assert.Contains("color)", Fixer.Apply(code, "test.kscript").Text);
     }
 
     [Fact]

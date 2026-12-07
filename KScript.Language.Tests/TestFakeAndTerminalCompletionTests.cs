@@ -70,7 +70,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("test(name: 't') {\n  expect(0.1 + 0.2, close_to: 0.3, within: 0.01)\n  expect({ a: 1, b: 2 }, has: { a: 1 })\n}\n", "a.test.kscript")]
         [InlineData("import KScript.AI\n\n$fake = @fake_llm(fn(prompt) => $prompt)\necho $fake->prompts()\n", "main.kscript")]
-        [InlineData("import KScript.Terminal\n\nprogress(into: bar, total: 3) \"Importing\"\n$bar->advance(2)\necho $bar.current\nmenu(into: picks, options: ['a', 'b'], multiple: true) \"Pick\"\necho $picks\n", "main.kscript")]
+        [InlineData("import KScript.Terminal\n\nprogress(into: bar, total: 3) \"Importing\"\n$bar->advance(2)\necho $bar.current\nmenu(into: picks, options: ['a', 'b'], multiple) \"Pick\"\necho $picks\n", "main.kscript")]
         public void The_new_checks_fakes_and_prompts_check_clean(string code, string file) => AssertClean(Analyze(code, file));
     }
 }
