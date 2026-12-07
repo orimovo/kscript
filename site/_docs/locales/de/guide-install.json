@@ -208,6 +208,7 @@
 "ubtGgcOHAvQ5gJ7nzXqK5G":"<a class=\"prev\" href=\"../../guide/install.html\"><span>Zurück</span>KScript installieren</a><a class=\"next\" href=\"../../guide/install/installing.html\"><span>Weiter</span>Installation</a>",
 "uezI_ADvR10qZUKNKXXRLG":"<a href=\"#building-from-source\">Aus dem Quellcode bauen</a>",
 "ugTryqyf1Yi9isJdEFTA5t":"Eine Kopie, die du auf einer Website veröffentlichst, wird als veröffentlichte Dokumentation gelesen, nicht als lokales Werkzeug. <code>--published</code> erzeugt sie so: Der Playground wird weggelassen, mit allen Links darauf, Seiten enden ohne Link &quot;Diese Seite auf GitHub bearbeiten&quot;, und die Startseite erwähnt nicht, wie die Kopie erstellt wurde. <code>kscript docs</code> auf deinem Computer behält alles.",
+"uhNG3HdTHE_85VTWuAAiTz":"Um kscript selbst zu bauen, brauchst du das .NET 10 SDK und eine C++-Toolchain für Native AOT: <code>clang</code> und <code>zlib1g-dev</code> unter Linux, Xcode unter macOS oder die C++-Tools von Visual Studio unter Windows. Veröffentliche dann für deine Plattform:",
 "uoLGiZAWxEyx0EU5oc-w3R":"der nächste <code>kscript.json</code> mit einer <code>&quot;kscript&quot;</code>-Einstellung",
 "uplBcfQQJprQvooBcq_y8g":"Führe ein Skript aus.",
 "uvlcy6ZCTPdnmmdKrv3K9o":"Die Version, die du installiert hast.",

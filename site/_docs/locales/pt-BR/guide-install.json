@@ -143,6 +143,7 @@
 "cF_xJyYiDqq42BoEi21NKE":"Para ver qual versão está sendo executada onde você está, e o que a escolheu:",
 "cSN39qN2HzBYTK3ngRZFh8":"Lendo a documentação",
 "dI1sp573Fq6h5Eq6rIjDsY":"Mantenha a versão 0.50.x mais recente, pronta para uso.",
+"dWZ8YwurWmK634xJDymBtA":"Para compilar o kscript por conta própria, você precisa do SDK do .NET 10 e de um conjunto de ferramentas C++ para o Native AOT: <code>clang</code> e <code>zlib1g-dev</code> no Linux, Xcode no macOS, ou as ferramentas C++ do Visual Studio no Windows. Depois publique para a sua plataforma:",
 "d_3dqEmLYa0pAjeJyraVow":"ativado / desativado para o projeto",
 "drvwCeU2x5f9Av5I7r6Jcf":"<a class=\"prev\" href=\"../../guide/install.html\"><span>Anterior</span>Instalando o KScript</a><a class=\"next\" href=\"../../guide/install/installing.html\"><span>Próximo</span>Instalação</a>",
 "e--KMfc7oSq83PhDdiajYI":"O runtime JIT",

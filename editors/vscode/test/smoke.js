@@ -8,7 +8,7 @@ const path = require('path');
 const execFile = require('util').promisify(cp.execFile);
 const rpc = require('vscode-jsonrpc/node');
 
-const dll = process.argv[2] || path.resolve(__dirname, '../../../KScriptApp/bin/Debug/net8.0/KScript.dll');
+const dll = process.argv[2] || path.resolve(__dirname, '../../../KScriptApp/bin/Debug/net10.0/KScript.dll');
 // A .dll runs with dotnet; anything else is a kscript binary (single-file or Native AOT) and runs as it is.
 const executable = dll.endsWith('.dll') ? 'dotnet' : dll;
 const cliArgs = dll.endsWith('.dll') ? [dll] : [];

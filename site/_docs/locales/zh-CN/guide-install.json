@@ -169,6 +169,7 @@
 "hha1_ftnF__KSqLCFkqWSq":"KScript 扩展可在你输入时显示错误，并为脚本和 kscript serve 页面提供代码补全、悬停提示、跳转到定义、重命名和语法高亮。可将其安装到 VS Code、Cursor、VSCodium 或 Windsurf 中：",
 "hwmoK5x-y8vYi-6CR8BPPC":"脚本在已安装的 kscript 中运行，因为 JIT 运行时启动要多花约三分之一秒，而大多数脚本都无法把这点时间赚回来。在循环中耗时数秒的脚本可以这样请求它：",
 "iCGm_sN0wug6e4Q-maQm1_":"脚本",
+"iHT4mIxPyyZoZTr2X3AsT4":"要自行构建 kscript,你需要 .NET 10 SDK 以及用于 Native AOT 的 C++ 工具链:Linux 上为 <code>clang</code> 和 <code>zlib1g-dev</code>,macOS 上为 Xcode,Windows 上为 Visual Studio 的 C++ 工具。然后为你的平台发布:",
 "iLIDzFCYu1Tc7CrnfP226H":"<code>kscript version</code> 和 <code>kscript update</code> 始终使用已安装的 kscript 运行，无论项目要求什么，因为它们自行管理版本。",
 "itomHCy9FxL1Tu7IlOhGBI":"如果有更新的发布版，则安装最新版本。",
 "jAtDP5J37e9HswtARKlPJf":"<a href=\"../guide/install/editor-support.html\">编辑器支持</a>",

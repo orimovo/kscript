@@ -3,7 +3,7 @@
 # each one passes kscript check (warnings are errors), kscript fmt --check, kscript test and kscript agents --check.
 # The api and fullstack projects are also served, and asked for a page and the API, to show they run.
 #
-#   .github/scripts/check-templates.sh "dotnet KScriptApp/bin/Release/net8.0/KScript.dll" [work folder]
+#   .github/scripts/check-templates.sh "dotnet KScriptApp/bin/Release/net10.0/KScript.dll" [work folder]
 #
 # A template the list below doesn't cover fails the run, so a new template gets checked from the start.
 set -euo pipefail

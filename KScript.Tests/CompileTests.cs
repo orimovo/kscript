@@ -136,12 +136,12 @@ public sealed class CompileTests : IDisposable
             ".NETCoreApp,Version=v8.0": {},
             ".NETCoreApp,Version=v8.0/linux-x64": {
               "KScript/0.4.0": { "dependencies": { "KScript.Cli": "0.4.0", "KScript.UI": "0.4.0", "KScript.Http": "0.4.0" }, "runtime": { "KScript.dll": {} } },
-              "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/8.0.0": { "runtime": { "System.Private.CoreLib.dll": {} }, "native": { "libcoreclr.so": {} } },
-              "runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/8.0.0": { "runtime": { "Microsoft.AspNetCore.dll": {} } },
-              "System.Text.Json/10.0.0": { "dependencies": { "System.IO.Pipelines": "10.0.0" }, "runtime": { "lib/net8.0/System.Text.Json.dll": {} } },
-              "System.IO.Pipelines/10.0.0": { "runtime": { "lib/net8.0/System.IO.Pipelines.dll": {} } },
+              "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/10.0.0": { "runtime": { "System.Private.CoreLib.dll": {} }, "native": { "libcoreclr.so": {} } },
+              "runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/10.0.0": { "runtime": { "Microsoft.AspNetCore.dll": {} } },
+              "System.Text.Json/10.0.0": { "dependencies": { "System.IO.Pipelines": "10.0.0" }, "runtime": { "lib/net10.0/System.Text.Json.dll": {} } },
+              "System.IO.Pipelines/10.0.0": { "runtime": { "lib/net10.0/System.IO.Pipelines.dll": {} } },
               "System.Memory.Data/1.0.0": {},
-              "Avalonia/11.0.0": { "runtime": { "lib/net8.0/Avalonia.dll": {} } },
+              "Avalonia/11.0.0": { "runtime": { "lib/net10.0/Avalonia.dll": {} } },
               "SkiaSharp.NativeAssets.Linux/2.0.0": { "native": { "runtimes/linux-x64/native/libSkiaSharp.so": {} } },
               "KScript.Core/0.4.0": { "runtime": { "KScript.Core.dll": {} } },
               "KScript.Math/0.4.0": { "dependencies": { "KScript.Core": "0.4.0" }, "runtime": { "KScript.Math.dll": {} } },
@@ -152,8 +152,8 @@ public sealed class CompileTests : IDisposable
           },
           "libraries": {
             "KScript/0.4.0": { "type": "project" },
-            "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/8.0.0": { "type": "runtimepack" },
-            "runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/8.0.0": { "type": "runtimepack" },
+            "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/10.0.0": { "type": "runtimepack" },
+            "runtimepack.Microsoft.AspNetCore.App.Runtime.linux-x64/10.0.0": { "type": "runtimepack" },
             "System.Text.Json/10.0.0": { "type": "package" },
             "System.IO.Pipelines/10.0.0": { "type": "package" },
             "System.Memory.Data/1.0.0": { "type": "package" },
@@ -177,7 +177,7 @@ public sealed class CompileTests : IDisposable
     }
 
     /// <summary>A stand-in release kscript: host, assemblies, a native library, deps.json and runtimeconfig.json.</summary>
-    internal static SingleFileBundle Runtime(byte[] host, bool supportsPrograms = true, string config = """{ "runtimeOptions": { "tfm": "net8.0", "configProperties": { "A": true } } }""")
+    internal static SingleFileBundle Runtime(byte[] host, bool supportsPrograms = true, string config = """{ "runtimeOptions": { "tfm": "net10.0", "configProperties": { "A": true } } }""")
     {
         var bundle = new SingleFileBundle { Host = host, BundleId = "test" };
         byte[] entry = Encoding.Unicode.GetBytes(supportsPrograms ? "...KScript.CompiledApp..." : "...");

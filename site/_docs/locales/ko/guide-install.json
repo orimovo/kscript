@@ -224,6 +224,7 @@
 "v8ORdzIw3hZo3vqwOqekD9":"<code>pages</code>은 페이지를 여러분의 Markdown으로 교체해요(가이드의 주제 페이지도 함께 교체돼요).",
 "v8cUwtkyV4rXwN4bMjiPxm":"그 페이지와 그 주제 페이지",
 "v_tXZ9MVMDN_dPmXJxiwp1":"<a href=\"../../guide/install/editor-support.html\" aria-current=\"page\">에디터 지원</a>",
+"wksgF408P-0CQhWwbGsL6P":"kscript를 직접 빌드하려면 .NET 10 SDK와 Native AOT용 C++ 툴체인이 필요해요. Linux에서는 <code>clang</code>와 <code>zlib1g-dev</code>, macOS에서는 Xcode, Windows에서는 Visual Studio의 C++ 도구를 사용하세요. 그런 다음 사용하시는 플랫폼용으로 publish 하세요:",
 "x1eXdtf2DfQT-2Crk3dc2v":"설치하는 kscript는 미리 컴파일되어 있어서 밀리초 단위로 시작하며 .NET이 필요하지 않습니다. 이 빌드가 하지 못하는 일은 실행 중에 스크립트의 부하가 큰 반복문과 함수를 컴파일하는 것입니다…",
 "xAvC6L8TSgk9lIfoxteCSH":"에디터 지원",
 "xm5aSiHjyyPYM1-mjh8EDp":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>이전</span>문서 읽기</a><a class=\"next\" href=\"../../guide/editor.html\"><span>다음</span>편집기</a>",
