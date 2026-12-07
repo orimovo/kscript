@@ -11,7 +11,7 @@ fn latest_release() {
   if not @is_file($index_file) {
     return null
   }
-  return @read($index_file).latest ?? null
+  return @read_json($index_file).latest ?? null
 }
 
 /// Every published release, newest first.
@@ -19,7 +19,7 @@ fn all_releases() {
   if not @is_file($index_file) {
     return []
   }
-  return (@read($index_file).versions ?? [])->reverse()
+  return (@read_json($index_file).versions ?? [])->reverse()
 }
 
 const $history_file = 'assets/releases.json'
@@ -32,7 +32,7 @@ fn release_history() {
   if not @is_file($history_file) {
     return []
   }
-  return @read($history_file)
+  return @read_json($history_file)
 }
 
 /// A release's notes made to read well on the site: headings one level down
