@@ -1,0 +1,24 @@
+describe(name: 'Safe method calls') {
+  test(name: '?-> calls the method when there is a value') {
+    $name = 'ada'
+    expect($name?->upper(), same: 'ADA')
+  }
+
+  test(name: '?-> gives null for a null value instead of stopping the script') {
+    $scores = { ada: [3, 5] }
+    expect($scores['bob']?->count(), same: null)
+    expect($scores['bob']?->count() ?? 0, same: 0)
+    expect($scores['ada']?->count() ?? 0, same: 2)
+  }
+
+  test(name: 'the arguments are not worked out when the value is null') {
+    $missing = null
+    expect($missing?->contains(throw Validation "not worked out"), same: null)
+  }
+
+  test(name: '?-> works inside a callback') {
+    $names = ['ada', null, 'joan']
+    $loud = $names->map(fn(name) => $name?->upper() ?? 'none')
+    expect($loud, same: ['ADA', 'none', 'JOAN'])
+  }
+}

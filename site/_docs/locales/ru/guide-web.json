@@ -237,6 +237,7 @@
 "ybjzKHotb0YrAkixTgMEHv":"Документация во время работы",
 "ycrd4ThyOtzt1oNPbPlZjr":"Веб-страницы: kscript serve",
 "yduiwT4VAhkT9E48n1XhTY":"Комментарии",
+"ygc2s1rah3cIvE7K8QJKyI":"Выражения — это выражения KScript: <code>+ - * / %</code>, <code>==</code> и <code>!=</code> (нестрогие, поэтому <code>'3' == 3</code>), <code>===</code> и <code>!==</code> (строгие: сравнивают тип и значение), <code>??</code>, <code>?.</code>, <code>?-&gt;</code>, <code>a ? b : c</code>, <code>in</code>, списки, словари, <code>$p.name</code>, <code>$list[0]</code>, <code>-&gt;method()</code>, <code>|&gt;</code> и <code>fn(x) =&gt; …</code>. В атрибутах используйте слова <code>lt</code>, <code>le</code>, <code>gt</code>, <code>ge</code>, <code>and</code>, <code>or</code> и <code>not</code>, так как XML не допускает там сырые <code>&lt;</code> или <code>&amp;&amp;</code>.",
 "zAy0WNUk1E0kTBLKpv124D":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>Назад:</span> Значения CSV</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>Далее:</span> Введение</a>",
 "zKmUxpbG7iNCBbAkscs_6O":"Файлы, ошибки и безопасность",
 "zPlLMeZ4B2QJkeHYyo3P7a":"ключевое слово: <code>fn</code>, <code>if</code>, <code>return</code>, <code>import</code>",

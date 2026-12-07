@@ -161,6 +161,8 @@ namespace KScript.Syntax
     public sealed class MethodCallNode : ExprNode
     {
         public ExprNode Target { get; internal set; }
+        /// <summary>Written <c>?-&gt;</c>: null when the target is null, without calling the method or reading its arguments.</summary>
+        public bool NullSafe { get; internal set; }
         public string Name { get; internal set; }
         public TextSpan NameSpan { get; internal set; }
         public ArgumentList ArgumentList { get; internal set; }

@@ -35,6 +35,7 @@
 "6BgmGhGEtXQlfN3LJ9kXjV":"<code>&lt;for&gt;</code>はリストを、またはマップのキーと値を順に処理します。<code>at</code>は位置を指定し、<code>$loop.index</code>と<code>$loop.first</code>も設定されます。<code>&lt;for&gt;</code>の直後にある<code>&lt;else&gt;</code>は、ループ対象がなかったときに実行されます:",
 "6KuFfRxDYm2mHh1v6eIrFz":"読み込みは、ライブの再描画を含め、コンポーネントが描画されるたびに再び実行される場合があります。そのため、描画時のコールバックには永続的な書き込みを含めないでください。",
 "6TQgIGFPN-ns6MvZrfECHu":"<code>kscript serve --with-docs</code> は、サイトと並んでこのドキュメントもlocalhostで提供します。プロジェクトに関するページは <code>/project</code> にあります：",
+"6netNEk1fMgwneCY7Sg4v3":"式はKScriptのものです:<code>+ - * / %</code>、<code>==</code>、<code>!=</code>(緩い比較。そのため<code>'3' == 3</code>)、<code>===</code>と<code>!==</code>(厳密な比較。型と値の両方を判定)、<code>??</code>、<code>?.</code>、<code>?-&gt;</code>、<code>a ? b : c</code>、<code>in</code>、リスト、マップ、<code>$p.name</code>、<code>$list[0]</code>、<code>-&gt;method()</code>、<code>|&gt;</code>、<code>fn(x) =&gt; …</code>。属性の中では、XMLでは生の<code>&lt;</code>や<code>&amp;&amp;</code>を書けないため、<code>lt</code>、<code>le</code>、<code>gt</code>、<code>ge</code>、<code>and</code>、<code>or</code>、<code>not</code>という語を使ってください。",
 "6nzKUDSNpY0WRKpsK_DBKN":"開発中は、ブラウザーでサイトを開き、ページ、コンポーネント、スクリプト、スタイルシート、またはアセットを保存してください。開いているHTMLページは自動的に再読み込みされます。<code>kscript serve --no-reload</code>を指定すると、この動作を無効にできます。本番環境およびコンパイル済みのサイトでは、再読み込み用のスクリプトなしでページが配信されます。",
 "74hURrMKtNdR7_efhSYNMx":"コンポーネントスクリプト",
 "7nkJtGcWXy_xctWab6KAkx":"その後、http://localhost:8080 を開きます。",

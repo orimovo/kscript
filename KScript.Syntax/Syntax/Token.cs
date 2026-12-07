@@ -229,7 +229,7 @@ namespace KScript.Syntax
             }
 
             // kyle@example.com and 3f2a8c1e-...: never valid code before these were literals, so nothing changes meaning.
-            if (char.IsLetterOrDigit(c) && !(previous.Kind == TokenKind.Punctuation && previous.Text is "." or "?." or "->"))
+            if (char.IsLetterOrDigit(c) && !(previous.Kind == TokenKind.Punctuation && previous.Text is "." or "?." or "->" or "?->"))
             {
                 int literalEnd = UuidEnd(start);
                 if (literalEnd > 0)
