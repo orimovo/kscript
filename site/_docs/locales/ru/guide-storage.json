@@ -94,6 +94,7 @@
 "uHhJB0vFyuORRN-yW-QJ_M":"Аргумент <code>app</code>: <code>@storage(data, app: 'Notes')</code>.",
 "v-z4Oz0SO_FwogAZ94mel8":"<a href=\"../../guide/storage/reading-and-writing-files.html\" aria-current=\"page\">Чтение и запись файлов</a>",
 "vIZ5nP6K0bCt786ok__R-L":"<code>@storage(kind)</code> возвращает одну из папок приложения. Вид — <code>data</code>, если его не указать:",
+"vkoxc1TtK5PjAUqXTG930s":"Инструкция <code>config</code> делает то же самое для одного скрипта: <code>config(user)</code>.",
 "vpBJ-ZNMtpff5MwXF1588-":"Папки · документация KScript",
 "vs0DAvk7jMJt63Q2YNzhPb":"Для обоих требуется абсолютный путь. В Docker разместите оба на томе, иначе пользователи, сессии и сохранённые файлы будут потеряны при пересоздании контейнера. Файлы, которые записывает <code>kscript make docker</code>, делают это автоматически (см. <a href=\"../guide/projects.html#where-a-container-keeps-its-data\">Где контейнер хранит свои данные</a>).",
 "y6HhiqQAJCZoyY9fLsxmBA":"<a href=\"#binary-files-moving-and-copying\">Двоичные файлы, перемещение и копирование</a>",

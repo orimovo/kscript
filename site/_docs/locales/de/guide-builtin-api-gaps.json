@@ -191,6 +191,7 @@
 "wQp8u9cRPBNtR6Iapijvc_":"<a href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\">Dateien, Daten, Cache und Tests</a>",
 "wRH0KO9lm2V5uGIrk5okx3":"<a href=\"../guide/builtin-api-gaps/collections-and-text.html\">Sammlungen und Text</a>",
 "wTM2p63T8hR8WUQ1h_j6OQ":"HTTP",
+"wvP9NrzSxyZ8Im5PbpQ3P9":"Verwende <code>@files(folder, pattern: ..., recursive)</code>, um Dateien rekursiv per Platzhalter aufzulisten. Eine künftige Glob-API müsste mehr als das können.",
 "xb52xb-UNonScgb6rHyjEE":"<code>@with_temp_file(fn)</code> und <code>@with_temp_folder(fn)</code>",
 "ytF4p2CZR2GocoEX9zHvfm":"HTTP-Stubs für ausgehende Anfragen in Tests",
 "yvcyegyEkfaPmiJTkOvXpc":"<code>@with_clock</code>, <code>@with_environment</code> und <code>@assert_response</code>",
