@@ -65,19 +65,24 @@ public sealed class TypeConventionTests
     private static IEnumerable<string> Lines(string where, string code, Regex pattern, string what, int firstLine = 1) =>
         pattern.Matches(code).Select(m => $"{where}:{firstLine + code.Substring(0, m.Index).Count(c => c == '\n')}: {what}: {m.Value.Trim()}");
 
+    private const int SamplesPerCase = 30;
+
+    /// <summary>The samples, <see cref="SamplesPerCase"/> to a case: analysing them all takes seconds.</summary>
+    public static IEnumerable<object[]> SampleCases() =>
+        Enumerable.Range(0, (Files("samples", "*.kscript").Count() + SamplesPerCase - 1) / SamplesPerCase).Select(n => new object[] { n });
+
     [Fact]
-    // Analyses every sample in its project.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void Samples_write_types_the_one_way()
+    public void There_are_samples_to_check() => Assert.True(Files("samples", "*.kscript").Count() > 30, "Only a few samples were found.");
+
+    [Theory]
+    [MemberData(nameof(SampleCases))]
+    public void Samples_write_types_the_one_way(int part)
     {
         var problems = new List<string>();
-        int count = 0;
-        foreach (string file in Files("samples", "*.kscript"))
+        foreach (string file in Files("samples", "*.kscript").Skip(part * SamplesPerCase).Take(SamplesPerCase))
         {
-            count++;
             problems.AddRange(TypeForms(Relative(file), Read(file), file));
         }
-        Assert.True(count > 30, $"Only {count} samples were found.");
         Assert.True(problems.Count == 0, "KS6014 in the samples (kscript check --fix rewrites these):\n" + string.Join("\n", problems));
     }
 
