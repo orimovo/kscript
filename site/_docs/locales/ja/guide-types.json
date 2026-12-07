@@ -408,6 +408,7 @@
 "l0t7yv6f7LXv8TfbsnRY0E":"正規表現 · KScript ドキュメント",
 "l1LSn9qXYAeFwDiA4XdL2l":"型が持てる<code>value</code>ルールは1つまでで、持てるのは他の1つの型から作られた型だけです。フィールドを持つ型は、すでにそのレコードを表しています。そのような型のデータベース列はチェック済みのテキストを保存し、行を読み込むときに結果をもう一度求めます。",
 "l4Xjd_9pCJsnAy8GMQTrem":"<a href=\"../guide/data.html\">モデル</a>では、非公開のフィールドも依然として列です。通常どおり保存・読み込みされ、そのモデル自身のメソッドだけがこれを読み取ります。",
+"lVZBEiDo3KDXVL67nyq41G":"<code>strength</code>と<code>strong</code>は、名前付きのルールを受け取ります。<code>min</code>（既定値は8）、<code>max</code>（長さ）、<code>upper</code>、<code>lower</code>、<code>digit</code>、<code>symbol</code>（それぞれ必須にするかどうか）、<code>not common</code>（最もよく使われるパスワードを許可するかどうか）、<code>not: [...]</code>（ユーザーの名前など、含めてはいけない語句）、<code>score</code>（合格となる最低スコア。既定値は3）です。同じルールは型にも指定でき、<code>password(min: 12)</code>のように書くと、ルールに違反するパスワードは作成できなくなります。",
 "lWBNvU0P4d8pybxoqcKKMk":"時間の長さ:<code>1h30m</code>、<code>90s</code>、<code>2d</code>、<code>5y10mo</code>のような年と月、<code>PT1H30M</code>や<code>P1Y2M</code>のようなISO 8601形式、または秒数。",
 "lgGNQilNxRT39rPp_3_OV6":"<code>~/notes.md</code>はホームフォルダーから開始します。",
 "lgnvuqIdWJ_60efOr6lnPY":"パスを入力すると、エディタにそのパスにあるファイルとフォルダの一覧が表示されます。<code>./</code> の後にはスクリプトと同じ場所にあるものが表示され、フォルダが先に並びます。<code>./data/</code> のようなフォルダを選ぶと、その中身が表示されます。<code>.env</code> のようにドットで始まる名前は、ドットを入力すると表示されます。",

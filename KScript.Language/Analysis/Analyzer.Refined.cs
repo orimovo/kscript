@@ -774,7 +774,18 @@ namespace KScript.Language.Analysis
                 else Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, graphProblem);
                 return;
             }
-            if (!IsBuiltInTypeName(name) || TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } written) return;
+            // set(of: string) is the only way to write a set's brackets.
+            if (name == KType.Set)
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, TypeArguments.SetTakesOf(t.Substring(open + 1, t.Length - open - 2).Trim()));
+                return;
+            }
+            if (!IsBuiltInTypeName(name)) return;
+            if (TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } written)
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, TypeArguments.NotPlain(t));
+                return;
+            }
             ReferenceArgumentConstants(t, written, span);
             TypeRules rules = TypeRules.FromOptions(KnownArguments(written), out string error);
             string problem = error ?? rules?.ProblemFor(BuiltInTypeName(name), t);

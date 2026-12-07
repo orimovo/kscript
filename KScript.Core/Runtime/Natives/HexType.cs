@@ -21,6 +21,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "bytes" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["bytes"] = "How many bytes it must hold: half its number of digits." };
+
         public override IReadOnlyList<string> StringMethods { get; } = NativeTypes.Searchable.Concat(new[] { "upper" }).ToArray();
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

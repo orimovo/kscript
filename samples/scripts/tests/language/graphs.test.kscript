@@ -88,6 +88,12 @@ describe(name: 'Making a graph') {
     expect($typed->edge(from: 1, to: 2).value, same: 5)
   }
 
+  test(name: 'not directed is the same as leaving directed out') {
+    $both: graph(of: string, not directed) = [['a', 'b']]
+    expect($both->type(), same: 'graph(of: string)')
+    expect($both->neighbours('b'), same: ['a'])
+  }
+
   test(name: 'edge: a record type fills each edge from a map') {
     $roads: graph(edge: Road) = [['London', 'Oxford', { distance: 57 }]]
     expect($roads->edge(from: 'London', to: 'Oxford').value.lit, same: false)

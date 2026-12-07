@@ -170,6 +170,7 @@
 "Ksv7WE_fm8FVb5MKkIT10W":"Номер телефона в формате E.164: <code>+</code>, затем код страны и номер.",
 "KyEkdefI8mlR2_W_WMmGxQ":"Регулярные выражения",
 "LN4PRuVo-A6GVukb7BcdzO":"Блок содержит только правила и методы <code>fn</code>, но никогда не операторы. Код вроде <code>echo</code> или <code>if</code> помещается внутри метода, а в любом другом месте блока редактор сообщит об ошибке и укажет, что должен содержать блок:",
+"LbZqaXHiDJc-cQsDHJ79ab":"<code>strength</code> и <code>strong</code> принимают именованные правила: <code>min</code> (по умолчанию 8) и <code>max</code> (длина), <code>upper</code>, <code>lower</code>, <code>digit</code> и <code>symbol</code> (каждое обязательно), <code>not common</code> (разрешить самые распространённые пароли), <code>not: [...]</code> (слова, которые не должны встречаться, например имя пользователя) и <code>score</code> (минимальная оценка для прохождения, по умолчанию 3). Те же правила можно задать для типа, как в <code>password(min: 12)</code>, и тогда пароль, нарушающий их, создать нельзя.",
 "Lcu14dnX2GCJbpHp_LeXAq":"<a href=\"../guide/types/file-paths.html\">Пути к файлам</a>",
 "Lu6QqDam20my88Zd_6MD4O":"<a href=\"#money\">Деньги</a>",
 "M0ZQymxxZ6ZH3dqtpuyEBr":"Варианты: один тип, несколько видов",

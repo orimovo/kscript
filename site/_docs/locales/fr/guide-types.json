@@ -499,6 +499,7 @@
 "xbkuv_o8Vn6MDUBtpyBqs7":"Types raffinés",
 "xgQxUF9Ei1N0g_5J8AmGSk":"<a href=\"../guide/types/operators-on-native-types.html\">Opérateurs sur les types natifs</a>",
 "xoC1w_05YkoEAeXSzsutmq":"Format d'écriture d'une date : <code>dd-MM-yyyy</code>, <code>d MMMM yyyy</code> ou <code>HH:mm</code>. Chaque lettre doit avoir un sens, donc <code>YYYY-DD</code> échoue avec une indication. Voir <a href=\"#date-formats\">formats de date</a>.",
+"xpnJo3njwfRf8n3Th_-CEu":"<code>strength</code> et <code>strong</code> acceptent des règles nommées : <code>min</code> (8 par défaut) et <code>max</code> (longueur), <code>upper</code>, <code>lower</code>, <code>digit</code> et <code>symbol</code> (chacune est obligatoire), <code>not common</code> (autoriser les mots de passe les plus courants), <code>not: [...]</code> (les mots qu'il ne doit pas contenir, comme le nom de l'utilisateur) et <code>score</code> (le score minimal accepté, 3 par défaut). Les mêmes règles peuvent être passées au type, comme dans <code>password(min: 12)</code>, et dans ce cas un mot de passe qui ne les respecte pas ne peut pas être créé.",
 "xpwDl8ZaNz08aqhpmUHAGq":"Signification",
 "xuGRZSu5KNUxgjblBNW_ax":"Types natifs issus de paquets",
 "yK0W-8KEZbdKbCFSKcUbtu":"<a class=\"prev\" href=\"../../guide/types/more-native-types.html\"><span>Précédent</span>Autres types natifs</a><a class=\"next\" href=\"../../guide/types/values-without-quotes.html\"><span>Suivant</span>Valeurs sans guillemets</a>",

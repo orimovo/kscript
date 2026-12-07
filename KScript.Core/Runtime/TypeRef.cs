@@ -227,7 +227,8 @@ namespace KScript.Runtime
         /// <summary><c>v: 4, domains: ['example.com']</c> as plain values by name, or null if they aren't plain.</summary>
         internal static IReadOnlyDictionary<string, object> ParseArgs(string text)
         {
-            ParseResult parsed = ExpressionParser.ParseExpression("{" + text + "}");
+            // password(upper, not common): a flag is a bare word, as in a call.
+            ParseResult parsed = ExpressionParser.ParseExpression("{" + TypeText.WithFlagValues(text) + "}");
             if (!parsed.Success || parsed.Root is not MapNode map) return null;
             var options = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (MapEntryNode entry in map.Entries)
