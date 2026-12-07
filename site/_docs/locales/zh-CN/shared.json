@@ -899,6 +899,7 @@
 "ZtNGJ8jH_YXJ8lrkjXfXmm":"π,约为 3.14159。",
 "Zvl2uILC8HElk75anslhKy":"在覆盖 @env() 和 $env 的情况下运行工作。null 值会在此作用域内隐藏该变量。",
 "Zz1osMBuYtjLHHAJXEd3_d":"标志:<code>overwrite</code> 或 <code>not overwrite</code>",
+"_-X4QwiNToU-WImfo6DK02":"路由和 API 指南。",
 "_0Wpfuh5EcH0MNJitLX4TO":"项目设置：kscript.json 中的 &quot;config&quot; 部分，并在其上叠加 kscript.&lt;env&gt;.json 和 config.kscript：$config.database.host。",
 "_1KPcNpevgbZbtOfUh_r2f":"错误",
 "_22V_Q3W43o-w9oFxiqcCb":"<code>queue</code> <span class=\"opt\">可选</span>",

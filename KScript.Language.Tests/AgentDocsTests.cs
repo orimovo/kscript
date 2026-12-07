@@ -275,12 +275,16 @@ namespace KScript.Language.Tests
             Write("main.kscript", "fn one() => 1\n");
             string section = AgentDocs.AgentsSection(AgentDocs.Read(dir));
             Assert.StartsWith(AgentDocs.Begin, section);
-            Assert.Contains("Start with the [function and type index](.kscript/agents/index.md) and [package references](.kscript/agents/packages/).\n\nUse `search_docs`", section);
-            Assert.Contains("this project's `.mcp.json` for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents", section);
-            Assert.Contains("Other MCP clients can run `kscript mcp`.\n\nTo try code before putting it in a file, run `kscript -r '", section);
+            Assert.Contains("Start with the [function and type index](.kscript/agents/index.md) and [package references](.kscript/agents/packages/).\n\nTo try code before putting it in a file, run `kscript -r '", section);
+            Assert.Contains("The `kscript mcp` server has `search_docs` and `lookup`: this project's `.mcp.json` sets it up for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents.", section);
             // Agents learn they can try a snippet in the project without writing a file.
             Assert.Contains("pipe a file to `kscript -`, or pipe lines to `kscript shell`", section);
-            Assert.Contains("with its packages and `$config`.\n\n## Syntax", section);
+            Assert.Contains("with its packages and `$config`.\n\n## KScript docs\n\n", section);
+            // The docs of the installed kscript, on disk and on the command line, never the repository's (another version).
+            Assert.Contains("are Markdown files in `.kscript/agents/docs/` ([README.md](.kscript/agents/docs/README.md)): grep them.", section);
+            Assert.Contains("`kscript docs 'list->map' --print`", section);
+            Assert.Contains("Don't use the KScript repository or website: they may describe another version.\n\n## Syntax", section);
+            Assert.DoesNotContain("github.com", section);
             Assert.EndsWith(AgentDocs.End + "\n", section);
             Assert.Contains("```kscript\nimport KScript.IO", section);
             Assert.Contains("kscript check --output json", section);
@@ -370,6 +374,32 @@ namespace KScript.Language.Tests
             Assert.Contains("ItemKey->size()", index);
             Assert.Contains("model Device", index);
             Assert.DoesNotContain("type this", index);
+        }
+
+        [Fact]
+        public void WritingTheAgentDocsWritesTheKScriptDocsButCheckingNeverDoes()
+        {
+            Write("kscript.json", "{ \"name\": \"demo\", \"make\": { \"syntax\": \"xml\" } }");
+            var calls = new List<(string Root, string Format)>();
+            var before = AgentDocs.KScriptDocs;
+            AgentDocs.KScriptDocs = (root, format) =>
+            {
+                calls.Add((root, format));
+                return new[] { AgentDocs.DocsFolder + "/" };
+            };
+            try
+            {
+                IReadOnlyList<string> written = AgentDocs.Write(dir);
+                Assert.Contains(AgentDocs.DocsFolder + "/", written);
+                Assert.Equal((Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), "xml"), (Path.GetFullPath(calls.Single().Root).TrimEnd(Path.DirectorySeparatorChar), calls.Single().Format));
+                // The docs belong to this machine's kscript, so CI's --check never finds them out of date.
+                Assert.Empty(AgentDocs.Write(dir, check: true));
+                Assert.Single(calls);
+            }
+            finally
+            {
+                AgentDocs.KScriptDocs = before;
+            }
         }
 
         [Fact]

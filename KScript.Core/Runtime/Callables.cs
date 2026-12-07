@@ -476,6 +476,16 @@ namespace KScript.Runtime
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
 
+        /// <summary>A call <see cref="StillDirect"/> allowed, run by a body that only works out a number: false when it gives the call back.</summary>
+        internal bool RunNumber(FastBlocks.NumberRun body, FastBlocks.Cell[] frame, out double value)
+        {
+            Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            if (!FastBlocks.RunNumber(body, Closure, frame, out value)) return false;
+            // The result as the return type takes it unchanged; anything else the usual way checks.
+            return returns == null || returnKind is PlainKind.Number or PlainKind.Any
+                || returnKind == PlainKind.Int && (Math.Abs(value) < 4503599627370496.0 ? (double)(long)value == value : !double.IsNaN(value));
+        }
+
         /// <summary>
         /// <see cref="Returned"/> for a call <see cref="StillDirect"/> allowed: it found no project default for any type
         /// as the call began, so a value already of the built-in return type is given back as it is.

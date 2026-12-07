@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using KScript.Docs.Mcp;
 using KScript.Pages;
 
 using Microsoft.AspNetCore.Http;
@@ -75,7 +76,11 @@ namespace KScript.Docs
             }
         }
 
-        public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken stop = default, Action<string> open = null)
+        /// <param name="piped">
+        /// True when what kscript prints goes to another program rather than a terminal, such as a coding agent's
+        /// shell: the docs are printed as Markdown, as with --print, rather than served until Ctrl+C.
+        /// </param>
+        public static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken stop = default, Action<string> open = null, bool piped = false)
         {
             // A search for a method (->map) is a word, not an option.
             CliArgs options = CliReference.Parse("docs", args.Where(a => !a.StartsWith("->", StringComparison.Ordinal)));
@@ -166,6 +171,16 @@ namespace KScript.Docs
             bool openBrowser = options.Flag("open") != false;
             // The words in the order given, methods (->map) among them.
             var words = args.Where(a => a.StartsWith("->", StringComparison.Ordinal) || options.Positional.Contains(a)).ToList();
+            bool serve = options.Has("port") || options.Has("open");
+            if (options.Flag("print") == true || (piped && !serve && options.Flag("print") != false))
+            {
+                if (serve)
+                {
+                    error.WriteLine("--print prints the docs here, so it can't go with --port or --no-open, which are for the docs website.");
+                    return ExitCodes.Usage;
+                }
+                return Print(words, format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current), output, error);
+            }
 
             string query = words.Count == 0 ? string.Empty : "/?q=" + Uri.EscapeDataString(string.Join(" ", words));
             string siteFormat = format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current);
@@ -218,6 +233,61 @@ namespace KScript.Docs
                 TryDelete(folder);
             }
         }
+
+        /// <summary>
+        /// <c>kscript docs [words] --print</c>: the docs as Markdown, for a terminal or a coding agent. The words name a
+        /// page (http, KScript.IO, /guide/types, string methods) or a name (->map, @read, &lt;for&gt;, Shape), else
+        /// they are searched for and the best matches listed. No words lists every page.
+        /// </summary>
+        public static int Print(IReadOnlyList<string> words, string format, TextWriter output, TextWriter error)
+        {
+            var docs = new DocsMarkdown(DocsSite.Build());
+            string query = string.Join(" ", words).Trim();
+            if (query.Length == 0)
+            {
+                var sb = new StringBuilder($"# KScript docs (kscript {docs.Site.Version})\n\nPrint a page with kscript docs <page> --print, e.g. kscript docs /guide/http --print. A name works too: kscript docs 'list->map' --print (quoted, so the shell doesn't read > as a redirect).\n");
+                foreach (var (section, pages) in docs.Site.Navigation())
+                {
+                    var shown = pages.Where(p => p.Path is not ("/" or "/404" or "/playground") && p.Section != DocsSite.ProjectSection).ToList();
+                    if (shown.Count == 0) continue;
+                    sb.Append($"\n## {section}\n\n");
+                    foreach (DocPage p in shown) sb.Append($"- {p.Title}: {p.Path}\n");
+                }
+                output.Write(sb.ToString());
+                return 0;
+            }
+
+            if (docs.Resolve(query) is string path && docs.Page(path, format) is string page)
+            {
+                output.Write(Paths(page));
+                return 0;
+            }
+            var tools = new DocsTools(docs, format, KScript.Runtime.WorkingFolder.Current);
+            Mcp.ToolResult named = tools.Lookup(new JsonObject { ["name"] = query, ["format"] = format });
+            if (!named.IsError)
+            {
+                output.Write(Paths(named.Text));
+                return 0;
+            }
+            List<DocsTools.SearchHit> hits = tools.Search(query);
+            if (hits.Count == 0)
+            {
+                error.WriteLine($"Nothing in the KScript docs matches '{query}'. Try other words, or kscript docs --print to list every page.");
+                return 1;
+            }
+            var found = new StringBuilder($"No page or name is called '{query}'. The best matches, each with the command that prints it:\n\n");
+            foreach (DocsTools.SearchHit hit in hits)
+            {
+                string target = hit.Name ?? hit.Path;
+                found.Append($"- {hit.Title} ({hit.Kind}, {hit.Section}): kscript docs {(target.Contains(' ') || target.Contains('<') || target.Contains('>') ? "'" + target + "'" : target)} --print\n");
+                if (hit.Summary.Length > 0) found.Append("  ").Append(hit.Summary).Append('\n');
+            }
+            output.Write(found.ToString());
+            return 0;
+        }
+
+        /// <summary>The docs' kscript://docs/guide/http links as the site paths kscript docs --print takes.</summary>
+        private static string Paths(string markdown) => markdown.Replace(DocsMarkdown.UriPrefix + "/", "/").Replace(DocsMarkdown.UriPrefix, "/");
 
         /// <summary>
         /// <c>kscript docs --export-to</c>: writes the docs into <paramref name="folder"/> as plain files that work

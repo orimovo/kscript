@@ -563,3 +563,17 @@ test('enum values are enum members whatever the word, one per line, with comment
   assert.match(tokens.find((t) => t.text.includes('a moment')).scopes, /comment/);
   assert.match(scopeOf(tokens, 'if'), /keyword\.control\.flow\.kscript/);
 });
+
+test("a type's field colon is coloured the same written tight or spaced, on any line", async () => {
+  const tokens = tokenize(await load(), [
+    'type Point {',
+    '  x: int',
+    '  y:int',
+    '  z?:Point',
+    '}',
+  ].join('\n'));
+  // y:int on its own line is a field, not an element named y:int.
+  assert.ok(!tokens.some((t) => t.scopes.includes('entity.name.tag')), tokens.filter((t) => t.scopes.includes('entity.name.tag')).map((t) => t.text).join(', '));
+  for (let n = 0; n < 3; n++) assert.match(scopeOf(tokens, ':', n), /punctuation\.separator\.type\.kscript/);
+  assert.match(scopeOf(tokens, 'int', 1), /support\.type\.builtin\.kscript/);
+});

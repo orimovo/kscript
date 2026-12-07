@@ -1400,6 +1400,7 @@
 "vwA1R9rYXKiSUmIsqogfpN":"各列の配置としてleft、center、right（例：['left', 'right']）。数値は既定で右揃えになります。",
 "vy5iDh54zAzkHQoFmS5p58":"イベントが初めて発行されたときに実行されるリスナー（kscript make listener）。",
 "vy6YjDJFHigWgev0JF_NtU":"レコードがデータベースにある場合に true を返します。データベースから読み込まれたか、保存済みであることを意味します。",
+"w23E671d4H0fOHlr0b3pt2":"ルートと API のガイド。",
 "w6rpGDGpmIiX1x6Pm9AgmB":"<a href=\"../reference/methods/jwt.html\">jwt</a>",
 "w73IWlQ7SXf-UpQGsj8ign":"式",
 "w7_TTW4NtT-gEGG1PxeX_W":"<a href=\"../reference/methods/number.html\">number</a>",
