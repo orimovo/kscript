@@ -342,7 +342,8 @@ namespace KScript.Runtime
                     int dot = key.IndexOf('.');
                     if (dot > 0 && !key.StartsWith("@", StringComparison.Ordinal) && !key.Contains("->"))
                     {
-                        ValueFieldDefinition field = package.fields.FirstOrDefault(f => f.Receiver == key.Substring(0, dot) && f.Name == key.Substring(dot + 1))
+                        string receiver = key.Substring(0, dot), name = key.Substring(dot + 1);
+                        ValueFieldDefinition field = package.fields.FirstOrDefault(f => f.Receiver == receiver && f.Name == name)
                             ?? throw new InvalidOperationException($"{package.Name} has no field {key} to give an example to.");
                         field.Info.Example = example;
                         continue;
@@ -393,7 +394,11 @@ namespace KScript.Runtime
                 if (key.StartsWith("@", StringComparison.Ordinal))
                     info = package.commands.TryGetValue(key.Substring(1), out CommandDefinition c) ? c.Info : null;
                 else if (arrow > 0)
-                    info = package.methods.FirstOrDefault(m => m.Receiver == key.Substring(0, arrow) && m.Name == key.Substring(arrow + 2))?.Info;
+                {
+                    // Worked out once, not for each method looked at: a package registers hundreds.
+                    string receiver = key.Substring(0, arrow), name = key.Substring(arrow + 2);
+                    info = package.methods.FirstOrDefault(m => m.Name == name && m.Receiver == receiver)?.Info;
+                }
                 else
                     info = null;
                 return info ?? throw new InvalidOperationException($"{package.Name} has no command or method {key} to give {what} to.");

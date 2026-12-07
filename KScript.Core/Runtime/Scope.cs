@@ -288,7 +288,7 @@ namespace KScript.Runtime
         /// can't change while the loop runs. Null for a name not set, a function, a type or a record field,
         /// and, when the loop sets it, a const or a typed variable, which the long way checks.
         /// </summary>
-        internal Scope TryBorrow(string name, bool assigned, out object stored, out bool constant, out string type)
+        internal Scope TryBorrow(string name, bool assigned, bool appends, out object stored, out bool constant, out string type)
         {
             stored = null;
             constant = false;
@@ -299,7 +299,10 @@ namespace KScript.Runtime
                 lock (s.vars)
                 {
                     if (!s.vars.TryGetStored(name, out object held) || held is FieldBinding or UserFunction or IDeclaredType) return null;
-                    if (assigned && (s.constants != null && s.constants.Contains(name) || s.types != null && s.types.ContainsKey(name) || s.visiblePatterns != null))
+                    // A list declared with a type of item that the loop only adds to with += [...] is borrowed: the
+                    // loop checks each item, and gives the list back to be converted as ever when one isn't of the type.
+                    if (assigned && (s.constants != null && s.constants.Contains(name) || s.visiblePatterns != null
+                        || s.types != null && s.types.TryGetValue(name, out string typed) && !(appends && AppendsItems(typed))))
                         return null;
                     stored = held;
                     constant = s.constants != null && s.constants.Contains(name);
