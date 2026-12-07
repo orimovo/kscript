@@ -343,7 +343,7 @@ fn download() {
   return @response({
     apps: $apps->filter(fn(a) => $a.included)->map(fn(a) => { app: $a.client_name, data: $a.data }),
     not_included: $apps->filter(fn(a) => not $a.included)->map(.client_name),
-  })->with_header('Content-Disposition', 'attachment; filename="my-data.json"')
+  })->with(headers: { 'Content-Disposition': 'attachment; filename="my-data.json"' })
 }
 ```
 

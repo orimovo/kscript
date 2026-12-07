@@ -219,6 +219,8 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a color | `->contrast(other)` | `->contrast_ratio(other)` |
 | a query, a model | `->avg(column)` | `->average(column)` |
 | a url | `->with_query(values)` | `->with(query: values)`; `->without(query, fragment)` drops whole parts |
+| a response | `->with_status(code)`, `->with_header(name, value)`, `->with_type(type)`, `->with_etag(value?)`, `->with_cache(directives)` | `->with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)` in one call |
+| a response | `->with_cookie(name, value, ...)`, `->without_cookie(name)` | `->with(cookie: @cookie(name, value, ...))`, `->without(cookie: name)` |
 | a date | `->add_years(n)`, `->add_months(n)`, `->add_days(n)` | `->add(years: n, months: n, days: n)`, with `weeks:` too; `->subtract(...)` goes back |
 | a date | `->add_hours(n)`, `->add_minutes(n)` | a duration: `$date + 3h`, `$date - 45m` |
 | a date | `->duration_since(other)` | `$date - $other`, which is a duration |
