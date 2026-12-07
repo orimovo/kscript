@@ -163,7 +163,7 @@ namespace KScript.Language.Tests
         {
             JsonObject caps = Initialize()["result"]["capabilities"].AsObject();
             Assert.Equal(2, caps["textDocumentSync"]["change"].GetValue<int>());
-            foreach (string provider in new[] { "completionProvider", "hoverProvider", "signatureHelpProvider", "definitionProvider", "referencesProvider",
+            foreach (string provider in new[] { "completionProvider", "hoverProvider", "signatureHelpProvider", "definitionProvider", "typeDefinitionProvider", "referencesProvider",
                          "renameProvider", "documentSymbolProvider", "semanticTokensProvider", "codeActionProvider", "documentLinkProvider", "documentHighlightProvider" })
             {
                 Assert.True(caps.ContainsKey(provider), provider);

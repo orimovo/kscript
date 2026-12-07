@@ -352,6 +352,7 @@ namespace KScript.LanguageServer
                 case "textDocument/hover": return Hover(p);
                 case "textDocument/signatureHelp": return SignatureHelp(p);
                 case "textDocument/definition": return Definition(p);
+                case "textDocument/typeDefinition": return TypeDefinition(p);
                 case "textDocument/references": return References(p);
                 case "textDocument/documentHighlight": return Highlights(p);
                 case "textDocument/prepareRename": return PrepareRename(p);
@@ -411,6 +412,7 @@ namespace KScript.LanguageServer
                 ["hoverProvider"] = true,
                 ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", ",", ":"), ["retriggerCharacters"] = new JsonArray(",", ":", " ") },
                 ["definitionProvider"] = true,
+                ["typeDefinitionProvider"] = true,
                 ["referencesProvider"] = true,
                 ["documentHighlightProvider"] = true,
                 ["renameProvider"] = new JsonObject { ["prepareProvider"] = true },
@@ -696,6 +698,22 @@ namespace KScript.LanguageServer
             }
             JsonArray locations = new JsonArray();
             foreach (SourceLocation location in service.GetDefinition(a, Offset(a.Source, p["position"])))
+            {
+                locations.Add((JsonNode)Location(doc, a, location));
+            }
+            return locations;
+        }
+
+        /// <summary>Go to Type Definition: where the type of the value at the position is declared ($point -> type Point).</summary>
+        private JsonNode TypeDefinition(JsonNode p)
+        {
+            DocumentAnalysis a = Analysis(p, out OpenDocument doc);
+            if (a == null)
+            {
+                return null;
+            }
+            JsonArray locations = new JsonArray();
+            foreach (SourceLocation location in service.GetTypeDefinition(a, Offset(a.Source, p["position"])))
             {
                 locations.Add((JsonNode)Location(doc, a, location));
             }
