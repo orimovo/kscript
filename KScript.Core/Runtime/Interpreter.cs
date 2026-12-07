@@ -1410,6 +1410,24 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>As <see cref="CallPlain"/>, for a call a site made straight into a function's body (see UserFunction.Direct).</summary>
+        internal object CallDirect(UserFunction.DirectCall direct, FastBlocks.Cell[] frame)
+        {
+            StrongBox<int> box = Depth();
+            int depth = box.Value + 1;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw new KScriptException($"Too much recursion: more than {Math.Min(depth - 1, Options.MaxCallDepth)} function calls inside each other.", ErrorTypes.Limit);
+            box.Value = depth;
+            try
+            {
+                return direct.Function.RunDirect(direct, frame);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
         /// <summary>This thread's call depth for this interpreter.</summary>
         private StrongBox<int> Depth()
         {
