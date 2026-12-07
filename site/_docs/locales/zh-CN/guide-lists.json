@@ -1,6 +1,7 @@
 {
 "0AT1BxTXmSyp8OzWkDCYp4":"比较列表 · KScript 文档",
 "0n21eWgbInvkcKcyX4eoWX":"<a href=\"../../guide/lists/maps.html\" aria-current=\"page\">映射</a>",
+"2NRvMH52ZhvD8ju9hwqhT7":"键会像所有映射键一样转换为文本，值为 null 的键会以 <code>Null</code> 错误停止脚本。",
 "3posiQvP1Gc3uiDM2WL0hG":"列表可以使用 ->difference(other) 、->intersect(other) 和 ->union(other) 进行集合式比较。每个方法都保留第一个列表的顺序，每个项只返回一次，并使用 == … 匹配项：",
 "5VobSrfGr4qxz0TTG5dvs1":"<a href=\"../../guide/lists/maps.html\">映射</a>",
 "62Z6Q8W933kJmIvDfr1gtr":"映射中缺失的键会得到 <code>null</code>。带类型的记录仍保留其常规字段检查。空的输入列表得到 <code>[]</code>,<code>pluck([])</code> 为每个输入项生成一个空映射。重复的键只出现一次,并按请求的顺序排列。",
@@ -55,6 +56,7 @@
 "mAopTujNDecSgjDtkoSqTr":"使用 pluck(key) 按顺序从每个项中读取字段。向 pluck 传入键的列表，即可为每个项生成一个新的映射。键可以是裸名称、带引号的字符串或变量。",
 "nYwRv2boKxlbVvgc-tpSn1":"<a class=\"prev\" href=\"../../guide/lists/introduction.html\"><span>上一篇</span>简介</a><a class=\"next\" href=\"../../guide/lists/finding-and-counting-items.html\"><span>下一篇</span>查找和计数项</a>",
 "qWJITpDnHzk-kAweGTq-Lq":"<code>-&gt;common(count?, least, by?)</code>统计每个项目出现的次数，并按该次数顺序返回各项，每项只出现一次。不带<code>least</code>时最常见的排在前面；带<code>least</code>时最少见的排在前面。<code>count</code>只保留前面指定数量的项目，不指定时返回所有不重复的项目。出现次数相同的项目保持它们在列表中首次出现的顺序，且每项原样返回，因此数字仍为数字：",
+"rQLQIjd5jaWKolvHRFTBvj":"方括号中的键在创建映射时计算，因此映射可以用只有运行时才知道的值作为键。这样就不必先建一个空映射再设置键：",
 "rftpd3bvpp_wzWrZRFa1AH":"<a href=\"../../guide/lists/introduction.html\">简介</a>",
 "sIIQ7PgNBROOLBPtiNQdc-":"<a href=\"../../guide/lists/finding-and-counting-items.html\">查找和计数项</a>",
 "sRJc-8YjR3-6GPFd4aAApj":"->common(count?, least, by?) 会统计每个项出现的次数，并按此顺序返回这些项，每项只返回一次。不带 least 时最常见的排在最前；带 least 时则最稀少的排在最前……",

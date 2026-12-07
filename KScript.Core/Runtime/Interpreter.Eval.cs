@@ -474,6 +474,14 @@ namespace KScript.Runtime
 
         #region Evaluation
 
+        /// <summary>The key a computed map key (<c>{ [$name]: 1 }</c>) gives: its value as text, which null can't be.</summary>
+        internal string ComputedKey(MapEntryNode entry, object key, EvalContext ctx)
+        {
+            key = Values.Unwrap(key);
+            if (key == null) throw Fail(entry.KeyExpr, ctx, $"The key {entry.Key} is null, and a map key can't be.", ErrorTypes.Null);
+            return Values.ToStr(key);
+        }
+
         internal KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
         {
             return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(PointAt(node, null, ctx.Origin?.Value)), OffsetModule = ctx.Module };
@@ -621,7 +629,10 @@ namespace KScript.Runtime
                 case MapNode map:
                 {
                     var dict = new Dictionary<string, object>();
-                    foreach (MapEntryNode entry in map.Entries) dict[entry.Key] = Evaluate(entry.Value, scope, ctx);
+                    foreach (MapEntryNode entry in map.Entries)
+                    {
+                        dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Evaluate(entry.Value, scope, ctx);
+                    }
                     return dict;
                 }
 
