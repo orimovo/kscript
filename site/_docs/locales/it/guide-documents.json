@@ -135,6 +135,7 @@
 "WrKMlEFUiyd8aDqEu64Jl3":"<a href=\"#parts-as-components\">Parti come componenti</a>",
 "X3_f3rsjRK4_DQ7VvSvrjw":"<code>to:</code> salva il documento quando il blocco termina. L'estensione determina il formato e un elenco di percorsi salva più formati:",
 "XOkGd4Cm3Bmxy2PEK2KRGG":"<a href=\"../guide/documents/footnotes-and-cross-references.html\">Note a piè di pagina e riferimenti incrociati</a>",
+"XVKQDb7_eNMiXNoc6tuAMa":"<code>Paragraph(lines)</code> mantiene gli a capo, come in un indirizzo o in una poesia. <code>align:</code> (left, center, right, justify) sostituisce l'allineamento del documento.",
 "Xjm8Pl0OWMpLKN8JMarW82":"<code>Letter</code> dispone una lettera attorno ai paragrafi al suo interno. Negli indirizzi, <code>\\n</code> inizia una nuova riga:",
 "Y8Aq2_kjlCGuMEzWhJQFiJ":"KScript.Document scrive documenti scientifici e professionali: articoli, rapporti, lettere e fatture. Uno script può salvare lo stesso documento come <strong>PDF</strong>, <strong>Word</strong> (.docx), <strong>LaTeX</strong> (.tex), <strong>Markdown</strong> e <strong>HTML</strong>. Supporta formule LaTeX, sezioni numerate, tabelle e figure, citazioni da BibTeX, note a piè di pagina e riferimenti incrociati. Il PDF è generato direttamente da KScript, quindi non serve installare TeX, Word o altri programmi.",
 "Y8mrQIVrdKRv2PNQZAHYiV":"Il riepilogo sotto il titolo.",

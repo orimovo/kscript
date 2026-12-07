@@ -267,6 +267,7 @@
 "dreCB4JTi3YUpIkBsWUzOh":"应用返回令牌的位置。",
 "eKh8_lw2T0ky9KnHQSi4Hc":"谁",
 "eq8dB1lgbVqprOPLSJTzAQ":"会话",
+"eqrKX5dPul7xyqF8VF4Y54":"<code>/auth</code> 把浏览器送到 <code>{interaction}/{uid}</code>(默认为 <code>/interaction/{uid}</code>):你为这一登录步骤准备的页面。<code>@oidc_interaction($uid)</code> 返回该步骤;如果这个浏览器没有开始它或它已过期,则返回 null。它的 <code>prompt</code> 说明要显示什么:<code>login</code>(登录或创建账号)或 <code>consent</code>(这个应用能否知道对方是谁)。有人登录后,把浏览器送到该步骤的 <code>resume</code>。对于授权同意,向你自己的路由提交表单,并用 <code>@oidc_consent($uid, allow)</code> 回应,它会给出下一步要去的地址。<code>@oidc_abort($uid)</code> 会取消。",
 "etQuEQn-vpIYwCQuocjdK7":"在每项能力之前做出决定",
 "evYYSLl2ZDooJLCJZBumEw":"账户的 API 令牌，用于创建或撤销令牌。",
 "fA96NovRb_fI3V0xtYTEiz":"<a href=\"#testing-as-a-guest\">以访客身份测试</a>",

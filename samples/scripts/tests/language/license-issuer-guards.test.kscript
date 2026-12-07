@@ -26,7 +26,7 @@ fn run_issuer(
 
 describe(name: 'License issuer preconditions') {
   before_each {
-    log_provider(type: 'memory', replace: true)
+    log_provider(type: 'memory', replace)
     $ledger = { issued: [] }
   }
 
