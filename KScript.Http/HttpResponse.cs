@@ -6,7 +6,7 @@ namespace KScript.Http
     /// <summary>
     /// What a controller or middleware answers with: a status, headers, a content type and a body. Made by
     /// <c>@response()</c>, <c>@view()</c> and <c>@redirect()</c>, and by <c>$next($request)</c> in middleware, which
-    /// can change it with <c>->with_header()</c> and <c>->with_status()</c> before passing it on.
+    /// can change it with <c>->with(headers:, status:)</c> before passing it on.
     /// </summary>
     public sealed class HttpResponse : IKObject
     {
@@ -71,42 +71,86 @@ namespace KScript.Http
                 case "header":
                     result = Headers.TryGetValue(call.Str(0), out object h) ? (Values.Unwrap(h) is List<object> all ? all.FirstOrDefault() : h) : null;
                     return true;
-                case "with_status":
-                    Status = call.Int(0);
+                case "with":
+                    With(call);
                     result = this;
                     return true;
-                case "with_header":
-                    string header = call.Str(0), text = Values.ToStr(call.Arg(1));
-                    // Set-Cookie is the header that repeats: each call adds a cookie rather than replacing the last.
-                    if (string.Equals(header, "Set-Cookie", StringComparison.OrdinalIgnoreCase) && Headers.TryGetValue(header, out object set))
-                        Headers[header] = Values.Unwrap(set) is List<object> list ? new List<object>(list) { text } : new List<object> { set, text };
-                    else Headers[header] = text;
-                    result = this;
-                    return true;
-                case "with_cookie":
-                    AddCookie(CookieHeader(call, call.Str(0), Values.ToStr(call.Need(1)), clear: false));
-                    result = this;
-                    return true;
-                case "without_cookie":
-                    AddCookie(CookieHeader(call, call.Str(0), string.Empty, clear: true));
-                    result = this;
-                    return true;
-                case "with_etag":
-                    bool weak = Values.Truthy(call.Arg(1, "weak"));
-                    Headers["ETag"] = call.Arg(0, "value") is object value ? HttpCaching.TagFor(value, weak) : HttpCaching.Tag(this, weak);
-                    result = this;
-                    return true;
-                case "with_cache":
-                    Headers["Cache-Control"] = HttpCaching.CacheControl(call.Str(0));
-                    result = this;
-                    return true;
-                case "with_type":
-                    ContentType = call.Str(0);
+                case "without":
+                    Without(call);
                     result = this;
                     return true;
                 default:
                     result = null;
                     return false;
+            }
+        }
+
+        /// <summary>
+        /// ->with(status:, type:, headers:, cookie:, etag, weak, etag_from:, cache:): every change to a response in one
+        /// call, applied in that order so the ETag is a hash of the final body and headers.
+        /// </summary>
+        private void With(CallContext call)
+        {
+            if (call.Arg(0, "status") is object status && status != null) Status = Values.ToInt(status, "status");
+            if (call.Arg(1, "type") is object type && type != null) ContentType = Values.ToStr(type);
+            if (call.Arg(2, "headers") is object headers && headers != null)
+            {
+                if (Values.Unwrap(headers) is not IDictionary<string, object> map)
+                    throw call.Error("headers: takes a map of names and values: headers: { 'X-Frame-Options': 'DENY' }.", ErrorTypes.Argument);
+                foreach (var (name, value) in map) SetHeader(name, Values.ToStr(value));
+            }
+            foreach (IDictionary<string, object> cookie in Cookies(call, call.Arg(3, "cookie"), name: false))
+                AddCookie(CookieHeader(call, cookie, clear: false));
+            bool weak = Values.Truthy(call.Arg(5, "weak"));
+            if (call.Arg(6, "etag_from") is object from && from != null) Headers["ETag"] = HttpCaching.TagFor(from, weak);
+            else if (Values.Truthy(call.Arg(4, "etag"))) Headers["ETag"] = HttpCaching.Tag(this, weak);
+            else if (weak) throw call.Error("weak is for an ETag: write ->with(etag, weak).", ErrorTypes.Argument);
+            if (call.Arg(7, "cache") is object cache && cache != null) Headers["Cache-Control"] = HttpCaching.CacheControl(Values.ToStr(cache));
+        }
+
+        /// <summary>->without(cookie:, headers:): tells the browser to delete cookies, and drops headers.</summary>
+        private void Without(CallContext call)
+        {
+            foreach (IDictionary<string, object> cookie in Cookies(call, call.Arg(0, "cookie"), name: true))
+                AddCookie(CookieHeader(call, cookie, clear: true));
+            if (call.Arg(1, "headers") is object headers && headers != null)
+            {
+                IEnumerable<object> names = Values.Unwrap(headers) is IEnumerable<object> list && headers is not string ? list : new object[] { headers };
+                foreach (object name in names)
+                {
+                    string key = Headers.Keys.FirstOrDefault(k => string.Equals(k, Values.ToStr(name), StringComparison.OrdinalIgnoreCase));
+                    if (key != null) Headers.Remove(key);
+                }
+            }
+        }
+
+        /// <summary>Sets a header. Set-Cookie is the header that repeats: each one adds a cookie rather than replacing the last.</summary>
+        private void SetHeader(string header, string text)
+        {
+            if (string.Equals(header, "Set-Cookie", StringComparison.OrdinalIgnoreCase))
+            {
+                AddCookie(text);
+                return;
+            }
+            string key = Headers.Keys.FirstOrDefault(k => string.Equals(k, header, StringComparison.OrdinalIgnoreCase)) ?? header;
+            Headers[key] = text;
+        }
+
+        /// <summary>
+        /// The cookies given to cookie:, each a map from @cookie(). One cookie or a list of them; ->without() also
+        /// takes a cookie's name on its own.
+        /// </summary>
+        private static IEnumerable<IDictionary<string, object>> Cookies(CallContext call, object given, bool name)
+        {
+            if (given == null) yield break;
+            IEnumerable<object> all = Values.Unwrap(given) is List<object> list ? list : new[] { given };
+            foreach (object one in all)
+            {
+                if (Values.Unwrap(one) is IDictionary<string, object> cookie) yield return cookie;
+                else if (name && Values.Unwrap(one) is string text) yield return new Dictionary<string, object> { ["name"] = text };
+                else throw call.Error(name
+                    ? "cookie: takes a cookie's name, or a cookie from @cookie(name, path:, domain:) when it was set with a path or domain."
+                    : "cookie: takes a cookie made with @cookie(name, value, expires?: duration, ...): ->with(cookie: @cookie('theme', 'dark', expires: 30d)).", ErrorTypes.Argument);
             }
         }
 
@@ -118,19 +162,31 @@ namespace KScript.Http
         }
 
         /// <summary>
-        /// A Set-Cookie header from ->with_cookie(name, value, expires:, path:, domain:, http_only:, secure:, same_site:).
-        /// The value is URL-encoded. Cookies are HttpOnly and SameSite=Lax unless told otherwise, and Secure on https
-        /// requests (and always with same_site: none, which browsers require).
+        /// A cookie from @cookie(name, value, expires:, path:, domain:, http_only, secure, same_site:), as a map that
+        /// ->with(cookie:) turns into a Set-Cookie header.
         /// </summary>
-        private static string CookieHeader(CallContext call, string name, string value, bool clear)
+        internal static Dictionary<string, object> MakeCookie(CallContext call)
         {
+            var cookie = new Dictionary<string, object> { ["name"] = call.Str(0), ["value"] = Values.ToStr(call.Arg(1, "value") ?? string.Empty) };
+            foreach (var (option, at) in new[] { ("expires", 2), ("path", 3), ("domain", 4), ("http_only", 5), ("secure", 6), ("same_site", 7) })
+                if (call.Arg(at, option) is object value && value != null) cookie[option] = value;
+            return cookie;
+        }
+
+        /// <summary>
+        /// A Set-Cookie header from a cookie map. The value is URL-encoded. Cookies are HttpOnly and SameSite=Lax unless
+        /// told otherwise, and Secure on https requests (and always with same_site: none, which browsers require).
+        /// </summary>
+        private static string CookieHeader(CallContext call, IDictionary<string, object> cookie, bool clear)
+        {
+            object Option(string option) => cookie.TryGetValue(option, out object v) ? v : null;
+            string name = Values.ToStr(Option("name") ?? string.Empty);
+            string value = clear ? string.Empty : Values.ToStr(Option("value") ?? string.Empty);
             if (name.Length == 0 || name.Any(c => c <= ' ' || c >= 127 || "()<>@,;:\\\"/[]?={}".Contains(c)))
                 throw call.Error($"'{name}' can't be a cookie name. Use letters, digits, - and _.", ErrorTypes.Argument);
-            int at = clear ? 1 : 2;
-            object Option(int offset, string option) => call.Arg(at + offset, option);
             var header = new System.Text.StringBuilder(name).Append('=').Append(Uri.EscapeDataString(value));
-            string path = Option(1, "path") is object p && p != null ? Values.ToStr(p) : "/";
-            string domain = Option(2, "domain") is object d && d != null ? Values.ToStr(d) : null;
+            string path = Option("path") is object p && p != null ? Values.ToStr(p) : "/";
+            string domain = Option("domain") is object d && d != null ? Values.ToStr(d) : null;
             if (path.Any(c => char.IsControl(c) || c == ';') || (domain != null && domain.Any(c => char.IsControl(c) || c == ';')))
                 throw call.Error("A cookie's path and domain can't hold ; or control characters.", ErrorTypes.Argument);
             header.Append("; Path=").Append(path);
@@ -140,18 +196,18 @@ namespace KScript.Http
                 header.Append("; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
                 return header.ToString();
             }
-            if (Option(0, "expires") is object expires && expires != null)
+            if (Option("expires") is object expires && expires != null)
             {
                 double seconds = Duration.Seconds(expires, "expires");
                 header.Append("; Max-Age=").Append(((long)Math.Max(0, seconds)).ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
-            bool httpOnly = Option(3, "http_only") is not object h || h == null || Values.Truthy(h);
+            bool httpOnly = Option("http_only") is not object h || h == null || Values.Truthy(h);
             if (httpOnly) header.Append("; HttpOnly");
-            string sameSite = Option(5, "same_site") is object ss && ss != null ? Values.ToStr(ss).Trim().ToLowerInvariant() : "lax";
+            string sameSite = Option("same_site") is object ss && ss != null ? Values.ToStr(ss).Trim().ToLowerInvariant() : "lax";
             if (sameSite is not ("lax" or "strict" or "none")) throw call.Error($"same_site must be lax, strict or none, not '{sameSite}'.", ErrorTypes.Argument);
             header.Append("; SameSite=").Append(char.ToUpperInvariant(sameSite[0])).Append(sameSite, 1, sameSite.Length - 1);
             bool https = RequestContext.Current(call.Host)?.Request?.GetValueOrDefault("scheme") is string scheme && scheme == "https";
-            bool secure = Option(4, "secure") is object sec && sec != null ? Values.Truthy(sec) : https;
+            bool secure = Option("secure") is object sec && sec != null ? Values.Truthy(sec) : https;
             if (secure || sameSite == "none") header.Append("; Secure");
             return header.ToString();
         }
@@ -168,13 +224,10 @@ namespace KScript.Http
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
             ("header", "name", "One header (or null). For Set-Cookie set more than once, the first; .headers has them all.", KType.String),
-            ("with_status", "code", "Changes the status code and returns the response.", KType.HttpResponse),
-            ("with_header", "name, value", "Sets a header and returns the response: $next($request)->with_header('X-Frame-Options', 'DENY'). Set-Cookie adds a cookie each time instead of replacing the last.", KType.HttpResponse),
-            ("with_type", "type", "Changes the Content-Type and returns the response.", KType.HttpResponse),
-            ("with_cookie", "name, value, expires?: duration, path?, domain?, http_only?: bool, secure?: bool, same_site?: lax|strict|none", "Sets a cookie and returns the response. The cookie is HttpOnly and SameSite=Lax unless told otherwise, Secure on https, and lasts for the browser session unless expires: is given (such as 30d).", KType.HttpResponse),
-            ("without_cookie", "name, path?, domain?", "Tells the browser to delete a cookie and returns the response. Give the path and domain it was set with.", KType.HttpResponse),
-            ("with_etag", "value?, weak?: bool", "Sets the ETag: a hash of the value, or of the body without one. Add the etag middleware (or etag=\"true\") to answer If-None-Match with 304.", KType.HttpResponse),
-            ("with_cache", "directives", "Sets Cache-Control: ->with_cache('public, max-age=300'), or a number of seconds: ->with_cache(300).", KType.HttpResponse),
+            ("with", "status?: int, type?: string, headers?: map, cookie?: any, etag?: bool, weak?: bool, etag_from?: any, cache?: any",
+                "The response with changes, in one call: a status, a Content-Type, headers, cookies from @cookie(), an ETag (etag for a hash of the body, etag_from: for a hash of a value, weak for a weak one) and Cache-Control (cache: 'public, max-age=300', or seconds). $next($request)->with(headers: { 'X-Frame-Options': 'DENY' }).", KType.HttpResponse),
+            ("without", "cookie?: any, headers?: any",
+                "The response telling the browser to delete cookies (a name, a list of names, or @cookie(name, path:, domain:) for one set with a path or domain), and without some headers: ->without(cookie: 'theme').", KType.HttpResponse),
         };
     }
 

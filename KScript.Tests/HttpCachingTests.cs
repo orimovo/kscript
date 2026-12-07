@@ -18,13 +18,13 @@ public class HttpCachingTests
             <return value="'weak'" />
           </fn>
           <fn name="tagged">
-            <return value="@response('hi')->with_etag()->with_cache(300)" />
+            <return value="@response('hi')->with(etag, cache: 300)" />
           </fn>
           <fn name="tagged_value">
-            <return value="@response('hi')->with_etag('v1', weak: true)->with_cache('no-store')" />
+            <return value="@response('hi')->with(etag_from: 'v1', weak, cache: 'no-store')" />
           </fn>
           <fn name="private">
-            <return value="@response('mine')->with_cache('private, max-age=60')" />
+            <return value="@response('mine')->with(cache: 'private, max-age=60')" />
           </fn>
           <fn name="missing">
             <do>@abort(404)</do>
@@ -48,7 +48,7 @@ public class HttpCachingTests
           <Get path="/counted" middleware="cache_response:1m"><return value="'count ' + @counter()" /></Get>
           <Get path="/counted-default" middleware="cache_response, etag"><return value="'count ' + @counter()" /></Get>
           <Get path="/private" to="c.private" middleware="cache_response" />
-          <Get path="/sets-cookie" middleware="cache_response"><return value="@response('count ' + @counter())->with_header('Set-Cookie', 'seen=1')" /></Get>
+          <Get path="/sets-cookie" middleware="cache_response"><return value="@response('count ' + @counter())->with(headers: { 'Set-Cookie': 'seen=1' })" /></Get>
           <Post path="/counted-post" middleware="cache_response"><return value="'count ' + @counter()" /></Post>
           <fn name="counter">
             <do>@write_text('count.txt', ((@exists('count.txt') ? @read_text('count.txt') : '0')->to_number() + 1)->to_string())</do>
