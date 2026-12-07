@@ -17,6 +17,7 @@
 "2cwhNsqx3G5X5uYEdetKI9":"Las funciones que escribir, separadas por comas (por defecto index)",
 "2hAAXQRJ_wECAdkrHEhT1o":"Lee los colores de este archivo JSON en su lugar, como theme.json con { \"colors\": { \"primary\": \"…\" } }",
 "3EzgKYaXxwp2AoW26sosbj":"<a href=\"#make-settings\">Ajustes</a>",
+"3f4Ltd1zjkwqIL6Y5Div3J":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> crea un archivo donde el proyecto guarda ese tipo de archivo y crea cualquier carpeta que necesite. Los scripts se escriben en el formato del proyecto (<code>.kscript</code>, salvo que <code>make.syntax</code> en kscript.json diga <code>xml</code>). Separa los nombres con comas para crear varios a la vez (<code>kscript make type Line,Row,Column</code>); no se crea nada si alguno de los archivos ya existe. <code>kscript make --list</code> muestra esta lista y <code>kscript make &lt;type&gt; --help</code> muestra una entrada.",
 "4YMPUq8FDYAfNcSmEI5yG7":"El alto (por defecto 360)",
 "4iANCTVGEhcZ27ZkfkU8xK":"<a href=\"#make-desktop-apps\">Aplicaciones de escritorio</a>",
 "4pCfeE-gGKu5RwBBB1lziW":"El ancho (por defecto 480)",
