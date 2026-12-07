@@ -1,0 +1,25 @@
+import KScript.Test
+
+describe(name: 'A provider given its own level') {
+  test(name: 'gets entries below info when no logging.level is set') {
+    log_provider(type: 'memory', level: 'debug', replace)
+    $log->debug('Cache miss')
+    $log->trace('Too detailed')
+    expect($log->entries()->map(.message), same: ['Cache miss'])
+  }
+
+  test(name: 'is asked about by is_enabled') {
+    log_provider(type: 'memory', level: 'trace', replace)
+    expect($log->is_enabled('trace'), same: true)
+  }
+}
+
+describe(name: 'A provider without a level') {
+  test(name: 'keeps to info and above') {
+    log_provider(type: 'memory', replace)
+    $log->debug('Hidden')
+    $log->info('Shown')
+    expect($log->entries()->map(.message), same: ['Shown'])
+    expect($log->is_enabled('debug'), same: false)
+  }
+}

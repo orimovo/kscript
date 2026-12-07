@@ -19,7 +19,7 @@ public class MethodGuideTests
 {
     /// <summary>Every type that has built-in methods, from every package.</summary>
     private static readonly Lazy<Dictionary<string, List<string>>> Methods = new(() =>
-        LanguageCatalog.Default.Methods.GroupBy(m => m.ReceiverType, StringComparer.Ordinal)
+        LanguageCatalog.Default.Methods.Where(m => !m.Planned).GroupBy(m => m.ReceiverType, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(m => m.Name).Distinct().ToList(), StringComparer.Ordinal));
 
     /// <summary>
