@@ -1,0 +1,110 @@
+import KScript.Run
+import KScript.IO
+
+/// nginx in front of the project: it takes the requests, serves folders of
+/// files itself and passes everything else to the project. $setup->provide([
+/// Nginx(serve: { downloads: 'files' })]). It runs as its own container
+/// (nginx-unprivileged), read only.
+type Nginx extends Provider {
+  /// The service's name: what other containers, and a server's web front,
+  /// reach it as.
+  name: string = 'nginx'
+
+  /// The nginx-unprivileged image's version.
+  version: string = '1.27-alpine'
+
+  /// The port nginx listens on.
+  port: int = 8080
+
+  /// The project's own nginx config (a server { } block) to use instead of the
+  /// one Nginx writes, which passes every request to the project.
+  config?: string
+
+  /// More config files the config includes, put beside it in /etc/nginx/.
+  includes: list = []
+
+  /// Folders nginx serves itself, by the address they are at: { v: 'v' } serves
+  /// the folder v at /v/. Each is a folder in the project here, and in the
+  /// deploy folder on a server.
+  serve: map = {}
+
+  /// Networks made outside the project that nginx joins as well, such as a
+  /// server's shared network its web front reaches it on.
+  networks: list = []
+
+  /// The most memory nginx may use.
+  memory: string = '128m'
+
+  /// False to let nginx write outside /tmp.
+  read_only: bool = true
+
+  /// Adds the nginx service.
+  fn provide(setup: Setup) {
+    $html = '/usr/share/nginx/html'
+    $files = { '/etc/nginx/conf.d/default.conf': $this->config_file($setup) }
+    for path in .includes {
+      $files["/etc/nginx/{@file($path).name}"] = $path
+    }
+    for at, folder in .serve {
+      $files["{$html}/{$at->strip(prefix: '/')->trim('/', end)}"] = $folder
+    }
+    $setup->service(
+      name: .name,
+      image: "nginxinc/nginx-unprivileged:{.version}",
+      package: 'nginx',
+      ports: [.port],
+      files: $files,
+      memory: .memory,
+      read_only: .read_only,
+      networks: .networks,
+    )
+  }
+
+  /// The config nginx runs: the project's own, else one Nginx writes into
+  /// .kscript/nginx/ that serves the folders and passes the rest to the
+  /// project.
+  fn config_file(setup: Setup): string {
+    if .config != null {
+      return .config
+    }
+    $path = ".kscript/nginx/{.name}.conf"
+    @write(
+      @join_path($setup.root, $path),
+      $this->config_text($setup),
+      as: lines
+    )
+    return $path
+  }
+
+  /// The lines of the config Nginx writes.
+  fn config_text(setup: Setup): list {
+    $target = $setup.service_name ?? 'app'
+    $app_port = $setup.port ?? 8080
+    $lines = [
+      'server {',
+      "  listen {.port};",
+      '  server_name _;',
+      '  root /usr/share/nginx/html;',
+      '  server_tokens off;',
+      '  absolute_redirect off;',
+      // Docker's own DNS, so the project is looked up for each request and
+      // nginx keeps running while it restarts.
+      '  resolver 127.0.0.11 valid=10s ipv6=off;',
+      '  set $app http://' + $target + ':' + "{$app_port};",
+    ]
+    for at in .serve->keys() {
+      $address = $at->strip(prefix: '/')->trim('/', end)
+      $lines = $lines + ["  location /{$address}/ {{ autoindex on; }}"]
+    }
+    return $lines + [
+      '  location / {',
+      '    proxy_pass $app;',
+      '    proxy_http_version 1.1;',
+      '    proxy_set_header Host $http_host;',
+      '    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;',
+      '    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;',
+      '  }',
+      '}',
+    ]
+  }
+}

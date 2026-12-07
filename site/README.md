@@ -31,39 +31,27 @@ kscript check site
   dresses the docs in it. Both read their colours from `_data/palette.json`.
   The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
 
-On the server (`deploy/server`), nginx sits in front: it serves every
-release's files at `/v/<version>/` and every release's docs, written by
-`kscript docs --export-to`, at `/docs/<version>/` (`/docs/` is the newest), and
-passes everything else to this site. The download page reads
-`_releases/index.json`, which is the server's `v/index.json` mounted in; without
-it the site still works, it just names no version. `site.yml` builds and
-deploys both images, and publishes each release's files and docs.
+On the server, nginx sits in front: it serves every release's files at
+`/v/<version>/` and every release's docs, written by `kscript docs
+--export-to`, at `/docs/<version>/` (`/docs/` is the newest), and passes
+everything else to this site. The download page reads `_releases/index.json`,
+which is the server's `v/index.json` mounted in; without it the site still
+works, it just names no version.
 
-The releases page lists every release with its notes and downloads, from
-`assets/releases.json`, which `.github/scripts/site-releases.sh` writes from
-GitHub's releases when the site is deployed (it isn't in git). Run that script
-first to see the page with releases on your computer. Downloads link to the
-server's own copy under `/v/` when it has one.
+All of that is the `production` environment,
+[`environments/production.kscript`](environments/production.kscript): the site
+runs in Docker, `Nginx` (with `_deploy/nginx.conf`) is in front, and `Server`
+deploys it to `/opt/kscript-site`. The providers are installed in `providers/`
+(`kscript lib add docker`, `server`, `nginx`), and `kscript.json` pins the
+KScript release the image runs.
 
-## Made with KScript
-
-Every site KScript serves shows a "Made with KScript" badge in its footer.
-Its look is one file, `assets/badge/made-with-kscript.css`, and its art is the
-logo's own strokes in `assets/art/`, so a change here reaches every site:
-orimovo.co.uk, account.orimovo.co.uk and Outcoded load the stylesheet from
-`https://kscript.orimovo.co.uk/assets/badge/made-with-kscript.css`. Each of
-those sites keeps the same markup and only its own words:
-
-```html
-<link rel="stylesheet" href="https://kscript.orimovo.co.uk/assets/badge/made-with-kscript.css">
-
-<a class="ks-made" href="https://kscript.orimovo.co.uk/"><span class="ks-mark" aria-hidden="true"><i
-  class="ks-bs"></i><i class="ks-gt"></i><i class="ks-chev"></i><i class="ks-p"><i
-  class="ks-sel"></i><i class="ks-sq"></i><i class="ks-cur"></i></i></span>Made with KScript</a>
+```sh
+kscript deploy --plan                          # what a deploy would do
+kscript deploy                                 # build, push, swap, check
+kscript deploy --upload dist --to v/0.64.0     # a release's files
+kscript deploy --rollback                      # the image before
 ```
 
-Their content security policy allows `https://kscript.orimovo.co.uk` in
-`style-src` and `img-src`. Keep the class names and the markup stable: a site
-only picks up a change that fits the markup it already has. A site with a light mode adds the class `ks-made-adapts` to the link, and
-the badge turns to light glass when the device asks for light; this site does.
-Here, the badge is `_components/made-with-kscript.kscript`.
+`site.yml` runs these. After each upload the environment's `on_upload`,
+`_deploy/index.kscript`, rewrites `v/index.json` and `docs/versions.json` and
+points `v/latest` and `docs/latest` at the newest release.
