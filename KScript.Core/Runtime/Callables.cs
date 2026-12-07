@@ -747,7 +747,8 @@ namespace KScript.Runtime
         {
             PlainKind.Number => value is double,
             // A whole number, which Values.ConvertTo gives back as the same number.
-            PlainKind.Int => value is double d && Math.Truncate(d) == d,
+            // Below 2^52 by a cast (Math.Truncate is a call), and every double past it is whole (infinity too, as Truncate has it).
+            PlainKind.Int => value is double d && (Math.Abs(d) < 4503599627370496.0 ? (double)(long)d == d : !double.IsNaN(d)),
             PlainKind.String => value is string,
             PlainKind.Bool => value is bool,
             PlainKind.Map => value is Dictionary<string, object>,

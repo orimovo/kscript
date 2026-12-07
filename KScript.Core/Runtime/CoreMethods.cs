@@ -14,7 +14,7 @@ namespace KScript.Runtime
         {
             // A pick from ->combinations() or ->permutations() fills a function that names one parameter per picked item:
             // ->combinations(2)->count_of(fn(left, right) => ...) gets the two picked items, and ->combinations(3) fills fn(first, second, third).
-            if (Values.Unwrap(item) is Arrangement picked && picked.Count >= 2 && ParameterCount(f) == picked.Count)
+            if (item is not (double or string or bool) && Values.Unwrap(item) is Arrangement picked && picked.Count >= 2 && ParameterCount(f) == picked.Count)
                 return c.Call(f, picked.ToArray());
             return TakesIndex(f) ? c.Call(f, item, (double)index) : c.Call(f, item);
         }
