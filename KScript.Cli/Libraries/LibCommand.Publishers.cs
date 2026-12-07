@@ -85,13 +85,18 @@ public static partial class LibCommand
         }
         catch (MissingCatalogEntry) { }
         if (await PublisherRootMatches(client, root, name, revision, discovering: true)) return root with { RootPackageName = name };
-        var provider = root with { Folder = ProvidersFolder + "/" + name };
-        try
-        {
-            await ResolveSubmodule(client, provider, revision);
-            return provider;
-        }
-        catch (MissingCatalogEntry) { return null; }
+        // A provider is one script named for its folder (providers/docker/docker.kscript). Asked of raw files, which
+        // cost no GitHub API quota, so searching every listed repository for one stays cheap.
+        return await PublishesProvider(client, root.Repository, revision, name) ? root with { Folder = ProvidersFolder + "/" + name } : null;
+    }
+
+    private static async Task<bool> PublishesProvider(HttpClient client, string repository, string revision, string name)
+    {
+        string file = Uri.EscapeDataString(name);
+        using var response = await client.GetAsync($"https://raw.githubusercontent.com/{repository}/{revision}/{ProvidersFolder}/{file}/{file}.kscript");
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     private static async Task<JsonDocument> ReadPublisherConfig(HttpClient client, string repository, string revision, string folder = null)

@@ -22,6 +22,8 @@ public sealed class LibCommandTests : IDisposable
         internal HttpStatusCode? ContentsStatus { get; set; }
         /// <summary>Folders a contents request finds nothing at (404), such as libraries/docker for a provider.</summary>
         internal HashSet<string> MissingFolders { get; } = new();
+        /// <summary>Files under a commit that raw.githubusercontent.com has, such as providers/docker/docker.kscript.</summary>
+        internal HashSet<string> RawFiles { get; } = new();
         internal HttpStatusCode? ArchiveStatus { get; set; }
         internal List<string> Requests { get; } = new();
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -59,7 +61,7 @@ public sealed class LibCommandTests : IDisposable
                 body = new StringContent("[]");
             else if (request.RequestUri.Host == "raw.githubusercontent.com")
             {
-                status = HttpStatusCode.NotFound;
+                status = RawFiles.Contains(request.RequestUri.AbsolutePath.Split('/', 5)[^1]) ? HttpStatusCode.OK : HttpStatusCode.NotFound;
                 body = new StringContent("");
             }
             else throw new InvalidOperationException($"Unexpected request {request.RequestUri}");
@@ -148,6 +150,7 @@ public sealed class LibCommandTests : IDisposable
         github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0),
             ("providers/docker/README.md", "# Docker", 0), ("libraries/other/index.kscript", "other", 0));
         github.MissingFolders.Add("libraries/docker");
+        github.RawFiles.Add("providers/docker/docker.kscript");
         var result = Add("docker");
         Assert.True(result.Code == ExitCodes.Ok, result.Error);
         Assert.Contains($"https://api.github.com/repos/orimovo/kscript/contents/providers/docker?ref={Sha}", github.Requests);
@@ -404,7 +407,7 @@ public sealed class LibCommandTests : IDisposable
 
     [Theory]
     [InlineData("orimovo/another-sdk")]
-    [InlineData("orimovo/isolink-connect")]
+    [InlineData("orimovo/kscript-libs")]
     [InlineData("waggr-gb/.github")]
     [InlineData("orimovo/_tools")]
     [InlineData("orimovo/-tools")]

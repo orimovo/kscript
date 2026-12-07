@@ -110,7 +110,9 @@ public sealed class EmailVerificationTests : IDisposable
         Map(b.Send("POST", "/api/reg", json: """{ "email": "ada@example.com" }"""));
         string token = Token(b, "10m");
         Assert.Null(Map(b.Send("POST", "/api/verify", json: """{ "token": "not-a-token" }"""))["user"]);
-        Assert.Null(Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token.Substring(0, token.Length - 2) + "00\" }"))["user"]);
+        // Change the last two characters; a token that already ends in "00" gets "11" so it really differs.
+        string tampered = token[..^2] + (token.EndsWith("00") ? "11" : "00");
+        Assert.Null(Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + tampered + "\" }"))["user"]);
 
         now = now.AddMinutes(11);
         Assert.Null(Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token + "\" }"))["user"]);
