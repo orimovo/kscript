@@ -21,6 +21,9 @@
           "include": "#construct"
         },
         {
+          "include": "#enumDeclaration"
+        },
+        {
           "include": "#typeDeclaration"
         },
         {
@@ -499,6 +502,32 @@
         {
           "match": "%%=?|%=|\\*\\*=?|~/=?|->|\\|>|\\?\\?=?|\\?\\.|\\.\\.=?|===|!==|==|!=|<=|>=|\\+=|-=|\\*=|/=|[-+*/%<>=?!]",
           "name": "keyword.operator.kscript"
+        }
+      ]
+    },
+    "enumDeclaration": {
+      "comment": "enum RuleKind { at, from, between }: every word in the braces is one of the enum's values, whatever the word, so at, in or for is never a keyword there. One line, or one value per line.",
+      "begin": "(?<![\\w$@.-])(enum)[ \\t]+([A-Za-z_]\\w*)[ \\t]*(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.kscript"
+        },
+        "2": {
+          "name": "entity.name.type.kscript"
+        }
+      },
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "match": "[A-Za-z_]\\w*",
+          "name": "variable.other.enummember.kscript"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.kscript"
         }
       ]
     },

@@ -274,8 +274,16 @@ namespace KScript.Runtime
                 {
                     if (s.constants != null && s.constants.Contains(name) || s.types != null && s.types.ContainsKey(name) || s.visiblePatterns != null) return false;
                     ref object place = ref s.vars.Place(name);
-                    if (Unsafe.IsNullRef(ref place) || place is not double x || Interpreter.PlainNumbers(binary, x, by) is not object result) return false;
-                    place = result;
+                    if (Unsafe.IsNullRef(ref place)) return false;
+                    // The number the variable keeps to itself changes in place; the first += makes it one.
+                    if (place is ScopeVariables.OwnedNumber owned)
+                    {
+                        if (!Interpreter.PlainNumber(binary, owned.Value, by, out double next)) return false;
+                        owned.Value = next;
+                        return true;
+                    }
+                    if (place is not double x || !Interpreter.PlainNumber(binary, x, by, out double result)) return false;
+                    place = new ScopeVariables.OwnedNumber(result);
                     return true;
                 }
             }
@@ -299,6 +307,8 @@ namespace KScript.Runtime
                 lock (s.vars)
                 {
                     if (!s.vars.TryGetStored(name, out object held) || held is FieldBinding or UserFunction or IDeclaredType) return null;
+                    // A slot holds a number as itself.
+                    if (held is ScopeVariables.OwnedNumber number) held = Boxes.Of(number.Value);
                     // A list declared with a type of item that the loop only adds to with += [...] is borrowed: the
                     // loop checks each item, and gives the list back to be converted as ever when one isn't of the type.
                     if (assigned && (s.constants != null && s.constants.Contains(name) || s.visiblePatterns != null

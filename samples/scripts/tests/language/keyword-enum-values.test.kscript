@@ -1,0 +1,66 @@
+enum RuleKind {
+  at
+  from
+  between
+  in
+  to
+  for
+  if
+  match
+  not
+  and
+  or
+  step
+  catch
+}
+
+fn describe_rule(kind: RuleKind) => 'rule ' + $kind
+
+fn join_rules(kinds: RuleKind[]) => $kinds->join(', ')
+
+describe(name: 'Enum values named like keywords') {
+  test(name: 'a value named like a keyword is still a value of the enum') {
+    expect(
+      RuleKind->keys(),
+      equals: [
+        'at',
+        'from',
+        'between',
+        'in',
+        'to',
+        'for',
+        'if',
+        'match',
+        'not',
+        'and',
+        'or',
+        'step',
+        'catch'
+      ]
+    )
+  }
+
+  test(name: 'a typed variable takes the bare word') {
+    $kind: RuleKind = at
+    expect($kind, same: 'at')
+    $other: RuleKind = in
+    expect($other, same: 'in')
+  }
+
+  test(name: 'an argument takes a word operator as a bare value') {
+    expect(@describe_rule(in), same: 'rule in')
+    expect(@describe_rule(not), same: 'rule not')
+    expect(@describe_rule(kind: and), same: 'rule and')
+    expect(@describe_rule(step), same: 'rule step')
+  }
+
+  test(name: 'a list of bare values can hold word operators') {
+    expect(@join_rules([at, or, catch]), same: 'at, or, catch')
+  }
+
+  test(name: 'dot members name keyword values too') {
+    expect(RuleKind.match, same: 'match')
+    $kind: RuleKind = .for
+    expect($kind, same: 'for')
+  }
+}

@@ -23,7 +23,7 @@ namespace KScript.Syntax.Markup
                 int after = p + word.Length;
                 if (after < text.Length && Lexer.IsIdentChar(text[after])) continue;
                 while (after < text.Length && text[after] is ' ' or '\t') after++;
-                return after >= text.Length || text[after] is '\n' or '\r' or ';' or '}' or '/';
+                return after >= text.Length || text[after] is '\n' or '\r' or ';' or ',' or '}' or '/';
             }
             return false;
         }

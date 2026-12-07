@@ -1,6 +1,7 @@
 {
 "-3rYN1NYJYtPJ2H_wxQ0V8":"Parametri di tipo che una chiamata riempie, usati nei tipi dei parametri e del risultato: <code>T</code> per <code>fn first&lt;T&gt;(items: T[]): T</code>.",
 "-8PR6zUwdye5pdqr3ACSfl":"Il nuovo valore. Può essere scritto come testo dell'elemento.",
+"-GB4P5x03kBjB2HL3w1q44":"<span class=\"f-xml\">I campi di un tipo piccolo su una riga, come parametri di fn: <code>login: string, id: int, avatar_url?: string</code>. I tipi più grandi elencano invece i campi uno per riga (elementi &lt;field&gt;). Solo XML: un file .kscript scrive i campi nel blocco, su una riga quando sono pochi (<code>type Point { x: int, y: int }</code>).</span><span class=\"f-ks\">I campi di un tipo piccolo su una riga, come parametri di fn: <code>login: string, id: int, avatar_url?: string</code>. I tipi più grandi elencano invece i campi uno per riga (elementi name: type). Solo XML: un file .kscript scrive i campi nel blocco, su una riga quando sono pochi (<code>type Point { x: int, y: int }</code>).</span>",
 "-dDJ5XwmzDkhkBF6nRpG5_":"L'ambiente, ad esempio staging o production. I suoi file (kscript.staging.json, .env.staging) vengono sovrapposti a quelli di base. Predefinito: kscript --env, oppure KSCRIPT_ENV.",
 "-gfpk6wBAQF3iRkJ97qA36":"Dove vanno le voci della console (predefinito stderr).",
 "-mrUwv3UwfmnKI0ef-gyIc":"<a class=\"anchor\" href=\"#cmd-char-of\">#</a><code>@<span class=\"name\">char_of</span>(<span class=\"param\">code: number</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
@@ -396,6 +397,7 @@
 "tjLJ2DKN4eqC0r1HzGG3Bl":"Importa un pacchetto con <code>import KScript.IO</code>, oppure un altro script con <code>import &quot;./helpers.kscript&quot;</code>.",
 "uBvL_qnTpf3PMailDQmKAI":"<a class=\"anchor\" href=\"#cmd-parse-env\">#</a><code>@<span class=\"name\">parse_env</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "uJnk8LnNN3_SsDPHhY7Pro":"La cartella in cui si trovano i file. Predefinito: la cartella dello script.",
+"uL4lfxgJpstfsKvzPruqJo":"I campi su una riga, come parametri di fn: <code>id: int, kind: string = 'item'</code>. Solo XML: un file .kscript scrive i campi nel blocco, su una riga quando sono pochi (<code>type Point { x: int, y: int }</code>).",
 "uUh7ef4uXslCBmW7xjrumf":"<a href=\"#cmd-set-exchange-rate\">@set_exchange_rate</a>",
 "v9vrd4nwNtRRqzEJItb1yG":"<a href=\"#el-elif\"><span class=\"f-xml\">&lt;elif&gt;</span><span class=\"f-ks\">elif</span></a>",
 "vaIKis8G83Uqwoi-0YKojA":"<a class=\"prev\" href=\"../reference.html\"><span>Precedente</span>Riferimento</a><a class=\"next\" href=\"../reference/terminal.html\"><span>Successivo</span>KScript.Terminal</a>",
