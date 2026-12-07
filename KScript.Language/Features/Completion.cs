@@ -89,7 +89,31 @@ namespace KScript.Language.Features
         /// <c>(1 + 2)</c> or <c>[1, 2]</c> doesn't open it.
         /// </summary>
         public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null) =>
-            PreselectExact(analysis.Source.Text, offset, ShownAsTyped(analysis.Source.Text, offset, Ranked(OnlyWhatFits(analysis, offset, GetCompletionsCore(analysis, offset, trigger)))));
+            PreselectExact(analysis.Source.Text, offset, ShownAsTyped(analysis.Source.Text, offset,
+                SpacedAfterColon(analysis, Ranked(OnlyWhatFits(analysis, offset, GetCompletionsCore(analysis, offset, trigger))))));
+
+        /// <summary>
+        /// An item picked straight after a name's colon (<c>y:‸</c>, <c>y:i‸</c>) writes the space the formatter puts
+        /// there, so Enter on <c>int</c> leaves <c>y: int</c> rather than <c>y:int</c>. One rule for every list: fields,
+        /// parameters, variables, returns, named arguments and map keys, as <see cref="Formatting.CodeFormatter.SpacesAfterColon"/> reads them.
+        /// </summary>
+        internal static List<CompletionItem> SpacedAfterColon(DocumentAnalysis analysis, List<CompletionItem> items)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code || items.Count == 0) return items;
+            string text = analysis.Source.Text;
+            Dictionary<int, bool> spaced = new Dictionary<int, bool>();
+            for (int n = 0; n < items.Count; n++)
+            {
+                CompletionItem i = items[n];
+                int colon = i.ReplaceSpan.Start - 1;
+                if (colon < 0 || colon >= text.Length || text[colon] != ':') continue;
+                string insert = i.InsertText ?? i.Label;
+                if (insert.Length == 0 || char.IsWhiteSpace(insert[0])) continue;
+                if (!spaced.TryGetValue(colon, out bool wanted)) spaced[colon] = wanted = Formatting.CodeFormatter.SpacesAfterColon(text, colon);
+                if (wanted) items[n] = i.Inserting(" " + insert);
+            }
+            return items;
+        }
 
         /// <summary>
         /// When the word before the caret is exactly one item's name (NoteColor typed in full), that item is preselected,
@@ -240,6 +264,9 @@ namespace KScript.Language.Features
 
         private static readonly Regex ReturnTypeBeforeCaret = new(@"^\s*(?:(?:override|private|static|async)\s+)*fn\s+[A-Za-z_]\w*\s*\([^()]*\)\s*:\s*([\w.]*)$", RegexOptions.CultureInvariant);
 
+        /// <summary><c>$count: ‸</c> (const too): a variable's declared type goes there.</summary>
+        private static readonly Regex VariableTypeBeforeCaret = new(@"^\s*(?:const\s+)?\$[A-Za-z_]\w*\s*:\s*([\w.]*)$", RegexOptions.CultureInvariant);
+
         private List<CompletionItem> GetCompletionsAt(DocumentAnalysis analysis, int offset)
         {
             Cursor cursor = Locate(analysis, offset);
@@ -252,6 +279,13 @@ namespace KScript.Language.Features
                 int end = offset;
                 while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
                 return TypeCompletions(analysis, TextSpan.FromBounds(returns.Groups[1].Index, end));
+            }
+            if (analysis.Markup.Syntax == SourceSyntax.Code && VariableTypeBeforeCaret.Match(text, lineStart, offset - lineStart) is { Success: true } declared)
+            {
+                // $count: ‸ = 0: the variable's type.
+                int end = offset;
+                while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+                return TypeCompletions(analysis, TextSpan.FromBounds(declared.Groups[1].Index, end));
             }
             if (MatchArmCompletions(analysis, offset) is { Count: > 0 } arms)
             {

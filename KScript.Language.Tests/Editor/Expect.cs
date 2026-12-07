@@ -141,6 +141,24 @@ namespace KScript.Language.Tests.Editor
             return written == snippet ? null : $"Enter on '{label}' writes '{written}', expected '{snippet}'";
         };
 
+        /// <summary>
+        /// VS Code shows <paramref name="label"/> after typing <paramref name="trigger"/>, and Enter on it leaves the caret's
+        /// line reading <paramref name="line"/> (snippet placeholders written as their default text).
+        /// </summary>
+        public static EditorCheck EnterLeavesLine(string trigger, string label, string line) => c =>
+        {
+            if (!ShownInEditor(c, trigger).Contains(label)) return $"after typing '{trigger}', VS Code doesn't show '{label}'";
+            int caret = c.RequireCaret();
+            CompletionItem item = c.Service.GetCompletions(c.Analysis, caret, trigger).First(i => i.Label == label);
+            string insert = item.InsertText ?? item.Label;
+            if (item.IsSnippet) insert = System.Text.RegularExpressions.Regex.Replace(insert, @"\$\{\d+:([^}]*)\}|\$\d+", m => m.Groups[1].Value);
+            string after = c.Text.Substring(0, item.ReplaceSpan.Start) + insert + c.Text.Substring(Math.Max(caret, item.ReplaceSpan.End));
+            int start = after.LastIndexOf('\n', Math.Max(0, item.ReplaceSpan.Start - 1)) + 1;
+            int end = after.IndexOf('\n', start);
+            string written = end < 0 ? after.Substring(start) : after.Substring(start, end - start);
+            return written == line ? null : $"Enter on '{label}' leaves '{written}', expected '{line}'";
+        };
+
         /// <summary>After Enter on <paramref name="label"/>, the editor opens suggestions again for the value (columns, a table).</summary>
         public static EditorCheck EnterSuggestsAgain(string label) => c =>
             c.Service.GetCompletions(c.Analysis, c.RequireCaret()).FirstOrDefault(i => i.Label == label) is { SuggestAgain: true } ? null
