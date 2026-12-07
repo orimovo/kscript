@@ -255,11 +255,11 @@ namespace KScript.Syntax.Grammar
         /// <summary>A line that ends with one of these carries on onto the next line.</summary>
         public static IReadOnlyList<string> TrailingContinuations { get; } = new[]
         {
-            "|>", "->", "=>", "??", "==", "!=", ">=", "<=", "+", "-", "*", "/", "%", ",", "?", ":", "=", "<", ">", "..",
+            "|>", "->", "?->", "=>", "??", "==", "!=", ">=", "<=", "+", "-", "*", "/", "%", ",", "?", ":", "=", "<", ">", "..",
         };
 
         /// <summary>A line that starts with one of these continues the line before.</summary>
-        public static IReadOnlyList<string> LeadingContinuations { get; } = new[] { "|>", "->", "??", "?.", "?", ":", "." };
+        public static IReadOnlyList<string> LeadingContinuations { get; } = new[] { "|>", "->", "?->", "??", "?.", "?", ":", "." };
 
         /// <summary>Words that carry a statement on at the end of a line or the start of the next.</summary>
         public static IReadOnlyList<string> WordContinuations { get; } = new[] { "and", "or", "not", "step", "in" };
