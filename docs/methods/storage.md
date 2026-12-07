@@ -134,7 +134,7 @@ import KScript.Storage
 
 $data = @storage(data)
 $path = $data->path_of('notes/today.txt')
-echo $path->ends_with('data/notes/today.txt')     // true because the name is added to the data folder's path
+echo $path->ends_with('today.txt')                // true because the name is added to the data folder's path
 echo $path->starts_with($data.path)               // true because the file is inside the folder
 ```
 

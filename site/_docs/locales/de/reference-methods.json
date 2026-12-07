@@ -882,6 +882,7 @@
 "Hl5XmI3rVz0o36jm1EMYc0":"<a class=\"anchor\" href=\"#m-remove\">#</a><code><span class=\"recv\">list</span>-&gt;<span class=\"name\">remove</span>(<span class=\"param\">item</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/list.html\">list</a></span>",
 "Hl7DtX_8E1wkXEGYjteluq":"<code>parts</code> <span class=\"req\">erforderlich</span>",
 "HlU3xCJE2B_y3oN7A5oz5D":"Die Beispiele legen ihre Benutzer mit <code>@register(email, password)</code> an. Ein Passwort muss den Typ <code>password</code> des Projekts bestehen, daher sind die Passwörter lang.",
+"HnaqSUQCqahxflRMjTNpvT":"<code>-&gt;relative_to(folder)</code> gibt den Pfad der Datei ausgehend von einem Ordner an, mit dem Trennzeichen des Computers zwischen den Teilen: <code>2026/q3.pdf</code> unter macOS und Linux, <code>2026\\q3.pdf</code> unter Windows. Das eignet sich, um Menschen kurze Pfade zu zeigen oder Pfade zu speichern, die auch dann noch funktionieren, wenn der ganze Ordner verschoben wird:",
 "Ho8EF9YekntJn8vTdZoUzG":"<a href=\"#m-intersect\">-&gt;intersect</a>",
 "HpRWvjnLmUUwj2cFmQGHjW":"Argumente können benannt werden: <code>-&gt;fatal(…, fields: …)</code>.",
 "Hq6bJQG73IjkN3PLqTQjU7":"<a class=\"anchor\" href=\"#m-is-enabled\">#</a><code><span class=\"recv\">logger</span>-&gt;<span class=\"name\">is_enabled</span>(<span class=\"param\">level: trace|debug|info|warn|error|fatal</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/bool.html\">bool</a></span>",

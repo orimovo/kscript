@@ -1379,6 +1379,7 @@
 "REF3IDuQ0WizRPJXNtI_Ho":"Grava os bytes exatos de um valor base64 (o .bytes de um upload, por exemplo) em um arquivo, substituindo-o com segurança.",
 "REpCdbt-NX6wNvIo7QZgYj":"O comprimento em dias: 1,5 para 1d12h.",
 "RGaeY5NgWmnnBcb3kNzIqV":"<a href=\"#m-run-all\">-&gt;run_all</a>",
+"RH3suDSDxNECjUbVAHGZW3":"<code>-&gt;relative_to(folder)</code> dá o caminho do arquivo a partir de uma pasta, com o separador do computador entre as partes: <code>2026/q3.pdf</code> no macOS e no Linux, <code>2026\\q3.pdf</code> no Windows. Serve para mostrar caminhos curtos às pessoas ou para guardar caminhos que continuam funcionando quando a pasta inteira é movida:",
 "RHcGkIo-0x9ZlU8DB6T0LM":"<a class=\"anchor\" href=\"#m-sum\">#</a><code><span class=\"recv\">list</span>-&gt;<span class=\"name\">sum</span>(<span class=\"param\">fn(item)?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/number.html\">number</a></span>",
 "RHqFSk2GYl-H6SHod9BoYv":"<a href=\"../../reference/methods/money-list.html\" aria-current=\"page\">money[]</a>",
 "RJ40wcv4i47lXnH8tRgu6f":"<code>-&gt;pick(keys)</code> gera uma cópia apenas com as chaves listadas, na ordem do próprio mapa, e não na ordem em que você as listou. Chaves que o mapa não possui são ignoradas:",

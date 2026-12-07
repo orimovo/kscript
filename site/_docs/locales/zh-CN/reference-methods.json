@@ -707,6 +707,7 @@
 "DeJ_EG_rX-XrwoPKiJuXcD":"loopback_json_stream 方法 · KScript 文档",
 "DeMaACoFALj2EEpc01P8tI":"来自图的 <code>-&gt;path()</code> 的路径。",
 "DerUWVw-JuJ_AZAsxIEpoF":"<a class=\"anchor\" href=\"#m-set-password\">#</a><code><span class=\"recv\">users</span>-&gt;<span class=\"name\">set_password</span>(<span class=\"param\">id</span>, <span class=\"param\">password</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span> <a class=\"badge\" href=\"../../reference/auth.html\">KScript.Auth</a>",
+"DhUfgE0scixj-c5rAo3qwD":"<code>-&gt;relative_to(folder)</code> 给出文件相对于某个文件夹的路径，各部分之间使用这台计算机的分隔符：在 macOS 和 Linux 上是 <code>2026/q3.pdf</code>，在 Windows 上是 <code>2026\\q3.pdf</code>。适合给人看简短的路径，或保存在整个文件夹移动后仍然有效的路径：",
 "Di05SFj1Ik0Y4RUNZGNEjv":"<a href=\"../../reference/methods/country.html\" aria-current=\"page\">country</a>",
 "Di4UqTLcLnoW1LG05tAuWp":"<a class=\"prev\" href=\"../../reference/methods/locale.html\"><span>上一页</span>locale 方法</a><a class=\"next\" href=\"../../reference/methods/loopback_json_stream.html\"><span>下一页</span>loopback_json_stream 方法</a>",
 "DjTHYVAEgpbYMQaoL2QGH0":"参数可以命名：<code>-&gt;add(…, rate: …)</code>。",

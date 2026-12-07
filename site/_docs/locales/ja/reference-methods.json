@@ -782,6 +782,7 @@
 "FPFBrUNHLLHDIxygQqMeea":"<code>Book-&gt;fake(values?)</code> は、必要なフィールドに対して架空の値を入れたレコードを、指定した値とともに保存します。テストでは、すべてのフィールドを入力せずに必要なレコードを作成するために使います。リレーションは、別途指定しない限り、それ自身の架空のレコードを作成します：",
 "FUYz1dtHFl1y4Uq86PTRLp":"<code>-&gt;filter(fn(value, key?))</code> は、関数が真になるエントリを、元の順序のまま保持し、マップとして返します。関数は、まず値を受け取り、引数を 2 つ取る場合はキーも受け取ります。<a href=\"#m-reject\"><code>-&gt;reject()</code></a> は、それ以外を保持します：",
 "FUozWHDQtRfsC_e-w73UAE":"<span class=\"type\">bool|string[]</span>",
+"FWAekyLos8UaWzi45US01M":"<code>-&gt;relative_to(folder)</code> はフォルダーからのファイルのパスを、コンピューターの区切り文字でつないで返します。macOS と Linux では <code>2026/q3.pdf</code>、Windows では <code>2026\\q3.pdf</code> です。短いパスを人に見せるときや、フォルダー全体を移動しても使えるパスを保存するときに便利です:",
 "FWj-xAFn5qze8dbMhh8rDi":"<a href=\"#m-with-etag\">-&gt;with_etag</a>",
 "FX7GNThQZFEUrrteBtMp0d":"整数と小数。",
 "FYGsOXysMlAj0kGDWMjvr-":"<code>-&gt;load(relations)</code> は、レコードにリレーションを今すぐ読み込みます。既に読み込まれている場合は再読み込みし、レコードを返します。既に持っているレコードを渡す前に使います。例えばビューや JSON の応答などです。これらは読み込まれたリレーションのみを含みます：",

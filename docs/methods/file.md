@@ -39,7 +39,7 @@ import KScript.IO
 
 $reports = @file('reports')
 echo $reports->join('2026', 'q3.pdf').name                    // 'q3.pdf' because the last part is the file's name
-echo $reports->join(['2026', 'q3.pdf'])->relative_to('reports')   // '2026/q3.pdf' because a list joins the same way
+echo $reports->join(['2026', 'q3.pdf']) == $reports->join('2026', 'q3.pdf')   // true because a list joins the same way
 ```
 
 ## ->move_to()
@@ -115,13 +115,15 @@ echo @file('note.txt')->read_text()       // 'Back at 5' because that is all the
 
 ## ->relative_to()
 
-`->relative_to(folder)` gives the file's path from a folder, with `/` between the parts. It suits showing short paths to people, or keeping paths that still work when the whole folder moves:
+`->relative_to(folder)` gives the file's path from a folder, with the computer's separator between the parts: `2026/q3.pdf` on macOS and Linux, `2026\q3.pdf` on Windows. It suits showing short paths to people, or keeping paths that still work when the whole folder moves:
 
 ```kscript
 import KScript.IO
 
 $invoice = @file('reports/2026/q3.pdf')
-echo $invoice->relative_to('reports')     // '2026/q3.pdf' because that is the path from reports to it
+$short = $invoice->relative_to('reports')
+echo $short->starts_with('2026')     // true because the path starts inside reports
+echo $short->ends_with('q3.pdf')      // true because it still ends with the file's name
 ```
 
 ## ->sha256()

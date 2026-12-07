@@ -383,6 +383,7 @@
 "6skdWOy9mWh6L0K83GXmQr":"<code>-&gt;in_random_order()</code> legge le righe della query in ordine casuale, ogni volta una nuova sequenza. Usalo per scegliere, ad esempio, un libro a caso di un autore da consigliare:",
 "6tIdmVeBj8uS7VQlscUPUg":"<a class=\"anchor\" href=\"#m-to-date\">#</a><code><span class=\"recv\">string</span>-&gt;<span class=\"name\">to_date</span>(<span class=\"param\">format?: date_format</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/date.html\">date</a></span>",
 "6tUfrPqustsB8oUIuRnJm9":"<code>-&gt;find(id)</code> restituisce il record con questa chiave tra le righe della query, oppure <code>null</code>. Su una query di relazione trova solo i record che appartengono al proprietario, così una persona non può leggere i record di un'altra cambiando un id:",
+"6toDXCgzvjvW_NPEYN89uA":"<code>-&gt;relative_to(folder)</code> restituisce il percorso del file a partire da una cartella, con il separatore del computer tra le parti: <code>2026/q3.pdf</code> su macOS e Linux, <code>2026\\q3.pdf</code> su Windows. È adatto per mostrare percorsi brevi alle persone o per conservare percorsi che funzionano ancora quando l'intera cartella viene spostata:",
 "6wYYiVaRpX34tF3m1QvBrE":"metodi di job · documentazione KScript",
 "6wdnCVBk_xv3NhXeJh5TFD":"<code>cache</code> <span class=\"opt\">facoltativo</span>",
 "6ypgHaP25sOsvNQhCW9_TK":"Metodi dei valori record.",
