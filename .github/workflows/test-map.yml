@@ -1,0 +1,116 @@
+name: Test map
+
+# The test map: which C# methods each test class runs, for the pull request check's "Affected tests (linux)" job
+# (ci.yml). With it a pull request runs every test class that reaches the code it changed, directly or through other
+# code, instead of only the ones that name it.
+#
+# Each test class runs on its own under dotnet-coverage (.github/scripts/test-map.py), so its coverage is its own:
+# about 15 seconds a class, so the classes are split over 4 machines. The map is saved as a cache on master, which
+# every pull request can read, named for its commit; a pull request reads its changes against that commit, so a map a
+# day old still places them. It runs every night, and by hand from the Actions tab.
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+concurrency:
+  group: test-map
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build KScript.sln --configuration Release
+
+      - name: Pack the build
+        run: |
+          tar -cf "$RUNNER_TEMP/test-map-build.tar" \
+            KScriptApp/bin/Release/net8.0 KScript.Tests/bin/Release/net8.0 KScript.Language.Tests/bin/Release/net8.0
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: test-map-build
+          path: ${{ runner.temp }}/test-map-build.tar
+          retention-days: 1
+
+  shard:
+    name: Map (${{ matrix.shard }}/4)
+    needs: build
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4 ]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: test-map-build
+          path: ${{ runner.temp }}
+
+      - name: Unpack the build
+        run: tar -xf "$RUNNER_TEMP/test-map-build.tar"
+
+      - name: Install dotnet-coverage
+        run: dotnet tool install --global dotnet-coverage
+
+      - name: Run each test class under coverage
+        run: python3 .github/scripts/test-map.py run --shard ${{ matrix.shard }}/4 --jobs 4 --out "$RUNNER_TEMP/classes"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: test-map-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/classes
+          retention-days: 1
+
+  merge:
+    name: Save the map
+    needs: shard
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: test-map-shard-*
+          path: ${{ runner.temp }}/shards
+
+      - name: Merge the shards
+        run: python3 .github/scripts/test-map.py merge "$RUNNER_TEMP/shards" --sha "$GITHUB_SHA" -o test-map.json.gz
+
+      - uses: actions/cache/save@v5
+        with:
+          path: test-map.json.gz
+          key: test-map-${{ github.sha }}-${{ github.run_id }}
