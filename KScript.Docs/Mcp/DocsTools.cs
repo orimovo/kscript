@@ -47,9 +47,9 @@ namespace KScript.Docs.Mcp
                     Schema(("page", "string", "The page: a guide slug, a package name, a uri, or a path such as /reference/io.", false), FormatParameter),
                     ReadDoc),
                 new Tool("lookup", "Look up a KScript name",
-                    "Everything the docs know about one name: an element ('<for>'), a command ('@read_text'), a method ('->replace' or 'string->replace'), " +
+                    "Everything the docs know about one name: an element ('<for>'), a command ('@read'), a method ('->replace' or 'string->replace'), " +
                     "a built-in variable ('$args') or a package ('KScript.IO'): parameters and their types, return type, what it does, retired v1 names, and an example.",
-                    Schema(("name", "string", "The name, e.g. '<for>', '@read_text', 'list->map', '$args', 'KScript.Math' or a bare 'replace'.", true), ("type", "string", "For methods: the type of the value, e.g. string or list.", false), FormatParameter),
+                    Schema(("name", "string", "The name, e.g. '<for>', '@read', 'list->map', '$args', 'KScript.Math' or a bare 'replace'.", true), ("type", "string", "For methods: the type of the value, e.g. string or list.", false), FormatParameter),
                     Lookup),
                 new Tool("list_make_commands", "List kscript make templates",
                     "The kscript make templates a project has (built-in ones and the project's _templates/), and the kscript make project templates, with how to run each.",
@@ -208,7 +208,7 @@ namespace KScript.Docs.Mcp
                 }
                 if (matched == 0) continue;
                 if (e.Kind == "page") score += 2;
-                // A query that spells out a name word by word ("read a json file") is asking for that name (@read_json),
+                // A query that spells out a name word by word ("the known folder") is asking for that name (@known_folder),
                 // so it beats a guide section that only uses those words.
                 if (name.Contains('_') && name.Split('_').All(part => words.Contains(part))) score += 10;
                 hits.Add((e, matched, score));
@@ -254,7 +254,7 @@ namespace KScript.Docs.Mcp
         internal ToolResult Lookup(JsonObject args)
         {
             string name = Text(args, "name")?.Trim();
-            if (string.IsNullOrEmpty(name)) return new ToolResult("Give a name, e.g. { \"name\": \"@read_text\" }.", true);
+            if (string.IsNullOrEmpty(name)) return new ToolResult("Give a name, e.g. { \"name\": \"@read\" }.", true);
             string format = FormatOf(args);
             string type = Text(args, "type");
             var catalog = docs.Catalog;

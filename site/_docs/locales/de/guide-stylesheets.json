@@ -34,6 +34,7 @@
 "J6b7nPvsXGoqcmywD09Goh":"<a href=\"../../guide/stylesheets/breakpoints.html\">Breakpoints</a>",
 "JJmCmy4pHTVVE1GmyJoE7e":"<code>@fluid()</code> skaliert einen Wert über die Bildschirmbreiten: <code>@fluid(28, 48)</code> wächst von 28px bei einem 640px-Bildschirm auf 48px bei einem 1280px-Bildschirm. Nenne die Endpunkte, um andere Breiten festzulegen:",
 "KWFSdtAQu_UxiVZ48_Ri8V":"<a href=\"../guide/stylesheets/sizes.html\">Größen</a>",
+"L6F9GWFx36FtPrYR0OMkD8":"Eine JSON-Datei: <code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>.",
 "Lw09Z--bBxxLOrcAraTFiK":"Innerhalb eines CSS-Strings ist eine <code>&lt;</code> reiner Text, daher bleiben <code>content: &quot;&lt;b&gt;&quot;</code> und ein Inline-SVG in <code>url(&quot;data:image/svg+xml,&lt;svg …&gt;&quot;)</code> so, wie sie geschrieben sind.",
 "MAS_sTAMCVaz_CWIOuEtpo":"Build-Argumente: <code>{$vars.dark}</code>, gesetzt durch <code>kscript css --var dark=true</code>.",
 "NwXrJtvGDHB9T6-yGNUl6r":"Setze $vars.dark.",

@@ -97,7 +97,7 @@ public sealed class StyleTests : IDisposable
     {
         FileOf("theme.json", "{ \"colors\": { \"primary\": \"#3355ff\", \"text\": { \"muted\": \"#666\" } }, \"space\": { \"sm\": 4, \"lg\": 16 } }");
         string css = Css(
-            "<let name=\"theme\" value=\"@read_json('theme.json')\" />\n" +
+            "<let name=\"theme\" value=\"@read('theme.json')\" />\n" +
             ":root {\n  { @css_vars($theme.colors, 'color') }\n}\n" +
             "<for each=\"name, px\" in=\"$theme.space\">\n" +
             ".p-{$name} { padding: {@rem($px)}; }\n" +
@@ -209,7 +209,7 @@ public sealed class StyleTests : IDisposable
     public void Stylesheet_command_from_scripts()
     {
         FileOf("theme.ks.css", ".a { color: {$vars.c ?? 'red'}; }");
-        string script = FileOf("build.ks.xml", "<kscript><import package=\"KScript.Style\" /><import package=\"KScript.IO\" /><do>@write_text('theme.css', @stylesheet('theme.ks.css'))</do><do>@write_text('out/blue.css', @stylesheet('theme.ks.css', { c: 'blue' }))</do><echo>{ @stylesheet('theme.ks.css', { c: 'green' }) }</echo></kscript>");
+        string script = FileOf("build.ks.xml", "<kscript><import package=\"KScript.Style\" /><import package=\"KScript.IO\" /><do>@write('theme.css', @stylesheet('theme.ks.css'))</do><do>@write('out/blue.css', @stylesheet('theme.ks.css', { c: 'blue' }))</do><echo>{ @stylesheet('theme.ks.css', { c: 'green' }) }</echo></kscript>");
         var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
         new Interpreter(KScriptHost.ForText(output)).RunFile(script);
         Assert.Equal(".a { color: green; }\n", output.ToString());
@@ -228,7 +228,7 @@ public sealed class StyleTests : IDisposable
     public void Stylesheets_in_read_only_hosts_cannot_write()
     {
         FileOf("t.ks.css", "a{}");
-        string script = FileOf("b.ks.xml", "<kscript><import package=\"KScript.Style\" /><import package=\"KScript.IO\" /><do>@write_text('t.css', @stylesheet('t.ks.css'))</do></kscript>");
+        string script = FileOf("b.ks.xml", "<kscript><import package=\"KScript.Style\" /><import package=\"KScript.IO\" /><do>@write('t.css', @stylesheet('t.ks.css'))</do></kscript>");
         var host = KScriptHost.ForText(new StringWriter());
         host.CanWriteFiles = false;
         host.FileRoot = dir;
@@ -297,7 +297,7 @@ public sealed class StyleTests : IDisposable
         FileOf("site/plain.css", ".p {}");
         FileOf("site/plain.ks.css", "never used");
         FileOf("site/broken.ks.css", ".a { x: {$nope}; }");
-        FileOf("site/escape.ks.css", "<let name=\"x\" value=\"@read_text('../../secret.txt')\" />");
+        FileOf("site/escape.ks.css", "<let name=\"x\" value=\"@read('../../secret.txt')\" />");
         var site = new PageSite(Path.Combine(dir, "site"));
 
         Assert.Equal(PageRoute.RouteKind.Stylesheet, site.Resolve("/theme.css").Kind);

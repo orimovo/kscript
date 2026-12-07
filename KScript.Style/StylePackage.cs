@@ -48,7 +48,7 @@ namespace KScript.Style
             {
                 string src = c.Host.ResolvePath(c.Str(0), c.Module?.Directory ?? c.Host.WorkingDirectory);
                 return Stylesheets.Compile(src, Vars(c.Arg(1, "vars"), "@stylesheet() vars"), Sandbox(c.Host));
-            }, "<do>@write_text('public/theme.css', @stylesheet('theme.ks.css', { brand: '#3355ff' }))</do>");
+            }, "<do>@write('public/theme.css', @stylesheet('theme.ks.css', { brand: '#3355ff' }))</do>");
 
             // Screen widths.
             p.Command("up", "width", "A media query for screens at least this wide: @up(768) or @up('md') is (min-width: 768px).", KType.String,

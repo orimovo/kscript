@@ -671,7 +671,7 @@ public sealed class MigrationTests : DataFixture
             Migration {
               AddField(table: 'users', name: 'bio', type: string, optional)
               Run {
-                $account = @read_json('../../in/a.json')
+                $account = @read('../../in/a.json')
                 @db('users')->insert({ id: $account.id, name: $account.name, password: $account.password_hash, owner: 'user:1' })
                 @db('users')->where(id: $account.id)->update(bio: 'moved')
               }

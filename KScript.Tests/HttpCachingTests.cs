@@ -51,8 +51,8 @@ public class HttpCachingTests
           <Get path="/sets-cookie" middleware="cache_response"><return value="@response('count ' + @counter())->with(headers: { 'Set-Cookie': 'seen=1' })" /></Get>
           <Post path="/counted-post" middleware="cache_response"><return value="'count ' + @counter()" /></Post>
           <fn name="counter">
-            <do>@write_text('count.txt', ((@exists('count.txt') ? @read_text('count.txt') : '0')->to_number() + 1)->to_string())</do>
-            <return value="@read_text('count.txt')" />
+            <do>@write('count.txt', ((@exists('count.txt') ? @read('count.txt') : '0')->to_number() + 1)->to_string())</do>
+            <return value="@read('count.txt')" />
           </fn>
         </KScript.Routes>
         """;

@@ -82,7 +82,7 @@ fn cached(key: string, compute: fn) => @cache('memory', name: 'app')->remember($
 
 fn adults(people: list) => $people->filter(fn(p) => $p.age >= 18)->sort(by: .name)->map(.name)->take(20)
 
-$people = @read_json(./people.json)
+$people = @read(./people.json)
 $names = $people |> filter(fn(p) => $p.age > 18) |> map(.name->upper()) |> sort()
 ```
 
@@ -105,7 +105,7 @@ fn adults(people: list) =>
     ->map(.name)
     ->take(20)
 
-$people = @read_json(./people.json)
+$people = @read(./people.json)
 $names = $people
   |> filter(fn(p) => $p.age > 18)
   |> map(.name->upper())

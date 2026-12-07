@@ -442,7 +442,7 @@ namespace KScript.Language.Tests
 
             string io = AgentDocs.Package("KScript.IO");
             Assert.Contains("Import with `import KScript.IO`.", io);
-            Assert.Contains("  - prefer: @read_json($path, as: Type)", io);
+            Assert.Contains("  - prefer: @read($path, as: Type)", io);
             Assert.Contains("  - pitfall: A missing file throws FileNotFound", io);
             Assert.Contains("Import with `<import package=\"KScript.IO\" />`.", AgentDocs.Package("KScript.IO", format: "xml"));
             Assert.Contains("  - pitfall: A 4xx or 5xx status doesn't throw", AgentDocs.Package("KScript.Net"));
@@ -703,7 +703,7 @@ namespace KScript.Language.Tests
                 import KScript.IO
 
                 Routes(prefix: /v1, name: "v1.") {
-                  @write_text("ran.txt", "should not run")
+                  @write("ran.txt", "should not run")
                   Group(prefix: /notes, name: "notes.", middleware: log) {
                     Get(path: /all, name: "index") { return null }
                   }

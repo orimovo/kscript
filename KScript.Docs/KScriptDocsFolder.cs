@@ -69,7 +69,7 @@ namespace KScript.Docs
             readme.Append($"# KScript docs (kscript {docs.Site.Version})\n\n");
             readme.Append("The complete KScript docs for the kscript installed on this machine, as Markdown: every guide, the reference for every package, element, command and method, and the kscript commands. Examples are in this project's syntax. ");
             readme.Append("kscript writes these files and keeps them in step with the installed version, so they are the docs to trust here: the KScript repository and website may describe another version.\n\n");
-            readme.Append("Search them (`grep -rn \"read_json\" .kscript/agents/docs`), or print one page or name: `kscript docs http --print` (a guide), `kscript docs 'list->map' --print` (a method: quote it, or the shell reads `>` as a redirect).\n\n");
+            readme.Append("Search them (`grep -rn \"@read\" .kscript/agents/docs`), or print one page or name: `kscript docs http --print` (a guide), `kscript docs 'list->map' --print` (a method: quote it, or the shell reads `>` as a redirect).\n\n");
             foreach (var (section, pages) in docs.Site.Navigation())
             {
                 var written = new List<DocPage>();

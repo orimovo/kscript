@@ -4,7 +4,7 @@ using KScript.Language.Catalog;
 namespace KScript.Language.Analysis
 {
     /// <summary>
-    /// The shape of a JSON file's data, so <c>@read_json('data/people.json')</c> completes <c>$person.name</c> and
+    /// The shape of a JSON file's data, so <c>@read('data/people.json')</c> completes <c>$person.name</c> and
     /// list methods know their items are maps. Large or deep files are only read partly.
     /// </summary>
     internal static class JsonShapes

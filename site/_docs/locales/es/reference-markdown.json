@@ -3,6 +3,7 @@
 "F19NOM8MrlQhpa_N90h5JI":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "FZSZCRAMUKL4vV1QGuKS8K":"<a href=\"#cmd-markdown\">@markdown</a>",
 "INbh9d288yXwd3O6qT6_yU":"Lee un archivo Markdown: $doc.html, $doc.title, $doc.meta (front matter) y $doc.text. Las rutas relativas son desde la carpeta del script.",
+"Jk-V31nYDEjWvLGzUwUdT8":"<a href=\"#commands\">1 comando</a><a href=\"#methods\">2 métodos</a>",
 "ODkesewWN2YhwyHgwn3QlM":"En los valores <a href=\"../reference/methods/string.html\">string</a>: <a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>, <a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
 "PAZE4YcqkigNGPZAaO5k_i":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
 "Xbioc2Mh78rmBDDM_P1C3h":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",

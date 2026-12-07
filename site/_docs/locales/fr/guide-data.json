@@ -341,6 +341,7 @@
 "lW__huMKtq6YGYuzv9Ng9f":"En général, vous n'écrivez pas les migrations vous-même. Modifiez vos modèles, puis laissez <code>kscript db diff</code> écrire la migration qui fait passer les tables de l'état laissé par les migrations à celui que demandent les modèles :",
 "ldeJ-DbnjAy8hRgvbj8xhx":"<code>-&gt;update()</code> définit des champs et sauvegarde en une seule étape :",
 "luUFTeVCwl-2kH-uuX5y6R":"Un modèle se déclare comme un <a href=\"../../guide/types.html\">type</a>, avec <code>model</code> à la place de <code>type</code>. Chaque champ devient une colonne de la table :",
+"mD8L8pAfwYOUgOGGtvK6Ll":"Un bloc <code>Run</code> peut utiliser tout ce qu'un script peut utiliser, comme <code>@read()</code> pour lire des lignes dans des fichiers ou les <code>-&gt;create()</code> d'un modèle. Ses requêtes s'exécutent dans la transaction de la migration : si elle échoue, les autres étapes de la migration sont annulées avec elle.",
 "mGXRdHePWz-T3qUx2Qr5Er":"Affichez la migration au lieu de l'écrire.",
 "mUBPNN1kl1rGOYs0AHKSGf":"Un mot de passe fourni dans un champ peut contenir <code>@</code> et <code>:</code> tels quels. Les options du pilote vont dans <code>options:</code>, par exemple <code>options: { sslmode: 'require' }</code>.",
 "mioTJG_4YUpzEdkv-T-kwg":"<code>-&gt;sql()</code> donne le SQL qu'une requête exécuterait, ainsi que ses paramètres, sans l'exécuter. C'est un moyen rapide de vérifier ce qu'une condition devient.",

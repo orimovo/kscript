@@ -178,7 +178,7 @@ An `extend` block holds `fn` methods only. In an XML script, loose text is ignor
 ```kscript
 import KScript.IO
 
-$text = @read_text(./notes.txt)
+$text = @read(./notes.txt)
 ```
 
 ## KS3010

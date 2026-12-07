@@ -66,7 +66,7 @@ fn described(problem: map): string =>
 // mistake of its own.
 $scripts = @files('sad-path', pattern: '*.kscript', recursive)
   ->map(fn(file) => $file.path->after('mistakes/', last))
-  ->filter(fn(path) => !@read_text($path)->starts_with('// sad-path helper'))
+  ->filter(fn(path) => !@read($path)->starts_with('// sad-path helper'))
   ->sort()
 
 describe(name: 'Scripts that are wrong on purpose') {
@@ -76,7 +76,7 @@ describe(name: 'Scripts that are wrong on purpose') {
 
   for script in $scripts {
     describe(name: $script) {
-      $wanted = @expectations(@read_text($script))
+      $wanted = @expectations(@read($script))
 
       test(name: 'kscript check reports each mistake where it is, in its words') {
         @assert(

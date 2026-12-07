@@ -60,6 +60,7 @@
 "YQOE9uqRSMYMVeQQWnLOoq":"프로그램: kscript compile",
 "YbznrM8887VW1e6-cuIP3R":"스크립트를 누군가와 공유할 때, 그 사람이 먼저 kscript를 설치할 필요가 없어야 합니다. <code>kscript compile</code>은 스크립트를 kscript나 .NET이 없는 컴퓨터에서도 실행되는 프로그램으로 바꿉니다. KScript의 세 가지 종류 모두에 동작합니다:",
 "ZOZBCKVo1fQIIGAw6RyvcM":"대략적인 크기는 다음과 같습니다. Linux에서 터미널 스크립트는 약 35MB, Life Lab은 약 42MB, 사이트는 약 46MB이며, 전체 <code>kscript</code>는 60MB입니다. 남는 용량의 대부분은 .NET 자체입니다.",
+"_A4ezd7lgkWMZYz8CVzRcR":"프로그램은 각각 파일 하나예요. 다만 Mac 데스크톱 앱은 파일 하나를 감싼 <code>.app</code> 폴더예요. 프로그램에는 스크립트, 스크립트가 가져오는 다른 스크립트, 그리고 폴더나 프로젝트 안의 데이터, 페이지, 그림 같은 나머지 모든 파일이 들어 있어요. 그래서 <code>import</code>, <code>@read</code>, 페이지는 <code>kscript</code>에서와 같은 방식으로 동작해요. 프로그램을 시작할 때 넘기는 인자는 스크립트의 <code>$args</code>예요.",
 "_qsqdPuD9EOLQ_kI_KDQMJ":"<a href=\"../guide/compile/other-languages.html\">다른 언어</a>",
 "ajR2tFz2nSmWObn1_K3jiV":"<a href=\"../../guide/compile/what-a-program-holds.html\" aria-current=\"page\">프로그램이 담는 것</a>",
 "armcRT3gTX7xFp63wKIe_s":"사이트 · KScript 문서",

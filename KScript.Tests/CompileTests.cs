@@ -638,7 +638,7 @@ public sealed class CompileTests : IDisposable
         Assert.Contains("\"main\": \"app/.\"", Encoding.UTF8.GetString(program.Find("kscript-app/kscript-app.json")!.Content()));
 
         // Tests stay out of the program, except one a page names: it is shown there as an example.
-        Write("site/index.html", "<pre>{ @read_text('examples/greeting.test.kscript') }</pre>");
+        Write("site/index.html", "<pre>{ @read('examples/greeting.test.kscript') }</pre>");
         Write("site/examples/greeting.test.kscript", "test 'greets' { }");
         Write("site/examples/unused.test.kscript", "test 'unused' { }");
         Assert.Equal(0, Compile(Env(current: runtime), Path.Combine(dir, "site")).Code);

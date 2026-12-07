@@ -24,16 +24,16 @@ public class RequestSetupTests
         // Another import leads on to other tables, and leaves the first module's as they were.
         var interpreter = NewInterpreter();
         Module third = interpreter.CreateModule(null, new[] { "KScript.Math" });
-        Assert.False(third.Commands.ContainsKey("read_text"));
+        Assert.False(third.Commands.ContainsKey("read"));
         interpreter.ImportPackage(third, "KScript.IO", null);
-        Assert.True(third.Commands.ContainsKey("read_text"));
+        Assert.True(third.Commands.ContainsKey("read"));
         Assert.NotSame(first.Tables, third.Tables);
-        Assert.False(first.Commands.ContainsKey("read_text"));
+        Assert.False(first.Commands.ContainsKey("read"));
 
         // A package imported under an alias gives its methods, but its commands only through the alias.
         Module aliased = NewInterpreter().CreateModule(null);
         aliased.Interpreter.ImportPackage(aliased, "KScript.IO", "io");
-        Assert.False(aliased.Commands.ContainsKey("read_text"));
+        Assert.False(aliased.Commands.ContainsKey("read"));
         Assert.Same(aliased.Tables, ((Func<Module>)(() =>
         {
             Module again = NewInterpreter().CreateModule(null);

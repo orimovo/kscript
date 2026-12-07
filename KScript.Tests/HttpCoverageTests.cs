@@ -251,7 +251,7 @@ public class HttpCoverageTests
             import KScript.IO
             Routes {
               Get(path: "/file", middleware: [cache_response:1m], etag: true) {
-                return @response(@read_bytes('file.bin'), type: 'image/png')
+                return @response(@read('file.bin'), type: 'image/png')
               }
               Get(path: "/default") { return @response('AP+AQQ==' as base64) }
             }

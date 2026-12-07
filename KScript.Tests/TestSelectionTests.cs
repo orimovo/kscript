@@ -170,7 +170,7 @@ public sealed class TestSelectionTests : IDisposable
     public void A_file_a_test_read_reruns_it_when_it_changes()
     {
         site.Write("data/names.txt", "Ann");
-        site.Write("tests/data.test.kscript", "import KScript.IO\n\ntest(name: \"reads\") {\n  expect(@read_text('../data/names.txt'), equals: 'Ann')\n}\n");
+        site.Write("tests/data.test.kscript", "import KScript.IO\n\ntest(name: \"reads\") {\n  expect(@read('../data/names.txt'), equals: 'Ann')\n}\n");
         Test();
         site.Write("data/names.txt", "Bob");
         var (code, output) = Test();
