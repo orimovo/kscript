@@ -2,3 +2,7 @@
 # What the server keeps beside the site (site.yml makes stand-ins to check it).
 /v/
 /docs/
+
+# Editor and kscript files, made on each machine
+.flowide/
+.vscode/

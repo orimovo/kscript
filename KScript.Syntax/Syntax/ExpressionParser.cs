@@ -503,14 +503,51 @@ namespace KScript.Syntax
         private ExprNode ParsePipe()
         {
             ExprNode left = ParseRange();
+            if (Peek().Is("|>") && left is LambdaNode { ItemShorthand: true } shortFn && !grouped.Contains(left))
+            {
+                // .name |> upper() carries on the short function, as a -> chain does: fn(item) => $item.name |> upper().
+                shortFn.Body = ParsePipeSteps(shortFn.Body);
+                shortFn.Span = TextSpan.FromBounds(shortFn.Span.Start, shortFn.Body.Span.End);
+                return shortFn;
+            }
+            return ParsePipeSteps(left);
+        }
+
+        /// <summary>The <c>|&gt; step</c>s after <paramref name="left"/>, each given the value so far.</summary>
+        private ExprNode ParsePipeSteps(ExprNode left)
+        {
             while (Peek().Is("|>"))
             {
                 Advance();
                 ExprNode right = ParsePostfix(ParsePrimary(), allowCast: false);
-                left = new PipeNode { Left = left, Right = right, Span = TextSpan.FromBounds(left.Span.Start, right.Span.End) };
+                if (right is LambdaNode { ItemShorthand: true } step && !grouped.Contains(right))
+                {
+                    // $text |> .trim() calls the piped value's method, the same as $text->trim().
+                    left = OnValue(step.Body, left);
+                }
+                else
+                {
+                    left = new PipeNode { Left = left, Right = right, Span = TextSpan.FromBounds(left.Span.Start, right.Span.End) };
+                }
                 if (Peek().IsWord("as")) left = ParsePostfix(left);
             }
             return left;
+        }
+
+        /// <summary>A short function's chain with <paramref name="value"/> in place of its item: <c>.trim()</c> on <c>$text</c> is <c>$text->trim()</c>.</summary>
+        private static ExprNode OnValue(ExprNode node, ExprNode value)
+        {
+            int start = Math.Min(value.Span.Start, node.Span.Start);
+            return node switch
+            {
+                VariableNode { Name: ItemParameter } => value,
+                MemberNode m => new MemberNode { Target = OnValue(m.Target, value), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = TextSpan.FromBounds(start, m.Span.End) },
+                IndexNode i => new IndexNode { Target = OnValue(i.Target, value), Index = i.Index, Span = TextSpan.FromBounds(start, i.Span.End) },
+                MethodCallNode c => new MethodCallNode { Target = OnValue(c.Target, value), Name = c.Name, NameSpan = c.NameSpan, ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
+                CallNode c => new CallNode { Callee = OnValue(c.Callee, value), ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
+                PipeNode p => new PipeNode { Left = OnValue(p.Left, value), Right = p.Right, Span = TextSpan.FromBounds(start, p.Span.End) },
+                _ => node,
+            };
         }
 
         private ExprNode ParseRange()
@@ -918,6 +955,10 @@ namespace KScript.Syntax
                     {
                         return ParseItemFunction(t);
                     }
+                    if (t.Is("|>"))
+                    {
+                        return ParsePipedItemFunction(t);
+                    }
                     break;
 
                 case TokenKind.Error:
@@ -1019,6 +1060,19 @@ namespace KScript.Syntax
                 // .lines() calls the item's method, as ->lines() does: the same function wherever it is written.
                 lambda.Body = DotMethodCalls(body);
             }
+            lambda.Parameters.Add(new ParameterNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) });
+            return lambda;
+        }
+
+        /// <summary>
+        /// <c>|&gt; trim() |&gt; upper()</c> where a value goes: a function of one item that pipes it through those steps,
+        /// the pipe form of <c>->trim()->upper()</c>. Same as <c>fn(item) => $item |&gt; trim() |&gt; upper()</c>.
+        /// </summary>
+        private ExprNode ParsePipedItemFunction(Token start)
+        {
+            var item = new VariableNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) };
+            ExprNode body = ParsePipeSteps(item);
+            var lambda = new LambdaNode { Body = body, Span = TextSpan.FromBounds(start.Span.Start, Math.Max(start.Span.End, body.Span.End)), ItemShorthand = true };
             lambda.Parameters.Add(new ParameterNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) });
             return lambda;
         }

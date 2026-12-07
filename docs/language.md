@@ -205,6 +205,16 @@ $lines = $lines->map(->trim()->upper())
 
 `.priority` is `fn(order) => $order.priority`, and `->trim()` is `fn(line) => $line->trim()`. A short function is one chain of fields and method calls. For anything more, such as `$order.price > 10`, write `fn(order) => …`.
 
+A short function can also start with `|>`, which pipes each item through the steps after it, and a `.` or `->` short function can carry on with `|>`:
+
+```kscript
+$names = $lines->map(|> trim() |> upper())          // fn(line) => $line |> trim() |> upper()
+$short = $lines->filter(|> trim() |> starts_with('#'))
+$shops = $orders->map(.shop.name |> lower())        // the field, then piped
+```
+
+`$line |> trim()` written inside the brackets pipes a variable called `$line`, which isn't the item: a name with `$` is always read, never declared. Start the callback with `|>` instead. A `.method()` step after `|>` calls that method on the value so far, so `$text |> .trim()` is `$text->trim()`.
+
 ### The main function
 
 A script can keep its work in a function called `main`. When the script is the one being run, `main` runs by itself once the top-level code has run, so the top-level code sets things up and `main` does the job:

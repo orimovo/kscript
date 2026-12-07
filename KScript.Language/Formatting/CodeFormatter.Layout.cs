@@ -114,6 +114,12 @@ namespace KScript.Language.Formatting
                         {
                             indent += options.IndentSize;
                         }
+                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
+                        {
+                            // Inside brackets, a callback's body broken after its => goes one level past the fn line:
+                            // ->filter(\n  fn(item) =>\n    body\n).
+                            indent = lineColumns[lastCodeLine] + options.IndentSize;
+                        }
                         columns = options.Indent ? indent : Columns(raw, options);
                         if (HasCode(s, start, end))
                         {
@@ -261,6 +267,13 @@ namespace KScript.Language.Formatting
             int? last = LastCodeChar(s, s.LineStarts[previousLine], s.LineEnd(previousLine));
             if (last is int l && EndsWithContinuation(s, l + 1)) return true;
             return s.States[first] == State.Code && StartsWithContinuation(s.Text, first);
+        }
+
+        /// <summary>The code on <paramref name="line"/> ends with a function's <c>=&gt;</c>, its body on the next line.</summary>
+        private static bool EndsWithArrow(Scan s, int line)
+        {
+            int? last = LastCodeChar(s, s.LineStarts[line], s.LineEnd(line));
+            return last is int l && l > 0 && s.Text[l] == '>' && s.Text[l - 1] == '=' && s.States[l - 1] == State.Code;
         }
 
         /// <summary>The code before <paramref name="end"/> (a line's end) finishes with an operator that carries the statement on.</summary>
