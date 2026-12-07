@@ -460,3 +460,42 @@ test('words in a list argument are values, not flags, and type: enum is a column
   assert.match(scopeOf(tokens, 'key'), /entity\.other\.attribute-name\.flag\.kscript/);
   assert.match(scopeOf(tokens, 'auto'), /entity\.other\.attribute-name\.flag\.kscript/);
 });
+
+// Every keyword and word operator a value could be named: in an enum's braces each is a value, never a keyword.
+const keywordLikeValues = ['at', 'from', 'between', 'in', 'as', 'to', 'if', 'elif', 'else', 'for', 'while', 'match', 'when',
+  'try', 'catch', 'finally', 'throw', 'return', 'exit', 'break', 'continue', 'wait', 'guard', 'not', 'and', 'or', 'is',
+  'step', 'fn', 'let', 'set', 'const', 'import', 'echo', 'type', 'enum', 'model', 'extends', 'strict', 'construct'];
+
+test('enum values are enum members whatever the word, on one line', async () => {
+  const tokens = tokenize(await load(), `/// Rule Kind.\nenum RuleKind { ${keywordLikeValues.join(', ')} }\n$kind: RuleKind = at`);
+  assert.match(scopeOf(tokens, 'enum'), /storage\.type\.kscript/);
+  assert.match(scopeOf(tokens, 'RuleKind'), /entity\.name\.type\.kscript/);
+  for (const word of keywordLikeValues) {
+    const scopes = tokens.filter((t) => t.text === word).map((t) => t.scopes);
+    const value = word === 'enum' ? scopes[1] : scopes[0];
+    assert.match(value, /variable\.other\.enummember\.kscript/, `${word} in the braces`);
+    assert.doesNotMatch(value, /keyword|storage/, `${word} in the braces`);
+  }
+  // After the closing brace the grammar is back to statements: a for loop's for is a keyword again.
+  const after = tokenize(await load(), 'enum Size { small, large }\nfor $n in [1] { }');
+  assert.match(scopeOf(after, 'for'), /keyword\.control\.flow\.kscript/);
+  assert.match(scopeOf(after, 'in'), /keyword\.control\.flow\.kscript/);
+});
+
+test('enum values are enum members whatever the word, one per line, with comments', async () => {
+  const tokens = tokenize(await load(), [
+    'enum RuleKind {',
+    '  at // a moment',
+    '  from',
+    '  between,',
+    '  in',
+    '  for',
+    '}',
+    'if $ready { }',
+  ].join('\n'));
+  for (const word of ['at', 'from', 'between', 'in', 'for']) {
+    assert.match(scopeOf(tokens, word), /variable\.other\.enummember\.kscript/, word);
+  }
+  assert.match(tokens.find((t) => t.text.includes('a moment')).scopes, /comment/);
+  assert.match(scopeOf(tokens, 'if'), /keyword\.control\.flow\.kscript/);
+});

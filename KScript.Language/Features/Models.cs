@@ -175,6 +175,12 @@ namespace KScript.Language.Features
 
         /// <summary>Dimmed, as a comment is: a mask layout's any cells, which aren't part of the shape.</summary>
         Comment,
+
+        /// <summary>
+        /// An enum's value: where the enum lists it (<c>enum RuleKind { at, from, between }</c>) and where it is written bare
+        /// (<c>$kind: RuleKind = at</c>). Coloured as an enum member whatever the word, so <c>at</c> or <c>in</c> isn't a keyword there.
+        /// </summary>
+        EnumMember,
     }
 
     [Flags]
