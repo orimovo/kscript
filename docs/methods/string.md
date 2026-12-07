@@ -205,6 +205,19 @@ echo $plot[1][2]    // '#' because row 1 is ..# and column 2 is its last
 To go through the rows or the columns, read the grid with [`->cells(rows)` or `->cells(columns)`](list.md#-cells).
 
 
+## ->highlight()
+
+`->highlight(lang?)` gives code as highlighted HTML for a `<pre>`, coloured the way the VS Code extension colours it. Each token is wrapped in a `<span>` with a class, such as `hl-kw` for a keyword or `hl-str` for a string, so a stylesheet decides the colours. `lang` is `kscript` (the default), `ks.xml`, `html`, `ks.css`, `text`, or a language VS Code knows, such as `css`, `js`, `json`, `sql`, `sh` or `python`. It comes from KScript.Markdown:
+
+```kscript
+import KScript.Markdown
+
+$html = 'if $ready => echo 42'->highlight()
+echo $html->contains('<span class="hl-kw">if</span>')     // true because if is a keyword
+echo $html->contains('<span class="hl-num">42</span>')    // true because 42 is coloured as a number
+```
+
+
 ## ->hmac()
 
 `->hmac(key, algorithm?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. It is how webhooks prove where a message came from. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:
@@ -296,6 +309,18 @@ echo $note->lines()->count() // 4 because the blank line is a line too
 ```kscript
 echo 'Green TEA'->lower()                          // 'green tea' because every letter goes lower case
 echo 'Ada@Example.com'->lower() == 'ada@example.com'  // true because both are lower case now
+```
+
+
+## ->markdown_escape()
+
+`->markdown_escape()` escapes the text so Markdown shows it exactly as written, rather than reading `*`, `_` or `#` in it as formatting. Use it on anything a person typed before you put it into Markdown you build, such as a product name in a report. It comes from KScript.Markdown:
+
+```kscript
+import KScript.Markdown
+
+echo '*nearly* done'->markdown_escape()     // '\*nearly\* done' because each * is escaped, so it isn't read as emphasis
+echo 'plain words'->markdown_escape()       // 'plain words' because there is nothing to escape
 ```
 
 

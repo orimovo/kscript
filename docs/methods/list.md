@@ -400,6 +400,18 @@ echo $players->max(by: .score).name   // 'Bo' because Bo has the highest score
 ```
 
 
+## ->median()
+
+`->median()` gives the middle number once the list is sorted, or the average of the two middle numbers when there is an even count. Unlike the average, one very large or very small value doesn't pull it about, so it suits prices, times and house values. It comes from KScript.Math:
+
+```kscript
+import KScript.Math
+
+echo [3, 1, 9]->median()          // 3 because sorted it is 1, 3, 9 and 3 is in the middle
+echo [3, 1, 9, 100]->median()     // 6 because the two middle numbers are 3 and 9, and halfway between is 6
+```
+
+
 ## ->min()
 
 `->min(by?)` gives the smallest item, or with `by:`, the item for which `by:` gives the smallest value. The whole item comes back, not the value `by:` read, so you can still read its other fields. An empty list gives `null`:
@@ -743,6 +755,18 @@ $lines = ['tea', 'milk', '', 'juice']
 echo $lines->split('')              // [['tea', 'milk'], ['juice']] because '' is the separator
 echo $lines->split(.is_empty())     // [['tea', 'milk'], ['juice']] because the check is true for ''
 echo [5, 0, 7, 8, 0]->split(0)      // [[5], [7, 8], []] because the 0 at the end leaves an empty list after it
+```
+
+
+## ->stdev()
+
+`->stdev()` gives the population standard deviation: how far the numbers spread from their average. A small answer means they are close together, a large one that they vary a lot. Use it to spot readings that jump about. It comes from KScript.Math:
+
+```kscript
+import KScript.Math
+
+echo [5, 5, 5]->stdev()           // 0 because every number is the same as the average
+echo [2, 4, 4, 4, 5, 5, 7, 9]->stdev()   // 2 because the numbers sit, on average, 2 away from their average of 5
 ```
 
 

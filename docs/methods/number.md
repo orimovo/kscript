@@ -182,6 +182,18 @@ echo 9.996->round(digits: 2)     // 10 because 9.996 is nearer 10.00 than 9.99
 ```
 
 
+## ->sqrt()
+
+`->sqrt()` gives the square root: the number that, multiplied by itself, gives this one. It works out lengths, such as the straight-line distance between two points, and comes from KScript.Math. The answer is a fraction unless the root is whole:
+
+```kscript
+import KScript.Math
+
+echo 81->sqrt()                    // 9 because 9 times 9 is 81
+echo (3 ** 2 + 4 ** 2)->sqrt()     // 5 because a 3 by 4 rectangle is 5 across the diagonal
+```
+
+
 ## ->times()
 
 `->times(fn(i))` calls the function once for each whole number from 0 up to one below the number, and gives back a list of what it returned. It suits building a list of a fixed length:
