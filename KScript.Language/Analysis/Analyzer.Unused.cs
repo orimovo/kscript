@@ -163,6 +163,8 @@ namespace KScript.Language.Analysis
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
                     // The entry function (fn main) runs by itself when the script runs.
                     && !IsEntryFunction(s)
+                    // fn area(): int; has no body to run: the types that write it are what a call runs.
+                    && s.DeclaringElement.GetAttribute("signature") == null
                     // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
                     && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))

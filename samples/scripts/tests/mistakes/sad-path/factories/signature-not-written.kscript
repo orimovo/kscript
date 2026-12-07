@@ -1,0 +1,11 @@
+// expect check: error KS3006 at 8:6: Heads must implement fn side(): string, which Coin declares without a body.
+// expect run: Type at 8:1: Heads must implement fn side(): string, which Coin declares without a body.
+
+type Coin with [string] {
+  factory: try each $value |> Heads
+  fn side(): string;
+}
+type Heads with [Coin] {
+  one_of: [heads]
+}
+echo Coin('heads')->side()

@@ -1,0 +1,7 @@
+/// A floor read from a line such as 'square 4' or 'rectangle 2x3'.
+type Floor with [string] {
+  factory(line) => try each $line |> Square, Rectangle
+
+  /// How much room the floor takes up.
+  fn area(): int;
+}
