@@ -28,6 +28,7 @@
 "XisMX0uYtqXFeTT0_BN6cx":"言語サーバーのログを表示します。ステータスバーの <strong>KScript</strong> をクリックしても同じ操作になります。",
 "YM8p61KzbpDACaDEPzndX5":"タスクでプロジェクトの <code>kscript test</code> を実行します。",
 "Z4oAp6Rt-p_-85beICaKqr":"開いているスクリプトを保存し、ターミナルで実行します。実行時エラーはファイルと行へのリンクになります。まだ保存していない新規ファイルも実行できます。",
+"_HVJPZ4RxBb3Nt5_YPenfq":"<strong>KScript: Make で作成できるものを再読み込み</strong>",
 "aCgkCpq0nnTmMXgBTQvTzI":"スクリプトのトップレベルのブロック（関数、ループ、コメント見出し付きのセクション）の間に細い線を表示します。ノートブックのセルのような見た目になります。",
 "aEgBkJR4wSYYTDtvd9Fqwi":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Previous</span>ページディレクティブとハンドラー</a><a class=\"next\" href=\"../reference/environment.html\"><span>Next</span>環境変数</a>",
 "cccDKnvnwuJVlMT3DMSHHD":"<code>kscript docs</code> を実行し、このドキュメントをブラウザーで開きます。ホバーにある <strong>Open docs</strong> リンクからは、そのホバーの内容に関するページが開きます。",

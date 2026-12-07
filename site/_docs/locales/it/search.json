@@ -2074,6 +2074,7 @@
 "VfVkb651xPxANkW_2yNB_W":"Elimina una tabella e le sue righe. Il rollback la ricrea, vuota.",
 "VfgmWPdNIprHOt8F_IgxNH":"Scrive un valore in un file come JSON con rientri.",
 "Vi9TqLa4baBAEZl2pGkHHD":"KScript.Http",
+"ViK6ecaVNlivuO-MMfIRrx":"KScript: Ricarica ciò che Make può creare",
 "Vi_bUGFMcRBBBY0Gf6Gi_V":"Modifica di molte righe",
 "VjG8tR6DP_hEzpkqvAN_4g":"Esegue @on-event solo per gli eventi con questo nome: event-name=\"notes-changed\" .",
 "VknK-bo-GKpox-f-Q1bWnQ":"Un file di test in tests/, eseguito con kscript test",

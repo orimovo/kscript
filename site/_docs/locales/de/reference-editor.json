@@ -11,6 +11,7 @@
 "Ie__7aigBXBqhFBCgFxKp-":"<strong>KScript: Language-Server-Ausgabe anzeigen</strong>",
 "KbyEPsY8dMtsLk62AWlYIU":"Speichert das geöffnete Skript und führt es im Terminal aus. Laufzeitfehler verlinken auf Datei und Zeile. Auch eine neue, noch nicht gespeicherte Datei wird ausgeführt.",
 "M-RiiBlKA7X0jhI4oXcvEZ":"Öffnet die Installationsanleitung. Sie funktioniert in einem leeren Fenster, bevor KScript installiert ist.",
+"NH1JewR9_JIQELAnGtedB4":"<strong>KScript: Neu laden, was Make erstellen kann</strong>",
 "Nm0nhnp_Cqd2jzFtAmSk1Y":"<a href=\"../reference/editor.html\" aria-current=\"page\">VS Code</a>",
 "OTfTjdxvWDB7J5qnvBzNeZ":"<strong>KScript: Skript ausführen</strong>",
 "PEvfxuDS3Z37tlO1sZqqlY":"Führt <code>kscript check</code> auf das ganze Projekt aus und listet die Befunde unter Problems auf.",

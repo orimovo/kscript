@@ -204,6 +204,7 @@
 "g1FkP0v9cnPvSjGcjPOE2Q":"Exécute les tâches du fichier de planification (schedule.kscript) à leurs horaires : une fois pour la minute en cours, chaque minute jusqu’à l’arrêt, ou les liste.",
 "g6QXI5LVEZZY5_9JidV3_H":"Signale seulement les fichiers qui seraient modifiés, et échoue si c’est le cas (pour la CI).",
 "gCwjWtJYnSduqbDkPDdTV7":"kscript make project : ne pose aucune question et prend les valeurs par défaut.",
+"gWyTQsAKTkwCqZ_1l7zUTu":"kscript make --list : json liste chaque type pour un éditeur, avec sa section, son utilisation, ses options (et lesquelles sont des options oui/non) et des exemples.",
 "hBl6wSlqkF67kgP8ZBfGFi":"Tout ce que fait la commande <code>kscript</code>. <code>kscript --help</code> affiche la même liste.",
 "hZjbMq8xBnZSBMAT0kzWfY":"<a class=\"anchor\" href=\"#cli-db\">#</a>kscript db",
 "hucurf9VhDFL0LuvyOFgDl":"Avec migrate ou fresh : lance les seeders ensuite.",

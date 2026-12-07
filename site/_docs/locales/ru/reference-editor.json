@@ -18,6 +18,7 @@
 "P12PYgFFijhJi3HPW-VyVz":"Запускает тесты в открытом файле тестов (<code>*.test.kscript</code> или <code>*.test.ks.xml</code>). Каждый тест также есть в представлении Testing, где его можно запустить отдельно.",
 "PgG1JIa69rprKtr_nuM3js":"Команды и настройки VS Code · документация KScript",
 "Sh8q0nc8acTpbQdG41OEI4":"<strong>KScript: Debug Script</strong>",
+"WUzLQCjpi6kW3iHH809zbj":"<strong>KScript: Обновить список того, что может создать Make</strong>",
 "Y2rRWtwtbI6m4_Utr9idOO":"<strong>KScript: Check This File</strong>",
 "_JoKDFQAL21Ura9gOWG-xU":"<strong>KScript: Open Docs</strong>",
 "_KA6DupqD_touYsYZ0C3_m":"Сохраняет открытый скрипт и запускает его в отладчике, останавливаясь на его точках останова. <strong>F5</strong> делает то же самое, а <strong>Debug</strong> появляется над первой строкой скрипта. См. <a href=\"../guide/debugging.html\">Отладка</a>.",

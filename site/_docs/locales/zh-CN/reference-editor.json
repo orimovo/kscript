@@ -26,6 +26,7 @@
 "YP5zyi8gs-nmO84WyOFLxv":"在项目文件夹中运行<code>kscript serve</code>。",
 "Z5nbuYDKuIQUCsZZJ_3dS_":"显示语言服务器的日志。点击状态栏中的 <strong>KScript</strong> 也可以达到同样效果。",
 "ZHJ9UN471ChGEJu6LSy7Cn":"运行打开的测试文件（<code>*.test.kscript</code>或<code>*.test.ks.xml</code>）中的测试。每个测试也会显示在测试视图中，可以单独运行。",
+"ZKzSeIxqJoSwcKHKpYnHYT":"<strong>KScript：刷新 Make 可创建的内容</strong>",
 "Zbl-lf2tuVyKU2jzvX1a-U":"对整个项目运行<code>kscript fmt</code>。",
 "_8lyMN_iNdF0dAxMD6PP_E":"<strong>KScript: Check This File</strong>",
 "_hV5lQH2fy6zdoInA2Fui0":"打开安装指南。在未安装 KScript 的空窗口中也可使用。",

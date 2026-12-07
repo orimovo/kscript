@@ -2090,6 +2090,7 @@
 "X-8i0s8016qhe-z7Oghs1S":"시, 분, 초 또는 AM/PM이 표시되면 true.",
 "X030oQ5oKu_48FXHwtmfmd":"KSCRIPT_SOURCE",
 "X0K_ayIsAnKieDfd1R5_hA":"문서를 파일로 저장합니다. 파일 확장자(또는 as:)로 형식을 정합니다. .tex는 소스를 그대로 저장하고, .pdf, .docx, .md, .html은 문서 부분이 읽은 LaTeX를 렌더링해 저장합니다.",
+"X0W1yvQJzggHU8Q-RbXqsI":"KScript: Make로 만들 수 있는 항목 새로 고침",
 "X51P_qbBTpk4lB_xcdTqbH":"@drag",
 "X6XAsRvu4R6bzNxKB4WPBL":"response.status",
 "X8yUIQ36RfCVgl9iCVOgNS":"로케일에 맞춰 시간의 길이를 단어로 표시해요. 예를 들어 1h30m은 영어에서는 1 hour 30 minutes이고, fr에서는 1 heure 30 minutes예요.",

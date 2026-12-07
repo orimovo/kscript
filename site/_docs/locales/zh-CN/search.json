@@ -1566,6 +1566,7 @@
 "O2lste2XKxWhbCMmX-yOG9":"严格类型",
 "O3FwZxoyT_vdojCMbARRio":"从列表中随机选取一项。",
 "O3I8oLL7-1D8cMBaW00lOC":"@acting_as()",
+"O5E-jcHqR9nv5-PYt7jmJa":"KScript：刷新 Make 可创建的内容",
 "O5N3H8oDUjC7IwktNfpoUq":"参数类型",
 "O7AsTCDssp4IXQcZlTWtrr":"各项的平均值(或每项经 fn 处理后的平均值);列表为空时返回 null。",
 "O7Itf_JyLpSk8i1nu8DMz3":"locales/ 中某一语言的翻译文件，供脚本和页面中的 @t('key') 使用",

@@ -36,6 +36,7 @@
 "cYAL81QBKMv9FWYwkvYWwR":"Esegue <code>kscript fmt</code> sull'intero progetto.",
 "dTCEhoWZUqdLuoxEoBb4W9":"<strong>KScript: Open Docs</strong>",
 "dgNrRDCazXFg-xvFknvTIr":"Mostra <strong>Run</strong> sopra uno script, <strong>Run test</strong> sopra ogni test e quante volte ogni funzione viene usata.",
+"fyxJTHYbLSFtIT3GCZ1DR1":"<strong>KScript: Ricarica ciò che Make può creare</strong>",
 "mDor0-eEmYYy2pNpxWFs0K":"Aggiunge il tag di chiusura quando finisci di scrivere un tag di apertura in uno script <code>.ks.xml</code>: <code>&lt;echo&gt;</code> diventa <code>&lt;echo&gt;&lt;/echo&gt;</code>.",
 "nfte1wXrV2agNw9N1DRnQl":"Comandi e impostazioni di VS Code",
 "p7QqUw0Z8x1I5LhPQryjGh":"Disegna una linea sottile tra i blocchi di primo livello di uno script (funzioni, cicli e sezioni con intestazione di commento), come le celle di un notebook.",

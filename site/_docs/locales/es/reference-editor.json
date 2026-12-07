@@ -13,6 +13,7 @@
 "LtY1Cac0Z4t3PKHE6L9rY2":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Anterior</span>Directivas y manejadores de página</a><a class=\"next\" href=\"../reference/environment.html\"><span>Siguiente</span>Variables de entorno</a>",
 "MFlWO_Q8LuUoP0QQd9m8ZY":"Añade la etiqueta de cierre cuando termines de escribir una etiqueta de apertura en un script <code>.ks.xml</code>: <code>&lt;echo&gt;</code> se convierte en <code>&lt;echo&gt;&lt;/echo&gt;</code>.",
 "MMAv8WatgGWC2JvSzkMtRb":"<strong>KScript: Ejecutar script</strong>",
+"N4SRneyY637VTspxoOvEwr":"<strong>KScript: Recargar lo que Make puede crear</strong>",
 "Nt27q1_VelSkFw9SEFwC_b":"Muestra el registro del servidor de lenguaje. Hacer clic en <strong>KScript</strong> en la barra de estado hace lo mismo.",
 "NzpU1GtHhmnNbK_T7Hdh4E":"El ejecutable <code>kscript</code> que ejecuta el servidor de lenguaje. Déjalo vacío para usar el KScript instalado (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, y después tu <code>PATH</code>). También funciona un <code>KScript.dll</code> de una compilación desde el código fuente (ejecútalo con <code>dotnet</code>). <code>~</code> y <code>${env:NAME}</code> se expanden.",
 "OHHGKMiShpWxCZKvKNLYYH":"Muestra los problemas de todos los archivos de KScript del proyecto, tal como los informa <code>kscript check</code>, no solo los de los archivos abiertos.",

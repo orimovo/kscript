@@ -1679,6 +1679,7 @@
 "Q-BOzZKPiPQ4ccg_4ZBSL9":"list->replace_at()",
 "Q2Rf1kgNT60XJC068145w3":"Define colunas em todas as linhas que correspondem, sem lê-las: ->update(active: false) . Retorna quantas linhas foram alteradas.",
 "Q2zwqLVdXSdWDC63tIV3Sk":"KS1006",
+"Q3yTrtBDXJCgBkdWUHugOQ":"KScript: Recarregar o que o Make pode criar",
 "Q4L1FIEFAfDcyAn4F9t3Jr":"Coloca os itens lado a lado.",
 "Q4i_v2kE5iB_8aLVv8P__O":"O registro com esta chave, ou null.",
 "Q66tc0_aaAbvme8KdPxYu6":"Escreve um objeto JSON UTF-8 terminado por nova linha (até 256 KiB).",
