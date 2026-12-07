@@ -470,6 +470,18 @@ kscript make                                          # list every type
 
 Leave out the name at a terminal and `kscript make` asks for it: `kscript make page` asks what the page should be called and then, because no options were given either, asks about each of the page's options. A yes/no option such as `--timestamps` is a yes/no question, and pressing Enter skips any other option. Give any option and only the name is asked. With `-n` (`--no-interaction`), or when the input or output isn't a terminal, nothing is asked and a missing name is an error.
 
+### Several at once
+
+Separate names with commas to make one of each in a single command. Every name gets the same options, and each file is listed as it is made:
+
+```sh
+kscript make type Line,Row,Column          # types/line.kscript, types/row.kscript and types/column.kscript
+kscript make model Post,Tag --migration    # models/post.kscript, models/tag.kscript and one migration that makes both tables
+kscript make route users,posts --api       # two routes in routes/api.kscript, and a controller for each
+```
+
+Every file is planned before any is written. If one of them is already there, `kscript make` lists each file that is in the way and makes none of them, so you never end up with half a set. Add `--force` to replace them. An empty name (`Line,,Row`) or the same name twice (`Grid,grid`, which would make one file) is an error too. Spaces after the commas are fine, but put the list in quotes then: `kscript make type "Line, Row"`.
+
 The files it makes have the functions each kind needs already written, with a `// TODO:` comment (`<!-- TODO: -->` in HTML) saying what to put in them. A controller's `show(id)` says to find the record and answer 404 when there is none, and a job's `handle()` says to do the work there. The files pass `kscript check` and `kscript fmt --check` as they are.
 
 A route goes in `routes/web.kscript`, or `routes/api.kscript` with `--api`. A project that already keeps `routes.kscript` or `api.kscript` at the top, or lists its route files in `http.routes`, gets the route there instead. The route file imports the controller, and the route is refused if the file already has one for the same method and path. `struct` and `record` are other names for `type`, and `fn` and `function` for `module`: there is a generator for every kind of thing a script can declare (functions, constants, enums and types).
