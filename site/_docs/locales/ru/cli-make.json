@@ -119,6 +119,7 @@
 "YzgVl1z-ld9BOGqyFaf--R":"<a href=\"#make-cache\">cache</a>",
 "ZqHLmL1-P9FTGxgT5ZB2Fx":"Маршрут, добавленный в routes.kscript (или в api.kscript с --api), с контроллером, если его нет",
 "ZxRG9Ii_SZFlf-G9z5GqbE":"<a href=\"#make-model\">model</a>",
+"_-EhG5BGtXGkTnLtNFn8HW":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> создаёт файл там, где проект хранит такие файлы, и создаёт нужные папки. Скрипты пишутся в формате проекта (<code>.kscript</code>, если только <code>make.syntax</code> в kscript.json не указывает <code>xml</code>). Перечислите имена через запятую, чтобы создать несколько сразу (<code>kscript make type Line,Row,Column</code>); если хотя бы один из файлов уже есть, ничего не создаётся. <code>kscript make --list</code> выводит этот список, а <code>kscript make &lt;type&gt; --help</code> — одну запись.",
 "_0UJYbwIeMB3K4rB0M5qq3":"<a href=\"#make-test\">test</a>",
 "_MrHc_JuKANW2hpjkESI3O":"Тестовый файл в tests/, запускаемый командой kscript test",
 "aDe9exVdh_HInl6ARym9CA":"Константы в lib/: значения, которые никогда не меняются и общие для всех скриптов, импортирующих файл",

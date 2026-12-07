@@ -229,5 +229,6 @@
 "yluT9md9qQm6YkuUugyguq":"Sous Windows, exécutez ceci dans PowerShell :",
 "zSBmZuauzrq_MwcniHexVI":"<a href=\"#where-versions-are-kept\">Emplacement des versions</a>",
 "zexR45Jyo1pwnI9Mwvgyj2":"les liens « Modifier cette page sur GitHub »",
-"zjhy2MgA0hFlCstQJKw8-w":"Emplacement des versions conservées"
+"zjhy2MgA0hFlCstQJKw8-w":"Emplacement des versions conservées",
+"znXdDan2rNuKutHilMaWSq":"Si la doc tourne déjà, parce qu'un <code>kscript docs</code> précédent est encore ouvert ou que <code>kscript serve --with-docs</code> la sert à côté de ton site, <code>kscript docs</code> l'ouvre dans ton navigateur et s'arrête au lieu de démarrer un second serveur. Il ne le fait que pour une doc de la même version de <code>kscript</code>, pour que ce que tu lis corresponde toujours au <code>kscript</code> que tu exécutes. Pour démarrer quand même un serveur séparé, donne-lui un port avec <code>--port</code>."
 }

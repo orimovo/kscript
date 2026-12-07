@@ -1,6 +1,7 @@
 {
 "-m03CTTYAWrnG8BfezG2Zv":"<strong>KScript: 言語サーバーを再起動</strong>",
 "0oF5kGDlMMOqmRGIymDGZK":"開いているスクリプトを保存し、<code>kscript check</code> を実行して、見つかった内容を Problems に一覧表示します。プロジェクトの外にあるファイルでも動作します。",
+"2uoGtlkNzeAhlhKqQxh_nr":"<code>kscript docs</code> を実行し、このドキュメントをブラウザーで開きます。ホバーの <strong>Open docs</strong> リンクは、そのホバーの対象のページを開きます。エディター、ターミナル、<code>kscript serve --with-docs</code> からドキュメントがすでに動いている場合は、別のサーバーを起動せずにそれを開きます。",
 "3MqtZJnGTTJ2lVahOCPOIC":"<strong>KScript: Format Project</strong>",
 "6wAIQiaxSvQAxEPtke1sLv":"VS Code のコマンドと設定",
 "7JMXkXFwAJMcsdYY6iGXiL":"開いているファイルだけでなく、<code>kscript check</code> が報告するプロジェクト内のすべての KScript ファイルの問題を一覧表示します。",
@@ -18,6 +19,7 @@
 "IdIRRas22DlDSZk-yjAdeD":"保存して開いているスクリプトをデバッガーで実行し、そのブレークポイントで停止します。<strong>F5</strong> も同じ動作をし、スクリプトの最初の行の上にある <strong>Debug</strong> からも実行できます。詳しくは <a href=\"../guide/debugging.html\">デバッグ</a> を参照してください。",
 "IyjtquE8w1tjeuEeuruM3L":"<strong>KScript: Run Tests</strong>",
 "JTh2dKqeG2VcA4N3q7-eed":"<a href=\"../reference/editor.html\" aria-current=\"page\">VS Code</a>",
+"MP6A2OyzC8D64-70VelBUE":"<code>kscript make --list --output json</code> から <strong>Make</strong> ビューの種類を再読み込みします。プロジェクトに独自のテンプレートを追加した後に使います。",
 "NlxW2nhXZBKNqe5ZVCVkji":"プロジェクトのフォルダーで <code>kscript serve</code> を実行します。",
 "ONEju_Sof0u2bOTeTcN0K3":"言語サーバーを再起動します。設定を変更した後などに使います。<code>kscript</code> が更新されると自動的に再起動します。",
 "OfqqbvED9vI-O29V0hnmzl":"言語サーバーを起動する <code>kscript</code> 実行ファイルです。空のままにすると、インストール済みの KScript（<code>~/.kscript/bin</code>、次に <code>%LOCALAPPDATA%\\Programs\\kscript</code>、さらに <code>PATH</code>）を使います。ソースからビルドした <code>KScript.dll</code> も使えます（<code>dotnet</code> で実行）。<code>~</code> と <code>${env:NAME}</code> は展開されます。",
@@ -28,6 +30,7 @@
 "XisMX0uYtqXFeTT0_BN6cx":"言語サーバーのログを表示します。ステータスバーの <strong>KScript</strong> をクリックしても同じ操作になります。",
 "YM8p61KzbpDACaDEPzndX5":"タスクでプロジェクトの <code>kscript test</code> を実行します。",
 "Z4oAp6Rt-p_-85beICaKqr":"開いているスクリプトを保存し、ターミナルで実行します。実行時エラーはファイルと行へのリンクになります。まだ保存していない新規ファイルも実行できます。",
+"_HVJPZ4RxBb3Nt5_YPenfq":"<strong>KScript: Make で作成できるものを再読み込み</strong>",
 "aCgkCpq0nnTmMXgBTQvTzI":"スクリプトのトップレベルのブロック（関数、ループ、コメント見出し付きのセクション）の間に細い線を表示します。ノートブックのセルのような見た目になります。",
 "aEgBkJR4wSYYTDtvd9Fqwi":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Previous</span>ページディレクティブとハンドラー</a><a class=\"next\" href=\"../reference/environment.html\"><span>Next</span>環境変数</a>",
 "cccDKnvnwuJVlMT3DMSHHD":"<code>kscript docs</code> を実行し、このドキュメントをブラウザーで開きます。ホバーにある <strong>Open docs</strong> リンクからは、そのホバーの内容に関するページが開きます。",

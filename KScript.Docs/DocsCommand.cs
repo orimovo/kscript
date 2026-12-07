@@ -167,6 +167,19 @@ namespace KScript.Docs
             // The words in the order given, methods (->map) among them.
             var words = args.Where(a => a.StartsWith("->", StringComparison.Ordinal) || options.Positional.Contains(a)).ToList();
 
+            string query = words.Count == 0 ? string.Empty : "/?q=" + Uri.EscapeDataString(string.Join(" ", words));
+            string siteFormat = format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current);
+
+            // Docs this same kscript is already serving (kscript docs, or kscript serve --with-docs) open where they
+            // are, so "Open docs" from the editor doesn't start a second server each time. --port asks for a new one.
+            if (port == null && RunningDocs(siteFormat, mustMatchFormat: format != null) is string running)
+            {
+                var cli = new KScript.Output.CliOutput(output);
+                cli.Info($"KScript docs are already running: {running}{query}");
+                if (openBrowser) (open ?? OpenBrowser)(running + query);
+                return 0;
+            }
+
             int chosen = port ?? FreePort(DefaultPort);
             if (port != null && !IsFree(chosen))
             {
@@ -179,13 +192,13 @@ namespace KScript.Docs
             try
             {
                 DocsSite site = DocsSite.Build(includeInstallGuide: false);
-                site.Format = format ?? ProjectFormat(KScript.Runtime.WorkingFolder.Current);
+                site.Format = siteFormat;
                 site.WriteTo(folder);
-                string query = words.Count == 0 ? string.Empty : "/?q=" + Uri.EscapeDataString(string.Join(" ", words));
                 return KScript.Http.HttpServer.RunAsync(folder, null, chosen, "localhost", null, stop,
-                    before: request => HandleApiAsync(request, chosen),
+                    before: request => HandleApiAsync(request, chosen, siteFormat),
                     started: url =>
                     {
+                        Register(chosen);
                         var cli = new KScript.Output.CliOutput(output);
                         cli.NewLine();
                         cli.Info($"KScript docs: {url}{query}");
@@ -201,6 +214,7 @@ namespace KScript.Docs
             }
             finally
             {
+                Unregister(chosen);
                 TryDelete(folder);
             }
         }
@@ -282,9 +296,13 @@ namespace KScript.Docs
                     before: request =>
                     {
                         docs.Refresh(request.Path.Value);
-                        return HandleApiAsync(request, chosen);
+                        return HandleApiAsync(request, chosen, docs.Guide.Format);
                     },
-                    started: url => output.WriteLine($"Docs for {docs.Guide.Name}: {url}{DocsSite.ProjectPath} (the KScript docs, with a page about this project)"));
+                    started: url =>
+                    {
+                        Register(chosen);
+                        output.WriteLine($"Docs for {docs.Guide.Name}: {url}{DocsSite.ProjectPath} (the KScript docs, with a page about this project)");
+                    });
             }
             catch (IOException ex)
             {
@@ -293,6 +311,7 @@ namespace KScript.Docs
             }
             finally
             {
+                Unregister(chosen);
                 TryDelete(site);
             }
         }
@@ -393,6 +412,76 @@ namespace KScript.Docs
         }
 
         /// <summary>Removes docs sites left behind by a kscript docs that was killed rather than stopped.</summary>
+        internal const string AboutPath = "/api/about";
+        internal const string AboutApp = "kscript-docs";
+
+        /// <summary>The kscript these docs come from: a server from another version has other docs, so it isn't reused.</summary>
+        internal static string Version = KScript.Updates.SelfUpdater.CurrentVersion;
+
+        /// <summary>Where each docs server notes its port while it runs, so the next kscript docs can find it on any port.</summary>
+        internal static string RunningFolder = Path.Combine(Path.GetTempPath(), "kscript-running-docs");
+
+        private static void Register(int port)
+        {
+            try
+            {
+                Directory.CreateDirectory(RunningFolder);
+                File.WriteAllText(Path.Combine(RunningFolder, port.ToString(System.Globalization.CultureInfo.InvariantCulture)), Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        private static void Unregister(int port)
+        {
+            try { File.Delete(Path.Combine(RunningFolder, port.ToString(System.Globalization.CultureInfo.InvariantCulture))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
+        /// <summary>
+        /// The address of KScript docs already running on this machine from this same kscript, or null. It asks each
+        /// noted port, and 4180, for <c>/api/about</c>, so a port some other program has taken, or a server that has
+        /// stopped, is never opened. A server showing examples in <paramref name="format"/> is picked first; with
+        /// <paramref name="mustMatchFormat"/> (--syntax given) it is the only kind picked.
+        /// </summary>
+        internal static string RunningDocs(string format, bool mustMatchFormat)
+        {
+            var ports = new List<int>();
+            try
+            {
+                if (Directory.Exists(RunningFolder))
+                {
+                    foreach (string file in Directory.GetFiles(RunningFolder))
+                    {
+                        if (int.TryParse(Path.GetFileName(file), out int noted) && noted is > 0 and < 65536 && !ports.Contains(noted)) ports.Add(noted);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (!ports.Contains(DefaultPort)) ports.Add(DefaultPort);
+
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMilliseconds(800) };
+            string other = null;
+            foreach (int candidate in ports)
+            {
+                if (IsFree(candidate))
+                {
+                    // Nothing listens there any more: the server stopped without tidying up.
+                    if (candidate != DefaultPort) Unregister(candidate);
+                    continue;
+                }
+                try
+                {
+                    string url = $"http://localhost:{candidate}";
+                    JsonNode about = JsonNode.Parse(http.GetStringAsync(url + AboutPath).GetAwaiter().GetResult());
+                    if ((string)about?["app"] != AboutApp || (string)about["version"] != Version) continue;
+                    if ((string)about["format"] == format) return url;
+                    other ??= url;
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or FormatException) { }
+            }
+            return mustMatchFormat ? null : other;
+        }
+
         internal static void CleanUpOldSites()
         {
             try
@@ -450,10 +539,13 @@ namespace KScript.Docs
         }
 
         /// <summary>Answers /api/run and /api/convert; anything else goes on to the pages (null).</summary>
-        internal static async Task<PageResult> HandleApiAsync(HttpRequest request, int port)
+        internal static async Task<PageResult> HandleApiAsync(HttpRequest request, int port, string format = null)
         {
             string path = request.Path.Value ?? "/";
             if (!path.StartsWith("/api/", StringComparison.Ordinal)) return null;
+            // What another kscript docs reads to tell these docs are ours, and from the same kscript, before it opens them.
+            if (path == AboutPath && HttpMethods.IsGet(request.Method))
+                return Json(200, new JsonObject { ["app"] = AboutApp, ["version"] = Version, ["format"] = format });
             if (path != "/api/run" && path != "/api/convert") return Json(404, new JsonObject { ["error"] = "There is no such API." });
             if (!HttpMethods.IsPost(request.Method)) return Json(405, new JsonObject { ["error"] = "POST only." });
             if (!IsLocal(request, port) || request.Headers[RunHeader].ToString() != "1")
