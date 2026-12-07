@@ -4046,6 +4046,7 @@
 "z-7qQt59a-DIunMuWlHEMI":"name",
 "z0-lW64hev7-PpJ1iW_uYE":"format.rules.indent",
 "z2Vdo4LBj9QqjY5lHlt4ZF":"Chamadas",
+"z3nYKb13KB2tkLCDNon3FJ":"Um novo map com as chaves de other adicionadas, ou combinadas por fn(mine, theirs, key) onde os dois têm uma.",
 "z3t4_WRD4ryDjzbKtgeUnr":"Definido pelo kscript para o runtime JIT para o qual ele repassa um comando (veja KSCRIPT_JIT ), para que o próprio runtime execute o comando. Você não o define.",
 "z4iqiC90iX2ZYqC2m08p2s":"Um tipo de componente com um método render: uma tag HTML em uma página, ou uma instrução em uma janela, um documento ou o terminal",
 "z4tLZSRsbpI-iMYXGE941R":"Publicando uma biblioteca nomeada",

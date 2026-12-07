@@ -169,6 +169,7 @@
 "Ay_lB4eMeT_gmr4spLv_2a":"&lt;dialog&gt;가 취소될 때(예: Escape) 실행돼요.",
 "B0I2fHHqI9VxOtPvFc9iB5":".kscript 파일에서 else, elif, catch, finally를 닫는 '}'가 있는 줄에 둡니다. 끄면 원래 위치를 그대로 유지합니다.",
 "BJRHpbp-gPMvt5rLMkE-Ei":"값의 형식을 바꿔요. from: 특정 형식(json, yaml, csv, markdown, latex)으로 쓰인 텍스트를 읽고, to…",
+"BJpylV2XcRaiqKJz6bSmSf":"other의 키를 추가한 새 맵이에요. 양쪽에 있는 키는 fn(mine, theirs, key)로 합쳐요.",
 "BKx0B5-ytHbgFeBVk4nA_L":"스크립트에서 strict 타입을 켭니다. 모든 값에는 검사기가 증명할 수 있는 타입이 필요하고, 타입 실수는…",
 "BTIjQ22OuFa31GzeIjWrbK":"숫자를 Unix 타임스탬프(1970-01-01 UTC 이후 경과한 초)로 읽습니다: 1795996800->to_date()는 2026년 11월 30일입니다.",
 "BUCSD2IpAm50kym9XoyV6W":"읽을 수 없는 입력입니다.",

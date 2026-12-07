@@ -705,6 +705,7 @@
 "9rBEmbDMPJqCMmSGjBBcP6":"Флажок, связанный с логической переменной. Его текст — подпись.",
 "9svTcx_lM4pH2Dyj7dYJSB":"Используется командой kscript check и редактором (языковым сервером).",
 "9syrcks6PacS1lUk9h_Hy6":"request.files",
+"9tDzsruTmGerwevBq5RAa0":"Новый словарь с добавленными ключами other; ключи, которые есть в обоих, объединяются через fn(mine, theirs, key).",
 "9vqF8H7VjKlmb7xlv2YL13":"Новый граф, в котором каждое одностороннее ребро развёрнуто. Двусторонний граф возвращается как есть.",
 "9wn_-SFijUmc4WgBRqOyqg":"Размер и запуск",
 "9yH_Zx6SSyHxdEAz3PkZcb":"События, которые отправляются через @dispatch_event() (kscript make event).",

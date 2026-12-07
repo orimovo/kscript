@@ -1159,6 +1159,7 @@
 "HCE7WxkWSFRF55mOTNmvA0":"Champs que deux enregistrements ne peuvent pas partager : [email], ou [email, [team_id, slug]] pour une paire unique ensemble. Un conflit à l'enregistrement échoue avec UniqueViolation.",
 "HCO-jgCsgQBv426FC5T3qp":"http.outbound",
 "HC_XPLXv1b3GIiApWizZPO":"Connexions",
+"HCg1s8zBzW6ep3WPcOiTiy":"Une nouvelle map avec les clés de other ajoutées, ou combinées par fn(mine, theirs, key) là où les deux en ont une.",
 "HDtMo7V8HWvFPNY3FjLjYm":"L'identifiant d'invité du navigateur : la clé de son Guest (un uuid, sauf si votre copie de Guest indique autre chose), conservée dans un cookie de longue durée (http.auth.guest_lifetime, un an par défaut) et rendue…",
 "HE3KtpTO9NEnpQzYDMJSsy":"Un bloc d'adresses IP : une adresse, / et une longueur de préfixe, comme 10.0.0.0/8.",
 "HFzsEcZieKBX9ljI662smv":"fake_mail->has_sent()",
