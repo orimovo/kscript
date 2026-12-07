@@ -25,6 +25,12 @@ namespace KScript.Tests;
 /// With <see cref="TimesVariable"/> set to a folder, every test's result and time is also written there, one line per
 /// test in <c>&lt;assembly&gt;.tsv</c>, limit or not. CI logs only the failures, and reads the slow tests from these.
 /// </para>
+/// <para>
+/// With or without a limit, a test class gives up its thread between test cases. Otherwise a class of synchronous tests
+/// keeps its thread until its last test, and work queued for those threads (an async test's next step, a debug
+/// adapter's answer) waits behind whole classes: 30 seconds and more on a busy CI runner, where the thread pool adds
+/// no threads while the CPU is full.
+/// </para>
 /// </summary>
 public sealed class TimeLimitFramework : XunitTestFramework
 {
@@ -61,17 +67,18 @@ public sealed class TimeLimitFramework : XunitTestFramework
         {
             string times = Environment.GetEnvironmentVariable(TimesVariable);
             if (!string.IsNullOrEmpty(times)) executionMessageSink = new TimesSink(executionMessageSink, times, AssemblyInfo.Name);
-            if (Limit(Environment.GetEnvironmentVariable(Variable)) is not decimal limit)
+            decimal? limit = Limit(Environment.GetEnvironmentVariable(Variable));
+            if (limit is decimal set)
             {
-                base.RunTestCases(testCases, executionMessageSink, executionOptions);
-                return;
+                WarmUp(((IReflectionAssemblyInfo)AssemblyInfo).Assembly);
+                executionMessageSink = new LimitSink(executionMessageSink, set);
             }
-            WarmUp(((IReflectionAssemblyInfo)AssemblyInfo).Assembly);
-            RunTimed(testCases, new LimitSink(executionMessageSink, limit), executionOptions, limit);
+            RunTimed(testCases, executionMessageSink, executionOptions, limit);
         }
 
-        // As XunitTestFrameworkExecutor.RunTestCases, with a runner that times each test twice when it has to.
-        private async void RunTimed(IEnumerable<IXunitTestCase> testCases, IMessageSink sink, ITestFrameworkExecutionOptions executionOptions, decimal limit)
+        // As XunitTestFrameworkExecutor.RunTestCases, with a runner that yields between tests and, with a limit, times
+        // each test twice when it has to.
+        private async void RunTimed(IEnumerable<IXunitTestCase> testCases, IMessageSink sink, ITestFrameworkExecutionOptions executionOptions, decimal? limit)
         {
             using var runner = new TimedAssemblyRunner(TestAssembly, testCases, DiagnosticMessageSink, sink, executionOptions, limit);
             await runner.RunAsync();
@@ -97,9 +104,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
     private sealed class TimedAssemblyRunner : XunitTestAssemblyRunner
     {
-        private readonly decimal limit;
+        private readonly decimal? limit;
 
-        public TimedAssemblyRunner(ITestAssembly assembly, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageSink sink, ITestFrameworkExecutionOptions options, decimal limit)
+        public TimedAssemblyRunner(ITestAssembly assembly, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageSink sink, ITestFrameworkExecutionOptions options, decimal? limit)
             : base(assembly, testCases, diagnostics, sink, options) => this.limit = limit;
 
         protected override Task<RunSummary> RunTestCollectionAsync(IMessageBus messageBus, ITestCollection testCollection, IEnumerable<IXunitTestCase> testCases, CancellationTokenSource cancellationTokenSource) =>
@@ -109,9 +116,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
     private sealed class TimedCollectionRunner : XunitTestCollectionRunner
     {
         private readonly IMessageSink diagnostics;
-        private readonly decimal limit;
+        private readonly decimal? limit;
 
-        public TimedCollectionRunner(ITestCollection collection, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ITestCaseOrderer orderer, ExceptionAggregator aggregator, CancellationTokenSource cancellation, decimal limit)
+        public TimedCollectionRunner(ITestCollection collection, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ITestCaseOrderer orderer, ExceptionAggregator aggregator, CancellationTokenSource cancellation, decimal? limit)
             : base(collection, testCases, diagnostics, bus, orderer, aggregator, cancellation)
         {
             this.diagnostics = diagnostics;
@@ -125,9 +132,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
     private sealed class TimedClassRunner : XunitTestClassRunner
     {
         private readonly IMessageSink diagnostics;
-        private readonly decimal limit;
+        private readonly decimal? limit;
 
-        public TimedClassRunner(ITestClass testClass, IReflectionTypeInfo @class, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ITestCaseOrderer orderer, ExceptionAggregator aggregator, CancellationTokenSource cancellation, IDictionary<Type, object> collectionFixtures, decimal limit)
+        public TimedClassRunner(ITestClass testClass, IReflectionTypeInfo @class, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ITestCaseOrderer orderer, ExceptionAggregator aggregator, CancellationTokenSource cancellation, IDictionary<Type, object> collectionFixtures, decimal? limit)
             : base(testClass, @class, testCases, diagnostics, bus, orderer, aggregator, cancellation, collectionFixtures)
         {
             this.diagnostics = diagnostics;
@@ -145,9 +152,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
         private readonly IMessageSink diagnostics;
         private readonly object[] constructorArguments;
-        private readonly decimal limit;
+        private readonly decimal? limit;
 
-        public TimedMethodRunner(ITestMethod testMethod, IReflectionTypeInfo @class, IReflectionMethodInfo method, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ExceptionAggregator aggregator, CancellationTokenSource cancellation, object[] constructorArguments, decimal limit)
+        public TimedMethodRunner(ITestMethod testMethod, IReflectionTypeInfo @class, IReflectionMethodInfo method, IEnumerable<IXunitTestCase> testCases, IMessageSink diagnostics, IMessageBus bus, ExceptionAggregator aggregator, CancellationTokenSource cancellation, object[] constructorArguments, decimal? limit)
             : base(testMethod, @class, method, testCases, diagnostics, bus, aggregator, cancellation, constructorArguments)
         {
             this.diagnostics = diagnostics;
@@ -157,10 +164,13 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
         protected override async Task<RunSummary> RunTestCaseAsync(IXunitTestCase testCase)
         {
+            // Lets the thread go before each test, so work queued behind this class gets a turn (see the class summary).
+            await Task.Yield();
+            if (limit is not decimal set) return await base.RunTestCaseAsync(testCase);
             var first = new HeldMessages();
             RunSummary summary = await testCase.RunAsync(diagnostics, first, constructorArguments, new ExceptionAggregator(Aggregator), CancellationTokenSource);
             HeldMessages kept = first;
-            if (first.OverLimit(limit) && !CancellationTokenSource.IsCancellationRequested)
+            if (first.OverLimit(set) && !CancellationTokenSource.IsCancellationRequested)
             {
                 await Again.WaitAsync();
                 try

@@ -36,6 +36,9 @@
     <None Include="..\samples\xml\**\*" Exclude="..\samples\xml\**\.kscript\**" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\samples\scripts\**\*" Exclude="..\samples\scripts\**\.kscript\**" LinkBase="samples\scripts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- parallelAlgorithm "aggressive": the test classes run on xUnit's own threads, as many as there are cores, and
+         leave the thread pool to the async work the tests start (language servers, the debug adapter). -->
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
