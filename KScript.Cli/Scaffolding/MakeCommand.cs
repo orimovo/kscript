@@ -155,7 +155,10 @@ namespace KScript.Scaffolding
 
                 if (options.ContainsKey("list") && positional.Count == 0)
                 {
-                    PrintDirectory(root, output);
+                    string how = (options.TryGetValue("output", out string given) ? given : "text").Trim().ToLowerInvariant();
+                    if (how != "text" && how != "json") return Fail(error, $"--output should be text or json, not '{how}'.");
+                    if (how == "json") output.WriteLine(DirectoryJson(root).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                    else PrintDirectory(root, output);
                     return 0;
                 }
                 if (help && positional.Count == 1 && !string.Equals(type, "templates", StringComparison.OrdinalIgnoreCase))
@@ -520,6 +523,7 @@ namespace KScript.Scaffolding
                 ("--dry-run", "Show what would be made, without writing anything"),
                 ("-n, --no-interaction", "Ask nothing; a missing name is an error"),
                 ("--list", "Every type's options and examples"),
+                ("--list --output json", "The same, as JSON for editors"),
                 ("-h, --help", "This list, or one type's help with kscript make <type> --help"),
             };
             var projects = new (string, string)[]
@@ -577,6 +581,40 @@ namespace KScript.Scaffolding
             }
             var order = Scaffolder.Categories.Select(c => c.Name).ToList();
             return groups.OrderBy(g => order.IndexOf(g.Item1) is int i && i >= 0 ? i : int.MaxValue).ToList();
+        }
+
+        /// <summary>
+        /// kscript make --list --output json: every type, in the order and sections --list shows, for an editor's maker
+        /// (the VS Code extension's Make view): its name, section, description, usage, examples and options, each
+        /// option with whether it is a yes/no flag, as the questions kscript make asks at a terminal decide.
+        /// </summary>
+        public static System.Text.Json.Nodes.JsonArray DirectoryJson(string root)
+        {
+            var types = new System.Text.Json.Nodes.JsonArray();
+            foreach (var (category, group) in Grouped(Scaffolder.ListTemplates(root)))
+            {
+                foreach (StubInfo t in group)
+                {
+                    var options = new System.Text.Json.Nodes.JsonArray();
+                    foreach (StubOption option in t.Options)
+                    {
+                        string key = option.Name.TrimStart('-');
+                        // As a JsonNode, so the trim-safe Add is the one called (Native AOT builds refuse the generic one).
+                        options.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["name"] = key, ["description"] = option.Description, ["flag"] = MakeWizard.IsFlag(t, key) });
+                    }
+                    types.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["type"] = t.Type,
+                        ["section"] = category,
+                        ["description"] = t.Description,
+                        ["usage"] = $"kscript make {t.Type} {t.Usage ?? "<name>"}",
+                        ["builtIn"] = t.BuiltIn,
+                        ["options"] = options,
+                        ["examples"] = new System.Text.Json.Nodes.JsonArray(t.Examples.Select(e => (System.Text.Json.Nodes.JsonNode)e).ToArray()),
+                    });
+                }
+            }
+            return types;
         }
 
         /// <summary>kscript make --list: every type, by section, with its usage, options and examples.</summary>

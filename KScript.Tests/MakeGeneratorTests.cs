@@ -615,6 +615,31 @@ public sealed class MakeGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void ListAsJsonGivesEditorsEachTypeWithItsOptionsAndWhichAreFlags()
+    {
+        // The VS Code extension's Make view reads this: the same types and sections as --list, in the same order.
+        string app = Project();
+        File.WriteAllText(Path.Combine(app, "_templates", "card.html").Also(p => Directory.CreateDirectory(Path.GetDirectoryName(p)!)), "--- make\ndescription: A card\n---\n<div></div>\n");
+        var (code, output, _) = Make(app, "--list", "--output", "json");
+        Assert.Equal(0, code);
+        var types = System.Text.Json.Nodes.JsonNode.Parse(output)!.AsArray();
+        var controller = types.Single(t => t!["type"]!.GetValue<string>() == "controller")!;
+        Assert.Equal("Routes and APIs", controller["section"]!.GetValue<string>());
+        Assert.StartsWith("kscript make controller <name> [--resource]", controller["usage"]!.GetValue<string>());
+        Assert.Contains("kscript make controller people --resource", controller["examples"]!.AsArray().Select(e => e!.GetValue<string>()));
+        var options = controller["options"]!.AsArray().ToDictionary(o => o!["name"]!.GetValue<string>(), o => o!["flag"]!.GetValue<bool>());
+        Assert.True(options["resource"], "--resource is a yes/no flag");
+        Assert.False(options["model"], "--model takes a value");
+        var card = types.Single(t => t!["type"]!.GetValue<string>() == "card")!;
+        Assert.Equal("Your templates", card["section"]!.GetValue<string>());
+        Assert.False(card["builtIn"]!.GetValue<bool>());
+
+        (code, _, string error) = Make(app, "--list", "--output", "yaml");
+        Assert.Equal(2, code);
+        Assert.Contains("--output should be text or json, not 'yaml'", error);
+    }
+
+    [Fact]
     public void TheDocsSiteHasTheCommandDirectory()
     {
         var site = KScript.Docs.DocsSite.Build();

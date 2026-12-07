@@ -205,6 +205,7 @@
 "sUuFAlPcg0IBibBaaedN5y":"そのときから、プロジェクトまたはその中のフォルダにある任意の<code>kscript</code>コマンドは KScript 0.50.2 で実行され、まだ持っていない<code>kscript</code>は初回に自動でダウンロードされます。この設定は<a href=\"../../guide/projects.html#project-settings-kscriptjson\">kscript.json</a>のその他の項目とあわせて説明されています。",
 "ssTNHH3JmRg_ovj1fyFld_":"ファイル内のパスは、そのファイル自身のフォルダーを基準に解決されます。コマンドラインはファイルに追加します:<code>--hide</code>は<code>hide</code>に追加され、<code>--published</code>、<code>--versions</code>、<code>--stylesheet</code>、<code>--syntax</code>はファイルの設定より優先されます。",
 "tDCCA6f92GgMzn_BPdA9aE":"最新リリースに戻ります。",
+"tL9LIMi_abAl4ekiDjdZxH":"以前の <code>kscript docs</code> がまだ開いている、または <code>kscript serve --with-docs</code> がサイトの隣でドキュメントを提供しているなど、ドキュメントがすでに動いている場合、<code>kscript docs</code> は 2 つ目のサーバーを起動せず、それをブラウザーで開いて終了します。これは同じバージョンの <code>kscript</code> のドキュメントに限られるので、読んでいる内容は常に実行している <code>kscript</code> と一致します。それでも別のサーバーを起動するには、<code>--port</code> でポートを指定します。",
 "tXdn0uyMoc6OsiB-aHhFIX":"それ以降、プロジェクトまたはその中のフォルダーでの <code>kscript</code> コマンドは KScript 0.50.2 を実行し、まだ持っていない <code>kscript</code> は初回実行時にダウンロードされます。この設定は <a href=\"../guide/projects.html#project-settings-kscriptjson\">kscript.json</a> の他の項目と合わせて説明されています。",
 "tZJAtt2kM5RjATKLOgzYNt":"見つかったエディターの一覧を表示します。",
 "tbFYr3SM8LxeI5y86QzX7b":"<code>kscript version</code> と <code>kscript update</code> は、プロジェクトが何を要求していても、常にインストールされた kscript で実行されます。これらはバージョンを自分で管理するためです。",
