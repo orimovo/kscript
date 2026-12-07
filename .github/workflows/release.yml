@@ -258,17 +258,23 @@ jobs:
           path: source
           sparse-checkout: .github/release-notes
 
-      - name: Find the release notes
-        id: notes
+      # GitHub's generated list repeats PR titles, and a title such as "Fold the file commands into @read and @write"
+      # would mention (and credit) the GitHub users read and write. So the list is generated here and every @word
+      # before " by @author" is written as code.
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body > generated.md
+          perl -pi -e 'if (/^\* .* by @/) { s/(?<![`\w])(@[A-Za-z_]\w*)(?=.* by @)/`$1`/g }' generated.md
           file="source/.github/release-notes/${GITHUB_REF_NAME}.md"
-          if [ -f "$file" ]; then echo "body_path=$file" >> "$GITHUB_OUTPUT"; fi
+          { if [ -f "$file" ]; then cat "$file"; echo; fi; cat generated.md; } > release-body.md
+          cat release-body.md
 
       - uses: softprops/action-gh-release@v3
         with:
           files: assets/*
-          body_path: ${{ steps.notes.outputs.body_path }}
-          generate_release_notes: true
+          body_path: release-body.md
 
   # kscript.orimovo.co.uk/v/<version>/ (see site.yml).
   site:

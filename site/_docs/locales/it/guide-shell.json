@@ -23,6 +23,7 @@
 "F4ZFg1-8t5J1sCmLTzGQQR":"Il codice di uscita è quello che darebbe uno script: <code>0</code> se è stato eseguito, <code>3</code> per un errore nel codice, oppure il codice passato a <code>exit</code>.",
 "FHXQ-7RWf7TLoA7smJJ2hP":"<code>echo</code> stampa come in uno script, senza apici né tipo:",
 "GBS00c7fNGJyUc_vJyMql-":"<a href=\"../guide/shell/running-code-with--r.html\">Eseguire codice con -r</a>",
+"Ij3D2OFhPx3dQ7fnDlt5ah":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>Precedente</span>Eseguire altri programmi: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>Successivo</span>Introduzione</a>",
 "JMtYSN1C7USs55cucFN3LH":"<a href=\"../../guide/shell/introduction.html\" aria-current=\"page\">Introduzione</a>",
 "L6ErntgSYbSQT0ZfTuiR_A":"<a href=\"#running-code-with--r\">Eseguire codice con -r</a>",
 "MUyX_HVTgiCcnoX3v5T1pa":"<a href=\"#piping-code-in\">Passare codice tramite pipe</a>",

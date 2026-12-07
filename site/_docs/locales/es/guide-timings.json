@@ -40,6 +40,7 @@
 "MpyM3Jej5BcxuOrwVATAv2":"Los tiempos van a stderr. <code>kscript --timings app.kscript &gt; out.txt</code> guarda lo que imprimió el script y sigue mostrando los tiempos.",
 "Mzk0jKuY6Cot-sw5QhMPqn":"Un comando integrado, como <code>@read_file</code> o <code>@max</code>.",
 "NAUini7LapfofoBCWH1hOs":"Lo que hace <code>kscript check</code> con cada archivo: su análisis y luego sus reglas de lint.",
+"NEUBPv-OPTiHd7aQsecq0x":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Anterior</span>Medir el tiempo de pruebas, comprobaciones y servidores</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Siguiente</span>Entornos: KScript.Run</a>",
 "OFPWS3fLmg5UKr2suPJNab":"Una prueba, en <code>kscript test</code>.",
 "OW5lAHwy_-3Naj_yKgc6JT":"Medir pruebas, comprobaciones y servidores · Documentación de KScript",
 "OYKbD1WiV-rClCma3zWqxD":"El script imprime <code>6765</code> y <code>quick, brown</code> como siempre. Después vienen los tiempos, en stderr, para que nunca se mezclen con lo que imprime el script:",

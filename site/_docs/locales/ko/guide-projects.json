@@ -23,7 +23,6 @@
 "37K38eoXS0qiZGWOMIAefa":"임의의 폴더예요.",
 "3M0BGAHCS88ozL-V3G_jn_":"프로젝트와 생성기 · KScript 문서",
 "3QLzzfUsuAW-eCxUXODo5d":"프로젝트는 <code>kscript.json</code>이 들어 있는 폴더입니다. 이 파일은 모든 <code>kscript</code> 명령에 프로젝트 정보를 알려 줍니다. 어떤 스크립트와 페이지가 있는지, 어떻게 서비스하고 테스트할지, 코드를 어떤 방식으로 작성할지 등을 담고 있습니다. 프로젝트 안에서 <code>kscript make</code>는 새 파일을 알맞은 위치에 이미 연결된 상태로 만들어 줍니다.",
-"3TEk5oYmOiuwwYTOdgdGfe":"Tests/checkout.test.kscript.",
 "3ZDPPMBJUYR9wNXwRm4xJd":"설치 프로그램은 선택한 폴더의 <code>kscript.json</code>을 읽고 라이브러리 메타데이터를 검증한 뒤 <code>library.entry</code>용 가져오기 구문을 출력합니다. <code>library.entry</code>가 없으면 항목은 라이브러리 최상위의 <code>main.kscript</code>, <code>main.ks.xml</code>, <code>index.kscript</code> 또는 <code>index.ks.xml</code> 순서로 정해집니다(<code>kscript run</code>와 같은 <a href=\"../guide/getting-started.html#the-main-script\">주 스크립트</a> 규칙입니다). <code>library</code> 섹션이 없는 오래된 라이브러리도 같은 규칙을 쓰고, 그다음 가장 얕은 스크립트를 사용합니다. 설치된 폴더 안의 <code>.kscript-lib.json</code> 영수증에는 소스, 정확한 커밋과 항목 경로가 기록되며, 선언된 경우 이름, 버전과 런타임 패키지도 함께 기록됩니다.",
 "4HlvwTMzAYNsYA1ydCakA3":"파일 생성하기: kscript make · KScript docs",
 "4KNrOfUAqHmQfFeFT69dKt":"<code>COMPOSE_PROJECT_NAME=myapp-test kscript serve --docker --env test</code>을 사용하면 테스트 서비스와 Compose가 관리하는 볼륨을 별도의 프로젝트로 분리할 수 있어요. 두 사이트를 동시에 실행한다면 테스트 Compose 파일에서 다른 호스트 포트를 사용하세요.",

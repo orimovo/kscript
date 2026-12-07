@@ -167,7 +167,15 @@ namespace KScript.Runtime
         {
             string t = (text ?? string.Empty).Trim();
             // draft|int[]: each member of a union has its own [] and ?, so (draft|int)[] is a list of the union.
-            if (DerivedTypes.IsUnion(t)) return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, false, null) : null;
+            // A member that may be null lets the whole union be null: red|blue? is (red|blue)?, so a word union can
+            // have null as its default.
+            if (DerivedTypes.IsUnion(t))
+            {
+                List<string> members = DerivedTypes.TopLevel(t, '|').Select(m => m.Trim()).ToList();
+                bool optional = members.Any(m => m.EndsWith('?'));
+                if (optional) t = string.Join("|", members.Select(m => m.EndsWith('?') ? m.Substring(0, m.Length - 1).TrimEnd() : m));
+                return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, optional, null) : null;
+            }
             // string(min: 1)[] is a list of such strings, string[](max: 5) a short list.
             if (TypeText.Read(t) is not TypeText written) return null;
             string head = written.Head;

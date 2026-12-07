@@ -135,6 +135,7 @@
 "HuFVEskKF_l_9Z-BqGNwKp":"<a href=\"#your-own-browser-code\">你自己的浏览器代码</a>",
 "Hyn4UOwfJQToLbdci2EIuC":"页面或视图",
 "I66qv_v1Z844lOrH3cnfpq":"<a class=\"prev\" href=\"../../guide/auth/pages-made-of-components.html\"><span>上一页</span>由组件构成的页面</a><a class=\"next\" href=\"../../guide/auth/passkeys.html\"><span>下一页</span>通行密钥</a>",
+"IHzPkRbRHM3N0s_MY984-m":"重启服务器会丢弃未完成的认证仪式。使用多个 worker 时，请把两个步骤都发到同一个 worker。账户和已完成的凭据会保留在认证存储中。",
 "IUW3UgIbToUkQLnFsxxALJ":"用户停留在 <code>users</code> 所指定的位置。在一台服务器上发起的 passkey 质询，可以在另一台服务器上完成，但只能完成一次。",
 "IexZUkVfszizKvaNHz8BJF":"提供方用来识别该应用的 ID。",
 "J2L5HeaI1aJmbkyJeCyz3N":"Ownable 的用户是模型中的一条记录，用于保存用户。因此，使用 Ownable 模型的应用会把用户保存在一个模型中：<code>http.auth</code> 中的 <code>&quot;users&quot;: &quot;User&quot;</code>，由 <code>kscript make auth</code> 为你设置（参见 <a href=\"../../guide/auth.html#users-in-a-model\">模型中的用户</a>）。如果没有设置，以已登录用户身份创建记录时会出现 <code>Config</code> 错误，并提示该问题。",

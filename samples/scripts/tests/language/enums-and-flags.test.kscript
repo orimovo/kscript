@@ -57,3 +57,14 @@ describe(name: 'Delivery choices') {
     expect(@parcel_label($preference), throws: Argument)
   }
 }
+
+/// A wrapping for the parcel, or null to leave it as it comes.
+fn wrapped(parcel: string, paper: plain|gift? = null) =>
+  $paper == null ? $parcel : "{$parcel} in {$paper} paper"
+
+describe(name: 'Word choices that may be left out') {
+  test(name: 'a word union with ? takes null, so null can be its default') {
+    expect(@wrapped('book'), same: 'book')
+    expect(@wrapped('book', paper: gift), same: 'book in gift paper')
+  }
+}

@@ -76,7 +76,6 @@
 "Dh4j5jTrwC_LF5e66BXIJz":"Um script mais um app de desktop vazio (um bloco Window)",
 "DkZ_JHjUT_BmBELkMWJIKK":"A mesma lista de tarefas como <a href=\"../guide/desktop.html\">aplicativo de desktop</a>: um bloco <code>Window { }</code>.",
 "DuQUjM9ZhGtYwOEpFsjbij":"<a href=\"#the-makefile\">O Makefile</a>",
-"DxugZO5diqOk3VkghnD_Se":"Tests/checkout.test.kscript.",
 "EOJz62gyGbZlSlyQgBYAbs":"O <a href=\"../../guide/data.html\">modelo</a> <code>Note</code>, cuja tabela é criada na primeira vez em que é usado.",
 "F-dbzjSwNE7kOCE6nXqtCH":"<code>kscript make project</code> em um terminal sem opções pergunta tudo: a pasta (a menos que você tenha informado uma), o tipo de projeto e cada opção desse template, com o padrão pronto para Enter. Informe qualquer opção, ou <code>-n</code> (<code>--no-interaction</code>), e nada é perguntado: o que você não informou assume o padrão, que é o que scripts e CI precisam. Quando a entrada ou a saída não é um terminal, nada é perguntado também.",
 "FO2Wdudm_1uJeMYAxqPDq4":"<a href=\"../../guide/projects/starting-a-project-kscript-make-project.html\" aria-current=\"page\">Iniciando um projeto: kscript make project</a>",

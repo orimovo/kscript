@@ -113,6 +113,7 @@ namespace KScript.Docs
             new Guide("testing", "testing.md", "Test and debug", "Testing"),
             new Guide("debugging", "debugging.md", "Test and debug", "Debugging", "kscript"),
             new Guide("timings", "timings.md", "Test and debug", "Timings", "kscript"),
+            new Guide("environments", "environments.md", "Tools", "Environments: KScript.Run", "kscript"),
             new Guide("shell", "shell.md", "Tools", "The shell and inline code", "kscript"),
             new Guide("projects", "projects.md", "Tools", "Projects and kscript.json"),
             new Guide("formatting", "formatting.md", "Tools", "Formatting"),

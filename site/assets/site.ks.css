@@ -4,7 +4,7 @@
    theme (docs-theme.ks.css) reads too, so a colour changes in one place. */
 @font-face { font-family: 'Nunito Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 1000; src: url(/assets/fonts/nunito-sans-latin-wght-normal.woff2) format('woff2-variations'); }
 @font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations'); }
-<let name="palette" value="@read_json('_data/palette.json')" />
+<let name="palette" value="@read('_data/palette.json')" />
 :root {
   color-scheme: dark;
   --night: {$palette.night};
