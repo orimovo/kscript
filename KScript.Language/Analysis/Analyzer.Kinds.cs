@@ -309,9 +309,11 @@ namespace KScript.Language.Analysis
                 string called = member.Name == "length" && target.Type is KType.String or KType.List ? "count" : member.Name;
                 bool method = catalog.GetMethods(called, target.Type).Any(m => KType.AcceptsMethod(m.ReceiverType, m.Name, target.Type));
                 string what = target.Type == KType.String ? "Text has" : target.Type == KType.List ? "A list has" : target.Type == KType.Number ? "A number has" : "A true/false value has";
+                // ->map(.trim): a short function calls its item's method as .trim(), so the fix keeps the dot.
+                string call = member.Target is VariableNode { Name: ExpressionParser.ItemParameter } ? $".{called}()" : $"->{called}()";
                 Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
-                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write ->{called}()." : string.Empty),
-                    method && !member.NullSafe ? new[] { new QuickFix($"Change to ->{called}()", new TextChange(at, "->" + called + "()")) } : null);
+                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write {call}." : string.Empty),
+                    method && !member.NullSafe ? new[] { new QuickFix($"Change to {call}", new TextChange(at, call)) } : null);
                 return;
             }
             if (target.Type != KType.Map || target.Name != null || target.Closed || target.Kind != null || target.IsFrozen || member.Name.Length == 0
