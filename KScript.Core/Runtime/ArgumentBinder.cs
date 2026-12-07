@@ -248,6 +248,14 @@ namespace KScript.Runtime
         {
             // Too many arguments: the count is the problem to report ([1]->sum(1, 2, 3)), not the first one's type.
             if (call.Args.Count > info.MaxArgs) return call;
+            if (call.Args.Count == 0)
+            {
+                // Nothing given ($text->trim()): only a required nonempty text parameter has anything to say.
+                if (!info.KeepsArgumentsAsGiven)
+                    for (int i = 0; i < signature.Parameters.Count; i++)
+                        if (signature.Parameters[i] is { IsNonEmptyText: true, Optional: false, InGroup: false } text) ArgumentTypes.Convert(call, text, null);
+                return call;
+            }
             call = DotArguments(call, signature);
             for (int i = 0; i < Math.Min(signature.Parameters.Count, call.Count); i++)
             {
