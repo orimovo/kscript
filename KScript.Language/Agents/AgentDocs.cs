@@ -110,7 +110,7 @@ namespace KScript.Language.Agents
         public const int ExampleLimit = 100;
 
         /// <summary>Budgets in characters (about four to a token): AGENTS.md's section, index.md and each package file. KScript.Core is the biggest package file, with the methods of every native type.</summary>
-        public static int AgentsBudget = 8500;
+        public static int AgentsBudget = 9200;
         public static int IndexBudget = 16000;
         public static int PackageBudget = 64000;
 
@@ -420,8 +420,12 @@ namespace KScript.Language.Agents
                 : "Scripts are `.kscript` files (code syntax, shown below). Tests end in `.test.kscript`.\n\n");
 
             w.Append($"Start with the [function and type index]({Folder}/index.md) and [package references]({Folder}/packages/).\n\n");
-            w.Append("Use `search_docs` to find KScript APIs and `lookup` to confirm signatures and examples. The `kscript mcp` server provides them: it is set up in this project's `.mcp.json` for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents. Other MCP clients can run `kscript mcp`.\n\n");
             w.Append("To try code before putting it in a file, run `kscript -r '$prices = [2.5, 4]; echo $prices->sum()'` (single quotes; `;` separates statements), pipe a file to `kscript -`, or pipe lines to `kscript shell`, which prints each line's value and type. All three run in this project, with its packages and `$config`.\n\n");
+            w.Append("## KScript docs\n\n");
+            w.Append($"The full docs of the installed kscript, examples in this project's syntax, are Markdown files in `{DocsFolder}/` ([README.md]({DocsFolder}/README.md)): grep them. `kscript agents` writes them (not committed). ");
+            w.Append("Print a guide, name or search: `kscript docs http --print`, `kscript docs 'list->map' --print`, `kscript docs 'read a json file' --print`. ");
+            w.Append("The `kscript mcp` server has `search_docs` and `lookup`: this project's `.mcp.json` sets it up for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents. ");
+            w.Append("Don't use the KScript repository or website: they may describe another version.\n\n");
             int guidanceAt = w.Length;
             w.Append("## Syntax\n\n");
             w.Append(project.IsXml ? "```xml\n" + CrashCourseXml() + "\n```\n\n" : "```kscript\n" + CrashCourse + "\n```\n\n");
@@ -484,7 +488,7 @@ namespace KScript.Language.Agents
             return generated.Insert(Math.Min(guidanceAt, generated.IndexOf(End, StringComparison.Ordinal)), guidance);
         }
 
-        private const string Guides = GitHubProject.Url + "/blob/master/docs/";
+        private const string Guides = DocsFolder + "/guide/";
 
         private static void WriteTaskGuide(StringBuilder w, AgentProject project, bool web, bool http)
         {
@@ -530,7 +534,7 @@ namespace KScript.Language.Agents
             }
 
             $tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
-            $count = 0 // declare or change: no $ on the left
+            $count = 0 // declare, and change, with $ on the left
             for task in @open_tasks($tasks) {
               $count += 1
               echo "{ $count }. { @label($task, mark: '*') }" // read with $, call with @
@@ -553,7 +557,7 @@ namespace KScript.Language.Agents
         }
 
         internal const string Rules = """
-            - `$name` reads a variable; `name = value` sets it. `@name(...)` calls a fn or command; `$x->name(...)` calls a method; `$x.name` reads a field (a plain fact: `$response.status`, `$file.size`); `$x |> name()` pipes.
+            - `$name` reads a variable; `$name = value` declares or sets it. `@name(...)` calls a fn or command; `$x->name(...)` calls a method; `$x.name` reads a field (a plain fact: `$response.status`, `$file.size`); `$x |> name()` pipes.
             - Text: write `"Hi { $name }"` with braces around expressions and `{{ }}` for literal braces. Lambdas: `fn(x) => $x * 2`.
             - Errors: use `guard $ready else { return }` for preconditions. Recover a value with `@load() catch FileNotFound => 'Missing'`. Share a handler across callers with `catch FileNotFound { return 'Missing' }` after a function. A null fallback propagates the original error.
             - Operators: `== !=` (loose) `=== !==` (strict) `< <= > >=` `and or not` `??` `?.` `a ? b : c` `in`. Ranges `0..10` exclude the end.
@@ -670,7 +674,7 @@ namespace KScript.Language.Agents
 
         private static void WriteWebGuide(StringBuilder w)
         {
-            w.Append($"\n## Components and live blocks\n\nSee the [components guide]({Guides}components.md).\n");
+            w.Append($"\n## Components and live blocks\n\nSee the [components guide](../docs/guide/components.md).\n");
             w.Append("""
                 - Put reusable UI in `_components`. In a `.kscript` file, `type Counter extends Component` has typed fields for props and per-instance state. Return KScript HTML from `fn render()`. An optional `override fn style()` returns a `css` or `ks.css` fence.
                 - Keep writes in actions. For example, `<button @on-click(count += 1)>Add</button>` updates an instance's `count`. Use `<input @bind('title')>` to send a field back to the server.
@@ -685,7 +689,7 @@ namespace KScript.Language.Agents
                 string name = directive.Name == "live-use-" ? "live-use-<name>" : directive.Name;
                 w.Append("- `@").Append(name).Append("` ").Append(directive.Description).Append('\n');
             }
-            w.Append($"\n## Browser extensions\n\nRegister browser behavior on `kscript:init`. See [client-side extensions]({Guides}components.md#client-side-extensions).\n");
+            w.Append($"\n## Browser extensions\n\nRegister browser behavior on `kscript:init`. See [client-side extensions](../docs/guide/components.md#client-side-extensions).\n");
             w.Append("""
                 - `KScriptLive.directive('select', ({ element }) => element.select())` attaches behavior to `live-use-select`.
                 - `KScriptLive.action('copy', ({ element }) => navigator.clipboard.writeText(element.dataset.text))` handles `live-client="copy"`.
@@ -763,7 +767,7 @@ namespace KScript.Language.Agents
             if (shown < entries.Count)
             {
                 // Headings don't count: only the entries under them.
-                w.Append($"\n… {entries.Skip(shown).Count(e => e.StartsWith("- ", StringComparison.Ordinal))} more {what} left out to keep this file short. Use `lookup` or `search_docs` on the `kscript mcp` server, or `kscript docs`, for the rest.\n");
+                w.Append($"\n… {entries.Skip(shown).Count(e => e.StartsWith("- ", StringComparison.Ordinal))} more {what} left out to keep this file short. Read the rest in `{DocsFolder}/`, or print one with `kscript docs @name --print`.\n");
             }
             return w.ToString();
         }
@@ -775,7 +779,7 @@ namespace KScript.Language.Agents
             {
                 return text;
             }
-            string note = "\n… cut to keep this file short. Use the `kscript mcp` server for the rest.\n" + End + "\n";
+            string note = "\n… cut to keep this file short. The full docs are in `" + DocsFolder + "/` and `kscript docs @name --print` prints one.\n" + End + "\n";
             int cut = text.LastIndexOf('\n', Math.Max(0, budget - note.Length));
             int open = text.IndexOf("\n```", StringComparison.Ordinal);
             int close = open < 0 ? -1 : text.IndexOf("\n```", open + 4, StringComparison.Ordinal);
@@ -814,7 +818,25 @@ namespace KScript.Language.Agents
         /// </summary>
         public static IReadOnlyList<string> Write(string root, bool check = false, LanguageCatalog catalog = null, string format = null, ISet<string> skip = null)
         {
-            AgentProject project = Read(root, catalog, format, skip);
+            IReadOnlyList<string> changed = WriteAgentDocs(root, check, catalog, format, skip, out AgentProject project);
+            // The KScript docs are this machine's, not the project's, so --check never finds them out of date.
+            if (check || KScriptDocs == null) return changed;
+            return changed.Concat(KScriptDocs(project.Root, project.Format)).ToList();
+        }
+
+        /// <summary>
+        /// Writes the whole KScript docs into <see cref="DocsFolder"/> for a project root and its syntax, returning the
+        /// files that changed. Set by kscript when it starts (KScript.Docs writes them), so every way the agent docs
+        /// are written (kscript agents, make project, convert, watch, serve and saving in the editor) writes them too.
+        /// </summary>
+        public static Func<string, string, IReadOnlyList<string>> KScriptDocs { get; set; }
+
+        /// <summary>Where the KScript docs for coding agents go: Markdown files, one per page, with README.md listing them.</summary>
+        public const string DocsFolder = Folder + "/docs";
+
+        private static IReadOnlyList<string> WriteAgentDocs(string root, bool check, LanguageCatalog catalog, string format, ISet<string> skip, out AgentProject project)
+        {
+            project = Read(root, catalog, format, skip);
             IReadOnlyDictionary<string, string> files = Render(project, catalog);
             var changed = new List<string>();
             foreach (var (relative, text) in files)

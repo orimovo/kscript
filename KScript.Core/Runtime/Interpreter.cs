@@ -26,11 +26,11 @@ namespace KScript.Runtime
             get { lock (spawned) return spawned.Count > 0; }
         }
         // How deep calls are on each thread. The box this thread last used is kept at hand (see Depth).
-        private readonly ThreadLocal<StrongBox<int>> callDepth = new ThreadLocal<StrongBox<int>>(() => new StrongBox<int>());
+        private readonly ThreadLocal<CallDepth> callDepth = new ThreadLocal<CallDepth>(() => new CallDepth());
         private static int interpreters;
         private readonly int id = Interlocked.Increment(ref interpreters);
         [ThreadStatic] private static int depthOwner;
-        [ThreadStatic] private static StrongBox<int> depthBox;
+        [ThreadStatic] private static CallDepth depthBox;
         // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
         private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
         private readonly DateTime started = DateTime.UtcNow;
@@ -1374,6 +1374,18 @@ namespace KScript.Runtime
             if (++steps >= stepStop) StepCheck();
         }
 
+        /// <summary>
+        /// <see cref="Step"/> when no check is due, which is nearly always; false, with nothing counted, when one is, so the
+        /// caller takes <see cref="Step"/> where it can place what the check throws.
+        /// </summary>
+        internal bool StepQuick()
+        {
+            long next = steps + 1;
+            if (next >= stepStop) return false;
+            steps = next;
+            return true;
+        }
+
         /// <summary>The most steps a compiled loop counts by itself before it brings the count here.</summary>
         internal const long StepBatch = 1 << 20;
 
@@ -1440,11 +1452,39 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// As <see cref="CallDirect"/> for a body that only works out a number (see FastBlocks.NumberBody): false, with
+        /// no error, when it gives the call back, too deep in calls included, so the usual way runs it and says why.
+        /// </summary>
+        internal bool CallNumber(UserFunction.DirectCall direct, FastBlocks.NumberRun body, ReadOnlySpan<double> values, out double value)
+        {
+            CallDepth box = Depth();
+            int depth = box.Value + 1;
+            value = 0;
+            if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+            FastBlocks.Cell[] frame = FastBlocks.NumberFrame(ref box.NumberFrames, depth, direct.Slots, values);
+            box.Value = depth;
+            try
+            {
+                return direct.Function.RunNumber(body, frame, out value);
+            }
+            finally
+            {
+                box.Value = depth - 1;
+            }
+        }
+
+        /// <summary>A thread's call depth, and the frames number-only bodies use at each depth (see FastBlocks.NumberFrame).</summary>
+        internal sealed class CallDepth : StrongBox<int>
+        {
+            public FastBlocks.Cell[][] NumberFrames;
+        }
+
         /// <summary>This thread's call depth for this interpreter.</summary>
-        private StrongBox<int> Depth()
+        private CallDepth Depth()
         {
             if (depthOwner == id) return depthBox;
-            StrongBox<int> box = callDepth.Value;
+            CallDepth box = callDepth.Value;
             depthBox = box;
             depthOwner = id;
             return box;

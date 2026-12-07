@@ -1485,6 +1485,7 @@
 "MWC9zeoNQ0-wIKTt8F9XFG":"Una copia ordinata: con by: fn(item) si indica la chiave di ordinamento, ->sort(by: .name), e con order: desc il più grande viene per primo. Una funzione di confronto fn(a, b) restituisce negativo, 0 o positivo.",
 "MXaZfrZW7VC_znDtZ0NeoW":"@on-action",
 "MYLNT-WZzUSjh57uzINQfY":"http.headers",
+"MYvPt_PJrfpRdCPSC-gkOO":"La documentazione di KScript, dove la cercano gli agenti",
 "M_N6c5Y-dk6h_4jvIkvaVE":"Un listener in listeners/: funzioni che vengono eseguite quando un evento viene inviato con @dispatch_event()",
 "M_iRc6h2Qp3IV7w5sZWiRO":"Markdown",
 "MbGL_g5Dx-xYbXmUaNKTVW":"Log point",

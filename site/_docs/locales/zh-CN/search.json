@@ -216,6 +216,7 @@
 "2cOsJ1L_s0UkIa9vee7PHn":"将每个应用的文件夹移动到 <root>/<app>/<kind>,例如 <root>/notes/data:KScript.Auth 的用户和会话、@storage() 文件以及文件缓存。它需要一个绝对路径。它……",
 "2dF2E5-r4f0ouK6lHOzEuy":"仅包含其导入的包",
 "2fbOSn1SQLK_1myDI4VutT":"返回 [matching, remaining],每项只测试一次。",
+"2gNELik2ENtTRcj3zn4Lwp":"放在代理会找的地方的 KScript 文档",
 "2g_ex7Zgf4cl8sc1G4sgQg":"将文本按日期读取：'2026-11-22'->to_date()，或按书写格式读取：'22-11-2026'->to_date(dd-MM-yyyy)。",
 "2h9O6EiTfVRaT3ciMybvBm":"所有作业都完成后为 true。",
 "2hkqWhGmymjZXC0u54OtTs":"queue.failed.keep",
