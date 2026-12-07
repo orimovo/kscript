@@ -13,6 +13,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The one list of repositories libraries come from (see LibrarySources). -->
+    <EmbeddedResource Include="..\library-sources.json" LogicalName="library-sources.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="KScript.Core" />
     <InternalsVisibleTo Include="KScript.Language" />
     <InternalsVisibleTo Include="KScript.Language.Tests" />

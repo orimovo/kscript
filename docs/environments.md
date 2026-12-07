@@ -231,7 +231,7 @@ type MySql extends Provider {
 
 A runtime provider such as Docker starts them; on this machine they're expected to be running already.
 
-A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `deploy`, `rollback` and `upload`. Docker, the web servers, databases and deploy targets are providers like this one, kept in the public [kscript-libs](https://github.com/orimovo/kscript-libs) repository.
+A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `deploy`, `rollback` and `upload`. Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
 
 ### Installing a provider
 

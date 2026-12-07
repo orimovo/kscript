@@ -15,7 +15,7 @@ namespace KScript.Scaffolding;
 /// <summary>
 /// <c>kscript make docker</c> and <c>kscript make project --docker</c>: an environment that runs the project in Docker
 /// (environments/docker.kscript, run with <c>kscript run --env docker</c>), beside the database its kscript.json connects
-/// to, with the providers it names installed from orimovo/kscript-libs by <c>kscript lib add</c>. Docker writes its own
+/// to, with the providers it names installed by name with <c>kscript lib add</c> (from the repositories library-sources.json lists). Docker writes its own
 /// Dockerfile and compose.yaml from the environment, so there are none to keep in the project.
 /// </summary>
 internal static class DockerMaker
@@ -24,9 +24,6 @@ internal static class DockerMaker
     internal const string Description = "Add environments/docker.kscript, which runs the project in Docker beside its database, and install the providers it uses.";
     internal const string File = "environments/docker.kscript";
     internal const string Run = "kscript run --env docker";
-
-    /// <summary>Where the official providers are published.</summary>
-    internal const string ProvidersRepository = "orimovo/kscript-libs";
 
     /// <summary>Tests answer for GitHub here; null asks GitHub itself.</summary>
     internal static Func<HttpMessageHandler> Handler { get; set; }
@@ -110,7 +107,7 @@ internal static class DockerMaker
         {
             var output = new StringWriter();
             var error = new StringWriter();
-            string[] args = { "add", ProvidersRepository + "@" + provider };
+            string[] args = { "add", provider }; // by name: library-sources.json says where it lives
             int code = Handler is { } handler
                 ? LibCommand.Run(args, output, error, root, handler())
                 : LibCommand.Run(args, output, error, root, new HttpClientHandler { AllowAutoRedirect = false });
