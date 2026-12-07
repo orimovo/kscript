@@ -143,7 +143,7 @@ These native packages ship with KScript. Core operations such as `$text->trim()`
 kscript lib add isolink-connect
 ```
 
-A bare name searches the `orimovo/kscript` catalog, public repositories owned by `orimovo` and `waggr-gb`, and any repositories registered in your project. If several packages match, the CLI lists their qualified names so you can choose one. To select the Isolink SDK directly, run `kscript lib add orimovo/isolink-connect@isolink-connect`.
+A bare name searches the `orimovo/kscript` catalog, public repositories owned by `orimovo` and `waggr-gb`, and any repositories registered in your project. If several packages match, the CLI lists their qualified names so you can choose one. To select the Isolink SDK directly, run `kscript lib add orimovo/kscript-libs@isolink-connect`.
 
 The installer prints the import path and records the publisher and exact commit in your project's `kscript.json`. Commit that file and run `kscript lib restore` on a fresh checkout. See the [installation guide for custom publishers and libraries](docs/projects.md#installing-source-libraries).
 
