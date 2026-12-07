@@ -245,47 +245,45 @@ public class LoopSnapshotTests
         Assert.Contains("isn't a variable name", result.Error);
     }
 
-    // The fewest steps the program runs to the end in.
-    private static long StepsOf(string code, Compilation compile)
-    {
-        long low = 1, high = 1 << 20;
-        Assert.Null(Run(code, compile, false, high).Error);
-        while (low < high)
-        {
-            long mid = (low + high) / 2;
-            if (Run(code, compile, false, mid).Error == null) high = mid;
-            else low = mid + 1;
+    private const string CountedWalks = """
+        fn walk(l: list) {
+          $t = 0
+          for x in $l {
+            $l[$l->count()] = $x
+            for y in $l {
+              $t = $t + $y
+            }
+          }
+          return $t
         }
-        return low;
-    }
+        $lam = fn(l) {
+          $t = 0
+          for x in $l {
+            $t = $t + @walk([$x, 1])
+          }
+          return $t
+        }
+        echo @walk([1, 2, 3])
+        echo $lam([4, 5])
+        """;
 
-    /// <summary>A loop over a list counts the steps it always has, each way it runs.</summary>
+    /// <summary>A loop over a list gives the same output each way it runs.</summary>
     [Fact]
-    public void StepsAreCountedTheSame()
+    public void LoopsOverListsGiveTheSameOutput() => Assert.Equal(("28\n42\n", (string)null), Same(CountedWalks));
+
+    /// <summary>
+    /// A loop over a list counts the steps it always has, each way it runs: interpreted, then in scopes, in slots and
+    /// as a method. The run takes exactly that many: it ends with that limit and stops with one fewer.
+    /// </summary>
+    [Theory]
+    [InlineData(nameof(Compilation.Off), 217)]
+    [InlineData(nameof(Compilation.Scopes), 71)]
+    [InlineData(nameof(Compilation.Regions), 71)]
+    [InlineData(nameof(Compilation.Full), 71)]
+    public void StepsAreCountedTheSame(string mode, long steps)
     {
-        const string code = """
-            fn walk(l: list) {
-              $t = 0
-              for x in $l {
-                $l[$l->count()] = $x
-                for y in $l {
-                  $t = $t + $y
-                }
-              }
-              return $t
-            }
-            $lam = fn(l) {
-              $t = 0
-              for x in $l {
-                $t = $t + @walk([$x, 1])
-              }
-              return $t
-            }
-            echo @walk([1, 2, 3])
-            echo $lam([4, 5])
-            """;
-        Assert.Equal(("28\n42\n", (string)null), Same(code));
-        // Interpreted, then in scopes, in slots and as a method.
-        Assert.Equal("217,71,71,71", string.Join(",", new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full }.Select(c => StepsOf(code, c))));
+        Compilation compile = Enum.Parse<Compilation>(mode);
+        Assert.Null(Run(CountedWalks, compile, false, steps).Error);
+        Assert.NotNull(Run(CountedWalks, compile, false, steps - 1).Error);
     }
 }

@@ -4,7 +4,8 @@ namespace KScript.Tests;
 
 /// <summary>
 /// What most of these tests run, run once before them when they are timed: a script with functions, loops, typed
-/// parameters, a caught error and a step limit, in each way a script can be compiled.
+/// parameters, a caught error and a step limit, in each way a script can be compiled; and the built-in docs, which
+/// a process builds once.
 /// </summary>
 public sealed class RuntimeWarmUp : ITestWarmUp
 {
@@ -30,6 +31,7 @@ public sealed class RuntimeWarmUp : ITestWarmUp
 
     public void Run()
     {
+        KScript.Docs.DocsSite.Build();
         foreach (Compilation mode in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
         {
             foreach (long? steps in new long?[] { null, 500 })

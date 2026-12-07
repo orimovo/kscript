@@ -617,7 +617,7 @@ public sealed class MakeGeneratorTests : IDisposable
     [Fact]
     public void TheDocsSiteHasTheCommandDirectory()
     {
-        var site = KScript.Docs.DocsSite.Build(version: "test");
+        var site = KScript.Docs.DocsSite.Build();
         var page = site.Find("/cli/make");
         Assert.NotNull(page);
         foreach (StubInfo t in Scaffolder.BuiltInTemplates())
