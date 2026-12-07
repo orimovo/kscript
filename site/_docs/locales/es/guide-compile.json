@@ -1,4 +1,5 @@
 {
+"-BO65SGA3Yr5ZBv5e5327t":"Importa solo KScript.IO: un programa de terminal pequeño.",
 "-UzHokt6eQmHTVzghdYs14":"<a href=\"#size-and-start-up\">Tamaño y arranque</a>",
 "-nfvasWjXpmc-FfVQLc87w":"<code>hello.exe</code>, o <code>Name.exe</code> para una aplicación de escritorio",
 "-q81JdJWVIdN6e3GfGUl1v":"Programas: kscript compile · Documentación de KScript",
@@ -9,6 +10,7 @@
 "36uzrOLDTPuN1SRI3F1t_j":"<a href=\"../guide/compile/introduction.html\">Introducción</a>",
 "3yL8cM-NxWS9t7gnSXX_l-":"En cada plataforma",
 "4RLds3WC2z_xNZHJ4SzlgN":"Un <code>kscript</code> compilado desde el repositorio con <code>dotnet build</code> solo puede compilar programas con <code>--runtime</code>.",
+"4T3nzljl2uJD1A97GH_hvs":"Importa KScript.UI: también mantiene el kit de herramientas de escritorio.",
 "4YqOAoWwcB0o68lW6WL7he":"<a href=\"#what-a-program-holds\">Qué contiene un programa</a>",
 "5vpsTDWy15HCNjJmUsbDs0":"Una aplicación de escritorio (un script con un bloque <code>Window { }</code>) se convierte en una <code>.app</code> para Mac, un <code>.exe</code> para Windows con su icono, o un programa para Linux con una entrada en el lanzador.",
 "6FkavuxdfeLt66yy58nmOd":"<a href=\"#only-the-packages-it-imports\">Solo los paquetes que importa</a>",

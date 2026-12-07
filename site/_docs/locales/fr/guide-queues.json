@@ -1,4 +1,5 @@
 {
+"-ChT3wHvZyIdC77ABvpb90":"Ceci affiche <code>Card declined for order 42</code> : sur la connexion <code>sync</code>, l'erreur du job parvient au code qui l'a envoyé, où <code>catch JobFailed</code> la gère. Sur une file d'attente, le worker l'intercepte et la fonction <code>failed()</code> du job en est informée à la place.",
 "-w4X4cuggIGz4ZWTlLaMdK":"<a href=\"../../guide/queues/events-and-listeners.html\">Événements et écouteurs</a>",
 "00bdJRayllb5EpB4wCmHss":"Un worker prend une tâche dans une transaction d'écriture unique qui lit la prochaine ligne due et la marque comme en cours, si bien que deux workers n'obtiennent jamais la même tâche. Si la base est occupée ou inaccessible, le worker le signale et réessaie après une pause, au lieu de s'arrêter.",
 "0KDmx_cNV9uvtQV-Ng7lxj":"kscript queue affiche les jobs en attente et ceux en échec, et permet de relancer ou supprimer des jobs. Utilisez un identifiant de job issu de kscript queue failed à la place de 42 :",
@@ -126,6 +127,7 @@
 "ZvC0unVMqy36YWoWHPj2jB":"Nommer les tables, et les créer avec des migrations",
 "ZxrR0tXgrf39BOWbrsfFZt":"<a href=\"../../guide/queues/creating-jobs.html\" aria-current=\"page\">Créer des tâches</a>",
 "_J-aL-WE3Ib7iuMVQ7BCTS":"Différer un job",
+"_O67QdCOCOf_EDwSHCz3OZ":"Le premier envoi affiche <code>Photo 12 at 800 pixels wide, no caption</code>, car <code>width</code> prend sa valeur par défaut et <code>caption</code> a été omis. Le second affiche <code>Photo 13 at 400 pixels wide, Harbour at dusk</code>. <code>connection: 'sync'</code> exécute chaque job au moment où il est envoyé, de sorte que l'exemple affiche sa sortie immédiatement.",
 "_WEDCGHstHGn6JgqI7Wet3":"<a class=\"prev\" href=\"../../guide/queues/running-workers.html\"><span>Précédent</span>Exécution des workers</a><a class=\"next\" href=\"../../guide/queues/testing-jobs.html\"><span>Suivant</span>Tester les jobs</a>",
 "aAFpnp82qM3ZYnkbBeXf3g":"<code>@fail_job()</code> fait échouer la tâche immédiatement, sans autre tentative, pour un travail qui ne réussira jamais. Donnez-lui une erreur ou un message :",
 "aDVq_k9bim8-GAI_lqsYRr":"->dispatch() met une tâche en file avec ses propres options, et renvoie ce qui a été mis en file : son id , sa job , sa queue , sa connection et l'heure à laquelle elle est due ( available_at ). Il renvoie null pour une tâche unique déjà en file…",
@@ -133,6 +135,7 @@
 "aLQehzREte3S6cRQzL2WIl":"<a href=\"../../guide/queues/testing-jobs.html\" aria-current=\"page\">Tester les jobs</a>",
 "aTS42oE8Yv3haeX9xzUeOV":"Lots",
 "aY_PQx7kcp9QIEkhd5IIl9":"Chaînes",
+"anB3oTYuOBzVm3zX0NX6TU":"Dans <code>handle</code>, chaque champ se lit avec un point en tête (<code>.photo_id</code>), comme pour les méthodes d'un type, et <code>$this</code> désigne le job. Dans l'éditeur, un job sans <code>fn handle()</code> propose une correction rapide qui l'écrit.",
 "apWs7g-pf_5uR-qWomCj7L":"<a href=\"../../guide/queues/job-middleware.html\" aria-current=\"page\">Middleware des jobs</a>",
 "bGwUZPOc21k9XNGdupEAZL":"<a href=\"../../guide/queues/job-options.html\" aria-current=\"page\">Options des jobs</a>",
 "bHURlWhCCnSAaWlJwxY56n":"Files d'attente et jobs : KScript.Queue · Documentation KScript",

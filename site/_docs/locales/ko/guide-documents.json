@@ -74,6 +74,7 @@
 "KDyIGQgtzOgFCcMW1CbCXl":"Markdown 파일에서는 <code>$x$</code>와 <code>$$ ... $$</code>도 수식으로 처리됩니다. 스크립트 안의 텍스트에서는 <code>\\( \\)</code>와 <code>\\[ \\]</code>를 사용하세요. <code>$</code>는 그곳에서 변수이기 때문입니다.",
 "KEnvX9ek0Bxe0Xj8m9piyM":"<a class=\"prev\" href=\"../../guide/documents/saving-documents.html\"><span>이전</span>문서 저장</a><a class=\"next\" href=\"../../guide/documents/templates.html\"><span>다음</span>템플릿</a>",
 "KLRyvITt_zAkQpPG9ZG7K6":"<a class=\"prev\" href=\"../guide/stylesheets/building-stylesheets.html\"><span>이전</span>스타일시트 만들기</a><a class=\"next\" href=\"../guide/documents/introduction.html\"><span>다음</span>소개</a>",
+"KQEt9TOmv6wU-fH0Qa6QXm":"<code>survey.md</code>에서는 메모가 끝에 각주 1로 바뀌고, <code>Section [#methods]</code>는 <code>Section 1</code>로 표시되며 Methods 제목에 연결됩니다.",
 "K_-7KqnvMe0SbnTlZu0-AX":"<code>&quot;...&quot;</code> 문자열에서 <code>\\\\</code>는 백슬래시 하나를 쓰는 방법이므로, LaTeX 행 바꿈 <code>\\\\</code>은 <code>\\\\\\\\</code>로 씁니다. 환경 안에서 줄을 바꾸면 행도 끝납니다:",
 "KrdeFU8dira9ph3PqASIk0":"<a class=\"prev\" href=\"../../guide/documents.html\"><span>이전</span>문서: KScript.Document</a><a class=\"next\" href=\"../../guide/documents/saving-documents.html\"><span>다음</span>문서 저장하기</a>",
 "LL-PW2rZkuqunAhBi1EHt-":"<a href=\"../../guide/documents/structure.html\" aria-current=\"page\">구조</a>",

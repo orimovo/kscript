@@ -223,7 +223,6 @@
 "xOgFCTV7hvxc1i_O207rlP":"<code>kscript update</code>会在有比当前版本更新的发布版时安装最新版本：",
 "xXwxz-FYTe41kgB3OQJMbp":"安装",
 "xprie0-wIa6WDwCEbZVPSk":"安装 KScript · KScript 文档",
-"xzMlt98XqaI7ABB1y94L56":"<span class=\"code-lang\">js</span>",
 "y4t25E5n0ZnbOI7zv_C98j":"每个发布版本都附带一个 <code>SHA256SUMS</code> 文件，列出其中每个文件的 SHA-256 值。安装脚本、<code>kscript update</code>、<code>kscript version</code> 以及 <a href=\"../../guide/compile.html\"><code>kscript compile</code></a>（当它需要为其他平台获取 kscript 时）在解压下载内容之前，都会将其与该列表比对，若不匹配则不进行安装。0.26 之前的版本没有此列表，因此安装这些版本时会提示下载内容未经校验。",
 "yBSANcQmgbOfUkapDDxMmT":"退出码为 0、传给<code>exit</code>的代码，或脚本因错误停止时的 3（错误会以<code>file:line:column: Type: message</code>的形式打印）。2 表示命令行本身有误（见<a href=\"../guide/projects.html#exit-codes\">退出码</a>）。Ctrl+C 会停止脚本，其<code>finally</code>块仍会执行。",
 "yDDjSC19y9w2E0fLaNRNgK":"KScript 是一个程序 <code>kscript</code>,可用于运行脚本、提供网站服务、检查代码和构建应用。它是原生程序,因此无需预先安装 .NET 或其他任何组件。安装脚本会为你的计算机选择合适的构建版本,并将其加入 PATH。",

@@ -77,6 +77,7 @@
 "J3nHIFP48_Tq5MKTMGVG7m":"<a href=\"#writing-tests\">Écrire des tests</a>",
 "JihZFhU_wmF_9zV5XW3wd1":"<a href=\"../../guide/testing/introduction.html\" aria-current=\"page\">Introduction</a>",
 "JmRxFKZneos0kjGco22r3p":"<a href=\"../guide/testing/testing-an-api.html\">Tester une API</a>",
+"JttAZoeHAd3ykdwNjA-DHv":"<code>kscript make test checkout</code> crée <code>tests/checkout.test.kscript</code> dans le projet (<code>--syntax xml</code> pour <code>.test.ks.xml</code>).",
 "KVJdUwKU2hcP_vj7ktSNh4":"Pendant <code>kscript test</code>, les mots de passe sont hachés au coût le plus bas, comme le font les réglages de test de Laravel : un test qui connecte quelqu'un prend quelques millisecondes au lieu d'un quart de seconde par hachage. Les hachages se vérifient toujours. Définissez <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> pour tester avec le coût complet.",
 "KbyEmg0dKR9crA_r2wiOBd":"<a href=\"../../guide/testing/checks.html\">Vérifications</a>",
 "KokX9mXSNlWueUDZR2nyE-":"Exécuter les tests",

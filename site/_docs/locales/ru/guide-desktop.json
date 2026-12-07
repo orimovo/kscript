@@ -9,6 +9,7 @@
 "7kQ2a7TDCG0Ltz_VhZF-mx":"Настольные приложения: KScript.UI",
 "7yuqJz_zZyRAzSpgSZF7df":"<a href=\"../guide/desktop/introduction.html\">Введение</a>",
 "91xUg1aVXMm3-0ZoCA8H3L":"<code>Window</code> также может стоять в середине скрипта. Скрипт ждёт, пока окно открыто, и затем продолжает работу с изменениями окна.",
+"Aj6_1CDNl5Kw_qNqGKgirO":"Размер окна 280 на 160, изменить его нельзя. На тёмной теме время выводится золотым цветом, а при наведении на скруглённую кнопку <strong>Старт</strong> появляется подсказка <em>Начать заваривание</em>. После щелчка текст меняется на <code>Brewing</code>.",
 "C85ICtOnFE0hEn8KLXlN3N":"<a class=\"prev\" href=\"../../guide/desktop/introduction.html\"><span>Назад</span>Введение</a><a class=\"next\" href=\"../../guide/desktop/handling-events.html\"><span>Далее</span>Обработка событий</a>",
 "CGXk3SMQHV5KNbleDACSf-":"<a href=\"../guide/components.html#components-in-windows-and-the-terminal\">Компонент</a> с окном <code>render</code> отрисовывается при записи его как оператора, например <code>NoteCard(title: 'Milk')</code>. Каждый из них хранит собственное состояние.",
 "DGL-JKjaHN9y9Kz4b-GYo9":"<a href=\"../guide/desktop.html\" aria-current=\"page\">Настольные приложения</a>",

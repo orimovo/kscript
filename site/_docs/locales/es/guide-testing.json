@@ -228,6 +228,7 @@
 "yRPBpAphNmxrbXa9HV6VIf":"<a href=\"../guide/testing/settings-in-kscriptjson.html\">Ajustes en kscript.json</a>",
 "yUqit88kP75JkL9DUM_EMf":"Escribir pruebas",
 "yihWgmteO3tnxW0_GUJWkQ":"<code>kscript test</code> sin rutas ejecuta todos los archivos de prueba del proyecto actual: la carpeta del <code>kscript.json</code> más cercano o, si no hay ninguno, la carpeta actual. Se omiten las carpetas cuyos nombres empiezan por <code>.</code>, así como <code>node_modules</code>, <code>bin</code> y <code>obj</code>. También puedes indicar carpetas y archivos, o elegir pruebas por su nombre:",
+"ypG9wXy_rDXwkrHQ8woYNZ":"<code>kscript make test checkout</code> crea <code>tests/checkout.test.kscript</code> en el proyecto (<code>--syntax xml</code> para <code>.test.ks.xml</code>).",
 "z56tREx82g8MVej_MML7yx":"Durante <code>kscript test</code>, las contraseñas se cifran con el coste más bajo, como hacen los ajustes de pruebas de Laravel, así que una prueba que inicia sesión tarda milisegundos en lugar de un cuarto de segundo por hash. Los hashes se siguen verificando. Pon <code>KSCRIPT_FAST_PASSWORD_HASHING=0</code> para probar con el coste completo.",
 "zMwHrxR2sEqqCuttMXLvcD":"Cada prueba del proyecto.",
 "zV8E83FyJo_SBFwhBbis-_":"Escribir pruebas · Documentación de KScript",

@@ -210,6 +210,7 @@
 "UBvOkOGXC3hc53txjIw0oV":"Se connecter à d'autres applications (OpenID Connect)",
 "UIR81DMAXhqkz02EDNLA93":"<code>routes/web.kscript</code> (complété)",
 "UOEqDnEvgF-oxO4AId_rnA":"Un composant ou un type",
+"UiudJzQX45Q4UtNMtOHWlP":"Pour une interface de navigateur personnalisée, faites un POST de <code>{}</code> en tant que <code>application/json</code> vers <code>/_ks/passkeys/signup/options</code> pour un nouveau compte, <code>/_ks/passkeys/register/options</code> pour ajouter un identifiant, ou <code>/_ks/passkeys/login/options</code> pour vous connecter. Utilisez les options de clé publique renvoyées avec l'API d'identifiants du navigateur. Envoyez le JSON de l'identifiant obtenu vers <code>verify</code>, au même chemin, depuis la même origine et la même session. La vérification renvoie <code>{&quot;ok&quot;:true}</code> en cas de succès et inclut la destination dans <code>redirect</code> pour la connexion. Chaque challenge expire au bout de cinq minutes et ne peut être vérifié qu'une seule fois, sur le processus qui l'a émis.",
 "UqNaA-Pg0PaQRUqD5jKwkZ":"<a href=\"#failed-sign-ins\">Échecs de connexion</a>",
 "V7kBAw5QlFngWdXqvk2npC":"<a href=\"#testing-a-policy\">Tester une politique</a>",
 "VHqxEyi6Lcsgn0sz3q5clL":"@reset_token(email) démarre une réinitialisation et renvoie un jeton pour un lien, ou null si aucun utilisateur n'a cet e-mail. Indiquez à la personne le même message dans les deux cas, afin que la page ne révèle pas qui a un compte…",

@@ -111,6 +111,7 @@
 "TwpZUdIglyOqsoUkykwU31":"<a href=\"../../guide/documents/templates.html\">Шаблоны</a>",
 "UTNkPdDQUQjnlR9VcC1fZe":"PDF, созданный KScript: номера страниц, кликабельное оглавление и закладки, ссылки и изображения.",
 "UVR-2n1F-OuUFgAFq8kzUm":"<a href=\"../../guide/documents/saving-documents.html\" aria-current=\"page\">Сохранение документов</a>",
+"VBerzyKmv6s-tiFcdKzxJW":"В <code>survey.md</code> примечание становится сноской 1 в конце, а <code>Section [#methods]</code> выводит <code>Section 1</code> со ссылкой на заголовок «Методы».",
 "VQkzKk5CYpdMGmVV3DRcVJ":"Шаблон задаёт общий вид документа. template: выбирает общий вид. Любой параметр в разделе Страница и стиль может затем его изменить.",
 "VdVgXIoA91iJLwLT43wqv-":"<code>\\text{...}</code>, <code>\\mathbf</code>, <code>\\mathit</code>, <code>\\mathrm</code>, <code>\\mathbb</code>, <code>\\mathcal</code>, <code>\\mathsf</code>, <code>\\mathtt</code>; акценты, такие как <code>\\hat</code>, <code>\\bar</code>, <code>\\vec</code>, <code>\\dot</code>, <code>\\tilde</code>, <code>\\overline</code>, <code>\\underline</code>; и пробелы <code>\\,</code>, <code>\\;</code>, <code>\\quad</code>, <code>\\qquad</code>.",
 "Vm4jxTO56uoG-QKlhDuK_3":"В строке <code>&quot;...&quot;</code> <code>\\\\</code> — это способ записать один обратный слэш, поэтому разрыв строки LaTeX <code>\\\\</code> записывается как <code>\\\\\\\\</code>. Новая строка внутри окружения также завершает строку таблицы:",

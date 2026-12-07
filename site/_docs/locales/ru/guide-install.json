@@ -6,7 +6,6 @@
 "02hWw43Ii4h3yEbU3KVQLZ":"<a href=\"#docs-without-kscript-running\">Документация без запущенного kscript</a>",
 "06hJYi8tshMSGCxl3nFzHh":"Установка",
 "0Ktvlc2DC58hEG9c6cZ7ZE":"Затем проверьте, что всё сработало:",
-"0Oi1v-RaxU0xXYovACbFwG":"<span class=\"code-lang\">js</span>",
 "0TjVRZ2VxSO-sussN6PI1U":"Флаг важнее переменной, а переменная важнее kscript.json.",
 "0jRMNSZnwlxgLe1a_h2lJV":"<code>kscript version use</code> выбирает версию, которую запускает каждая папка на этом компьютере, если только проект не запрашивает другую. Версия, которой ещё нет на компьютере, сначала скачивается и проверяется по её <code>SHA256SUMS</code>, так же как это делает <a href=\"#updating\"><code>kscript update</code></a>:",
 "1-OT4I2jd5mXOFHQlden9-":"Среда выполнения JIT",

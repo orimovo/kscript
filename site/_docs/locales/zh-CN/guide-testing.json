@@ -93,6 +93,7 @@
 "PBCqOWFy8T7Ufmq7W8Jej6":"KScript 自身的仓库用一组测试脚本来测试这门语言,这些脚本同时也是很好的示例。运行 <code>kscript test samples/scripts/tests/language</code> 可以执行全部测试,或者传入某个文件。它们也会显示在 VS Code 的测试资源管理器中,并且 CI 会比对语言服务器找到的测试与解释器的运行结果。<a href=\"https://github.com/orimovo/kscript/tree/master/samples/scripts/tests/language\">浏览所有语言测试脚本</a>",
 "PUyyrzygI3gVirU4daCoM-":"<a href=\"../../guide/testing/running-only-what-changed.html\">只运行有变化的部分</a>",
 "PZ9J92PFomNbX1CNUbQQ0k":"使用 <a href=\"../../guide/data.html#testing-with-a-database\">KScript.Data</a> 的测试无论配置如何都会在内存中获得各自的数据库,除非 <code>test.database</code> 为 <code>config</code>。每个测试的更改在结束时撤销。这也包括由 <code>http.auth.users</code> 中的模型支持的用户。测试使用 <code>@api()</code> 调用的路由使用同一数据库,并处于该测试的事务中:路由能看到测试所创建的记录,测试也能看到路由保存的内容,两者会一同撤销。",
+"Pk3j1zojlhUd2-FAXuZJR2":"<code>kscript make test checkout</code> 会在项目中创建 <code>tests/checkout.test.kscript</code>（<code>--syntax xml</code> 对应 <code>.test.ks.xml</code>）。",
 "PrYifjxknDjf0DfMgSHWW7":"测试 API · KScript 文档",
 "Q-0Av5YQzfwo-moEYsJ5gJ":"数字在此值的 <code>within:</code> 范围内（除非另行指定，否则为 0.000000001）：<code>expect(0.1 + 0.2, close_to: 0.3)</code>、<code>expect($average, close_to: 4.33, within: 0.01)</code>。用于金钱、统计及其他浮点数无法精确表示的数学计算。",
 "QvMnGM2AOW10CEfzvSf5nU":"<a href=\"../../guide/testing/testing-an-api.html\" aria-current=\"page\">测试 API</a>",
