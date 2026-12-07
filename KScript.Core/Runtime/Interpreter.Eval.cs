@@ -1266,6 +1266,26 @@ namespace KScript.Runtime
 
         // Two plain numbers, the commonest case by far: the answer the general path below gives, without its lookups.
         // Null when that path has more to say (a sum past 2 ** 53 is worked out exactly; dividing by zero is an error).
+        /// <summary>
+        /// <see cref="PlainNumbers"/> for an operator that gives a number (+, -, *, /, %, %%, ~/), with no box. False
+        /// for any other operator and wherever <see cref="PlainNumbers"/> gives null.
+        /// </summary>
+        internal static bool PlainNumber(string op, double x, double y, out double r)
+        {
+            switch (op)
+            {
+                case "+": r = x + y; return Math.Abs(r) < WholeNumbers.SafeLimit;
+                case "-": r = x - y; return Math.Abs(r) < WholeNumbers.SafeLimit;
+                case "*": r = x * y; return Math.Abs(r) < WholeNumbers.SafeLimit;
+                case "/" or "%" or "%%" or "~/" when PlainNumbers(op, x, y) is double d:
+                    r = d;
+                    return true;
+                default:
+                    r = 0;
+                    return false;
+            }
+        }
+
         internal static object PlainNumbers(string op, double x, double y)
         {
             switch (op)

@@ -1,5 +1,6 @@
 {
 "-8BJEUzi_0wceBvwGy3z8F":"KScript.Netのコマンド",
+"-Hkuzx1VBtWXmY_5PiFWwv":"fn のパラメーターのように 1 行に書いたフィールド: order_id: int, total: number 。 大きなイベントは 1 行に…",
 "-K3bxVh6ZTJPrzNW4pz4rp":"アプリのユーザーで、データフォルダに保存されます: -&gt;find(id)、-&gt;find_email(email)、-&gt;all()、-&gt;count()、-&gt;verify(email…)。",
 "-ULvauVHxMLqZcq9saUnA5":"アプリのシークレット KSCRIPT_SECRET で値(テキスト、数値、マップ、リスト)を暗号化します。そのため、アプリだけが復号できます。",
 "-XpTPkWwYuCjXJ6INKrEQ4":"入れ子の&lt;item&gt;要素からリストまたはマップを作成します。リテラルよりマークアップの方が読みやすいデータ向けです。",
@@ -418,6 +419,7 @@
 "VhYNEE-G0x-R9otI8BiTHF":"ブラウザ自身の動作（ctrl+s でページを保存するなど）を止めます：prevent。",
 "VpHrK-vojMN1kzagBWlY73":"サインイン中のユーザーからアプリへのアクセス権を取り消します。アプリのトークンはただちに無効になり、アプリは再度許可を求めます…",
 "VsY4-ptjBR9bs-yDaVgsoO":"プロジェクトのすべてのスクリプトを strict で始まるものとしてチェックします。すべての値にチェッカーが証明できる型が必要で…",
+"WB3SzMcfAQ9BQNZtAxaGk0":"fn のパラメーターのように 1 行に書いたフィールド: user_id: int, email: email 。 大きなジョブは 1 行に 1 つずつ並べます。XML…",
 "WDqSURiCGC6c2KBejWOp5o":"レイアウトまたはコンポーネント内で、ページ(または呼び出し元)のコンテンツが配置される場所です。ウィンドウのコンポーネントの render では…",
 "WFJBrRL5lJ3gmgvU_99uhf":"端末の幅（文字数）です。端末でない場合は 80 になります。",
 "WI0R8oijoi1AMX9uCdh8jb":"ブラウザのゲスト ID です。Guest のキー(既定では uuid。Guest の設定によって異なる場合があります)で、長期間有効な Cookie に保存されます。",
@@ -555,6 +557,7 @@
 "dyTqJJ4hZLlbuKs_c2xrcn":"ドキュメントをファイルに書き込みます。ファイル名の拡張子 (または as:) で形式を選びます: .tex はソースをそのまま保存します。",
 "e0tqnG9OSwUck1yn4S6l-J":"work を呼び出し、例外が発生した場合は最大 times 回まで再度呼び出します。戻り値をそのまま返し、すべて失敗した場合は例外を投げます。",
 "e9CPnWMr3z0bGS2KrW35Ei":"型に定義されていないデータのキーの扱いです。破棄する(既定)、保持する、またはエラーにする、から選びます。",
+"eE_tPCWM5Li0L9kxo7igsA":"fn のパラメーターのように 1 行に書いたフィールド: id: int, kind: string = &#39;item&#39; 。 XML のみ: .kscript ファイルでは…",
 "eRz9Yeag1p5FLFR_DRVvbu":"ファイルのテキスト。相対パスは、スクリプトのフォルダから解決されます。",
 "eTBhSc_VZ-xXvf6-jvbmXw":"スクリプトを実行します ($args に引数が入ります。--env で kscript.staging.json や .env.staging などを選べます)。run という単語も使えます。",
 "eYWWfDqkIg7C17P2IDmI1d":"コントロールの値が確定したときに実行されます。例: セレクトボックスで項目を選んだときや、チェックボックスをオンにしたときです。",

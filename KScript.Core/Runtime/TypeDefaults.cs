@@ -47,7 +47,16 @@ namespace KScript.Runtime
         /// </summary>
         public static bool NoneNow(Module module)
         {
-            if (module?.TypeDefaults is not Entry entry || entry.Types.Count > 0) return false;
+            if (module == null) return true;
+            if (module.TypeDefaults is not Entry entry)
+            {
+                // Not looked up yet: the first ask finds the project (or that there is none), as For would.
+                if (module.Directory == null) return true;
+                For(module, string.Empty);
+                if (module.TypeDefaults is not Entry found) return false;
+                entry = found;
+            }
+            if (entry.Types.Count > 0) return false;
             if (entry.File == null) return true;
             long now = Environment.TickCount64;
             if (now - Volatile.Read(ref entry.Seen) < SeenFor) return true;

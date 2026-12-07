@@ -729,7 +729,14 @@ type Repo {
 
 The type itself takes options in brackets: `type Repo(extra: error) { … }`. `extra` says what happens to keys the type doesn't list: `drop` (the default), `keep` or `error`. `path: 'data/repo.json'` takes the fields from a saved sample of the data: objects become nested types, and keys only some list items have become optional. Lines in the block replace the sampled fields they name. Types can refer to each other in any order and to themselves, and top-level types are exported to scripts that import the file. In a project, give each type its own file (`types/repo.kscript`, `types/owner.kscript`) and import the ones it uses: `import "owner.kscript"` at the top of `types/repo.kscript` (see [One type per file](projects.md#where-files-go-the-recommended-layout)).
 
-A small type can also go on one line, with the fields written like `fn` parameters: `type Point(fields: [x: int, y: int])`. `kscript convert` writes it as a block.
+A small type can also go on one line, with its fields split by commas as an enum's values are. A field there may still leave out its type, be optional with `?`, or have a default:
+
+```kscript
+type Rule { name, kind, x?, y?, dx?, dy? }
+type Point { x: int, y: int = 0 }
+```
+
+A comma only splits fields: rules such as `pattern:` and `validate:` still go on their own lines, since their values can hold commas. Fields in brackets, `type Point(fields: [x: int, y: int])`, are an error whose fix moves them into the block.
 
 In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" from="stargazers_count" />` element for each line, or a `fields="..."` attribute for the one-line form. Switch the examples to **XML** to see them.
 
