@@ -1,0 +1,13 @@
+{
+"-kJ6deXelWNZupoNB4lbJQ":"<a href=\"../guide/sets/introduction.html\">Introdução</a>",
+"7o7s7TOpQWYEO4MErBtPAE":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Introdução</a>",
+"AvBv32d7k-4sMe7yAFo_xH":"Conjuntos",
+"DhKHbMrq-b1xzIjq-LNXKp":"Conjuntos · Documentação do KScript",
+"GLdHjh6ILVO-4ngYubjADJ":"<a href=\"../guide/sets.html\" aria-current=\"page\">Conjuntos</a>",
+"N6H1cGViHDUkuIStGY-6pY":"Um conjunto é um grupo de itens em que cada item aparece uma única vez. Adicionar um item que já está presente não faz nada, e verificar se um item está no conjunto é rápido, por maior que ele fique. Um conjunto é escrito como uma lista e transformado em conjunto com <code>as set</code>, ou declarando uma variável ou campo como <code>set</code>:",
+"N_I8qRBpAGhI2wBKW2UUfv":"<code>+</code> une dois conjuntos, <code>-</code> remove itens, e <code>-&gt;intersect()</code> mantém os itens que ambos têm. O lado direito pode ser uma lista simples. <code>set(of: string)</code> é um conjunto de um tipo, e cada item é convertido para ele ao entrar, como em uma lista tipada. <code>$set as list</code> devolve os itens como uma lista. Todos os métodos de conjunto, com exemplos, estão em <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Conjuntos</a>.",
+"R8g8UxLUtsET_N-mOmjxYy":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Anterior</span>Conjuntos</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Próximo</span>Grafos</a>",
+"SQPc-13idfqmVBjqkIk_qt":"Conjuntos são mais úteis para lembrar o que você já viu. <code>$seen: set = []</code> cria um vazio, <code>+=</code> adiciona a ele e <code>in</code> verifica, e ambos continuam rápidos conforme o conjunto cresce:",
+"syA3K3v4Y3ifV_fz2y6BBF":"Um conjunto é um grupo de itens em que cada item aparece uma vez. Adicionar um item que já está lá não faz nada, e perguntar se um item está em um conjunto é rápido, por maior que o conjunto seja…",
+"ttTAo3hY7zYpjLB07N5A1Y":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Anterior</span>Dividindo uma lista: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Próximo</span>Introdução</a>"
+}

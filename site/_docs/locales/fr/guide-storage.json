@@ -41,6 +41,7 @@
 "MwutWdA5CAKZDZyqZJlnqe":"Lister, supprimer et vider",
 "NyOQDrfvS3yrceCsPLFZ7k":"<code>app.name</code> dans le <code>kscript.json</code> le plus proche, puis son <code>name</code> (voir <a href=\"../../guide/projects.html\">Projects</a>).",
 "OQRuGECH18harNJt4bl_kS":"<a href=\"#reading-typed-settings\">Lire des réglages typés</a>",
+"OWfohCuwbDwCq2a50ulqll":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>Précédent</span>Tester des tâches</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>Suivant</span>Introduction</a>",
 "OcHp43shk9xnXcn0w42Wgf":"<a href=\"#writing-files\">Écrire des fichiers</a>",
 "QLn5nukqsNIpJ7q7r1KSlz":"<code>-&gt;read_bytes()</code> et <code>-&gt;write_bytes()</code> lisent et écrivent n'importe quel fichier, une image par exemple, sous forme de valeur <code>base64</code>. <code>-&gt;file()</code> fournit un fichier du dossier sous forme de <a href=\"../guide/language.html\">valeur fichier</a>, avec <code>.size</code>, <code>.modified</code>, <code>.mime</code> et les méthodes de fichier. <code>-&gt;move()</code> et <code>-&gt;copy()</code> conservent un fichier dans le dossier, et <code>overwrite</code> remplace ce qui s'y trouve déjà :",
 "QcapDU1QQ06Q_q1wfdvpGU":"Déplacer les dossiers",

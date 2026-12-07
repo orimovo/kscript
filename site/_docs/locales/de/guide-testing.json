@@ -108,6 +108,7 @@
 "RzL6UIgXM_7tncYkWd8thN":"samples/task-board hat eine Seite, deren Schaltflächen alle Handler-Kurzschreibweisen sind, mit einem Test für jede.",
 "SYFPFg4MfBsY-BwzTrlJwV":"Führe aus dem Repository-Stammverzeichnis, nachdem du KScript im Release-Modus gebaut und die npm-Abhängigkeiten der Erweiterung installiert hast, dieselben Protokollprüfungen aus wie die CI:",
 "SjvwQQZTPF9W5Kw40t14Au":"<a class=\"prev\" href=\"../../guide/testing/writing-tests.html\"><span>Zurück</span>Tests schreiben</a><a class=\"next\" href=\"../../guide/testing/running-tests.html\"><span>Weiter</span>Tests ausführen</a>",
+"Smx2wP03LhDmUh0q4DplBR":"<a class=\"prev\" href=\"../guide/cache/http-caching.html\"><span>Zurück</span>HTTP-Caching</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Weiter</span>Einführung</a>",
 "TKFUbyzZ4CXJjJ_4L7KXhq":"<code>@fail(message?)</code> schlägt den Test sofort fehl.",
 "TR1Ka3d-EeCTV62h0t_zpS":"Eine API testen",
 "TvkN682iPMRDysvJPFD0L-":"<a href=\"../../guide/testing/settings-in-kscriptjson.html\">Einstellungen in kscript.json</a>",

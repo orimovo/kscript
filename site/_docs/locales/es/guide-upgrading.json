@@ -200,7 +200,6 @@
 "kCfE_XU8KcBwQKN_5TPeS1":"Reescribe lo que se pueda reescribir, en cada script del proyecto.",
 "kMWUdxV60ofKGzz1r65mLq":"la sentencia <code>transaction</code>, o <code>$db-&gt;transaction(fn)</code>",
 "klKMlLMY2-DkNvt8-M0xWD":"Un dato simple sobre un valor es un campo, que se lee con un punto y sin corchetes: <code>$file.name</code>, <code>$file.size</code>, <code>$response.status</code>, <code>$date.year</code>. Llamar a uno (<code>$file-&gt;name()</code>) es un error que lo indica. Contar es <code>-&gt;count()</code> en cualquier valor.",
-"kvyovSDyixqxiU6YQF82xr":"una lista",
 "lLG96nXC2h8Z5f-1DRCs07":"<a href=\"../../guide/upgrading/commands.html\" aria-current=\"page\">Comandos</a>",
 "l_FTgfGXlXiuPrR31e34qH":"<a href=\"../../guide/upgrading/ownable-rows-and-file-users.html\">Filas propias y usuarios de archivos</a>",
 "mOQz2UsiL_W3tegnVpCUTN":"<code>$items-&gt;count_of($value)</code> para contar coincidencias estrictas",

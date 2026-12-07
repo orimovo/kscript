@@ -1,0 +1,13 @@
+{
+"70QGyU1xP2FEa1v1kj1Vau":"<a href=\"../guide/sets/introduction.html\">简介</a>",
+"Bijs890qOZ3vpxWZLVPpRk":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">简介</a>",
+"DRkHbWQW35mRyPEcY1WQu-":"<code>+</code>合并两个集合，<code>-</code>移除项目，<code>-&gt;intersect()</code>保留两者共有的项目。右侧可以是普通列表。<code>set(of: string)</code>是某一类型的集合，每个项目在加入时都会被转换为该类型，与带类型的列表一样。<code>$set as list</code>会把项目以列表形式返回。所有集合方法及示例见<a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">集合</a>。",
+"G5hqTHiZMCrU1qYP8wAmA3":"<a href=\"../guide/sets.html\" aria-current=\"page\">集合</a>",
+"GF_-C6MtvzFXq78R1TOAKl":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>上一篇</span>集合</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>下一篇</span>图</a>",
+"H5wQgEn8F-0PLxNA819rWV":"集合是一组各不重复的项目。添加已存在的项目不会有任何效果，而且无论集合多大，判断某项目是否在其中都很快。集合写作列表的形式，再用<code>as set</code>转换为集合；也可以把变量或字段声明为<code>set</code>：",
+"RcekBlwnkZw1OUJ15Qy2SI":"集合最适合用来记录已经见过的内容。<code>$seen: set = []</code>创建一个空集合，<code>+=</code>向其中添加项目，<code>in</code>检查某项目是否存在。随着集合增大，这两个操作仍然很快：",
+"Uaxc0I74cyXiAXgBSKuIlu":"集合",
+"b2TDfxdCSkRtOIqs38YxId":"集合 · KScript 文档",
+"rT89IGmchq1JBOyf_eROaC":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>上一篇</span>拆分列表：split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>下一篇</span>简介</a>",
+"vOjfapWY3e0JK0GXEWYaxv":"集合是由各个项组成的分组，每个项只出现一次。添加已存在的项不会产生任何效果，并且无论集合多大，判断某个项是否在集合中都很快…"
+}

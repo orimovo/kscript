@@ -29,6 +29,7 @@
 "S9iXAk89LOv6BeYxqPL-8K":"<a href=\"#jobs-or-functions\">Задания или функции</a>",
 "SS1TGQstHy32HQj19QyIil":"В продакшене запустите <code>kscript schedule work</code> как службу рядом с <code>kscript worker</code> или добавьте одну строку в crontab системы, которая запускает готовые задачи каждую минуту:",
 "UaoV7dmmUf2eEqCzdveN1N":"Задача с <code>run</code> вызывает свою функцию прямо в планировщике. Это подходит для коротких операций: ошибка сообщается, а задача запускается снова в следующее своё время.",
+"UjFBVmM2TmU6LABI3NAlCC":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Назад:</span> Запуск планировщика</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Далее:</span> Папки приложений: KScript.Storage</a>",
 "V7m1zKLZsWIMwuv8QTgtYr":"<a class=\"prev\" href=\"../../guide/scheduling/introduction.html\"><span>Назад</span>Введение</a><a class=\"next\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Далее</span>Запуск планировщика</a>",
 "WH0wXUsvFExmW2hXsqA5rI":"Оба внутри сервера, пока вы работаете над сайтом.",
 "XEuv1J9E58ycKh9W5-XuH6":"<code>kscript make schedule prune-sessions --every 1h</code> создаёт файл с первой задачей для вас. Расписание входит в <a href=\"../../guide/queues.html\">KScript.Queue</a>, поэтому файл начинается с <code>import KScript.Queue</code>.",

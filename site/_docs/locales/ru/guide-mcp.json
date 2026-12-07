@@ -24,7 +24,6 @@
 "AEri3MPMpsWH4OEROC-7DT":"Ничто, что делает сервер, не меняет ваши файлы. <code>check_code</code> и <code>format_code</code> читают файл, только если ассистент передаёт его путь, и только скрипт или страницу (<code>.kscript</code>, <code>.ks.xml</code>, <code>.html</code>, <code>.md</code>) внутри папки проекта. <code>run_code</code> запускается во пустой временной папке без сети и без ваших переменных окружения.",
 "BL_5pd8NaKLycVjM9UCUZe":"Для документации, которую ассистент читает без сервера и которая создаётся из вашего собственного кода, см. раздел <a href=\"../guide/agents.html\">Coding agents</a> (<code>kscript agents</code>).",
 "Bf0cOsNi5QkzmLqvLuVZTj":"Добавьте <code>--scope project</code>, чтобы сохранить его в <code>.mcp.json</code> проекта, и тогда им смогут пользоваться все, кто работает над проектом:",
-"DDTi-Ob7lGXb0dhECpo-3B":"<a href=\"#tools\">Инструменты</a>",
 "DaZe2EcYN1N6VBoJMY6OQi":"ИИ-ассистенты для программирования знают многие языки, но могут не знать KScript или вашу версию языка. kscript mcp передаёт им эту документацию, чтобы они писали код на KScript по справочнику установленной у вас версии, а не угадывали.",
 "DiIzMMEfCFc0RW3PHCz308":"ИИ-ассистенты для программирования знают многие языки, но могут не знать KScript или вашу версию языка. <code>kscript mcp</code> передаёт им эту документацию, чтобы они писали код на KScript по справочнику установленной у вас версии, а не угадывали.",
 "ElpApzFKGWIvzujz0tZ6PN":"<a href=\"../../guide/mcp/introduction.html\">Введение</a>",

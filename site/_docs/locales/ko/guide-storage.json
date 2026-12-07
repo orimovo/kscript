@@ -72,6 +72,7 @@
 "nnkmU-lQpo-mMD7zJf935Q":"<a href=\"../../guide/storage/introduction.html\" aria-current=\"page\">소개</a>",
 "ntQUlI9ziMPYBs2gp0u9ch":"가장 가까운 <code>kscript.json</code>의 <code>app.name</code>, 그다음 <code>name</code>을(를) 확인하세요 (<a href=\"../../guide/projects.html\">프로젝트</a> 참조).",
 "oSq_6R-rm7qo9b51t2u1Iq":"<code>-&gt;read()</code>은 파일의 텍스트를 가져와요. 파일이 없으면 <code>null</code>를 주거나, 지정한 기본값을 돌려줘요:",
+"p76_nWQEz8-tJg9r3apzKF":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>이전</span>테스트 작업</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>다음</span>소개</a>",
 "phva5BwBQpxVkmqZH-HEle":"파일 읽기와 쓰기",
 "qSwv4r-6LgcrSLGmPXebg3":"폴더",
 "r6WGPMRXOnY_PKmnFIbqJS":"문서의 &quot;직접 해 보기&quot; 상자에서는 KScript.Storage를 실행할 수 없어요. 예제 폴더 밖에 파일을 쓰기 때문이에요.",

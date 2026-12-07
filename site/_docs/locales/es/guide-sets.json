@@ -1,0 +1,13 @@
+{
+"4kTlluIF2cF_QHS4WN_-_Y":"Un conjunto es un grupo de elementos en el que cada elemento aparece una vez. Añadir un elemento que ya está no hace nada, y preguntar si un elemento está en un conjunto es rápido por grande que sea el conjunto…",
+"6XugPO2fzk-u-e6_xt2ifF":"Los conjuntos son muy útiles para recordar lo que ya has visto. <code>$seen: set = []</code> crea uno vacío, <code>+=</code> añade elementos y <code>in</code> comprueba si están, y ambos siguen siendo rápidos a medida que el conjunto crece:",
+"A2yzEXpw-yI1bAYDhTntau":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Anterior</span>Conjuntos</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Siguiente</span>Grafos</a>",
+"KQHsO1bX6rRNay4qAD_egu":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Anterior</span>Dividir una lista: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Siguiente</span>Introducción</a>",
+"OqM1JM9zyw7XFg8i0uyDwI":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Introducción</a>",
+"R1CKoPWt1myF-_mQ-xpdcU":"<a href=\"../guide/sets.html\" aria-current=\"page\">Conjuntos</a>",
+"VEEY6P1F-e669fwgx2kA5T":"Un conjunto es un grupo de elementos en el que cada elemento aparece una sola vez. Añadir un elemento que ya está no hace nada, y comprobar si un elemento está en un conjunto es rápido sin importar el tamaño del conjunto. Un conjunto se escribe como una lista y se convierte en conjunto con <code>as set</code>, o declarando una variable o campo como <code>set</code>:",
+"dYJG5SuwFzV_fCaJgG9hx-":"<code>+</code> une dos conjuntos, <code>-</code> quita elementos y <code>-&gt;intersect()</code> conserva los elementos que tienen ambos. El lado derecho puede ser una lista normal. <code>set(of: string)</code> es un conjunto de un tipo, y cada elemento se convierte a ese tipo al entrar, como ocurre con una lista tipada. <code>$set as list</code> devuelve los elementos como lista. Todos los métodos de conjunto, con ejemplos, están en <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Conjuntos</a>.",
+"h7gF_v6KhIy5t7IrF59PsC":"Conjuntos · Documentación de KScript",
+"v3pAQvECpEJOrbHd-F6PIS":"<a href=\"../guide/sets/introduction.html\">Introducción</a>",
+"wlz1MXjKyYNfeSqgZAJkyp":"Conjuntos"
+}

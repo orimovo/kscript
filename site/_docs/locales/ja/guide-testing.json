@@ -24,6 +24,7 @@
 "3HkIHjT7NOMAPGbFAZSUMD":"グループとフック",
 "3M2a4XT1Cg4AW6znky6dN3":"<a href=\"../../guide/testing/writing-tests.html\" aria-current=\"page\">テストの書き方</a>",
 "3uydA7xSnr8m-YX092wVz3":"<a class=\"prev\" href=\"../../guide/testing/learning-from-the-language-tests.html\"><span>前へ</span>言語テストから学ぶ</a><a class=\"next\" href=\"../../guide/debugging.html\"><span>次へ</span>スクリプトのデバッグ</a>",
+"4I6FF1sb7iMeZ06nlK5Q2q":"<a class=\"prev\" href=\"../guide/cache/http-caching.html\"><span>前へ</span>HTTP キャッシュ</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>次へ</span>はじめに</a>",
 "5AayGMyut1GcZfaREM8DGr":"重要なのは各テストが実際に実行した内容なので、テストファイルがプロジェクトの半分をimportしていても、テストが依存するのは実際に通ったコードだけです。",
 "5Z8rPrBmb5GJDXL49w_qow":"<a href=\"../guide/testing/faking-a-language-model.html\">言語モデルのフェイク化</a>",
 "6-w8Uw-FEjvak9c2-HQDj-":"KScriptのリポジトリには、言語をテストするためのテストスクリプトがあります。これらは良い例にもなっています。すべてを実行するには<code>kscript test samples/scripts/tests/language</code>を実行してください。または1つのファイルを指定することもできます。これらのテストはVS Codeのテストエクスプローラーにも表示され、CIでは言語サーバーが見つけたテストとインタープリターの結果を比較します。<a href=\"https://github.com/orimovo/kscript/tree/master/samples/scripts/tests/language\">すべての言語テストスクリプトを見る</a>",

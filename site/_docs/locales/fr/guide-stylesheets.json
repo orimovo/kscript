@@ -77,6 +77,7 @@
 "kR-CSrSEE1-to9PYhbw3hz":"<a href=\"../../guide/stylesheets/colours.html\" aria-current=\"page\">Couleurs</a>",
 "li3QX4bZkfxBNgGsTY-Q_t":"<a href=\"#control-tags\">Balises de contrôle</a>",
 "mEPfsj9_59VWqFyAE78W_p":"Pour modifier un point de rupture ou en ajouter un, définissez <code>breakpoints</code> en haut de la feuille de style. Ceux que vous ne nommez pas restent inchangés :",
+"mJ4fxMKzXubYUrrtLOUUuC":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>Précédent</span>Propriétés personnalisées</a><a class=\"next\" href=\"../../guide/documents.html\"><span>Suivant</span>Documents : KScript.Document</a>",
 "mi6tNxcPplMGINEUZtjoCQ":"Ici, un fichier de thème pilote toute la feuille de style :",
 "mx-k6scv3Ol2IeAbqk7q2L":"Une feuille de style répète souvent les mêmes valeurs : une couleur de marque et ses nuances plus claire et plus foncée, une échelle d'espacement, les largeurs où la mise en page change. Les feuilles de style KScript vous permettent de calculer ces valeurs à partir de données au lieu de les recopier à la main.",
 "nOAvHdqDKNisB7aEANJsZQ":"<a href=\"../guide/stylesheets/building-stylesheets.html\">Construire des feuilles de style</a>",

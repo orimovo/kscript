@@ -98,6 +98,7 @@
 "yZ1LDxfvS2qf-9pfaEllCr":"<a href=\"#listing-deleting-and-clearing\">列出、删除和清空</a>",
 "z1hQw1Q9Vks1rmerz0pW2q":"<code>@app_folders()</code> 会将每个文件夹以映射形式列出，便于执行“显示我的文件位置”这类命令：",
 "z7Is6IChju7eixfUvEj8up":"文件夹还有字段 <code>.app</code>、<code>.kind</code> 和 <code>.path</code>（它自身的完整路径），打印时显示为其路径。当这些方法不够用时，<code>-&gt;path_of()</code> 会返回文件的完整路径，可传给 KScript.IO 使用。",
+"zeue7LdfHiXqmH-iRHebNz":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>上一篇</span>测试任务</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>下一篇</span>简介</a>",
 "zn5hP5CHnSbn6vjlvNERy4":"<a href=\"#reading-and-writing-files\">读写文件</a>",
 "zruvsGeTTpMzGjHqn5pPSK":"大多数应用会保存几个自己的文件：设置、已保存的数据、缓存、最近文件和日志。每个操作系统为这些文件各有一个存放位置，而且这些位置在 macOS、Windows 和 Linux 之间各不相同。KScript.Storage 会为你找到正确的位置。你只需指定文件夹的类型，脚本就能在其中读写文件，无需自己构造任何路径。"
 }

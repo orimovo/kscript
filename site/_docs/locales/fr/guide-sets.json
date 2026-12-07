@@ -1,0 +1,13 @@
+{
+"-SK76pUZS0TDxYXkffqDvY":"<a href=\"../guide/sets.html\" aria-current=\"page\">Ensembles</a>",
+"0HEnxLJ_D7Wz1FNiiXr_rH":"Un ensemble est un groupe d'éléments où chaque élément n'apparaît qu'une fois. Ajouter un élément déjà présent ne change rien, et savoir si un élément appartient à un ensemble est rapide quelle que soit la taille de l'ensemble…",
+"0Q66G1TACHslPyrn6V65ac":"<code>+</code> réunit deux ensembles, <code>-</code> retire des éléments, et <code>-&gt;intersect()</code> garde les éléments présents dans les deux. Le membre de droite peut être une simple liste. <code>set(of: string)</code> est un ensemble d'un type donné, et chaque élément est converti à ce type à son entrée, comme dans une liste typée. <code>$set as list</code> renvoie les éléments sous forme de liste. Toutes les méthodes des ensembles, avec des exemples, figurent dans <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Ensembles</a>.",
+"30RT-ipAKBW0qqX3MNqO6H":"Ensembles · Documentation KScript",
+"GPm75Aweley06LCKMEz5d3":"Les ensembles sont surtout utiles pour retenir ce que vous avez déjà vu. <code>$seen: set = []</code> crée un ensemble vide, <code>+=</code> y ajoute un élément et <code>in</code> vérifie sa présence, et ces opérations restent rapides à mesure que l'ensemble grandit :",
+"UeBw4BXX3wORhfBod6kGX2":"Un ensemble est un groupe d'éléments où chaque élément n'apparaît qu'une fois. Ajouter un élément déjà présent ne change rien, et savoir si un élément appartient à un ensemble est rapide, quelle que soit la taille de l'ensemble. Un ensemble s'écrit comme une liste transformée en ensemble avec <code>as set</code>, ou en déclarant une variable ou un champ comme <code>set</code> :",
+"Um0zCohyE3FF0zSatRnBrf":"Ensembles",
+"bo3NI9IR4ciz4ynX_E211n":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Précédent</span>Découper une liste : split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Suivant</span>Introduction</a>",
+"eRflO33Eb2Itpsq7UxCwNB":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Introduction</a>",
+"hu5p5zEChZY7VKkTxYigMR":"<a href=\"../guide/sets/introduction.html\">Introduction</a>",
+"peTfEzL_vUWcXsP9s0CPOf":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Précédent</span>Ensembles</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Suivant</span>Graphes</a>"
+}
