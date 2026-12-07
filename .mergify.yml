@@ -19,3 +19,35 @@ queue_rules:
     merge_method: squash
     batch_size: 10
     batch_max_wait_time: 10 seconds
+
+pull_request_rules:
+  # Every open pull request is kept up to date with master: when master moves (a batch merged), Mergify merges master
+  # into each one that is behind, so its own check ("PR check", with the tests its changes affect) runs on what master
+  # is now, and a clash with what just merged shows up at once. Merged, not rebased, so nobody's branch is rewritten.
+  # Left alone: drafts, forks (Mergify can't push to them), pull requests that already conflict (see the next rule)
+  # and pull requests in the queue (a new head commit would take one out of its batch and start the batch again).
+  - name: keep open pull requests up to date with master
+    conditions:
+      - base=master
+      - -closed
+      - -draft
+      - -conflict
+      - "#commits-behind>0"
+      - queue-position=-1
+      - head-repo-full-name=orimovo/kscript
+    actions:
+      update:
+        update_method: merge
+
+  # A conflict is for a person (or the agent working on the pull request) to resolve; Mergify says so once.
+  - name: say when a pull request conflicts with master
+    conditions:
+      - base=master
+      - -closed
+      - -draft
+      - conflict
+    actions:
+      comment:
+        message: >-
+          This pull request conflicts with master, so it can't be brought up to date or queued. Merge master into it
+          and resolve the conflicts.
