@@ -340,7 +340,9 @@
 
   // ---------- Copy and open in playground ----------
   function copy(text, button) {
-    var done = function () { var t = button.textContent; button.textContent = 'Copied'; setTimeout(function () { button.textContent = t; }, 1200); };
+    // A toolbar button keeps its icon: only its label says Copied, and shows while it does even where labels are hidden.
+    var label = button.querySelector('.label') || button;
+    var done = function () { var t = label.textContent; label.textContent = 'Copied'; button.classList.add('copied'); setTimeout(function () { label.textContent = t; button.classList.remove('copied'); }, 1200); };
     if (navigator.clipboard && window.isSecureContext !== false) navigator.clipboard.writeText(text).then(done, function () { });
     else {
       var area = document.createElement('textarea');
@@ -366,6 +368,15 @@
 
   // ---------- Try it ----------
   var RUN_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5v9l8-4.5z" fill="currentColor"/></svg>';
+  // In a narrow box (a phone, the editor's docs pane) the bar shows these buttons as icons only.
+  var INPUT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6.5v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  var COPY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+  var RESET_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M4.2 1.8v2.8H7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function toolButton(label, icon, tip) {
+    var b = element('button', 'link tool', icon + '<span class="label">' + label + '</span>');
+    b.type = 'button'; b.title = tip; b.setAttribute('aria-label', label);
+    return b;
+  }
 
   function post(path, body) {
     return fetch(path, {
@@ -410,10 +421,10 @@
     });
     bar.appendChild(tabs);
     bar.appendChild(element('span', 'spacer'));
-    var inputButton = element('button', 'link', 'Input'); inputButton.type = 'button'; inputButton.title = 'Text for <input> and other prompts to read';
-    var copyButton = element('button', 'link', 'Copy'); copyButton.type = 'button';
-    var resetButton = element('button', 'link', 'Reset'); resetButton.type = 'button'; resetButton.title = 'Go back to the example';
-    var runButton = element('button', 'run', RUN_ICON + 'Run'); runButton.type = 'button'; runButton.title = 'Run (Ctrl+Enter)';
+    var inputButton = toolButton('Input', INPUT_ICON, 'Text for <input> and other prompts to read');
+    var copyButton = toolButton('Copy', COPY_ICON, 'Copy the code');
+    var resetButton = toolButton('Reset', RESET_ICON, 'Go back to the example');
+    var runButton = element('button', 'run', RUN_ICON + '<span class="label">Run</span>'); runButton.type = 'button'; runButton.title = 'Run (Ctrl+Enter)';
     [inputButton, copyButton, resetButton, runButton].forEach(function (b) { bar.appendChild(b); });
 
     var editor = element('div', 'editor');

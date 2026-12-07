@@ -55,6 +55,13 @@ describe(name: 'A native type with a factory') {
     expect($button->count(), same: 5)
   }
 
+  test(name: 'a method the type declares without a body runs the one each type it makes writes') {
+    // Tile declares fn area(): int; and SquareTile and LongTile each write it.
+    $tiles = ['square 4', 'long 2x3'] as Tile[]
+    expect($tiles->map(fn(tile) => $tile->area()), same: [16, 6])
+    expect(Tile('long 1x5')->area(), same: 5)
+  }
+
   test(name: '->type() names the type the factory made, and a list of them the type they share') {
     expect(MicrowaveButton('[*11]')->type(), same: 'MultiplierEntry')
     expect(MicrowaveButton('7')->type(), same: 'NumberEntry')

@@ -1,0 +1,6 @@
+/// 'rectangle 2x3': a rectangle 2 wide and 3 high.
+type Rectangle with [Floor] {
+  pattern: /^rectangle (?<width>[0-9]+)x(?<height>[0-9]+)$/
+
+  fn area(): int => .group('width')->to_int() * .group('height')->to_int()
+}
