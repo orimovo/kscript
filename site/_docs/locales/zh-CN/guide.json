@@ -567,6 +567,7 @@
 "gECmEe8u4ppca9KssK20Y7":"<a href=\"guide/queues.html#queued-listeners\">队列化监听器</a>",
 "gIBSyqJXCZdgSmE5cdDDQr":"<a href=\"guide/language.html#working-through-sequences\">逐个处理序列</a>",
 "gKv57ONnMmO6MssLcjhW3E":"<a href=\"guide/types.html#project-defaults-in-kscriptjson\">kscript.json 中的项目默认值</a>",
+"gL15TPGiHYld_kU9WgIVWH":"<a href=\"guide/environments.html#installing-a-provider\">安装 provider</a>",
 "gOnjRL-aNHxG389pOnhYuG":"<a href=\"guide/language.html#types-from-types\">由类型派生类型</a>",
 "gPA8wUnvmJhLeyn68G45Gp":"<a href=\"guide/auth.html#changing-user-guest-and-ownable\">修改 User、Guest 和 Ownable</a>",
 "gWCfJFVGjVtIb429dyz707":"<a href=\"guide/testing/settings-in-kscriptjson.html\">kscript.json 中的设置</a>",

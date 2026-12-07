@@ -68,17 +68,27 @@ public static partial class LibCommand
 
     private static async Task<Source> LocateLibrary(HttpClient client, Source root, string name, string revision)
     {
-        var folder = root with { Folder = "libraries/" + name };
+        // libraries/<name>/, then a package declared at the root, then a provider of that name (providers/<name>/).
+        var folder = root with { Folder = LibrariesFolder + "/" + name };
         try
         {
             await ResolveSubmodule(client, folder, revision);
             return folder;
         }
-        catch (MissingCatalogEntry)
-        {
-            return await PublisherRootMatches(client, root, name, revision, discovering: true)
-                ? root with { RootPackageName = name } : null;
-        }
+        catch (MissingCatalogEntry) { }
+        if (await PublisherRootMatches(client, root, name, revision, discovering: true)) return root with { RootPackageName = name };
+        // A provider is one script named for its folder (providers/docker/docker.kscript). Asked of raw files, which
+        // cost no GitHub API quota, so searching every listed repository for one stays cheap.
+        return await PublishesProvider(client, root.Repository, revision, name) ? root with { Folder = ProvidersFolder + "/" + name } : null;
+    }
+
+    private static async Task<bool> PublishesProvider(HttpClient client, string repository, string revision, string name)
+    {
+        string file = Uri.EscapeDataString(name);
+        using var response = await client.GetAsync($"https://raw.githubusercontent.com/{repository}/{revision}/{ProvidersFolder}/{file}/{file}.kscript");
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     private static async Task<JsonDocument> ReadPublisherConfig(HttpClient client, string repository, string revision, string folder = null)

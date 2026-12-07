@@ -89,7 +89,10 @@ public sealed class DocsConventionTests
             case DiagnosticCodes.TypeMismatch:
             case DiagnosticCodes.BareIdentifier when !Regex.IsMatch(d.Message, "^'[A-Z]"):
                 // The line uses a type (User->with(...), sku: Sku = abc-1234) that an earlier example or the project declares.
-                return Regex.Matches(line, @"\b([A-Z]\w*)(?=->|\s*=)").Any(m => !Regex.IsMatch(body, @"\b(type|model|enum)\s+" + m.Groups[1].Value + @"\b"));
+                if (Regex.Matches(line, @"\b([A-Z]\w*)(?=->|\s*=)").Any(m => !Regex.IsMatch(body, @"\b(type|model|enum)\s+" + m.Groups[1].Value + @"\b"))) return true;
+                // A flag given to a type the project declares (Docker(mount), from providers/docker): the field is its.
+                return d.Code == DiagnosticCodes.BareIdentifier && Regex.Match(d.Message, @"^'(\w+)'") is { Success: true } word
+                    && Regex.Matches(LineAt(body, d.Span.Start), @"\b([A-Z]\w*)\([^()]*\b" + word.Groups[1].Value + @"\b").Any(m => !Regex.IsMatch(body, @"\b(type|model|enum)\s+" + m.Groups[1].Value + @"\b"));
             case DiagnosticCodes.InvalidTypedValue:
                 // A value that is wrong on purpose, inside the try block that catches it.
                 return InsideTry(body, d.Span.Start);
@@ -114,6 +117,15 @@ public sealed class DocsConventionTests
             default:
                 return false;
         }
+    }
+
+    /// <summary>The whole line of <paramref name="body"/> that holds <paramref name="position"/>.</summary>
+    private static string LineAt(string body, int position)
+    {
+        position = Math.Clamp(position, 0, body.Length);
+        int start = position == 0 ? 0 : body.LastIndexOf('\n', position - 1) + 1;
+        int end = body.IndexOf('\n', position);
+        return body.Substring(start, (end < 0 ? body.Length : end) - start);
     }
 
     /// <summary>True when the position is inside the braces of a <c>try { }</c> (or inside a <c>&lt;try&gt;</c> element).</summary>

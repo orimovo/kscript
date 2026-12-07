@@ -63,6 +63,13 @@ public sealed class PublisherDiscoveryTests : IDisposable
             }
             else if (uri.Host == "raw.githubusercontent.com")
             {
+                // No repository here publishes a provider: providers/<name>/<name>.kscript is never found.
+                if (parts[3] == "providers")
+                {
+                    Assert.Equal($"providers/{Name}/{Name}.kscript", string.Join('/', parts.Skip(3)));
+                    response.StatusCode = HttpStatusCode.NotFound;
+                    return Task.FromResult(response);
+                }
                 Assert.Equal("kscript.json", parts[3]);
                 if (Manifests.TryGetValue(parts[0] + "/" + parts[1], out string content))
                     response.Content = new StringContent(content);

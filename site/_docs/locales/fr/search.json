@@ -698,6 +698,7 @@
 "9oD2-skPqYYUcVnmrvmgNz":"@cache()",
 "9oFh-Ky9KrOrnpqUFvofXB":"Vrai lorsque le mot de passe saisi est celui à partir duquel ce hachage a été créé : $user.password->verify($form.password) .",
 "9q0Qia8cohog2tnxsSzdjt":"Les champs du type : name, type, optional, from, computed et description.",
+"9qPZige3f35RwJam1maLin":"Installer un fournisseur",
 "9tszKhikO5Zc4EtFg9Zhsq":"Parcourir des séquences",
 "9tzdYBQUCT_1Irfd8Mx-Gx":"Exécute son corps lorsque le test est vrai. Faites-le suivre de <elif> et <else> pour les autres cas.",
 "9tzwOeXhHsNhs2uCBVs2u0":"@login()",

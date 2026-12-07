@@ -211,6 +211,26 @@ type Redis extends Provider {
 
 A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `deploy`, `rollback` and `upload`. Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
 
+### Installing a provider
+
+Docker, the web servers, databases and deploy targets are installed by name with `kscript lib add`, like a library. A provider goes into the project's `providers/` folder instead of `lib/`, so every environment can use it with no import:
+
+```sh
+kscript lib add docker
+```
+
+```kscript
+import KScript.Run
+
+/// Development in Docker, with the project folder mounted so a saved change shows at once.
+environment local(default) {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker(mount), as: site, port: 8080, reload)
+}
+```
+
+`Docker(mount)` sets the provider's true/false field by naming it, as a flag does for a method; `Docker(not mount)` sets it false. The provider's source and commit are recorded in `kscript.json`, so `kscript lib restore` puts it back in `providers/docker/` in a fresh checkout.
+
 ## Running other programs: @run()
 
 `@run()` runs another program and waits for it. Its output goes to the terminal as it runs; `capture` keeps it instead:

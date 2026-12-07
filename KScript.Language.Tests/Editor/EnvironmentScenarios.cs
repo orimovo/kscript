@@ -23,6 +23,11 @@ namespace KScript.Language.Tests.Editor
         private static string Environment(string build, string s = " ") =>
             $"import KScript.Run\n\n/// Everyday development.\nenvironment local(default) {{\n  fn build(setup:{s}Setup){s}=>{s}{build}\n}}\n";
 
+        /// <summary>An environment whose runtime is a provider type declared beside it, built with <paramref name="provider"/>.</summary>
+        private static string Flagged(string provider, string s = " ") =>
+            "import KScript.Run\n\n/// Runs the project in a container.\ntype Docker extends Provider {\n  base: string = 'debian:bookworm-slim'\n  mount: bool = false\n\n  fn provide(setup: Setup) {\n  }\n}\n\n"
+            + $"/// Everyday development.\nenvironment local(default) {{\n  fn build(setup:{s}Setup){s}=>{s}$setup->run(in: {provider})\n}}\n";
+
         public static IEnumerable<EditorScenario> All()
         {
             yield return Script("environment-keyword-offered", "import KScript.Run\n\nenviron‸\n", Completes("environment"));
@@ -42,6 +47,13 @@ namespace KScript.Language.Tests.Editor
 
                 // A word that isn't one of them is an error.
                 yield return Script($"environment-run-as-wrong-word-{spacing}", Environment($"$setup->run(as:{s}website‸)", s), ReportsError());
+
+                // A provider's true/false field is set by its bare name, as a flag is: Docker(mount), Docker(not mount).
+                yield return Script($"environment-provider-flag-{spacing}", Flagged($"Docker(base: 'debian',{s}mount‸)", s), ReportsNothing());
+                yield return Script($"environment-provider-not-flag-{spacing}", Flagged($"Docker({s}not{(s == "" ? " " : s)}mount‸)", s), ReportsNothing());
+                yield return Script($"environment-provider-flag-offered-{spacing}", Flagged($"Docker({s}‸)", s), Completes("mount", "base:"));
+                yield return Script($"environment-provider-flag-after-not-{spacing}", Flagged($"Docker(not{(s == "" ? " " : s)}‸)", s), Completes("mount"));
+                yield return Script($"environment-provider-flag-unknown-{spacing}", Flagged($"Docker({s}mounted‸)", s), ReportsError());
 
                 // A provider's provide is called by KScript.Run, so it isn't unused.
                 yield return Script($"environment-provider-provide-not-unused-{spacing}",
