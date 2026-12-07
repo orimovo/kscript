@@ -28,6 +28,10 @@ namespace KScript.Language.Analysis
         [ThreadStatic]
         private static Dictionary<string, Dictionary<string, ImportedName>> nestedImportCache;
 
+        /// <summary>The exports of imported files, by path, with their text and everything their analysis read.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, LanguageCatalog Catalog, RecordingFileSystem Inputs, Dictionary<string, ImportedName> Exports)> ImportExports =
+            new(StringComparer.Ordinal);
+
         /// <summary>
         /// The exports of project native type files, by path, with the texts of all of the project's native files they
         /// were worked out from: every file of the project hoists them, and the editor analyses many files for one.
@@ -218,6 +222,15 @@ namespace KScript.Language.Analysis
 
             analysingImports ??= new HashSet<string>(StringComparer.Ordinal);
             bool outermost = analysingImports.Count == 0;
+            // An import analysed first is whole, and kept: each file that imports it reuses it until the import, or
+            // anything its analysis looked at, changes. One reached through another may miss names a cycle cut.
+            bool keep = outermost && natives == null && path != null;
+            if (keep && ImportExports.TryGetValue(path, out var known) && known.Catalog == catalog
+                && string.Equals(known.Text, text, StringComparison.Ordinal) && known.Inputs.Unchanged(files))
+            {
+                importCache[path] = known.Exports;
+                return known.Exports;
+            }
             if (outermost)
             {
                 nestedImportCache = new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
@@ -234,7 +247,8 @@ namespace KScript.Language.Analysis
             try
             {
                 // Scanning callers while their own imports are being resolved can cache incomplete method uses.
-                DocumentAnalysis other = AnalyzeFile(text, path, files, catalog);
+                RecordingFileSystem inputs = keep ? new RecordingFileSystem(files, keepTexts: true) : null;
+                DocumentAnalysis other = AnalyzeFile(text, path, (IFileSystem)inputs ?? files, catalog);
                 Dictionary<string, ImportedName> exports = new Dictionary<string, ImportedName>(StringComparer.Ordinal);
                 // Top-level names live in the scope of the <kscript> element's content.
                 HashSet<Scope> topLevel = new HashSet<Scope>(other.RootScope.Children.Where(c => other.Markup.RootElements.Any(r => r.ContentSpan.Equals(c.Span)))) { other.RootScope };
@@ -255,6 +269,10 @@ namespace KScript.Language.Analysis
                     }
                 }
                 importCache[path] = exports;
+                if (inputs != null)
+                {
+                    ImportExports[path] = (text, catalog, inputs, exports);
+                }
                 if (natives != null && outermost)
                 {
                     // Only a native file analysed first is whole: one reached through another may miss names a cycle cut.

@@ -118,32 +118,52 @@ namespace KScript.Language.Analysis
         {
             (ExprNode, ExpressionRegion) last = default;
             int at = -1;
-            foreach (ExpressionRegion r in result.Regions)
+            if (!Assignments().TryGetValue(symbol.Name, out var candidates)) return last;
+            foreach (Assignment a in candidates)
             {
-                if (r.Parse?.Root == null || r.Scope == null) continue;
-                // <let name="x" value="…"> and <set>: the value attribute is the region.
-                if (r.Element?.Name is "let" or "set" && r.Attribute?.Name == "value" && r.Element.GetAttributeValue("name")?.Trim().TrimStart('$') == symbol.Name)
+                if (a.Start < before && a.Start > at && SameSymbol(a.Region, symbol, a.End))
                 {
-                    int start = r.Element.Span.Start;
-                    if (start < before && start > at && SameSymbol(r, symbol, r.Element.Span.End))
-                    {
-                        at = start;
-                        last = (r.Parse.Root, r);
-                    }
-                    continue;
-                }
-                foreach (AssignmentNode assign in Descendants(r.Parse.Root).OfType<AssignmentNode>())
-                {
-                    if (assign.Name != symbol.Name || assign.Target is not (VariableNode or IdentifierNode) || assign.Operator != "=") continue;
-                    int start = r.Source.ToSource(assign.Span.Start);
-                    if (start < before && start > at && SameSymbol(r, symbol, r.Source.ToSource(assign.Span.End)))
-                    {
-                        at = start;
-                        last = (assign.Value, r);
-                    }
+                    at = a.Start;
+                    last = (a.Value, a.Region);
                 }
             }
             return last;
+        }
+
+        /// <summary>A value given to a variable: <c>$x = …</c>, or a &lt;let&gt; or &lt;set&gt; whose value attribute is the region.</summary>
+        private readonly record struct Assignment(int Start, int End, ExprNode Value, ExpressionRegion Region);
+
+        private Dictionary<string, List<Assignment>> assignments;
+        private int assignmentsFrom;
+
+        /// <summary>
+        /// Every assignment by the variable's name, in the regions there are so far: each region is looked through once, as
+        /// it is added, since looking through every region for each variable read would take time in the square of the
+        /// file's length.
+        /// </summary>
+        private Dictionary<string, List<Assignment>> Assignments()
+        {
+            assignments ??= new Dictionary<string, List<Assignment>>(StringComparer.Ordinal);
+            void Add(string name, Assignment a)
+            {
+                if (!assignments.TryGetValue(name, out var list)) assignments[name] = list = new List<Assignment>();
+                list.Add(a);
+            }
+            // Regions are only ever added, each with its parse and scope.
+            for (; assignmentsFrom < result.Regions.Count; assignmentsFrom++)
+            {
+                ExpressionRegion r = result.Regions[assignmentsFrom];
+                if (r.Parse?.Root == null || r.Scope == null) continue;
+                // <let name="x" value="…"> and <set>: the value attribute is the region, and it gives x its value.
+                string given = r.Element?.Name is "let" or "set" && r.Attribute?.Name == "value" ? r.Element.GetAttributeValue("name")?.Trim().TrimStart('$') : null;
+                if (given != null) Add(given, new Assignment(r.Element.Span.Start, r.Element.Span.End, r.Parse.Root, r));
+                foreach (AssignmentNode assign in Descendants(r.Parse.Root).OfType<AssignmentNode>())
+                {
+                    if (assign.Name == null || assign.Name == given || assign.Target is not (VariableNode or IdentifierNode) || assign.Operator != "=") continue;
+                    Add(assign.Name, new Assignment(r.Source.ToSource(assign.Span.Start), r.Source.ToSource(assign.Span.End), assign.Value, r));
+                }
+            }
+            return assignments;
         }
 
         private static bool SameSymbol(ExpressionRegion region, Symbol symbol, int offset) =>

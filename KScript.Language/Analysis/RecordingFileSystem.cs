@@ -12,9 +12,16 @@ namespace KScript.Language.Analysis
     {
         private readonly IFileSystem inner;
 
-        public RecordingFileSystem(IFileSystem inner = null) => this.inner = inner ?? DiskFileSystem.Instance;
+        private readonly Dictionary<string, string> texts;
 
-        /// <summary>Each file read, with the fingerprint of its text (null when it couldn't be read).</summary>
+        /// <param name="keepTexts">Keep each text read, so <see cref="Unchanged"/> compares texts rather than fingerprints.</param>
+        public RecordingFileSystem(IFileSystem inner = null, bool keepTexts = false)
+        {
+            this.inner = inner ?? DiskFileSystem.Instance;
+            if (keepTexts) texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>Each file read, with the fingerprint of its text (null when it couldn't be read). Empty when the texts are kept.</summary>
         public Dictionary<string, string> Reads { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Each path asked about: "f" + path for a file, "d" + path for a folder, with the answer.</summary>
@@ -33,7 +40,7 @@ namespace KScript.Language.Analysis
         public string ReadText(string path)
         {
             string text = inner.ReadText(path);
-            if (path != null) Reads[path] = text == null ? null : SourceFingerprint.Hash(text);
+            Read(path, text);
             return text;
         }
 
@@ -61,9 +68,50 @@ namespace KScript.Language.Analysis
             names[name] = found;
         }
 
-        public void Used(string path, string text)
+        public void Used(string path, string text) => Read(path, text);
+
+        private void Read(string path, string text)
         {
-            if (path != null) Reads[path] = text == null ? null : SourceFingerprint.Hash(text);
+            if (path == null) return;
+            if (texts != null) texts[path] = text;
+            else Reads[path] = text == null ? null : SourceFingerprint.Hash(text);
+        }
+
+        /// <summary>
+        /// True when everything this recorded, made with keepTexts, is still so in <paramref name="files"/>: the same
+        /// texts, answers, listings and searches. Each is asked of <paramref name="files"/> again, so a file system
+        /// that records sees them too.
+        /// </summary>
+        public bool Unchanged(IFileSystem files)
+        {
+            if (texts == null) throw new InvalidOperationException("Only a recording that kept its texts can be checked this way.");
+            foreach ((string path, string text) in texts)
+            {
+                if (!string.Equals(files.ReadText(path), text, StringComparison.Ordinal)) return false;
+            }
+            foreach ((string key, bool answer) in Exists)
+            {
+                string path = key.Substring(1);
+                if ((key[0] == 'f' ? files.FileExists(path) : files.DirectoryExists(path)) != answer) return false;
+            }
+            foreach ((string key, string hash) in Lists)
+            {
+                string[] parts = key.Split('|');
+                IEnumerable<string> names = parts[0] == "f" ? files.ListFiles(parts[1], parts[2])
+                    : files.ListDirectories(parts[1]).Where(n => Path.GetFileName(n) != Projects.ProjectConfig.GeneratedFolder);
+                if (ListHash(names) != hash) return false;
+            }
+            foreach ((string path, Dictionary<string, bool> names) in Scans)
+            {
+                string text = files.ReadToScan(path);
+                foreach ((string name, bool found) in names)
+                {
+                    bool now = text != null && text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
+                    files.Scanned(path, name, now);
+                    if (now != found) return false;
+                }
+            }
+            return true;
         }
 
         internal static string ListHash(IEnumerable<string> names) => SourceFingerprint.Hash(string.Join("\n", names.OrderBy(n => n, StringComparer.Ordinal)));
