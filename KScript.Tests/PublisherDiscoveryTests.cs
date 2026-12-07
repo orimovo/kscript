@@ -8,7 +8,7 @@ namespace KScript.Tests;
 public sealed class PublisherDiscoveryTests : IDisposable
 {
     private const string Main = "orimovo/kscript";
-    private const string Sdk = "waggr-gb/isolink-connect"; // served by the second publisher in LibraryRepositories.PublisherOwners
+    private const string Sdk = "orimovo/kscript-sdks";
     private const string Name = "isolink-connect";
     private const string Sha = "1234567890abcdef1234567890abcdef12345678";
     private readonly string project = Directory.CreateTempSubdirectory("kscript-publisher-").FullName;
@@ -18,11 +18,14 @@ public sealed class PublisherDiscoveryTests : IDisposable
 
     private sealed class GitHub : HttpMessageHandler
     {
-        internal Dictionary<string, string[]> Pages { get; } = new();
+        /// <summary>library-sources.json as master serves it; null answers 404, so the built-in list is used.</summary>
+        internal string Sources { get; set; }
+        internal HashSet<string> Unreachable { get; } = new();
         internal HashSet<string> Folders { get; } = new();
         internal Dictionary<string, string> Manifests { get; } = new();
         internal List<Uri> Requests { get; } = new();
-        internal HttpStatusCode ListingStatus { get; set; } = HttpStatusCode.OK;
+        /// <summary>One repository whose contents lookups fail with this status, such as GitHub's rate limit.</summary>
+        internal (string Repository, HttpStatusCode Status)? Failing { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -30,14 +33,19 @@ public sealed class PublisherDiscoveryTests : IDisposable
             Requests.Add(uri);
             var parts = uri.AbsolutePath.Trim('/').Split('/');
             var response = new HttpResponseMessage(HttpStatusCode.OK);
-            if (uri.Host == "api.github.com" && parts[0] == "users")
+            if (uri.AbsoluteUri == LibrarySources.LiveUrl)
             {
-                Assert.Equal("repos", parts[2]);
-                response.StatusCode = ListingStatus;
-                string[] repos = Pages.GetValueOrDefault(parts[1] + uri.Query) ?? Array.Empty<string>();
-                response.Content = new StringContent(JsonSerializer.Serialize(repos.Select(r => new { full_name = r })));
+                if (Sources == null) response.StatusCode = HttpStatusCode.NotFound;
+                else response.Content = new StringContent(Sources);
+                return Task.FromResult(response);
             }
-            else if (uri.Host == "api.github.com" && parts[0] == "repos")
+            if (Unreachable.Contains(parts[0] == "repos" ? parts[1] + "/" + parts[2] : parts[0] + "/" + parts[1]))
+            {
+                // A private or deleted repository: GitHub answers 404 to everything about it.
+                response.StatusCode = HttpStatusCode.NotFound;
+                return Task.FromResult(response);
+            }
+            if (uri.Host == "api.github.com" && parts[0] == "repos")
             {
                 string repository = parts[1] + "/" + parts[2];
                 if (parts[3] == "commits")
@@ -48,7 +56,8 @@ public sealed class PublisherDiscoveryTests : IDisposable
                 else
                 {
                     Assert.Equal("contents/libraries/" + Name, string.Join('/', parts.Skip(3)));
-                    if (Folders.Contains(repository)) response.Content = new StringContent("[]");
+                    if (Failing is { } failing && failing.Repository == repository) response.StatusCode = failing.Status;
+                    else if (Folders.Contains(repository)) response.Content = new StringContent("[]");
                     else response.StatusCode = HttpStatusCode.NotFound;
                 }
             }
@@ -96,8 +105,8 @@ public sealed class PublisherDiscoveryTests : IDisposable
         return (code, errors.ToString());
     }
 
-    private void Page(string owner, int number, params string[] repositories) =>
-        github.Pages[owner + "?per_page=100&page=" + number] = repositories;
+    private static string List(params string[] repositories) =>
+        JsonSerializer.Serialize(new { repositories });
 
     private const string RootPackage = """
         { "name": "isolink-connect", /* public entry */ "library": { "entry": "index.kscript", "version": "1.0.0" }, }
@@ -106,15 +115,15 @@ public sealed class PublisherDiscoveryTests : IDisposable
     [Theory]
     [InlineData(Sdk, false)]
     [InlineData("orimovo/toolkit", true)]
-    [InlineData("orimovo/.github", false)]
+    [InlineData("acme/.github", false)]
     [InlineData("waggr-gb/_tools", true)]
-    [InlineData("orimovo/-tools", false)]
+    [InlineData("acme/-tools", false)]
     [InlineData("waggr-gb/con", true)]
-    [InlineData("orimovo/con.tools", false)]
-    public void BareNameFindsFuturePublicationsAndRestoresOnlyTheRecordedCommit(string repository, bool rootPackage)
+    [InlineData("acme/con.tools", false)]
+    public void BareNameFindsALibraryInAnyListedSourceAndRestoresOnlyTheRecordedCommit(string repository, bool rootPackage)
     {
         string owner = repository.Split('/')[0];
-        Page(owner, 1, owner + "/.github", owner + "/application", owner + "/broken-workspace", repository);
+        github.Sources = List(Main, owner + "/application", owner + "/broken-workspace", repository);
         github.Manifests[owner + "/application"] = "{ unfinished application config";
         github.Manifests[owner + "/broken-workspace"] = """{"name":"unrelated","library":"../missing"}""";
         if (rootPackage) github.Manifests[repository] = RootPackage;
@@ -136,12 +145,52 @@ public sealed class PublisherDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void ALibraryThatMovedIsFoundByTheSameNameWithoutANewRelease()
+    {
+        const string moved = "orimovo/new-home";
+        Assert.DoesNotContain(moved, LibrarySources.Repositories);
+        github.Sources = List(Main, moved);
+        github.Folders.Add(moved);
+        var result = Run("add", Name);
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains("https://github.com/" + moved + "/tree/HEAD/libraries/" + Name, File.ReadAllText(Path.Combine(project, "kscript.json")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ unfinished")]
+    [InlineData("""{ "repositories": [] }""")]
+    [InlineData("""{ "repositories": ["not a repository"] }""")]
+    public void AnUnreadableLiveListFallsBackToTheBuiltInOne(string served)
+    {
+        github.Sources = served;
+        var result = Run("add", Name);
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        foreach (string repository in LibrarySources.Repositories)
+        {
+            Assert.Contains(github.Requests, uri => uri.AbsolutePath.StartsWith("/repos/" + repository + "/"));
+            Assert.Contains(repository, result.Error);
+        }
+    }
+
+    [Fact]
+    public void ASourceThatCannotBeReadIsSkippedNotFatal()
+    {
+        const string hidden = "orimovo/not-public-yet";
+        github.Sources = List(hidden, Main);
+        github.Unreachable.Add(hidden);
+        github.Folders.Add(Main);
+        var result = Run("add", Name);
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains("https://github.com/" + Main + "/tree/HEAD/libraries/" + Name, File.ReadAllText(Path.Combine(project, "kscript.json")));
+    }
+
+    [Fact]
     public void CollisionListsEveryDistinctQualifiedChoiceAndLetsTheUserInstallEachOne()
     {
         const string registered = "partners/catalog", other = "orimovo/sdk-collection";
         Assert.True(LibraryRepositories.Add(project, registered));
-        Page("orimovo", 1, other, other);
-        Page("waggr-gb", 1, Sdk);
+        github.Sources = List(Main, other, other, Sdk);
         github.Folders.UnionWith(new[] { Main, registered, Sdk });
         github.Manifests[other] = RootPackage;
         const string original = "{ \"name\": \"consumer\" }\n";
@@ -152,7 +201,7 @@ public sealed class PublisherDiscoveryTests : IDisposable
         Assert.Equal(ExitCodes.Failed, result.Code);
         Assert.Contains("There are 4 libraries named 'isolink-connect'. Did you mean?", result.Error);
         string[] choices = { Main, other, registered, Sdk };
-        Assert.Equal(choices.Select(repo => "  " + repo + "@" + Name),
+        Assert.Equal(choices.Select(repo => "  " + repo + "@" + Name).Order(StringComparer.Ordinal),
             result.Error.Split(Environment.NewLine).Where(line => line.StartsWith("  ")));
         Assert.Equal(original, File.ReadAllText(config));
         Assert.False(Directory.Exists(Path.Combine(project, "lib")));
@@ -164,28 +213,17 @@ public sealed class PublisherDiscoveryTests : IDisposable
             github.Requests.Clear();
             var selection = Run("add", repo + "@" + Name);
             Assert.True(selection.Code == ExitCodes.Ok, selection.Error);
-            Assert.DoesNotContain(github.Requests, uri => uri.AbsolutePath.StartsWith("/users/"));
+            Assert.DoesNotContain(github.Requests, uri => uri.AbsoluteUri == LibrarySources.LiveUrl);
             Directory.Delete(Path.Combine(project, "lib"), recursive: true);
         }
     }
 
     [Fact]
-    public void MatchOnLaterPublisherPageStillParticipatesInAmbiguity()
+    public void ASourceErrorOtherThanNotFoundStopsTheSearchInsteadOfPickingAnEarlierMatch()
     {
-        github.Folders.UnionWith(new[] { Main, Sdk });
-        Page("waggr-gb", 1, Enumerable.Range(0, 100).Select(i => "waggr-gb/unrelated-" + i).ToArray());
-        Page("waggr-gb", 2, Sdk);
-        var result = Run("add", Name);
-        Assert.Contains("There are 2 libraries", result.Error);
-        Assert.Contains(Sdk + "@" + Name, result.Error);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(project));
-    }
-
-    [Fact]
-    public void IncompleteSearchCannotSilentlySelectAnEarlierMatch()
-    {
+        github.Sources = List(Main, Sdk);
         github.Folders.Add(Main);
-        github.ListingStatus = HttpStatusCode.TooManyRequests;
+        github.Failing = (Sdk, HttpStatusCode.TooManyRequests);
         var result = Run("add", Name);
         Assert.Equal(ExitCodes.Failed, result.Code);
         Assert.Contains("429", result.Error);

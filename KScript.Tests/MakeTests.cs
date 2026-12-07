@@ -474,7 +474,7 @@ public class ScaffolderTests
         Assert.Equal(FakeProviders.Sources["docker"], Read(site, "providers/docker/docker.kscript"));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "postgres", "postgres.kscript")));
         using (var project = System.Text.Json.JsonDocument.Parse(Read(site, "kscript.json")))
-            Assert.Equal("https://github.com/orimovo/kscript-libs/tree/HEAD/providers/postgres",
+            Assert.Equal("https://github.com/" + FakeProviders.Repository + "/tree/HEAD/providers/postgres",
                 project.RootElement.GetProperty("libraries").GetProperty("postgres").GetProperty("source").GetString());
 
         // There already: replaced only with --force.
