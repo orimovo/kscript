@@ -44,6 +44,12 @@ namespace KScript.Language.Features
                 {
                     AddTypeWords(type, IsType, tokens);
                 }
+                // $kind: RuleKind = at, kind: RuleKind = in: a value of the variable's or field's enum, read from the text as written.
+                if (e.Name is "let" or "set" or "state" or "const" or "field" && e.GetAttribute("type")?.Value is DecodedText enumType
+                    && (e.GetAttribute("value") ?? e.GetAttribute("default"))?.Value is DecodedText enumValue)
+                {
+                    AddEnumValueWords(analysis, enumType.Value, enumValue, tokens);
+                }
                 // A migration column's own type words include enum (Field(type: enum, values: [...])).
                 if (e.Name is "Field" or "AddField" or "ChangeField" && e.GetAttribute("type")?.Value is DecodedText columnType)
                 {
@@ -78,6 +84,31 @@ namespace KScript.Language.Features
                 {
                     AddTypeWords(enumName, IsType, tokens, SemanticTokenModifiers.Declaration);
                 }
+                // Each value the enum lists is an enum member, whatever the word: at, in or for is a value here, not a keyword.
+                if (e.Name == "enum" && e.GetAttribute("values")?.Value is DecodedText values)
+                {
+                    foreach (KScript.Metadata.EnumValues.Written value in KScript.Metadata.EnumValues.Check(values.Value))
+                    {
+                        if (value.Problem == null)
+                            tokens.Add(new SemanticToken(values.ToSource(new TextSpan(value.Start, value.Name.Length)), SemanticTokenType.EnumMember, SemanticTokenModifiers.Declaration));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The words of a variable's or field's value that are its enum's values, written bare: <c>$kind: RuleKind = at</c>,
+        /// <c>$kinds: RuleKind[] = [at, in]</c>.
+        /// </summary>
+        private static void AddEnumValueWords(DocumentAnalysis analysis, string type, DecodedText value, List<SemanticToken> tokens)
+        {
+            string name = type.Trim().TrimEnd('?');
+            if (name.EndsWith("[]", StringComparison.Ordinal)) name = name[..^2];
+            if (analysis.Symbols.FirstOrDefault(s => s.EnumValues != null && s.Name == name) is not Symbol symbol) return;
+            foreach ((string word, int start) in KScript.Metadata.NameList.Split(value.Value))
+            {
+                if (KScript.Metadata.EnumValues.IsWord(word) && symbol.EnumValues.Contains(word, StringComparer.OrdinalIgnoreCase))
+                    tokens.Add(new SemanticToken(value.ToSource(new TextSpan(start, word.Length)), SemanticTokenType.EnumMember, SemanticTokenModifiers.None));
             }
         }
 
@@ -129,6 +160,9 @@ namespace KScript.Language.Features
             foreach (NamedColumn column in analysis.NamedColumns)
                 tokens.Add(new SemanticToken(column.Span, SemanticTokenType.Property, SemanticTokenModifiers.None));
             var money = analysis.MoneyLiterals.Values.Distinct().ToDictionary(span => span.Start);
+            // The words of every enum in reach, and where a word is an error: a bare word the checker accepted is one of them.
+            HashSet<string> enumWords = analysis.Symbols.Where(s => s.EnumValues != null).SelectMany(s => s.EnumValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<int> errorStarts = analysis.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Span.Start).ToHashSet();
             Dictionary<int, SymbolReference> references = new Dictionary<int, SymbolReference>();
             foreach (SymbolReference r in analysis.References.Where(reference => !reference.InDocComment))
             {
@@ -239,6 +273,11 @@ namespace KScript.Language.Features
                                 else if (prev.Text == "as" && casts.Any(c => c.TypeSpan.Start == t.Span.Start))
                                 {
                                     tokens.Add(new SemanticToken(span, SemanticTokenType.Type, SemanticTokenModifiers.None));
+                                }
+                                else if (enumWords.Contains(t.Text) && IsBareValue(prev, next) && !references.ContainsKey(span.Start) && !errorStarts.Contains(span.Start))
+                                {
+                                    // $kind: RuleKind = at, @label(in), [at, from]: a value of an enum, written bare.
+                                    tokens.Add(new SemanticToken(span, SemanticTokenType.EnumMember, SemanticTokenModifiers.None));
                                 }
                                 else if (Lexer.Keywords.Contains(t.Text) || (t.Text == "as" && casts.Any(c => c.OperatorSpan.Start == t.Span.Start)))
                                 {
@@ -401,6 +440,14 @@ namespace KScript.Language.Features
                 }
             }
         }
+
+        /// <summary>
+        /// Whether a word between <paramref name="prev"/> and <paramref name="next"/> stands alone as a value: first in its
+        /// code (a typed variable's value) or after =, (, [, a comma or a named argument's colon, and before the end of the value.
+        /// </summary>
+        private static bool IsBareValue(Token prev, Token next) =>
+            (prev.Kind == TokenKind.EndOfInput || prev.Is("=") || prev.Is("(") || prev.Is("[") || prev.Is(",") || prev.Is(":") || prev.Is("==") || prev.Is("!="))
+            && (next.Kind == TokenKind.EndOfInput || next.Is(",") || next.Is(")") || next.Is("]") || next.Is("}") || next.Is(";"));
 
         /// <summary>
         /// The protocol doesn't allow overlapping tokens, and editors drop them. Where one token holds another

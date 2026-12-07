@@ -32,6 +32,7 @@ The formatter changes layout and separators, and keeps what the file does.
 - In a type, `|` is written without spaces: `int|uuid`, `status: draft|live`, `id|slug: int`. In a parameter list, the `|` that starts the next member of a one-of group (a `|` followed by `name:`) has a space on each side: `(as: draft|live | template: Template)`.
 - A line that runs past `print_width` (80 columns unless you [set it](#settings)) is wrapped, as described in [Long lines](#long-lines).
 - An enum's values go on one line, with commas, when they fit in `print_width`: `enum Size { small, medium, large }`. A longer enum gets one value per line, with no commas, the way a type holds one field per line. Values with a comment among them are left as written.
+- A type of fields only that is written on one line, `type Rule { name, kind, x? }`, stays on one line, with commas, when it fits in `print_width`; a longer one gets one field per line, with no commas. In a type written over several lines, fields joined with commas are split onto lines of their own.
 - Model options go one per line when the header is long or already split. Each option gets a comma, including the last one, so adding an option changes one line. A trailing comma before `)` on the same line is an error: it only goes after the last item of a list written one per line.
 - Trailing spaces are removed, runs of blank lines shrink to `max_blank_lines` (and go entirely at the start and end of a block), and the file ends with exactly one newline.
 
