@@ -13,7 +13,7 @@ type CodeWindow extends Component {
   class: string = ''
 
   fn render() {
-    $code = @read_text('_examples/' + .file)->trim(end)
+    $code = @read('_examples/' + .file)->trim(end)
     $printed = .output
       ->map(fn(line) => '<span>' + $line->escape() + '</span>')
       ->join('')
