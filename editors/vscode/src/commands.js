@@ -2,6 +2,7 @@
 // New Project and Open Docs. Each is a VS Code task, so its output is in the terminal and can be run again.
 'use strict';
 
+const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,6 +10,11 @@ const { RUN_ENV, runErrorLink, untitledPath, isTestFile, docsArgs } = require('.
 const { STARTER, starterSelection } = require('./starter');
 
 const KSCRIPT_LANGUAGES = ['kscript', 'kscript-code'];
+
+/** Whether the docs task (kscript docs) is running in this window. */
+function docsTaskRunning(executions) {
+  return (executions || []).some((e) => e.task && e.task.definition && e.task.definition.type === 'kscript' && e.task.definition.command === 'docs');
+}
 
 /**
  * @param vscode the vscode API
@@ -222,10 +228,18 @@ function registerCommands(vscode, context, server) {
     vscode.commands.registerCommand('kscript.check', inProject('check', 'check the project', ['check'], { matcher: '$kscript-check' })),
     vscode.commands.registerCommand('kscript.formatProject', inProject('fmt', 'format the project', ['fmt'])),
     // "Open docs" in a hover passes the name it is about, and the docs open on what they have for it.
+    // While the docs already run (from here, a terminal or kscript serve --with-docs), kscript docs opens them where
+    // they are and exits, so it runs as a plain process: a second docs task would only ask to restart the first.
     vscode.commands.registerCommand('kscript.openDocs', (word) => {
       const found = kscript('open the docs');
+      if (!found) return undefined;
       const editor = vscode.window.activeTextEditor;
-      return found && runTask(found, 'docs', 'docs', docsArgs(word), { folder: folderOf(editor && editor.document.uri), background: true });
+      const folder = folderOf(editor && editor.document.uri);
+      if (docsTaskRunning(vscode.tasks.taskExecutions)) {
+        const cwd = (folder && folder.uri.fsPath) || os.homedir();
+        return new Promise((resolve) => cp.execFile(found.command, [...found.args, ...docsArgs(word)], { cwd }, (err) => resolve(err ? err.code || 1 : 0)));
+      }
+      return runTask(found, 'docs', 'docs', docsArgs(word), { folder, background: true });
     }),
     // "3 uses" above a function: the list every use is shown in, as Find All References does.
     vscode.commands.registerCommand('kscript.showReferences', async (target, position) => {
@@ -242,4 +256,4 @@ function registerCommands(vscode, context, server) {
   return { run, runTests };
 }
 
-module.exports = { registerCommands, KSCRIPT_LANGUAGES };
+module.exports = { registerCommands, KSCRIPT_LANGUAGES, docsTaskRunning };
