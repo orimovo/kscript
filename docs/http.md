@@ -727,10 +727,11 @@ Here a controller saves a visitor's choice of theme, answers `201` with a header
 import KScript.Http
 
 fn theme() {
-  return @response({ theme: 'dark' })
-    ->with_status(201)                                         // .status is 201
-    ->with_header('X-Shop', 'tea-room')                        // ->header('X-Shop') is 'tea-room'
-    ->with_cookie('theme', 'dark', expires: 30d, not http_only)  // Set-Cookie: theme=dark; Path=/; Max-Age=2592000; SameSite=Lax
+  return @response({ theme: 'dark' })->with(
+    status: 201,                                               // .status is 201
+    headers: { 'X-Shop': 'tea-room' },                         // ->header('X-Shop') is 'tea-room'
+    cookie: @cookie('theme', 'dark', expires: 30d, not http_only),   // Set-Cookie: theme=dark; Path=/; Max-Age=2592000; SameSite=Lax
+  )
 }
 ```
 
