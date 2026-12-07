@@ -27,7 +27,7 @@
     "docker": {
       "question": "Run it in Docker, through an environment?",
       "default": false,
-      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the site in Docker, and install the providers it uses from orimovo/kscript-libs."
+      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the site in Docker, and install the providers it uses with kscript lib add."
     },
     "port": {
       "question": "Which port should kscript serve use?",
