@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Times each benchmark in KScript, Node and Python and checks they print the same answer.
+"""Times each benchmark in KScript, Node, Python and Go and checks they print the same answer.
 
     python3 benchmarks/run.py [--kscript PATH] [--runs N] [--only fib,loop] [--json out.json]
 
@@ -7,11 +7,13 @@
 Each run is timed from process start to exit, so startup is included. The best of N runs is shown.
 """
 import argparse
+import atexit
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +52,13 @@ def main():
     runners.append(("python", lambda f: [sys.executable, "-I", os.path.join("python", f + ".py")]))
 
     names = [n for n in NAMES if not args.only or n in args.only.split(",")]
+    if shutil.which("go"):
+        # Go is built first, so its times are the program's alone, as they would be for a Go program you ship.
+        built = tempfile.mkdtemp(prefix="kscript-bench-go-")
+        atexit.register(shutil.rmtree, built, True)
+        for name in names:
+            subprocess.run(["go", "build", "-o", os.path.join(built, name), os.path.join("go", name + ".go")], check=True, cwd=HERE)
+        runners.append(("go", lambda f: [os.path.join(built, f)]))
     results = {}
     print("%-9s" % "", *("%12s" % r[0] for r in runners))
     for name in names:

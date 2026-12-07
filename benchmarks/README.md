@@ -1,6 +1,6 @@
 # Benchmarks
 
-The same small programs written in KScript, JavaScript (Node) and Python, to see where KScript's runtime stands against them and to check that a change made it faster.
+The same small programs written in KScript, JavaScript (Node), Python and Go, to see where KScript's runtime stands against them and to check that a change made it faster.
 
 | Name | What it does |
 | --- | --- |
@@ -20,6 +20,6 @@ Run them with:
 python3 benchmarks/run.py --kscript kscript=$(which kscript)
 ```
 
-Give `--kscript NAME=PATH` more than once to compare builds (a release and a build of your branch, say). `--only fib,loop` runs some of them, `--runs 5` takes the best of five runs, and `--json results.json` saves the times. Node is used when it is installed. The runner checks that every language printed the same answer, so a faster run that gives a wrong one is reported.
+Give `--kscript NAME=PATH` more than once to compare builds (a release and a build of your branch, say). `--only fib,loop` runs some of them, `--runs 5` takes the best of five runs, and `--json results.json` saves the times. Node and Go are used when they are installed; each Go program is built before it is timed, so its time leaves out the build. The runner checks that every language printed the same answer, so a faster run that gives a wrong one is reported.
 
 Each time is the whole process, from start to exit, so it includes starting up.
