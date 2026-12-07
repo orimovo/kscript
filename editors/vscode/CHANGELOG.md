@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- KScript files have a new icon in the Explorer and on tabs: the website's glass K, drawn pixel by pixel at 16 x 16 so it reads clearly at the size VS Code shows it, with its own version for light and dark themes. The extension's own icon is the same glass K.
+
 - AI agents get the KScript docs tools (`search_docs`, `lookup`, `check_code` and the rest, from `kscript mcp`) as soon as a KScript project opens, in Cursor as well as VS Code. Cursor has no MCP provider API like VS Code's, so the extension registers the server with Cursor's own, one per workspace folder.
 
 - Regexes are coloured part by part, the way VS Code colours a JavaScript regex: in `/^(?<name>[A-Z]+) is .+$/i` the anchors `^` and `$`, the group and its name, the class `[A-Z]`, the quantifier `+`, the `.` and the flag `i` each get their own colour, and so do escapes such as `\d` and `\/`, alternation `|`, lookarounds and back-references. This works wherever a regex is written: a type's `pattern:`, `->matches(...)` and other calls, inside `"{ }"`, and in `.ks.xml` attributes (where `&lt;` and `&gt;` stand for `<` and `>`). The colours are VS Code's own for JavaScript regexes (darker ones in light themes); set `editor.tokenColorCustomizations` to pick your own. Before, the whole regex was one colour, and themes that leave regexes plain showed it as plain text.
