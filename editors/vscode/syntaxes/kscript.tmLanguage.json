@@ -691,8 +691,10 @@
     "typed-literals": {
       "patterns": [
         {
-          "match": "(?<![\\w)\\]$'\"])/(?![\\s/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+/[imsx]*(?!\\w)",
-          "name": "string.regexp.kscript"
+          "include": "#regex-at-start"
+        },
+        {
+          "include": "source.kscript-code#regex"
         },
         {
           "match": "(?<![\\w$@.])(?i:https?|wss?|ftp)://[^\\s'\",()\\[\\]{};<>`]+?(?=[.!?:]*(?:[\\s'\",()\\[\\]{};<>`]|->|$))",
@@ -718,6 +720,33 @@
           "name": "entity.name.type.kscript"
         }
       }
+    },
+    "regex-at-start": {
+      "comment": "A regex as the whole start of an attribute's value: value=\"/^[a-z]+$/i\". In .kscript code a quote before / means a string ended, so source.kscript-code#regex leaves it; in an attribute the quote only opens the value. It needs a sign only a regex has (^ $ * + ? ( [ | \\), so a path such as href=\"/about/\" stays a path.",
+      "begin": "(?<=[\"'])(/)(?![\\s/*])(?=[^/\\n]*[\\^$*+?(\\[|\\\\])(?=(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+/[imsx]*(?!\\w))",
+      "end": "(/)([imsx]*)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.begin.regexp.kscript"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.regexp.kscript"
+        },
+        "2": {
+          "name": "keyword.other.flag.regexp.kscript"
+        }
+      },
+      "name": "string.regexp.kscript",
+      "patterns": [
+        {
+          "include": "#entity"
+        },
+        {
+          "include": "source.kscript-code#regexParts"
+        }
+      ]
     }
   }
 }

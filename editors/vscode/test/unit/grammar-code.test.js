@@ -41,6 +41,19 @@ function tokenize(grammar, source) {
 
 const scopeOf = (tokens, text, nth = 0) => (tokens.filter((t) => t.text === text)[nth] || { scopes: '' }).scopes;
 
+/** Each regex literal's whole text: its parts are tokens of their own. */
+function regexes(tokens) {
+  const out = [];
+  let open = false;
+  for (const t of tokens) {
+    const flags = /keyword\.other\.flag\.regexp/.test(t.scopes);
+    if (/punctuation\.definition\.string\.begin\.regexp/.test(t.scopes)) { out.push(''); open = true; }
+    if (open || flags) out[out.length - 1] += t.text;
+    if (/punctuation\.definition\.string\.end\.regexp/.test(t.scopes)) open = false;
+  }
+  return out;
+}
+
 test('match arms: values, _ and when', async () => {
   const tokens = tokenize(await load(), [
     'match $n {',
@@ -197,7 +210,7 @@ test('types: with lists, annotations, rules and typed literals', async () => {
   assert.match(scopeOf(tokens, 'Auditable'), /entity\.name\.type\.kscript/);
   assert.match(scopeOf(tokens, 'max'), /keyword\.other\.rule\.kscript/);
   assert.match(scopeOf(tokens, 'validate'), /keyword\.other\.rule\.kscript/);
-  assert.match(scopeOf(tokens, '/^@[a-z_]+$/i'), /string\.regexp\.kscript/);
+  assert.ok(regexes(tokens).includes('/^@[a-z_]+$/i'), 'the pattern is one regex');
   assert.match(scopeOf(tokens, 'int'), /support\.type\.builtin\.kscript/);
   assert.doesNotMatch(scopeOf(tokens, 'level'), /keyword\.other\.rule/);
   assert.match(scopeOf(tokens, 'id'), /variable\.other\.assignment\.kscript/);
@@ -371,8 +384,8 @@ test('a root path before a later quoted / is not a regex, so quotes and brackets
     assert.doesNotMatch(t.scopes, /string|regexp/, `bracket token ${JSON.stringify(t.text)} is inside ${t.scopes}`);
   }
   // Regexes that only look like paths still are regexes.
-  assert.match(scopeOf(tokens, '/name="_token" value="[^"]+"/'), /string\.regexp\.kscript/);
-  assert.match(scopeOf(tokens, '/,/'), /string\.regexp\.kscript/);
+  assert.ok(regexes(tokens).includes('/name="_token" value="[^"]+"/'), regexes(tokens).join(' '));
+  assert.ok(regexes(tokens).includes('/,/'), regexes(tokens).join(' '));
 });
 
 test('a call inside a statement call does not end the statement early', async () => {
@@ -459,6 +472,57 @@ test('words in a list argument are values, not flags, and type: enum is a column
   assert.doesNotMatch(scopeOf(tokens, 'enum', 1), /support\.type/);
   assert.match(scopeOf(tokens, 'key'), /entity\.other\.attribute-name\.flag\.kscript/);
   assert.match(scopeOf(tokens, 'auto'), /entity\.other\.attribute-name\.flag\.kscript/);
+});
+
+test('a regex is coloured part by part, as VS Code colours a JavaScript regex', async () => {
+  const grammar = await load();
+  const tokens = tokenize(grammar, [
+    'type Line with [string] {',
+    '  pattern: /^(?<name>[A-Z]+) is .+$/',
+    '}',
+    '$ok = $s->matches(/\\d{2,3}|a\\/b[^\\]x-z]*?(?:ab)(?=c)\\k<name>\\1/i)',
+    'echo "{ $s->matches(/^a+$/) }"',
+    '$half = 10 / 2 / 5',
+  ].join('\n'));
+  // The nth token with this text inside a regex (the [ of [string] isn't one).
+  const inRegex = tokens.filter((t) => /string\.regexp\.kscript/.test(t.scopes));
+  const regex = (text, nth = 0) => scopeOf(inRegex, text, nth);
+  assert.deepStrictEqual(regexes(tokens), ['/^(?<name>[A-Z]+)is.+$/', '/\\d{2,3}|a\\/b[^\\]x-z]*?(?:ab)(?=c)\\k<name>\\1/i', '/^a+$/']);
+  // The named group from the screenshot: /^(?<name>[A-Z]+) is .+$/
+  assert.match(regex('/'), /punctuation\.definition\.string\.begin\.regexp\.kscript/);
+  assert.match(regex('^'), /keyword\.control\.anchor\.regexp\.kscript/);
+  assert.match(regex('('), /punctuation\.definition\.group\.regexp\.kscript/);
+  assert.match(regex('?<'), /punctuation\.definition\.group\.regexp\.kscript/);
+  assert.match(regex('name'), /variable\.other\.group-name\.regexp\.kscript/);
+  assert.match(regex('['), /punctuation\.definition\.character-class\.regexp\.kscript/);
+  assert.match(regex('A-Z'), /constant\.other\.character-class\.range\.regexp\.kscript/);
+  assert.match(regex('+'), /keyword\.operator\.quantifier\.regexp\.kscript/);
+  assert.match(regex('.'), /constant\.other\.character-class\.regexp\.kscript/);
+  assert.match(regex('$'), /keyword\.control\.anchor\.regexp\.kscript/);
+  assert.match(regex('/', 1), /punctuation\.definition\.string\.end\.regexp\.kscript/);
+  // Escapes, classes, quantifiers, alternation, sets, lookarounds, back-references and flags.
+  assert.match(regex('\\d'), /constant\.other\.character-class\.regexp\.kscript/);
+  assert.match(regex('{2,3}'), /keyword\.operator\.quantifier\.regexp\.kscript/);
+  assert.match(regex('|'), /keyword\.operator\.or\.regexp\.kscript/);
+  assert.match(regex('\\/'), /constant\.character\.escape\.backslash\.regexp\.kscript/);
+  assert.match(regex('^', 1), /keyword\.operator\.negation\.regexp\.kscript/);
+  assert.match(regex('\\]'), /constant\.character\.escape\.backslash\.regexp\.kscript/);
+  assert.match(regex('x-z'), /constant\.other\.character-class\.range\.regexp\.kscript/);
+  assert.match(regex('*?'), /keyword\.operator\.quantifier\.regexp\.kscript/);
+  assert.match(regex('?:'), /punctuation\.definition\.group\.no-capture\.regexp\.kscript/);
+  assert.match(regex('?='), /punctuation\.definition\.group\.assertion\.regexp\.kscript/);
+  assert.match(regex('\\k<name>'), /keyword\.other\.back-reference\.regexp\.kscript/);
+  assert.match(regex('\\1'), /keyword\.other\.back-reference\.regexp\.kscript/);
+  assert.match(regex('i'), /keyword\.other\.flag\.regexp\.kscript/);
+  // Inside an interpolation too.
+  assert.match(tokens.filter((t) => t.text === '^').at(-1).scopes, /meta\.interpolation\.kscript.*keyword\.control\.anchor\.regexp\.kscript/);
+  assert.ok(!tokens.some((t) => /string\.regexp/.test(t.scopes) && t.text.includes('2') && !t.text.includes('{')), 'division is not a regex');
+});
+
+test('a regex with an unclosed group still ends at its closing /', async () => {
+  const tokens = tokenize(await load(), ['$r = /(ab/', '$n = 1'].join('\n'));
+  assert.match(scopeOf(tokens, '/', 1), /punctuation\.definition\.string\.end\.regexp\.kscript/);
+  assert.doesNotMatch(scopeOf(tokens, '$n'), /regexp/);
 });
 
 // Every keyword and word operator a value could be named: in an enum's braces each is a value, never a keyword.
