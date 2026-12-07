@@ -79,6 +79,7 @@ namespace KScript.Docs
         {
             new Guide("getting-started", "getting-started.md", "Start here", "Getting started", "xml"),
             new Guide("install", "install.md", "Start here", "Install and editors"),
+            new Guide("editor", "editor.md", "Start here", "The editor", "kscript"),
             new Guide("language", "language.md", "Language", "The language", "xml"),
             new Guide("code-format", "code-format.md", "Language", "The .kscript format", "kscript"),
             new Guide("types", "types.md", "Language", "Types and validation", "kscript"),
