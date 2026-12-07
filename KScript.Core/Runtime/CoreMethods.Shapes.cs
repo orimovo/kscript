@@ -209,6 +209,7 @@ namespace KScript.Runtime
                     // '.': null was renamed to any; the editor reports it too.
                     if (Values.Unwrap(entry.Value) is null) throw call.Error($"{kind}'s symbols: {MaskContract.NullIsAny}", ErrorTypes.Argument);
                     if (Values.Unwrap(entry.Value) is string text && text == MaskContract.Same) throw call.Error($"{kind}'s symbols: {MaskContract.SameQuoted}", ErrorTypes.Argument);
+                    if (Values.Unwrap(entry.Value) is LinkSymbol) throw call.Error($"{kind}'s symbols: {MaskContract.LinkIsForGraphs}", ErrorTypes.Argument);
                     symbols[entry.Key] = entry.Value;
                 }
             }
@@ -611,6 +612,7 @@ namespace KScript.Runtime
         private static bool SymbolMatches(CallContext call, object meaning, object cell) => Values.Unwrap(meaning) switch
         {
             AnySymbol => true,
+            LinkSymbol => throw call.Error(MaskContract.LinkIsForGraphs, ErrorTypes.Argument),
             SameSymbol same => same.Narrowed == null || SymbolMatches(call, same.Narrowed, cell),
             RegexValue regex => regex.Regex.IsMatch(Values.ToStr(cell)),
             ICallable check => Values.Truthy(call.Call(check, cell)),

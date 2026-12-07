@@ -33,7 +33,7 @@ namespace KScript.Runtime
         public static object ConvertRequest(Interpreter interpreter, object value, string type, string what, Scope scope, Module module)
         {
             TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
-            if (parsed.IsSimple && parsed.IsBuiltIn && parsed.SetItem == null && TypeDefaults.For(module, parsed.Name) == null)
+            if (parsed.IsSimple && parsed.IsBuiltIn && parsed.SetItem == null && parsed.Graph == null && TypeDefaults.For(module, parsed.Name) == null)
             {
                 if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", ErrorTypes.Type);
                 return Values.ConvertTo(value, parsed.Name, what);
@@ -70,7 +70,7 @@ namespace KScript.Runtime
         internal static object Convert(Interpreter interpreter, object value, TypeRef type, string what, Scope scope, Module module, bool normalize = true)
         {
             value = DotMembers.ForType(value, type, scope, module);
-            if (type.IsSimple && type.IsBuiltIn && type.SetItem == null && TypeDefaults.For(module, type.Name) == null) return Values.ConvertTo(value, type.Name, what);
+            if (type.IsSimple && type.IsBuiltIn && type.SetItem == null && type.Graph == null && TypeDefaults.For(module, type.Name) == null) return Values.ConvertTo(value, type.Name, what);
             var mapper = new ShapeMapper(interpreter, scope, module, normalize);
             object result = mapper.Convert(value, true, type, "$", null, 0);
             mapper.ThrowIfAny(what, type);
@@ -283,6 +283,9 @@ namespace KScript.Runtime
             // A set of one type says so, as set(of: string) is written; an empty or mixed set is just set.
             SetValue set => set.ItemType is string declared ? $"set(of: {declared})"
                 : set.Count > 0 && ListElementType(set.ToList()) is string item && item != "any" ? $"set(of: {item})" : KScript.Metadata.KType.Set,
+            GraphValue graph => graph.NodeType != null || graph.EdgeType != null || graph.Directed
+                ? "graph(" + string.Join(", ", new[] { graph.NodeType == null ? null : $"of: {graph.NodeType}", graph.EdgeType == null ? null : $"edge: {graph.EdgeType}", graph.Directed ? "directed" : null }.Where(x => x != null)) + ")"
+                : KScript.Metadata.KType.Graph,
             _ => TypeName(value),
         };
 

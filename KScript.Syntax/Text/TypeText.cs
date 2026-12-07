@@ -207,6 +207,48 @@ namespace KScript.Syntax.Text
             return SetItemInside(t.Suffixes[0].Substring(1, t.Suffixes[0].Length - 2));
         }
 
+        /// <summary>What <c>graph(of: City, edge: Road, directed)</c> says: the nodes' type, the edges' type and one-way edges.</summary>
+        public sealed record GraphOptions(string Of, string Edge, bool Directed);
+
+        /// <summary>
+        /// The options of a graph type, <c>graph(of: City, edge: Road, directed)</c>, or null when the type isn't written
+        /// so (a plain <c>graph</c>, or a list of graphs). The runtime and the editor read graph types with it.
+        /// </summary>
+        public static GraphOptions Graph(string text)
+        {
+            if (Read(WithoutOptional(text)) is not { IsGroup: false, Head: "graph", Suffixes.Count: 1 } t || t.Suffixes[0] == "[]") return null;
+            return GraphInside(t.Suffixes[0].Substring(1, t.Suffixes[0].Length - 2), out _);
+        }
+
+        /// <summary>The options inside a graph type's brackets, or null with why when they aren't of:, edge: and directed.</summary>
+        public static GraphOptions GraphInside(string inside, out string problem)
+        {
+            problem = null;
+            string of = null, edge = null;
+            bool directed = false;
+            foreach (string part in TopLevel.Split(inside ?? string.Empty, ','))
+            {
+                string s = part.Trim();
+                if (s.Length == 0) continue;
+                if (s == "directed")
+                {
+                    directed = true;
+                    continue;
+                }
+                int colon = s.IndexOf(':');
+                string name = colon > 0 ? s.Substring(0, colon).Trim() : s;
+                string value = colon > 0 ? s.Substring(colon + 1).Trim() : null;
+                if (name == "of" && !string.IsNullOrEmpty(value) && of == null) of = value;
+                else if (name == "edge" && !string.IsNullOrEmpty(value) && edge == null) edge = value;
+                else
+                {
+                    problem = $"A graph type takes of: (the nodes' type), edge: (what each edge carries) and directed, such as graph(of: string, edge: int, directed), not {s}.";
+                    return null;
+                }
+            }
+            return new GraphOptions(of, edge, directed);
+        }
+
         /// <summary>The type after <c>of:</c> in the brackets of <c>set(of: string)</c>, or null when that isn't what they hold.</summary>
         public static string SetItemInside(string inside)
         {

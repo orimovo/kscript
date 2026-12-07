@@ -40,7 +40,6 @@
 "Dz0tExi8AOJu-sSuXsUuH1":"<a class=\"anchor\" href=\"#cmd-openid-start\">#</a><code>@<span class=\"name\">openid_start</span>(<span class=\"param\">return_to?: string</span>, <span class=\"param\">params?: map</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "FB9Civ3JqkZWHvNJBKhGZG":"<a class=\"anchor\" href=\"#cmd-has-passkeys\">#</a><code>@<span class=\"name\">has_passkeys</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",
 "FLmiLbIRae3Xp4GFNoM9B8":"<code>session</code> <span class=\"opt\">необязательно</span>",
-"FRscYpWM3K4d_laLfxmE0k":"<code>within</code> <span class=\"opt\">optional</span>",
 "GBvtm8WJXYix3u8TwIWvHW":"<a href=\"#cmd-guest\">@guest</a>",
 "GTCStj5XyZ4IzR_5OpuqTb":"<a class=\"anchor\" href=\"#cmd-file-users\">#</a><code>@<span class=\"name\">file_users</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/list.html\">list</a></span>",
 "GnLwvjCJFvJwgsbuDIQtTL":"KScript.Auth включает следующие элементы, написанные на KScript:",

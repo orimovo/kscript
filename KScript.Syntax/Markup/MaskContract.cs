@@ -29,6 +29,14 @@ namespace KScript.Syntax.Markup
         /// <summary>What <c>any</c> means as a symbol's value.</summary>
         public static readonly string AnyHelp = "Not part of the shape. Can hold anything, and can hang over the edge.";
 
+        /// <summary>The word a symbol maps to for a character that draws a link between two nodes of a graph.</summary>
+        public const string Link = "link";
+
+        /// <summary>What <c>link</c> means as a symbol's value.</summary>
+        public static readonly string LinkHelp = "Draws an edge between the two nodes at its ends, in a graph's drawing: - across, | down, / and \\ on the slant.";
+
+        public static readonly string LinkIsForGraphs = "link draws an edge in a graph's drawing, for @graph(), ->arrange() and a graph's ->shapes(). A grid's cells have no links between them: map the character to any instead.";
+
         /// <summary>The word a symbol maps to for cells that must all hold one value.</summary>
         public const string Same = "same";
 

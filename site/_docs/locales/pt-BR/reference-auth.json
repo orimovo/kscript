@@ -77,7 +77,6 @@
 "RAn0hr-M0EKEcYmFJ9jps9":"<a class=\"anchor\" href=\"#cmd-file-users\">#</a><code>@<span class=\"name\">file_users</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/list.html\">list</a></span>",
 "RI_NWGp3lDl9ijSfOvusak":"<a class=\"anchor\" href=\"#cmd-api-token\">#</a><code>@<span class=\"name\">api_token</span>(<span class=\"param\">user</span>, <span class=\"param\">name?</span>, <span class=\"param\">expires?: duration</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "RmUYTTMgQ6Gp9ahYhtnR1y":"Os argumentos podem ser nomeados: <code>@api_token(…, name: …, expires: …)</code>.",
-"S7tyW5xbviE7o2W0pDE9nm":"<code>within</code> <span class=\"opt\">optional</span>",
 "SYc2OacmcnihaX3-OBQzIO":"Os argumentos podem ser nomeados: <code>@can(…, target: …)</code>.",
 "SdX2dmvdjOAN1oDEU5HmEz":"Os argumentos podem ser nomeados: <code>@reset_password(…, password: …)</code>.",
 "T3-QaAVlau7f_KJFduDLLm":"<a class=\"anchor\" href=\"#cmd-oidc-disconnect\">#</a><code>@<span class=\"name\">oidc_disconnect</span>(<span class=\"param\">client_id</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",

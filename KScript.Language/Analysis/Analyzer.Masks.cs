@@ -15,7 +15,7 @@ namespace KScript.Language.Analysis
         {
             switch (value)
             {
-                case IdentifierNode { Name: MaskContract.Any or MaskContract.Same } word:
+                case IdentifierNode { Name: MaskContract.Any or MaskContract.Same or MaskContract.Link } word:
                     maskAnySpans.Add(toSource(word.Span));
                     break;
                 case CallNode { Callee: IdentifierNode { Name: MaskContract.Same } callee }:
@@ -260,7 +260,7 @@ namespace KScript.Language.Analysis
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (MaskDeclaration.Symbol symbol in list)
             {
-                if (symbol.Meaning == MaskDeclaration.Meaning.Anything) maskAnySpans.Add(symbol.ValueSpan);
+                if (symbol.Meaning is MaskDeclaration.Meaning.Anything or MaskDeclaration.Meaning.Link) maskAnySpans.Add(symbol.ValueSpan);
                 if (symbol.Meaning == MaskDeclaration.Meaning.Same) maskAnySpans.Add(new TextSpan(symbol.ValueSpan.Start, MaskContract.Same.Length));
                 if (symbol.Meaning == MaskDeclaration.Meaning.Value && symbol.Written is "'same'" or "\"same\"")
                 {

@@ -115,6 +115,18 @@ namespace KScript.Language.Analysis
             {
                 return;
             }
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Graph)
+            {
+                // A graph's + takes a graph or a list of nodes, and its - a list of nodes: $roads - ['Leeds'].
+                string other = TypeInference.OperandType(Infer(binary.Right, region));
+                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any) && !(op == "+" && other == KType.Graph))
+                {
+                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                        op == "+" ? "'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node."
+                            : "'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node.");
+                }
+                return;
+            }
             if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Set)
             {
                 // A set's + and - take a set or a list: $colours - ['?'].
