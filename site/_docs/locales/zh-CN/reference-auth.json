@@ -20,7 +20,6 @@
 "72IoNzIkB2U4_14W1jMb-k":"参数可以按名称指定：<code>@can(…, target: …)</code>。",
 "8HyujMEeS_RlGz5jVzaSLl":"参数可以按名称指定：<code>@api_token(…, name: …, expires: …)</code>。",
 "8JMw8_JYYE_kfb_jTIM8QE":"<a class=\"anchor\" href=\"#cmd-is-confirmed\">#</a><code>@<span class=\"name\">is_confirmed</span>(<span class=\"param\">within?: duration</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",
-"8R5IDmeoWdopcQoT2hgu7H":"<code>within</code> <span class=\"opt\">可选</span>",
 "9D7P0Op2glEz1OlA8qhX0p":"<a href=\"#cmd-oidc-data-exports\">@oidc_data_exports</a>",
 "9_2_M4DJiQMd87eJ190465":"<a href=\"#cmd-authorize\">@authorize</a>",
 "A6gyIH8P3O1rP6J-Iqcuv9":"使用邮箱和密码登录用户：返回该用户；若不匹配则返回 null。session: false 仅进行验证，适用于以令牌而非 cookie 作答的 API。同一邮箱和地址在 http.auth.lockout（一分钟）内失败达到 http.auth.attempts（5 次）后，将抛出 TooManyRequests 错误并说明需等待的时间（kscript serve 会以 429 响应）。",

@@ -1157,6 +1157,13 @@ namespace KScript.Language.Analysis
         {
             // set(of: string) is checked by its item type: set(of: Strnig) names the typo.
             if (TypeText.SetItem(text) is string setItem) return CheckTypeText(setItem, span, offset, scope);
+            // graph(of: City, edge: Road) is checked by its nodes' and edges' types.
+            if (TypeText.Graph(text) is TypeText.GraphOptions graph)
+            {
+                CheckTypeArguments(text, span);
+                bool known = graph.Of == null || CheckTypeText(graph.Of, span, offset, scope);
+                return (graph.Edge == null || CheckTypeText(graph.Edge, span, offset, scope)) && known;
+            }
             CheckMoneyRates(text, span);
             CheckTypeArguments(text, span);
             string name = TypeBase(text);

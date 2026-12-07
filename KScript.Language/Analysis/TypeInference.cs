@@ -342,6 +342,9 @@ namespace KScript.Language.Analysis
                         {
                             case "in":
                                 return new TypeShape(KType.Bool);
+                            case "+" or "-" when l.Type == KType.Graph:
+                                // $roads + $ferries and $map - ['Leeds'] are graphs of the left side's kind.
+                                return l;
                             case "+" or "-" when l.Type == KType.Set:
                                 // $mine + $yours and $colours - ['?'] are sets of the left side's items.
                                 return l.Declared ? new TypeShape(KType.Set) { Element = l.Element } : l;
@@ -562,6 +565,15 @@ namespace KScript.Language.Analysis
             if (TypeText.WithoutOptional((text ?? string.Empty).Trim()) == KType.Set)
             {
                 return new TypeShape(KType.Set) { Declared = true };
+            }
+            // graph(of: City): a graph whose nodes have City's shape.
+            if (TypeText.Graph(text) is TypeText.GraphOptions graphOptions)
+            {
+                return new TypeShape(KType.Graph) { Element = graphOptions.Of == null ? null : TypeNamed(graphOptions.Of, offset), Declared = true };
+            }
+            if (TypeText.WithoutOptional((text ?? string.Empty).Trim()) == KType.Graph)
+            {
+                return new TypeShape(KType.Graph) { Declared = true };
             }
             string t = TypeText.WithoutOptional(WithoutTypeArguments((text ?? string.Empty).Trim()));
             // fn first<T>(items: T[]): T: inside the function, T is whatever a call gives it.
@@ -906,6 +918,13 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            if (receiver.Type == KType.Graph && catalog.GetMethods(name, KType.Graph, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Graph) is CallableInfo graphMethod)
+            {
+                // A graph's methods keep its nodes' shape: ->add() and ->only() give the same kind of graph, and
+                // ->nodes() and ->neighbours() lists of its nodes.
+                if (graphMethod.ReturnType == KType.Graph) return receiver;
+                if (name is "nodes" or "neighbours" or "order") return new TypeShape(KType.List) { Element = receiver.Element };
+            }
             if (receiver.Type == KType.Set && catalog.GetMethods(name, KType.Set, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Set) is CallableInfo setMethod)
             {
                 // A set's methods keep its items' shape: ->filter() and ->add() give the same kind of set, ->sort() a

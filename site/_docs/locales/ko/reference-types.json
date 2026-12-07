@@ -1,6 +1,7 @@
 {
 "-SzcbtcW3rTUbe4dTdROwd":"<span class=\"type\">float</span>",
 "219bh_LkOyJju_hlm23Oqf":"<a class=\"type\" href=\"../reference/methods/email.html\">email</a>",
+"3aEKGLN9AVzN1-pg14nKFc":"<a class=\"type\" href=\"../reference/methods/graph.html\">graph</a>",
 "4FvnQ4-4neFm7AXKuTYiZC":"날짜를 쓰는 방식이에요. dd-MM-yyyy 또는 d MMMM yyyy, HH:mm처럼 쓰고, dd는 일, MM은 월, yyyy는 연도, HH는 시, mm은 분이에요. 텍스트는 따옴표로 감싸요('at' HH:mm).",
 "5Q3xzXQxlsEOYeOdf2r_TA":"<a href=\"../reference/types.html\" aria-current=\"page\">타입</a>",
 "75e0J1-2ISdiKSmwUIaHaY":"<a class=\"type\" href=\"../reference/methods/color.html\">color</a>",
@@ -24,6 +25,7 @@
 "QAttDTtcs_fWnC-0lG7MT3":"<a class=\"type\" href=\"../reference/methods/iban.html\">iban</a>",
 "UTcYhAA3AJW2rDbguBMHBT":"<a class=\"type\" href=\"../reference/methods/slash_path.html\">slash_path</a>",
 "UufgJlj4OVVpO36e8YkWGo":"내장 타입 · KScript 문서",
+"V8jdHDrpYHz7eRf_BG-0sB":"에지로 이어진 노드예요. ```graph 블록 (<code>London -- Oxford (57)</code>), <code>$pairs as graph</code>, 또는 한 타입의 노드, E를 가진 에지, 한 방향 에지에는 <code>graph(of: T, edge: E, directed)</code>을 써요.",
 "VUf_KoHj2K4SUjjFKslDki":"기본 타입",
 "YJGcE2dVc3K7UBQJAXuBL0":"<a class=\"type\" href=\"../reference/methods/bool.html\">bool</a>",
 "_EmRZW4uidSQbu4Oq3stWz":"JSON 웹 토큰이에요. base64url로 인코딩된 세 부분으로 이루어지며, 클레임은 읽을 수 있지만 서명은 검증하지 않아요.",

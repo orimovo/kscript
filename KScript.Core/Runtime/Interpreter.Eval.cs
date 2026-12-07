@@ -564,6 +564,10 @@ namespace KScript.Runtime
                 case LiteralNode { FenceTag: not null } fence when StringBlock.ValueType(fence.FenceTag) == KType.Csv:
                     return CsvBlock(fence.Value);
 
+                case LiteralNode { FenceTag: not null } fence when StringBlock.ValueType(fence.FenceTag) == KType.Graph:
+                    return GraphValue.FromText(fence.Value, out string graphProblem)
+                        ?? throw Fail(fence, ctx, $"This ```graph block isn't a graph: {graphProblem}.", ErrorTypes.Format);
+
                 case LiteralNode { FenceTag: not null } fence:
                     return new FencedFile(fence.FenceTag, fence.Value);
 
@@ -606,6 +610,7 @@ namespace KScript.Runtime
                     if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
                     // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
                     if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
+                    if (id.Name == KScript.Syntax.Markup.MaskContract.Link) return LinkSymbol.Instance;
                     // { x: same }: cells that all hold one value.
                     if (id.Name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
@@ -1168,10 +1173,11 @@ namespace KScript.Runtime
                     {
                         List<object> list => list.Any(x => Values.LooseEquals(x, a)),
                         SetValue set => set.Contains(a),
+                        GraphValue graph => graph.Contains(a),
                         Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, set, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
+                        _ => throw Fail(node, ctx, $"'in' needs a list, set, graph, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
                     };
                 case "+":
                     if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
@@ -1184,6 +1190,15 @@ namespace KScript.Runtime
                     // $mine + $yours: every item of both sets, each once. The right side may be a list.
                     if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
                         : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+                    // $roads + $ferries: every node and edge of both. A list on the right adds its items as nodes.
+                    if (a is GraphValue joined)
+                    {
+                        if (b is GraphValue more)
+                            return more.Directed == joined.Directed ? joined.Merge(more)
+                                : throw Fail(node, ctx, $"A one-way graph and a two-way graph can't be joined with '+'. Make them the same kind first: $graph as graph(directed){Where(node, ctx)}.", ErrorTypes.Type);
+                        return b is List<object> or SetValue ? joined.AddAll(SetValue.ItemsOf(b))
+                            : throw Fail(node, ctx, $"'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+                    }
                     if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{Where(node, ctx)}.", ErrorTypes.Type);
                     if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
                     {
@@ -1206,6 +1221,9 @@ namespace KScript.Runtime
                     if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
                     if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
                     // $colours - ['?']: the items that aren't on the right. The right side may be a list.
+                    // $map - ['Leeds']: the graph without those nodes and their edges.
+                    if (a is GraphValue smaller) return b is List<object> or SetValue ? smaller.RemoveAll(SetValue.ItemsOf(b))
+                        : throw Fail(node, ctx, $"'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
                     if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
                         : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
                     return WholeNumbers.Apply("-", a, b, $"'-'{Where(node, ctx)}");
@@ -1587,7 +1605,11 @@ namespace KScript.Runtime
                     if (Values.Unwrap(current) is List<object> list && Values.Unwrap(value) is not List<object>) return list.Append(value).ToList();
                     // $seen += $place adds one item; a list or set on the right adds each of its items.
                     if (Values.Unwrap(current) is SetValue set) return SetValue.ItemsOf(value) is IEnumerable<object> items ? set.AddAll(items) : set.Add(value);
+                    // $map += 'Bath' adds one node; a list adds each, and a graph joins in.
+                    if (Values.Unwrap(current) is GraphValue grown && Values.Unwrap(value) is not (List<object> or SetValue or GraphValue)) return grown.Add(value);
                     return Binary("+", current, value, node, ctx);
+                case "-=" when Values.Unwrap(current) is GraphValue shrunk && Values.Unwrap(value) is not (List<object> or SetValue):
+                    return shrunk.Remove(value);
                 case "-=" when Values.Unwrap(current) is SetValue taken && SetValue.ItemsOf(value) == null:
                     // $waiting -= $done takes one item away.
                     return taken.Remove(value);

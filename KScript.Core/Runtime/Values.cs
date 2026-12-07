@@ -168,6 +168,10 @@ namespace KScript.Runtime
                     foreach (var item in set) WriteJson(w, item, depth + 1, maxBytes);
                     w.WriteEndArray();
                     break;
+                // A graph is written as { directed, nodes, edges, positions }, which `as graph` reads back.
+                case GraphValue graph: WriteJson(w, graph.ToData(), depth, maxBytes); break;
+                case GraphEdge edge: WriteJson(w, edge.ToData(), depth, maxBytes); break;
+                case GraphPath path: WriteJson(w, path.ToData(), depth, maxBytes); break;
                 case Dictionary<string, object> map:
                     w.WriteStartObject();
                     HashSet<string> hidden = (map as Record)?.Type.Unlisted;
@@ -251,6 +255,7 @@ namespace KScript.Runtime
             List<object> list => list.Count > 0,
             Dictionary<string, object> map => map.Count > 0,
             SetValue set => set.Count > 0,
+            GraphValue graph => graph.NodeCount > 0,
             _ => true,
         };
 
@@ -370,6 +375,8 @@ namespace KScript.Runtime
                 return StrictEquals(a, b);
             // Two sets are equal when they hold the same items, in any order. A set never equals a list.
             if (a is SetValue || b is SetValue) return a is SetValue leftSet && leftSet.Equals(b);
+            // Two graphs are equal when they hold the same nodes and the same edges with equal values.
+            if (a is GraphValue || b is GraphValue) return a is GraphValue leftGraph && leftGraph.Equals(b);
             if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa == wb;
             if ((a is double || b is double) && TryNumber(a, out double x) && TryNumber(b, out double y)) return x == y;
             // Two dates are equal when they are the same moment: their text leaves the seconds out.
@@ -461,11 +468,20 @@ namespace KScript.Runtime
                 case "list":
                     if (value is List<object>) return value;
                     if (value is SetValue setItems) return setItems.ToList();
+                    if (value is GraphPath route) return route.NodeList.ToList();
                     break;
                 case "set":
                     if (value is SetValue) return value;
                     if (value is List<object> listItems) return SetValue.Of(listItems);
                     break;
+                case "graph":
+                    if (value is GraphValue) return value;
+                    // Text reads as a ```graph block does: 'a -- b' as graph.
+                    if (value is string graphText)
+                        return GraphValue.FromText(graphText, out string textProblem)
+                            ?? throw new KScriptException($"This text isn't a graph: {textProblem}.", ErrorTypes.Format);
+                    return GraphValue.FromValue(value, directed: false, listNodes: false, out string graphProblem)
+                        ?? throw new KScriptException($"{what ?? Describe(value)} can't be a graph: {graphProblem}.", ErrorTypes.Type);
                 case "map":
                     if (value is Dictionary<string, object>) return value;
                     break;

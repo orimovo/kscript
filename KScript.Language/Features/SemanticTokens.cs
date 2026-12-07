@@ -391,6 +391,7 @@ namespace KScript.Language.Features
                     SemanticTokenType colour = mask.MeaningOf(cell.Symbol) switch
                     {
                         MaskDeclaration.Meaning.Anything or MaskDeclaration.Meaning.Null => SemanticTokenType.Comment,
+                        MaskDeclaration.Meaning.Link => SemanticTokenType.Operator,
                         MaskDeclaration.Meaning.Regex => SemanticTokenType.Regexp,
                         MaskDeclaration.Meaning.Test => SemanticTokenType.Function,
                         _ => SemanticTokenType.String,

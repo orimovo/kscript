@@ -163,7 +163,6 @@
 "vGnUkMhQUJU92CQ4nj1erR":"<a href=\"#cmd-oidc-abort\">@oidc_abort</a>",
 "vH9d-IKFZhYcATgDkcTrWm":"Aggiunge un utente e lo restituisce (senza farlo accedere). Email e password sono verificate dai tipi email e password, con le regole del tuo progetto (&quot;types&quot;: { &quot;password&quot;: { &quot;min&quot;: 12 } } in kscript.json); un problema, o un'email già in uso, è un errore Validation che indica il campo. La password viene conservata solo come hash argon2id. Gli altri valori indicati vengono conservati come campi dell'utente.",
 "vJviyNCoi2Jv-qsrJguUzx":"Gli argomenti possono essere nominati: <code>@oidc_consent(…, allow: …)</code>.",
-"wC2WzU7SOSViQXIX_n9I57":"<code>within</code> <span class=\"opt\">optional</span>",
 "wHfwDddyv30pO3Wv1XeH7a":"<a href=\"#cmd-reset-password\">@reset_password</a>",
 "wI2mabbeDYzv2xyyuDTMgV":"KScript.Auth include questi, scritti in KScript:",
 "wMaDiKU8ZKPDzDEX7qxOfh":"<a href=\"#cmd-api-token\">@api_token</a>",

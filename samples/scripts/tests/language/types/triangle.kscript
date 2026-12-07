@@ -1,0 +1,10 @@
+/// Three nodes that all link to each other, whatever they are called.
+type Triangle extends Mask {
+  layout: ```text
+      a
+     / \
+    b---c
+    ```
+
+  symbols: { a: any, b: any, c: any, '-': link, '/': link, '\': link }
+}

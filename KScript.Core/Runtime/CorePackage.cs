@@ -709,6 +709,13 @@ namespace KScript.Runtime
                 case SetValue set:
                     items = set.ToArray();
                     break;
+                // for $city in $map walks the nodes in the order they were added; a path walks its stops.
+                case GraphValue graph:
+                    items = graph.Nodes.ToArray();
+                    break;
+                case GraphPath route:
+                    items = route.NodeList.ToArray();
+                    break;
                 case Dictionary<string, object> map:
                     items = map.Select(kv => names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }).ToArray();
                     keys = map.Keys.ToArray<object>();
