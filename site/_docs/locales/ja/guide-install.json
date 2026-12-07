@@ -66,6 +66,7 @@
 "ItG_Rdy5VOXwsW5Vb_xeKm":"<a href=\"https://kscript.orimovo.co.uk/releases\">リリースページ</a>からビルドをダウンロードすることもできます。<code>linux-x64</code>、<code>linux-arm64</code>、<code>osx-arm64</code>(Apple Silicon)、<code>osx-x64</code>、<code>win-x64</code>向けのビルドがあります。",
 "IyS-WwcPzilpYKNCsYDCZ8":"手動インストール · KScriptドキュメント",
 "J3l-fZ0ItEPMDT2oL7LI2S":"LinuxおよびmacOSでは、次のコマンドを実行してください:",
+"Jl6NNnEsMR7S-gJV0men6T":"kscriptを自分でビルドするには、.NET 10 SDKとNative AOT用のC++ツールチェーンが必要です。Linuxでは<code>clang</code>と<code>zlib1g-dev</code>、macOSではXcode、Windowsでは Visual Studio のC++ツールを使用します。その後、お使いのプラットフォーム向けに発行してください。",
 "Jmb2_N1I-ZB4nzns0a-4WT":"KScriptがインストールされていないコンピューター、USBメモリー、自前のWebサーバーなど、<code>kscript docs</code>を実行できない場所でドキュメントを読むには、エクスポートしてください。<code>--export-to</code>はサイト全体をプレーンファイルとしてフォルダーに書き出します:",
 "Js4hepTJGB1lqn_q8vkan5":"別のバージョンを使った1つのコマンド",
 "KVbTmmVUSAqP7mZQDxHnmU":"<code>kscript version use</code> は、このコンピューター上のすべてのフォルダーが実行するバージョンを選択します。ただし、プロジェクトが別のバージョンを指定している場合はそちらが優先されます。このコンピューターにまだないバージョンは先にダウンロードされ、そのリリースの <code>SHA256SUMS</code> と照合されます。これは <a href=\"#updating\"><code>kscript update</code></a> が行うのと同じ方法です:",

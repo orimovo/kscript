@@ -1,0 +1,4 @@
+<kscript>
+  <import package="KScript.Math" />
+  <echo>compiled ok: {@sqrt(9)} {$args->join(",")}</echo>
+</kscript>

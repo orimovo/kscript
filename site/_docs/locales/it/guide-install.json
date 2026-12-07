@@ -169,6 +169,7 @@
 "jLFwMOF1ouoC8zTCs_7iGm":"Sistema",
 "jxuNobnPBoy2b8RCc3CuPo":"<span class=\"code-lang\">PowerShell</span>",
 "kXPDltJEp3HtFt22qQQXbg":"<a href=\"#install-options\">Opzioni di installazione</a>",
+"kpxzljK2yqm1XicXSrM_Y4":"Per compilare kscript da solo ti servono l'SDK di .NET 10 e una toolchain C++ per Native AOT: <code>clang</code> e <code>zlib1g-dev</code> su Linux, Xcode su macOS, oppure gli strumenti C++ di Visual Studio su Windows. Poi pubblica per la tua piattaforma:",
 "krTur2qHMH3tB5cfNYDjvB":"Un percorso che non corrisponde a nessuna pagina o voce è un errore, e non viene scritto nulla, così un refuso non lascia mai una pagina per sbaglio.",
 "lF8wu033RUlOUyBbqjm4DJ":"Versioni conservate",
 "lZtEUdhoLLO5yCBFNBWLcC":"<code>pages</code> sostituisce una pagina con il tuo Markdown (con esso vanno anche le pagine di argomento di una guida).",

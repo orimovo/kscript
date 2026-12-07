@@ -5,6 +5,11 @@
 # on a batch, a draft pull request Mergify opens from mergify/merge-queue/... ("Train result", see ci.yml). Having
 # merge_conditions that differ from queue_conditions is what makes Mergify always build that batch, so a pull request
 # is never merged on its quick gate alone, not even when it is alone in the queue and up to date.
+#
+# Stacked pull requests (each based on the branch of the one below it, registered as a GitHub stack) are each tested
+# against master and go in bottom first. Each is queued as soon as it is ready and its PR check passes, so a stack
+# shares a batch only when its pull requests are marked ready together (see docs/contributing.md). Mergify needs the
+# Exempt bypass on the org's "Merge queue" ruleset to merge a GitHub stack.
 extends: mergify-config
 queue_rules:
   - name: default

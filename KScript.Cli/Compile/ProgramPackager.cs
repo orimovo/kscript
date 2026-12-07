@@ -38,6 +38,9 @@ namespace KScript.Compile
         /// <summary>The runtimeconfig.json property that marks a compiled program: the path of its manifest among the
         /// files the .NET host extracts. KScriptApp's CompiledApp looks for it.</summary>
         public const string ConfigProperty = "KScript.CompiledApp";
+        /// <summary>Must match KScript.CompiledApp.BundleIdProperty: the bundle id, which names the folder the .NET host
+        /// extracts the program's files to. Since .NET 10 the host no longer tells the program where that folder is.</summary>
+        public const string BundleIdProperty = "KScript.CompiledApp.BundleId";
         public const string Folder = "kscript-app";
         public const string ManifestName = "kscript-app.json";
 
@@ -65,12 +68,16 @@ namespace KScript.Compile
                 Flags = runtime.Flags,
             };
             dropped = new List<string>();
+            int configAt = -1;
             foreach (BundleEntry e in runtime.Entries)
             {
                 if (e == depsEntry)
                     bundle.Entries.Add(BundleEntry.FromBytes(e.RelativePath, e.Type, Encoding.UTF8.GetBytes(deps.ToJsonString(new JsonSerializerOptions { WriteIndented = true }))));
                 else if (e == configEntry)
-                    bundle.Entries.Add(BundleEntry.FromBytes(e.RelativePath, e.Type, MarkConfig(e.Content())));
+                {
+                    configAt = bundle.Entries.Count;
+                    bundle.Entries.Add(e); // replaced below, once the bundle id is known
+                }
                 else if (e.RelativePath.StartsWith(Folder + "/", StringComparison.Ordinal))
                     continue; // a runtime that was itself a program: never carry its files
                 else if (droppedFiles.Contains(e.RelativePath))
@@ -81,7 +88,11 @@ namespace KScript.Compile
 
             foreach (var (path, data) in plan.Files) bundle.Entries.Add(BundleEntry.FromBytes(Folder + "/app/" + path, BundleFileType.Unknown, data));
             bundle.Entries.Add(BundleEntry.FromBytes(Folder + "/" + ManifestName, BundleFileType.Unknown, Manifest(plan)));
-            bundle.BundleId = bundle.ComputeId();
+            // The id covers every file but runtimeconfig.json, which then names it: the program finds its extracted
+            // files under <extraction folder>/<program name>/<bundle id>.
+            BundleEntry original = bundle.Entries[configAt];
+            bundle.BundleId = bundle.ComputeId(except: original);
+            bundle.Entries[configAt] = BundleEntry.FromBytes(original.RelativePath, original.Type, MarkConfig(original.Content(), bundle.BundleId));
             return bundle;
         }
 
@@ -99,7 +110,7 @@ namespace KScript.Compile
         internal static bool SupportsPrograms(byte[] assembly) =>
             SingleFileBundle.IndexOf(assembly, Encoding.Unicode.GetBytes(ConfigProperty), 0) >= 0;
 
-        private static byte[] MarkConfig(byte[] json)
+        private static byte[] MarkConfig(byte[] json, string bundleId)
         {
             JsonObject config = JsonNode.Parse(json).AsObject();
             JsonObject options = config["runtimeOptions"] as JsonObject ?? new JsonObject();
@@ -107,6 +118,7 @@ namespace KScript.Compile
             JsonObject properties = options["configProperties"] as JsonObject ?? new JsonObject();
             options["configProperties"] = properties;
             properties[ConfigProperty] = Folder + "/" + ManifestName;
+            properties[BundleIdProperty] = bundleId;
             return Encoding.UTF8.GetBytes(config.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
 

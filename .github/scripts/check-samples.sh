@@ -2,7 +2,7 @@
 # Runs the samples and a new project of each kind through kscript: run, check, fmt --check, test, the data sample's
 # migrations and seeder, and the kscript make generators. The test jobs run it on every OS after the unit tests.
 #
-#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 set -euo pipefail
 
 k="$1"

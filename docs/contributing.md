@@ -4,7 +4,7 @@ KScript is open source, and contributions are welcome. This page covers building
 
 ## Building from source
 
-KScript targets .NET 8 and runs on Windows, Linux and macOS. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download), then:
+KScript targets .NET 10 and runs on Windows, Linux and macOS. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then:
 
 ```sh
 dotnet build KScript.sln
@@ -64,8 +64,8 @@ After a Release build, run the editor suites from `editors/vscode`.
 ```sh
 npm ci
 npm test
-npm run smoke -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
-npm run test:vscode -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+npm run smoke -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
+npm run test:vscode -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
 ```
 
 `smoke` starts the server and sends JSON-RPC requests. `test:vscode` runs the extension in VS Code. On headless Linux, prefix the latter command with `xvfb-run -a`.
@@ -89,6 +89,8 @@ A pull request that changes only docs or site text (`docs/`, `site/`, `README.md
 ### The merge queue
 
 A pull request's own CI is a quick gate, the Linux build and the docs translations, shown as `PR check`. The full CI runs on a batch of the merge queue ([`.mergify.yml`](../.mergify.yml), on top of the shared [orimovo/mergify-config](https://github.com/orimovo/mergify-config)): Mergify puts up to ten queued pull requests onto one branch, opened as a draft pull request from `mergify/merge-queue/...`, and the full CI runs once on that, shown as `Train result`. When it passes they are squash-merged in order. When a batch of several fails, Mergify splits it to find which pull request broke it and takes that one out of the queue. Open a pull request as a draft; marking it ready is what queues it, once `PR check` has passed. `gh pr ready --undo` or the `do-not-merge` label holds it. Don't merge by hand: that skips the full CI. Auto-merge is switched off for the repository, so `gh pr merge --auto` fails; mark the pull request ready instead. Pull requests from forks and from bots are not queued on their own; a maintainer comments `@mergifyio queue`.
+
+Pull requests that build on each other can be stacked: base each one on the branch of the one below it, so the bottom one targets `master`, then register them as a stack, bottom first: `gh api -X POST repos/orimovo/kscript/stacks --input - <<<'{"pull_requests":[621,622]}'`. GitHub doesn't group chained pull requests by itself, and Mergify treats them as a stack only once it does. Each pull request is tested against `master`, and they go in bottom first. Open them all as drafts and mark them ready together once every one's `PR check` has passed: a pull request is queued as soon as it is ready and its check passes, so one that is ready first goes in a batch on its own. When the bottom one merges on its own, GitHub moves the next one onto `master` and rebases it, and its `PR check` runs again.
 
 ### Docs translations
 

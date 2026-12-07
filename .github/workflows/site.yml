@@ -227,13 +227,13 @@ jobs:
       - uses: actions/setup-dotnet@v5
         if: env.DOCS != ''
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - name: Translate the docs
         if: env.DOCS != ''
         run: |
           dotnet build KScriptApp/KScriptApp.csproj --configuration Release --nologo -v quiet
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-          dotnet KScriptApp/bin/Release/net8.0/KScript.dll docs --translate "$DOCS" --locales site/_docs/locales --langs "$langs"
+          dotnet KScriptApp/bin/Release/net10.0/KScript.dll docs --translate "$DOCS" --locales site/_docs/locales --langs "$langs"
 
       - name: Publish the docs
         if: env.DOCS != ''
