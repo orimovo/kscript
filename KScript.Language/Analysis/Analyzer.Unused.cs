@@ -145,7 +145,9 @@ namespace KScript.Language.Analysis
         private bool ImplementsContract(MarkupElement fn, string name)
         {
             if (fn?.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract || name == null) return false;
-            if (contract == KScript.Projects.RunEnvironments.ProviderContract && KScript.Projects.RunEnvironments.ProviderMethods.Contains(name)) return true;
+            // A provider is a library other providers and environments call into ($docker->build_image() from a deploy
+            // provider), and a project adds it whole: none of its methods is dead because this project doesn't call it.
+            if (contract == KScript.Projects.RunEnvironments.ProviderContract) return true;
             return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(name) == true;
         }
 

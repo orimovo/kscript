@@ -89,6 +89,9 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case VariableNode v when pipedItemNames.Contains(v):
+                    return;
+
                 case VariableNode v:
                 {
                     TextSpan span = VariableNameSpan(v, region);
@@ -564,6 +567,7 @@ namespace KScript.Language.Analysis
                     AnalyzeLambda(lambda, region, scope, lambdaParameters);
                     continue;
                 }
+                if (lambdaParameters != null) ReportPipedItemName(arg.Value, region, scope);
                 AnalyzeExpr(arg.Value, region, scope, ExprContext.Argument);
             }
         }
