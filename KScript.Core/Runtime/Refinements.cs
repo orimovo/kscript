@@ -102,11 +102,13 @@ namespace KScript.Runtime
             {
                 MarkupAttribute attr = e.GetAttribute(name);
                 if (attr?.Value == null) continue;
-                object value = attr.ValueText;
-                if (name is "one_of" or "not")
+                object value = RuleConstantValues.Read(run, name, attr.ValueText);
+                if (name is "one_of" or "not" && value is string written)
                 {
-                    value = PlainItems(attr.ValueText) ?? throw run.Error(ListProblem(name, attr.ValueText), name, ErrorTypes.Syntax);
+                    value = PlainItems(written) ?? throw run.Error(ListProblem(name, written), name, ErrorTypes.Syntax);
                 }
+                if (name == "pattern" && value is not (string or RegexValue) && KScript.Metadata.RuleConstants.TryRead(attr.ValueText, out string alias, out string constant))
+                    throw run.Error(KScript.Metadata.RuleConstants.NotPattern(alias, constant, "a " + Values.TypeOf(value)), name, ErrorTypes.Value);
                 options.Add(new KeyValuePair<string, object>(name, value));
             }
             return FromOptions(options, out string error) ?? throw run.Error(error, "pattern", ErrorTypes.Syntax);
@@ -429,17 +431,23 @@ namespace KScript.Runtime
         /// <summary>
         /// Every problem with the rules written on a type made from one built-in type whose root is <paramref name="root"/>:
         /// one_of and not lists that aren't plain values, a pattern that isn't a regular expression, and then
-        /// <see cref="Problems"/>. <paramref name="raw"/> gives a rule's written text, or null. The runtime and the editor
-        /// both check a declaration with this.
+        /// <see cref="Problems"/>. <paramref name="written"/> gives a rule's written text, or the value of the const it
+        /// names (<c>pattern: $name_line</c>), or null to leave the rule out. The runtime and the editor both check a
+        /// declaration with this.
         /// </summary>
-        public static IEnumerable<RuleProblem> DeclarationProblems(Func<string, string> raw, string root, string owner)
+        public static IEnumerable<RuleProblem> DeclarationProblems(Func<string, object> written, string root, string owner)
         {
             var options = new List<KeyValuePair<string, object>>();
             var problems = new List<RuleProblem>();
             foreach (string name in Attributes)
             {
-                string text = raw(name);
-                if (text == null) continue;
+                object value = written(name);
+                if (value == null) continue;
+                if (value is not string text)
+                {
+                    options.Add(new KeyValuePair<string, object>(name, value));
+                    continue;
+                }
                 if (name is "one_of" or "not")
                 {
                     if (PlainItems(text) is not List<object> items)
