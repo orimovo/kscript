@@ -99,6 +99,7 @@ namespace KScript.Docs
             new Guide("testing", "testing.md", "Build", "Testing"),
             new Guide("debugging", "debugging.md", "Build", "Debugging", "kscript"),
             new Guide("timings", "timings.md", "Build", "Timings", "kscript"),
+            new Guide("shell", "shell.md", "Tools", "The shell and inline code", "kscript"),
             new Guide("projects", "projects.md", "Tools", "Projects and kscript.json"),
             new Guide("formatting", "formatting.md", "Tools", "Formatting"),
             new Guide("standards", "standards.md", "Tools", "Lint standards"),

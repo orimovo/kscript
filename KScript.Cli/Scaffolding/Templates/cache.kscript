@@ -21,15 +21,15 @@ const $file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ ke
 fn saved() => @exists($file) ? @read($file) : {}
 
 /// The cached value for key, or what make() returns, which is kept for next
-/// time.
-fn remember(key: string, make: fn, minutes = {{ minutes ?? 10 }}) {
+/// time: for keep, {{ minutes ?? 10 }} minutes unless told otherwise.
+fn remember(key: string, make: fn, keep: duration = {{ minutes ?? 10 }}m) {
   $entries = @saved()
   $entry = $entries[$key]
   if $entry != null and $entry.expires->to_date() > @now() {
     return $entry.value
   }
   $value = $make()
-  @write($file, $entries->set($key, { value: $value, expires: @now() + $minutes * 1m }))
+  @write($file, $entries->set($key, { value: $value, expires: @now() + $keep }))
   return $value
 }
 

@@ -53,8 +53,9 @@ namespace KScript.Language.Tests
         {
             Assert.Contains("files", Complete("import KScript.Http\n\nRoutes {\n  Post(path: \"/x\") {\n    return $request.‸\n  }\n}"));
             List<string> response = Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return @response('ok')->‸\n  }\n}");
-            Assert.Contains("with_cookie", response);
-            Assert.Contains("without_cookie", response);
+            Assert.Contains("with", response);
+            Assert.Contains("without", response);
+            Assert.DoesNotContain("with_cookie", response);
             Assert.Contains("redirect_back", Complete("import KScript.Http\n\nRoutes {\n  Get(path: \"/x\") {\n    return @‸\n  }\n}"));
         }
 

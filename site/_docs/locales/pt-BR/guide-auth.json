@@ -81,6 +81,7 @@
 "BFhA56KRcWoWpyzQ71cUah":"@api_token(user, name?, expires?) cria um token para um usuário. Mostre-o uma única vez, porque só o hash é guardado. Uma requisição que envie Authorization: Bearer <token> é autenticada como esse…",
 "BGBqpacedlc1wBKgscu_xy":"Descoberta: o que os aplicativos precisam saber, como onde está todo o resto.",
 "BL70MevZKZ3yQGo8GK21I8":"Testando uma política",
+"BRolssyRetvzqt1MTdSBit":"<code>/auth</code> envia o navegador para <code>{interaction}/{uid}</code> (<code>/interaction/{uid}</code> por padrão): sua página para essa etapa de login. <code>@oidc_interaction($uid)</code> dá a etapa, ou null quando este navegador não a iniciou ou ela expirou. O <code>prompt</code> dela diz o que mostrar: <code>login</code> (entrar ou criar uma conta) ou <code>consent</code> (este app pode saber quem é a pessoa). Depois que alguém entrar, envie o navegador para o <code>resume</code> da etapa. Para o consentimento, envie um formulário para sua própria rota e responda com <code>@oidc_consent($uid, allow)</code>, que dá o endereço seguinte. <code>@oidc_abort($uid)</code> cancela.",
 "BYX5pgxT0ZGZzNxTH_-SrL":"<a href=\"../../guide/auth/passkeys.html\">Passkeys</a>",
 "BiMHlxFAGlkk_6k2Z5kO2F":"Um layout simples, apenas quando o site não tiver um.",
 "BtQWmqx_ge5lUQYbcpBTi9":"Dá à sessão um novo id com os mesmos valores. <code>@login</code> faz isso por você.",

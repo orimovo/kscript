@@ -216,6 +216,7 @@
 "lgIaAEoNlJhmcl57ym6zuR":"<a href=\"../../guide/upgrading/statements-that-were-renamed.html\" aria-current=\"page\">Umbenannte Anweisungen</a>",
 "li2IKLIVKnS6R7cDHmtIRD":"<code>if $n lt 10</code>, <code>ge</code>, <code>eq</code>, <code>ne</code> in einer <code>.kscript</code>-Datei",
 "m8shmF04FY-aK7tHC4sA4d":"Argumentnamen werden in snake_case geschrieben. Ein Name mit Bindestrich ist ein Fehler, und die Fehlermeldung nennt dir den neuen Namen: max-tokens ist max_tokens, must-exist ist must_exist, new-page ist new_page, on-click ist…",
+"m9PXYtt3SlDCq6IeOvY4EI":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> in einem Aufruf",
 "mLiKEPvGd1knOLuefCuekx":"<a href=\"../../guide/upgrading/files.html\" aria-current=\"page\">Dateien</a>",
 "m_8m_WLf87fDBL3BE1KF16":"<a href=\"../../guide/upgrading/statements-that-became-commands.html\" aria-current=\"page\">Anweisungen, die zu Befehlen wurden</a>",
 "msyZ4U5g39XPUtJKZN2Gxy":"<a href=\"../../guide/upgrading/kscriptjson.html\" aria-current=\"page\">kscript.json</a>",

@@ -206,6 +206,7 @@
 "l1gKzrgRhV3Uw8m0649k8s":"o primeiro item é o primeiro total, como faz <code>-&gt;scan()</code>: <code>[3, 5, 2]-&gt;reduce(fn(total, n) =&gt; $total + $n)</code> é <code>10</code>",
 "lEaLAKZ0SxEYywl9r5a09P":"<code>-&gt;since(other, in: months)</code>, <code>-&gt;since(other, in: years)</code> (também <code>days</code> e <code>weeks</code>)",
 "l_cyIBGQDDcCGbBkT_Kigd":"csv",
+"liq8PCFOsJbkcMSiTS_VmW":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> em uma só chamada",
 "ljk0CXWj0IhPlcfGe9HB0U":"<code>import KScript.UI</code>, depois <code>Window(title: &quot;Hi&quot;) { }</code>: um pacote só é citado em um import, e nada é importado silenciosamente",
 "m0OR_GJTTm88tLdGC8TD80":"<code>-&gt;common(count?)</code>, ou <code>-&gt;common(count?, least)</code> para o mais raro primeiro",
 "m4ojXh5-r4GeIrYmFeXjLE":"nada: <code>.env</code> e <code>.env.&lt;env&gt;</code> são lidos isoladamente, para <code>@env()</code>",

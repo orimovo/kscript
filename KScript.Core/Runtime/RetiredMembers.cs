@@ -79,6 +79,13 @@ namespace KScript.Runtime
             ("model", "avg", "Use ->average(column).", "average"),
             // One method takes the options: $url->with(path:, query:, fragment:) and $url->without(query, fragment).
             ("url", "with_query", "Use ->with(query: values).", null),
+            ("http_response", "with_status", "Use ->with(status: code).", null),
+            ("http_response", "with_header", "Use ->with(headers: { name: value }).", null),
+            ("http_response", "with_type", "Use ->with(type: content_type).", null),
+            ("http_response", "with_cookie", "Use ->with(cookie: @cookie(name, value, expires?: duration, ...)).", null),
+            ("http_response", "without_cookie", "Use ->without(cookie: name).", null),
+            ("http_response", "with_etag", "Use ->with(etag) for a hash of the body, ->with(etag_from: value) for a hash of a value, and weak for a weak tag.", null),
+            ("http_response", "with_cache", "Use ->with(cache: directives).", null),
             // Dates move by whole calendar units with ->add(years:, months:, weeks:, days:) and ->subtract(...), and by a
             // length of time with + and -: $date + 2h30m.
             ("date", "add_years", "Use ->add(years: n), or ->subtract(years: n) to go back.", null),

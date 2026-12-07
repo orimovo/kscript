@@ -63,6 +63,7 @@
 "Xy1clydkBjMQSUIwI5srtr":"<a href=\"../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> é a pasta para os caminhos relativos de autenticação e SQLite em <code>kscript.json</code>, em vez da pasta do projeto. Um caminho que sai dela é um erro.",
 "YEwgw_QzYvXEl6jjhgVS2P":"<a href=\"#reading-files\">Lendo arquivos</a>",
 "Ydv_9pkQVnV1Y52vk5IGai":"Arquivos que podem ser gerados novamente",
+"ZMmS_M5ULaI8tX3vDGsiJ3":"A instrução <code>config</code> faz o mesmo para um único script: <code>config(user)</code>.",
 "ZbX1Jgap57s6cY8WYTKwXs":"<a href=\"#reading-typed-settings\">Lendo configurações tipadas</a>",
 "Zo0nZZw-kfJmMbvD5xXt4s":"<code>-&gt;read()</code> lê um arquivo no formato que sua extensão indica: <code>notes.txt</code> como texto, <code>settings.json</code> como JSON, um arquivo <code>.yaml</code> ou <code>.csv</code> como dados, e uma imagem como seus bytes. Quando o arquivo não existe, você recebe <code>null</code>, ou o padrão que você informar:",
 "_WxXv0nUeFuWVhQRh6zVT1":"<code>recent.json</code> é lido como JSON, então o padrão também é uma lista. <code>-&gt;exists()</code> informa se um arquivo ou pasta existe e, sem nome, se a própria pasta já existe:",

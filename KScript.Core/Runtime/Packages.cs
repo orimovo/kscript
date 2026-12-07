@@ -15,6 +15,13 @@ namespace KScript.Runtime
 
     public delegate object MethodHandler(object target, CallContext call);
 
+    /// <summary>
+    /// A built-in method's everyday case, answered without binding: <paramref name="count"/> values given in their places
+    /// (<paramref name="first"/> and <paramref name="second"/>, or null past the count). It answers only what the handler
+    /// would answer for these exact values, and otherwise gives <see cref="Interpreter.NotCore"/>, for the long way.
+    /// </summary>
+    internal delegate object QuickMethod(object target, int count, object first, object second);
+
     /// <summary>Formats the text of <c>&lt;echo format="name"&gt;</c>, for example Markdown for a terminal.</summary>
     public delegate string EchoFormatter(string text, Interpreter interpreter);
 
@@ -77,6 +84,9 @@ namespace KScript.Runtime
         public CallableInfo Info { get; }
         public MethodHandler Handler { get; }
         public KScriptPackage Package { get; }
+
+        /// <summary>The everyday case without binding, where the method has one (see <see cref="QuickMethod"/>).</summary>
+        internal QuickMethod Quick { get; set; }
     }
 
     /// <summary>A variable that exists without being declared, such as <c>$args</c>.</summary>

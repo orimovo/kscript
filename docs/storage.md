@@ -171,7 +171,7 @@ echo $config.greeting
 echo $config->reload().greeting
 ```
 
-The `config` statement does the same for one script: `config(user: true)`.
+The `config` statement does the same for one script: `config(user)`.
 
 ## Where storage works
 

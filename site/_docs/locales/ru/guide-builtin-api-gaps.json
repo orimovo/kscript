@@ -165,6 +165,7 @@
 "m4a3ql-Uvm9V3_wVYCf4a6":"Совпавший именованный маршрут HTTP уже раскрывает своё имя как <code>$request.route</code>.",
 "m_m7NgUHCFxqGOdTK-ytn0":"kscript routes -v выводит объявленные HTTP-маршруты и их расположение в исходном коде. @route(name, ...) строит путь по известному имени маршрута. Экспорт OpenAPI описывает API-маршруты, выбранные его конфигурацией…",
 "mg0flRBE4ZXQgJ1JCVrMRS":"<code>cursor_paginate</code>, <code>upsert</code>, транзакционная массовая <code>insert</code> и <code>database-&gt;describe_table(table)</code>",
+"mhLkgORYSwRb4HnxlsSoXK":"Используй <code>@files(folder, pattern: ..., recursive)</code>, чтобы рекурсивно перечислить файлы по шаблону. Будущий glob API должен уметь больше.",
 "nIVqCTviMcbDYvwJ8QDHQa":"<a href=\"../../guide/builtin-api-gaps/collections-and-text.html\">Коллекции и текст</a>",
 "nounaAcTmbfCoTHlwyt8fY":"HTTP",
 "o2o-ld8IzpfJHd-GtEVzBd":"У значения есть контракт отображения. Определите аргументы обратного вызова и форму результата, прежде чем допускать несколько видов. Начните с <code>Array</code>, если метод нужен именно для отображения списков.",

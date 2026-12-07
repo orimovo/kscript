@@ -53,6 +53,11 @@ public class TimeLimitFrameworkTests
             Assert.Equal(new[] { "613\tPassed\tExamples.Slow(name: \"a b\")", "4\tFailed\tExamples.Quick" },
                 File.ReadAllLines(Path.Combine(folder, "KScript.Example.tsv")));
             Assert.Equal(4, inner.Messages.Count);
+            string failure = Assert.Single(File.ReadAllLines(Path.Combine(folder, "KScript.Example.failures.jsonl")));
+            using var json = System.Text.Json.JsonDocument.Parse(failure);
+            Assert.Equal("Examples.Quick", json.RootElement.GetProperty("name").GetString());
+            // The message names the exception's type, as the test log does.
+            Assert.Equal("Boom : it broke", json.RootElement.GetProperty("message").GetString());
         }
         finally
         {

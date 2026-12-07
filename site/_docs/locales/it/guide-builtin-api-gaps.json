@@ -92,6 +92,7 @@
 "VKJqEoQBEkhbV5Tl0-om4C":"Cosa garantirebbe",
 "Vc2Xi8UFfXV_UIvSYr6Hae":"Il middleware HTTP usa il contratto <code>fn(request: map, next: fn)</code> condiviso per il caricamento delle route e i controlli dell'editor.",
 "WDrmq6YphkyHhrJ83c7krU":"I template scrivono direttamente i percorsi degli asset. Il server serve i fogli di stile compilati al loro URL pubblico.",
+"WN9wc5Qs4eAu_XbEoMX0dn":"Usa <code>@files(folder, pattern: ..., recursive)</code> per elencare i file in modo ricorsivo con caratteri jolly. Una futura API glob dovrebbe supportare di più.",
 "X1AowsIlalGdGiQGigXgnz":"<a href=\"../../guide/builtin-api-gaps/first-priority-route-and-page-discovery.html\">Priorità prima di tutto: rilevamento di route e pagine</a>",
 "XDEY70VMicMITyGIPEVPeK":"Comportamenti da verificare · Documentazione KScript",
 "XfPDWVE36cJfz_BNXKllfg":"<code>cursor_paginate</code>, <code>upsert</code>, <code>insert</code> in blocco transazionale e <code>database-&gt;describe_table(table)</code>",

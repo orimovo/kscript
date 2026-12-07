@@ -110,6 +110,7 @@
 "X0uAF1hLFvDwVy4FxjMdLt":"Archivo de traducción",
 "XBO9bfDqsHaMIVGn7AX0te":"<code>@api(url, options: ...)</code> acepta opciones por llamada. <code>response-&gt;check()</code> lanza una excepción ante una respuesta fallida.",
 "XKBWFewqrLZulhzHWARwZL":"<code>set_if_absent</code>, <code>group</code> y <code>clear_group</code>",
+"XV2TN_0VkdHaOZDDR4mWoo":"Usa <code>@files(folder, pattern: ..., recursive)</code> para listar archivos de forma recursiva con comodines. Una futura API de glob tendría que admitir más que esto.",
 "Z1H3OHIyUxUY9y36iisAUV":"<code>@api('/path')</code> puede llamar a rutas del proyecto dentro del mismo proceso.",
 "ZZjvETIcd0hxCQ6Pb9Y99h":"Web y HTTP · Documentación de KScript",
 "Z_cnqZTaWEp5psZ1icemi6":"Primera prioridad: descubrimiento de rutas y páginas",

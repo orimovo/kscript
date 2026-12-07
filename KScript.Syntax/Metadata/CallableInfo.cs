@@ -109,6 +109,25 @@ namespace KScript.Metadata
 
         private bool? nonEmptyText;
 
+        private string convertedType;
+        private bool convertedRead;
+
+        /// <summary>
+        /// The built-in type a call's binder converts this parameter's argument to (int, float, number, bool, date or
+        /// duration), or null. Worked out once: every call of a built-in asks.
+        /// </summary>
+        public string ConvertedType
+        {
+            get
+            {
+                if (convertedRead) return convertedType;
+                string type = Type == null ? null : KScript.Syntax.Text.TypeText.WithoutOptional(Type);
+                convertedType = type is "int" or "float" or "number" or KType.Bool or KType.Date or "duration" ? type : null;
+                convertedRead = true;
+                return convertedType;
+            }
+        }
+
         public bool AcceptsModel => Type is KType.Model or ModelOrString;
 
         public string Label => PositionalOnly && FunctionSignature != null ? FunctionSignature.FunctionLabel + (Optional ? "?" : string.Empty)

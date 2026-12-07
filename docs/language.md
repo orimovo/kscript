@@ -472,6 +472,8 @@ fn save(path: string, overwrite: bool = false) {
 @save('out.txt', overwrite)
 ```
 
+Statements take flags the same way: `Tr(header)`, `Section(not numbered)`, `Task(every: 1h, run: @tidy, without_overlapping)`.
+
 Writing `overwrite: true` or `recursive: false` works too, but the editor suggests the flag instead ([KS6024](errors.md#ks6024)), with a fix that rewrites it as `overwrite` or `not recursive`.
 
 ### Argument types
@@ -2465,7 +2467,7 @@ for _file in $files {
 }
 ```
 
-`menu(multiple: true)` lets the answer pick several choices, such as `1, 3`, and stores a list of them in the menu's order (and `at:` a list of their positions).
+`menu(multiple)` lets the answer pick several choices, such as `1, 3`, and stores a list of them in the menu's order (and `at:` a list of their positions).
 
 ## Language models: KScript.AI
 

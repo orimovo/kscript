@@ -265,6 +265,7 @@
 "xpqfX6zRsPicaJT5oO0_Sn":"<a href=\"../../guide/upgrading/statements-that-became-commands.html\" aria-current=\"page\">Sentencias que se convirtieron en comandos</a>",
 "xs8h-4Mh6FymEijmvZv196":"una carpeta de la app",
 "yJBnZIQSTR4kfRJbKlfq3r":"<code>match $n { 1 =&gt; { } _ =&gt; { } }</code>, los mismos casos que una expresión match",
+"yNqChoJhzw_ULHMxgDP3lF":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> en una sola llamada",
 "yitc6hRXbmjbzKSw6itQ4u":"kscript convert convierte un script de una forma a la otra y renombra las importaciones que apuntan a él. Consulta El formato .kscript.",
 "yy0N9ubbLEnRMi7sveAThi":"La línea de comandos · Documentación de KScript",
 "z1_RTjJ5q94fdlk3VW_ZnJ":"<code>age?: int</code> (<code>T?</code> sigue valiendo para un parámetro que puede ser nulo)",

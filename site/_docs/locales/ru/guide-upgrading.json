@@ -60,6 +60,7 @@
 "DwMEc5K7Nv9UE-OG8-gCFc":"<code>kscript check --fix</code> переписывает написания, отмеченные в списке ниже как <strong>исправление</strong>, и переименовывает операторы и аргументы, которые только сменили имя. Он работает и с файлом, который не запускается из-за них. Остальное — ошибки, в сообщении которых сказано, что писать; редактор предлагает быстрое исправление для большинства из них.",
 "EFGMySpMV2RAfR5YuaI1vX":"число",
 "EPHKBjOTm0H-i3hFROPZK1":"<code>'/users/{id}'</code>, <code>'\\d{3}'</code>, <code>'a { color: red }'</code> или удвоенные фигурные скобки (<code>&quot;/users/{{id}}&quot;</code>): <code>{ }</code> в двойных кавычках всегда содержит выражение, с чего бы он ни начинался, поэтому <code>&quot;{ User-&gt;count() } users&quot;</code> и <code>&quot;{ 1 + 2 }&quot;</code> подставляются",
+"EdBdnKOmp5fVabhl2ozuuJ":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> одним вызовом",
 "EuDKb9j8vgyuNGaFM6BcGR":"Владеемые строки и пользователи файлов",
 "F1GoNaGQ9i3wY9PlXgSRCK":"<a href=\"../../guide/upgrading/arguments.html\">Аргументы</a>",
 "FLFFPDCfWGOkO3j8b-b2QG":"исправить (KS6010)",

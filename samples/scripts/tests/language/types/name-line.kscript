@@ -1,0 +1,11 @@
+// A line such as 'ADA is here': the pattern is a const, so other types and
+// tests can reuse it, and the type still knows its named groups.
+type NameLine with [string] {
+  pattern: $name_line
+
+  fn name(): string => .group('name')
+  fn rest(): string => .group('rest')
+}
+
+/// A name in capitals, then 'is', then the rest of the line.
+const $name_line = /^(?<name>[A-Z]+) is (?<rest>.+)$/

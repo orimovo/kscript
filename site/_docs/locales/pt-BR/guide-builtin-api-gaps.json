@@ -132,6 +132,7 @@
 "fe6OmYvoXMn2wQUWmuqfpa":"<a href=\"#existing-apis-to-surface-in-the-reference\">APIs existentes a destacar na referência</a>",
 "fmvEbRdWTld_4IpYJx3sMV":"Texto e datas",
 "fyJTmJWHIHW0F43SRjAA9T":"Percorra grandes conjuntos de dados que mudam usando uma ordenação estável e um cursor, sem contar todas as linhas correspondentes.",
+"gq5An9PGwX6SPXEtsgg7iy":"Use <code>@files(folder, pattern: ..., recursive)</code> para listar arquivos recursivamente com curingas. Uma futura API de glob precisaria suportar mais do que isso.",
 "h3xDErtbtc4zoaBSoLrQ0r":"Gere entradas de sitemap a partir de uma seleção pública explícita de rotas, somada a quaisquer URLs dinâmicas fornecidas pela aplicação. Construa sobre <code>@routes()</code> assim que ele existir.",
 "hnJd6ux-xTDkFfMsqrv67G":"Nomes dos parâmetros de caminho, na ordem do caminho.",
 "i2QJIXUQYT7VGslDoxqSY1":"<code>@with_temp_file(fn)</code> e <code>@with_temp_folder(fn)</code>",

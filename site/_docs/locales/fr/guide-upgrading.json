@@ -271,6 +271,7 @@
 "z1N9F4KfwkN3QB9xA8gdcj":"<code>type Tree extends Mask { layout: ..., symbols: { ... } }</code> : seul un type qui étend <code>Mask</code> est un masque, et ses membres n'ont pas besoin de types",
 "zP52LKD1My5f0z_BIRzFEd":"<code>Repo($data)</code>, <code>Repo(name: 'x')</code>, <code>OutOfStock(item: 'tea')</code> : appeler le nom crée la valeur",
 "zPMA3RsxBU1-wfH_iNVbnB":"<a href=\"../guide/upgrading/files.html\">Fichiers</a>",
+"zUSuHFhZgPZhsY682W0vqK":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> en un seul appel",
 "zcLmNfLf4mpSnvXN8yH8MX":"<a class=\"prev\" href=\"../../guide/upgrading/text-names-and-values.html\"><span>Précédent</span>Texte, noms et valeurs</a><a class=\"next\" href=\"../../guide/upgrading/types-models-and-errors.html\"><span>Suivant</span>Types, modèles et erreurs</a>",
 "zcO5ckSK2aKT5NRIMkajNj":"affiche le numéro de version"
 }

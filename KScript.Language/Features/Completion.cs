@@ -316,6 +316,10 @@ namespace KScript.Language.Features
             {
                 return members;
             }
+            if (RuleConstantCompletions(analysis, offset) is List<CompletionItem> ruleConstants)
+            {
+                return ruleConstants;
+            }
             if (SigilCompletions(analysis, offset) is List<CompletionItem> sigil)
             {
                 return sigil;

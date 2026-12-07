@@ -421,6 +421,7 @@ namespace KScript.Language.Agents
 
             w.Append($"Start with the [function and type index]({Folder}/index.md) and [package references]({Folder}/packages/).\n\n");
             w.Append("Use `search_docs` to find KScript APIs and `lookup` to confirm signatures and examples. In VS Code, the KScript extension provides these tools through KScript Docs. Other MCP clients can use `kscript mcp`.\n\n");
+            w.Append("To try code before putting it in a file, run `kscript -r '$prices = [2.5, 4]; echo $prices->sum()'` (single quotes; `;` separates statements), pipe a file to `kscript -`, or pipe lines to `kscript shell`, which prints each line's value and type. All three run in this project, with its packages and `$config`.\n\n");
             int guidanceAt = w.Length;
             w.Append("## Syntax\n\n");
             w.Append(project.IsXml ? "```xml\n" + CrashCourseXml() + "\n```\n\n" : "```kscript\n" + CrashCourse + "\n```\n\n");
