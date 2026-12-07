@@ -107,14 +107,26 @@ public class MethodGuideTests
             {
                 (string code, List<string> lines) = Claims(fence.Groups[2].Value);
                 string output;
+                // Each example runs in a folder of its own, app folders included, so the files and databases it makes
+                // don't meet another's or the computer's own. KScript.Tests runs one test at a time, so the variable
+                // can't leak into another test.
+                string folder = Path.Combine(Path.GetTempPath(), "kscript-method-guides", Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                string storage = Environment.GetEnvironmentVariable(AppFolders.RootVariable);
+                Environment.SetEnvironmentVariable(AppFolders.RootVariable, Path.Combine(folder, "apps"));
                 try
                 {
-                    output = ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), $"method-guide-{type.Replace("[]", "-list")}.kscript"));
+                    output = ScriptRunner.Run(code, path: Path.Combine(folder, $"method-guide-{type.Replace("[]", "-list")}.kscript"));
                 }
                 catch (KScriptException e)
                 {
                     problems.Add($"->{name}(): the example stops with {e.Message}");
                     continue;
+                }
+                finally
+                {
+                    Environment.SetEnvironmentVariable(AppFolders.RootVariable, storage);
+                    try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
                 foreach (Match m in Result.Matches(output))
                 {
