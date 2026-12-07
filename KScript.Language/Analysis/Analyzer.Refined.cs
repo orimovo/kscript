@@ -589,9 +589,11 @@ namespace KScript.Language.Analysis
                 // A record read from text: its pattern must match.
                 MarkupElement withPattern = RefinementChain(element).FirstOrDefault(e => e.GetAttribute("pattern") != null);
                 if (withPattern != null && literal is string text && withPattern.GetAttribute("parse") == null
-                    && RegexValue.TryParse(withPattern.GetAttributeValue("pattern"), out RegexValue regex, out _) && !SafeMatch(regex, text))
+                    && RuleValue(withPattern, "pattern") is object written
+                    && (written as RegexValue ?? (RegexValue.TryParse(Values.ToStr(written), out RegexValue parsed, out _) ? parsed : null)) is RegexValue regex
+                    && !SafeMatch(regex, text))
                 {
-                    return $"'{text}' doesn't fit {name}: it must match {withPattern.GetAttributeValue("pattern").Trim()}.";
+                    return $"'{text}' doesn't fit {name}: it must match {(written is RegexValue named ? named.Text : Values.ToStr(written).Trim())}.";
                 }
                 if (withPattern == null && literal is double && element.Name == "type" && !RefinementChain(element).Any(e => e.GetAttribute("parse") != null))
                 {
@@ -763,21 +765,22 @@ namespace KScript.Language.Analysis
                 else Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, graphProblem);
                 return;
             }
-            if (!IsBuiltInTypeName(name) || TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } options) return;
-            TypeRules rules = TypeRules.FromOptions(options, out string error);
+            if (!IsBuiltInTypeName(name) || TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } written) return;
+            ReferenceArgumentConstants(t, written, span);
+            TypeRules rules = TypeRules.FromOptions(KnownArguments(written), out string error);
             string problem = error ?? rules?.ProblemFor(BuiltInTypeName(name), t);
             if (problem != null) Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem);
         }
 
         /// <summary>A uuid(v: 4), email(domains: [...]) or password(min: 12) literal that breaks the arguments given where it is used.</summary>
-        private static string TypeArgumentProblem(string type, string root, object value)
+        private string TypeArgumentProblem(string type, string root, object value)
         {
             int open = type.IndexOf('(');
             if (open < 0 || !type.EndsWith(")", StringComparison.Ordinal))
             {
                 return null;
             }
-            var options = TypeRef.ParseArgs(type.Substring(open + 1, type.Length - open - 2));
+            var options = KnownArguments(TypeRef.ParseArgs(type.Substring(open + 1, type.Length - open - 2)));
             if (options == null) return null;
             TypeRules rules = TypeRules.FromOptions(options, out _);
             string problem = rules?.CheckPlain(value, item => PlainAs(root, item)).FirstOrDefault();
@@ -796,20 +799,20 @@ namespace KScript.Language.Analysis
 
         private readonly Dictionary<MarkupElement, TypeRules> staticTypeRules = new Dictionary<MarkupElement, TypeRules>();
 
-        private static TypeRules ReadRules(MarkupElement type)
+        private TypeRules ReadRules(MarkupElement type)
         {
             var options = new List<KeyValuePair<string, object>>();
             foreach (string name in TypeRules.Attributes)
             {
-                MarkupAttribute attr = type.GetAttribute(name);
-                if (attr?.Value == null)
+                // The written text, or the value of the const it names (pattern: $name_line).
+                object value = type.GetAttribute(name)?.Value == null ? null : RuleValue(type, name);
+                if (value == null)
                 {
                     continue;
                 }
-                object value = attr.ValueText;
-                if (name is "one_of" or "not")
+                if (name is "one_of" or "not" && value is string written)
                 {
-                    value = TypeRules.PlainItems(attr.ValueText);
+                    value = TypeRules.PlainItems(written);
                     if (value == null)
                     {
                         return null;

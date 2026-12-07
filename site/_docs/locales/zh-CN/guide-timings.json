@@ -38,6 +38,7 @@
 "RCB1xw7rvDb0jJBUlh8i4h":"阅读汇总 · KScript 文档",
 "RGfF_ifRxAD0vw4x49qLuN":"<a href=\"https://www.speedscope.app\">speedscope</a>（把文件拖进去即可）。",
 "RnxC-Ul3ISOhobhWHqS0DW":"耗时信息输出到 stderr。<code>kscript --timings app.kscript &gt; out.txt</code> 会保存脚本输出的内容，同时仍然显示耗时。",
+"RzHYK9zYWLO5A51uaj2C9B":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>上一页</span>统计测试、检查和服务器的耗时</a><a class=\"next\" href=\"../../guide/shell.html\"><span>下一页</span>Shell 与内联代码</a>",
 "SFAmxSpiV4rfMgtd4z7hS2":"用 KScript 编写的函数，例如 <code>fn fib(n: int)</code>，并附上声明它的文件和行号。类型的方法和扩展方法也计入这里。",
 "SbT3fl-z5oI8WgqUfuAha0":"把耗时保存到文件 · KScript 文档",
 "TX_PU6C6oXDPEbn3MVIUlv":"<code>Total</code>：从开始到结束的时间，包括它发起的调用。函数调用自身时，只计算最外层的调用，以免重复计时。",

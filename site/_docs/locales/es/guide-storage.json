@@ -94,6 +94,7 @@
 "vZ0XY8yYElzVpJnWLLdQpf":"Mover las carpetas",
 "vwvfkgDQ8vBgqglD39d6sU":"<a href=\"../../guide/storage/introduction.html\" aria-current=\"page\">Introducción</a>",
 "wgd0Gv5VavhDn0UOsoXuLv":"La aplicación a la que pertenecen las carpetas",
+"wgztIx9wdLP5XqTVn-iglS":"La sentencia <code>config</code> hace lo mismo para un solo script: <code>config(user)</code>.",
 "x7XcdhCZVgdNlW15DsAs_K":"<code>@app_name()</code> te indica el nombre que recibe un script. Los caracteres que no pueden formar parte de un nombre de carpeta, como <code>/</code> y <code>:</code>, se convierten en guiones.",
 "y5TMXEkwLpDmqEhpSvbRgj":"En Windows, la configuración se guarda en la carpeta <code>AppData</code> de perfil móvil, así que sigue a la persona a otro equipo, y todo lo demás se queda en <code>LocalAppData</code>. macOS guarda la configuración, los datos y el estado juntos en Application Support, como hacen las aplicaciones de Mac. En Linux, el nombre de la carpeta va en minúsculas y con guiones, así que <code>Life Lab</code> pasa a ser <code>life-lab</code>, y se usan las variables <code>XDG_*</code> cuando contienen una ruta absoluta.",
 "yDX5nlW0oxNiOsedOvgVlP":"KScript.Cache guarda su caché de archivos en la carpeta <code>cache</code> (consulta <a href=\"../../guide/cache.html\">Caching</a>).",

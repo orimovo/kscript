@@ -96,6 +96,7 @@
 "PuIk1Gsi_kmkh_rpWHbTKO":"to: 블록이 끝나면 문서를 저장해요. 확장자가 형식을 정하며, 경로 목록을 쓰면 여러 형식으로 저장해요:",
 "PwJ_mkAMEsbtqL9GPBaPLe":"한 가지 크기(<code>'2.5cm'</code>), 또는 <code>'2cm 3cm'</code>(위·아래, 좌·우), 또는 CSS처럼 네 가지 크기. 크기는 <code>mm</code>, <code>cm</code>, <code>in</code> 또는 <code>pt</code>일 수 있으며, 따옴표로 감싸요.",
 "QjH5P6zbpujsvJPnWCzTjw":"<a href=\"../../guide/documents/templates.html\">템플릿</a>",
+"QsCZE9ayGromEQJVcVAsRh":"<code>Paragraph(lines)</code>은 주소나 시처럼 줄바꿈을 그대로 둡니다. <code>align:</code>(left, center, right, justify)는 문서의 정렬을 덮어씁니다.",
 "R2PAlb6zpIiBgmZRuEGHKa":"<a href=\"../../guide/documents/writing-text.html\" aria-current=\"page\">텍스트 작성</a>",
 "RYqlK5XSPXXJ_5FAxZHrl5":"<a href=\"../../guide/documents/commands.html\">명령어</a>",
 "S3A54xeLtlTTtTfN_5rigJ":"<code>^[text]</code>는 페이지 하단에 번호가 매겨진 각주를 넣어요 (Word에서는 실제 각주로, HTML과 Markdown에서는 문서 끝에 주석으로 표시돼요). <code>[#id]</code>는 해당 id를 가진 섹션, 표, 그림 또는 수식의 번호로 바뀌어요. 그래서 단어는 직접 써야 해요. <code>Section [#methods]</code>는 &quot;Section 2&quot;로, <code>Equation [#eq-speed]</code>는 &quot;Equation (3)&quot;으로 표시돼요. PDF와 Word에서는 번호가 링크로 표시돼요.",

@@ -215,6 +215,7 @@
 "nrPPIi7jNP1fMaZaKRXXez":"ファイル · KScript ドキュメント",
 "o2VIkKfP1XmzBkO7EKPBj0":"<code>if $n lt 10</code>、<code>ge</code>、<code>eq</code>、<code>ne</code>を<code>.kscript</code>ファイルで使用します",
 "oTAGkR2ZvUAi2kbpcaFz3E":"テキスト、レスポンス",
+"o_JM4e-t1A5s8WkRo7o8pO":"1 回の呼び出しで <code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code>",
 "ojOvZhsSO7b7HMU8s2QiQ6":"<code>-&gt;common(count?)</code>、または最も珍しいものを最初にする<code>-&gt;common(count?, least)</code>",
 "p0K974ijeIv7oz6lgjAzM4":"ロガー",
 "pnM04j3X5u0XO3mOVskxBL":"レスポンス",

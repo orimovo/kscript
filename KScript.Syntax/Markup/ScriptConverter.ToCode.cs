@@ -733,8 +733,9 @@ namespace KScript.Syntax.Markup
                     {
                         return null;
                     }
-                    string written = name switch
+                    string written = KScript.Metadata.RuleConstants.TryRead(value, out _, out _) ? value.Trim() : name switch
                     {
+                        // pattern="$name_line" names a const, written as it is: pattern: $name_line.
                         "pattern" => value.StartsWith('/') ? value : Quote(value),
                         "min" or "max" => NumberText.IsNumber(value) ? value : Quote(value),
                         "one_of" or "not" => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",
@@ -1104,6 +1105,11 @@ namespace KScript.Syntax.Markup
                 ElementInfo element = Elements?.Invoke(ElementInfo.BareName(e.Name));
                 AttributeInfo info = element?.GetAttribute(a.Name);
                 bool text = info != null && info.Kind is AttributeKind.Template or AttributeKind.Path;
+                if (info?.Kind == AttributeKind.Bool && CodeArguments.IsBoolWord(a.ValueText.Trim().ToLowerInvariant()))
+                {
+                    // <tr header="yes"> becomes Tr(header), and numbered="no" becomes not numbered: a yes/no option is a flag.
+                    return FlagText.IsYes(a.ValueText.Trim()) ? a.Name : "not " + a.Name;
+                }
                 if (CodeArguments.TakesFunctions(ElementInfo.BareName(e.Name), info))
                 {
                     // <spawn fn="send"> becomes spawn(fn: @send): a function is @name wherever one is named.

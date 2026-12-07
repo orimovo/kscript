@@ -55,7 +55,7 @@ fn sign_up(form: map, request: map) {
 }
 
 /// The site's address, for links in emails.
-fn site(request: map) => ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
+fn site(request: map) => "{$request.scheme ?? 'http'}://{$request.headers.host ?? 'localhost'}"
 
 /// Emails a user the link that verifies their address.
 fn send_verification(user: map, request: map) {

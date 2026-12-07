@@ -13,10 +13,10 @@ import KScript.Http
 
 Routes {
   Get(path: /orders/42) {
-    return @response({ id: 42, total: 18.5 })->with_header('X-Order-Status', 'paid')
+    return @response({ id: 42, total: 18.5 })->with(headers: { 'X-Order-Status': 'paid' })
   }
   Get(path: /orders/7) {
-    return @response({ error: 'No order 7' })->with_status(404)
+    return @response({ error: 'No order 7' })->with(status: 404)
   }
 }
 ```

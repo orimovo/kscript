@@ -227,6 +227,7 @@
 "gqxkCayvMpFtL5AUxCw-0o":"<code>kscript</code> 自体でエラーが発生しました。スクリプトの実行中に発生した場合も含みます。",
 "hSKY4uIzm1hgZrLdOF7A9c":"ジェネレーターとプロジェクトテンプレートはすべてこの方式で動作します。プロジェクト内では、<code>kscript check</code>が2つ目の型を宣言しているファイルについて警告(KS6008)を出し、どこへ移動すべきかを示します。プロジェクト外で単独に実行されるスクリプトは、型をそのスクリプト内に保持できます。<a href=\"../../guide/components.html#types-that-belong-to-a-component\">コンポーネント</a>は、そのブロック内でのみ使用される型、列挙型、エラー、モデルを保持できます。",
 "hgYlM_lqketX31q5Qm6-od":"プロジェクトの開始: kscript make project",
+"iOjUvQsh7CfRAVqDXNiunU":"<a class=\"prev\" href=\"../guide/shell/the-shell.html\"><span>前へ</span>シェル</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>次へ</span>はじめに</a>",
 "iSqXOgZqN8vz1UGq15y9tY":"<code>jit</code>は、インストール済みの kscript がリリースビルドのとき、プロジェクトをどこで実行するかを指定します。<code>true</code>を指定すると、数秒かかるループを持つスクリプト向けに、スクリプトも<a href=\"../../guide/install.html#the-jit-runtime\">JIT ランタイム</a>で実行されます。<code>false</code>は、<code>kscript serve</code>をインストール済みの kscript の中で実行し続けます。指定しない場合、<code>kscript serve</code>は JIT ランタイムで実行されますが、スクリプトは JIT ランタイムでは実行されません。<code>--jit</code>、<code>--no-jit</code>、<code>KSCRIPT_JIT</code>がこれより優先されます。",
 "ioygPBXIweMuiFOFMy9SYo":"<code>kscript make project my-site --template fullstack</code>は、ホームページ、レイアウト、APIのヘルスチェックエンドポイント、そのエンドポイントのテストを備えたサイトを作成します。プロジェクトに合わせて、データベース、サインイン、キャッシュ、Dockerのオプションを選んでください。",
 "isiyB2dqGWNKKXohxjUiI9":"Requests/new-person.kscript。型付きのボディを持ちます。",

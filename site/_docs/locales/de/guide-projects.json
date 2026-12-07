@@ -276,6 +276,7 @@
 "vS5GIhEMNhbe2t30uakDPc":"<a class=\"prev\" href=\"../guide/debugging/what-the-debugger-doesnt-do-yet.html\"><span>Zurück</span>Was der Debugger noch nicht kann</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>Weiter</span>Einführung</a>",
 "vg5LdrEL2iwohGorcvQeID":"Fügt eine <code>Dockerfile</code>, <code>.dockerignore</code> und <code>compose.yaml</code> hinzu, mit einem Postgres- oder MySQL-Dienst für diese Datenbanken, sowie <code>make up</code> / <code>make down</code>.",
 "vgoXm2VgBmRE1H20h1kX0S":"Tests für die Regeln und das Skript, ausgeführt mit <code>kscript test</code>.",
+"vhdVFXab7NQXM5k45JtmXv":"<a class=\"prev\" href=\"../guide/shell/the-shell.html\"><span>Zurück</span>Die Shell</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>Weiter</span>Einführung</a>",
 "vhjrIHZoRdaT4xpqdz6rP3":"Eine Web-App mit ihrer API: --template fullstack",
 "w0zUxo1tBe7yrIfP4-pv6e":"_components/hero.kscript, verwendet als &lt;hero title=&quot;…&quot; sub-title=&quot;…&quot; /&gt;.",
 "wLLUXB8QdAQPbi5GucR8_I":"Die <a href=\"../../guide/storage.html#the-folders\">App-Ordner</a> jeder App: KScript.Auth-Benutzer, Sitzungen und API-Token, die in ihrem Standardordner liegen, sowie <code>@storage()</code>-Dateien und der Dateicache",

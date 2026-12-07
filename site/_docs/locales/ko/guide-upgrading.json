@@ -228,6 +228,7 @@
 "pDQZragTqL7Fgg4adUech5":"<code>model Post extends [Timestamps, SoftDeletes] { … }</code>: KScript.Data의 내장 믹스인",
 "pNEJkiUzRCo8pMlhpjM4YI":"<a href=\"#methods-and-fields\">메서드와 필드</a>",
 "pZAYynhhOqsa97nzxukCyL":"파일 사용자는 uuid id를 가지고, 기본 제공 <code>User</code>는 숫자 키를 가집니다. <code>kscript publish User</code>로 공개하고 uuid 키를 주면, 세션, API 토큰, 소유자가 같은 사람을 계속 찾습니다:",
+"phiuJL9UE1UrQTLE7pcK2l":"한 번의 호출로 <code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code>",
 "ptWd7BfF7xhIPD-5NapbnB":"<a href=\"../guide/upgrading.html\" aria-current=\"page\">변경 사항</a>",
 "q-ZOsNFFvZ-Z5KK5vGa1g0":"<a href=\"#text-names-and-values\">텍스트, 이름, 값</a>",
 "q6RSR18MOj5HnwPd6oF67r":"목록, 맵",

@@ -39,6 +39,7 @@
 "Lmsl_1Ivu4vK1m32NwYU1m":"スクリプトの場合、<code>--timings</code> はスクリプト名の前に置きます。後ろに置くと、<code>--timings</code> はスクリプト自身の引数(<code>$args</code>)の 1 つになります。",
 "MoRzrdp1fZ8xkyikvUoQKe":"<code>--timings</code> はスクリプトだけでなく kscript 自身のコマンドでも使えます。コマンドの後なら、どこに置いてもかまいません:",
 "OwP8WVnRO1PyBk4qvd6nKo":"<a href=\"../guide/timings/saving-the-timings-to-a-file.html\">計測結果をファイルに保存する</a>",
+"PTJHda0UV3z2AL681fJpD5":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>前へ</span>テスト、チェック、サーバーの計測</a><a class=\"next\" href=\"../../guide/shell.html\"><span>次へ</span>シェルとインラインコード</a>",
 "Pje4Q_Q-d4UkeFQ_oxWHu-":"フェーズ",
 "Q2tNIEgkQkxfATuosrizdR":"<a class=\"prev\" href=\"../../guide/timings.html\"><span>前へ</span>実行時間の計測</a><a class=\"next\" href=\"../../guide/timings/reading-the-summary.html\"><span>次へ</span>集計の読み方</a>",
 "Q9pkHpgmS40v8Wnh43MTwC":"<code>fn(word) =&gt; $word-&gt;count() &gt; 3</code> のような短い関数。書かれた場所も表示します。",

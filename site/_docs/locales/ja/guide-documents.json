@@ -45,6 +45,7 @@
 "8uQPH8RMnXZL2kVQwmmWhg":"要素",
 "952ujT8ivVwh_WGAj092L5":"はじめるには、<code>import KScript.Document</code>を使います。これは<code>Document</code>と、その中に入れる要素を読み込みます。<code>Document</code>ブロック内はすべて通常のKScriptなので、要素の間で<code>for</code>、<code>if</code>、変数や関数を使えます。たとえば、表をデータから生成したり、リストの各項目についてセクションを繰り返したりできます。",
 "9oD98mT1JPpcquDm761Hno":"テンプレートは、ドキュメント全体の見た目です。<code>template:</code>で全体の見た目を選びます。その後、<a href=\"../../guide/documents.html#page-and-style\">ページとスタイル</a>の下にあるすべての設定で、見た目を変更できます。",
+"A15BGVo0Mw0smysblRwn8D":"<code>Paragraph(lines)</code> は住所や詩のように改行をそのまま残します。<code>align:</code>(left、center、right、justify)は文書の揃え方を上書きします。",
 "AVXxkqZg130O8MRLw9hBAT":"<a href=\"#figures\">図</a>",
 "AYZvJlpk86jOZnZPSB7CjE":"<code>Markdown</code>はMarkdownを文書の内容として追加します。<code>#</code>見出しは（レベルに応じてネストされた）セクションになり、段落、リスト、表、コードブロック、引用、<code>---</code>罫線、<code>![caption](image.png){#id}</code>図を含めることができます。見出しと数式にはidを付けられます：<code>## Results {#results}</code>、<code>\\[ E = mc^2 \\] {#eq-energy}</code>。",
 "B5nqU5mjircd2N0vf1KCf_":"LaTeX のフェンスも文書です。<code>-&gt;convert(to: html)</code>、<code>-&gt;convert(to: markdown)</code>、<code>-&gt;words()</code>、<code>-&gt;pages()</code> を持ち、<code>-&gt;save('paper.pdf')</code> または <code>-&gt;save('paper.docx')</code> でレンダリングします。KScript は <a href=\"../guide/components.html#components-in-documents\">文書パート</a> が読むのと同じ LaTeX を読みます。つまりセクション、段落、リスト、数式、引用、図、一般的な文章コマンドです。読めないコマンドはエラーとなり、フェンスのレンダリング時にその名前を示します。<code>-&gt;save('paper.tex')</code> を使うと、pdflatex などの LaTeX エンジン向けに LaTeX をそのまま残せます。",

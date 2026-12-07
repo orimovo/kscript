@@ -48,7 +48,7 @@ Document(
 
     Paragraph "The conversion rate is the share of visitors who sign up:"
 
-    Math(numbered: false) "r = \frac{\text{sign-ups}}{\text{visitors}}"
+    Math(not numbered) "r = \frac{\text{sign-ups}}{\text{visitors}}"
 
     Section(title: 'By quarter') {
       for q in $quarters {

@@ -205,6 +205,7 @@
 "rWtRrj6QHIYLhbzf8O9-PT":"<a class=\"prev\" href=\"../../guide/documents/documents-from-source.html\"><span>Anterior</span>Documentos de origen</a><a class=\"next\" href=\"../../guide/documents/writing-text.html\"><span>Siguiente</span>Escribir texto</a>",
 "rgsJ90UaxGxOTwY9WFZLft":"<a href=\"../../guide/documents/footnotes-and-cross-references.html\" aria-current=\"page\">Notas al pie y referencias cruzadas</a>",
 "rzj1CB2upKv7tIt8K3M4AV":"Un archivo LaTeX para <code>pdflatex</code>, con <code>\\section</code>, <code>\\label</code>/<code>\\ref</code>, <code>amsmath</code>, <code>booktabs</code> y <code>\\bibitem</code>s. Las imágenes se referencian mediante su ruta.",
+"s5-Uc2ZuZ5UZmUYMkrv-9h":"<code>Paragraph(lines)</code> conserva los saltos de línea, como en una dirección o un poema. <code>align:</code> (left, center, right, justify) sustituye la alineación del documento.",
 "s584Ej-9r7g_lmNIFMrwiN":"Tablas · Documentación de KScript",
 "sBRX9T3OCnDx1N7zqJlUXT":"<a href=\"../../guide/documents/maths.html\">Matemáticas</a>",
 "sQfNn_6xsATnG4poaGjFrz":"<code>into:</code> conserva el documento en una variable (o además de ello), para que puedas guardarlo más tarde o convertirlo en texto:",

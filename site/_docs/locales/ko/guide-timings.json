@@ -63,6 +63,7 @@
 "bzHypy5v4zcS5_JnstnIEP":"<a href=\"#phases\">단계</a>",
 "c3hjW_HmmMo83_4_NNvAaG":"두 번째 표는 자체 시간이 가장 많이 걸린 것을 나열하므로, 맨 위 줄이 실제로 시간이 쓰인 곳입니다. 각 줄은 다음 종류 중 하나입니다:",
 "cAhaAsvq0AVZo7N4V3462M":"파일 이름은 위처럼 <code>--timings</code> 바로 뒤에 쓰거나, <code>--timings=timings.json</code>처럼 <code>=</code> 뒤에 쓸 수 있습니다. <code>--timings</code> 다음 단어는 <code>.json</code>로 끝날 때만 파일로 받아들입니다. 스크립트는 그렇게 끝나지 않기 때문입니다. 파일의 폴더가 없으면 kscript가 만듭니다.",
+"cH6poszZsB3INsCsZtc07X":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>이전</span>테스트, 검사, 서버 측정</a><a class=\"next\" href=\"../../guide/shell.html\"><span>다음</span>셸과 인라인 코드</a>",
 "cMSwCdbPUww0YGBsYMJYfo":"<a href=\"https://ui.perfetto.dev\">Perfetto</a>(파일을 끌어다 놓으세요) 또는 Chrome의 <code>chrome://tracing</code>.",
 "ca8ml4JepUxLwoQguGyVTl":"스크립트의 텍스트를 구조로 바꾸는 단계.",
 "dWpJ1ghuFuuyDO_5g1XisH":"단계",

@@ -156,3 +156,23 @@ test('KScript page commands have a different scope from ordinary HTML tags', asy
   assert.match(scopeOf(tokens, 'slot'), /keyword\.control\.page\.kscript/);
   assert.match(scopeOf(tokens, 'p'), /entity\.name\.tag\.html/);
 });
+test('a regex in an attribute is coloured part by part, &lt; and &gt; included', async () => {
+  const grammar = await load();
+  const tokens = tokenize(grammar, [
+    '<let name="line" value="/^(?&lt;name&gt;[A-Z]+) is .+$/i" />',
+    '<if test="$s->matches(/\\d+|x/)">yes</if>',
+    '<a href="/about/">About</a>',
+  ].join('\n'));
+  // Only tokens inside a regex: the attribute called name isn't the group called name.
+  const regex = tokens.filter((t) => /string\.regexp\.kscript/.test(t.scopes));
+  assert.match(scopeOf(regex, '^'), /keyword\.control\.anchor\.regexp\.kscript/);
+  assert.match(scopeOf(regex, '?&lt;'), /punctuation\.definition\.group\.regexp\.kscript/);
+  assert.match(scopeOf(regex, 'name'), /variable\.other\.group-name\.regexp\.kscript/);
+  assert.match(scopeOf(regex, '&gt;'), /punctuation\.definition\.group\.regexp\.kscript/);
+  assert.match(scopeOf(regex, 'A-Z'), /constant\.other\.character-class\.range\.regexp\.kscript/);
+  assert.match(scopeOf(regex, 'i'), /keyword\.other\.flag\.regexp\.kscript/);
+  assert.match(scopeOf(regex, '\\d'), /constant\.other\.character-class\.regexp\.kscript/);
+  assert.match(scopeOf(regex, '|'), /keyword\.operator\.or\.regexp\.kscript/);
+  // A path with no regex signs stays a path.
+  assert.ok(!tokens.some((t) => t.text.includes('about') && /regexp/.test(t.scopes)), '/about/ is not a regex');
+});

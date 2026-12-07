@@ -188,16 +188,17 @@ public class ArgumentConventionTests
         Analyzer.Analyze(code, Path.Combine(Path.GetTempPath(), "conventions", "a.kscript")).Diagnostics.ToList();
 
     [Theory]
-    [InlineData("import KScript.Terminal\ninput(to: name) \"Name? \"\necho $name", "import KScript.Terminal\ninput(into: name) \"Name? \"\necho $name")]
-    [InlineData("import KScript.Terminal\npicker(into: f, must-exist: false) \"File? \"\necho $f", "import KScript.Terminal\npicker(into: f, must_exist: false) \"File? \"\necho $f")]
-    [InlineData("import KScript.Terminal\nmenu(into: c, options: ['a'], index: i) \"Pick\"\necho \"{ $c } { $i }\"", "import KScript.Terminal\nmenu(into: c, options: ['a'], at: i) \"Pick\"\necho \"{ $c } { $i }\"")]
-    [InlineData("import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on-click: { $n += 1 }) \"{$n}\"\n}", "import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on_click: { $n += 1 }) \"{$n}\"\n}")]
-    public void CheckFixRenamesAnOldArgument(string code, string expected)
+    [InlineData("import KScript.Terminal\ninput(to: name) \"Name? \"\necho $name", "import KScript.Terminal\ninput(into: name) \"Name? \"\necho $name", 1)]
+    // The rename and the flag form (not must_exist) are two fixes.
+    [InlineData("import KScript.Terminal\npicker(into: f, must-exist: false) \"File? \"\necho $f", "import KScript.Terminal\npicker(into: f, not must_exist) \"File? \"\necho $f", 2)]
+    [InlineData("import KScript.Terminal\nmenu(into: c, options: ['a'], index: i) \"Pick\"\necho \"{ $c } { $i }\"", "import KScript.Terminal\nmenu(into: c, options: ['a'], at: i) \"Pick\"\necho \"{ $c } { $i }\"", 1)]
+    [InlineData("import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on-click: { $n += 1 }) \"{$n}\"\n}", "import KScript.UI\nWindow(title: 't') {\n  $n = 0\n  Button(on_click: { $n += 1 }) \"{$n}\"\n}", 1)]
+    public void CheckFixRenamesAnOldArgument(string code, string expected, int fixes)
     {
         Assert.Contains(Check(code), d => d.Code == DiagnosticCodes.RetiredAttribute && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("is now"));
         (string text, int count) = Fixer.Apply(code, Path.Combine(Path.GetTempPath(), "conventions", "a.kscript"));
         Assert.Equal(expected, text);
-        Assert.Equal(1, count);
+        Assert.Equal(fixes, count);
         Assert.DoesNotContain(Check(text), d => d.Code == DiagnosticCodes.RetiredAttribute);
     }
 

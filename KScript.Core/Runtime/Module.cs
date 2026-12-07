@@ -251,6 +251,12 @@ namespace KScript.Runtime
         internal bool HasRun;
         internal bool Running;
 
+        /// <summary>
+        /// Top-level consts declared ahead of the statements because a type rule names them (<c>pattern: $name_line</c>,
+        /// see <see cref="RuleConstantValues"/>): their own statement is skipped when its turn comes.
+        /// </summary>
+        internal HashSet<MarkupElement> EarlyConsts;
+
         /// <summary>The package or script imported with <c>as="alias"</c>, if there is one.</summary>
         public bool TryGetAlias(string alias, out ImportNamespace import) => Aliases.TryGetValue(alias, out import);
 
