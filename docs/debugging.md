@@ -73,6 +73,13 @@ A condition that has a mistake in it, such as a variable the line can't see, pau
 
 A hit count pauses the script when the line has been reached a number of times. Choose **Hit Count** in the same box. `3` (or `>= 3`) pauses on the third time and every time after it, `== 3` pauses on the third time only, `> 3` from the fourth time on, and `% 3` on every third time. A breakpoint with a condition and a hit count counts only the times its condition holds.
 
+```kscript
+$orders = [12, 40, 7, 55, 31, 90]
+for order in $orders {
+  echo "Packing order { $order }"    // a breakpoint here with hit count == 4 pauses when $order is 55
+}
+```
+
 ### Log points
 
 A log point writes a message to the Debug Console instead of pausing. It is an `echo` you don't have to add to the script, and remove again afterwards. Right-click in the margin, choose **Add Logpoint**, and write the message. Each `{expression}` in it is filled in, as in a double-quoted string:
