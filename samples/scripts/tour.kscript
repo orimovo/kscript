@@ -82,7 +82,7 @@ echo "{ 'Kyle' |> @greet('Hi') } { @double(4) }"
 // Errors
 $path = 'data.json'
 try {
-  $data = @read_text($path) |> convert(from: json)
+  $data = @read($path) |> convert(from: json)
   echo $data
 } catch FileNotFound {
   echo "No file at {$path}, using defaults."

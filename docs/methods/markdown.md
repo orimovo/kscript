@@ -84,7 +84,7 @@ Ship on Friday.
 $notes->save('notes')
 $notes->save('notes.pdf')
 echo @exists('notes.md')                          // true because with no ending it is saved as Markdown
-echo @read_text('notes.md')->starts_with('# Launch')  // true because .md keeps the source as written
+echo @read('notes.md')->starts_with('# Launch')  // true because .md keeps the source as written
 echo @exists('notes.pdf')                         // true because .pdf rendered it
 ````
 

@@ -107,7 +107,7 @@ namespace KScript.Language.Tests
         [Theory]
         [InlineData("<import path=\"empty.ks.xml\" /><import path=\"nameless.ks.xml\" /><echo>{ @ok() }</echo>")]
         [InlineData("<echo>hi <b>x</b></echo>")]
-        [InlineData("<import package=\"KScript.IO\" /><let name=\"d\" value=\"@read_json('data.json')\" /><echo>{$d.a} {$d.on} {$d.deep}</echo>")]
+        [InlineData("<import package=\"KScript.IO\" /><let name=\"d\" value=\"@read('data.json')\" /><echo>{$d.a} {$d.on} {$d.deep}</echo>")]
         [InlineData("<let const=\"yes\">$x = 1</let><echo>{$x}</echo>")]
         [InlineData("<let name=\"a\" value=\"{}\" /><do>$a.b = 1</do>")]
         [InlineData("<collection name=\"m\"></collection><echo>{$m}</echo>")]
@@ -121,12 +121,12 @@ namespace KScript.Language.Tests
         [InlineData("<call fn=\"char_of\" args=\"65\" />")]
         [InlineData("<fn name=\"f\" params=\"a\" value=\"$a\" /><echo>{ @f(1) }</echo>")]
         [InlineData("<for each=\"$k, $v\" in=\"{}\"><echo>{$k}</echo></for>")]
-        [InlineData("<import package=\"KScript.IO\" /><echo>{ @read_json('blank.json') } { @read_json('broken.json') }</echo>")]
+        [InlineData("<import package=\"KScript.IO\" /><echo>{ @read('blank.json') } { @read('broken.json') }</echo>")]
         [InlineData("<fn name=\"f\"><if test=\"true\"><return value=\"1\" /></if><return value=\"'a'\" /></fn><echo>{ @f() }</echo>")]
         [InlineData("<fn name=\"f\"><if test=\"true\"><return value=\"{ a: 1 }\" /></if><return value=\"{ b: 2 }\" /></fn><echo>{ @f().a } { @f().b }</echo>")]
         [InlineData("<echo format=\"json\">x</echo><echo format=\"json\">[1,</echo>")]
         [InlineData("<fn name=\"f\" params=\"m = {}, g = fn(x) => $x, n = 1 + 2, l = []\" value=\"1\" /><echo>{ @f() }</echo>")]
-        [InlineData("<import package=\"KScript.IO\" /><let name=\"b\" value=\"@read_json('blank.json')\" /><let name=\"c\" value=\"@read_json('broken.json')\" /><echo>{$b.a} {$c.a}</echo>")]
+        [InlineData("<import package=\"KScript.IO\" /><let name=\"b\" value=\"@read('blank.json')\" /><let name=\"c\" value=\"@read('broken.json')\" /><echo>{$b.a} {$c.a}</echo>")]
         [InlineData("<import package=\"KScript.Math\" /><echo>{ @sum(1, 2, extra: 3) }</echo>")]
         [InlineData("<let name=\"a\" value=\"[1]\" /><do>$a[0] = 2</do>")]
         public void Accepts(string body) => AssertClean(Check(body));
@@ -178,7 +178,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void Analysing_text_that_was_never_saved()
         {
-            DocumentAnalysis a = Analyzer.Analyze(Script("<import package=\"KScript.IO\" /><let name=\"d\" value=\"@read_json('data.json')\" /><echo>{$d.a}</echo>"));
+            DocumentAnalysis a = Analyzer.Analyze(Script("<import package=\"KScript.IO\" /><let name=\"d\" value=\"@read('data.json')\" /><echo>{$d.a}</echo>"));
             AssertClean(a);
             Assert.False(a.IsPartial);
         }

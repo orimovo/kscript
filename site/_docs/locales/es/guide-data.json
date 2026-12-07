@@ -214,6 +214,7 @@
 "UcPy1TZ7h2kfkm2WJWLZTX":"Claves extra",
 "UfI47gYuXAjpXTkXB5xKVn":"KScript.Auth también incluye dos modelos: <code>User</code>, en el que se pueden guardar sus usuarios, y <code>Guest</code>, para personas sin cuenta.",
 "Un5hvu_SgGjVbNx1sQfrqH":"<code>date</code> es texto en orden ISO, así que las fechas se ordenan y comparan correctamente.",
+"UpoplZvFMD7-u6-QsmPgMO":"Un bloque <code>Run</code> puede usar todo lo que puede un script, como <code>@read()</code> para leer filas de archivos o los <code>-&gt;create()</code> de un modelo. Sus consultas se ejecutan en la transacción de la migración, así que si falla, los demás pasos de la migración también se deshacen.",
 "UpsIMhIrCLgodztOgbJhJ7":"<code>$db-&gt;create_table()</code> crea la tabla, que es todo lo que necesita un script. Un proyecto cuyas tablas ya contienen datos las cambia con <a href=\"../../guide/data.html#migrations\">migraciones</a>.",
 "V0OItmq5RG1wOPZ-VDfnOe":"Las listas, los mapas y cualquier otro tipo se guardan como JSON.",
 "V8jEHzrM-5XXdv6lctwX-W":"<code>$db-&gt;create_table()</code> crea la tabla, que es todo lo que necesita un script. Un proyecto cuyas tablas ya contienen datos las modifica con <a href=\"#migrations\">migraciones</a>.",

@@ -9,7 +9,7 @@ This document tracks the built-in API work and the contracts that guided it. The
 | HTTP | `@http_client(base_url, options?)`, `@api` retry options, `@parse_query(text)`, scoped `@with_http_stub(handler, work)`, and `response.bytes` |
 | Collections | List `flat_map`, `partition`, `unique_by`, and `find_last`. Map `pick`, `omit`, and `deep_merge`. |
 | Text and dates | `strip(prefix:, suffix:)`, `normalize_unicode`, and the time between two dates as a duration (`$finish - $start`) |
-| File I/O | `@read_bytes`, `@write_bytes`, `@read_csv`, `@write_csv`, `@write_atomic`, `@with_temp_file`, and `@with_temp_folder` |
+| File I/O | `@read` and `@write` for bytes and csv, `@write(path, value, atomic)`, `@with_temp_file`, and `@with_temp_folder` |
 | Data | `cursor_paginate`, `upsert`, transactional bulk `insert`, and `database->describe_table(table)` |
 | Cache | `set_if_absent`, `group`, and `clear_group` |
 | Testing | `@with_clock`, `@with_environment`, and `@assert_response` |
@@ -165,7 +165,7 @@ Generalize the existing type-as-value pattern from calls such as `->convert(from
 
 | Proposed API | Today | Gap |
 | --- | --- | --- |
-| Binary file read and write | `@read_text()`, `@write_text()`, and Base64 text helpers. `@download()` can save a remote file. | Read and write byte-preserving values. Share the representation with response bodies and encoders instead of treating arbitrary bytes as Unicode. |
+| Binary file read and write | `@read()`, `@write()`, and Base64 text helpers. `@download()` can save a remote file. | Read and write byte-preserving values. Share the representation with response bodies and encoders instead of treating arbitrary bytes as Unicode. |
 | CSV read and write | IO has JSON, YAML and line readers. `->split(',')` only handles simple rows. | Round-trip quoted delimiters, escaped quotes, and embedded newlines. Set a header and typing contract. |
 | `@with_temp_file(fn)` and `@with_temp_folder(fn)` | `@temp_folder()`, `@create_folder()`, and `@delete()`. | Allocate a unique temporary path and clean it up even when the callback throws. |
 | Atomic replacement for arbitrary IO paths | `storage->write()` safely replaces files in application storage. | Provide the same explicit guarantee for general IO paths and keep existing path checks. |

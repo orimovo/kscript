@@ -141,9 +141,6 @@ namespace KScript.Runtime
             ["type->schema"] = "builds the type's JSON Schema",
             ["error->chain"] = "walks the causes into a list",
             // Work that reads a file, a database, a queue or the network.
-            ["file->read_text"] = "reads the file",
-            ["file->read_lines"] = "reads the file",
-            ["file->read_bytes"] = "reads the file",
             ["file->sha256"] = "reads and hashes the file",
             ["response->check"] = "throws unless the status is 2xx",
             ["document->pages"] = "lays the document out to count its pages",

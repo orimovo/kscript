@@ -218,7 +218,7 @@ namespace KScript
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
-                    O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read_json, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
+                    O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
                     O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),

@@ -463,5 +463,6 @@
 "zYS5bNnQ6P1NoJQwJArHj9":"In XML, gli attributi sono testo, quindi la stessa lista si scrive <code>use=&quot;secure_headers, json_only&quot;</code>. Nei file <code>.kscript</code>, una lista scritta come una sola stringa (<code>use: &quot;log, cors&quot;</code>) è un errore (KS6006), e <code>kscript check --fix</code> la riscrive come array. Lo stesso vale per ogni lista di nomi: <code>only</code>, <code>except</code>, <code>methods</code> e <code>&lt;llm tools&gt;</code>.",
 "zn-Kw_qy09BqJKW85WpyQS":"Ogni impostazione è anche nel <a href=\"../reference/settings.html\">riferimento di kscript.json</a>.",
 "zqhd3PBukxi-J4GAmhJz1P":"Vero quando l'URL contiene una firma di <a href=\"../../guide/http.html#signed-urls\"><code>@signed_url()</code></a> che corrisponde e non è scaduta.",
+"zwOOxTsYhMosi69D6utsT-":"Un corpo <code>base64</code>, come <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>, invia i bytes originali. Il suo tipo di contenuto è <code>application/octet-stream</code>, a meno che tu non ne indichi uno.",
 "zwkg7pLxKw3B_nwuP-ZQuY":"Come funziona"
 }

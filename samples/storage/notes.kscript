@@ -13,13 +13,13 @@ import KScript.Storage
 import KScript.Cache
 
 $data = @storage(data)
-$notes = $data->read_json('notes.json', default: [])
+$notes = $data->read('notes.json', default: [])
 $command = $args->first() ?? 'list'
 
 match $command {
   'add' => {
     $text = $args->skip(1)->join(' ')
-    $data->write_json(
+    $data->write(
       'notes.json',
       $notes->push({ text: $text, added: @now()->to_string() })
     )

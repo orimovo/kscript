@@ -47,6 +47,7 @@
 "QCDwFUsoc_2k362qaCf1o0":"Tamaños",
 "Qe2yFN_OH_rSVXjAqtRK7g":"Un archivo JSON: <code>&lt;let name=&quot;theme&quot; value=&quot;@read_json(./theme.json)&quot; /&gt;</code>.",
 "Rxv-cO3csJ4WtOlvTWjNEE":"kscript css compila todas las hojas de estilo de la carpeta actual, o de los archivos y carpetas que indiques. Omite node_modules , .git y los parciales cuyo nombre empieza por _ :",
+"SATPxtv75OHesRLnNNAO3O":"Un archivo JSON: <code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>.",
 "SEpRScQ19zjJtzmxXpGAQ4":"<a class=\"prev\" href=\"../../guide/stylesheets/writing-stylesheets.html\"><span>Anterior</span>Escribir hojas de estilo</a><a class=\"next\" href=\"../../guide/stylesheets/breakpoints.html\"><span>Siguiente</span>Puntos de quiebre</a>",
 "Sz2BqDd0KxVrHTgjxh1Cha":"<a href=\"../../guide/stylesheets/custom-properties.html\">Propiedades personalizadas</a>",
 "TVfsvcU2gYPwVgWWEw_Rky":"<code>kscript serve</code> compila <code>theme.ks.css</code> en cada petición a <code>theme.css</code>, salvo que exista un <code>theme.css</code> real, y nunca sirve el código fuente <code>.ks.css</code> en sí. Cuando una hoja de estilo falla, el error se devuelve como comentario CSS con estado 500. El sitio de ejemplo Team define sus estilos en <code>Example Sites/team/site.ks.css</code> y enlaza <code>/site.css</code> desde su layout.",

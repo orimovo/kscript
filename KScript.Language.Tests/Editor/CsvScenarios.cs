@@ -5,7 +5,7 @@ namespace KScript.Language.Tests.Editor
 {
     /// <summary>
     /// The csv type as VS Code shows it: a <c>```csv</c> block's members after <c>.</c> and <c>-&gt;</c>, its hover,
-    /// a block that isn't CSV, and csv text given to <c>@read_csv</c>, at every caret position and in every spacing,
+    /// a block that isn't CSV, and csv text given to <c>@read</c>, at every caret position and in every spacing,
     /// with the quick fix that reads the csv instead.
     /// </summary>
     public static class CsvScenarios
@@ -71,17 +71,17 @@ namespace KScript.Language.Tests.Editor
             foreach ((string spacing, string open, string close) in Spacings)
             {
                 string id = "csv-read-csv-" + spacing;
-                foreach ((int at, string text) in Carets($"echo @read_csv{open}|$pri|ces|{close}"))
+                foreach ((int at, string text) in Carets($"echo @read{open}|$pri|ces|{close}"))
                     yield return Script($"{id}-{at}", text, Expect.All(
                         Expect.Reports("KS5005", DiagnosticSeverity.Error, NotAFile),
                         Expect.ReportsCount(1),
                         Expect.Offers("Read the csv with ->cells()"),
                         FixWrites("Read the csv with ->cells()", "echo $prices->cells()\n")));
-                yield return Script($"{id}-path", $"echo @read_csv{open}'prices.csv'‸{close}", Expect.ReportsNoErrors());
+                yield return Script($"{id}-path", $"echo @read{open}'prices.csv'‸{close}", Expect.ReportsNoErrors());
                 yield return Script($"{id}-cells", $"echo $prices->cells{open}not header‸{close}", Expect.ReportsNoErrors());
                 yield return Script($"{id}-cell", $"echo $prices->cells{open}row: 0, column: 'price'‸{close}", Expect.ReportsNoErrors());
             }
-            yield return Script("csv-markdown-is-not-a-path", "$notes = ```md\n  # Notes\n  ```\necho @read_text($no‸tes)",
+            yield return Script("csv-markdown-is-not-a-path", "$notes = ```md\n  # Notes\n  ```\necho @read($no‸tes)",
                 Expect.Reports("KS5005", DiagnosticSeverity.Error, "The 'path' argument needs a file_path, but this is Markdown text."));
             yield return Script("csv-methods-after-arrow", "echo $prices->‸",
                 Expect.All(Expect.ShowsAfterTyping(">", "cells", "save"), Expect.CompletesNone("rows", "column")));

@@ -264,10 +264,10 @@ public class PackageTests
             string script = """
                 <kscript>
                   <import package="KScript.IO" />
-                  <do>@write_text('out/a.txt', 'hello')</do>
-                  <do>@append_text('out/a.txt', @char_of(10) + 'again')</do>
-                  <do>@write_json('out/data.json', value: { n: 1 })</do>
-                  <echo>{ @read_lines('out/a.txt')->count() } { @read_json('out/data.json').n }</echo>
+                  <do>@write('out/a.txt', 'hello')</do>
+                  <do>@write('out/a.txt', @char_of(10) + 'again', append)</do>
+                  <do>@write('out/data.json', value: { n: 1 })</do>
+                  <echo>{ @read('out/a.txt', as: lines)->count() } { @read('out/data.json').n }</echo>
                   <for each="f" in="@files('out', pattern: '*.txt')">
                     <echo>{ $f.name } { $f.extension } { $f.size gt 0 }</echo>
                   </for>
@@ -290,7 +290,7 @@ public class PackageTests
     [Fact]
     public void MissingFilesAreFileNotFound()
     {
-        Assert.Equal("FileNotFound\n", RunBody("<try><echo>{ @read_text('/no/such/file.txt') }</echo><catch as=\"e\"><echo>$e.type</echo></catch></try>", "", "KScript.IO"));
+        Assert.Equal("FileNotFound\n", RunBody("<try><echo>{ @read('/no/such/file.txt') }</echo><catch as=\"e\"><echo>$e.type</echo></catch></try>", "", "KScript.IO"));
     }
 
     [Fact]

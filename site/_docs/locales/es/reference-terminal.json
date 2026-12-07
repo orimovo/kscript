@@ -12,6 +12,7 @@
 "ETKYqPeJn6pm-QXdxnZC4k":"<a class=\"anchor\" href=\"#cmd-italic\">#</a><code>@<span class=\"name\">italic</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "IRt8fCIZ4OgBEgjTmB53a2":"<a class=\"anchor\" href=\"#cmd-dim\">#</a><code>@<span class=\"name\">dim</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "I_R8rqwaSrpjCLJFbDKSad":"KScript.Terminal",
+"JG7RK8fV450QLP4OxtJC0i":"<code>rows</code> <span class=\"req\">obligatorio</span>",
 "JMnLZaaF1E2PtfjPXjDxl2":"KScript.Terminal · Documentación de KScript",
 "JRTXu_7bLnwEj8ZC2OLDHO":"Ejecuta lo que contiene y luego muestra &quot;  name ........ 12ms DONE&quot; (o FAIL, si lanza una excepción: el error se propaga para capturarlo como de costumbre).",
 "Kq7a3Jcalu0xNR7vd-9o10":"<a href=\"#el-clear\"><span class=\"f-xml\">&lt;clear&gt;</span><span class=\"f-ks\">clear</span></a>",

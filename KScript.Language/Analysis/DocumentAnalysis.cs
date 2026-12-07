@@ -52,7 +52,7 @@ namespace KScript.Language.Analysis
 
         public SourceText Source { get; }
 
-        /// <summary>Reads a JSON file named in the document (e.g. by @read_json) and returns its shape, or null.</summary>
+        /// <summary>Reads a JSON file named in the document (e.g. by @read) and returns its shape, or null.</summary>
         internal Func<string, TypeShape> JsonFileShape { get; set; }
 
         /// <summary>The file path, or null for unsaved text.</summary>

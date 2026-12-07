@@ -3,6 +3,7 @@
 "-03dWCpREkC_b9QtN8HcgQ":"接收路径的变量。",
 "0aqD7FxbYxyg4LPW9DCo-i":"<a class=\"anchor\" href=\"#cmd-is-terminal\">#</a><code>@<span class=\"name\">is_terminal</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",
 "2rmkhD5Llb2wZIa2fEQY7F":"打印名称、一行点线和一个值:&quot;  Version ........ 1.2&quot;。文本即为该值。",
+"3vRBSvnrzvwYIcmO83GDco":"<code>rows</code> <span class=\"req\">必需</span>",
 "4Xsc3Tf7iYj2X_Hgw2hfpe":"true 会隐藏输入内容。type=&quot;password&quot; 同样会隐藏,并将回答保存为密码。",
 "5H5TsB2rcHlA_45ML7eyiM":"<a href=\"#el-success\"><span class=\"f-xml\">&lt;success&gt;</span><span class=\"f-ks\">成功</span></a>",
 "AIxgoncSz0nfpVW6VDdBYi":"<a class=\"prev\" href=\"../reference/core.html\"><span>上一页</span>KScript.Core</a><a class=\"next\" href=\"../reference/math.html\"><span>下一页</span>KScript.Math</a>",

@@ -18,7 +18,7 @@ import KScript.IO
 // folder.
 const $file = '{{ up }}{{ file }}{{#unless file}}{{ paths.data }}/{{ dir }}{{ kebab }}.json{{/unless}}'
 
-fn saved() => @exists($file) ? @read_json($file) : {}
+fn saved() => @exists($file) ? @read($file) : {}
 
 /// The cached value for key, or what make() returns, which is kept for next
 /// time: for keep, {{ minutes ?? 10 }} minutes unless told otherwise.
@@ -29,11 +29,11 @@ fn remember(key: string, make: fn, keep: duration = {{ minutes ?? 10 }}m) {
     return $entry.value
   }
   $value = $make()
-  @write_json($file, $entries->set($key, { value: $value, expires: @now() + $keep }))
+  @write($file, $entries->set($key, { value: $value, expires: @now() + $keep }))
   return $value
 }
 
 /// Drops the cached value for key, so the next remember() works it out again.
 fn forget(key: string) {
-  @write_json($file, @saved()->remove($key))
+  @write($file, @saved()->remove($key))
 }

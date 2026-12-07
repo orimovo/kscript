@@ -13,5 +13,6 @@
 "icucxBTqE_ssRAxAMBkXRP":"Os argumentos podem ser nomeados: <code>@markdown(…, html: …)</code>.",
 "rXUajsl8jFKrexWyLFxrAE":"Markdown para HTML, com front matter.",
 "rt0fAs7drHdntPZ6OdBnDj":"KScript.Markdown",
-"t1KpMhXgrg_iOk7i6uozwL":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+"t1KpMhXgrg_iOk7i6uozwL":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"tMk5j0LSBURdHGLZ29tBBE":"<a href=\"#commands\">1 comando</a><a href=\"#methods\">2 métodos</a>"
 }

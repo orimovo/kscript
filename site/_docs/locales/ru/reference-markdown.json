@@ -10,6 +10,7 @@
 "boU0zn0FczSQquYreoVA28":"<a href=\"#commands\">2 команды</a><a href=\"#methods\">2 метода</a>",
 "cYj4H1HvBOq61Wg3J7tpRd":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",
 "lJB92wM_Rrp3VwbZNOCMSi":"Преобразование Markdown в HTML, с front matter.",
+"pPZNRCo0K-a9EBERdFx6c_":"<a href=\"#commands\">1 команда</a><a href=\"#methods\">2 метода</a>",
 "qN-ladjNa9OGk863_mBbQN":"KScript.Markdown",
 "ufrTvF2umE3obuguHQC5FL":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
 "wTYyAQzRZYQqKiySWczCto":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",

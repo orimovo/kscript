@@ -34,6 +34,18 @@ namespace KScript.Metadata
             return words;
         }
 
+        /// <summary>
+        /// The words of a union of words and the word type (<c>text|lines|'json'|type</c>): the parameter takes one of the
+        /// words or a type's name, as <c>@read(path, as: lines)</c> and <c>@read(path, as: Person[])</c> do. Null for anything else.
+        /// </summary>
+        public static IReadOnlyList<string> WordsOrType(string type)
+        {
+            if (string.IsNullOrWhiteSpace(type)) return null;
+            List<string> members = TopLevel(type.Trim(), '|');
+            if (members.Count < 3 || members[members.Count - 1].Trim() != KType.Type) return null;
+            return Words(string.Join("|", members.Take(members.Count - 1)));
+        }
+
         /// <summary>The words a list of them may hold, <c>(index|show|store)[]</c>, or null for any other type.</summary>
         public static IReadOnlyList<string> ListWords(string type)
         {
