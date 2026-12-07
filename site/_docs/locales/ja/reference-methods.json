@@ -2388,7 +2388,6 @@
 "wdiPIqeU9p2mD78yv0SXzw":"指定した年、月、週、日数だけ後の日付を返します: ->add(months: 1, days: 2)。年や月では、可能な場合は日を保持します（1月31日に1か月を加えると2月28日または29日になります）。時間や分を加えるには期間を使います: $date + 2h30m。",
 "wedCV90bueW5aazXLrIfnA":"<a href=\"#from-kscript-ai\">KScript.AI から</a>",
 "wemB9JjdI-9UZbvhgjPsI2":"<a class=\"anchor\" href=\"#m-set\">#</a><code><span class=\"recv\">map</span>-&gt;<span class=\"name\">set</span>(<span class=\"param\">key</span>, <span class=\"param\">value</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span>",
-"weovt-vw7gCVJTjp34QRth":"<code>path</code> <span class=\"opt\">省略可能</span>",
 "whdB_K-WI_djbpeML7SkPq":"@write() と同じように、値をファイルに書き込みます：テキストはそのまま、リストとマップは拡張子が示す形式で書き込みます。as: で形式を指定でき、append は末尾にテキストを追加し、atomic は一度の操作で置き換えます。file を返します。",
 "wkswAVRVDaCtU3l9YQ0bGN":"KScript.IOより",
 "wlDS5vXsIRxmrRPxLQ9CCw":"<a class=\"anchor\" href=\"#m-path\">#</a><code><span class=\"recv\">graph</span>-&gt;<span class=\"name\">path</span>(<span class=\"param\">from</span>, <span class=\"param\">to</span>, <span class=\"param\">by?: fn(edge)</span>, <span class=\"param\">fewest?: bool</span>, <span class=\"param\">longest?: bool</span>, <span class=\"param\">where?: fn(edge)</span>, <span class=\"param\">avoid?: list</span>, <span class=\"param\">via?: list</span>, <span class=\"param\">within?: number</span>, <span class=\"param\">guess?: fn(node)</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/graph_path.html\">graph_path</a></span>",
