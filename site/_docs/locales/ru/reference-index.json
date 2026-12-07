@@ -718,6 +718,7 @@
 "odFTk-wL4dTz3WRBxV3YeV":"Маршрут для POST-запросов по пути. Ответ дают контроллер (to), представление, перенаправление или инструкции…",
 "osnCggAhVdJ1i_oh9yNIw7":"Добавляет запись в связь: $user->posts()->create(title: 'Hi') задаёт автора поста как этого пользователя. Для a…",
 "ox3_b9ELYOtHK3hfNOC4z7":"Денежная сумма с учётом локали: @format_currency(9.5, 'EUR') даёт €9.50 для en и 9,50 € для fr.",
+"oxCoJhVh3H6dot01Z6fWKK":"Вводите KScript по строке. Каждая строка выполняется, когда вы нажимаете Enter, и видит переменные, функции и…",
 "p-I0x3L2g9zN5QWUlDVSb1":"Инструкция в KScript.Auth",
 "p1IO58DzQRElRdMo0AmmlF":"Перемещает этот элемент указателем и запускает его обработчик on-dragend там, где тот остановился: @drag(front). С copy…",
 "p4_Vo8ZKzZ-RpQuRb5X4Md":"оператор в KScript.Style",

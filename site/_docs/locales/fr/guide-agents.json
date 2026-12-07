@@ -81,6 +81,8 @@
 "UF_SpnHB1goBnjDGymuW7v":"Une route qui accepte un corps JSON",
 "Uf85jKuwXzlKRezr3FaA0S":"CI",
 "UmOwVXDsNqcajFJCT7MAeK":"Une valeur avec une règle propre à l'application",
+"W2pxGG15kgdMwprV07yjb8":"Les consignes générées indiquent aussi aux agents comment essayer du code avant de l'écrire dans un fichier : <code>kscript -r '...'</code> exécute un extrait dans le projet, <code>kscript -</code> exécute du code reçu par un tube, et <code>kscript shell</code> affiche la valeur de chaque ligne qu'on lui envoie par un tube. <a href=\"../../guide/shell.html\">Le shell et le code en ligne</a>",
+"WGrOPwDzVwzOeZOg7_yNe8":"Les consignes générées indiquent aussi aux agents comment essayer du code avant de l'écrire dans un fichier : <code>kscript -r '...'</code> exécute un extrait dans le projet, <code>kscript -</code> exécute du code reçu par un tube, et <code>kscript shell</code> affiche la valeur de chaque ligne qu'on lui envoie par un tube. <a href=\"../guide/shell.html\">Le shell et le code en ligne</a>",
 "WLLny0J3SfqB2-ZlRzuVRJ":"<a href=\"../guide/agents/json-diagnostics.html\">Diagnostics JSON</a>",
 "XEZSlQIcPGs_GoPf67AgiB":"<a class=\"prev\" href=\"../../guide/agents/watching.html\"><span>Précédent</span>Visionnage</a><a class=\"next\" href=\"../../guide/agents/adding-project-guidance.html\"><span>Suivant</span>Ajout de conseils de projet</a>",
 "XOWMxc4AWpuJzPbkjHU45p":"<a href=\"../../guide/agents/what-gets-written.html\" aria-current=\"page\">Ce qui est écrit</a>",

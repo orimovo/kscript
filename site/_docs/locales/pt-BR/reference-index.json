@@ -141,6 +141,7 @@
 "8_fKN_Cxdj_E5f2mVB5hpr":"Os usuários guardados como arquivos na pasta de dados do app, como antes http.auth.users os guardava num modelo: cada um com…",
 "8gjq4YsFS3_S5RWu_Sx0Lu":"Um grafo novo com uma aresta de um nó ao outro, adicionando qualquer nó novo. value é o que a aresta carrega…",
 "8hqty8AJz6azZBcorjq_5K":"Linhas que pertencem a um único dono: o usuário conectado, ou o convidado do navegador. Um modelo que estende Ownable recebe um…",
+"8i6BAhu4MP3cccF1T3BjSe":"Digite KScript uma linha de cada vez. Cada linha roda quando você pressiona Enter e vê as variáveis, funções e…",
 "8nzO1ZgT5mUfQNSU3gRKoc":"As classes do primeiro elemento cujo próprio texto é este: classes(&#39;Buy milk&#39;).",
 "8pUvzlZcEZzI_q0avWCEJu":"Exibe o texto depois de um rótulo azul INFO, como os próprios comandos do kscript. As partes [entre colchetes] são exibidas em negrito.",
 "8trgn7cEib63U6UcV7dzf5":"Lê JSON e o verifica contra o tipo opcional as, mapeando uma lista item por item. Um arquivo ausente retorna…",

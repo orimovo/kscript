@@ -60,16 +60,25 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]",
-                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript.",
+            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
+                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. -r runs code written on the command line instead, and - runs code piped in.",
                 new[]
                 {
+                    O("-r, --run code", "Run this code instead of a script, as if it were a .kscript file in the current folder. Quote it with single quotes, so the shell leaves $names alone."),
                     O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
                     O("--jit | --no-jit", "Run the script on the JIT runtime, which makes long loops and number work several times faster but starts about a third of a second slower. The release kscript downloads it the first time. \"jit\": true in kscript.json or KSCRIPT_JIT=1 does the same for every script; --no-jit turns it off."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+            new CliCommand("shell", "kscript shell [--env name]",
+                "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
+                Array.Empty<CliOption>(),
+                Ex(("kscript shell", "Starts the shell in the current folder's project, with its packages and settings."), ("kscript shell --env staging", "Starts the shell with the staging settings in $config."), ("kscript shell < steps.kscript", "Runs the lines piped in one at a time, printing the value of each line that is one, and goes on after a mistake.")), "shell")
+            {
+                Group = "run",
+                Details = "At a terminal, the arrow keys move along the line and Up brings back earlier lines, kept between shells. Tab finishes a variable or function name, Ctrl+C drops the line being typed or stops the one running, and Ctrl+L clears the screen.",
+            },
             new CliCommand("check", "kscript check [file-or-folder]... [--fix] [--all] [--warnings-as-errors] [--output text|json]",
                 "Check scripts and pages without running them (no path: the current project).",
                 new[]
@@ -360,7 +369,7 @@ namespace KScript
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>
         public static readonly IReadOnlyList<(string Group, string[] Commands)> Groups = new[]
         {
-            ("run", new[] { "run", "test", "watch" }),
+            ("run", new[] { "run", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),

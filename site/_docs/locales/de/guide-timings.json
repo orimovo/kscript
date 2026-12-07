@@ -81,6 +81,7 @@
 "nzEGWWTe2tZFo429G_hEvv":"Wenn etwas zum ersten Mal läuft, kompiliert .NET es, daher ist ein erster Aufruf oft viel langsamer als die übrigen. Läuft etwas viele Male, sieh dir <code>Average</code> ebenso an wie <code>Longest</code>.",
 "oRWDfvzY3Encyif5IuMr39":"Jedes JSON-Werkzeug oder ein KScript-Skript.",
 "oST6MR_cTgdhjLsaBJToeh":"Wenn sich ein Skript, ein Testlauf oder eine Seite langsam anfühlt, zeigt <code>--timings</code>, wohin die Zeit geht. Setze es vor das Skript (oder irgendwo nach einem der eigenen Befehle von kscript), und wenn der Befehl endet, gibt kscript aus, wie lange jeder Schritt des Laufs gedauert hat, welche Funktionen und Built-ins am meisten Zeit gebraucht haben und welches die langsamsten einzelnen Aufrufe waren. Am Skript ändert sich nichts, und ohne das Flag zeichnet kscript gar nichts auf, sodass normale Läufe so schnell sind wie immer.",
+"opHhKSvuXY1Xfh0Yk04yK9":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Zurück</span>Tests, Prüfungen und Server messen</a><a class=\"next\" href=\"../../guide/shell.html\"><span>Weiter</span>Die Shell und Inline-Code</a>",
 "pIY2Ky2_lh7rHT8yZJ7Vn6":"<a href=\"../../guide/timings/saving-the-timings-to-a-file.html\" aria-current=\"page\">Zeitmessung in einer Datei speichern</a>",
 "piCWoyqtGBm5mYn7HAD8vv":"Jeder Lauf durchläuft dieselben Schritte, und die erste Tabelle zeigt jeden davon:",
 "qdY9vIBvURSJT36UZiTGGi":"Tests, Prüfungen und Server messen · KScript-Doku",
