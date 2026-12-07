@@ -1,8 +1,8 @@
 # Files
 
-A file value stands for a file or folder on disk by its path, whether or not it is there yet. `@file(path)` from `KScript.IO` gives one, and so do `@files(folder)`, a storage folder's [`->file()`](storage.md#-file) and an upload. Its fields tell you about it, such as `.name`, `.extension`, `.size`, `.modified` and `.mime`, and its methods read, write, copy and move it. A relative path is read from the script's own folder.
+A file value stands for a file or folder on disk by its path, whether or not it is there yet. `@file(path)` from `KScript.IO` gives one, and so do `@files(folder)`, a storage folder's [`->file()`](/reference/methods/storage#m-file) and an upload. Its fields tell you about it, such as `.name`, `.extension`, `.size`, `.modified` and `.mime`, and its methods read, write, copy and move it. A relative path is read from the script's own folder.
 
-For your app's own data and settings, [storage folders](storage.md) are usually better: they live in the right place on every computer, so you never build a path yourself.
+For your app's own data and settings, [storage folders](/reference/methods/storage) are usually better: they live in the right place on every computer, so you never build a path yourself.
 
 ## ->copy_to()
 
