@@ -47,5 +47,5 @@ $script = ```ps1
   Write-Output before
   ```
 $script->save('greet')
-echo @read_text('greet.ps1')->trim()    // 'Write-Output before' because .ps1 was added from the block's label
+echo @read('greet.ps1')->trim()    // 'Write-Output before' because .ps1 was added from the block's label
 ````

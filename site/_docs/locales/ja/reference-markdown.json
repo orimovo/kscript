@@ -3,6 +3,7 @@
 "8xCgp8UD8AP7-b8ivfSI6i":"<a href=\"../reference/methods/string.html\">string</a>の値について：<a href=\"../reference/methods/string.html#m-highlight\"><code>-&gt;highlight()</code></a>、<a href=\"../reference/methods/string.html#m-markdown-escape\"><code>-&gt;markdown_escape()</code></a>",
 "BKj7PaXM0xlpHVw9Xfrfnf":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
 "BQs2k91-NSCVu35dSmFJg9":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"LOniGSg9YeqJuIAMAH478B":"<a href=\"#commands\">1のコマンド</a><a href=\"#methods\">2のメソッド</a>",
 "MPjFyy5A0pKr3NijemTxq7":"MarkdownからHTMLへの変換（フロントマター対応）。",
 "RlIHjo75KQg3hVtcLPBam4":"引数には名前を付けられます: <code>@markdown(…, html: …)</code>。",
 "SXD7yX1QfuguJoRvse_2UB":"Markdownファイルを読み込みます：$doc.html、$doc.title、$doc.meta（フロントマター）、$doc.text。相対パスはスクリプトのフォルダを基準とします。",

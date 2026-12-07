@@ -4,19 +4,6 @@ A storage value is one of your app's own folders, such as the one for its data o
 
 Names are relative to the folder, and can go into folders inside it, such as `'notes/today.txt'`. Writes replace a file safely: a crash halfway leaves the old file, never half of the new one.
 
-## ->append()
-
-`->append(name, text)` adds text to the end of a file, making the file when it isn't there. It suits logs and records that only grow, such as one line per order. It adds exactly the text you give, so end a line yourself when you want lines:
-
-```kscript
-import KScript.Storage
-
-$logs = @storage(logs)
-$logs->append('orders.csv', 'A-104,')
-$logs->append('orders.csv', 'A-105,')
-echo $logs->read('orders.csv')        // 'A-104,A-105,' because each call added to the end
-```
-
 ## ->clear()
 
 `->clear()` deletes everything in the folder and gives how many files it deleted. It fits the `cache` folder best, whose files can always be built again, such as resized thumbnails after the sizes change:
@@ -41,7 +28,7 @@ import KScript.Storage
 $data = @storage(data)
 $data->write('budget.json', '{ "rent": 950 }')
 $data->copy('budget.json', 'backups/budget.json')
-echo $data->read('backups/budget.json')       // '{ "rent": 950 }' because the copy has the same text
+echo $data->read('backups/budget.json', as: text)  // '{ "rent": 950 }' because the copy has the same text
 ```
 
 ## ->delete()
@@ -66,7 +53,7 @@ import KScript.Storage
 
 $config = @storage(config)
 echo $config->exists('settings.json')         // false because nothing has been saved yet
-$config->write_json('settings.json', { theme: 'dark' })
+$config->write('settings.json', { theme: 'dark' })
 echo $config->exists('settings.json')         // true because it was just written
 ```
 
@@ -140,34 +127,7 @@ echo $path->starts_with($data.path)               // true because the file is in
 
 ## ->read()
 
-`->read(name, default?)` gives a file's text. When the file isn't there yet, it gives `default`, `null` unless you pass one, so the first run of an app needs no special case:
-
-```kscript
-import KScript.Storage
-
-$data = @storage(data)
-echo $data->read('todo.txt', default: 'Nothing to do')    // 'Nothing to do' because the file isn't there yet
-$data->write('todo.txt', 'Water the plants')
-echo $data->read('todo.txt')                              // 'Water the plants' because it was just written
-```
-
-## ->read_bytes()
-
-`->read_bytes(name, default?)` gives every byte of a file as a base64 value, so files that aren't text, such as photos, come back unchanged. When the file isn't there, it gives `default`:
-
-```kscript
-import KScript.Storage
-
-$data = @storage(data)
-$data->write('greeting.txt', 'hi')
-$bytes = $data->read_bytes('greeting.txt')
-echo $bytes                       // 'aGk=' because the two bytes of hi are written as base64
-echo $bytes->decode()             // 'hi' because decoding gives back the text
-```
-
-## ->read_json()
-
-`->read_json(name, default?, as?)` reads a JSON file into maps and lists. With `as:` a type, the data is checked and turned into records, so a hand-edited settings file with a mistake stops with a clear error. A missing file gives `default`:
+`->read(name, default?, as?)` reads a file in the format its extension names, as `@read()` does: `settings.json` as JSON, `notes.txt` as text, and photos as a base64 value of their bytes. `as:` names the format when the extension doesn't say it (`text`, `lines`, `json`, `yaml`, `csv`, `env` or `bytes`), or a type the data is checked against and turned into records, so a hand-edited settings file with a mistake stops with a clear error. When the file isn't there yet, it gives `default`, `null` unless you pass one, so the first run of an app needs no special case:
 
 ```kscript
 import KScript.Storage
@@ -177,17 +137,23 @@ type Settings {
   font_size: int
 }
 
+$data = @storage(data)
+echo $data->read('todo.txt', default: 'Nothing to do')    // 'Nothing to do' because the file isn't there yet
+$data->write('todo.txt', 'Water the plants')
+echo $data->read('todo.txt')                              // 'Water the plants' because a .txt file is read as text
+echo $data->read('todo.txt', as: bytes)->decode()         // 'Water the plants' because the bytes decode back to the text
+
 $config = @storage(config)
-$config->write_json('settings.json', { theme: 'dark', font_size: 14 })
-$settings = $config->read_json('settings.json', as: Settings)
+$config->write('settings.json', { theme: 'dark', font_size: 14 })
+$settings = $config->read('settings.json', as: Settings)
 echo $settings.font_size                  // 14 because the file holds it
 echo $settings->type()                    // 'Settings' because as: turned the map into a record
-echo $config->read_json('missing.json', default: { theme: 'light' }).theme    // 'light' because the file isn't there
+echo $config->read('missing.json', default: { theme: 'light' }).theme    // 'light' because the file isn't there
 ```
 
 ## ->write()
 
-`->write(name, text)` writes text to a file, replacing what was there, and makes any folders the name goes through. It replaces the file safely, so a crash halfway never leaves half a file:
+`->write(name, value, as?, headers?, append?)` writes a value to a file, replacing what was there, and makes any folders the name goes through. Text is written as it is, a base64 value (such as an upload's `.bytes`) as its exact bytes, and maps, lists and records in the format the extension names, so `settings.json` gets indented JSON. It replaces the file safely, so a crash halfway never leaves half a file. `append` adds text to the end instead, making the file when it isn't there, which suits logs that only grow:
 
 ```kscript
 import KScript.Storage
@@ -196,29 +162,16 @@ $data = @storage(data)
 $data->write('notes/today.txt', 'Buy milk')
 $data->write('notes/today.txt', 'Buy eggs')
 echo $data->read('notes/today.txt')       // 'Buy eggs' because the second write replaced the first
-```
 
-## ->write_bytes()
-
-`->write_bytes(name, bytes)` writes the exact bytes of a base64 value to a file, replacing it safely. It is how an uploaded photo is kept: pass the upload's `.bytes`. Text written this way reads back the same:
-
-```kscript
-import KScript.Storage
-
-$data = @storage(data)
-$data->write_bytes('avatars/ann.bin', 'hello'->to_base64())
-echo $data->read('avatars/ann.bin')       // 'hello' because the bytes were written as they were
-echo $data->file('avatars/ann.bin').size  // 5 because hello is five bytes
-```
-
-## ->write_json()
-
-`->write_json(name, value)` writes a value as indented JSON, replacing the file safely. Maps, lists and records all work, and [`->read_json()`](#-read_json) reads it back. It is the simplest way to keep an app's settings or state:
-
-```kscript
-import KScript.Storage
+$data->write('avatars/ann.bin', 'hello'->to_base64())
+echo $data->file('avatars/ann.bin').size  // 5 because the five bytes of hello were written as they were
 
 $config = @storage(config)
-$config->write_json('settings.json', { theme: 'dark', font_size: 14 })
-echo $config->read_json('settings.json')      // { theme: 'dark', font_size: 14 } because the map was written whole
+$config->write('settings.json', { theme: 'dark', font_size: 14 })
+echo $config->read('settings.json')      // { theme: 'dark', font_size: 14 } because the map was written whole as JSON
+
+$logs = @storage(logs)
+$logs->write('orders.csv', 'A-104,', append)
+$logs->write('orders.csv', 'A-105,', append)
+echo $logs->read('orders.csv', as: text)  // 'A-104,A-105,' because each call added to the end
 ```

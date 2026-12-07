@@ -24,7 +24,7 @@ kscript compile counter.kscript --name "Counter" --out build   # a program calle
 
 When `app.main` names a script that doesn't exist, that's an error: `kscript compile` doesn't fall back to `main.kscript`, so a typo can't build the wrong program.
 
-Each program is one file, except a Mac desktop app, which is an `.app` folder around one file. The program holds the script, the scripts it imports and every other file in its folder or project, such as data, pages and pictures, so `import`, `@read_text` and pages work as they do with `kscript`. The arguments a program is started with are the script's `$args`.
+Each program is one file, except a Mac desktop app, which is an `.app` folder around one file. The program holds the script, the scripts it imports and every other file in its folder or project, such as data, pages and pictures, so `import`, `@read` and pages work as they do with `kscript`. The arguments a program is started with are the script's `$args`.
 
 ## What a program holds
 

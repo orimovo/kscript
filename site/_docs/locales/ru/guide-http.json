@@ -36,6 +36,7 @@
 "410AvwarS3Zz7D9PtO9qhS":"Если вы хотите загрузить другие файлы, перечислите их в <code>http.routes</code> в <code>kscript.json</code> (см. <a href=\"#settings-kscriptjson\">Настройки</a>).",
 "4OH5PeyNsxqwAfB3ub-_Rc":"Изменение любой части пути или строки запроса нарушает подпись. Без промежуточного обработчика <code>$request.has_valid_signature</code> проверяет, верна ли ссылка запроса. Подпись представляет собой HMAC, созданный с ключом из <code>KSCRIPT_SECRET</code>, поэтому задайте его в продакшене: иначе используется ключ, созданный при запуске, и ссылки перестают работать после перезапуска сервера.",
 "4QrQgUY6oIKtlG2QXLlIVJ":"<a href=\"../../guide/http/settings-kscriptjson.html\">Настройки: kscript.json</a>",
+"4TkhfidW2WwB5k2kp8siYQ":"Тело <code>base64</code>, например <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>, отправляет исходные байты. Его тип содержимого — <code>application/octet-stream</code>, если вы не укажете другой.",
 "4Z07DunHTljiJBSJ3qH8qm":"PUT, PATCH",
 "4ZUYovgzN8bhVKlHMkMFNj":"<a href=\"../guide/http/views.html\">Представления</a>",
 "50rcr3JNQgLA6HMmOpj_8l":"deprecated",

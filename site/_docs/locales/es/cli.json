@@ -299,6 +299,7 @@
 "vMQ0KdknRT10-5EmiUVhea":"Cómo se imprime el documento: json (por defecto) o yaml (también se elige si el archivo de --out termina en .yaml o .yml).",
 "vSqT-FKe_Xbp6XCfpOKLED":"Ejecuta el script en el depurador y detente en esta línea, o en archivo:línea de otro script. Indícalo una vez por cada punto de interrupción.",
 "viazUfmQFl-9ty2gvVI3Am":"Ejecuta las tareas programadas a sus horas hasta que la detengas.",
+"w0mTF-cTek7Gwsp3gQeVp8":"Muestra la documentación como Markdown en lugar de abrir un navegador: una página (http, KScript.IO, /guide/types), todo sobre un nombre (-&gt;map, @read, &lt;for&gt;) o, si no, los mejores resultados para las palabras. Sin palabras, todas las páginas. Se activa sola cuando la salida de kscript va a otro programa, como la shell de un agente de código; --no-print sirve el sitio web de todos modos.",
 "wLqHXB25IYyxsXJOYxrzwG":"Muestra la tabla de rutas como texto, o devuelve las rutas HTTP y las páginas basadas en archivos como JSON.",
 "wajFhhzYmObSK28QDlmX5R":"<a class=\"anchor\" href=\"#cli-fmt\">#</a>kscript fmt",
 "wjG3WzI7p0zyzihRbIlbmS":"<a href=\"#cli-repo\">kscript repo</a>",

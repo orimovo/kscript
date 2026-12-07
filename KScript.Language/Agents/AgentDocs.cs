@@ -549,7 +549,7 @@ namespace KScript.Language.Agents
               return $tasks->filter(fn(t) => not $t.done)->take($limit)
             }
 
-            $tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
+            $tasks = @exists('tasks.json') ? @read('tasks.json', as: Task[]) : []
             $count = 0 // declare, and change, with $ on the left
             for task in @open_tasks($tasks) {
               $count += 1
@@ -560,7 +560,7 @@ namespace KScript.Language.Agents
               _ => echo "{$count} open"
             }
             try {
-              @write_json('done.json', $tasks->filter(fn(t) => $t.done))
+              @write('done.json', $tasks->filter(fn(t) => $t.done))
             } catch err when $err.type == 'IO' {
               throw Validation "Could not save: { $err.message }"
             }
@@ -588,7 +588,7 @@ namespace KScript.Language.Agents
         internal const string Mistakes = """
             - Leaving out `$` when reading (`$count`, not `count`), or adding it when setting (`count = 1`, not `$count = 1`).
             - Write `and` and `or` for Boolean combinations. Use `not` or `!` to negate a condition, or `->!method()` to negate a method result.
-            - Calling your own fn without `@`, or calling a package command without its `import` (`@read_json` needs `import KScript.IO`).
+            - Calling your own fn without `@`, or calling a package command without its `import` (`@read` needs `import KScript.IO`).
             - Inventing methods from other languages (`.length`, `.push()` on a string, `len()`): methods use `->` and are listed per package.
             - `else` after a branch that returns, breaks or continues: return early instead (KS6001).
             - Declaring a type in the file that uses it, or several in one file: each type, model, enum and error type gets its own file (`types/`, `models/`, `errors/`, request bodies in `requests/`), named after it in kebab-case, and the files that use it import it (KS6008).

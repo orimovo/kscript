@@ -60,7 +60,7 @@ fn load_pattern(name_or_path: string, wrap = true) {
     throw Pattern "'{$name_or_path}' isn't a pattern name or a file. Patterns: \
       { $patterns->keys()->join(', ') }."
   }
-  $rows = @parse_cells(@read_text($name_or_path))
+  $rows = @parse_cells(@read($name_or_path))
   return @new_world(
     @place(
       @blank(

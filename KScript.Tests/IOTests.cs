@@ -29,7 +29,7 @@ public sealed class IOTests : IDisposable
     [Fact]
     public void Append_starts_a_file_without_a_byte_order_mark()
     {
-        Run("<do>@append_text('new.txt', 'héllo')</do><do>@append_text('new.txt', '!')</do>");
+        Run("<do>@write('new.txt', 'héllo', append)</do><do>@write('new.txt', '!', append)</do>");
         Assert.Equal(new byte[] { 0x68, 0xC3, 0xA9, 0x6C, 0x6C, 0x6F, 0x21 }, File.ReadAllBytes(P("new.txt")));
     }
 
@@ -60,7 +60,7 @@ public sealed class IOTests : IDisposable
         string output = Run(
             "<let name=\"f\" value=\"@file('notes.txt')\" />" +
             "<echo>{ $f.name } { $f.extension } { $f.nothing ?? 'n' } { $f.path == $f.path } { $f.name } { $f.stem } { $f.extension }</echo>" +
-            "<echo>{ $f.exists } { $f.is_file } { $f.is_folder } { $f.size } { $f->read_text()->count() } { $f->read_lines()->count() }</echo>" +
+            "<echo>{ $f.exists } { $f.is_file } { $f.is_folder } { $f.size } { $f->read()->count() } { $f->read(as: lines)->count() }</echo>" +
             "<echo>{ $f.modified != null } { $f.created != null } { $f.directory.is_folder } { $f->to_string() == $f.path } { $f == @file('notes.txt') }</echo>" +
             "<echo>{ $f.directory->join('a', 'b.txt')->relative_to($f.directory) } { @file('none.txt').size } { @file('none.txt').exists }</echo>");
         string sep = Path.DirectorySeparatorChar.ToString();

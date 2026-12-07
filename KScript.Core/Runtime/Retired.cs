@@ -145,7 +145,23 @@ namespace KScript.Runtime
             ("config", "Read a setting as $config.database.port, or $config->get('database.port', 5432) for a path held in a variable or a default.", null),
             ("signed_in", "Use @is_signed_in() (KScript.Auth).", "is_signed_in"),
             // log is the statement that writes a log entry, so the logarithm has its own name.
-            ("log", "The logarithm was renamed to @logarithm(number, base?) (KScript.Math): @logarithm(8, 2).", "logarithm"));
+            ("log", "The logarithm was renamed to @logarithm(number, base?) (KScript.Math): @logarithm(8, 2).", "logarithm"),
+            // One command reads a file and one writes it; the format comes from the extension, or as: names it (KScript.IO).
+            ("read_text", "Use @read(path): a file is read in the format its extension names, and @read(path, as: text) reads any file as text.", "read"),
+            ("read_lines", "Use @read(path, as: lines).", null),
+            ("read_json", "Use @read(path): a .json file is read as JSON. @read(path, as: Repo) checks it against a type, and as: json reads any file as JSON.", "read"),
+            ("read_yaml", "Use @read(path): a .yaml or .yml file is read as YAML, and as: yaml reads any file that way.", "read"),
+            ("read_env", "Use @read(path): a .env file is read into a map, and as: env reads any file that way.", "read"),
+            ("read_csv", "Use @read(path): a .csv file is read as rows. @read(path, not header, as: Row) reads one with no header line and checks the rows.", "read"),
+            ("read_bytes", "Use @read(path): images, pdf and zip files are read as bytes, and as: bytes reads any file that way.", "read"),
+            ("read_markdown", "Use @markdown(@read(path)) (KScript.Markdown).", null),
+            ("write_text", "Use @write(path, text).", "write"),
+            ("append_text", "Use @write(path, text, append).", null),
+            ("write_json", "Use @write(path, value): a .json file is written as JSON, and as: json writes any file that way.", "write"),
+            ("write_yaml", "Use @write(path, value): a .yaml or .yml file is written as YAML, and as: yaml writes any file that way.", "write"),
+            ("write_csv", "Use @write(path, rows): a .csv file is written as csv, with headers: to pick and order the columns.", "write"),
+            ("write_bytes", "Use @write(path, bytes): a base64 value is written as its bytes.", "write"),
+            ("write_atomic", "Use @write(path, value, atomic).", null));
 
         /// <summary>
         /// Elements whose name changed so that every statement name is one word, snake_case or PascalCase, with no

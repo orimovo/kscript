@@ -45,6 +45,7 @@
 "M9YsMbOjvZodlCBZAbBzmD":"<a href=\"../../guide/compile/other-languages.html\" aria-current=\"page\">Andere Sprachen</a>",
 "N2p3Gc-s68Hdc3PnBUidqN":"In einem Projekt beschreibt der <a href=\"../../guide/projects.html#project-settings-kscriptjson\"><code>app</code>-Abschnitt von <code>kscript.json</code></a> das Programm:",
 "NHGrSxlD91iMGsuf660PzK":"<a href=\"../guide/compile/targets.html\">Ziele</a>",
+"Ne5mQOG7972jyirgBjXYUw":"Jedes Programm ist eine Datei, außer einer Mac-Desktop-App, die als <code>.app</code>-Ordner um eine Datei aufgebaut ist. Das Programm enthält das Skript, die Skripte, die es importiert, und jede andere Datei in seinem Ordner oder Projekt, etwa Daten, Seiten und Bilder, sodass <code>import</code>, <code>@read</code> und Seiten so funktionieren wie mit <code>kscript</code>. Die Argumente, mit denen ein Programm gestartet wird, sind die <code>$args</code> des Skripts.",
 "NkdxVgZ8R4pkBKVSul-k4T":"<a href=\"../../guide/compile/what-a-program-holds.html\" aria-current=\"page\">Was ein Programm enthält</a>",
 "Nn1omzOYR8yRim33Ctb4rz":"Alle Plattformen auf einmal.",
 "OQORy3m0T48RGYRdN63YdA":"Sites",

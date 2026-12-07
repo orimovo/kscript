@@ -11,10 +11,10 @@ For your app's own data and settings, [storage folders](/reference/methods/stora
 ```kscript
 import KScript.IO
 
-@write_text('report.txt', 'Q3 sales: 1200')
+@write('report.txt', 'Q3 sales: 1200')
 $backup = @file('report.txt')->copy_to('report-backup.txt')
 echo $backup.name             // 'report-backup.txt' because the copy has the new name
-echo $backup->read_text()     // 'Q3 sales: 1200' because a copy has the same text
+echo $backup->read()     // 'Q3 sales: 1200' because a copy has the same text
 ```
 
 ## ->delete()
@@ -24,7 +24,7 @@ echo $backup->read_text()     // 'Q3 sales: 1200' because a copy has the same te
 ```kscript
 import KScript.IO
 
-@write_text('old-export.csv', 'id,name')
+@write('old-export.csv', 'id,name')
 echo @file('old-export.csv')->delete()    // true because the file was there
 echo @file('old-export.csv')->delete()    // false because the first call deleted it
 echo @exists('old-export.csv')            // false because it is gone
@@ -49,30 +49,17 @@ echo $reports->join(['2026', 'q3.pdf']) == $reports->join('2026', 'q3.pdf')   //
 ```kscript
 import KScript.IO
 
-@write_text('draft.txt', 'Dear Ann')
+@write('draft.txt', 'Dear Ann')
 $letter = @file('draft.txt')->move_to('letter.txt')
 echo $letter.name             // 'letter.txt' because the file was renamed
 echo @exists('draft.txt')     // false because moving leaves nothing behind
 ```
 
-## ->read_bytes()
+## ->read()
 
-`->read_bytes()` gives every byte of the file as a base64 value, so files that aren't text, such as images and zip files, come back unchanged. Send it in JSON, or `->decode()` it when you know it is text:
+`->read(as?)` reads the file in the format its extension names: `.json`, `.yaml` and `.csv` files into maps and lists, images, pdf and zip files as a base64 value of their bytes, and anything else as text. `as:` names the format when the extension doesn't say it (`text`, `lines`, `json`, `yaml`, `csv`, `env` or `bytes`), or a type the data is checked against and turned into records, so a file with a missing or wrong field stops with a clear error instead of failing later:
 
-```kscript
-import KScript.IO
-
-@write_text('greeting.txt', 'hi')
-$bytes = @file('greeting.txt')->read_bytes()
-echo $bytes                   // 'aGk=' because the two bytes of hi are written as base64
-echo $bytes->decode()         // 'hi' because decoding reads the bytes as text
-```
-
-## ->read_json()
-
-`->read_json(as?)` reads the file as JSON into maps and lists. With `as:` a type, the data is checked and turned into records, so a file with a missing or wrong field stops with a clear error instead of failing later:
-
-```kscript
+````kscript
 import KScript.IO
 
 type Settings {
@@ -80,38 +67,20 @@ type Settings {
   font_size: int
 }
 
-@write_json('settings.json', { theme: 'dark', font_size: 14 })
-echo @file('settings.json')->read_json().theme                    // 'dark' because the file holds it
-echo @file('settings.json')->read_json(as: Settings)->type()      // 'Settings' because as: made it a record
-```
-
-## ->read_lines()
-
-`->read_lines()` gives the file's lines as a list of text, without the line breaks. It is the usual start for a file with one thing per line, such as a shopping list or a log:
-
-````kscript
-import KScript.IO
+@write('settings.json', { theme: 'dark', font_size: 14 })
+echo @file('settings.json')->read().theme                // 'dark' because a .json file is read as JSON
+echo @file('settings.json')->read(as: Settings)->type()  // 'Settings' because as: made it a record
 
 $list = ```text
 milk
 eggs
 bread
 ```
-@write_text('shopping.txt', $list)
-echo @file('shopping.txt')->read_lines()              // ['milk', 'eggs', 'bread'] because each line is an item
-echo @file('shopping.txt')->read_lines()->count()     // 3 because there are three lines
+@write('shopping.txt', $list)
+echo @file('shopping.txt')->read(as: lines)        // ['milk', 'eggs', 'bread'] because each line is an item
+echo @file('shopping.txt')->read()->starts_with('milk')  // true because a .txt file is read as text
+echo @file('shopping.txt')->read(as: bytes)->decode()->ends_with('bread')  // true because bytes decode back to the same text
 ````
-
-## ->read_text()
-
-`->read_text()` gives the file's text, read as UTF-8. Use it for files you treat as one piece, such as a template or a note; [`->read_lines()`](#-read_lines) splits it for you:
-
-```kscript
-import KScript.IO
-
-@write_text('note.txt', 'Back at 5')
-echo @file('note.txt')->read_text()       // 'Back at 5' because that is all the file holds
-```
 
 ## ->relative_to()
 
@@ -133,20 +102,20 @@ echo $short->ends_with('q3.pdf')      // true because it still ends with the fil
 ```kscript
 import KScript.IO
 
-@write_text('one.txt', 'a')
-@write_text('two.txt', 'a')
+@write('one.txt', 'a')
+@write('two.txt', 'a')
 echo @file('one.txt')->sha256()                               // 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb' because that is the hash of the single byte a
 echo @file('one.txt')->sha256() == @file('two.txt')->sha256()  // true because both files hold the same bytes
 ```
 
-## ->write_text()
+## ->write()
 
-`->write_text(text)` writes text to the file, replacing what was there, makes any folders the path goes through, and gives the file back. That lets you write and then use the file in one line:
+`->write(value)` writes the value to the file, replacing what was there: text as it is, and a map or list in the format the extension names (JSON for `.json`). It makes any folders the path goes through and gives the file back. That lets you write and then use the file in one line:
 
 ```kscript
 import KScript.IO
 
-$today = @file('notes/today.txt')->write_text('Buy milk')
-echo $today->read_text()      // 'Buy milk' because it was just written
+$today = @file('notes/today.txt')->write('Buy milk')
+echo $today->read()      // 'Buy milk' because it was just written
 echo $today.size              // 8 because 'Buy milk' is 8 bytes
 ```

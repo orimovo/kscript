@@ -21,7 +21,7 @@ For an assistant that reads the KScript docs themselves, see [AI assistants (MCP
 An agent that wants to know how KScript works looks for docs in the project, then runs commands, then goes to the web, where it may find the docs of another version. So `kscript agents` also writes the whole KScript docs into `.kscript/agents/docs`: every guide, the reference for every package, command and method, and the kscript commands, as Markdown files, with examples in the project's syntax. AGENTS.md tells agents to start at its `README.md` and to search the files.
 
 ```sh
-grep -rn "read_json" .kscript/agents/docs   # find every page that mentions @read_json
+grep -rn "@read(" .kscript/agents/docs     # find every page that uses @read
 ```
 
 The folder comes from the kscript installed on your machine, so it always matches the version you run. It has its own `.gitignore`, so it is never committed, and it is written again only when kscript changes or the project switches between `.kscript` and XML.
@@ -30,7 +30,7 @@ Agents can also print one page, one name or a search with `kscript docs --print`
 
 ```sh
 kscript docs http --print                # the Routes and APIs guide
-kscript docs @read_json --print          # everything about one command
+kscript docs @read --print               # everything about one command
 kscript docs 'list->map' --print         # a method: quote it, or the shell reads > as a redirect
 kscript docs 'read a json file' --print  # the best matches, each with the command that prints it
 kscript docs --print                     # every page

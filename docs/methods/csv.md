@@ -32,5 +32,5 @@ $prices = ```csv
   apple,3
   ```
 $prices->save('prices')
-echo @read_text('prices.csv')->starts_with('fruit,price')   // true because .csv was added to the name
+echo @read('prices.csv', as: text)->starts_with('fruit,price')   // true because .csv was added to the name
 ````

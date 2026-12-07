@@ -199,6 +199,7 @@
 "_jf59QB3P9B81jSZFpY2X2":"KScript 문서를 Claude Code에 추가합니다.",
 "_koJlwEEyz_sZ_gBBiUpGD":"<a class=\"anchor\" href=\"#cli-test\">#</a>kscript test",
 "aanu-POv9B_895WStiGd7u":"kscript make project: web(기본값), api(JSON API), fullstack(페이지와 API) 또는 bare. 옵션 없이 터미널에서 실행하면 설정 마법사가 질문합니다.",
+"aeYvLaxZfpLDJS3_7hMist":"브라우저를 여는 대신 문서를 Markdown으로 출력합니다. 페이지(http, KScript.IO, /guide/types), 이름에 대한 모든 것(-&gt;map, @read, &lt;for&gt;), 그 외에는 단어에 가장 잘 맞는 결과입니다. 단어가 없으면 모든 페이지입니다. kscript의 출력이 코딩 에이전트의 셸 같은 다른 프로그램으로 갈 때 자동으로 켜집니다. --no-print를 쓰면 그래도 웹사이트를 띄웁니다.",
 "alBtcFjldtJ_qqFHCO6bH2":"편집기에 설치된 KScript 확장 프로그램은 그대로 둡니다.",
 "aqDXQLccnFuoAbwBloYIuG":"install과 함께 사용: v0.3.0처럼 특정 릴리스의 확장 프로그램입니다(기본값: 이 kscript에 맞는 버전).",
 "arzvEo1rOZcp2a0NLS9tlL":"--export-to와 함께 사용하면 제외할 페이지와 참조 항목 및 그 모든 링크를 쉼표로 구분해서 지정해요: playground, /guide/editor, /reference/methods/*(경로 아래의 모든 페이지), /reference/ai#ask(항목 하나), 또는 edit-links.",
