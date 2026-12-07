@@ -19,6 +19,12 @@ namespace KScript.Runtime
         private readonly Dictionary<string, Module> modulesByPath = new Dictionary<string, Module>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         private readonly HashSet<string> loading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<Thread> spawned = new List<Thread>();
+
+        /// <summary>Whether a function was ever spawned in this run, which may then read the script's variables at any time.</summary>
+        internal bool HasSpawned
+        {
+            get { lock (spawned) return spawned.Count > 0; }
+        }
         // How deep calls are on each thread. The box this thread last used is kept at hand (see Depth).
         private readonly ThreadLocal<StrongBox<int>> callDepth = new ThreadLocal<StrongBox<int>>(() => new StrongBox<int>());
         private static int interpreters;

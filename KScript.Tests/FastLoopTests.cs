@@ -1094,6 +1094,106 @@ public class FastLoopTests
     }
 
     /// <summary>
+    /// A top-level loop with nothing in it that could look in on the script's variables keeps the ones it uses in its
+    /// slots while it runs, and works out numbers without boxing them: what it leaves, how it ends and the errors it
+    /// gives must be what the scope would give.
+    /// </summary>
+    [Theory]
+    // An error part way: what was added before it stays.
+    [InlineData("""
+        $total = 0
+        try {
+          for i in 0..10 {
+            $total += 10 / (3 - $i)
+          }
+        } catch {
+          echo 'stopped'
+        }
+        echo $total
+        """, "stopped\n18.3333333333333\n", false)]
+    // A list declared bool[] still converts the items set in it.
+    [InlineData("""
+        $flags: bool[] = [false, false]
+        for i in 0..2 {
+          $flags[$i] = 'yes'
+        }
+        echo $flags
+        """, "true, true\n", false)]
+    [InlineData("""
+        $flags: bool[] = [false, false]
+        fn mark() {
+          for i in 0..2 {
+            $flags[$i] = 'yes'
+          }
+        }
+        @mark()
+        echo $flags
+        """, "true, true\n", false)]
+    [InlineData("""
+        $flags: bool[] = [false, false, false]
+        for i in 0..3 {
+          $flags[$i] = $i > 0
+        }
+        echo $flags
+        """, "false, true, true\n", false)]
+    // A typed variable and a const, set in the loop, still check what they are given.
+    [InlineData("""
+        $count: int = 1
+        for i in 0..3 {
+          $count = 'abc'
+        }
+        echo $count
+        """, null, true)]
+    [InlineData("""
+        const $limit = 3
+        for i in 0..3 {
+          $limit += 1
+        }
+        echo $limit
+        """, null, true)]
+    // Numbers past the safe limit become big whole numbers, as + always makes them.
+    [InlineData("""
+        $big = 9007199254740000
+        $steps = 0
+        while $steps < 3 {
+          $big += 1000
+          $steps += 1
+        }
+        echo $big
+        echo $steps
+        """, "9007199254743000\n3\n", false)]
+    // A variable set in the loop and not before it is the loop's own; one set before it is the script's.
+    [InlineData("""
+        $seen = 0
+        for i in 0..4 {
+          $square = $i * $i
+          $seen = $seen + $square % 3
+        }
+        echo $seen
+        """, "2\n", false)]
+    // break, continue, text and lists the loop adds to in place.
+    [InlineData("""
+        $text = ''
+        $items = []
+        $n = 0
+        while true {
+          $n += 1
+          if $n % 2 == 0 => continue
+          if $n > 9 => break
+          $text += 'x'
+          $items += [$n]
+        }
+        echo "{ $text } { $items } { $n }"
+        """, "xxxxx 1, 3, 5, 7, 9 11\n", false)]
+    public void BorrowedLoopsAgree(string code, string expected, bool fails)
+    {
+        var result = Same(code);
+        Assert.Equal(fails, result.Error != null);
+        if (expected != null) Assert.Equal(expected, result.Output);
+        Assert.False(result.Error?.StartsWith("Syntax", StringComparison.Ordinal) == true, result.Error);
+    }
+
+    /// <summary>
     /// A place that calls a method remembers the one it found for a plain value (see Interpreter.PlainMethod): a value
     /// of another kind, text that reads as a number, a list of typed items or an extension method must still find its own.
     /// </summary>

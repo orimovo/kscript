@@ -330,6 +330,36 @@ namespace KScript.Runtime
                 return Taken(signal, out returned);
             }
 
+            // The slots of the script's variables this copy of a loop borrows (see Borrowing).
+            public int[] Borrowed;
+
+            public ControlSignal RunBorrowing(Scope scope, Borrowing borrowing)
+            {
+                Cell[] frame = Frame(slots);
+                string[] names = borrowing.Names;
+                var owners = new Scope[names.Length];
+                for (int i = 0; i < names.Length; i++)
+                {
+                    owners[i] = scope.TryBorrow(names[i], borrowing.Assigned[i], out object stored);
+                    if (owners[i] != null) frame[borrowing.Cells[i]].O = stored;
+                }
+                ControlSignal signal;
+                try
+                {
+                    signal = RunStatements(statements, new Env(scope, frame));
+                }
+                finally
+                {
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        if (owners[i] == null || !borrowing.Assigned[i]) continue;
+                        Cell cell = frame[borrowing.Cells[i]];
+                        owners[i].GiveBack(names[i], cell.O == Number ? Boxes.Of(cell.D) : cell.O);
+                    }
+                }
+                return signal == Returning ? new ReturnSignal(TakeReturned()) : signal;
+            }
+
             /// <summary>
             /// A call that gave every parameter: the values go straight into the parameters' slots and the statements run
             /// with the closure as their scope. The call's own scope is made only if something asks for it (see CallerScope).
@@ -450,19 +480,120 @@ namespace KScript.Runtime
                 return null;
             }
             if (region is NotCompiled) return null;
+            Interpreter interpreter = it;
+            Borrowing borrowing = Borrow(e, nodes);
             // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
             return (env, _) =>
             {
                 GC.KeepAlive(nodes);
-                ControlSignal signal = region.Run(env.Scope);
+                ControlSignal signal = borrowing != null && interpreter.Options.Debugger == null && !interpreter.HasSpawned
+                    ? borrowing.Block.RunBorrowing(env.Scope, borrowing)
+                    : region.Run(env.Scope);
                 if (signal != null) Interpreter.Pending = signal;
                 return null;
             };
         }
 
+        /// <summary>
+        /// A top-level loop's copy that keeps the script's variables it uses in its slots while it runs, rather than
+        /// looking each up in the scope at every step: they are read in when it starts and the ones it sets are put
+        /// back when it ends, however it ends. Only for a loop nothing else can look in on while it runs: no calls of
+        /// any kind, no lambdas, no &lt;echo&gt;, nothing left to the interpreter, and (checked as it starts) no
+        /// debugger or spawned function. A variable that is const, typed or a record's field, when the loop sets it,
+        /// stays in the scope.
+        /// </summary>
+        private sealed class Borrowing
+        {
+            public RegionBlock Block;
+            public string[] Names;
+            public int[] Cells;
+            public bool[] Assigned;
+        }
+
+        private Borrowing Borrow(MarkupElement e, MarkupNode[] nodes)
+        {
+            if (it.Options.Compile != Compilation.Regions || it.Options.Scripts != null) return null;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var assigned = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                if (!Sealed(e, names, assigned) || names.Count == 0) return null;
+                string[] borrowed = names.ToArray();
+                if (CompileRegion(nodes, null, borrowed) is not RegionBlock block || block.Borrowed == null) return null;
+                return new Borrowing
+                {
+                    Block = block,
+                    Names = borrowed,
+                    Cells = block.Borrowed,
+                    Assigned = borrowed.Select(assigned.Contains).ToArray(),
+                };
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static readonly HashSet<string> SealedStatements = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "do", "if", "elif", "else", "while", "for", "break", "continue",
+        };
+
+        // Whether the loop's code can only reach its own variables (see Borrowing), and the names it uses.
+        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned)
+        {
+            if (!SealedStatements.Contains(e.Name)) return false;
+            foreach (MarkupAttribute attribute in e.Attributes)
+            {
+                if (attribute.Value == null) return false;
+                if (e.Name == "for" && attribute.Name is "each" or "at") continue;
+                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned)) return false;
+            }
+            if (e.Name == "do")
+            {
+                DecodedText content = it.ContentOf(module, e);
+                if (content != null && content.Value.Trim().Length > 0
+                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned)) return false;
+            }
+            foreach (MarkupNode child in e.Children)
+            {
+                if (child is MarkupElement inner && !Sealed(inner, names, assigned)) return false;
+            }
+            return true;
+        }
+
+        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned)
+        {
+            if (parsed.Errors.Count > 0) return false;
+            foreach (ExprNode root in parsed.Nodes)
+            {
+                foreach (ExprNode node in root.DescendantsAndSelf())
+                {
+                    switch (node)
+                    {
+                        case LiteralNode { FenceTag: null, Template: null }:
+                        case IndexNode or UnaryNode or BinaryNode or ListNode or MapNode or MapEntryNode or RangeNode or ConditionalNode:
+                            break;
+                        case VariableNode v:
+                            names.Add(v.Name);
+                            break;
+                        case AssignmentNode { Target: VariableNode or IdentifierNode } a:
+                            names.Add(a.Name);
+                            assigned.Add(a.Name);
+                            break;
+                        case AssignmentNode { Target: IndexNode }:
+                            break;
+                        default:
+                            return false;
+                    }
+                }
+            }
+            return true;
+        }
+
         private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
 
-        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters)
+        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters, string[] borrowed = null)
         {
             if (!Plain(nodes)) return NotCompiled.Instance;
             var region = new Region();
@@ -481,6 +612,10 @@ namespace KScript.Runtime
             try
             {
                 if (!Declare(nodes, root)) return NotCompiled.Instance;
+                // Slots of the region's own for the script's variables it borrows (see Borrowing). One a block of the
+                // loop declares too is found there first, and left unset it is passed over, as a name no block holds.
+                int[] borrowedCells = borrowed?.Select(root.Declare).ToArray();
+                if (borrowed != null) region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
                 if (slotted)
                 {
                     // A parameter the body sets again would part from the scope made for it, so such a body keeps scopes.
@@ -493,8 +628,8 @@ namespace KScript.Runtime
                 {
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
-                if (region.Refused) return NotCompiled.Instance;
-                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters);
+                if (region.Refused || borrowed != null && region.Opaque) return NotCompiled.Instance;
+                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells };
                 if (it.Options.Compile != Compilation.Full || region.Appends) return block;
                 if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
@@ -553,6 +688,13 @@ namespace KScript.Runtime
             // the scope): the method tier, which keeps values in locals and reads them as it likes, would copy them each
             // time, so such a region stays in the first tier.
             public bool Appends;
+
+            // Something in the region is left to the interpreter, which may look in the scope by name.
+            public bool Opaque;
+
+            // The script's variables this copy of a loop keeps in slots (see Borrowing): still the scope's, so a type
+            // declared for one is still checked.
+            public HashSet<string> Borrowed;
         }
 
         /// <summary>The region's declarations, then which of its lambdas may keep a copy of its variables.</summary>
@@ -1025,7 +1167,7 @@ namespace KScript.Runtime
                 Expr container = Compile(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
                 Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
                 // A variable of the region is never const.
-                bool local = lex != null && lex.Candidates(name).Length > 0;
+                bool local = lex != null && lex.Candidates(name).Length > 0 && lex.Region.Borrowed?.Contains(name) != true;
                 // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
                 string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
                 return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex);
@@ -1077,7 +1219,8 @@ namespace KScript.Runtime
 
         // x = v, x += v in a region: the innermost block that has x, else the scope the region started in, else (for a
         // declaring assignment) a new variable in this block, which is where the interpreter's scopes would put it.
-        private Action<Env> RegionAssignment(AssignmentNode node, EvalContext ctx, Lex lex, Expr value, bool declare, bool mayDeclare, string binary)
+        private Action<Env> RegionAssignment(AssignmentNode node, EvalContext ctx, Lex lex, Expr value, bool declare, bool mayDeclare, string binary,
+            bool numbers = true)
         {
             Interpreter interpreter = it;
             string name = node.Name;
@@ -1088,6 +1231,44 @@ namespace KScript.Runtime
             if (declare)
             {
                 return env => env.Slots[own].O = value(env);
+            }
+
+            // A number worked out without boxing, kept in the slot beside the Number mark: $total += $i * $i.
+            Num number = !numbers ? null : op == "=" || binary != null && NumberOperator(binary) != 0 ? CompileNumber(node.Value, lex) : null;
+            if (number != null && candidates.Length > 0)
+            {
+                int code = op == "=" ? 0 : NumberOperator(binary);
+                Action<Env> slow = RegionAssignment(node, ctx, lex, value, false, mayDeclare, binary, numbers: false);
+                return env =>
+                {
+                    Cell[] slots = env.Slots;
+                    foreach (int c in candidates)
+                    {
+                        object held = slots[c].O;
+                        if (held == Unset) continue;
+                        if (number(env, out double by))
+                        {
+                            if (code == 0)
+                            {
+                                slots[c].O = Number;
+                                slots[c].D = by;
+                                return;
+                            }
+                            double x;
+                            if (held == Number) x = slots[c].D;
+                            else if (held is double d) x = d;
+                            else break;
+                            if (NumberOp(code, x, by, out double result))
+                            {
+                                slots[c].O = Number;
+                                slots[c].D = result;
+                                return;
+                            }
+                        }
+                        break;
+                    }
+                    slow(env);
+                };
             }
 
             return env =>
@@ -1539,6 +1720,7 @@ namespace KScript.Runtime
             Interpreter interpreter = it;
             if (core == null)
             {
+                if (lex != null) lex.Region.Opaque = true;
                 if (lex != null && UnsafeLambda(node, lex)) lex.Region.Refused = true;
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
@@ -2016,13 +2198,180 @@ namespace KScript.Runtime
             if (op is "==" or "!=" or "===" or "!==" && (bin.Left is CommandCallNode { ArgumentList: null } || bin.Right is CommandCallNode { ArgumentList: null }))
                 return null;
             Expr left = Compile(bin.Left, ctx, lex), right = Compile(bin.Right, ctx, lex);
-            return PlainBinary(op, left, right, bin, ctx) ?? (env =>
+            Expr boxed = PlainBinary(op, left, right, bin, ctx) ?? (env =>
             {
                 object a = left(env);
                 object b = right(env);
                 if (a is double x && b is double y && Interpreter.PlainNumbers(op, x, y) is object plain) return plain;
                 return BinarySlow(op, a, b, bin, ctx);
             });
+            // Numbers from slots and literals, worked out without boxing what is in between; anything else (text, a
+            // number past the safe limit, a division by zero) takes the boxed way, which the number way never changes.
+            if (NumberOperator(op) != 0 && CompileNumber(bin, lex) is Num whole)
+                return env => whole(env, out double r) ? Boxes.Of(r) : boxed(env);
+            if (op is "<" or "<=" or ">" or ">=" or "==" or "!=" && CompileNumber(bin.Left, lex) is Num nl && CompileNumber(bin.Right, lex) is Num nr)
+            {
+                return op switch
+                {
+                    "<" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) < 0) : boxed(env),
+                    "<=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) <= 0) : boxed(env),
+                    ">" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) > 0) : boxed(env),
+                    ">=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) >= 0) : boxed(env),
+                    "==" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x == y) : boxed(env),
+                    _ => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x != y) : boxed(env),
+                };
+            }
+            return boxed;
+        }
+
+        /// <summary>A number worked out from a region's slots without boxing: false when it isn't a plain number.</summary>
+        private delegate bool Num(Env env, out double value);
+
+        // The operators Interpreter.PlainNumbers works out to a number, by code; 0 for any other.
+        private static int NumberOperator(string op) => op switch
+        {
+            "+" => 1, "-" => 2, "*" => 3, "/" => 4, "%" => 5, "%%" => 6, "~/" => 7, _ => 0,
+        };
+
+        /// <summary><see cref="Interpreter.PlainNumbers"/> for an operator of <see cref="NumberOperator"/>.</summary>
+        private static bool NumberOp(int code, double x, double y, out double r)
+        {
+            const double limit = WholeNumbers.SafeLimit;
+            switch (code)
+            {
+                case 1: r = x + y; return Math.Abs(r) < limit;
+                case 2: r = x - y; return Math.Abs(r) < limit;
+                case 3: r = x * y; return Math.Abs(r) < limit;
+                case 4: r = y == 0 ? 0 : x / y; return y != 0;
+                case 5: r = y == 0 ? 0 : x % y; return y != 0;
+                case 6:
+                    if (y == 0)
+                    {
+                        r = 0;
+                        return false;
+                    }
+                    r = x % y;
+                    if (r != 0 && (r < 0) != (y < 0)) r += y;
+                    return true;
+                case 7: r = y == 0 ? 0 : Math.Floor(x / y); return y != 0;
+                default: r = 0; return false;
+            }
+        }
+
+        /// <summary>
+        /// An expression of numbers from a region's slots, number literals and the operators of <see cref="NumberOperator"/>,
+        /// which reads nothing else and changes nothing, so the boxed way can be taken after it gives up. Null for anything else.
+        /// </summary>
+        private Num CompileNumber(ExprNode node, Lex lex)
+        {
+            if (lex == null) return null;
+            switch (node)
+            {
+                case LiteralNode { Kind: LiteralKind.Number, FenceTag: null } lit:
+                {
+                    object n = lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big
+                        : double.Parse(lit.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    if (n is not double d) return null;
+                    return (Env _, out double value) =>
+                    {
+                        value = d;
+                        return true;
+                    };
+                }
+                case VariableNode v:
+                {
+                    int[] candidates = lex.Candidates(v.Name);
+                    if (candidates.Length == 0) return null;
+                    if (candidates.Length == 1)
+                    {
+                        int only = candidates[0];
+                        return (Env env, out double value) =>
+                        {
+                            ref Cell cell = ref env.Slots[only];
+                            object o = cell.O;
+                            if (o == Number)
+                            {
+                                value = cell.D;
+                                return true;
+                            }
+                            if (o is double d)
+                            {
+                                value = d;
+                                return true;
+                            }
+                            value = 0;
+                            return false;
+                        };
+                    }
+                    return (Env env, out double value) =>
+                    {
+                        Cell[] slots = env.Slots;
+                        foreach (int c in candidates)
+                        {
+                            object o = slots[c].O;
+                            if (o == Unset) continue;
+                            if (o == Number)
+                            {
+                                value = slots[c].D;
+                                return true;
+                            }
+                            if (o is double d)
+                            {
+                                value = d;
+                                return true;
+                            }
+                            break;
+                        }
+                        value = 0;
+                        return false;
+                    };
+                }
+                case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):
+                {
+                    Num l = CompileNumber(bin.Left, lex), r = CompileNumber(bin.Right, lex);
+                    if (l == null || r == null) return null;
+                    return code switch
+                    {
+                        1 => (Env env, out double value) =>
+                        {
+                            if (l(env, out double x) && r(env, out double y))
+                            {
+                                value = x + y;
+                                return Math.Abs(value) < WholeNumbers.SafeLimit;
+                            }
+                            value = 0;
+                            return false;
+                        },
+                        2 => (Env env, out double value) =>
+                        {
+                            if (l(env, out double x) && r(env, out double y))
+                            {
+                                value = x - y;
+                                return Math.Abs(value) < WholeNumbers.SafeLimit;
+                            }
+                            value = 0;
+                            return false;
+                        },
+                        3 => (Env env, out double value) =>
+                        {
+                            if (l(env, out double x) && r(env, out double y))
+                            {
+                                value = x * y;
+                                return Math.Abs(value) < WholeNumbers.SafeLimit;
+                            }
+                            value = 0;
+                            return false;
+                        },
+                        _ => (Env env, out double value) =>
+                        {
+                            value = 0;
+                            return l(env, out double x) && r(env, out double y) && NumberOp(code, x, y, out value);
+                        },
+                    };
+                }
+                default:
+                    return null;
+            }
         }
 
         /// <summary>

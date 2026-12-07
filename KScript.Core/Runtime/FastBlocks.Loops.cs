@@ -31,6 +31,7 @@ namespace KScript.Runtime
         private static readonly FieldInfo StepLimitField = typeof(Interpreter).GetField(nameof(Interpreter.stepLimit), Any);
         private static readonly MethodInfo ImportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ImportNumber), Any);
         private static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
+        private static readonly MethodInfo ItemsFitMethod = typeof(FastBlocks).GetMethod(nameof(ItemsFit), Any);
         private static readonly MethodInfo WritableMethod = typeof(FastBlocks).GetMethod(nameof(Writable), Any);
         private static readonly MethodInfo ExportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ExportNumber), Any);
         private static readonly MethodInfo ExportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ExportObject), Any);
@@ -158,6 +159,9 @@ namespace KScript.Runtime
             public MarkupElement Root;
             public readonly Dictionary<int, FVar> Slots = new Dictionary<int, FVar>();
             public readonly Dictionary<string, FVar> Imports = new Dictionary<string, FVar>(StringComparer.Ordinal);
+            // The lists the nest sets items of, by the name they are reached through, with the kinds of value set (a
+            // bit for each FType): one declared with a type of item must only be given items of that type already.
+            public readonly Dictionary<string, int> ItemsSet = new Dictionary<string, int>(StringComparer.Ordinal);
             // Slots of the nest's blocks that stay empty while it runs: a name set in a block goes to the variable outside.
             public readonly HashSet<int> Empty = new HashSet<int>();
             public readonly Dictionary<MarkupElement, FLoop> Loops = new Dictionary<MarkupElement, FLoop>();
@@ -454,6 +458,25 @@ namespace KScript.Runtime
             if (!env.Scope.TryAssignPlain(name, value)) throw new InvalidOperationException($"${name} could not be written back from a compiled loop.");
         }
 
+        /// <summary>
+        /// Whether the items the copy sets in a list reached through <paramref name="name"/> are what the first copy would
+        /// set, unconverted: the list's variable declares no type of item, or each kind of value set is that type already
+        /// and the project has no defaults to apply to it (as AssignThrough asks).
+        /// </summary>
+        private static bool ItemsFit(Env env, string name, int kinds, Module module)
+        {
+            if (env.Scope.DeclaredType(name) is not string type) return true;
+            if (!TypeDefaults.NoneNow(module)) return false;
+            int allowed = type switch
+            {
+                "bool[]" => 1 << (int)FType.Bool,
+                "int[]" => 1 << (int)FType.Int,
+                "number[]" => 1 << (int)FType.Int,
+                _ => 0,
+            };
+            return (kinds & ~allowed) == 0;
+        }
+
         private static object ImportObject(Env env, string name) =>
             env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : Unset;
 
@@ -733,6 +756,11 @@ namespace KScript.Runtime
                     code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(held, typeof(List<object>))), failed));
                     code.Add(Expression.Assign(v.Local(nest), Expression.Call(AsListMethod, held)));
                 }
+            }
+            foreach ((string list, int kinds) in nest.ItemsSet)
+            {
+                code.Add(Expression.IfThen(Expression.Not(Expression.Call(ItemsFitMethod, nest.Env, Expression.Constant(list), Expression.Constant(kinds),
+                    Expression.Constant(run.Module))), failed));
             }
             foreach (bool objects in new[] { true, false })
             {
@@ -1132,6 +1160,8 @@ namespace KScript.Runtime
                 && !Interpreter.MayBeCompound(index.Target))
             {
                 FVal value = FastExpr(node.Value, ctx, lex, run);
+                string through = ((root as VariableNode)?.Name ?? ((IdentifierNode)root).Name);
+                run.N.ItemsSet[through] = run.N.ItemsSet.GetValueOrDefault(through) | 1 << (int)value.Type;
                 FVal of = FastExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, run);
                 Expression list = AsList(of, run);
                 ParameterExpression i = Index(Indexing(index.Index, ctx, lex, run), run, out _, out _), n = run.Temp(typeof(long));
