@@ -97,6 +97,7 @@
 "aDgX2DY8Bzy647snf8ZXI2":"<code>Style</code>用于覆盖文档级别的格式化默认值。它接受<code>indent_size</code>、<code>use_tabs</code>、<code>print_width</code>、<code>max_blank_lines</code>、<code>end_of_line</code>，以及<a href=\"#turning-rules-off\">关闭规则</a>下列出的开关。格式化时先应用内置样式，再依次应用编辑器缩进、项目<code>Style</code>设置以及<code>kscript.json</code>中显式的<code>format</code>设置。",
 "aZ8gbtxysa-6O5c1C4W3PJ":"在类型中，<code>|</code> 写法不带空格：<code>int|uuid</code>、<code>status: draft|live</code>、<code>id|slug: int</code>。在参数列表中，开始一个 one-of 组下一个成员的 <code>|</code>（即 <code>|</code> 后接 <code>name:</code>），两侧各有一个空格：<code>(as: draft|live | template: Template)</code>。",
 "be77ovC0jqyOM1tgsE5QkQ":"要开始使用，请先格式化你当前的项目：",
+"bu6PsszZD7uc9I1zn2Uaih":"只含字段且写在一行上的类型 <code>type Rule { name, kind, x? }</code>，如果能放进 <code>print_width</code>，就保留在一行并用逗号分隔；更长的类型则每行一个字段，不加逗号。在写成多行的类型中，用逗号连在一起的字段会各自拆到单独的一行。",
 "c3kXfLn2MxKbVPjV1StRIm":"<a href=\"../../guide/formatting/turning-rules-off.html\" aria-current=\"page\">关闭规则</a>",
 "c5sQ4FuT3B1xvBH8XIhcGI":"行只会被拆分，不会被合并，因此你有意拆分的短行会保持拆分状态。在<code>kscript.json</code>（或你的<a href=\"../guide/standards.html\">标准配置</a>）中设置<code>print_width</code>可选择宽度，也可以通过下面的规则关闭任意步骤。",
 "c8FuZYDnP7DVFr70cQ5dnv":"<a href=\"../../guide/formatting/settings.html\">设置</a>",

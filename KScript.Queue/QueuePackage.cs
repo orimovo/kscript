@@ -33,7 +33,7 @@ namespace KScript.Queueing
                 new A("retry_on", K.ErrorType, "Only errors of these types are retried: [Timeout, Network]. Others fail the job at once."),
                 new A("fail_on", K.ErrorType, "Errors of these types fail the job at once, without more tries: [Validation, NotFound]."),
                 new A("listens_to", K.Text, "An event the job listens to: each @dispatch_event() of it queues the job, with its fields filled from the event's.") { IsName = true },
-                new A("fields", K.Fields, "The fields on one line, like fn params: `user_id: int, email: email`. Bigger jobs list them one per line."),
+                new A("fields", K.Fields, "The fields on one line, like fn params: `user_id: int, email: email`. Bigger jobs list them one per line. XML only: a .kscript file writes the fields in the block, on one line when they are few (`type Point { x: int, y: int }`)."),
                 new A("description", K.Text, "What the job does, shown on hover."))
             {
                 Role = ElementRole.Job,
@@ -51,7 +51,7 @@ namespace KScript.Queueing
             p.Element(new ElementInfo("event", "Declares an event: something that happened in the app, with the fields its listeners need, typed like a <type>'s. Keep events in the project's events folder. `@dispatch_event(OrderPlaced(order_id: $order.id))` tells every listener: each `listener for OrderPlaced { }` function, and each job declared with `listens_to: OrderPlaced`, which is queued.",
                 ContentKind.Statements,
                 new A("name", K.DeclareVariable, "The event's name, starting with a capital letter and saying what happened: OrderPlaced, UserSignedUp.", true),
-                new A("fields", K.Fields, "The fields on one line, like fn params: `order_id: int, total: number`. Bigger events list them one per line."),
+                new A("fields", K.Fields, "The fields on one line, like fn params: `order_id: int, total: number`. Bigger events list them one per line. XML only: a .kscript file writes the fields in the block, on one line when they are few (`type Point { x: int, y: int }`)."),
                 new A("description", K.Text, "What happened, shown on hover."))
             {
                 Role = ElementRole.Event,
