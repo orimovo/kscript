@@ -659,6 +659,7 @@
 "8u0xsWEvwee938iUK7E-mL":"KS4001",
 "8uBQY_wwADC3ABt-JwCVvB":"string->mask()",
 "8uZv81m6OoVnCwFWhKJJR-":"money->split()",
+"8wNTLlq-V3S2Bv6ElDQegF":"Executar um projeto no Docker",
 "8y5KoCvl6DEkEqoz80Tzzc":"graph->only()",
 "8zKxLNH70l1VmATaWXhu-9":"Carrega relações no registro agora (de novo, se já tinham sido carregadas): $post->load(author, tags) . Retorna o registro.",
 "8zN-_HcV5tetScjQdTt-no":"Um comprimento em outras unidades: @convert_length(12, in, cm) é 30.48. Unidades: mm, cm, m, km, in, ft, yd, mi, pt e px (a 96 por polegada).",

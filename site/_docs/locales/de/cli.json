@@ -114,6 +114,7 @@
 "O-pUNXfLtXSkSrWseLdQJH":"Die Syntax, in die geschrieben wird (Standard: die andere).",
 "O0rVSeMF0Wmb140NCfVmdJ":"Wie die Probleme ausgegeben werden: text (Standard) oder json, mit dem Bereich jedes Problems und seinen Korrekturen als exakte Textänderungen (für Coding-Agenten und Werkzeuge).",
 "O4lhIVfizMClzI8814zsLu":"Listet die Routen einer Website mit ihrer Middleware und dem Ort ihrer Deklaration auf.",
+"O4yY171uA09vPeOyOik-QN":"Erstellt ein API-Projekt mit Postgres und einer Umgebung, die es in Docker neben Postgres ausführt.",
 "OEydRQ0_V0JSq8kL3RajQJ":"Führt das Hauptskript des Projekts aus: app.main in kscript.json, oder main.kscript, oder index.kscript.",
 "OJM3kdcHqRy07G_ipNZKR8":"Gibt den Leitfaden zu Routen und APIs aus.",
 "OYzB-k7TJDubSK_DRNllGk":"Analysiert jede Datei. Ohne diese Option liefern Dateien eines Projekts, die sich seit der letzten Prüfung nicht geändert haben, die Probleme von damals.",

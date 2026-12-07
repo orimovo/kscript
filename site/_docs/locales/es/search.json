@@ -765,6 +765,7 @@
 "BO1QhjEBn41uoMa0VBjVyv":"@read_markdown()",
 "BO8t2NlaWoVrzCKmbrYjA5":"Encontrar la mejor ruta",
 "BOwr5LU7lk9jw7chNGJqZA":"string->is_blank()",
+"BPOCzyjgeAnWxK1Gx3ObRj":"Ejecutar un proyecto en Docker",
 "BQN8zOkt7zDMCIL7uAlSG6":"Datos y servicios",
 "BST0JCYt3elQblQJh8QGaE":"Una etiqueta de idioma (BCP 47) como en, en-GB o pt-BR, en su forma habitual.",
 "BTPhVDzFC9fj2Odx1WcH53":"Escribe AGENTS.md y .kscript/agents a partir del código del proyecto, los paquetes y los Markdown listados en agents.merge.",

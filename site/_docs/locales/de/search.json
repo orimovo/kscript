@@ -1038,6 +1038,7 @@
 "FHZtGJJELy-NXnuvQbOQ_k":"Startet einen Passwort-Reset: ein Token für einen Link, den du der Person per E-Mail schickst, oder null, wenn kein Benutzer diese E-Mail hat. Es funktioniert einmal, für http.auth.reset_lifetime (eine Stunde), und ein neues…",
 "FJXCj_u9C3EP_aK6U0gT1F":"string->index_of()",
 "FKZduPXjXHG_PtRKZBI0tx":"http.headers",
+"FNJ3oCrWvuyd-elKFE1Nzd":"Ein Projekt in Docker ausführen",
 "FOZokb85UIsevncJn-W7J7":"@write_json()",
 "FOdbYj0e2N_asLa4Ra29tm":"Blendet das Element aus, bis der Live-Code der Seite gestartet ist, damit nichts halb gezeichnet angezeigt wird.",
 "FPSYcqfJBxkVtBOBQjFivk":"In XML",

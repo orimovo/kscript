@@ -491,6 +491,7 @@
 "6iuPeiK9fFtoslSrx-ReRE":"Oublie les tâches envoyées.",
 "6jhROlgT45m40UFRPdY0Wc":"string->highlight()",
 "6l1SzHNVM-oj_7DMie_XqC":"La couleur de texte la plus lisible sur un fond : sombre (par défaut #000000) sur les couleurs claires, claire (par défaut #ffffff) sur les couleurs sombres.",
+"6mhLEaW22_ho38_PR2OmY6":"Exécuter un projet dans Docker",
 "6nQ5-P1qeaUE-t_RuOxM4G":"number->clamp()",
 "6o2iAoDBrafzVROg6SxdUn":"Envoie un événement depuis une action live vers les blocs live de la page. Une cible le limite à un identifiant de bloc.",
 "6oCe3AzvXMaBKdlEo6gLdV":"number->to_date()",

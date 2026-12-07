@@ -3,6 +3,7 @@
 "-Bjb_k_M9n1U7JL5Hq9fJm":"Usa il progetto in questa cartella invece di quello attuale.",
 "-J-0rfjWfJl2RBEbG8o4X6":"Come stampare il documento: json (predefinito) o yaml (scelto anche da un file --out che termina con .yaml o .yml).",
 "-QvQJvpGakJdfMQb-XWH74":"Esegue hello.kscript con Joan come primo argomento ($args[0]).",
+"-R84kZqSio68kE6NpG6kMQ":"Crea un progetto API su Postgres, con un ambiente che lo esegue in Docker accanto a Postgres.",
 "-XNRw-Cw-sXOgCpuwNB2qe":"Mostra cosa farebbe l'esecuzione del progetto nel suo ambiente, passo per passo, senza eseguire nulla.",
 "0DhZlpa5S8CnU6veOsd3T7":"<a href=\"#cli-db\">kscript db</a>",
 "0GCKZnkb8ff2TZ4kONeCd-":"<a class=\"anchor\" href=\"#cli-queue\">#</a>kscript queue",

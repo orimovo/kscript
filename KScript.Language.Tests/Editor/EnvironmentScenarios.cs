@@ -43,6 +43,9 @@ namespace KScript.Language.Tests.Editor
                 // Arguments that take words offer them.
                 yield return Script($"environment-run-as-words-{spacing}", Environment($"$setup->run(as:{s}‸)", s), Completes("script", "site", "service"));
                 yield return Script($"environment-run-restart-words-{spacing}", Environment($"$setup->run(restart:{s}‸)", s), Completes("no", "on_failure", "always", "unless_stopped"));
+                yield return Script($"environment-service-arguments-{spacing}", Environment($"$setup->service(name: 'mysql',{s}‸)", s), Completes("image:", "ports:", "variables:", "data:", "ready:"));
+                yield return Script($"environment-service-data-ready-{spacing}",
+                    Environment($"$setup->service(name: 'mysql', image: 'mysql:8.4', data:{s}'/var/lib/mysql', ready:{s}'mysqladmin ping'‸)", s), ReportsNothing());
                 yield return Script($"environment-run-arguments-{spacing}", Environment($"$setup->run({s}‸)", s), Completes("in:", "as:", "port:", "name:", "restart:", "entry:", "args:", "reload:"));
 
                 // A word that isn't one of them is an error.
@@ -53,6 +56,10 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"environment-provider-not-flag-{spacing}", Flagged($"Docker({s}not{(s == "" ? " " : s)}mount‸)", s), ReportsNothing());
                 yield return Script($"environment-provider-flag-offered-{spacing}", Flagged($"Docker({s}‸)", s), Completes("mount", "base:"));
                 yield return Script($"environment-provider-flag-after-not-{spacing}", Flagged($"Docker(not{(s == "" ? " " : s)}‸)", s), Completes("mount"));
+                // A provider the project hasn't installed says how to install it, and its flag isn't a stray word too.
+                yield return Script($"environment-provider-not-installed-{spacing}", Environment($"$setup->run(in:{s}Docker(mount)‸)", s),
+                    Expect.All(Reports(DiagnosticCodes.UnknownCommand, message: "This project has no provider called Docker. Install it with kscript lib add docker"),
+                        DoesNotReport(DiagnosticCodes.BareIdentifier)));
                 yield return Script($"environment-provider-flag-unknown-{spacing}", Flagged($"Docker({s}mounted‸)", s), ReportsError());
 
                 // A provider's provide is called by KScript.Run, so it isn't unused.

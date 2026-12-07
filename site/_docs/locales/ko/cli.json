@@ -260,6 +260,7 @@
 "kqPT_cs0d_V4KYB73thUiw":"--export-to와 함께 사용하면 사본의 형태를 정하는 JSON 파일을 지정해요: published, hide, pages(페이지를 직접 작성한 Markdown으로 교체), before와 after(페이지 제목 아래 또는 끝에 Markdown 추가), files(복사할 그림 및 기타 파일 폴더), versions, stylesheet, syntax.",
 "kuE5qNXc_RNFjDlP-euhIQ":"사이트 소스나 에셋이 변경될 때 브라우저 자동 새로고침을 끕니다. 프로덕션 및 컴파일된 사이트에는 새로고침 스크립트가 삽입되지 않습니다.",
 "lHODNhG6GDMAgiT5SllYPy":"<a class=\"anchor\" href=\"#cli-queue\">#</a>kscript queue",
+"lcZZeU5B2TpVaCii6Z_CIf":"Postgres를 쓰는 API 프로젝트를 만들고, Docker에서 Postgres와 나란히 실행하는 환경도 함께 만듭니다.",
 "lg-8xVDt4bpW5VShb2t6Xt":"<a href=\"#cli-compile\">kscript compile</a>",
 "loY2qJXNYepk2rfbFRH3cm":"<a class=\"anchor\" href=\"#cli-mcp\">#</a>kscript mcp",
 "lq5gEoKB97phYWQUd9tFdr":"스크립트를 디버거에서 실행하고, 이 줄에서 멈춰요. 다른 스크립트의 file:line도 지정할 수 있어요. 중단점마다 한 번씩 지정하세요.",

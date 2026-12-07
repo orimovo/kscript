@@ -129,6 +129,7 @@
 "VzgXpODllfkw8i7qBwzafj":"<a href=\"#docs-without-kscript-running\">不运行 kscript 时的文档</a>",
 "WU-ZpFRV5uG7HXkGLqUmJ_":"<a class=\"prev\" href=\"../../guide/install/running-scripts.html\"><span>上一页</span>运行脚本</a><a class=\"next\" href=\"../../guide/install/reading-the-docs.html\"><span>下一页</span>阅读文档</a>",
 "W_gpbOafXzSGnh8gnv2uMo":"更新 · KScript 文档",
+"WcCB28jrHaRdwufTqM6l_d":"<span class=\"code-lang\">dockerfile</span>",
 "X9pJWYNi-GcPTWEwqbAw1x":"它会运行你已安装的<code>kscript</code>中的<code>kscript lsp</code>，因此请用<code>kscript update</code>保持其为最新版本。若要使用其他<code>kscript</code>，请在编辑器设置中设置<code>kscript.server.path</code>。该扩展的所有命令和设置都列在<a href=\"../reference/editor.html\">VS Code 命令与设置</a>中。",
 "XPorpDuceY5C2C8YWR7EO5":"<a href=\"#switching-this-computer\">切换这台计算机的版本</a>",
 "XWjiS8ap9Ii5PwC4B2uBIw":"不要改动编辑器扩展。",

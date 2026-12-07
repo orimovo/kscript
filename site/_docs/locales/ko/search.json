@@ -1864,6 +1864,7 @@
 "SWbCqBIvaLmm47juLJKDsn":"query->distinct()",
 "SXsIoF4W03frnPRfx4jsPZ":" 텍스트를 출력합니다. { expr }은 값을 삽입하며, $name과 $name->method()는 바로 동작합니다.",
 "SYmhoDDesEOgn1G8c93v78":"캐싱과 ETag",
+"S___Qz1QwpSM3RplpRlPER":"프로젝트를 Docker에서 실행하기",
 "Sa3V7TxFXV17BLvUsGRsSt":"@hypot()",
 "SbIHiHKx4Erw3JOvKe5Pbx":"생성자",
 "Sc9tCREvXOwohWewDzEyTw":"tests/ 폴더의 테스트 파일로, kscript test로 실행해요",
