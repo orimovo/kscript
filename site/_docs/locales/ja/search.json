@@ -3121,6 +3121,7 @@
 "mHiB1E6C-5DR60miSnlUsS":"本人であることの再確認",
 "mIV9p7UmE_kbcmCgu3O2G8":"カード番号全体を返します。決済プロバイダーにカード情報を渡す場合にのみ使用してください。保存やログ出力はしないでください。",
 "mIyBMD3kvVMaNrf1dRH9g8":"@asset_url()",
+"mLBFDv24-caU0ESiErVSkC":"エージェントが探す場所にある KScript ドキュメント",
 "mMukWRUBL92KY2ZuY4bzjb":"そのファイルまたは <describe> 内のすべてのテストの前に、テスト自身のスコープで実行されます。<set> で共有変数をリセットするために使います。",
 "mO5O5CkA9Q4fQsbruTK-Xc":"何も実行せずに試行を1回として数えます。サインインに失敗した場合などに使います。残りの回数を返します。",
 "mON0fU3xx8rIk2ax9tlFcg":"指定したキーが押された場合のみ実行します。修飾キーを併用することもできます: key: enter、key: [ctrl, s]。",

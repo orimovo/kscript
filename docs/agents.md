@@ -14,6 +14,26 @@ kscript agents   # write AGENTS.md and .kscript/agents
 
 For an assistant that reads the KScript docs themselves, see [AI assistants (MCP)](mcp.md).
 
+### The KScript docs, where agents look
+
+An agent that wants to know how KScript works looks for docs in the project, then runs commands, then goes to the web, where it may find the docs of another version. So `kscript agents` also writes the whole KScript docs into `.kscript/agents/docs`: every guide, the reference for every package, command and method, and the kscript commands, as Markdown files, with examples in the project's syntax. AGENTS.md tells agents to start at its `README.md` and to search the files.
+
+```sh
+grep -rn "read_json" .kscript/agents/docs   # find every page that mentions @read_json
+```
+
+The folder comes from the kscript installed on your machine, so it always matches the version you run. It has its own `.gitignore`, so it is never committed, and it is written again only when kscript changes or the project switches between `.kscript` and XML.
+
+Agents can also print one page, one name or a search with `kscript docs --print`. When kscript's output goes to another program, such as an agent's shell, `kscript docs` prints rather than starting the docs website:
+
+```sh
+kscript docs http --print                # the Routes and APIs guide
+kscript docs @read_json --print          # everything about one command
+kscript docs 'list->map' --print         # a method: quote it, or the shell reads > as a redirect
+kscript docs 'read a json file' --print  # the best matches, each with the command that prints it
+kscript docs --print                     # every page
+```
+
 ### Checking and printing
 
 `--check` writes nothing, and fails when the docs are out of date, which suits CI. `--print` shows the generated part of AGENTS.md:
@@ -66,8 +86,9 @@ It ignores its own files, hidden folders (such as `.git` and `.kscript`), `bin`,
 | `CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same file (made by `kscript make project`) | 1 line |
 | `.kscript/agents/index.md` | The project's routes, then one line per top-level `fn`, `type`, `enum` and `const`, by file | up to about 4,000 tokens |
 | `.kscript/agents/packages/<name>.md` | Package guidance and one line per command, method and statement | up to about 7,000 tokens each |
+| `.kscript/agents/docs/` | The whole KScript docs of the installed kscript, one Markdown file per page, with `README.md` listing them. Not committed | read as needed |
 
-Only packages the project uses get a file, and a file whose package is no longer used is removed. When a file would go over its budget, it stops at a whole entry and says how many were left out; the [`kscript mcp`](mcp.md) server has the rest. KScript leaves AGENTS.md and CLAUDE.md out of script checking, formatting, testing and serving.
+Only packages the project uses get a file, and a file whose package is no longer used is removed. When a file would go over its budget, it stops at a whole entry and says how many were left out; `.kscript/agents/docs`, `kscript docs --print` and the [`kscript mcp`](mcp.md) server have the rest. KScript leaves AGENTS.md and CLAUDE.md out of script checking, formatting, testing and serving.
 
 ## Adding project guidance
 

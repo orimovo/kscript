@@ -3781,6 +3781,7 @@
 "wr4UxL2QhOeQ7SccqQHPW-":"El último instante del día, semana, mes, trimestre o año en que cae la fecha: ->end_of(month) es las 23:59:59 de su último día.",
 "wsMdlcm3Sf6BKLGxet9zqJ":"serve.docker.enabled",
 "wt6bgiW1Vk3oB5MR0AsNNV":"La fecha de hoy, a medianoche.",
+"wwgXViyKzHJkmmBR1sEPQ7":"La documentación de KScript, donde la buscan los agentes",
 "wx3S2Rf3LTQ7VwszG22z1Z":"métodos de job",
 "wy9JSxGrxpXbOA8cyB9sok":"Verdadero cuando es un archivo.",
 "wyD96aKE4m8P9bYkwgPvuO":"Envía una actualización a un destino visible de transmisión en vivo antes de que termine la acción. El texto es literal por defecto. Usa mode: replace para reemplazar el contenido del destino, o html: true para…",

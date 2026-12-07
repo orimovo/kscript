@@ -272,6 +272,13 @@ kscript docs           # open the docs
 kscript docs replace   # open them with a search for "replace"
 ```
 
+`--print` shows them in the terminal as Markdown instead: a guide, one name, or the best matches for some words. Coding agents use this too, and `kscript docs` prints this way on its own when its output goes to another program:
+
+```sh
+kscript docs http --print         # the Routes and APIs guide
+kscript docs 'list->map' --print  # one method (quoted, so the shell doesn't read > as a redirect)
+```
+
 ### Docs without kscript running
 
 To read the docs somewhere `kscript docs` can't run, such as a computer without KScript, a USB stick or your own web server, export them. `--export-to` writes the whole site into a folder as plain files:

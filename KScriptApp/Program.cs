@@ -582,11 +582,16 @@ namespace KScript
         }
 
         /// <summary>
-        /// Adds the outputs that live outside KScript.Language (the project's docs) to ProjectOutputs. Its own method,
-        /// so compiled programs, which never call <see cref="Run"/> and leave KScript.Docs out, never load it.
+        /// Adds the outputs that live outside KScript.Language (the project's docs, and the KScript docs for coding
+        /// agents) to ProjectOutputs. Its own method, so compiled programs, which never call <see cref="Run"/> and leave
+        /// KScript.Docs out, never load it.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        internal static void AddProjectOutputs() => KScript.Language.Outputs.ProjectOutputs.Add(new KScript.Docs.ProjectDocsOutput());
+        internal static void AddProjectOutputs()
+        {
+            KScript.Language.Outputs.ProjectOutputs.Add(new KScript.Docs.ProjectDocsOutput());
+            KScript.Language.Agents.AgentDocs.KScriptDocs = KScript.Docs.KScriptDocsFolder.Write;
+        }
 
         /// <summary>
         /// Runs a kscript command. Whatever goes wrong is shown as a KScript error, never as a .NET exception:
@@ -1076,7 +1081,7 @@ namespace KScript
             Console.CancelKeyPress += stop;
             try
             {
-                return KScript.Docs.DocsCommand.Run(args, Out, Error, cancel.Token, OpenBrowser);
+                return KScript.Docs.DocsCommand.Run(args, Out, Error, cancel.Token, OpenBrowser, piped: ReferenceEquals(Out, Console.Out) && Console.IsOutputRedirected);
             }
             finally
             {
