@@ -496,7 +496,7 @@ namespace KScript.Runtime
             if (slots == null) return;
             for (int i = 0; i < slots.Length; i++)
             {
-                if (slots[i].O is ScopeVariables.OwnedList or ScopeVariables.OwnedText) slots[i].O = ScopeVariables.Read(slots[i].O);
+                if (slots[i].O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber) slots[i].O = ScopeVariables.Read(slots[i].O);
             }
         }
 

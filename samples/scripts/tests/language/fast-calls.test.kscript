@@ -86,3 +86,27 @@ describe(name: 'Calls straight into a function body') {
     expect(@joins(3), equals: ['0x', '1x', '2x'])
   }
 }
+
+describe(name: 'Lambdas a list method calls for each item') {
+  test(name: 'each call starts with its own values, though the frame is used again') {
+    $labels = [3, 1, 2]->map(fn(n, at) => "{ $at }:{ $n * 10 }")
+    expect($labels, equals: ['0:30', '1:10', '2:20'])
+  }
+
+  test(name: 'a lambda inside a lambda keeps the value it was made with') {
+    $rows = [[1, 2], [3, 4]]
+    $scaled = $rows->map(fn(row) => $row->map(fn(x) => $x * $row[0]))
+    expect($scaled, equals: [[1, 2], [9, 12]])
+  }
+
+  test(name: 'lambdas made in a list method keep their own values') {
+    $adders = [1, 2, 3]->map(fn(n) => fn(x) => $x + $n)
+    expect($adders->map(fn(add) => $add(10)), equals: [11, 12, 13])
+  }
+
+  test(name: 'filter, reject and find use the same calls') {
+    $numbers = [5, 8, 13, 21, 34]
+    expect($numbers->filter(fn(n) => $n % 2 == 0), equals: [8, 34])
+    expect($numbers->reject(fn(n, at) => $at < 3), equals: [21, 34])
+  }
+}

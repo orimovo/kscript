@@ -226,6 +226,43 @@ namespace KScript.Runtime
             return true;
         }
 
+        // A frame a finished plain call left behind for the next one (see TryCallPlain below), when nothing in the body
+        // could keep hold of it: no lambda inside it captures the frame.
+        private FastBlocks.Cell[] spareFrame;
+        private int frameKept; // 0 not yet known, 1 kept, -1 never
+
+        /// <summary>
+        /// <see cref="TryCallPlain(Interpreter, object[], out object)"/> with one or two values and no array: a built-in
+        /// calling fn(item) or fn(item, index) for each item of a list. The frame is used again by the next call.
+        /// </summary>
+        internal bool TryCallPlain(Interpreter interpreter, object first, object second, int count, out object result)
+        {
+            result = null;
+            if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
+            FastBlocks.LambdaBody body = plainBody;
+            if (body == null || !ReferenceEquals(plainFor, interpreter))
+            {
+                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                    || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
+                plainBody = body = made;
+                plainFor = interpreter;
+            }
+            if (first is BareWord or BareList or LatePositional || count > 1 && second is BareWord or BareList or LatePositional) return false;
+            if (frameKept == 0) frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
+            int parameters = Node.Parameters.Count;
+            FastBlocks.Cell[] frame = (frameKept > 0 ? Interlocked.Exchange(ref spareFrame, null) : null) ?? FastBlocks.NewFrame(body.Slots);
+            if (parameters > 0) frame[0].O = first;
+            if (parameters > 1) frame[1].O = count > 1 ? second : null;
+            for (int i = 2; i < parameters; i++) frame[i].O = null;
+            result = body.RunFrame(Closure, frame);
+            if (frameKept > 0)
+            {
+                FastBlocks.Clear(frame);
+                spareFrame = frame;
+            }
+            return true;
+        }
+
         private static bool Unbound(IReadOnlyList<object> args)
         {
             for (int i = 0; i < args.Count; i++)

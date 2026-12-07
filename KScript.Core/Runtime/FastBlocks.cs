@@ -62,7 +62,7 @@ namespace KScript.Runtime
             public double D;
 
             /// <summary>The variable's value, or <see cref="Unset"/>.</summary>
-            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText ? ScopeVariables.Read(O) : O;
+            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber ? ScopeVariables.Read(O) : O;
         }
 
         /// <summary>In a <see cref="Cell"/>: the value is the number beside it.</summary>
@@ -116,6 +116,13 @@ namespace KScript.Runtime
             {
                 Cell[] frame = Frame(Slots);
                 for (int i = 0; i < values.Length; i++) frame[i].O = values[i];
+                frame[Slots - 1].O = null;
+                return Body(new Env(closure, frame));
+            }
+
+            /// <summary>A call whose parameters' values are already in <paramref name="frame"/>, the rest of it unset.</summary>
+            public object RunFrame(Scope closure, Cell[] frame)
+            {
                 frame[Slots - 1].O = null;
                 return Body(new Env(closure, frame));
             }
@@ -420,6 +427,16 @@ namespace KScript.Runtime
 
         /// <summary>A frame for a call: every slot unset.</summary>
         internal static Cell[] NewFrame(int slots) => Frame(slots);
+
+        /// <summary>A frame made ready to be used again: every slot unset, as <see cref="NewFrame"/> makes it.</summary>
+        internal static void Clear(Cell[] frame)
+        {
+            for (int i = 0; i < frame.Length; i++)
+            {
+                frame[i].O = Unset;
+                frame[i].D = 0;
+            }
+        }
 
         private static object TakeReturned()
         {
