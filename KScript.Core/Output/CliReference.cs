@@ -60,17 +60,22 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
-                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. -r runs code written on the command line instead, and - runs code piped in.",
+            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript run --plan [folder]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
+                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. In a project with environments (KScript.Run), it runs the project the way the picked environment says: in Docker, as a site or a service, with its variables and settings; a script named runs once inside it. -r runs code written on the command line instead, and - runs code piped in.",
                 new[]
                 {
                     O("-r, --run code", "Run this code instead of a script, as if it were a .kscript file in the current folder. Quote it with single quotes, so the shell leaves $names alone."),
-                    O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
+                    O("--env name", "The environment: runs the project as environments/<name>.kscript says, lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV. --env none runs it on this machine as it is, without one."),
+                    O("--plan", "Show what running the project would do in its environment, step by step, without doing any of it."),
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
                     O("--jit | --no-jit", "Run the script on the JIT runtime, which makes long loops and number work several times faster but starts about a third of a second slower. The release kscript downloads it the first time. \"jit\": true in kscript.json or KSCRIPT_JIT=1 does the same for every script; --no-jit turns it off."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript run --plan", "Shows what kscript run would do in the picked environment: its checks, providers, services, steps and settings."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+            new CliCommand("env", "kscript env [folder] [--env name]",
+                "List the project's environments (KScript.Run): each one's file, whether it is the default, what it extends and whether its .env.<name> file is here, with the one kscript run would use marked and why it was picked.",
+                Array.Empty<CliOption>(),
+                Ex(("kscript env", "Lists the environments in environments/ and says which one kscript run uses."), ("kscript env --env stage", "The same, as kscript --env stage would pick.")), "environments") { Group = "run" },
             new CliCommand("shell", "kscript shell [--env name]",
                 "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
                 Array.Empty<CliOption>(),
@@ -371,7 +376,7 @@ namespace KScript
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>
         public static readonly IReadOnlyList<(string Group, string[] Commands)> Groups = new[]
         {
-            ("run", new[] { "run", "shell", "test", "watch" }),
+            ("run", new[] { "run", "env", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),
@@ -386,7 +391,7 @@ namespace KScript
         {
             O("-h, --help", "Show help: kscript help <command> (or kscript <command> --help) shows one command."),
             O("--version", "Show the version of kscript."),
-            O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
+            O("--env name", "The environment: lays kscript.<name>.json over kscript.json, reads .env.<name>, sets KSCRIPT_ENV and, with environments/<name>.kscript, runs the project the way it says. --env none means no environment."),
             O("--ansi | --no-ansi", "Force colours on, or turn them off. NO_COLOR and FORCE_COLOR do the same."),
             O("--stack-trace", "Show the .NET exception and stack trace behind an error (also KSCRIPT_STACK_TRACE=1)."),
             O("--timings [file.json]", "Time the command and show where the time went: each phase, the calls that took longest and how often each ran. A file also saves them: timings.json for the numbers, timings.trace.json for Perfetto or chrome://tracing, timings.speedscope.json for speedscope."),

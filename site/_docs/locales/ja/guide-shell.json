@@ -45,6 +45,7 @@
 "VBKIIkbR8w1DHDLK6jFNHR":"パイプで渡されたコードを実行します。",
 "W8r4oZWSQH5v3T3q5u_CB1":"<a href=\"../guide/shell.html\" aria-current=\"page\">シェルとインラインコード</a>",
 "XOZxrBUrv05RSpdP2L9GfY":"シェル · KScript ドキュメント",
+"XzPbS0LMq5WK6QSr4mSyvq":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>前へ</span>他のプログラムを実行する: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>次へ</span>はじめに</a>",
 "YCOMMZZNe5SwlTY_mt6F_w":"<a href=\"#blocks-over-several-lines\">複数行にわたるブロック</a>",
 "_nvbNrIpFqQQBPoCOMxvwP":"<a href=\"../guide/shell/introduction.html\">はじめに</a>",
 "_tUmuiHFeNj7N7npC22Rts":"3 つとも、コードが現在のフォルダーにある <code>.kscript</code> ファイルであるかのように実行されます。インポートはそこから探され、プロジェクトの <code>kscript.json</code> がコードにパッケージと <code>$config</code> を与えます。スクリプトの場合と同じです。",

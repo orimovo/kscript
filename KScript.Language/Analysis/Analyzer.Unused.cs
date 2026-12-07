@@ -136,6 +136,17 @@ namespace KScript.Language.Analysis
             return false;
         }
 
+        /// <summary>
+        /// True for a method a contract asks for (<c>fn provide</c> in a type that extends Provider), and for the methods
+        /// KScript.Run calls on a provider (start, deploy...): whatever uses the contract calls them.
+        /// </summary>
+        private bool ImplementsContract(Symbol s)
+        {
+            if (s.DeclaringElement.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract) return false;
+            if (contract == KScript.Projects.RunEnvironments.ProviderContract && KScript.Projects.RunEnvironments.ProviderMethods.Contains(s.Name)) return true;
+            return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(s.Name) == true;
+        }
+
         private HashSet<Symbol> CheckUnusedFunctions(Func<ProjectUses> project)
         {
             HashSet<Symbol> unused = new HashSet<Symbol>();
@@ -150,6 +161,8 @@ namespace KScript.Language.Analysis
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
                     // The entry function (fn main) runs by itself when the script runs.
                     && !IsEntryFunction(s)
+                    // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
+                    && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
                 .ToList();
             if (candidates.Count == 0)

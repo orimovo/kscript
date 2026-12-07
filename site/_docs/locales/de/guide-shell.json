@@ -45,6 +45,7 @@
 "NtSJfDtA_Vns6QL6uIly_I":"<a href=\"#imports-and-your-project\">Importe und Ihr Projekt</a>",
 "OgHhQtO7r2RCp_2jGwOi7k":"Die Shell liest auch per Pipe übergebene Zeilen, ohne Eingabeaufforderung. Jede Eingabe läuft für sich, Werte werden wie im Terminal ausgegeben, und ein Fehler nennt seine Zeile in der Eingabe, worauf die Shell mit der nächsten Eingabe weitermacht:",
 "R1R-olk6q9XgdhiNn6gzGD":"Auf der Zeile bewegen. Ctrl+A und Ctrl+E springen ebenfalls an ihren Anfang und ihr Ende.",
+"R6H41j8-Ur7hUS8GI27q_j":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>Zurück</span>Andere Programme ausführen: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>Weiter</span>Einführung</a>",
 "RT1njPzXYHZQACrBXWQt8J":"Tasten",
 "RiFGrown94c_tVDMHJ3NNV":"Die gerade eingegebene Zeile verwerfen oder die laufende Zeile anhalten.",
 "RlEuNSnWNVy1e-JeitiR6j":"Ctrl+L",

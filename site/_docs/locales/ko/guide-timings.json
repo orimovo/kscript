@@ -57,6 +57,7 @@
 "X8islGpDf1GmPc3tpU7y4f":"단계",
 "Y9sUTQ5FcIKxRFToKdcddx":"스크립트, 테스트 실행, 페이지가 느리게 느껴지면 <code>--timings</code>이 시간이 어디에 쓰이는지 보여 줍니다. 스크립트 앞에 두면(또는 kscript 자체 명령 뒤라면 어디든) 명령이 끝날 때 kscript가 실행의 각 단계에 걸린 시간, 시간을 가장 많이 쓴 함수와 내장 기능, 가장 느린 개별 호출을 출력합니다. 스크립트는 바뀌지 않으며, 플래그를 빼면 kscript는 아무것도 기록하지 않으므로 평소 실행은 여전히 빠릅니다.",
 "YdymA96O4BtzzQBVXR2UJB":"<a href=\"../../guide/timings/saving-the-timings-to-a-file.html\" aria-current=\"page\">측정 결과를 파일로 저장하기</a>",
+"YzwUk8apb-0yI72vXhmtX8":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>이전</span>테스트, 검사, 서버 시간 측정</a><a class=\"next\" href=\"../../guide/environments.html\"><span>다음</span>환경: KScript.Run</a>",
 "ZO91Qq_S8Q14jw8EzyI_1Q":"스크립트 실행.",
 "Zagq1VBKu2kbCrEJHZSuu_":"<code>kscript check</code>의 파일 하나.",
 "ZhY7C-kfYlEGUP7EBZuy-9":"<code>Calls</code>: 실행된 횟수.",

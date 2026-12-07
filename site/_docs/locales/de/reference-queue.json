@@ -3,6 +3,7 @@
 "2jEydDo6N3VGmD8-ksCY_x":"In handle eines Jobs: lässt den Job sofort fehlschlagen, ohne weitere Versuche. Gib einen Fehler (<code>@fail_job(Validation('Bad data'))</code>) oder eine Nachricht an.",
 "2xvQfYHpZRsdt-19pFINGX":"Job-Middleware für fn middleware(): nur ein Job dieses Typs mit demselben Schlüssel läuft gleichzeitig; ein anderer kommt für release_after (standardmäßig 10s) zurück in seine Warteschlange, ohne einen Versuch zu verbrauchen. expires gibt den Schlüssel frei, falls ein Worker während des Haltens stoppt (standardmäßig das Timeout des Jobs).",
 "3wsmFUMrCy2wa-6r1dYaqq":"KScript.Queue · KScript-Dokumentation",
+"4VR1k7bYdjfSLVPxBQoA6P":"<a class=\"prev\" href=\"../reference/run.html\"><span>Zurück</span>KScript.Run</a><a class=\"next\" href=\"../reference/mail.html\"><span>Weiter</span>KScript.Mail</a>",
 "5WFfYjqkXPWIrsBLGD_zli":"Die Felder in einer Zeile, wie fn-Parameter: <code>order_id: int, total: number</code>. Größere Events führen sie je Zeile einzeln auf. Nur XML: Eine .kscript-Datei schreibt die Felder in den Block, in eine Zeile, wenn es wenige sind (<code>type Point { x: int, y: int }</code>).",
 "7_5kKF5_3mEhLmHfNo_owq":"<code>event</code> <span class=\"req\">erforderlich</span>",
 "8l_341jXu-cp-Ohkdg__WV":"Bei <a href=\"../reference/methods/job.html\">job</a>-Werten: <a href=\"../reference/methods/job.html#m-dispatch\"><code>-&gt;dispatch()</code></a>, <a href=\"../reference/methods/job.html#m-run\"><code>-&gt;run()</code></a>",

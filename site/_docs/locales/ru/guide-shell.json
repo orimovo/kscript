@@ -72,6 +72,7 @@
 "m4LAmVaY0C-14lM0RU6Z6O":"<a href=\"../../guide/shell/introduction.html\" aria-current=\"page\">Введение</a>",
 "mhwQtdXIAmrtNpzddjPIzd":"Текстовый блок <code>```</code> ждёт закрывающего <code>```</code>, и строка, оканчивающаяся на <code>\\</code>, тоже ждёт следующую строку. Пишите <code>} else {</code> в одной строке, как это делает форматер: закрытый блок уже выполнился, поэтому у <code>else</code> на отдельной строке нет <code>if</code>, за которым он мог бы следовать.",
 "nW-cZqDNlp_815KUJ4NTqA":"<a class=\"prev\" href=\"../../guide/shell/introduction.html\"><span>Назад</span>Введение</a><a class=\"next\" href=\"../../guide/shell/piping-code-in.html\"><span>Далее</span>Передача кода через конвейер</a>",
+"oO2zhapCeJKguLN-OPx80C":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>Назад</span>Запуск других программ: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>Далее</span>Введение</a>",
 "pzESRi8ME46m6wiJQqFj1i":"Выйти из оболочки (на пустой строке).",
 "qKfHqo1NvGQJMDtd3x-1BP":"Запуск кода с -r",
 "sUCg_qEYTYHor8UAW3YKUJ":"Клавиши",

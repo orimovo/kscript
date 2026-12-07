@@ -379,6 +379,13 @@ namespace KScript.Language.Formatting
                         }
                     }
                 }
+                else if (c == ';' && !s.InExpression[i] && EndsSignature(text, i))
+                {
+                    // fn area(): number ; keeps its ; against the signature.
+                    int prev = i - 1;
+                    while (prev >= 0 && (text[prev] == ' ' || text[prev] == '\t')) prev--;
+                    if (prev < i - 1) edits.Replace(prev + 1, i - 1 - prev, string.Empty);
+                }
                 else if (options.StatementPerLine && c == ';' && !s.InExpression[i])
                 {
                     int next = SkipSpaces(text, i + 1);
@@ -407,6 +414,20 @@ namespace KScript.Language.Formatting
             }
             return edits.Apply(text);
         }
+
+        /// <summary>
+        /// The ';' at <paramref name="i"/> ends a method signature with no body, as a contract's are
+        /// (<c>fn provide(setup: Setup);</c>): it is the signature's, not a separator, so it stays.
+        /// </summary>
+        private static bool EndsSignature(string text, int i)
+        {
+            int lineStart = text.LastIndexOf('\n', Math.Max(0, i - 1)) + 1;
+            string line = text.Substring(lineStart, i - lineStart).Trim();
+            return SignatureLine.IsMatch(line) && !line.Contains("=>", StringComparison.Ordinal) && !line.Contains('{');
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex SignatureLine =
+            new System.Text.RegularExpressions.Regex(@"^((private|override|static)\s+)*fn\s+[A-Za-z_]\w*\s*\(", System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static int SkipSpaces(string text, int i)
         {

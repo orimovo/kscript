@@ -1,0 +1,14 @@
+import KScript.Run
+
+/// What every provider is: a type that adds what it brings (a service,
+/// settings, variables) to an environment's setup. Write one as type Varnish
+/// extends Provider { fn provide(setup: Setup) { ... } }; its fields are its
+/// options, so Varnish(port: 6081) works where a provider goes.
+///
+/// A provider can do more by having more methods. One a setup runs in
+/// (->run(in: Docker)) has start(setup), run_script(setup, script, args),
+/// stop(setup), status(setup) and logs(setup, service, follow). One that
+/// deploys has deploy(setup), rollback(setup) and upload(setup, from, to).
+type Provider {
+  fn provide(setup: Setup);
+}

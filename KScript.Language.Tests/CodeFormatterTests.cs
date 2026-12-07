@@ -24,6 +24,15 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
+        // A contract's signatures keep the ; that says they have no body.
+        [InlineData("type Shape {\n  fn area(): number;\n  fn name(): string ;\n}\n", "type Shape {\n  fn area(): number;\n  fn name(): string;\n}\n")]
+        [InlineData("type Provider {\n  fn provide(setup: Setup);\n}\n", "type Provider {\n  fn provide(setup: Setup);\n}\n")]
+        // A line that starts with a record's member (.items = ...) is a statement of its own, not a chained call.
+        [InlineData("type Box {\n  items: list = []\n\n  fn add(more: list) {\n    for item in $more {\n      $kept = .items->filter(fn(p) => $p != $item)\n      .items = $kept + [$item]\n    }\n  }\n}\n",
+            "type Box {\n  items: list = []\n\n  fn add(more: list) {\n    for item in $more {\n      $kept = .items->filter(fn(p) => $p != $item)\n      .items = $kept + [$item]\n    }\n  }\n}\n")]
+        public void SignaturesKeepTheirSemicolonAndMemberLinesStartStatements(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
+        [Theory]
         // Short enums go on one line, with commas, however they were written.
         [InlineData("enum Color {\n  red\n  blue\n}\n", "enum Color { red, blue }\n")]
         [InlineData("enum Color {\n  red,\n  blue,\n}\n", "enum Color { red, blue }\n")]

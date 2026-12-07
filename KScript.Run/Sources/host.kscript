@@ -1,0 +1,9 @@
+import KScript.Run
+
+/// This machine: the project runs here, as kscript itself, which is what an
+/// environment does when it says nothing else. Services that providers describe
+/// are expected to be running here already, from the packages they name.
+type Host extends Provider {
+  fn provide(setup: Setup) {
+  }
+}
