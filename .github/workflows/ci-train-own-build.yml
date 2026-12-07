@@ -66,7 +66,7 @@ jobs:
 
       - name: Test
         shell: bash
-        run: dotnet test ${{ matrix.tests }} --configuration Release --no-build --verbosity normal ${{ matrix.filter && format('--filter "{0}"', matrix.filter) || '' }}
+        run: dotnet test ${{ matrix.tests }} --configuration Release --no-build --logger "console;verbosity=minimal" ${{ matrix.filter && format('--filter "{0}"', matrix.filter) || '' }}
 
       - name: Check the samples and new projects
         if: matrix.samples

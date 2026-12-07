@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Lists the tests that took at least the given milliseconds, slowest first, as Markdown for a job summary, from the
-# log of dotnet test with --logger "console;verbosity=normal" ("  Passed Name [123 ms]", "  Failed Name [1 s]").
-# Usage: slow-tests.sh <log> <milliseconds>
+# files the test assemblies write to KSCRIPT_TEST_TIMES_DIR (TimeLimitFramework): one "ms<TAB>Passed|Failed<TAB>Name"
+# line per test. The test log shows only failures, so it can't say which passes were slow.
+# Usage: slow-tests.sh <folder> <milliseconds>
 set -euo pipefail
-log="$1"
+folder="$1"
 limit="$2"
-[ -f "$log" ] || { echo "No test log at $log."; exit 0; }
-rows=$(sed -E 's/\x1b\[[0-9;]*m//g' "$log" \
-  | sed -nE 's/^ *(Passed|Failed) (.+) \[([0-9.]+) (ms|s)\]$/\3\t\4\t\1\t\2/p' \
-  | awk -F'\t' -v OFS='\t' -v limit="$limit" '{ ms = $2 == "s" ? $1 * 1000 : $1; if (ms + 0 >= limit + 0) print int(ms), $3, $4 }' \
-  | sort -t$'\t' -k1,1nr)
+shopt -s nullglob
+files=("$folder"/*.tsv)
+[ ${#files[@]} -gt 0 ] || { echo "No test times in $folder."; exit 0; }
+rows=$(awk -F'\t' -v OFS='\t' -v limit="$limit" '$1 + 0 >= limit + 0 { print $1, $2, $3 }' "${files[@]}" | sort -t$'\t' -k1,1nr)
 count=$(printf '%s' "$rows" | grep -c . || true)
 echo "### Tests over ${limit} ms: ${count}"
 echo
 [ "$count" -eq 0 ] && exit 0
-echo "Times logged as whole seconds are rounded. Make these faster, or mark them [Trait(\"Speed\", \"Slow\")] with why."
+echo "Make these faster, or mark them [Trait(\"Speed\", \"Slow\")] with why."
 echo
 echo "| ms | Result | Test |"
 echo "|---:|---|---|"

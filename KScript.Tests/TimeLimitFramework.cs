@@ -21,12 +21,19 @@ namespace KScript.Tests;
 /// running many tests at once can hold one up for a moment, which isn't the test's time either. A test that is slow
 /// is slow both times.
 /// </para>
+/// <para>
+/// With <see cref="TimesVariable"/> set to a folder, every test's result and time is also written there, one line per
+/// test in <c>&lt;assembly&gt;.tsv</c>, limit or not. CI logs only the failures, and reads the slow tests from these.
+/// </para>
 /// </summary>
 public sealed class TimeLimitFramework : XunitTestFramework
 {
     public const string Variable = "KSCRIPT_TEST_TIME_LIMIT_MS";
     public const string SpeedTrait = "Speed";
     public const string Slow = "Slow";
+
+    /// <summary>A folder to write each test's result and time to (see <see cref="TimesSink"/>).</summary>
+    public const string TimesVariable = "KSCRIPT_TEST_TIMES_DIR";
 
     public TimeLimitFramework(IMessageSink messageSink) : base(messageSink)
     {
@@ -52,6 +59,8 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
         protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions)
         {
+            string times = Environment.GetEnvironmentVariable(TimesVariable);
+            if (!string.IsNullOrEmpty(times)) executionMessageSink = new TimesSink(executionMessageSink, times, AssemblyInfo.Name);
             if (Limit(Environment.GetEnvironmentVariable(Variable)) is not decimal limit)
             {
                 base.RunTestCases(testCases, executionMessageSink, executionOptions);
@@ -214,6 +223,42 @@ public sealed class TimeLimitFramework : XunitTestFramework
             return inner.OnMessage(message);
         }
     }
+}
+
+/// <summary>
+/// Writes each finished test as a line of <c>milliseconds, Passed or Failed, name</c> (tab-separated) to
+/// <c>&lt;folder&gt;/&lt;assembly&gt;.tsv</c>, so CI can list the slow tests without logging every pass. It sits
+/// under the time limit's sink, so a pass the limit failed is written as Failed.
+/// </summary>
+internal sealed class TimesSink : LongLivedMarshalByRefObject, IMessageSink
+{
+    private readonly IMessageSink inner;
+    private readonly StreamWriter writer;
+
+    public TimesSink(IMessageSink inner, string folder, string assemblyName)
+    {
+        this.inner = inner;
+        Directory.CreateDirectory(folder);
+        string name = assemblyName.Split(',')[0].Trim();
+        // Written as each test ends, so a run that hangs and is stopped still says how long the finished tests took.
+        writer = new StreamWriter(Path.Combine(folder, name + ".tsv"), append: false) { AutoFlush = true };
+    }
+
+    public bool OnMessage(IMessageSinkMessage message)
+    {
+        string line = message switch
+        {
+            ITestPassed passed => Line(passed, "Passed"),
+            ITestFailed failed => Line(failed, "Failed"),
+            _ => null,
+        };
+        if (line != null) lock (writer) writer.WriteLine(line);
+        if (message is ITestAssemblyFinished) lock (writer) writer.Dispose();
+        return inner.OnMessage(message);
+    }
+
+    internal static string Line(ITestResultMessage result, string outcome) =>
+        string.Create(CultureInfo.InvariantCulture, $"{result.ExecutionTime * 1000m:0}\t{outcome}\t{result.Test.DisplayName.Replace('\t', ' ').Replace('\n', ' ')}");
 }
 
 /// <summary>
