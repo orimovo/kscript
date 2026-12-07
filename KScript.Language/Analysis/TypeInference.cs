@@ -61,9 +61,6 @@ namespace KScript.Language.Analysis
             }
             if (MappedShape(command, c.Arguments, 0, json, region) is TypeShape mapped)
             {
-                // @read($path, as: Row) with a path that isn't written out: csv gives a list of Rows and json either one
-                // Row or a list, so only a list type is certain.
-                if (command.Name == "read" && readFormat == null && mapped.Type != KType.List) return TypeShape.Unknown;
                 return command.ReturnType == KType.List && mapped.Type != KType.List
                     ? new TypeShape(KType.List) { Element = mapped } : mapped;
             }

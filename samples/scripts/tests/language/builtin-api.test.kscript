@@ -10,7 +10,7 @@ type TicketRow {
 fn round_trip(folder: any) {
   $table = $folder->join('tickets.csv')
   @write($table, [{ title: "A, { @char_of(10) }B", number: 7 }])
-  $rows = @read($table, as: TicketRow)
+  $rows = @read($table, as: TicketRow[])
   expect($rows->first().number, same: 7)
   expect($rows->first().title, same: "A, { @char_of(10) }B")
 
