@@ -1,0 +1,96 @@
+# Lists and maps
+
+## Introduction
+
+Lists hold items in order and maps hold values by name, and between them they carry most of the data a script works with. This page covers reading fields from every item, comparing lists, counting what's most common, and the callbacks maps share with lists. Every method, each with worked examples, is in the [list methods](methods/list.md) and the [map methods](methods/map.md).
+
+## Reading a field from each item: pluck
+
+Use `pluck(key)` to read a field from each item in order. Give `pluck` a list of keys to produce one new map per item. Keys can be bare names, quoted strings or variables.
+
+```kscript
+$people = [{ name: 'Joan', age: 82 }, { name: 'Sam' }]
+$names = $people->pluck(name)          // ['Joan', 'Sam']
+$cards = $people->pluck([name, age])   // [{ name: 'Joan', age: 82 }, { name: 'Sam', age: null }]
+$labels = $people->pluck(['name'])     // [{ name: 'Joan' }, { name: 'Sam' }]
+```
+
+A missing map key gives `null`. Typed records keep their usual field checks. An empty input list gives `[]`, and `pluck([])` gives one empty map per input item. Repeated keys appear once, in the requested order.
+
+## Finding and counting items
+
+On a list, `contains(value)`, `index_of(value)`, `remove(value)` and `count_of(value)` compare with `==`. For example, `[1, '1']->count_of(1)` gives `2`. `unique()` uses strict equality (`===`), so `[1, '1']->unique()` keeps both items.
+
+## Comparing lists
+
+Lists compare as sets with `->difference(other)`, `->intersect(other)` and `->union(other)`. Each keeps the order of the first list, gives every item once and matches items with `==`, or by what `by:` gives for each:
+
+```kscript
+$left = [1, 2, 3, 4]->difference([2, 4])            // [1, 3]
+$both = ['tea', 'milk']->union(['milk', 'sugar'])   // ['tea', 'milk', 'sugar']
+$people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
+$kept = $people->intersect([{ id: 2 }], by: fn(p) => $p.id) // [{ id: 2, name: 'Bo' }]
+```
+
+`->count_by(fn)` counts the items for each key, `->take_while(fn)` and `->skip_while(fn)` stop at the first item that fails, `->window(size, step?)` gives overlapping runs, and `->replace_at(index, item)` gives a copy with one item changed:
+
+```kscript
+$counts = ['apple', 'avocado', 'banana']->count_by(fn(fruit) => $fruit->first()) // { a: 2, b: 1 }
+$pairs = ['mon', 'tue', 'wed', 'thu']->window(2)  // [['mon', 'tue'], ['tue', 'wed'], ['wed', 'thu']]
+$fixed = ['tea', 'tae', 'milk']->replace_at(1, 'juice') // ['tea', 'juice', 'milk']
+```
+
+## Most and least common: common
+
+`->common(count?, least, by?)` counts how often each item occurs and gives the items back in that order, each once. Without `least` the most common come first; with `least` the rarest do. `count` keeps only that many from the front, and without it you get every distinct item. Items that occur equally often stay in the order they first appear in the list, and each item comes back as it is, so numbers stay numbers:
+
+```kscript
+$basket = ['apple', 'pear', 'apple', 'fig', 'fig', 'apple']
+// apple occurs 3 times, fig 2 times, pear once.
+
+echo $basket->common()          // ['apple', 'fig', 'pear'] because that is most to least
+echo $basket->common(1)         // ['apple'] because it is the 1st most common
+echo $basket->common(2)         // ['apple', 'fig'] because those are the top 2
+echo $basket->common(1, least)  // ['pear'] because it is the 1st least common
+echo $basket->common(least)     // ['pear', 'fig', 'apple'] because that is least to most
+```
+
+`by:` decides what counts as the same item. Here `'Tea'` and `'tea'` count together because both lower to `'tea'`, and the one that came first is the one you get back:
+
+```kscript
+$drinks = ['Tea', 'milk', 'tea']
+echo $drinks->common(1, by: fn(drink) => $drink->lower()) // ['Tea'] because 'Tea' and 'tea' count as one, twice
+```
+
+To multiply the three most common numbers together, take them with `->common(3)` and multiply with `->product()`:
+
+```kscript
+$readings = [12, 7, 12, 9, 7, 12, 3]
+$top = $readings->common(3)   // [12, 7, 9] because 12 occurs 3 times, 7 twice, then 9 comes before 3
+echo $top->product()         // 756 because 12 * 7 * 9 is 756
+```
+
+## Maps
+
+Maps have the same callbacks as lists, given the value and then the key: `->filter()`, `->reject()`, `->any()`, `->all()`, `->find()` (which gives `{ key, value }`), `->reduce()`, `->sort(by:)` and `->map()`. `->map_keys(fn)` renames each key, given the key and then the value:
+
+```kscript
+$stock = { apples: 3, pears: 0, plums: 2 }
+$empty = $stock->reject(fn(n) => $n > 0)               // { pears: 0 }
+$order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plums', 'pears']
+$renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
+```
+
+## Splitting a list: split
+
+When you already have a list, `->split(separator)` cuts it into lists wherever the separator item appears, and drops the separator. Give a value to match with `==`, or a check that is true for the separator:
+
+```kscript
+$lines = ['tea', 'milk', '', 'juice']
+
+echo $lines->split('')             // [['tea', 'milk'], ['juice']] because '' is the separator
+echo $lines->split(.is_empty())    // [['tea', 'milk'], ['juice']] because the check is true for ''
+echo [5, 0, 7, 8, 0]->split(0)     // [[5], [7, 8], []] because a separator at the end leaves an empty list after it
+```
+
+`->split()` on text cuts the text; `->split()` on a list cuts the list.

@@ -99,7 +99,6 @@
 "a00KiLy5xw5Dayn6CU5PjD":"<a href=\"../guide/debugging/what-the-debugger-doesnt-do-yet.html\">Was der Debugger noch nicht kann</a>",
 "b5vyOteGBrDYa31Dn-De9y":"Debuggen im Terminal",
 "b7cK38SuJqCdxyRntw3U6f":"<a class=\"prev\" href=\"../../guide/debugging/launchjson.html\"><span>Zurück</span>launch.json</a><a class=\"next\" href=\"../../guide/debugging/other-editors.html\"><span>Weiter</span>Andere Editoren</a>",
-"bHjLMyTRJVpezAhuZx-hHG":"Andere Editoren · KScript-Dokumentation",
 "bQXqlwvK9fRqYRyKKLS4b8":"Die Variablenansicht · KScript-Dokumentation",
 "cWJ4kfb43DubChMRe9Gc1R":"<a href=\"#starting-the-debugger\">Den Debugger starten</a>",
 "ccPwZSOkxnmglR1JAdja6s":"Das Skript läuft mit den Paketen seines Projekts und <code>config</code>, aus dem nächsten <code>kscript.json</code>, so wie <code>kscript run</code> es ausführt.",

@@ -52,6 +52,7 @@
 "_0qXLEBrpmfNqvFjMHlij_":"Limiti di frequenza",
 "__qHIKtG0I4pyYmFbHpIF3":"<code>-&gt;has()</code> ti dice se un valore è presente senza leggerlo, <code>-&gt;ttl()</code> indica quanto tempo gli resta come durata (<code>null</code> quando non scade mai), e <code>-&gt;keys()</code> elenca ogni chiave, in ordine:",
 "_nBWKkGPPNyc0hegE57nM0":"<code>@rate_limit(key, limit:, per:)</code> conta i tentativi sotto una chiave e li rifiuta oltre il limite, in qualsiasi script, non solo nei percorsi. Conta nella cache in memoria dell'app, oppure nella <code>store:</code> che fornisci:",
+"aZneDh4tuzpa73jSHXEHu9":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Precedente</span>Limiti di tempo</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Successivo</span>Test degli script: kscript test</a>",
 "bGGOtvVNmLS1SSppsQ3Ed7":"Leggere i valori",
 "boCGDcox2mM6nGq1inEghE":"Cache: KScript.Cache",
 "clBazU3uF3Fuao48sacEsC":"Gruppi",

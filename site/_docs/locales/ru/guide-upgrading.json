@@ -187,7 +187,6 @@
 "hJC06f2vWz7jiRZ7j3ktdo":"<code>@assert(condition, message?)</code> (KScript.Test)",
 "h_yLQ7WQyl1YZBujdY3Mo7":"минус, записанный сразу перед числом, входит в него, поэтому <code>-5-&gt;abs()</code> равно <code>5</code>; <code>-$x-&gt;abs()</code> по-прежнему меняет знак результата <code>-&gt;abs()</code>",
 "heZuMVr7mT7VNvxRONk_UJ":"<a href=\"#kscriptjson\">kscript.json</a>",
-"hjTBg9-NzBwb4_FqUbneiZ":"список",
 "i3Gd-ipLo6otc5oHZ-mgj_":"<a href=\"../../guide/upgrading/text-names-and-values.html\">Текст, имена и значения</a>",
 "iEZfeZzUe993jEfXSgA_Mt":"Для этой проверки используйте <code>$text-&gt;is_blank()</code>. <code>$text-&gt;is_empty()</code> теперь проверяет наличие нулевого количества символов.",
 "iM_e4DZkVMOxqCCKznEqBB":"Ваши собственные имена следуют тем же правилам, что и встроенные, а имя, нарушающее их, вызывает предупреждение (KS6013): функции, переменные, поля и аргументы записываются в snake_case, а типы, модели, перечисления и типы ошибок — в PascalCase.",

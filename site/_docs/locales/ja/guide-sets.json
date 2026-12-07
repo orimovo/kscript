@@ -1,0 +1,13 @@
+{
+"69d5NQHW_EqHpbE_1lhuLT":"<code>+</code>は二つの集合を結合し、<code>-</code>は項目を取り除き、<code>-&gt;intersect()</code>は両方に含まれる項目を残します。右辺は普通のリストでも構いません。<code>set(of: string)</code>は単一の型の集合で、型付きリストと同様に、項目は追加されるときにその型へ変換されます。<code>$set as list</code>は項目をリストとして返します。すべての集合メソッドの例は<a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">集合</a>にあります。",
+"DlveRXMBmnwgtpSvv-PPJN":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">はじめに</a>",
+"E-6vEzFNkxwFINWNvj0Tt_":"<a href=\"../guide/sets/introduction.html\">はじめに</a>",
+"H8sTJ1LCc5-9HKYZyYaHzt":"集合は、各項目が一度だけ現れる項目の集まりです。既に存在する項目を追加しても何も起こらず、ある項目が集合に含まれるかを調べるのは、集合がどれだけ大きくても素早く行えます。集合は<code>as set</code>でリストから作るか、変数やフィールドを<code>set</code>として宣言して書きます:",
+"I6ZX6FXV-qm4QSHi8kO4x2":"集合 · KScript docs",
+"IYv609pppzanq3hAx8OpJa":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>前へ</span>集合</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>次へ</span>グラフ</a>",
+"Jy2-RKsrWNXa4WBBPQx-HY":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>前へ</span>リストの分割: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>次へ</span>はじめに</a>",
+"XQ8N4hYMvyQhyhQAI16hfx":"集合は、各項目が 1 回だけ現れる項目のグループです。すでにある項目を追加しても何も起こらず、集合がどれだけ大きくても、ある項目が集合に含まれるかどうかの確認はすばやく行えます…",
+"gta0zDYoPMmSfdndvMmdRp":"集合",
+"qp2n1z0bJGyAcQKgX15G4l":"<a href=\"../guide/sets.html\" aria-current=\"page\">集合</a>",
+"sDa77c9uhn05nzpVP4wLHs":"集合は、既に見たものを記憶するのに最も役立ちます。<code>$seen: set = []</code>で空の集合を作り、<code>+=</code>で追加し、<code>in</code>で確認します。どちらも集合が大きくなっても速く動作します:"
+}

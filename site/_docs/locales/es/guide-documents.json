@@ -1,6 +1,7 @@
 {
 "-8SeAQev3fDDbjwBmEbTi4":"<a href=\"../../guide/documents/tables.html\">Tablas</a>",
 "-l0WMwkoFJBJvHQ29EJ8Nt":"<a href=\"../../guide/documents/figures.html\">Cifras</a>",
+"01ynWzNCo-3xA5V5ZOQhwa":"<a class=\"prev\" href=\"../guide/stylesheets/building-stylesheets.html\"><span>Anterior</span>Crear hojas de estilo</a><a class=\"next\" href=\"../guide/documents/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "0HyJXArgYufR5RIA5ZsLPY":"<a href=\"#saving-documents\">Guardar documentos</a>",
 "0UAPRlgILpf3DxCFGZ0SL9":"<a href=\"#footnotes-and-cross-references\">Notas al pie y referencias cruzadas</a>",
 "0xB-rV1UXXDoOFO3cTThhE":"<a href=\"#parts-as-components\">Partes como componentes</a>",
@@ -173,6 +174,7 @@
 "fqF6sH_fG8UCia0VV60z8g":"Un guion medio y una raya.",
 "gImMq_8_EZzfYWhW7GFWfu":"Una cita o referencia cruzada a un id que no existe es un error, al igual que usar el mismo id dos veces. Un <code>id:</code> es texto como cualquier otro, así que un bucle puede generar uno para cada elemento: <code>Section(title: $chapter.title, id: &quot;ch-{ $chapter.number }&quot;)</code>.",
 "gadNpBoQN2AjbwhMHKUlii":"<code>'left | centre | right'</code>, con <code>[page]</code>, <code>[pages]</code>, <code>[title]</code>, <code>[author]</code> y <code>[date]</code>. <code>footer: '| Page [page] of [pages] |'</code> centra un recuento de páginas. <code>footer: ''</code> no tiene ninguno.",
+"iNKvXZ84WBjRmewPpMdODT":"<a class=\"prev\" href=\"../../guide/documents/fonts-and-characters.html\"><span>Anterior</span>Fuentes y caracteres</a><a class=\"next\" href=\"../../guide/ai.html\"><span>Siguiente</span>IA y modelos de lenguaje</a>",
 "j7K-SHHaWIEtGBWAbF6lu6":"<code>\\left( ... \\right)</code> y los demás delimitadores, que crecen para ajustarse.",
 "jQzMBjlO5Bw4R3Ipi5NlYE":"Una plantilla define el aspecto general de un documento. <code>template:</code> elige ese aspecto general. Después, cualquier ajuste de <a href=\"#page-and-style\">Página y estilo</a> puede modificarlo.",
 "k0xygK73Eb-pElhm4XkWqe":"<a href=\"../../guide/documents/writing-text.html\" aria-current=\"page\">Escribir texto</a>",
@@ -201,7 +203,6 @@
 "qn3JHr4LWovSGTIh0OCkYc":"Un bloque de Markdown ya es un documento. Tiene el <code>-&gt;convert(to: html)</code>, <code>-&gt;convert(to: latex)</code>, <code>-&gt;words()</code> y <code>-&gt;pages()</code> del documento, y <code>-&gt;save()</code> lo renderiza como PDF, Word, LaTeX o HTML según la extensión de la ruta o <code>as:</code>.",
 "rKm5KIquuVNbk_Jq-fuRLU":"Página y estilo",
 "rWtRrj6QHIYLhbzf8O9-PT":"<a class=\"prev\" href=\"../../guide/documents/documents-from-source.html\"><span>Anterior</span>Documentos de origen</a><a class=\"next\" href=\"../../guide/documents/writing-text.html\"><span>Siguiente</span>Escribir texto</a>",
-"reDoH4Ym-CTrP0-qjszh3s":"Matemáticas · Documentación de KScript",
 "rgsJ90UaxGxOTwY9WFZLft":"<a href=\"../../guide/documents/footnotes-and-cross-references.html\" aria-current=\"page\">Notas al pie y referencias cruzadas</a>",
 "rzj1CB2upKv7tIt8K3M4AV":"Un archivo LaTeX para <code>pdflatex</code>, con <code>\\section</code>, <code>\\label</code>/<code>\\ref</code>, <code>amsmath</code>, <code>booktabs</code> y <code>\\bibitem</code>s. Las imágenes se referencian mediante su ruta.",
 "s5-Uc2ZuZ5UZmUYMkrv-9h":"<code>Paragraph(lines)</code> conserva los saltos de línea, como en una dirección o un poema. <code>align:</code> (left, center, right, justify) sustituye la alineación del documento.",

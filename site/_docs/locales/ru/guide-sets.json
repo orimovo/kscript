@@ -1,0 +1,13 @@
+{
+"MrZlQ5DCar8cwZJzj0r1hb":"<a href=\"../guide/sets.html\" aria-current=\"page\">Множества</a>",
+"PkQIU986Wu8KXlOllggJOV":"Множества · Документация KScript",
+"Ql1eunp0gLYU7cP7FEjcm_":"<a href=\"../guide/sets/introduction.html\">Введение</a>",
+"SVLRMegHMue_pPWbMaDMVI":"Множества особенно полезны, чтобы запоминать то, что вы уже видели. <code>$seen: set = []</code> создаёт пустое множество, <code>+=</code> добавляет в него элемент, а <code>in</code> проверяет наличие, и обе операции остаются быстрыми по мере роста множества:",
+"Snwx15n1ixF1rKoCvsupZA":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Назад:</span> Разбиение списка: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Далее:</span> Введение</a>",
+"cjKP6WpwgQgAEoLFD0NXYJ":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Назад:</span> Множества</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Далее:</span> Графы</a>",
+"dUu23iQQNCdAbl6UcxbwpR":"Множество — это группа элементов, в которой каждый элемент встречается один раз. Добавление элемента, который уже есть, ничего не меняет, а проверка наличия элемента в множестве выполняется быстро, каким бы большим оно ни было…",
+"nod2JEwsRl3UE9C8qefy2c":"Множества",
+"o4sQyPWUFRmMgXllmqObCh":"<code>+</code> объединяет два множества, <code>-</code> убирает элементы, а <code>-&gt;intersect()</code> оставляет элементы, которые есть в обоих. Правая часть может быть обычным списком. <code>set(of: string)</code> — это множество одного типа, и каждый элемент при добавлении приводится к этому типу, как в типизированном списке. <code>$set as list</code> возвращает элементы в виде списка. Все методы множеств с примерами описаны в разделе <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Sets</a>.",
+"r2e8ydf53Kh0ww0b1O_F6t":"Множество — это группа элементов, где каждый элемент встречается один раз. Добавление элемента, который уже есть, ничего не меняет, а проверка наличия элемента в множестве работает быстро, каким бы большим оно ни было. Множество записывается как список, который превращается в множество с помощью <code>as set</code>, или объявляется как переменная или поле типа <code>set</code>:",
+"vqF6Gl9B9QILDDOlSYzYse":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Введение</a>"
+}

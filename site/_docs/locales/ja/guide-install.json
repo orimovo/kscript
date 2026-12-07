@@ -136,6 +136,7 @@
 "_874ReobFVs1nQqh1hypFT":"<code>data-example</code> は例の名前で、ページのファイル名とそのページ内の番号です。そのため、エクスポートのたびに変わりません。<code>data-format</code> は例を書いた形式、<code>data-kscript</code> と <code>data-xml</code> は各形式でのコード、<code>data-input</code> と <code>data-title</code> は例にそれらがあるときに表示されます。<code>&lt;template&gt;</code> は表示されることがないため、独自のスクリプトで使用するまでプレースホルダーは何も変えません。独自のランナーで例を実行するには、ページに各プレースホルダーを置き換えるスクリプトを追加してください:",
 "_RUIFIjKqCypkVCV4zeU1D":"有無の報告のみを行います。",
 "_VoWt30JBfQgmoFRjEqAow":"別のバージョンに切り替えるまでは、コンピューターの既定の設定を削除することはできません。そのため、次のコマンドが常に実行できるバージョンを持つようになります。",
+"aGNkcvlwlLN8Zy5XyZBZdW":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>前へ</span>ドキュメントを読む</a><a class=\"next\" href=\"../../guide/editor.html\"><span>次へ</span>エディター</a>",
 "aXN87Ch3AaRnnLuq_8QnAQ":"これは、インストール済みの <code>kscript</code> から <code>kscript lsp</code> を実行するため、<code>kscript update</code> で最新の状態に保ってください。別の <code>kscript</code> を使うには、エディターの設定で <code>kscript.server.path</code> を設定してください。拡張機能のすべてのコマンドと設定は <a href=\"../reference/editor.html\">VS Code のコマンドと設定</a> に記載されています。",
 "asgg1QO7Kc7QTkPBcWKHZL":"<code>files</code>は、Markdownが使用する画像などのファイルのためにコピーの最上位へ複製されるフォルダーです。<code>docs-files/illustrations/flow.svg</code>は<code>![How a script runs](/illustrations/flow.svg)</code>です。",
 "bR-Gq8MlQYwf_HGlm-UkRZ":"<code>KSCRIPT_USE</code> は、他に何も変更せずに、指定したバージョンでコマンドを実行します。プロジェクトやコンピューターの設定より優先されるため、CI で複数のリリースに対してプロジェクトをテストする方法として使えます：",

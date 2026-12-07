@@ -186,6 +186,7 @@
 "nAHDlBAEjObV7SvvKHQcpP":"すべてのファイルには<code>Last-Modified</code>と<code>ETag</code>が付けて送信されます。そのため、ブラウザがすでにファイルを持っている場合は変更があったかを問い合わせ、変更がなければ本文のない<code>304 Not Modified</code>を受け取ります。",
 "nN9d0dhw1T5Q4IFIvB_DiY":"同じドキュメントをファイルとして作成するには、<code>kscript docs --project</code> を実行します。<code>.kscript/docs/project.md</code> が書き出されます。これはエディタ、GitHub、コードレビューで読みやすい Markdown です。それ以降は、<code>kscript watch</code>、<code>kscript serve</code>、およびエディタでのスクリプトの保存によって内容が最新に保たれます。停止するには <code>.kscript/docs</code> を削除してください。",
 "nR1AH_mFt2T1wvhgeMrO9L":"アップロード、ダウンロード、画面遷移",
+"nYqbL98I8UYJxGgPSFUPdF":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>前へ</span>CSV の値</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>次へ</span>はじめに</a>",
 "np8436Vu4DZw-nLp7yfH4p":"作業中のドキュメント · KScript ドキュメント",
 "nwZexhFlSECxdDKPJS7HbT":"<code>style</code> 内の値は、値を設定できるだけで、独自の CSS を書くことはできません。<code>;</code>、<code>{</code>、<code>}</code>、引用符、コメント、エスケープを含む場合、または <code>url(</code> で何かを読み込む場合は、除外されます。そのため <code>color: { $colour }</code> が <code>color: red; background: url(https://evil.example/track)</code> になることはありません。数値、色、<code>rgb(...)</code>、<code>calc(...)</code>、<code>var(...)</code> は保持されます。ページが組み立てた完全なスタイル（<code>style=&quot;{ $css }&quot;</code>）は、複数の宣言を含んでいてもかまいませんが、何かを読み込む場合は除外されます:",
 "oxEjU2hHd4C0uBeGkBOAkh":"<a href=\"../../guide/web/kscript-in-pages.html\">KScriptのページ</a>",

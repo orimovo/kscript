@@ -6,6 +6,7 @@
 "1Kd1D3wzDgfKegofKz5F3o":"Una variable: <code>{$name}</code>.",
 "1ReuCH8V3IzeW7IfXhni8T":"<a href=\"#custom-properties\">Propiedades personalizadas</a>",
 "1_I8wZ2Mmqj1glu0YjtrZ-":"<code>@contrast_color()</code> elige negro o blanco, el que se lea mejor sobre un color. Indica tus propios colores oscuro y claro como segundo y tercer argumento:",
+"2KLPn-GYmeWvt9BPtuoXuP":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>Anterior</span>Propiedades personalizadas</a><a class=\"next\" href=\"../../guide/documents.html\"><span>Siguiente</span>Documentos: KScript.Document</a>",
 "2KP_n6aVv0JUljME_qKOjl":"<a class=\"prev\" href=\"../../guide/stylesheets/breakpoints.html\"><span>Anterior</span>Breakpoints</a><a class=\"next\" href=\"../../guide/stylesheets/custom-properties.html\"><span>Siguiente</span>Propiedades personalizadas</a>",
 "6Ee1lwOfCpar6t-vLFqcyt":"<code>@adjust_lightness()</code> suma a la luminosidad HSL de un color, lo mantiene entre 0% y 100% y devuelve texto CSS. Una cantidad positiva aclara el color y una negativa lo oscurece. <code>@lighten()</code> y <code>@darken()</code> hacen lo mismo con una cantidad positiva:",
 "6MxVyoWSwHRFcELEGPUHeI":"<a class=\"prev\" href=\"../guide/compile/other-languages.html\"><span>Anterior</span>Otros idiomas</a><a class=\"next\" href=\"../guide/stylesheets/introduction.html\"><span>Siguiente</span>Introducción</a>",

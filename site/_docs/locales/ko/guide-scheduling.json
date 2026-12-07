@@ -32,6 +32,7 @@
 "UKD628yYq8fgWOzAkAdLVh":"<a href=\"../guide/scheduling/running-the-scheduler.html\">스케줄러 실행하기</a>",
 "Vo5yH659GCLwPTpPY8nJp_":"<code>kscript make schedule prune-sessions --every 1h</code>가 첫 번째 작업이 담긴 파일을 작성해요. 일정은 <a href=\"../guide/queues.html\">KScript.Queue</a>의 일부이므로 파일은 <code>import KScript.Queue</code>로 시작해요.",
 "WnLw4mi6dQeREnNxiIOn92":"겹침 방지",
+"_w7ApPZhVzsWXjAotQ-fZq":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>이전</span>스케줄러 실행하기</a><a class=\"next\" href=\"../../guide/storage.html\"><span>다음</span>앱 폴더: KScript.Storage</a>",
 "a-zVM92CfWlj_s_0yl4L0m":"둘 다 사이트를 작업하는 동안 서버 안에서 실행돼요.",
 "dcOdzQ_tVN2ga0rLdeL5Ok":"이제 한 가지 작업을 해 보며 사용해 보세요.",
 "fLtf1OLuWP3yoVawCbWs_w":"<code>without_overlapping</code>를 사용하면 마지막 실행이 끝나지 않은 작업은 건너뛰고, 스케줄러는 <code>SKIP</code>를 출력해요. 작업(job)의 경우 마지막 실행은 워커가 그 작업이 디스패치한 job을 끝낼 때까지 이어져요. 이 락은 큐의 <a href=\"../guide/queues.html#unique-jobs\">unique job</a> 락이므로, <code>file</code> 또는 <code>database</code> 연결을 사용하면 프로세스와 머신을 넘어서도 유지돼요. 락은 최대 24시간 후에 해제되므로, 비정상 종료된 실행 때문에 작업이 영원히 멈추는 일은 없어요.",

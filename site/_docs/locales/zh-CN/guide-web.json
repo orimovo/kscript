@@ -120,6 +120,7 @@
 "RIbuGFTnLt5-9U6Ftk5dEo":"保存对模型的编辑",
 "SqOzp7fEDmDpP366JD2kvL":"路由 · KScript 文档",
 "Ssx_p_GChESZEGDf-dY2m7":"<code>kscript make component</code> 可以为现有模型生成组件,也可以同时生成模型和对应的组件:",
+"SxCnOvOsDW4hjrunDl4IbW":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>上一篇</span>CSV 值</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>下一篇</span>简介</a>",
 "T6jL3N2tYF1gxw4b1464Fb":"<a href=\"#feedback-while-a-request-runs\">请求运行时的反馈</a>",
 "TMuq6a1YkzJdaxb82x9-ri":"<a href=\"#saving-edits-to-a-model\">保存对模型的编辑</a>",
 "TlJDcd76PPXJ0o58s_X14n":"<code>@bind($name)</code> 将输入项与状态变量双向绑定,并在你输入时重绘该块:",

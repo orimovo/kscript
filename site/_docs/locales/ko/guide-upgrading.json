@@ -51,7 +51,6 @@
 "BgCjUm2W0-CSBQgOWY5XgN":"<code>download</code> 구문",
 "BniGs_glrYiplwdkq3Mizu":"단순한 사실은 필드이며, 점(.)으로 대괄호 없이 읽습니다: <code>$file.name</code>, <code>$file.size</code>, <code>$response.status</code>, <code>$date.year</code>. 필드를 호출하면(<code>$file-&gt;name()</code>) 그렇다고 알려 주는 오류가 발생합니다. 개수 세기는 모든 값에서 <code>-&gt;count()</code>입니다.",
 "BpwbQ5q1fdcu0XfnpOkPTm":"켜짐",
-"C2vbU-knyRTq-PpZg6vJVm":"목록",
 "CAoSqk1ENuUGaykoPl2_Xu":"fix (KS6010)",
 "CIDfpbrRVxI726koxzPICQ":"<code>dispatch</code> 구문",
 "Ch-nZqYzQFGuTf-biPGE0c":"그 검사에는 <code>$text-&gt;is_blank()</code>을 사용하세요. <code>$text-&gt;is_empty()</code>는 이제 글자 수가 0인지 검사합니다.",

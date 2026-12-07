@@ -1,6 +1,7 @@
 {
 "--DQrFwNGaE-kCb05fGzkn":"<a href=\"../guide/code-format/introduction.html\">はじめに</a>",
 "-bmAzBVcsOAzlQtYGzCCkN":"<code>$n = 3</code>（初回）",
+"07SQh-vJu8VXy-yKD8AczM":"<code>csv</code> は、書き込み時に検証される CSV テキストである <code>csv</code> 値を生成します。読み込みには <code>-&gt;cells()</code> を使います。詳しくは <a href=\"../../guide/convert.html#csv-values\">CSV</a> を参照してください。",
 "09QxbZLePN1B9AOiKsqz37":"<code>text</code> と <code>string</code> はプレーンな文字列を生成します。式の中では、既存の <code>html</code>、<code>xml</code>、<code>css</code>、<code>scss</code>、<code>ks.css</code>、<code>ks.scss</code>、<code>js</code>、<code>javascript</code>、<code>ts</code>、<code>typescript</code>、<code>json</code>、<code>jsonc</code>、<code>sql</code>、<code>yaml</code>、<code>yml</code> のフェンスも文字列を生成します。型付きコンポーネントの戻り値では、そのタグを使ってレンダラーを選択します。",
 "09iCuEajGWbWh8g9yLcRuP":"コードは閉じフェンスと同じ行の後ろに続けることができます: <code>``` )</code> または <code>```-&gt;trim()</code>。",
 "0RPooboc_eVPB_jQozVJqL":"<a href=\"#rules\">ルール</a>",
@@ -10,7 +11,6 @@
 "2_CKozIWIH01uGIw9Eha9y":"<a href=\"#doc-comments\">ドキュメントコメント</a>",
 "2dAfaZdRxIDddq1Hy8NoWz":"<a href=\"../guide/code-format.html\" aria-current=\"page\">.kscript形式</a>",
 "3A9edgpPDvgIFTXrI1QqQg":"新しいファイルは、プロジェクトの<code>format</code>設定に従って<code>kscript fmt</code>と同じように配置されるため、<code>kscript fmt --check</code>を通過します。",
-"3dn8E6BVih0YCvFP7nq7v9":"フォーマット · KScript ドキュメント",
 "4OaUBhXHGiJGzEj2bTIHhS":"<a href=\"#converting\">変換</a>",
 "4QgRWrHP0QVUxxwkw3pInr":"エディター",
 "4RFQrySGof_PqwnFIGeJRU":"書き込む代わりに印刷します。",
@@ -87,6 +87,7 @@
 "aAxQ_Jpr6IzpynraoCB1V6":"長い文字列とテキストのブロック",
 "aFL81WQVuQTfO-4cI590v1":"<a href=\"../../guide/code-format/long-strings-and-blocks-of-text.html\">長い文字列とテキストのブロック</a>",
 "b20B0M2vQoxj-vlWpX4VBs":"<a class=\"prev\" href=\"../../guide/code-format/rules.html\"><span>前へ</span>ルール</a><a class=\"next\" href=\"../../guide/code-format/converting.html\"><span>次へ</span>変換</a>",
+"b6xj9UtgK0ZzuUpaW1fN78":"<code>csv</code> は、書き込み時に検証される CSV テキストである <code>csv</code> 値を生成します。読み込みには <code>-&gt;cells()</code> を使います。詳しくは <a href=\"../guide/convert.html#csv-values\">CSV</a> を参照してください。",
 "bMUm5zZZxQhyHRLTwUxSSH":"<a class=\"prev\" href=\"../guide/language/writing-portable-scripts.html\"><span>前へ</span>移植性のあるスクリプトの書き方</a><a class=\"next\" href=\"../guide/code-format/introduction.html\"><span>次へ</span>はじめに</a>",
 "bOgRiBwtZbj4gjlXmzXc0P":"VS Code拡張機能は、独自の文法で.kscriptファイルに色を付けます(言語 \"KScript (code)\")。エラー、ホバー、補完、定義へ移動の機能は、次の言語サーバーから提供されます…",
 "c_WjWx9aUAJP_P8lCo10ky":"<code>csv</code>は<code>csv</code>値を生成します。これは書き込み時にチェックされるCSVテキストで、<code>-&gt;cells()</code>で読み込みます。<a href=\"../guide/types.html#csv\">CSV</a>を参照してください。",
@@ -101,7 +102,6 @@
 "fsS5jvYGePefAsg5SO0n5d":"<code>match</code>は、<code>pattern =&gt; result</code>の腕を持ちます。<code>1, 2 =&gt; echo 'low'</code>、<code>_ when $x &gt; 9 =&gt; { }</code>はテスト用、<code>_ =&gt; { }</code>はそれ以外のすべてに使います。結果は腕の行に1つの文を書くか、<code>{ }</code>ブロックにします。腕は改行またはカンマで区切ります。値として使われるmatch（<code>label = match $x { 1 =&gt; 'one', _ =&gt; 'other' }</code>）も、同じ書き方で腕を書きます。",
 "h32cBZ_EmTLH_qBanwrW-o":"変換中",
 "hBM-DmQ3eRAcoWXpiyk0dV":"<a href=\"../guide/code-format/converting.html\">変換</a>",
-"hNIlUBiJzf4i1289bpJ5RW":"書式設定",
 "hTW1ZWa0Cf9m_pcUegncBZ":"<a href=\"../guide/code-format/rules.html\">ルール</a>",
 "ieC3X7aGd_Cu2HD0KB18WL":"<a href=\"../../guide/code-format/statements.html\" aria-current=\"page\">ステートメント</a>",
 "iqtxSbO9X5JFajink2x305":"1つの文だけを持つ <code>if</code>、<code>elif</code>、または <code>else</code> は、<code>=&gt;</code> を使って1行に書けます: <code>if $done =&gt; return</code>。括弧の外にある最初の <code>=&gt;</code> で条件が終わり(<code>fn(x) =&gt; ...</code> または <code>catch =&gt;</code> の中にあるものは式の一部です)、文は行末まで続きます。",
@@ -146,6 +146,5 @@
 "z5tlWZNvD-eu3vGR_Wr3Zt":"<a href=\"../guide/code-format/statements.html\">文</a>",
 "zb6KvAlWwyFCWr7qcFFNU8":"フォルダーを変換すると、そのテストも変換されます(<code>name.test.ks.xml</code> は <code>name.test.kscript</code> になります)。変換されたファイルは、<code>.html</code> および <code>.md</code> ページ内で名前が変更され、プロジェクトの <code>kscript.json</code> も更新されます。<code>&quot;main&quot;</code> などのファイル名は更新され、各 <code>*.ks.xml</code> のインクルードパターンには <code>*.kscript</code> の対応するパターンが追加されます。",
 "zhWhsb8eAnj2ouPOBtB7co":"<code>validate: $value &gt; 0, 'too small'</code>(型の中で)",
-"zht7_NH3WUTLA8QBh23TT0":"<a href=\"../../guide/code-format/long-strings-and-blocks-of-text.html\" aria-current=\"page\">長い文字列とテキストのブロック</a>",
-"znz49tt9aoNp6Bjze8-ifv":"<a href=\"#formatting\">フォーマット</a>"
+"zht7_NH3WUTLA8QBh23TT0":"<a href=\"../../guide/code-format/long-strings-and-blocks-of-text.html\" aria-current=\"page\">長い文字列とテキストのブロック</a>"
 }

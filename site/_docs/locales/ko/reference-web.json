@@ -54,7 +54,6 @@
 "uSJL39WjhSeYNDcPIOSewu":"<span class=\"f-xml\">자체 닫힘 태그입니다.</span><span class=\"f-ks\">단독으로 쓰는 구문입니다.</span> 페이지 전용입니다. <span class=\"f-xml\">다른 속성은 변수가 됩니다.</span><span class=\"f-ks\">다른 옵션은 변수가 됩니다.</span>",
 "uT5JXAZNYDCDobLex9Mzly":"HTML 및 KScript 요소를 담습니다. 페이지 전용입니다.",
 "vY-w7eoo0UJvjSDWmVgGkR":"<a class=\"anchor\" href=\"#cmd-visit\">#</a><code>@<span class=\"name\">visit</span>(<span class=\"param\">path: string</span>, <span class=\"param\">options?: map</span>, <span class=\"param\">bearer?: string</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/page_visit.html\">page_visit</a></span>",
-"wByO0nBeB27lkHE3W-ZsEx":"<span class=\"code-lang\">XML</span>",
 "xxgxqFHSL28bojG61mLPCG":"<span class=\"f-xml\">&lt;live&gt; 블록의 변수로, 이벤트 사이에 값을 유지합니다.</span><span class=\"f-ks\">live 블록의 변수로, 이벤트 사이에 값을 유지합니다.</span>",
 "yRkOXyPjoG4KN9NJsMVyRr":"포함할 파일입니다. 이 페이지를 기준으로 한 상대 경로입니다.",
 "yWRsrpjQpdgmg9w11VwV8Y":"<a class=\"prev\" href=\"../reference/markdown.html\"><span>이전</span>KScript.Markdown</a><a class=\"next\" href=\"../reference/style.html\"><span>다음</span>KScript.Style</a>",
