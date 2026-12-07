@@ -79,7 +79,7 @@ namespace KScript.Runtime
                 {
                     // Post.title(max: 80): the field's type with more rules on top of its own.
                     object field = FieldType(fieldsOf.Name.Split('.'), scope, module, fieldsOf.Name);
-                    TypeRules rules = TypeRules.FromOptions(type.Args, out string error) ?? throw new KScriptException($"{type}: {error}", ErrorTypes.Type);
+                    TypeRules rules = TypeRules.FromOptions(RuleConstantValues.Resolve(type.Args, scope, module), out string error) ?? throw new KScriptException($"{type}: {error}", ErrorTypes.Type);
                     TypeRef over = field is RefinedType r ? TypeRef.Of(r) : TypeRef.Parse(((EnumType)field).Name);
                     var refined = new RefinedType(type.ToString(), over, rules, null, scope, module);
                     if (rules.ProblemFor(refined.Root(), type.ToString()) is string problem) throw new KScriptException(problem, ErrorTypes.Type);

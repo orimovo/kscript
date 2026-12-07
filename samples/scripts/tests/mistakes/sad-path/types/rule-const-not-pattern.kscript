@@ -1,0 +1,10 @@
+// expect check: error KS3006 at 7:12: pattern: needs a regular expression, and $limit is a number. Declare it as const $limit = /^[a-z]+$/.
+// expect run: Value at 7:12: pattern: needs a regular expression, and $limit is a number. Declare it as const $limit = /^[a-z]+$/.
+
+const $limit = 3
+
+type Code with [string] {
+  pattern: $limit
+}
+
+echo Code('abc')

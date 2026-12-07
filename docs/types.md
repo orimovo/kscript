@@ -600,7 +600,7 @@ echo "{ $work } { $id } { $pin } { $title }"
 | `uuid` | `v` (a version, or a list of versions) |
 | `email` | `domains` (the domains allowed) |
 | `password` | `min`, `max`, `upper`, `lower`, `digit`, `symbol`, `common`, `not`, `score`, `algorithm` |
-| Any type | `min`, `max`, `pattern`, `one_of`, `not` |
+| Any type | `min`, `max`, `pattern`, `one_of`, `not` (each can name a const: `string(pattern: $slug_re)`) |
 
 ### Project defaults in kscript.json
 
@@ -648,7 +648,7 @@ Write each rule on its own line, or separate rules on one line with a semicolon.
 | Rule | What it checks |
 | --- | --- |
 | `min`, `max` | A number's value, or the length of text or a list. |
-| `pattern` | Text must match. It is a regex literal such as `/^[a-z]+$/i`, or quoted text. |
+| `pattern` | Text must match. It is a regex literal such as `/^[a-z]+$/i`, quoted text, or a const that holds one (see [Rules from a const](#rules-from-a-const)). |
 | `one_of` | The value must be one of these. |
 | `not` | The value must not be one of these. |
 | `validate: test, 'message'` | Any expression, with the value as `$value`. Several can be given; each one that fails adds its message. |
@@ -659,6 +659,41 @@ Write each rule on its own line, or separate rules on one line with a semicolon.
 A value is converted to the base type first, then normalized, then checked against the rules, and last its `value` rule, if it has one, works out what it reads as. One that fails reports every rule it broke. Rules on a field work the same way: `title: string(min: 1)`.
 
 Calling a type makes a value of it, checked the same way: `Age(42)`, `Slug(' Hello-World ')`. Every declared type works like this (`Repo($data)`, `Size('small')`), and its name is always written bare, without `$`.
+
+### Rules from a const
+
+A rule can name a const instead of writing its value in place. This keeps a long pattern out of the type's block, and lets several types, tests and functions share one pattern, limit or list:
+
+```kscript
+/// A name in capitals, then 'is', then the rest of the line.
+const $name_line = /^(?<name>[A-Z]+) is (?<rest>.+)$/
+
+type NameLine with [string] {
+  pattern: $name_line
+
+  fn name(): string => .group('name')
+}
+
+$line = NameLine('ADA is here')
+echo $line->name()  // ADA, because the const's pattern names that group 'name'
+```
+
+Every rule takes one: `min: $shortest`, `max: $longest`, `one_of: $shirt_sizes`, `not: $reserved_words`, and so do the rules a type is given where it is used, `slug: string(pattern: $slug_re)`. The rule reads the const's value as if it were written there, so a regex keeps its flags and its named groups, and the editor still offers `.group('name')`, checks values written for the type, and hovers and jumps to the const.
+
+The const can be one the file declares, above or below the type, or one it imports. A script imported with an alias gives its consts as `alias.name`:
+
+```kscript
+import "lib/limits.kscript" as limits
+
+type PersonName with [string] {
+  min: 1
+  max: limits.longest_name  // 40, the const lib/limits.kscript exports
+}
+
+echo PersonName('Ada Lovelace')  // Ada Lovelace: 12 characters, within 40
+```
+
+Only a const will do. A rule is part of the type, so it can't change while the script runs: naming a variable is an error that says to declare it with `const`, and a pattern rule that names a const holding something other than a regex or text says so too. After `pattern: $`, the editor suggests only consts.
 
 ### Reading what the pattern captured
 
