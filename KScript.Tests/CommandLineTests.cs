@@ -818,5 +818,29 @@ public sealed class CommandLineTests : IDisposable
         Assert.Null(CompiledApp.FindManifest());
     }
 
+    [Fact]
+    public void Compiled_programs_work_out_the_folder_the_host_extracted_them_to()
+    {
+        string home = Path.Combine(dir, "home");
+        string exe = OperatingSystem.IsWindows() ? "hello.exe" : "hello";
+        string program = Path.Combine(dir, "dist", exe);
+
+        // DOTNET_BUNDLE_EXTRACT_BASE_DIR wins, and a relative one is taken from the current folder.
+        string set = Path.Combine(dir, "extract");
+        Assert.Equal(Path.Combine(set, "hello", "abc123"),
+            CompiledApp.ExtractionFolder("abc123", program, name => name == "DOTNET_BUNDLE_EXTRACT_BASE_DIR" ? set : home));
+        Assert.Equal(Path.Combine(Path.GetFullPath("extract"), "hello", "abc123"),
+            CompiledApp.ExtractionFolder("abc123", program, name => name == "DOTNET_BUNDLE_EXTRACT_BASE_DIR" ? "extract" : null));
+
+        // Otherwise .net in the temp folder (Windows) or the home folder.
+        string parent = OperatingSystem.IsWindows() ? Path.GetTempPath() : home;
+        Assert.Equal(Path.Combine(Path.GetFullPath(parent), ".net", "hello", "abc123"),
+            CompiledApp.ExtractionFolder("abc123", program, name => name == "HOME" ? home : null));
+
+        // Not a compiled program: nothing to look in.
+        Assert.Null(CompiledApp.ExtractionFolder(null, program, _ => home));
+        Assert.Null(CompiledApp.ExtractionFolder("abc123", null, _ => home));
+    }
+
     private (int Code, string Out, string Err) Compiled(string manifest, params string[] args) => Run(args, null, manifest);
 }

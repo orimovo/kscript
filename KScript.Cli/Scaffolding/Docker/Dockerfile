@@ -1,5 +1,5 @@
 # Build the KScript revision supplied by compose.yaml on the builder's native CPU.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:8.0-bookworm-slim@sha256:1b955f179b02df4f0eb5fadedaa898cbe44d620a64aab52eec72c8e91d1355b5 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
 ARG TARGETARCH
 ARG KSCRIPT_VERSION
 WORKDIR /src
@@ -9,7 +9,7 @@ RUN --mount=from=kscript_source,target=/checkout \
     cd /src && dotnet publish KScriptApp/KScriptApp.csproj -c Release -a "$TARGETARCH" \
         --self-contained false -p:UseAppHost=false -p:Version="$KSCRIPT_VERSION" -o /out
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-bookworm-slim@sha256:dccacae9e0e103b5d3ba5fbe442dd8d3316b990cd8f2ec9be0a0ec9db0c0e520
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5
 COPY --from=build /out /opt/kscript
 RUN printf '#!/bin/sh\nexec dotnet /opt/kscript/KScript.dll "$@"\n' > /usr/local/bin/kscript \
     && chmod 755 /usr/local/bin/kscript \
