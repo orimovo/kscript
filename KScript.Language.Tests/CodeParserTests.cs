@@ -405,6 +405,33 @@ namespace KScript.Language.Tests
             Assert.Equal("Sizes.", e.GetAttributeValue("description"));
         }
 
+        [Theory]
+        [InlineData("type Rule { name, kind, x?, y?, dx?, dy? }")]
+        [InlineData("type Rule {name,kind,x?,y?,dx?,dy?}")]
+        [InlineData("type Rule { name ,\tkind , x? , y?, dx?, dy?, }")]
+        [InlineData("type Rule {\n  name, kind\n  x?, y?; dx?\n  dy?\n}")]
+        public void FieldsOnOneLineAreSplitByCommas(string text)
+        {
+            MarkupElement type = Root(text).ChildElements.Single();
+            Assert.Equal(new[] { "name", "kind", "x?", "y?", "dx?", "dy?" }, type.ChildElements.Select(f => f.GetAttributeValue("name")));
+            Assert.All(type.ChildElements, f => Assert.Equal("field", f.Name));
+        }
+
+        [Fact]
+        public void FieldsOnOneLineKeepTheirTypesAndDefaults()
+        {
+            const string text = "type Move { name: string(min: 1, max: 9), tags: string[] = ['a', 'b'], steps: int = @max(1, 2), on: bool = true, who: string from owner.login }";
+            List<MarkupElement> fields = Root(text).ChildElements.Single().ChildElements.ToList();
+            Assert.Equal(new[] { "name", "tags", "steps", "on", "who" }, fields.Select(f => f.GetAttributeValue("name")));
+            Assert.Equal("string(min: 1, max: 9)", fields[0].GetAttributeValue("type"));
+            Assert.Equal("['a', 'b']", fields[1].GetAttributeValue("default"));
+            Assert.Equal("@max(1, 2)", fields[2].GetAttributeValue("default"));
+            Assert.Equal("true", fields[3].GetAttributeValue("default"));
+            Assert.Equal("owner.login", fields[4].GetAttributeValue("from"));
+            // The field's span is its own text, without the comma.
+            Assert.Equal("on: bool = true", text.Substring(fields[3].Span.Start, fields[3].Span.Length).Trim());
+        }
+
         [Fact]
         public void TypesInCodeFilesGetTheSameChecksAndCompletion()
         {
