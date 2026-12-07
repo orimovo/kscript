@@ -1,0 +1,6 @@
+/// 'square 4': a tile 4 wide and 4 long.
+type SquareTile with [Tile] {
+  pattern: /^square (?<side>[0-9]+)$/
+
+  fn area(): int => .group('side')->to_int() ** 2
+}

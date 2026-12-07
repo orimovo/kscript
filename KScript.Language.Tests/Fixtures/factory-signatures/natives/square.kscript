@@ -1,0 +1,6 @@
+/// 'square 4': a square with sides of 4.
+type Square with [Floor] {
+  pattern: /^square (?<side>[0-9]+)$/
+
+  fn area(): int => .group('side')->to_int() ** 2
+}
