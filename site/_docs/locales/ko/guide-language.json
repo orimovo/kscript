@@ -579,6 +579,7 @@
 "qqSnamxQIW2v5qRh4J0cYt":"<a href=\"../../guide/language/functions.html\">함수</a>",
 "qrGMB1hCfeZf1bhrllc6Q9":"<a class=\"prev\" href=\"../../guide/language/variables-and-output.html\"><span>이전</span>변수와 출력</a><a class=\"next\" href=\"../../guide/language/control-flow.html\"><span>다음</span>제어 흐름</a>",
 "qzJo_29ZOF8zgjgN3BNi4e":"<code>-&gt;combinations(size)</code>는 순서가 중요하지 않을 때 목록에서 <code>size</code>개 항목을 고르는 모든 방법을 제공해요. 각 조합은 목록 순서를 유지하며, 같은 조합에 같은 항목을 두 번 고르지 않아요.",
+"qzS9bXslCg9yCvOdwhcBve":"쉼표는 필드만 나눠요. <code>pattern:</code>이나 <code>validate:</code> 같은 규칙은 값에 쉼표가 들어갈 수 있어서 계속 자기 줄에 써요. 괄호 안의 필드 <code>type Point(fields: [x: int, y: int])</code>는 오류이고, 수정하면 블록으로 옮겨져요.",
 "r8Ti2fehs0x8kHfyMHLMom":"<code>error</code>로 자체 오류 타입을 선언합니다. 필드는 <a href=\"#typed-data\"><code>type</code></a>에서와 같이 동작하며, 메시지에서 사용할 수 있습니다. <code>extends</code>는 오류의 종류를 지정합니다:",
 "rS3keDBuxTYgVvYcKwEzEJ":"본문이 읽지 않는 함수 매개변수. 람다의 경우, 마지막으로 읽는 매개변수 뒤에 오는 매개변수만 해당합니다. 호출하는 쪽이 무엇을 전달할지 정하기 때문입니다. 위치를 유지하려면 <code>fn(_y) =&gt; ...</code>라고 쓰세요.",
 "rYYaurGPeZgr4jYxuaQj18":"다시 시도하기",

@@ -180,6 +180,11 @@ namespace KScript.Syntax.Markup
             {
                 yield break;
             }
+            if (a.Kind == AttributeKind.Fields && FieldsInBrackets(e, attr, source) is OldSpelling fields)
+            {
+                yield return fields;
+                yield break;
+            }
             if (NameListString(e, attr, a, source) is OldSpelling list)
             {
                 yield return list;
@@ -259,6 +264,57 @@ namespace KScript.Syntax.Markup
                     $"Write the list as an array: {attr.Name}: {array}.",
                     $"Write {array}", new TextChange(written, array));
             }
+        }
+
+        /// <summary>
+        /// KS6012: fields written in brackets, <c>type Point(fields: [x: int, y: int])</c>, go in the block, which may be
+        /// one line: <c>type Point { x: int, y: int }</c>. The fix moves them there when the declaration has no block yet.
+        /// </summary>
+        private static OldSpelling FieldsInBrackets(MarkupElement e, MarkupAttribute attr, string source)
+        {
+            string name = e.GetAttributeValue("name")?.Trim() ?? "Point";
+            string inside = attr.ValueText.Trim();
+            if (inside.Length >= 2 && inside[0] == '[' && inside[^1] == ']') inside = inside.Substring(1, inside.Length - 2);
+            else if (Quotes.TryUnquoteWhole(inside, out string unquoted)) inside = unquoted;
+            List<string> fields = ScriptConverter.FieldsAsLines(inside);
+            string block = fields == null ? "{ ... }" : "{ " + string.Join(", ", fields) + " }";
+            string message = $"Write the fields in the block: {e.Name} {name} {block}. A block may hold them on one line, split by commas.";
+            if (fields == null || e.ChildElements.Any()) return new OldSpelling(attr.Span, DiagnosticCodes.OneSpelling, message, null);
+
+            // The fields leave the brackets (and the brackets go when nothing else is in them), and become the block.
+            int open = source.LastIndexOf('(', Math.Max(0, attr.Span.Start - 1));
+            int close = open < 0 ? -1 : TopLevel.MatchingClose(source, open, withinLine: false);
+            if (open < 0 || close < attr.Span.End) return new OldSpelling(attr.Span, DiagnosticCodes.OneSpelling, message, null);
+            TextSpan remove;
+            string between = source.Substring(open + 1, close - open - 1);
+            if (between.Trim() == source.Substring(attr.Span.Start, attr.Span.Length).Trim())
+            {
+                remove = TextSpan.FromBounds(open, close + 1);
+            }
+            else
+            {
+                int end = attr.Span.End;
+                while (end < close && source[end] is ' ' or '\t') end++;
+                if (end < close && source[end] == ',')
+                {
+                    end++;
+                    while (end < close && source[end] is ' ' or '\t') end++;
+                    remove = TextSpan.FromBounds(attr.Span.Start, end);
+                }
+                else
+                {
+                    int start = attr.Span.Start;
+                    while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
+                    if (start > open + 1 && source[start - 1] == ',') start--;
+                    while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
+                    remove = TextSpan.FromBounds(start, attr.Span.End);
+                }
+            }
+            // A declaration with no block ends with its head: the block goes after it (and after extends, if any).
+            int headEnd = e.Span.End;
+            while (headEnd > close + 1 && char.IsWhiteSpace(source[headEnd - 1])) headEnd--;
+            return new OldSpelling(attr.Span, DiagnosticCodes.OneSpelling, message, "Move the fields into the block",
+                new TextChange(remove, string.Empty), new TextChange(new TextSpan(headEnd, 0), " " + block));
         }
 
         /// <summary>KS6006: a list of names written as one string, <c>use: "log, cors"</c>, is an array: <c>use: [log, cors]</c>.</summary>

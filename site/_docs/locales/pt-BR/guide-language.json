@@ -27,6 +27,7 @@
 "0XGFsTHGHQreJLdrkYO9it":"<code>-&gt;md5()</code>, <code>-&gt;sha1()</code>, <code>-&gt;sha256()</code> e <code>-&gt;sha512()</code> retornam hashes em hexadecimal. <code>@escape_regex(text)</code> escapa o que o usuário digitou, para que um padrão montado a partir disso corresponda apenas a esse texto.",
 "0hiraLwcXaXUC7lZO93oTP":"Retornos antecipados em vez de else",
 "0xDoo0r-ijhOyMtxda5F-y":"Todo script tem um logger. As entradas em <code>info</code> e acima vão para o terminal (stderr) até que você configure outro destino para elas:",
+"19PgSXJpcAWwjFimVerZhU":"Uma vírgula só separa campos: regras como <code>pattern:</code> e <code>validate:</code> continuam em linhas próprias, porque os valores delas podem ter vírgulas. Campos entre parênteses, <code>type Point(fields: [x: int, y: int])</code>, são um erro cuja correção os move para o bloco.",
 "1BrqUqpvqQvavH7ynQSGvo":"Uma lista declarada com um tipo de item, <code>$scores: int[] = [90, 72]</code>, o mantém: <code>$scores[0] = '85'</code> guarda o número 85, e <code>$scores[1] = 'high'</code> para com &quot;Um item de $scores deve ser um int&quot;. <code>kscript check</code> e o editor reportam um valor escrito no lugar que não pode ser desse tipo (KS5012).",
 "1LfieGBiseLjPNauC05xiZ":"Um nome em <code>catch</code> ou <code>throw</code> que não foi declarado nem é embutido ainda funciona (como um tipo de <code>Error</code>), mas o editor avisa (KS5011), pois geralmente é um erro de digitação.",
 "1Q0FTmdfTFRKLhtEfVuRRV":"<a href=\"../guide/language.html\" aria-current=\"page\">A linguagem</a>",

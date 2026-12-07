@@ -736,7 +736,7 @@ type Rule { name, kind, x?, y?, dx?, dy? }
 type Point { x: int, y: int = 0 }
 ```
 
-A comma only splits fields: rules such as `pattern:` and `validate:` still go on their own lines, since their values can hold commas. The fields can also be written like `fn` parameters, `type Point(fields: [x: int, y: int])`; `kscript convert` writes either as a block.
+A comma only splits fields: rules such as `pattern:` and `validate:` still go on their own lines, since their values can hold commas. Fields in brackets, `type Point(fields: [x: int, y: int])`, are an error whose fix moves them into the block.
 
 In XML, a type is `<type name="Repo">` with a `<field name="stars" type="int" from="stargazers_count" />` element for each line, or a `fields="..."` attribute for the one-line form. Switch the examples to **XML** to see them.
 

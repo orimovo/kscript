@@ -61,6 +61,13 @@ namespace KScript.Language.Tests.Editor
                 yield return new EditorScenario($"{id}-rule-comma-error", "natives/code.kscript", null, native,
                     Reports("KS1001", DiagnosticSeverity.Error, "Separate type rules with a newline or a semicolon."));
 
+                // Fields in brackets are the old spelling: an error whose fix moves them into a one-line block.
+                string bracketed = "type Rule(fi‸elds: [name" + comma + "kind" + comma + "x?: int])\n";
+                yield return Script($"{id}-fields-in-brackets-error", bracketed, Reports("KS6012", DiagnosticSeverity.Error, "Write the fields in the block: type Rule { name, kind, x?: int }"));
+                yield return Script($"{id}-fields-in-brackets-fix", bracketed, FixWrites("Move the fields into the block", "type Rule { name, kind, x?: int }"));
+                yield return Script($"{id}-fields-in-brackets-keeps-options", "type Rule(extra: keep" + comma + "fi‸elds: [name])\n",
+                    FixWrites("Move the fields into the block", "type Rule(extra: keep) { name }"));
+
                 // A value made from the type: its fields are suggested, linked and hovered.
                 string use = untyped + "\n$rule = Rule(name: 'a', kind: 'b', x: 3)\necho $rule.kind\n";
                 yield return Script($"{id}-member-suggested", use.Replace("echo $rule.kind", "echo $rule.‸"), ShowsAfterTyping(".", "name", "kind", "x", "dy", "b"));

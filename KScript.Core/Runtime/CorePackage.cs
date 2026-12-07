@@ -101,7 +101,7 @@ namespace KScript.Runtime
             p.Element(new ElementInfo("type", "Declares the shape of some data, such as an API response. `->convert(from: json, as: Repo)`, `Repo($data)`, `<let type=\"Repo\">` and `repo: Repo` parameters check data against it and turn it into a record: a map whose fields the editor knows. Every problem is reported at once, with its JSON path.",
                 ContentKind.Statements,
                 new A("name", K.DeclareVariable, "The type's name, used as `type=\"Repo\"`, `as: Repo` and Repo.", true),
-                new A("fields", K.Fields, "A short type's fields on one line, like fn params: `login: string, id: int, avatar_url?: string`. Bigger types list their fields one per line instead (<field> elements).") { For = TypeOptions.For("fields") },
+                new A("fields", K.Fields, "A short type's fields on one line, like fn params: `login: string, id: int, avatar_url?: string`. Bigger types list their fields one per line instead (<field> elements). XML only: a .kscript file writes the fields in the block, on one line when they are few (`type Point { x: int, y: int }`).") { For = TypeOptions.For("fields") },
                 new A("path", K.Path, "A JSON file holding a sample of the data. Its keys become fields; <field> elements and `fields` replace the ones they name.") { For = TypeOptions.For("path") },
                 new A("extra", K.Enum, "Keys in the data that the type doesn't list: drop them (the default), keep them, or make them an error. Written in brackets after the type's name: `type Repo(extra: error) { name: string }`.") { Type = "drop|keep|error", For = TypeOptions.For("extra") },
                 new A("extends", K.Text, "A type whose required method signatures this type implements.") { For = TypeOptions.For("extends") },
@@ -131,7 +131,7 @@ namespace KScript.Runtime
                 new A("extends", K.ErrorType, "The error type it is a kind of, such as Validation or another <error>. `catch` of that type catches this one too, and it inherits its fields, message and status. Defaults to Error."),
                 new A("message", K.Template, "The message, with the fields as variables: `No {$kind} with id {$id}`. `throw NotFound(id: 1, message: '...')` gives one instead."),
                 new A("status", K.Text, "The HTTP status a KScript.Http route answers with, such as 404. Inherited from the type it extends."),
-                new A("fields", K.Fields, "The fields on one line, like fn params: `id: int, kind: string = 'item'`."),
+                new A("fields", K.Fields, "The fields on one line, like fn params: `id: int, kind: string = 'item'`. XML only: a .kscript file writes the fields in the block, on one line when they are few (`type Point { x: int, y: int }`)."),
                 new A("description", K.Text, "What the error means, shown on hover."))
             {
                 Role = ElementRole.Error,

@@ -608,6 +608,7 @@
 "tmF-kkfPglg8DKB0pxsdIf":"Bedeutet",
 "tm_hqFaze4eCkX29qu4_e6":"<code>-&gt;shapes()</code> nimmt eine Maske oder eine Liste davon, und <code>rotated</code> dreht jede so oft, wie die Eingabe es erlaubt: rückwärts entlang einer Zeile, um ein Viertel, die Hälfte und drei Viertel in einem Raster und alle 24 Drehungen im 3D-Raum. Treffer mehrerer Masken kommen gemeinsam zurück, jeweils benannt nach ihrem <code>.kind</code>, und Masken und eingebaute Formen können in einem Aufruf gesucht werden:",
 "twSdNGxYiza7SlJaHq22XE":"In den Klammern eines Aufrufs würden die Kommas der Elemente als die des Aufrufs gelesen. Setze das <code>try each</code> deshalb in eigene Klammern: <code>expect((try each 'one' |&gt; @digits, @word), same: 1)</code>.",
+"u3CT9sU-Gm7f-yQLvgRSHT":"Ein Komma trennt nur Felder: Regeln wie <code>pattern:</code> und <code>validate:</code> stehen weiter in eigenen Zeilen, weil ihre Werte Kommas enthalten können. Felder in Klammern, <code>type Point(fields: [x: int, y: int])</code>, sind ein Fehler, dessen Korrektur sie in den Block verschiebt.",
 "uGB9TLgroY_TbwkMYNN_v-":"Ein Feld eines Feldes. <code>Order.lines.item</code> ist ein Element des Listenfeldes <code>lines</code>.",
 "uNYu2je5qEYHXwKlwQ4ald":"<a href=\"../../guide/language/writing-portable-scripts.html\">Portable Skripte schreiben</a>",
 "uTrLUuJyDtJBIGK7rp9MU3":"Zahlen im Text: numbers",

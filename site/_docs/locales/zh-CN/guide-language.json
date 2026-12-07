@@ -272,6 +272,7 @@
 "Q0jGIRSphqELKGPGqt5mXp":"使用 <code>kscript --env staging script.kscript</code> 或 <code>KSCRIPT_ENV=staging</code> 选择环境。<code>kscript test</code> 使用 <code>kscript.json</code> 中的 <code>test.env</code>（参见 <a href=\"../../guide/testing.html\">测试</a>）。<code>$config-&gt;environment()</code> 返回当前环境；若未选择环境则返回 null。环境文件中只包含一个 <code>config</code> 部分：其他所有内容都放在 <code>kscript.json</code> 中。",
 "Q21l_7pr2OowoySJIDliMS":"带类型声明的变量会保留该类型。之后的每次赋值都会被转换为该类型,与第一次赋值的方式相同,否则脚本会在此处停止:",
 "QDSjKdSMzWnpHR_wdBfphn":"<code>Document(template: paper, to: 'paper.pdf') { }</code> 与 <code>Section</code>、<code>Paragraph</code>、<code>List</code>、<code>Table</code>、<code>Figure</code>、<code>Math</code>、<code>Bibliography</code> 等；<code>Letter</code> 和 <code>Invoice</code>；<code>-&gt;save</code> <code>-&gt;pages</code> <code>-&gt;words</code> <code>-&gt;markdown</code> <code>-&gt;latex</code> <code>-&gt;html</code>。参见 <a href=\"../guide/documents.html\">文档</a>。",
+"QDiVVOoUwwsfwGHkdzHmKb":"逗号只用来分隔字段：<code>pattern:</code> 和 <code>validate:</code> 这样的规则仍然各占一行，因为它们的值里可能有逗号。写在括号里的字段 <code>type Point(fields: [x: int, y: int])</code> 是错误，修复会把它们移进块里。",
 "QF8OOrRXs85Zn1gZ9iQHYF":"如果你已经有一个包含 <code>type</code>、<code>message</code> 及其他字段的映射,可以用 <code>throw $payload</code> 直接抛出该映射。将映射作为第一个参数传给 <code>Error($payload)</code> 会将其转换为消息文本。错误构造函数在编辑器补全中提供具名参数。",
 "QORBVHTAHTdauF062CIJ88":"遍历行与列：cells",
 "QS6alng4f6JLyNCTDn0ve9":"由类型派生类型",

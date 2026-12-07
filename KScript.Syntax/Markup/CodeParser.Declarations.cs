@@ -337,7 +337,7 @@ namespace KScript.Syntax.Markup
             }
             else
             {
-                // type User(fields: "login: string, id: int") needs no block.
+                // type Point with [string] needs no block (fields in brackets are an old spelling: OldSpellings).
                 e.StartTagSpan = TextSpan.FromBounds(start, pos);
             }
             ParseHandlers(e);

@@ -203,6 +203,7 @@
 "GZrVgnUn2PIS4plqZrSbJ5":"項目の型 <code>$scores: int[] = [90, 72]</code> を指定して宣言されたリストは、その型を保持します。<code>$scores[0] = '85'</code> は数値 85 を格納し、<code>$scores[1] = 'high'</code> は &quot;An item of $scores must be an int&quot; で停止します。<code>kscript check</code> とエディターは、その型になり得ない値をその場に書いた場合を報告します（KS5012）。",
 "GrF4CduZwO1ZlbS2rluegd":"レイアウトの空行は、マスクが検索するテキストの空行と同じように、次のレイヤーの始まりを示します。上のレイヤーが先頭です。すべてのレイヤーの行数は同じである必要があり、3Dの一致の各点にも <code>layer</code> があります。3Dリスト(<code>$cube[layer][row][column]</code>)も同じように読まれます:",
 "GtB1-GQp66fzHE24lsI6QE":"言語モデル: KScript.AI",
+"H74GCugLOQcLVbdZCwFt0J":"カンマが区切るのはフィールドだけです。<code>pattern:</code> や <code>validate:</code> のようなルールは値にカンマを含められるため、これまでどおり 1 行ずつ書きます。かっこ内のフィールド <code>type Point(fields: [x: int, y: int])</code> はエラーで、修正するとブロックに移動します。",
 "H8sTJ1LCc5-9HKYZyYaHzt":"集合は、各項目が一度だけ現れる項目の集まりです。既に存在する項目を追加しても何も起こらず、ある項目が集合に含まれるかを調べるのは、集合がどれだけ大きくても素早く行えます。集合は<code>as set</code>でリストから作るか、変数やフィールドを<code>set</code>として宣言して書きます:",
 "HAUpc4g-A81Y3fGvJcm8oJ":"<code>symbols</code> は、それ自体とは異なる意味を持つ文字のためだけに使います。文字を、それが一致する対象に対応付けます。値(<code>t: 'taken'</code>)は、その値を持つセルに一致し、正規表現(<code>/[#@]/</code>)は、テキストが合うセルに一致します。<code>fn(cell)</code> は、真を返すセルに一致し、<code>same</code> は、すべて同じ値を持つ必要があるセル(<a href=\"#cells-that-agree-same\">below</a>)に一致し、<code>any</code> は、図形の一部でないセルに一致します。<code>any</code> のセルは何でも持てて、入力の端からはみ出してもよく、一致の点からは除外されます。3x3の正方形の角にある4本の木を、その間は何でもよい形で見つけるには:",
 "HFVUFnj0fVQb-VVIN1fYGJ":"<code>path:</code> は、文が読み取る、または操作するファイルです。",
