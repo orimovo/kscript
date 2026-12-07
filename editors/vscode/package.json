@@ -104,13 +104,16 @@
         "path": "./syntaxes/kscript-styles.injection.json",
         "injectTo": ["source.kscript-css", "source.kscript-scss", "source.kscript-code"],
         "embeddedLanguages": {
-          "meta.embedded.expression.kscript": "kscript"
+          "meta.embedded.expression.kscript": "kscript-code"
         }
       },
       {
         "language": "kscript",
         "scopeName": "source.kscript",
-        "path": "./syntaxes/kscript.tmLanguage.json"
+        "path": "./syntaxes/kscript.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.expression.kscript": "kscript-code"
+        }
       },
       {
         "language": "kscript-code",
@@ -133,13 +136,16 @@
           "meta.embedded.block.kscript-scss": "kscript-scss",
           "meta.embedded.block.typescript": "typescript",
           "meta.embedded.block.jsonc": "jsonc",
-          "meta.embedded.expression.kscript": "kscript"
+          "meta.embedded.expression.kscript": "kscript-code"
         }
       },
       {
         "scopeName": "kscript.live-attributes.injection",
         "path": "./syntaxes/kscript-live-attributes.injection.json",
-        "injectTo": ["text.html.derivative", "text.html.basic", "text.html.markdown", "source.kscript-code"]
+        "injectTo": ["text.html.derivative", "text.html.basic", "text.html.markdown", "source.kscript-code"],
+        "embeddedLanguages": {
+          "meta.embedded.expression.kscript": "kscript-code"
+        }
       },
       {
         "scopeName": "kscript.pages.injection",
