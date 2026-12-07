@@ -19,6 +19,7 @@
 "DBwlRPow1pux2nBZy2wUKN":"<a href=\"#which-app-the-folders-belong-to\">A qué aplicación pertenecen las carpetas</a>",
 "EkDwpl9quKBI1WsUo0m03z":"<a href=\"../../guide/storage/where-storage-works.html\">Dónde funciona el almacenamiento</a>",
 "Er4k-02eFdHpMxvMNLEn2L":"Archivos que se pueden volver a generar",
+"G7INt1mSO6oqXHFOR8ZJ-i":"<code>-&gt;write()</code> escribe el texto tal cual, y una lista o un mapa en el formato que indica la extensión: JSON con sangría para <code>counter.json</code>. Escribe junto al archivo anterior y después coloca el nuevo en su lugar, así que un fallo nunca deja un archivo a medias. <code>append</code> añade texto al final de un archivo:",
 "GAUQevCWMikr2hOyVChSHz":"Archivos de registro",
 "GCLArB-JPGZKqctVz15zI2":"<a href=\"#where-storage-works\">Dónde funciona el almacenamiento</a>",
 "GTfnsUgM7nODjm9jkd64Qh":"<a href=\"../guide/storage.html\" aria-current=\"page\">Carpetas de la aplicación: KScript.Storage</a>",
@@ -48,6 +49,7 @@
 "YoUqEshrSlOxJIUSCIQ5Nn":"Carpetas de la app: KScript.Storage",
 "Z5mi6d8DxdxbS_yTxM4uwB":"Una carpeta tiene métodos para los archivos que contiene. El nombre de un archivo es su ruta dentro de la carpeta, con <code>/</code> entre carpetas en todas las plataformas. Un nombre que saldría de la carpeta, como <code>../other</code> o una ruta absoluta, se rechaza.",
 "_GGkRv13qdqFS2sqJigbu9":"Ambos necesitan una ruta absoluta. En Docker, colócalos en un volumen, o los usuarios, las sesiones y los archivos almacenados se perderán cuando se vuelva a crear el contenedor. Los archivos que escribe <code>kscript make docker</code> lo hacen por ti (consulta <a href=\"../../guide/projects.html#where-a-container-keeps-its-data\">Dónde guarda un contenedor sus datos</a>).",
+"_aq4l-0yUYVQMEux9eW6wl":"<code>recent.json</code> se lee como JSON, así que el valor por defecto también es una lista. <code>-&gt;exists()</code> indica si hay un archivo o una carpeta, y sin nombre, si la propia carpeta ya existe:",
 "_gx-Z21_ChGUdNYULpmZI7":"<code>@storage(kind)</code> devuelve una de las carpetas de la aplicación. El tipo es <code>data</code> si lo omites:",
 "_hiv3Fhh5QJafXSbmyEKKq":"Una persona puede entonces cambiar un ajuste para sí misma sin editar el proyecto, y un script puede guardarlo por ella:",
 "ad5BIh57mfB4akluHndgDr":"<code>-&gt;read_bytes()</code> y <code>-&gt;write_bytes()</code> leen y escriben cualquier archivo, una imagen por ejemplo, como un valor <code>base64</code>. <code>-&gt;file()</code> devuelve un archivo de la carpeta como <a href=\"../../guide/language.html\">valor de archivo</a>, con <code>.size</code>, <code>.modified</code>, <code>.mime</code> y los métodos de archivo. <code>-&gt;move()</code> y <code>-&gt;copy()</code> mantienen un archivo dentro de la carpeta, y <code>overwrite</code> reemplaza lo que ya hay:",
@@ -61,6 +63,7 @@
 "gKT50UQaIWHv4w5_CH4kfN":"Puedes usar KScript.Storage en scripts, aplicaciones de escritorio y en los controladores de kscript serve. En un controlador, las carpetas de la aplicación son el único lugar fuera de la carpeta del sitio al que puede acceder...",
 "gUnS4gWJijzZQu5cP7v9W6":"<a href=\"#the-persons-own-settings\">Los ajustes propios de la persona</a>",
 "ghmcKSbS5mPUt1F0hOTK16":"@storage(kind) devuelve una de las carpetas de la aplicación. El tipo son datos si lo omites:",
+"h3BNLFG522lr9KROplwUZ4":"Dale a <code>-&gt;read()</code> un tipo con <code>as:</code>, y comprobará la forma del archivo y convertirá sus objetos en registros de ese tipo. Un archivo que no existe devuelve el valor por defecto tal como lo escribiste, así que haz que el valor por defecto sea un registro del mismo tipo:",
 "hXz8MDuLzLjMke-0NcnNqJ":"La mayoría de las aplicaciones guardan algunos archivos propios: ajustes, datos guardados, una caché, archivos recientes y registros. Cada sistema operativo tiene un lugar para cada uno de ellos, y esos lugares difieren de macOS a Windows y a Linux. KScript.Storage encuentra el adecuado por ti. Tú indicas el tipo de carpeta, y tu script lee y escribe archivos en ella sin construir ninguna ruta.",
 "hozBVgtH9789J5CixyrcGz":"<a href=\"#folders-inside-folders\">Carpetas dentro de carpetas</a>",
 "hrvXwJxGrIejl9MBHgpWhx":"<a href=\"../../guide/storage/the-persons-own-settings.html\">Los ajustes de la persona</a>",
@@ -68,6 +71,7 @@
 "jnRVl-0sViRNoXVXFG4D1U":"<a href=\"https://github.com/orimovo/kscript/tree/master/samples/storage\"><code>samples/storage</code></a> es una pequeña aplicación de notas que guarda sus notas, un contador y los ajustes de la persona de esta forma.",
 "jr-F9Og9JP_sBFxVKiZpXX":"<a href=\"#reading-files\">Leer archivos</a>",
 "kOlxIVLasYCJxoqaIiq-hc":"Así es como una ruta guarda un <a href=\"../../guide/http.html#uploaded-files\">archivo subido</a>.",
+"ktxVBC14IQgq5dNpzewWmz":"Una imagen, un pdf o un archivo zip se lee como un valor <code>base64</code> de sus bytes, y <code>as: bytes</code> lee cualquier otro archivo de esa forma. <code>-&gt;write()</code> escribe un valor <code>base64</code> como sus bytes. <code>-&gt;file()</code> devuelve un archivo de la carpeta como un <a href=\"../guide/language.html\">valor de archivo</a>, con <code>.size</code>, <code>.modified</code>, <code>.mime</code> y los métodos de archivo. <code>-&gt;move()</code> y <code>-&gt;copy()</code> mantienen un archivo dentro de la carpeta, y <code>overwrite</code> reemplaza lo que ya hay:",
 "ldBWOgWdDOY3f-OsZ2qpeR":"<a href=\"#writing-files\">Escribir archivos</a>",
 "m23EcFbPzVFbmKGN0FeL6w":"<a href=\"#reading-and-writing-files\">Leer y escribir archivos</a>",
 "m28-82Ji6-l0IR5_tcmMvQ":"Dónde funciona el almacenamiento",
@@ -83,6 +87,7 @@
 "rD2tuXyNS2hakEl-vNZJBh":"<code>app.name</code> en el <code>kscript.json</code> más cercano, y luego su <code>name</code> (consulta <a href=\"../guide/projects.html\">Proyectos</a>).",
 "rKXeouX-6DK9B3AjNm1V4P":"La instrucción <code>config</code> hace lo mismo para un solo script: <code>config(user: true)</code>.",
 "rf-6Imcn6XvfUOOGiReteL":"Los archivos propios de la aplicación",
+"sn0jT1M4drQhSToIQjTo8e":"Una imagen, un pdf o un archivo zip se lee como un valor <code>base64</code> de sus bytes, y <code>as: bytes</code> lee cualquier otro archivo de esa forma. <code>-&gt;write()</code> escribe un valor <code>base64</code> como sus bytes. <code>-&gt;file()</code> devuelve un archivo de la carpeta como un <a href=\"../../guide/language.html\">valor de archivo</a>, con <code>.size</code>, <code>.modified</code>, <code>.mime</code> y los métodos de archivo. <code>-&gt;move()</code> y <code>-&gt;copy()</code> mantienen un archivo dentro de la carpeta, y <code>overwrite</code> reemplaza lo que ya hay:",
 "tPW4ijgDzJwItbKfCYaZdP":"KScript.Cache guarda su caché de archivos en la carpeta <code>cache</code> (consulta <a href=\"../guide/cache.html\">Caching</a>).",
 "tjYwfkECkwgrNot9uEV4Af":"<a class=\"prev\" href=\"../../guide/storage.html\"><span>Anterior</span>Carpetas de la aplicación: KScript.Storage</a><a class=\"next\" href=\"../../guide/storage/the-folders.html\"><span>Siguiente</span>Las carpetas</a>",
 "uKjWFMN3djT6OJvxhFzIyJ":"<a class=\"prev\" href=\"../../guide/storage/introduction.html\"><span>Anterior</span>Introducción</a><a class=\"next\" href=\"../../guide/storage/reading-and-writing-files.html\"><span>Siguiente</span>Lectura y escritura de archivos</a>",
@@ -100,5 +105,6 @@
 "yWVHzgU_5FaNCh9jZHLwMl":"Leer y escribir archivos · documentación de KScript",
 "yqJE1WFI3YnaPLxsnCIZm2":"Carpetas dentro de carpetas",
 "z3SK3iikdmpeunLu4e6ljZ":"Puedes usar KScript.Storage en scripts, aplicaciones de escritorio y los controladores de <code>kscript serve</code>. En un controlador, las carpetas de la aplicación son el único lugar fuera de la carpeta del sitio en el que puede escribir. Las páginas son de solo lectura, así que pueden leer desde el almacenamiento, pero no escribir en él.",
-"zSdyKxdLxw6xDH-Q4y6xmu":"Ajustes personales · Documentación de KScript"
+"zSdyKxdLxw6xDH-Q4y6xmu":"Ajustes personales · Documentación de KScript",
+"zscJg2HDrrq96-N5DMp9uF":"<code>-&gt;read()</code> lee un archivo en el formato que indica su extensión: <code>notes.txt</code> como text, <code>settings.json</code> como JSON, un archivo <code>.yaml</code> o <code>.csv</code> como datos, y una imagen como sus bytes. Cuando el archivo no está, obtienes <code>null</code>, o el valor por defecto que indiques:"
 }

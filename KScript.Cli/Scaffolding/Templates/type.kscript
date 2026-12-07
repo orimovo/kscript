@@ -8,7 +8,7 @@ example: kscript make type Repo --fields "name: string, stars: int from stargaze
 example: kscript make type Order --sample data/order.json
 checks: fields=fields; sample=file
 to: {{ paths.types }}/{{ dir }}{{ kebab }}{{ ext }}
-hint: Import it with import "{{ paths.types }}/{{ dir }}{{ kebab }}{{ ext }}", then map data with @read_json(path, as: {{ pascal }}) or {{ pascal }}($data)
+hint: Import it with import "{{ paths.types }}/{{ dir }}{{ kebab }}{{ ext }}", then map data with @read(path, as: {{ pascal }}) or {{ pascal }}($data)
 ---
 /// {{ title }}.
 {{#if sample}}

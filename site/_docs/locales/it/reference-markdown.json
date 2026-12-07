@@ -7,6 +7,7 @@
 "KgaKi373ZrmtC_Fj8Oz8XN":"<a href=\"#cmd-markdown\">@markdown</a>",
 "MM02XROen2jBvi6zsm5Iog":"KScript.Markdown · Documentazione KScript",
 "PEmFWrCvQEk9a9E_Sg0BuW":"Legge un file Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. I percorsi relativi partono dalla cartella dello script.",
+"Xh_y0lKUaks5yQIiPQWsa2":"<a href=\"#commands\">1 comando</a><a href=\"#methods\">2 metodi</a>",
 "Yw7_Fk96T_E8b6vfwtaOka":"Gli argomenti possono avere un nome: <code>@markdown(…, html: …)</code>.",
 "ZXStaRvu6C8i-zB2EdCO3c":"Converte Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. L'HTML grezzo nel testo viene mostrato come testo, e i link javascript: non portano da nessuna parte, quindi il commento di un visitatore non può aggiungere uno script; html mantiene l'HTML grezzo, per il testo che hai scritto tu.",
 "dRh8iM_rimr9mlu7qWx4Qo":"<a href=\"#cmd-read-markdown\">@read_markdown</a>",

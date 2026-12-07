@@ -74,7 +74,7 @@ namespace KScript.Language.Tests
             [Path.Combine(Site, "_components", "person-card.html")] = "<div class=\"card\"><h2>{$person.name}</h2><p>{$caption ?? ''}</p><slot /></div>",
         }));
 
-        private const string People = "<let name=\"people\" value=\"@read_json('data/people.json')\" />\n";
+        private const string People = "<let name=\"people\" value=\"@read('data/people.json')\" />\n";
 
         private static List<CompletionItem> Complete(string textWithCaret, string file = "index.html")
         {
@@ -196,7 +196,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void MissingJsonFilesAreStillUnknown()
         {
-            Assert.Empty(Labels("<let name=\"x\" value=\"@read_json('data/missing.json')\" />\n<p>{$x.‸}</p>"));
+            Assert.Empty(Labels("<let name=\"x\" value=\"@read('data/missing.json')\" />\n<p>{$x.‸}</p>"));
         }
 
         [Fact]
@@ -258,7 +258,7 @@ namespace KScript.Language.Tests
         public void PageCommandSuggestionsFollowItsImports()
         {
             var local = Labels("<p>{@‸}</p>");
-            Assert.Contains("read_json", local);
+            Assert.Contains("read", local);
             Assert.DoesNotContain("api", local);
             Assert.Contains("api", Labels("<import package=\"KScript.Net\" /><p>{@‸}</p>"));
         }

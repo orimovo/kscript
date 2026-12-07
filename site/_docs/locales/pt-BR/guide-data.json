@@ -59,6 +59,7 @@
 "7cs5jQ5ptuv0aKGSTKUClD":"<a href=\"../../guide/data/transactions.html\" aria-current=\"page\">Transações</a>",
 "7hWYVGlKRRGEJiv9v6FSDR":"Em uma relação de lista, <code>-&gt;count()</code>, <code>-&gt;any()</code>, <code>-&gt;is_empty()</code>, <code>-&gt;all()</code>, <code>-&gt;sum()</code>, <code>-&gt;average()</code>, <code>-&gt;min()</code> e <code>-&gt;max()</code> viram SQL, cada um com uma lambda opcional sobre o registro relacionado. Sobre um único registro relacionado, você pode ler seus campos, compará-lo com um registro ou compará-lo com <code>null</code>. Comparar com um registro também funciona na forma curta:",
 "82747jCJb51WVeEWoBKO9n":"Lendo relações",
+"8G63XO2BOdY4MNlvHIc5ub":"Um bloco <code>Run</code> pode usar qualquer coisa que um script possa, como <code>@read()</code> para ler linhas de arquivos ou o <code>-&gt;create()</code> de um modelo. Suas consultas rodam na transação da migração, então, quando ela falha, as outras etapas da migração são desfeitas junto.",
 "8TjUbZe5tkZK7v_eUUuVtg":"Exclusões suaves",
 "8UpuXTcTTIeuuCx0xqxOvP":"Quando uma alteração nas tabelas também precisa mover as linhas, coloque o código que as move em um bloco <code>Run { ... }</code>. Ele roda em seu lugar entre os passos, então enxerga as tabelas e os campos criados acima dele, e os passos abaixo esperam até que ele termine:",
 "8kLiv3Ykm2kHg5sYjt_3_7":"<a href=\"#queries\">Consultas</a>",

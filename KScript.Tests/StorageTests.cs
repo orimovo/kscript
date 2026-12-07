@@ -190,10 +190,10 @@ public sealed class StorageTests : StorageFixture
     {
         string output = Run("""
             <let name="config" value="@storage(config)" />
-            <echo>{ $config->read('missing.txt') ?? 'none' } { $config->read_json('settings.json', default: { theme: 'light' }).theme }</echo>
-            <do>$config->write_json('settings.json', { theme: 'dark' }); $config->write('notes/today.txt', 'milk')</do>
-            <do>$config->append('log.txt', 'a'); $config->append('log.txt', 'b')</do>
-            <echo>{ $config->read_json('settings.json').theme } { $config->read('notes/today.txt') } { $config->read('log.txt') }</echo>
+            <echo>{ $config->read('missing.txt') ?? 'none' } { $config->read('settings.json', default: { theme: 'light' }).theme }</echo>
+            <do>$config->write('settings.json', { theme: 'dark' }); $config->write('notes/today.txt', 'milk')</do>
+            <do>$config->write('log.txt', 'a', append); $config->write('log.txt', 'b', append)</do>
+            <echo>{ $config->read('settings.json').theme } { $config->read('notes/today.txt') } { $config->read('log.txt') }</echo>
             <echo>{ $config.kind } { $config.app } { $config.path == $config.path } { $config->to_string() == $config.path }</echo>
             """);
         Assert.Equal("none light\ndark milk ab\nconfig notes true true\n", output);
@@ -207,16 +207,16 @@ public sealed class StorageTests : StorageFixture
         const string user = "<type name=\"User\" fields=\"id: int\" />";
         string output = Run(user + """
             <let name="data" value="@storage(data)" />
-            <do>$data->write_json('users.json', [{ id: 7 }])</do>
-            <let name="first" value="$data->read_json('users.json', as: User)->first()" />
+            <do>$data->write('users.json', [{ id: 7 }])</do>
+            <let name="first" value="$data->read('users.json', as: User)->first()" />
             <echo>{ $first->type() } { $first.id }</echo>
-            <echo>{ $data->read_json('missing.json', as: User) == null } { $data->read_json('missing.json', default: 'unknown', as: User) }</echo>
+            <echo>{ $data->read('missing.json', as: User) == null } { $data->read('missing.json', default: 'unknown', as: User) }</echo>
             """);
         Assert.Equal("User 7\ntrue unknown\n", output);
 
         KScriptException error = Fails(user + """
-            <do>@storage(data)->write_json('user.json', { id: 'wrong' })</do>
-            <do>@storage(data)->read_json('user.json', 'fallback', User)</do>
+            <do>@storage(data)->write('user.json', { id: 'wrong' })</do>
+            <do>@storage(data)->read('user.json', 'fallback', User)</do>
             """);
         Assert.Equal("Shape", error.Type);
         Assert.Contains("$.id: needs an int", error.Message);
@@ -257,7 +257,7 @@ public sealed class StorageTests : StorageFixture
     [Fact]
     public void AppendStartsAFileWithoutAByteOrderMarkAndAFailedWriteLeavesNothingBehind()
     {
-        Run("<do>@storage(data)->append('log.txt', 'héllo'); @storage(data)->write('notes/c.txt', '3')</do>");
+        Run("<do>@storage(data)->write('log.txt', 'héllo', append); @storage(data)->write('notes/c.txt', '3')</do>");
         Assert.Equal(new byte[] { 0x68, 0xC3, 0xA9, 0x6C, 0x6C, 0x6F }, File.ReadAllBytes(Path.Combine(AppFolder("notes", "data"), "log.txt")));
         // notes is a folder, so the file can't be put in its place.
         Assert.ThrowsAny<Exception>(() => Run("<do>@storage(data)->write('notes', 'x')</do>"));
@@ -278,8 +278,8 @@ public sealed class StorageTests : StorageFixture
     {
         Run("<do>@storage(state)->write('recent.json', '[1]')</do>");
         void ReadOnly(KScriptHost h) => h.CanWriteFiles = false;
-        Assert.Equal("[1]\n", Run("<echo>{ @storage(state)->read('recent.json') }</echo>", setup: ReadOnly));
-        foreach (string call in new[] { "write('a', 'b')", "append('a', 'b')", "write_json('a', 1)", "delete('a')", "clear()" })
+        Assert.Equal("[1]\n", Run("<echo>{ @storage(state)->read('recent.json', as: text) }</echo>", setup: ReadOnly));
+        foreach (string call in new[] { "write('a', 'b')", "write('a', 'b', append)", "write('a.json', 1)", "delete('a')", "clear()" })
             Assert.Contains("can't change files here", Fails($"<do>@storage(state)->{call}</do>", ReadOnly).Message);
     }
 
@@ -327,7 +327,7 @@ public sealed class StorageTests : StorageFixture
         Assert.Equal("Hello\n", Run("<echo>{ $config.greeting }</echo>", config: new ConfigOptions { UserFolder = Path.Combine(Root, "nothing-here") }));
 
         // A script can save a setting for the person, and $config->reload() sees it.
-        Assert.Equal("Hi Bye\n", Run("<config user=\"yes\" /><echo>{ $config.greeting } { @storage(config)->write_json('config.json', { greeting: 'Bye' }) ?? $config->reload().greeting }</echo>"));
+        Assert.Equal("Hi Bye\n", Run("<config user=\"yes\" /><echo>{ $config.greeting } { @storage(config)->write('config.json', { greeting: 'Bye' }) ?? $config->reload().greeting }</echo>"));
     }
 
     [Fact]
@@ -336,7 +336,7 @@ public sealed class StorageTests : StorageFixture
         var catalog = KScript.Language.Catalog.LanguageCatalog.Default;
         Assert.Equal("KScript.Storage", catalog.GetCommand("storage").Package);
         Assert.Equal("storage", catalog.GetCommand("storage").ReturnType);
-        Assert.Contains(catalog.Methods, m => m.ReceiverType == "storage" && m.Name == "read_json" && m.Example != null);
+        Assert.Contains(catalog.Methods, m => m.ReceiverType == "storage" && m.Name == "read" && m.Example != null);
         Assert.Contains(catalog.Methods, m => m.ReceiverType == "cache" && m.Name == "remember" && m.Example != null);
         Assert.Equal("KScript.Cache", catalog.GetCommand("cache").Package);
         Assert.Equal("KScript.Http", catalog.GetCommand("etag").Package);

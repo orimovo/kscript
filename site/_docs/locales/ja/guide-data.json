@@ -213,6 +213,7 @@
 "TLzsNtGq9krwOj5v1H0cKZ":"トランザクションは、一連の変更をまとめて扱います。ブロックが終わると、それらはすべて保存されます。ブロック内のどこかで失敗した場合は、いずれも保存されず、エラーはそのまま伝播します。",
 "ToEXA16ERvAn99m2QpKt5Y":"各ステップは新しいクエリを返すため、クエリを組み立てて再利用できます。",
 "TtiOcDmX27vl2fS8Gxqsdx":"日付はマイクロ秒単位で保持されます。",
+"Tx5lDv44ZN9LKEP5S-nibo":"<code>Run</code> ブロックでは、スクリプトで使えるものなら何でも使えます。たとえば、ファイルから行を読み取る <code>@read()</code> や、モデルの <code>-&gt;create()</code> などです。そのクエリはマイグレーションのトランザクション内で実行されるため、失敗するとマイグレーションの他のステップも一緒に取り消されます。",
 "Tz_gsgbJ2GIHknkugOsOQB":"<code>index:</code>は、よく検索や並べ替えに使うフィールドを並べます。そのため、テーブルが大きくなってもそれらのクエリは速いままです:",
 "UB-ThREzKPcmnzpDfeZnpj":"<code>ForeignKeyViolation</code>は<code>Conflict</code>でもあり、変更すると存在しない行を参照することになります。その場合、ルートは409を返します。",
 "UH9xNjPD8tJCUdh6fHjZqI":"<a href=\"#counting-and-totals\">件数と合計</a>",

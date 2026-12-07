@@ -14,7 +14,7 @@ Here is a page that reads a JSON file and lists the people in it:
 
 ```html
 <!-- people.html -->
-<let name="people" value="@read_json(./data/people.json)" />
+<let name="people" value="@read(./data/people.json)" />
 <let name="min" value="($request.query.min_age ?? '0')->to_number(default: 0)" />
 
 <layout path="_layout.html" title="People">
@@ -199,10 +199,10 @@ Markdown is read the way GitHub reads it. Headings get GitHub's ids, so `## 1. A
 
 ```kscript
 $comment = @markdown($request.form.body)          // <script> shows as text
-$intro = @markdown(@read_text('intro.md'), html)  // your own file: its HTML is kept
+$intro = @markdown(@read('intro.md'), html)  // your own file: its HTML is kept
 ```
 
-Write either one with `{! $comment.html }`. `.md` pages and `@read_markdown()` read your own files, so they keep their HTML.
+Write either one with `{! $comment.html }`. `.md` pages and `@markdown(@read())` read your own files, so they keep their HTML.
 
 ### Highlighting code
 
@@ -211,7 +211,7 @@ Write either one with `{! $comment.html }`. `.md` pages and `@read_markdown()` r
 ```kscript
 import KScript.IO
 
-$code = @read_text('_examples/hello.kscript')   // echo "Hello, { $name }!"
+$code = @read('_examples/hello.kscript')   // echo "Hello, { $name }!"
 $html = $code->highlight()                      // <span class="hl-fn">echo</span> <span class="hl-str">&quot;Hello, </span>...
 ```
 
@@ -234,7 +234,7 @@ Each token is a `<span>` with a class, and your stylesheet picks the colours:
 | `hl-num` | a number, `true`, `false` or `null` |
 | `hl-kw` | a keyword: `fn`, `if`, `return`, `import` |
 | `hl-op` | an operator: `=`, `+`, `=>` |
-| `hl-fn` | a function or command: `@read_json`, `->map`, `echo` |
+| `hl-fn` | a function or command: `@read`, `->map`, `echo` |
 | `hl-type` | a type: `string`, `int`, `Note` |
 | `hl-var` | a variable or a property: `$name`, a JSON key |
 | `hl-tag` | an HTML or XML tag |
@@ -285,7 +285,7 @@ A value in `query` or `form` is text. A name sent more than once (`?tag=a&tag=b`
 
 ## KScript in pages
 
-Pages run on the same interpreter as scripts, so every KScript.Core command and method works in them. Pages also get KScript.IO, KScript.Markdown and KScript.Web without importing them: `@read_json`, `@read_text`, `@read_markdown` (which gives `html`, `title` and `meta`), `@files`, `@exists` and `@markdown`. Import other packages at the top of the page, as in a script:
+Pages run on the same interpreter as scripts, so every KScript.Core command and method works in them. Pages also get KScript.IO, KScript.Markdown and KScript.Web without importing them: `@read`, `@write`, `@files`, `@exists` and `@markdown` (which gives `html`, `title` and `meta`: `@markdown(@read('posts/hello.md'))`). Import other packages at the top of the page, as in a script:
 
 ```html
 <import package="KScript.Math" as="math" />

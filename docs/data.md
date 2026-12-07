@@ -1013,7 +1013,7 @@ Migration {
 }
 ```
 
-A `Run` block may use anything a script can, such as `@read_json()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
+A `Run` block may use anything a script can, such as `@read()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
 
 `Migration { }` and `Down { }` hold only steps, and `CreateTable { }` holds only its `Field`, `Index` and `Key` lines. Any other code there, such as `@db('posts')->update(...)` or a variable, is an error that points you to `Run`, and the editor suggests only the steps that fit where you're typing. That's because kscript reads a migration's steps before any of them run, and for `db status` and `db diff` too, so code beside them would run at the wrong time.
 

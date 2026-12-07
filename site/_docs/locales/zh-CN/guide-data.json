@@ -397,6 +397,7 @@
 "tFXN-X-tVN8WI2VYvjTvp6":"lambda 会被转换为 SQL。其中不是列的部分(例如 <code>$big</code>)会先计算,然后作为参数发送给数据库,因此值永远不会改变 SQL 本身。当只有一个条件时,可以省略 lambda,直接以点开头:",
 "u-M8_lH8AFOxExsa4CAcBU":"唯一字段与索引",
 "u3G-4ExpL62ir7YfF6GkmL":"Postgres 12 或更高版本：<code>postgres://user:password@host:5432/app</code>（或 <code>postgresql://</code>）。",
+"uFwascjI4seajB3jgU_pgl":"<code>Run</code> 代码块可以使用脚本能用的任何功能,例如用 <code>@read()</code> 从文件中读取行,或使用模型的 <code>-&gt;create()</code>。它的查询在迁移的事务中运行,因此一旦失败,迁移的其他步骤也会随之撤销。",
 "v3ikCFtxgoT-J4FRDGJ5z-":"列表、映射以及其他任何类型都以 JSON 存储。",
 "vn84rnUBJknGcNfGSNXvAE":"每行发送一次查询的页面,随着数据增长会变慢。<code>@queries()</code> 是测试中迄今为止发送的 SQL,每条以 <code>{ sql, bindings, database }</code> 形式列出,因此你可以检查某个页面需要多少次查询:",
 "vub1atzgI0YsmyAMPYfJTD":"<code>$db-&gt;create_table()</code> 会创建表,这对脚本来说已经足够。已有数据的项目则改用<a href=\"#migrations\">迁移</a>来更改表结构。",

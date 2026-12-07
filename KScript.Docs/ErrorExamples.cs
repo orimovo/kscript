@@ -85,7 +85,7 @@ try {
 import KScript.IO
 
 try {
-  echo @read_text('missing.txt')   // never printed: there is no such file
+  echo @read('missing.txt')   // never printed: there is no such file
 } catch FileNotFound as err {
   echo $err.type                   // 'FileNotFound'
   echo $err->is(IO)                // true because FileNotFound extends IO

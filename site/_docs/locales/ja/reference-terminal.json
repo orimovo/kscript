@@ -29,6 +29,7 @@
 "OcXA8FOozQunlD4ZJ9-2ee":"青い INFO ラベルに続けてテキストを表示します。kscript 自身のコマンドと同じ表示です。[角括弧] で囲まれた部分は太字で表示されます。",
 "RLGsmJB47awE0XvHf-OPwf":"<a href=\"#el-picker\"><span class=\"f-xml\">&lt;picker&gt;</span><span class=\"f-ks\">picker</span></a>",
 "Tp8AhIN62nkj_9kaX_E-xz":"尋ねる対象です: folder (既定値) または file。",
+"U_R_0_AqxRMTDz2aqL6CQ9":"<code>rows</code> <span class=\"req\">必須</span>",
 "UedTw98cUX50eCE81E-tiD":"<a href=\"#el-confirm\"><span class=\"f-xml\">&lt;confirm&gt;</span><span class=\"f-ks\">confirm</span></a>",
 "V7rd5mx0rWK4uvuy7j5AMl":"選択された位置を受け取る変数です。0 から始まります (multiple を指定した場合は位置のリスト)。",
 "VFZ5hlyhBtRaQbhFI4woOR":"何も入力されなかった場合の回答です。",

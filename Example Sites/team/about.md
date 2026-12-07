@@ -2,7 +2,7 @@
 title: About us
 layout: _layout.html
 ---
-<let name="people" value="@read_json('data/people.json')" />
+<let name="people" value="@read('data/people.json')" />
 
 # About the team
 

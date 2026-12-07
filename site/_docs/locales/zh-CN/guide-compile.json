@@ -91,6 +91,7 @@
 "hmeVzTuupmf0RNjQEyPvbU":"程序是该平台上的<code>kscript</code>发行版,并精简为脚本所需的部分。",
 "k1twTGdK6KSYO9CLXdmbis":"运行时",
 "kJg6xlt3RVT9BcwbCwx5UT":"<a href=\"../../guide/compile/sites.html\" aria-current=\"page\">站点</a>",
+"kM_JvgnqV8p5ck_8Ykh7yB":"每个程序是一个文件,但 Mac 桌面应用例外,它是包裹着单个文件的 <code>.app</code> 文件夹。程序包含脚本、它导入的脚本,以及其文件夹或项目中的所有其他文件,例如数据、页面和图片,因此 <code>import</code>、<code>@read</code> 以及页面的工作方式与 <code>kscript</code> 中一样。启动程序时所用的参数即为脚本的 <code>$args</code>。",
 "l9vdKsWfLIRDLeOzBwnlmi":"程序是为其平台发布的 kscript，仅保留脚本所需的部分。",
 "lXLzfZZr2d5tLVuQ-wcObl":"图标可以是 PNG、<code>.ico</code>或<code>.icns</code>。<code>kscript compile</code>会将其放到各平台查找的位置:Windows 的<code>.exe</code>内(使资源管理器、任务栏和快捷方式显示该图标),Mac 应用内以<code>AppIcon.icns</code>形式存在,Linux 程序旁则为 PNG。图片按原样保留,不会缩放,因此 1024×1024 的 PNG 在各处都能呈现清晰的图标。要获得最佳的 Windows 图标,请使用包含多种尺寸(最大 256×256)的<code>.ico</code>。",
 "ldIp_ky5HvROq9FYuN2qA9":"程序会进行临时签名(ad hoc),这是 Apple Silicon 运行程序的前提条件,即使是在 Linux 或 Windows 上构建的也是如此。在 Mac 上执行<code>kscript compile</code>时,还会用 Apple 的<code>codesign</code>对<code>.app</code>进行封装。临时签名不等同于公证:从互联网下载的程序,需要右键点击并选择<strong>打开</strong>后才能运行。若要在你自己的 Mac 之外发布应用,请使用你的 Developer ID 签名并进行公证。",

@@ -46,7 +46,7 @@ const $names = ```csv
 
 fn saved_fruit(folder: any) {
   $prices->save($folder->join('prices'))
-  return @read_csv($folder->join('prices.csv'))->first().fruit
+  return @read($folder->join('prices.csv'), as: csv)->first().fruit
 }
 
 describe(name: 'A ```csv block is a csv value') {

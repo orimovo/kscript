@@ -82,6 +82,7 @@
 "lVqstYdz_3pjdk8I-1Rsi-":"样式表常常重复使用同样的值：品牌颜色及其较浅和较深的色阶、间距刻度、布局发生变化的宽度等。KScript 样式表允许你根据数据计算这些值，而不必手动复制。",
 "lWVgCU3cqC6z1W17GJoYoP":"<a href=\"../../guide/stylesheets/colours.html\" aria-current=\"page\">颜色</a>",
 "lXflnx4VE3fiMpyWGEaVwX":"<code>@rem()</code> 将像素转换为 rem。第二个参数设置基准值,默认为 16,除非你另行指定:",
+"loMhcHG7diWyiqttOJSJMM":"JSON 文件:<code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>。",
 "meOHsvmduKEsZvjFNkW7lY":"<a href=\"../../guide/stylesheets/sizes.html\" aria-current=\"page\">尺寸</a>",
 "nBYkXM9Qg7WTin0Yyi5fVX":"Sass",
 "ndlr8mSiYMu9pFjZLYq-db":"在 CSS 字符串内部,<code>&lt;</code> 只是普通文本,因此 <code>content: &quot;&lt;b&gt;&quot;</code> 以及 <code>url(&quot;data:image/svg+xml,&lt;svg …&gt;&quot;)</code> 中的内联 SVG 会保持原样。",

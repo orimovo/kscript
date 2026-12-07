@@ -318,6 +318,7 @@
 "fe2fdiZgR8euD80k6vNmjb":"Middleware integrado",
 "fid9KZljguAEwzMpCMl9NX":"O middleware <code>throttle</code> limita rotas inteiras. <code>@rate_limit()</code> de <a href=\"../guide/cache.html#rate-limits\">KScript.Cache</a> limita qualquer outra coisa, como redefinições de senha por e-mail:",
 "fsP3pmIdqpI-gSOtG6ULST":"<a href=\"#what-a-controller-is-given\">O que um controlador recebe</a>",
+"g0LeMTH8Xcmfdl7j5VEq5z":"Um corpo <code>base64</code>, como <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>, envia os bytes originais. Seu tipo de conteúdo é <code>application/octet-stream</code>, a menos que você informe um.",
 "gBYRoHeot65t2N2kSSdwNs":"Rotas, controladores e middleware: KScript.Http · Documentação do KScript",
 "gCL3crCmoHV4opwSO-5oHI":"@api() de KScript.Net, com um caminho em vez de um endereço, consulta as rotas do próprio projeto, no mesmo processo e sem rede:",
 "gDKdpBRjPwGXNoZVAaXoAl":"<a href=\"#cookies-and-sign-in\">Cookies e login</a>",

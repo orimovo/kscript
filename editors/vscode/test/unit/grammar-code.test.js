@@ -224,10 +224,10 @@ test('types: with lists, annotations, rules and typed literals', async () => {
 test('a file path is one value, and dots that start members or ranges are not paths', async () => {
   const grammar = await load();
   const tokens = tokenize(grammar, [
-    '$lines = @read_lines(./data/input.txt)',
-    '$rates = @read_json( ../shared/rates.json )',
-    '$notes = @read_text(~/notes.md)',
-    '$day = @read_text(./days/day{ $n }.txt)',
+    '$lines = @read(./data/input.txt, as: lines)',
+    '$rates = @read( ../shared/rates.json )',
+    '$notes = @read(~/notes.md)',
+    '$day = @read(./days/day{ $n }.txt)',
     '$here = ./',
     'for i in 0..2 {',
     '  echo .size',

@@ -388,7 +388,7 @@ namespace KScript.Compile
 
         /// <summary>
         /// Tests are left out of a program, except one the program names: a page that shows
-        /// <c>@read_text('examples/greeting.test.kscript')</c> as an example needs the file where it runs.
+        /// <c>@read('examples/greeting.test.kscript')</c> as an example needs the file where it runs.
         /// </summary>
         private static void KeepNamedTests(string root, ProgramPlan plan, List<string> tests)
         {

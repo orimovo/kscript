@@ -35,11 +35,11 @@ namespace KScript.Language.Features
                     signatures.Add(new SignatureInfo
                     {
                         Label = $"{c.Prefix}{c.Name}({s.Label})",
-                        Highlights = GroupHighlights(s.Parameters, p => p.Group, p => p.GroupOptional, p => p.Name, p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type),
+                        Highlights = GroupHighlights(s.Parameters, p => p.Group, p => p.GroupOptional, p => p.Name, p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.TypeWords != null ? WordUnion.Write(p.TypeWords) + "|" + p.Type : p.Type),
                         ParameterGroups = s.Parameters.Any(p => p.InGroup) ? s.Parameters.Select(p => p.Group).ToList() : null,
                         Documentation = c.Description,
                         Parameters = s.Parameters.Select(p => (p.Label, WithAccepts(p.Deprecated != null ? DeprecationLine(p.Deprecated, p.Name) + p.Description : p.Description, p.Values.Count > 0 ? null : p.Type))).ToList(),
-                        Details = s.Parameters.Select(p => (p.Name, p.Values.Count > 0 ? p.Values : suggestValues && p.Type == KType.Type ? TypeNames(analysis) : ValuesOf(p.Type), p.IsFlag)).ToList(),
+                        Details = s.Parameters.Select(p => (p.Name, p.Values.Count > 0 ? p.Values : suggestValues && p.Type == KType.Type ? (p.TypeWords ?? Array.Empty<string>()).Concat(TypeNames(analysis)).ToList() : ValuesOf(p.Type), p.IsFlag)).ToList(),
                         ParameterTypes = s.Parameters.Select(p => p.Type).ToList(),
                         ModelParameters = s.Parameters.Where(p => p.AcceptsModel).Select(p => p.Name).ToList(),
                         DeprecatedParameters = s.Parameters.Where(p => p.Deprecated != null).Select(p => p.Name).ToList(),
