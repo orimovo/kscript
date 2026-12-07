@@ -158,6 +158,7 @@
 "Na-sWKlJM_gX_jv2mLA6sG":"Pegue o registro da rota com @inject()",
 "NaIQ2aseo1lWLmnyuxv7Zj":"Como funciona",
 "Nd3m7QmKW-hcnvw3xnnrUi":"Comportamento do navegador",
+"ODsr2QRS70P5U-x5biJb0M":"A resposta fica oculta no início. Um clique em <strong>Opening hours</strong> muda <code>$open</code> para <code>true</code>, e o bloco é redesenhado com a resposta visível. Um segundo clique a oculta de novo.",
 "OMj4v9A4fEVUoWULKqwrTx":"Um comando que ele não reconhece gera um erro que o nomeia, então nada é deixado de fora sem aviso. <code>kscript check</code> e o editor o informam onde ele está escrito. Escreva essa parte com elementos de documento.",
 "OSRZckgAroOCJPXFAXBonm":"A página pode ser renderizada mais de uma vez durante uma ação. Mantenha os métodos de renderização, os valores computados e as funções <code>load</code> auxiliares livres de escritas. Faça as alterações persistentes em uma ação ao vivo ou em um controller. As ações podem persistir por meio do KScript.Data. Escritas em arquivos e no armazenamento exigem uma view de controller renderizada com <code>@view()</code> e permissão de <code>http.write_files</code>. Veja <a href=\"../../guide/web.html#template-props-and-component-scripts\">props de template e scripts companheiros</a> para a forma de template e seu callback <code>onLoad</code>.",
 "OfZapqtJkiLO9W8xiPa-WP":"Entradas de componente, renderização e slots · Documentação do KScript",

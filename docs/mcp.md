@@ -53,6 +53,11 @@ Every page is also a resource, such as `kscript://docs/guide/language` or `kscri
 
 Examples come in your project's syntax: `make.syntax` in `kscript.json`, or `.kscript` outside a project. `--syntax` picks one for every call, and a tool call can ask for the other. The project is the folder the assistant starts the server in; `--dir` names another.
 
+```sh
+kscript mcp --syntax xml               # examples in XML, whatever the project says
+kscript mcp --dir ~/code/tea-shop      # the tea-shop project, wherever the assistant starts
+```
+
 ### What the server may touch
 
 Nothing the server does changes your files. `check_code` and `format_code` read a file only when the assistant passes its path, and only a script or page (`.kscript`, `.ks.xml`, `.html`, `.md`) inside the project folder. `run_code` runs in an empty temporary folder with no network and without your environment variables.
@@ -162,6 +167,11 @@ Add it to `~/.gemini/settings.json`, or `.gemini/settings.json` in your project:
 ### Other assistants
 
 Most assistants take the same thing: a command, `kscript`, with the argument `mcp`. For one that connects to a URL instead, run `kscript mcp --http` and give it `http://localhost:4181/mcp`. The HTTP server only listens on localhost and turns away requests from web pages. `--port` picks another port.
+
+```sh
+kscript mcp --http               # http://localhost:4181/mcp
+kscript mcp --http --port 5050   # http://localhost:5050/mcp
+```
 
 ## Checking that it works
 

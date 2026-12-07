@@ -404,8 +404,19 @@ namespace KScript.Syntax
             if (pathEnd < 0) return -1;
             int regexEnd = RegexEnd(text, start, end);
             if (regexEnd > 0 && pathEnd <= regexEnd && RegexFlagsAreReal(text.Substring(start, regexEnd - start)) &&
-                !RegexClosesInsideLaterText(text, pathEnd, regexEnd, end)) return -1;
+                !RegexClosesInsideLaterText(text, pathEnd, regexEnd, end) && !RegexClosesOnAComment(text, pathEnd, regexEnd, end)) return -1;
             return pathEnd;
+        }
+
+        /// <summary>
+        /// True when the / that would close a regex opens a // comment later on the line, as in
+        /// <c>Get(path: /prices, cache: 300)   // max-age=300</c>: the path ended at the comma, and the comment is a comment.
+        /// </summary>
+        private static bool RegexClosesOnAComment(string text, int pathEnd, int regexEnd, int end)
+        {
+            if (pathEnd >= end || text[pathEnd] is not (',' or ')' or ']' or '}')) return false;
+            int close = text.LastIndexOf('/', regexEnd - 1);
+            return close > pathEnd && close + 1 < end && text[close + 1] == '/' && text[close - 1] is ' ' or '\t';
         }
 
         /// <summary>

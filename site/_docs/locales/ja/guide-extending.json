@@ -1,0 +1,17 @@
+{
+"3BlS_m23LaO7I31PDZ0nE8":"<a href=\"../guide/extending.html\" aria-current=\"page\">型の拡張</a>",
+"GM6ip1fOnRM1CVXRW6cfDA":"<a class=\"prev\" href=\"../guide/types/ideas-for-later.html\"><span>前へ</span>今後のアイデア</a><a class=\"next\" href=\"../guide/extending/introduction.html\"><span>次へ</span>はじめに</a>",
+"Og--hE4ycGXT4d2ONZGz5c":"<strong>拡張が適用される場所。</strong> ファイル内の <code>extend</code> ブロックは、そのファイル内と、それをインポートするすべてのファイルに適用されます。プロジェクト(<code>kscript.json</code> を含むフォルダー)では、<code>extensions/</code> フォルダー内のすべてのファイルが、インポートなしでプロジェクト内のすべてのスクリプト、テスト、ページに適用されます。たとえば型ごとに 1 ファイルなど、好きなように分割できます:",
+"QQhLaseJXEchX2SXW2Yqrx":"<code>kscript make extension date --methods api_date,is_payday</code> は、開始点として <code>extensions/date.kscript</code> を書き込みます。別の場所に保存するには、既定のフォルダーを置き換える形で <code>kscript.json</code> にフォルダーまたはグロブを列挙します: <code>&quot;extensions&quot;: [&quot;extensions&quot;, &quot;shared/**/*.kscript&quot;]</code>。同じ型に同じメソッドを追加する 2 つの拡張ファイルはエラーになり、両方のファイル名が示されます。スクリプト自身の <code>extend</code>(またはインポートされたもの)は、プロジェクトのものより優先されます。",
+"S8y7ba3HM-MbI-id7PafgH":"extend は、組み込みの型や独自の型に独自のメソッドを追加します。内部では、各 fn がメソッドになり、$this はそれが呼び出された値を表します：",
+"WPdBvXDRwcILEXkv4ZJykF":"メソッドは、その型に既にある名前を付けることはできません。そのため、綴り誤りや名前の衝突によって組み込みメソッドの動作が変わることはありません。意図的に置き換えるには <code>override</code> と書きます:",
+"WWRjiJVqvyz2lxG5aJ3VEu":"型の拡張",
+"XqKM8gHML9y6llGmf_cPAn":"<a href=\"../../guide/extending/introduction.html\" aria-current=\"page\">はじめに</a>",
+"c7oqcCFWgN3z98oQmWlkGL":"XML では、<code>extend</code> は <code>&lt;fn&gt;</code> 要素を含む <code>&lt;extend type=&quot;date&quot;&gt;</code> であり、<code>override fn</code> は <code>&lt;fn override=&quot;true&quot;&gt;</code> です。",
+"cilBNQvys61lklj2H37cSu":"<a href=\"../guide/extending/introduction.html\">はじめに</a>",
+"eJFIszYFrjVAonfO4Vh0Pf":"型の拡張 · KScript docs",
+"tqRXCegOvoGEnp4ZAauibt":"エディタは拡張メソッドを、それが有効な場所でのみ補完・チェックします。日付に対して<code>-&gt;api_date()</code>を宣言、インポート、またはプロジェクト経由で取得していないファイルでは、<code>@today()-&gt;api_date()</code>は依然として不明なメソッドです。ホバーするとメソッドの<code>///</code>ドキュメントと、そのメソッドを追加しているファイルが表示され、定義へ移動するとそのファイルが開きます。",
+"ulFtQF9eETpPERHzQ5jwZh":"<code>extend</code> は、組み込み型または独自の型に独自のメソッドを追加します。ブロック内の各 <code>fn</code> はメソッドであり、<code>$this</code> は呼び出された対象の値です:",
+"ulRqffNAKEP041irAxP2Ni":"次のものを拡張できます: <code>string</code>、<code>number</code>（または <code>int</code> と <code>float</code>）、<code>bool</code>、<code>list</code>、<code>set</code>、<code>map</code>、<code>fn</code>、<code>date</code>、<code>email</code>、<code>password</code>、<code>handle</code>、<code>uuid</code>、<code>regex</code>、パッケージの値（<code>file</code> や <code>response</code> など）、そして独自の <code>type</code>。独自の型のメソッドからは、<code>$this</code>（レコード）とそのフィールドが <code>$this.name</code> として見えます。メソッドは、他のどの <code>fn</code> とも同様に、パラメーター、既定値、名前付き引数を取れます。",
+"z8DryBweF_pNrSTIGJVCm1":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>前へ</span>型の拡張</a><a class=\"next\" href=\"../../guide/text.html\"><span>次へ</span>テキスト</a>"
+}

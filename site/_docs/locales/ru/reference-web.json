@@ -32,7 +32,6 @@
 "UUfoQ5Tm2IoSQz6aHwAcXu":"Оборачивает страницу в файл макета. Дополнительные атрибуты становятся переменными в макете (<code>$title</code>).",
 "U_u8vu4Xr-l1nm3O5gLR1e":"<code>target</code> <span class=\"req\">обязательный</span>",
 "WYOwSGCgvHQ8WFNWWAEzOk":"<a href=\"../reference/web.html\" aria-current=\"page\">KScript.Web</a>",
-"YBqLEnTDJTdH_6jaq14-ZZ":"<span class=\"code-lang\">XML</span>",
 "ZyjTG1oZEh6J7aid3k-7IH":"Содержит HTML- и KScript-элементы. Только для страниц. <span class=\"f-xml\">Прочие атрибуты становятся переменными.</span><span class=\"f-ks\">Прочие параметры становятся переменными.</span>",
 "b9UdVQ3ehGwJCJOXqOd6dj":"Отправить это значение как JSON.",
 "bA_AE9ce7b3q40q43uVkhP":"Ключ сессии, с помощью которого это состояние сохраняется между посещениями страниц.",

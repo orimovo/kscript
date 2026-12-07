@@ -1,0 +1,13 @@
+{
+"-zHwfij5b9MvIV2SCJyJuD":"<a href=\"../guide/sets/introduction.html\">소개</a>",
+"27WMSvyWAWcxiZENmvFz7C":"<code>+</code>는 두 집합을 합치고, <code>-</code>는 항목을 제거하며, <code>-&gt;intersect()</code>는 두 집합에 모두 있는 항목만 남깁니다. 오른쪽 피연산자는 일반 목록일 수도 있습니다. <code>set(of: string)</code>는 한 가지 타입의 집합이며, 타입이 지정된 목록과 마찬가지로 항목이 들어올 때마다 해당 타입으로 변환됩니다. <code>$set as list</code>는 항목들을 목록으로 반환합니다. 집합의 모든 메서드와 예시는 <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Sets</a>에서 확인할 수 있습니다.",
+"2Ud_JjjL2kbQHPjMrWlODr":"집합은 이미 본 것을 기억할 때 가장 유용합니다. <code>$seen: set = []</code>은 빈 집합을 만들고, <code>+=</code>는 항목을 추가하며, <code>in</code>는 항목이 있는지 확인합니다. 두 작업 모두 집합이 커져도 빠르게 동작합니다:",
+"5SWzrppPZzJDE0VfD6nE4m":"집합(Set)",
+"88ED4hiP76B6Yv8IsSmvGa":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>이전</span>목록 나누기: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>다음</span>소개</a>",
+"Lva-OJt_vyAvAQ-rxHha7z":"집합은 각 항목이 한 번씩만 나타나는 항목들의 그룹입니다. 이미 있는 항목을 추가하면 아무 일도 일어나지 않으며, 집합이 아무리 커도 항목이 들어 있는지 묻는 것은 빠릅니다…",
+"gZnCOwaZmouxRwhXWOUlR0":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>이전</span>집합</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>다음</span>그래프</a>",
+"hZc3djRFrK0Fy-LsDHav4O":"<a href=\"../guide/sets.html\" aria-current=\"page\">집합</a>",
+"mO5OTNZMNumgc_OsoGW2nP":"집합 · KScript 문서",
+"nMkizkwhGEGEfcS6WZW6aP":"집합은 각 항목이 한 번씩만 나타나는 항목들의 묶음입니다. 이미 있는 항목을 추가하면 아무 일도 일어나지 않고, 항목이 집합에 있는지 확인하는 것은 집합이 아무리 커져도 빠르게 처리됩니다. 집합은 목록처럼 작성한 뒤 <code>as set</code>로 집합으로 만들거나, 변수나 필드를 <code>set</code>로 선언해서 만듭니다:",
+"tI1OY7_SN3tYv0k027XLAs":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">소개</a>"
+}

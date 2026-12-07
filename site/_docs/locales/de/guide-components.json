@@ -208,6 +208,7 @@
 "SfVFwfjx1VKBVKck7F1H-o":"Aktionen und Browser-Ereignisse",
 "SgaM9Y57f-AU6elHcTxeKN":"Innerhalb von <code>Document</code> zeichnet eine Komponente mit ihrem <code>render</code> des Dokuments. Was sie hinzufügt, landet dort, wo sie geschrieben ist, sodass eine Überschrift in einem Teil innerhalb eines <code>Section</code> zu einem Unterabschnitt wird.",
 "SgmjZ4aCKtkedkry5jWaI7":"Zustand und Bindung",
+"SsJSvnd__419Wq9ww6sHZ3":"Die Antwort ist zunächst ausgeblendet. Ein Klick auf <strong>Öffnungszeiten</strong> setzt <code>$open</code> auf <code>true</code>, und der Block wird mit sichtbarer Antwort neu gezeichnet. Ein zweiter Klick blendet sie wieder aus.",
 "SyQbAV7B7Y_Mex-gDAdZ3v":"Eingabeänderungen",
 "TP8sLBXP5TEuM7YtUZfNW-":"Führe <code>kscript check .</code> im Seitenordner aus, um ungültige Deklarationen und fehlende Props zu finden. Lege Parse-, Validierungs- und Speicherlogik in Funktionen, die auch <code>kscript test</code> aufrufen kann. Ein Browsertest sollte das Projekt bereitstellen, eine echte Seite öffnen, die Interaktion ausführen und prüfen, was der Besucher sieht.",
 "TXTjIuNlQv6_exCDnDNX2e":"Eine Bearbeitung, die wartet, bis der Fokus verlassen wird",

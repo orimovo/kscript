@@ -38,9 +38,9 @@
 "KIkHboaXwCTqul4MqtL-X9":"信頼されたワークスペースでは、KScript 拡張機能が VS Code の MCP サーバーを使うエージェントに <strong>KScript Docs</strong> を自動的に提供します。コマンドパレットの <strong>MCP: List Servers</strong> から見つけ、エージェントのツール選択画面でそのツールを有効にしてください。この拡張機能は、設定されていれば <code>kscript.server.path</code> を含め、エディタと同じ KScript のインストールを使います。Remote SSH ワークスペースでは、リモートホストに KScript をインストールしてください。ワークスペースフォルダーごとに、そのフォルダーの構文・lint・フォーマット設定を使うサーバーが起動します。",
 "KZTWkGiwgutXKSb1cF_YWU":"サーバーなしでアシスタントが読むドキュメント(お使いのコードから生成されたもの)については、<a href=\"../guide/agents.html\">Coding agents</a>(<code>kscript agents</code>)をご覧ください。",
 "LI2V6BgDZFnL3Wqw43aUWA":"<code>list_make_commands</code> は、プロジェクトの <code>kscript make</code> テンプレート（組み込みのものと <code>_templates/</code>）と、プロジェクトのテンプレートを一覧表示します。",
+"LQrrysdgFINIYTtWwEs3W1":"Http://localhost:4181/mcp.",
 "LeZY-xNX3kPBuPJ3E2ThMq":"AI アシスタント（MCP）",
 "MYkuPvEZEFGgWNeE8UgieC":"AIコーディングアシスタントは多くの言語に精通していますが、KScript、またはお使いのバージョンについては知らない場合があります。<code>kscript mcp</code> を使うと、これらのドキュメントを参照できるようになるため、推測に頼るのではなく、インストール済みのバージョンのリファレンスに基づいて KScript を記述できます。",
-"MjQqyr6Yehyv51Fnu7vOMi":"<a href=\"#tools\">ツール</a>",
 "MpwRO3ImoIwVsp5h41R8pZ":"VS Codeの拡張機能「KScript」は、サーバーを自動で見つけます。その他のアシスタントの場合は、<a href=\"../../guide/mcp.html#setting-it-up\">一度だけ追加</a>してください。アシスタントが必要になると、自動的に起動します:",
 "NtSooBNX_WPXEzWqDAp-lu":"代わりに http://localhost:4181/mcp で提供します。",
 "O48WhweGpwsmdeFtumpYk6":"Claude Code.",
@@ -71,6 +71,7 @@
 "_yXlCK1kI4AM1cFloZehVS":"<a href=\"../../guide/mcp/checking-that-it-works.html\">動作を確認する</a>",
 "anxIgA-3jaHKi8UJJuCWJI":"ほかのアシスタントでは<a href=\"#setting-it-up\">一度追加しておけば</a>、必要なときにアシスタントが起動します:",
 "ayPBnkyEMdIb2eAV3rRDBz":"アシスタントが受け取るもの",
+"c-XbDtmM7ixOTcKB-m28gy":"Http://localhost:5050/mcp.",
 "d2WdbtKTIkvUb7p3JTfx7g":"<a class=\"prev\" href=\"../../guide/mcp.html\"><span>前へ</span>AIアシスタント（MCP）</a><a class=\"next\" href=\"../../guide/mcp/what-the-assistant-gets.html\"><span>次へ</span>アシスタントが受け取る情報</a>",
 "dDdlT9gIO0cPMqcKjwgtAD":"<span class=\"code-lang\">toml</span>",
 "e0vXdnmlN0zYCyTqcgrjYX":"Claude Desktop",
@@ -96,6 +97,7 @@
 "rtlmB59HAz8zBDR7DvXAOO":"例は、プロジェクトの構文（プロジェクト内では <code>kscript.json</code> の <code>make.syntax</code>、プロジェクト外では <code>.kscript</code>）で示されます。<code>--syntax</code> は全呼び出しで使う構文を 1 つ選び、ツール呼び出しごとにもう一方を指定することもできます。プロジェクトとは、アシスタントがサーバーを起動したフォルダーのことです。別のフォルダーを指定するには <code>--dir</code> を使います。",
 "tPKW903EZ1n98U-g2PlW_f":"<a href=\"../../guide/mcp/introduction.html\">はじめに</a>",
 "uAs-B8h8D6ePeoZkig_k8y":"KScript の VS Code 拡張機能は、サーバーを自動で見つけます。その他のアシスタントの場合は、<a href=\"#setting-it-up\">一度だけ追加してください</a>。アシスタントが必要なときに自動で起動します。",
+"vWdiPZzCtN5DfIFvP41djV":"プロジェクトの設定にかかわらず、例は XML で示します。",
 "vaYfHZqwO9-yBCHiZI9Ise":"<strong>設定 → Developer → Edit Config</strong> を開き、<code>claude_desktop_config.json</code> にサーバーを追加してから Claude を再起動してください。",
 "vmkrgMOJf1kn5cd4RgvjIx":"<a href=\"#codex\">Codex</a>",
 "waNS8dSJupP0zOgB7Rnk2E":"<code>check_code</code> は、<code>kscript check</code> のように、コードやファイルを実行せずにプロジェクトの lint ルールで検査します。",
@@ -105,5 +107,6 @@
 "zJrznlrUf0-yMlBmlrSDZk":"kscript を先にインストールしてください（<a href=\"../../guide/install.html\">インストールとエディタ</a>を参照）。以下の各アシスタントは <code>kscript mcp</code> を自分で起動します。デスクトップアプリがシェルの PATH を読まないことなどが原因で「<code>kscript</code> が見つからない」と表示された場合は、代わりにフルパスを指定してください。macOS と Linux では <code>~/.kscript/bin/kscript</code>（例：<code>/Users/you/.kscript/bin/kscript</code> のように書き出したもの）、Windows では <code>%LOCALAPPDATA%\\Programs\\kscript\\kscript.exe</code> です。",
 "zZYgSKMLnPXoXlARv9vQmQ":"AIコーディングアシスタントは多くの言語に詳しいですが、KScriptやお使いのバージョンについては知らないことがあります。kscript mcp は、これらのドキュメントをアシスタントに提供するため、アシスタントは公式リファレンスに基づいてKScriptを記述できるようになります。",
 "zaFNrcIiy5_kPWoW4TvJXK":"KScript 拡張機能は、プロジェクトを開いた時点で Cursor にもサーバーを追加します。拡張機能を使わない場合は、プロジェクトの <code>.cursor/mcp.json</code> に、またはすべてのプロジェクト用に <code>~/.cursor/mcp.json</code> に追加します:",
-"zbg84CuRdUmM2JeefB28iw":"KScriptのドキュメントにしか載っていないこと（例：「KScriptのどのコマンドがJSONファイルを読み込み、何を返しますか？」）をアシスタントに尋ねてください。アシスタントはlookupまたはsearch_docsを呼び出し、ドキュメントに基づいて回答するはずです。"
+"zbg84CuRdUmM2JeefB28iw":"KScriptのドキュメントにしか載っていないこと（例：「KScriptのどのコマンドがJSONファイルを読み込み、何を返しますか？」）をアシスタントに尋ねてください。アシスタントはlookupまたはsearch_docsを呼び出し、ドキュメントに基づいて回答するはずです。",
+"zgOgn0lqVKJ9PWFRUvAY5i":"茶店プロジェクト。アシスタントの起動場所は問いません。"
 }

@@ -67,6 +67,7 @@
 "nch8Su6a8m2J1JpDJBdq-F":"<a href=\"../../guide/desktop/handling-events.html\">Tratando eventos</a>",
 "o-AbKoKgMnZHUlQvIwt5zi":"Um handler contém instruções ou uma função a ser chamada. on_click: $save chama a função save:",
 "okytoUdnA7xzFGBV6Ow89Q":"Column dispõe seu conteúdo de cima para baixo, Row lado a lado e Grid em colunas de mesma largura. Column aceita gap, align e scroll, Row aceita gap, align e wrap, e Grid aceita…",
+"pkqh5WBB4KuXLXGdqEEZgq":"A janela tem 280 por 160 e não pode ser redimensionada. O horário fica dourado no tema escuro, e ao passar o cursor sobre o botão arredondado <strong>Start</strong> aparece <em>Start brewing</em>. Um clique muda o texto para <code>Brewing</code>.",
 "pos8-CAWVsEDQt6lsI_jBl":"<a class=\"prev\" href=\"../../guide/desktop/handling-events.html\"><span>Anterior</span>Tratamento de eventos</a><a class=\"next\" href=\"../../guide/desktop/layout.html\"><span>Próximo</span>Layout</a>",
 "pyXyhFCvdhAk3OmNX8JA7P":"<code>kscript make project my-app</code> inicia um projeto com um app de desktop já configurado: <code>desktop.kscript</code> e a seção <code>app</code> de <code>kscript.json</code>. Omita-os com <code>--no-desktop</code>.",
 "qJl6nagB95KU48-1KBWe8j":"Um <a href=\"../guide/components.html#components-in-windows-and-the-terminal\">componente</a> com uma janela <code>render</code> é desenhado escrevendo-o como uma instrução, como <code>NoteCard(title: 'Milk')</code>. Cada um mantém seu próprio estado.",

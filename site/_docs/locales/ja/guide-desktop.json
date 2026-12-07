@@ -6,6 +6,7 @@
 "1TOu8n99nbRJ5YkK3Xc3rw":"ハンドラーが失敗した場合、エラーはウィンドウの上部に表示され、ウィンドウは動作を続けます。",
 "1ot1po4ZPOLFFFZa6RNEnt":"<code>Window</code> はスクリプトの途中にも書けます。ウィンドウが開いている間スクリプトは待機し、その後ウィンドウの変更を反映して続行します。",
 "37XbIUjhBGw9VJATu4YpbD":"<a href=\"../guide/desktop/how-a-window-works.html\">ウィンドウの仕組み</a>",
+"5CXFNWY7XF67RRRZmLJPcz":"ウィンドウのサイズは 280 x 160 で、サイズ変更はできません。時刻はダークテーマで金色になり、角丸の <strong>Start</strong> ボタンにカーソルを合わせると <em>Start brewing</em> と表示されます。クリックすると、テキストが <code>Brewing</code> に変わります。",
 "70IqYsNYGucrKcCNJ8mxf2":"<code>kscript counter.kscript</code>でウィンドウが開き、ウィンドウを閉じるとスクリプトが終了します。ウィンドウにはデスクトップ環境が必要です。サーバー上やディスプレイのないSSH接続では、スクリプトは<code>UI</code>エラーで停止します。",
 "7ehp2nkNS2406o9s73B6U3":"入力 · KScript ドキュメント",
 "7n-RD0rAV2zzdWCFRcoLYk":"<a href=\"#layout\">レイアウト</a>",

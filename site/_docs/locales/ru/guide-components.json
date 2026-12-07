@@ -353,6 +353,7 @@
 "mX1NVDHmxOmP-r8ElTuXTO":"Разметка",
 "mmnAZbU9lf45FyCsLSgFLH":"<a href=\"../../guide/components/components-in-documents.html\">Компоненты в документах</a>",
 "nErDMsW7MDtgEhgyar2z5a":"Атрибуты",
+"na9E48PMVU-DelN2SiSz88":"Сначала ответ скрыт. Щелчок по <strong>Часы работы</strong> переключает <code>$open</code> на <code>true</code>, и блок перерисовывается с показанным ответом. Повторный щелчок снова скрывает его.",
 "nllL639gslcXBsf-aKk5a6":"<a href=\"../../guide/components/client-side-extensions.html\">Расширения на стороне клиента</a>",
 "o-0I2fGscyyI7t5A_0yxEe":"Правка, которая ожидает события изменения",
 "o9n3KBp3lNs68ljVsxyaTn":"<code>&lt;note-card title=&quot;Shopping&quot; /&gt;</code> работает, а <code>&lt;note-card clicks=&quot;{5}&quot; /&gt;</code> сообщается через <code>kscript check</code>. Блок после списка необязателен. Он выполняется каждый раз, когда страница создаёт компонент, до восстановления сохранённого состояния, поэтому не выполняйте в нём записи. Правила, общие для всех типов, описаны в <a href=\"../guide/types.html#constructors\">конструкторах</a>.",

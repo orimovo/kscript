@@ -74,15 +74,17 @@ $visited = $visited->add([0, 1])->add([0, 1])
 echo $visited->count()   // 1 because the second [0, 1] matches the first
 ```
 
+
 ## ->all()
 
-`->all(fn(item))` is true when the function is true for every item. An empty set gives `true`, because no item fails:
+`->all(fn(item))` is true when the function is true for every item, such as checking that every guest has replied or every file has been read. It stops at the first item that fails. An empty set gives `true`, because no item fails:
 
 ```kscript
 $names = ['ada', 'grace', 'linus'] as set
 echo $names->all(fn(name) => $name->count() >= 3)   // true because every name has at least 3 letters
 echo $names->all(fn(name) => $name->count() > 3)    // false because ada has only 3
 ```
+
 
 ## ->any()
 
@@ -94,6 +96,7 @@ echo $names->any(fn(name) => $name->starts_with('g'))   // true because grace st
 echo ([] as set)->any()                                 // false because the set is empty
 ```
 
+
 ## ->average()
 
 `->average(fn(item)?)` adds the items up and divides by how many there are. Given a function, it averages what the function gives for each item. An empty set gives `null`:
@@ -102,6 +105,7 @@ echo ([] as set)->any()                                 // false because the set
 $scores = [70, 90, 70, 80] as set
 echo $scores->average()   // 80 because the set holds 70, 90 and 80 once each, and 240 / 3 is 80
 ```
+
 
 ## ->contains()
 
@@ -114,15 +118,17 @@ echo 'y' in $vowels           // false because y isn't one of the five
 echo $vowels->contains('E')   // false because items match exactly, and 'E' isn't 'e'
 ```
 
+
 ## ->count()
 
-`->count()` gives how many items the set has. Each item counts once, however many times it was added:
+`->count()` gives how many items the set has. Each item counts once, however many times it was added, so counting a set is the quickest way to count the different things in a list, such as the different colours on a line:
 
 ```kscript
 $line = 'rr?gb?r'
 echo ($line->chars() as set)->count()           // 4 because the characters are r, ?, g and b
 echo ($line->chars() as set - ['?'])->count()   // 3 because taking away ? leaves r, g and b
 ```
+
 
 ## ->count_by()
 
@@ -132,6 +138,7 @@ echo ($line->chars() as set - ['?'])->count()   // 3 because taking away ? leave
 $words = ['tea', 'toast', 'jam', 'tea'] as set
 echo $words->count_by(fn(word) => $word->first())   // { t: 2, j: 1 } because tea and toast start with t, and tea is only in the set once
 ```
+
 
 ## ->difference()
 
@@ -144,26 +151,30 @@ echo $mine->difference($yours)              // ['tea', 'sugar'] because milk is 
 echo $mine->difference($yours, symmetric)   // ['tea', 'sugar', 'juice'] because juice is only in yours
 ```
 
+
 ## ->each()
 
-`->each(fn(item))` calls the function once for each item, in the order they were added, and gives back the set, so you can keep chaining:
+`->each(fn(item))` calls the function once for each item, in the order they were added, and gives back the set, so you can keep chaining. Use it for work done for each item, such as sending a message, rather than to make a new value:
 
 ```kscript
 $guests = ['ada', 'grace', 'ada'] as set
-$guests->each(fn(guest) {
+$welcomed = $guests->each(fn(guest) {
   echo "Welcome, { $guest }"
 })
 // prints Welcome, ada then Welcome, grace because ada is only in the set once
+echo $welcomed->count()   // 2 because ->each() gives the same set back
 ```
+
 
 ## ->filter()
 
-`->filter(fn(item))` keeps the items for which the function is true, as a new set:
+`->filter(fn(item))` keeps the items for which the function is true, as a new set. The items stay in the order they were added. [`->reject()`](#-reject) keeps the others:
 
 ```kscript
 $numbers = [3, 8, 3, 12, 5] as set
 echo $numbers->filter(fn(number) => $number > 4)   // [8, 12, 5] because 3 is too small, and it was only in the set once
 ```
+
 
 ## ->find()
 
@@ -175,18 +186,20 @@ echo $names->find(fn(name) => $name->count() > 3)    // 'grace' because ada has 
 echo $names->find(fn(name) => $name->count() > 9)    // null because no name is that long
 ```
 
+
 ## ->group_by()
 
-`->group_by(fn(item))` puts the items into lists by what the function gives, as a map from each result to its items:
+`->group_by(fn(item))` puts the items into lists by what the function gives, as a map from each result to its items. Use it to sort things into piles, such as words by their first letter or orders by their status:
 
 ```kscript
 $foods = ['apple', 'avocado', 'banana', 'apple'] as set
 echo $foods->group_by(fn(food) => $food->first())   // { a: ['apple', 'avocado'], b: ['banana'] } because apple is in the set once
 ```
 
+
 ## ->intersect()
 
-`->intersect(other)` keeps the items that are in `other` too, in this set's order. `other` may be a set or a list:
+`->intersect(other)` keeps the items that are in `other` too, in this set's order. `other` may be a set or a list. It answers "what do these two have in common", such as the ingredients you already have:
 
 ```kscript
 $needed = ['flour', 'eggs', 'milk'] as set
@@ -194,15 +207,17 @@ $cupboard = ['eggs', 'rice', 'flour']
 echo $needed->intersect($cupboard)   // ['flour', 'eggs'] because there is no milk in the cupboard
 ```
 
+
 ## ->is_empty()
 
-`->is_empty()` is true when the set has no items:
+`->is_empty()` is true when the set has no items. A set used to remember what you've seen starts empty, so this is the check for "nothing yet":
 
 ```kscript
 $seen: set = []
-echo $seen->is_empty()               // true
+echo $seen->is_empty()               // true because nothing has been added
 echo $seen->add('home')->is_empty()  // false because the new set holds home
 ```
+
 
 ## ->is_subset()
 
@@ -217,6 +232,7 @@ echo $needed->is_subset(of: ['eggs'])         // false because flour is missing
 echo $needed->is_subset(of: $needed, strict)  // false because a set has nothing more than itself
 ```
 
+
 ## ->join()
 
 `->join(separator?)` joins the items into text, in the order they were added, with `', '` between them unless you give another separator:
@@ -227,6 +243,7 @@ echo $tags->join()      // 'news, tech' because news is only in the set once
 echo $tags->join(' / ') // 'news / tech'
 ```
 
+
 ## ->map()
 
 `->map(fn(item))` gives a new set of what the function gives for each item. Items that map to the same value become one item:
@@ -236,35 +253,39 @@ $words = ['tea', 'jam', 'toast'] as set
 echo $words->map(fn(word) => $word->count())   // [3, 5] because tea and jam both have 3 letters
 ```
 
+
 ## ->max()
 
-`->max(by?: fn(item))` gives the largest item, or with `by:`, the item whose `by:` value is largest. An empty set gives `null`:
+`->max(by?: fn(item))` gives the largest item, or with `by:`, the item whose `by:` value is largest. The whole item comes back, so you can read its other fields. An empty set gives `null`:
 
 ```kscript
-echo ([4, 9, 2] as set)->max()                                  // 9
+echo ([4, 9, 2] as set)->max()                                  // 9 because it is the largest
 $people = [{ name: 'ada', age: 36 }, { name: 'bo', age: 41 }] as set
 echo $people->max(by: .age).name                                // 'bo' because 41 is older than 36
 ```
 
+
 ## ->min()
 
-`->min(by?: fn(item))` gives the smallest item, or with `by:`, the item whose `by:` value is smallest. An empty set gives `null`:
+`->min(by?: fn(item))` gives the smallest item, or with `by:`, the item whose `by:` value is smallest. The whole item comes back, so you can read its other fields. An empty set gives `null`:
 
 ```kscript
-echo ([4, 9, 2] as set)->min()                                  // 2
+echo ([4, 9, 2] as set)->min()                                  // 2 because it is the smallest
 $people = [{ name: 'ada', age: 36 }, { name: 'bo', age: 41 }] as set
 echo $people->min(by: .age).name                                // 'ada' because 36 is younger than 41
 ```
 
+
 ## ->overlaps()
 
-`->overlaps(other)` is true when the two share at least one item. `not $a->overlaps($b)` is true when they have nothing in common:
+`->overlaps(other)` is true when the two share at least one item, such as a dish and a guest's allergies. It stops at the first item they share. `not $a->overlaps($b)` is true when they have nothing in common:
 
 ```kscript
 $allergies = ['nuts', 'milk'] as set
 echo $allergies->overlaps(['flour', 'milk'])        // true because milk is in both
 echo not $allergies->overlaps(['flour', 'sugar'])   // true because they share nothing
 ```
+
 
 ## ->reduce()
 
@@ -275,24 +296,27 @@ $prices = [3, 5, 3] as set
 echo $prices->reduce(fn(total, price) => $total + $price, 10)   // 18 because the set holds 3 and 5, and 10 + 3 + 5 is 18
 ```
 
+
 ## ->reject()
 
-`->reject(fn(item))` keeps the items for which the function is false, as a new set. It is the opposite of `->filter()`:
+`->reject(fn(item))` keeps the items for which the function is false, as a new set. It is the opposite of [`->filter()`](#-filter), and reads better when the test names what you want to throw away:
 
 ```kscript
 $numbers = [3, 8, 12, 5] as set
 echo $numbers->reject(fn(number) => $number > 4)   // [3] because 8, 12 and 5 are all more than 4
 ```
 
+
 ## ->remove()
 
-`->remove(items...)` gives a new set without the items. An item the set doesn't have is ignored:
+`->remove(items...)` gives a new set without the items. An item the set doesn't have is ignored, so you don't need to check first. `$set - [items]` does the same:
 
 ```kscript
 $basket = ['apple', 'pear', 'fig'] as set
-echo $basket->remove('pear')           // ['apple', 'fig']
+echo $basket->remove('pear')           // ['apple', 'fig'] because pear is taken out
 echo $basket->remove('fig', 'kiwi')    // ['apple', 'pear'] because there was no kiwi to take away
 ```
+
 
 ## ->sort()
 
@@ -305,18 +329,21 @@ echo $scores->sort(order: desc)     // [90, 80, 70]
 echo $scores->sort()->type()        // 'number[]' because ->sort() gives a list
 ```
 
+
 ## ->sum()
 
-`->sum(fn(item)?)` adds the items up, or what the function gives for each item. Each item counts once:
+`->sum(fn(item)?)` adds the items up, or what the function gives for each item. Each item counts once, because a set holds it once, so `[1, 2, 2] as set` adds up to 3, not 5:
 
 ```kscript
 $coins = [1, 2, 2, 5] as set
-echo $coins->sum()   // 8 because the set holds 1, 2 and 5
+echo $coins->sum()                           // 8 because the set holds 1, 2 and 5
+echo $coins->sum(fn(coin) => $coin * 10)     // 80 because each coin counts ten times over
 ```
+
 
 ## ->union()
 
-`->union(other)` gives every item of both: this set's first, then the new ones from `other`. It gives what `$set + $other` gives:
+`->union(other)` gives every item of both: this set's first, then the new ones from `other`. It gives what `$set + $other` gives, and suits joining two guest lists without anyone appearing twice:
 
 ```kscript
 $mine = ['tea', 'milk'] as set

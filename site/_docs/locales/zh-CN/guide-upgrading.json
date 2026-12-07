@@ -41,7 +41,6 @@
 "7u2zltjXV7N1KBCPSY9qj-":"<a href=\"#statements-that-became-commands\">已变为命令的语句</a>",
 "8CcQQmCZSU2BCahMsFhvcj":"<a href=\"#files\">文件</a>",
 "8DRGBwkYNa02QkwDcdrGY_":"<code>--output</code> 始终指定结果的输出方式,<code>--syntax</code> 始终指定脚本所用的两种写法之一。",
-"8WUyjCsFo5wlbPIouyXUp9":"列表",
 "8zUs9KJV1nivoZw7roWZIS":"<code>symbols: { '.': any }</code>：字符默认与自身匹配，除非 symbols 另有指定，因此无需更改的遮罩不需要 symbols。<code>null</code> 是一个错误，修复方案会写入 <code>any</code>；<code>'#': '#'</code> 是一个警告（KS6025），修复方案会将其删除",
 "95Ptc2vQHUCzNwHFGYaRSJ":"<a href=\"#kscriptjson\">kscript.json</a>",
 "9PmgjxzNmyuG9k7IY60fUt":"文件",

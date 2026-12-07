@@ -161,6 +161,19 @@ Every element except `Spacer` and `Timer` takes `width`, `height`, `padding`, `m
 
 `Window` takes `title`, `width`, `height`, `theme` (`dark`, `light` or `system`), `background`, `padding`, `gap` and `resizable`.
 
+```kscript
+import KScript.UI
+
+Window(title: 'Tea timer', width: 280, height: 160, theme: dark, padding: 16, not resizable) {
+  $brewing = false
+
+  Text(size: 28, color: '#f5c542') "{ $brewing ? 'Brewing' : '4:00' }"
+  Button(variant: primary, width: 120, radius: 8, tooltip: 'Start brewing', on_click: $brewing = true) "Start"
+}
+```
+
+The window is 280 by 160 and can't be resized. The time is gold on the dark theme, and hovering the rounded **Start** button shows *Start brewing*. A click changes the text to `Brewing`.
+
 ### Components
 
 A [component](components.md#components-in-windows-and-the-terminal) with a window `render` is drawn by writing it as a statement, such as `NoteCard(title: 'Milk')`. Each one keeps its own state.

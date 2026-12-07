@@ -149,7 +149,6 @@
 "sWqO_IRLHFjLJjrwgXZzzE":"<a href=\"../../guide/debugging/other-editors.html\">其他编辑器</a>",
 "tb7HxXkqZC3sQ3xeJn8uPQ":"脚本暂停时,编辑器顶部的按钮(及其快捷键)用于让脚本继续执行:",
 "u8RgI2BURo75haS5uOZpF6":"<a class=\"prev\" href=\"../../guide/debugging.html\"><span>上一页</span>调试脚本</a><a class=\"next\" href=\"../../guide/debugging/starting-the-debugger.html\"><span>下一页</span>启动调试器</a>",
-"uOWpF-RSmXPdM0azCtTVy1":"其他编辑器 · KScript 文档",
 "ulmRD63FhEtwRAiYa6WQwP":"<code>$config</code> 所使用的运行环境，由 <code>kscript --env staging</code> 选定。",
 "wMSiUy6EL_H_yvgbWg-z4r":"<a href=\"../guide/debugging/debugging-in-the-terminal.html\">在终端中调试</a>",
 "wPgMjhgBdapsaBvd0C_7vE":"调试脚本不需要编辑器。kscript --debug 会在终端中运行它,并在第一条语句之前暂停。它会显示当前位置及其前后的代码行,然后等待……",

@@ -22,7 +22,6 @@
 "NDllMMIdxCgCucriADXYbI":"O código de status HTTP.",
 "QiwyNYWxKtrR6abMWTUz6L":"O arquivo de layout, como _layout.html.",
 "TSCQ5moqzxLyBfunm5aKlS":"<span class=\"f-xml\">Autofechamento.</span><span class=\"f-ks\">Uma instrução sozinha.</span> Somente páginas. Vai dentro de <span class=\"f-xml\"><code>&lt;live&gt;</code></span><span class=\"f-ks\"><code>live</code></span>.",
-"TX9zNqrILL-hOvIyBmlxKU":"<span class=\"code-lang\">XML</span>",
 "UJTm-qMxE4skJvoFX3sWTA":"O nome da entrada, disponível como variável no template.",
 "UYDtvXQcHnYmRb7Cogeswz":"Um bloco reativo: seus handlers on-* são executados no servidor e apenas este bloco é redesenhado. Nenhum JavaScript de página é necessário.",
 "Uzl4kqi7JdiM_A573a_1Lz":"Um parâmetro de consulta de URL sincronizado com este estado.",

@@ -73,9 +73,13 @@ namespace KScript.Docs
         public static IEnumerable<string> Types =>
             typeof(MethodGuide).Assembly.GetManifestResourceNames()
                 .Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal) && n.EndsWith(".md", StringComparison.Ordinal))
-                .Select(n => n[ResourcePrefix.Length..^3]);
+                .Select(n => n[ResourcePrefix.Length..^3])
+                .Select(n => n.EndsWith("-list", StringComparison.Ordinal) ? n[..^5] + "[]" : n);
 
         private const string ResourcePrefix = "KScript.Docs.Methods.";
+
+        /// <summary>The file a type's guide is in: docs/methods/money.md, and docs/methods/money-list.md for money[].</summary>
+        public static string FileName(string type) => type.Replace("[]", "-list", StringComparison.Ordinal) + ".md";
 
         /// <summary>The guide built into kscript for a type, or null.</summary>
         public static MethodGuide For(string type)
@@ -83,7 +87,7 @@ namespace KScript.Docs
             lock (Loaded)
             {
                 if (Loaded.TryGetValue(type, out MethodGuide guide)) return guide;
-                using Stream stream = typeof(MethodGuide).Assembly.GetManifestResourceStream(ResourcePrefix + type + ".md");
+                using Stream stream = typeof(MethodGuide).Assembly.GetManifestResourceStream(ResourcePrefix + FileName(type));
                 if (stream != null)
                 {
                     using var reader = new StreamReader(stream);

@@ -34,6 +34,7 @@ echo $stock->all(fn(count) => $count > 0)    // false because there are no pears
 echo {}->all(fn(count) => $count > 0)        // true because there is no entry to fail
 ```
 
+
 ## ->any()
 
 `->any(fn(value, key?))` is true when the function is true for at least one entry. It stops at the first entry that passes:
@@ -44,15 +45,17 @@ echo $stock->any(fn(count) => $count == 0)                // true because pears 
 echo $stock->any(fn(count, fruit) => $fruit == 'kiwis')   // false because there is no kiwis key
 ```
 
+
 ## ->count()
 
-`->count()` is how many keys the map has. A key whose value is `null` still counts, because the key is there:
+`->count()` is how many keys the map has. A key whose value is `null` still counts, because the key is there; use `->filter()` first when you only want the keys that hold something:
 
 ```kscript
 echo { apples: 3, pears: 0 }->count()          // 2 because there are two keys
 echo { name: 'Ada', nickname: null }->count()  // 2 because nickname is a key, even with no value
-echo {}->count()                               // 0
+echo {}->count()                               // 0 because an empty map has no keys
 ```
+
 
 ## ->deep_merge()
 
@@ -67,26 +70,29 @@ echo $settings.tags    // ['sport'] because lists aren't merged: the new list re
 echo $defaults->merge($mine).theme   // { size: 14 } because ->merge() replaces the whole theme
 ```
 
+
 ## ->entries()
 
 `->entries()` turns the map into a list of `{ key, value }` maps, in order. Use it when you need list methods that a map doesn't have, such as `->take()` or `->join()`:
 
 ```kscript
 $prices = { tea: 2, cake: 3 }
-echo $prices->entries()   // [{ key: 'tea', value: 2 }, { key: 'cake', value: 3 }]
+echo $prices->entries()   // [{ key: 'tea', value: 2 }, { key: 'cake', value: 3 }] because each key and its value become one item
 $menu = $prices->entries()->map(fn(entry) => "{ $entry.key }: £{ $entry.value }")
-echo $menu->join(', ')    // 'tea: £2, cake: £3'
+echo $menu->join(', ')    // 'tea: £2, cake: £3' because each entry became one line of the menu
 ```
+
 
 ## ->filter()
 
-`->filter(fn(value, key?))` keeps the entries for which the function is true, in their order. `->reject()` keeps the others:
+`->filter(fn(value, key?))` keeps the entries for which the function is true, in their order, and gives a map back. The function gets the value first, and the key as well if it takes two parameters. [`->reject()`](#-reject) keeps the others:
 
 ```kscript
 $stock = { apples: 3, pears: 0, plums: 2 }
 echo $stock->filter(fn(count) => $count > 0)                     // { apples: 3, plums: 2 } because pears are at 0
 echo $stock->filter(fn(count, fruit) => $fruit->starts_with('p')) // { pears: 0, plums: 2 } because the key is checked this time
 ```
+
 
 ## ->find()
 
@@ -99,6 +105,7 @@ echo $stock->find(fn(count) => $count == 0).key   // 'pears'
 echo $stock->find(fn(count) => $count > 10)       // null because nothing has more than 10
 ```
 
+
 ## ->get()
 
 `->get(key, default?)` reads the value for a key, or gives the default when the key isn't there (`null` if you give none). Use it for a key held in a variable, or where a missing key is normal:
@@ -109,6 +116,7 @@ echo $person->get('name')           // 'Ada'
 echo $person->get('town', 'Leeds')  // 'Leeds' because there is no town key
 echo $person->get('town')           // null because there is no town key and no default
 ```
+
 
 ## ->has()
 
@@ -121,24 +129,27 @@ echo $person->has('nickname')  // true because the key is there, even with no va
 echo $person->has('Name')      // false because keys match exactly, and this one is name
 ```
 
+
 ## ->is_empty()
 
-`->is_empty()` is true when the map has no keys at all:
+`->is_empty()` is true when the map has no keys at all. It looks at the keys, not at what they hold, so a map of empty lists isn't empty. Use it to skip an empty settings section or an empty form:
 
 ```kscript
-echo {}->is_empty()            // true
+echo {}->is_empty()            // true because there are no keys
 echo { cart: [] }->is_empty()  // false because the map has a key, even though its list is empty
 ```
 
+
 ## ->keys()
 
-`->keys()` gives the keys as a list, in order:
+`->keys()` gives the keys as a list, in the order they were added. Use it to list the fields a record has, or to loop over the names when you don't need the values:
 
 ```kscript
 $scores = { ada: 12, bo: 9 }
-echo $scores->keys()                // ['ada', 'bo']
-echo $scores->keys()->join(' and ') // 'ada and bo'
+echo $scores->keys()                // ['ada', 'bo'] because those are the keys, in order
+echo $scores->keys()->join(' and ') // 'ada and bo' because the list of keys joins like any list
 ```
+
 
 ## ->map()
 
@@ -150,6 +161,7 @@ echo $prices->map(fn(price) => $price * 2)                // { tea: 4, cake: 6 }
 echo $prices->map(fn(price, item) => "{ $item } £{ $price }") // { tea: 'tea £2', cake: 'cake £3' } because the key is passed second
 ```
 
+
 ## ->map_keys()
 
 `->map_keys(fn(key, value?))` gives a map with each key replaced by what the function gives, and the values left alone. The key comes first here, since the keys are what you are changing. When two keys turn into the same key, the later entry wins:
@@ -159,6 +171,7 @@ $form = { first_name: 'Ada', last_name: 'Lovelace' }
 echo $form->map_keys(fn(key) => $key->case(camel))   // { firstName: 'Ada', lastName: 'Lovelace' }
 echo { a: 1, A: 2 }->map_keys(fn(key) => $key->lower()) // { a: 2 } because both keys become a, and the later one wins
 ```
+
 
 ## ->merge()
 
@@ -170,6 +183,7 @@ echo $defaults->merge({ port: 8080 })      // { port: 8080, host: 'localhost' } 
 echo $defaults->merge({ secure: true })    // { port: 80, host: 'localhost', secure: true } because secure is new, so it goes last
 ```
 
+
 ## ->omit()
 
 `->omit(keys)` gives a copy without the listed keys. Keys the map doesn't have are ignored. `->pick()` does the opposite. The editor offers the map's own keys inside the brackets:
@@ -180,6 +194,7 @@ echo $user->omit([password])          // { name: 'Ada', email: 'ada@example.com'
 echo $user->omit([password, phone])   // { name: 'Ada', email: 'ada@example.com' } because there was no phone to leave out
 ```
 
+
 ## ->pick()
 
 `->pick(keys)` gives a copy with only the listed keys, in the map's own order rather than the order you list them. Keys the map doesn't have are ignored:
@@ -189,6 +204,7 @@ $user = { name: 'Ada', email: 'ada@example.com', password: 'secret' }
 echo $user->pick([email, name])   // { name: 'Ada', email: 'ada@example.com' } because the map's own order is kept
 echo $user->pick([name, phone])   // { name: 'Ada' } because there is no phone to pick
 ```
+
 
 ## ->reduce()
 
@@ -201,14 +217,17 @@ echo $basket->reduce(fn(total, count) => $total + $count, 100)  // 110 because t
 echo $basket->reduce(fn(list, count, fruit) => "{ $list } { $fruit }", 'Bought:') // 'Bought: apples pears plums'
 ```
 
+
 ## ->reject()
 
-`->reject(fn(value, key?))` drops the entries for which the function is true and keeps the rest. It is `->filter()` the other way round:
+`->reject(fn(value, key?))` drops the entries for which the function is true and keeps the rest. It is [`->filter()`](#-filter) the other way round, and reads better when the test names what you want gone:
 
 ```kscript
 $stock = { apples: 3, pears: 0, plums: 2 }
 echo $stock->reject(fn(count) => $count == 0)   // { apples: 3, plums: 2 } because pears are at 0
+echo $stock->reject(fn(count, fruit) => $fruit == 'plums')   // { apples: 3, pears: 0 } because the key is checked this time
 ```
+
 
 ## ->remove()
 
@@ -220,6 +239,7 @@ echo $person->remove('age')    // { name: 'Ada' }
 echo $person->remove('town')   // { name: 'Ada', age: 36 } because there was no town to remove
 ```
 
+
 ## ->set()
 
 `->set(key, value)` gives a copy with the key set to the value. An existing key keeps its place, and a new key goes on the end:
@@ -229,6 +249,7 @@ $person = { name: 'Ada', age: 36 }
 echo $person->set('age', 37)        // { name: 'Ada', age: 37 } because age keeps its place
 echo $person->set('town', 'Leeds')  // { name: 'Ada', age: 36, town: 'Leeds' } because town is new, so it goes last
 ```
+
 
 ## ->sort()
 
@@ -241,12 +262,13 @@ echo $votes->sort(by: fn(count) => $count, order: desc)->keys()->first() // 'cof
 echo $votes->sort(by: fn(count, drink) => $drink)->keys() // ['coffee', 'juice', 'tea'] because the keys are in alphabetical order
 ```
 
+
 ## ->values()
 
-`->values()` gives the values as a list, in order, so you can use list methods such as `->sum()`:
+`->values()` gives the values as a list, in order, without their keys. Use it when only the amounts matter, so you can use list methods such as `->sum()` or `->max()`:
 
 ```kscript
 $basket = { apples: 3, pears: 5 }
-echo $basket->values()          // [3, 5]
+echo $basket->values()          // [3, 5] because those are the values, in order
 echo $basket->values()->sum()   // 8 because 3 + 5 is 8
 ```

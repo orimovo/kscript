@@ -58,6 +58,7 @@
 "kT7xl2w7iUNsP255SBX2He":"<a href=\"#inputs\">Entradas</a>",
 "lBvZwGvT2FziE4J3SvTm1U":"KScript.UI permite que un script abra una ventana nativa en macOS, Windows o Linux. Describes el diseño de la ventana y su estado en el script, y KScript la dibuja. No hace falta nada más…",
 "nww-wXqel_UGzFmRuu9BNV":"Todos los elementos excepto <code>Spacer</code> y <code>Timer</code> aceptan <code>width</code>, <code>height</code>, <code>padding</code>, <code>margin</code>, <code>background</code>, <code>radius</code> y <code>tooltip</code>. Los colores se indican con nombres como <code>&quot;teal&quot;</code> o <code>&quot;#rrggbb&quot;</code>.",
+"pEs9tDVNDjX9X4pFHKfwTq":"La ventana mide 280 por 160 y no se puede redimensionar. La hora aparece en dorado con el tema oscuro, y al pasar el ratón sobre el botón redondeado <strong>Start</strong> se muestra <em>Start brewing</em>. Al hacer clic, el texto cambia a <code>Brewing</code>.",
 "q03PjUahYoCHO4CygQghs9":"<a href=\"#building-the-app\">Compilar la aplicación</a>",
 "qFjI7JRdMRHSTMCGVto0B8":"Aplicaciones de escritorio: KScript.UI",
 "qkd7UoJheJpf2hPptEXB5d":"<a class=\"prev\" href=\"../../guide/desktop/layout.html\"><span>Anterior</span>Diseño</a><a class=\"next\" href=\"../../guide/compile.html\"><span>Siguiente</span>Programas: kscript compile</a>",

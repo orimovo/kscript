@@ -178,7 +178,6 @@
 "fZfVmw-vyWX5aRELs7HfWf":"<code>kscript check --fix</code> は、下記の <strong>fix</strong> と マークされた綴りを書き換え、名前だけが変わった文と引数の名前を変更します。これらが原因で実行できないファイルに対しても動作します。残りはエラーで、そのメッセージに何を書くべきかが示されており、エディターはそのほとんどについてクイック修正を提供します。",
 "f_GqCJfUDWuXGQ3ia17vKj":"<code>spawn(fn: @job)</code>、<code>tools: [@lookup]</code>: 関数は <code>@name</code> と名付けます",
 "fd6WliGH42jco9vH7T4U19":"コマンドライン",
-"fjDRc9CIP1T_sfVKjjM7gk":"リスト",
 "g5hnyArx8mRZfrInPqE8sS":"名前が変更された文 · KScriptドキュメント",
 "gOeDDvVU4D-s5Shp_aavHo":"<a href=\"../guide/upgrading/methods-and-fields.html\">メソッドとフィールド</a>",
 "gpUKUQ7QpVVFOlkHGZsCm_":"<code>symbols: { '.': any }</code>：文字は、symbolsで指定しない限り自分自身と一致するため、変更するものがないマスクにはsymbolsは不要です。<code>null</code>は<code>any</code>と書き換える修正を伴うエラーで、<code>'#': '#'</code>は削除する修正を伴う警告（KS6025）です",
