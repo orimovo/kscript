@@ -62,6 +62,7 @@
 "gjQAgreeIw2f2X8Y0SNHEh":"Inicia la shell interactiva.",
 "jCnsctJmRygZ8fX8Z2N__j":"Ctrl+D",
 "jOOqUuF_EtJnZm3Y5tmaLb":"<code>$prices = [...]</code> es una sentencia, así que no muestra nada. <code>$prices-&gt;sum()</code> es un valor, así que la shell muestra <code>7.75</code>, seguido de su tipo, <code>number</code>. El texto se muestra entre comillas, para que <code>'KSCRIPT'</code> no se confunda con un número o un nombre. Un valor <code>null</code> no muestra nada, lo que mantiene en silencio las llamadas que solo hacen algo.",
+"jffDNgX5pHcISfHUZWR3Kr":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>Anterior</span>Ejecutar otros programas: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "kW3NSip-JYOLtgJ0ZNHpDa":"<a href=\"../../guide/shell/running-code-with--r.html\">Ejecutar código con -r</a>",
 "lL9H5FVSgeQn3h_6IxqoSh":"Muestra 3.",
 "mq6f_VxjO4uhC5M4OReTiF":"<a class=\"prev\" href=\"../../guide/shell.html\"><span>Anterior</span>La shell y el código en línea</a><a class=\"next\" href=\"../../guide/shell/running-code-with--r.html\"><span>Siguiente</span>Ejecutar código con -r</a>",

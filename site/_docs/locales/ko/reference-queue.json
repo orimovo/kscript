@@ -45,6 +45,7 @@
 "X4-d09twzZS9lIZwAlAOvc":"<a href=\"#el-event\"><span class=\"f-xml\">&lt;event&gt;</span><span class=\"f-ks\">event</span></a>",
 "Y-294zHfdx0jyIkIigP5jv":"이벤트를 듣습니다(KScript.Queue). <code>listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }</code>를 씁니다.",
 "Yafoi99u1IF0xf6N5rqzoP":"<a class=\"anchor\" href=\"#cmd-batch\">#</a><code>@<span class=\"name\">batch</span>(<span class=\"param\">jobs: list</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/batch.html\">batch</a></span>",
+"ZhTDw6qH5Bt1D4UpP7S4n-":"<a class=\"prev\" href=\"../reference/run.html\"><span>이전</span>KScript.Run</a><a class=\"next\" href=\"../reference/mail.html\"><span>다음</span>KScript.Mail</a>",
 "_IrOupa5kku_D3B7BJK2JO":"작업 이름입니다. 대문자로 시작합니다. 예: SendWelcome, BuildReport.",
 "_YubAv74xU8pzNmt884WQ3":"<a class=\"anchor\" href=\"#cmd-fake-queue\">#</a><code>@<span class=\"name\">fake_queue</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/fake_queue.html\">fake_queue</a></span>",
 "_bjkmbQ6Fue3V3Oa6djlGq":"<a href=\"#cmd-batch\">@batch</a>",

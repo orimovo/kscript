@@ -32,6 +32,7 @@
 "IK4yzzMrjpsQ7PM5VayzMz":"Sur les valeurs <a href=\"../reference/methods/job.html\">job</a> : <a href=\"../reference/methods/job.html#m-dispatch\"><code>-&gt;dispatch()</code></a>, <a href=\"../reference/methods/job.html#m-run\"><code>-&gt;run()</code></a>",
 "IOBy7y7gI20qwrwsINyi0R":"<a href=\"#el-event\"><span class=\"f-xml\">&lt;event&gt;</span><span class=\"f-ks\">event</span></a>",
 "IwdygLyXlLsChWCphz43ZY":"<a class=\"type\" href=\"../reference/methods/record.html\">record</a>",
+"KRxE1uyzP9RDkzKtUXnWPP":"<a class=\"prev\" href=\"../reference/run.html\"><span>Précédent</span>KScript.Run</a><a class=\"next\" href=\"../reference/mail.html\"><span>Suivant</span>KScript.Mail</a>",
 "Kczj4IQF2Mb_yiNzZ_MD_0":"Les arguments peuvent être nommés : <code>@queue(…, connection: …)</code>.",
 "NIXPJBj3O0P0NUW-y9oJmH":"<a href=\"#el-schedule\"><span class=\"f-xml\">&lt;Schedule&gt;</span><span class=\"f-ks\">Schedule</span></a>",
 "NWmOkpsf2z3m3S-1rXU45w":"<a class=\"anchor\" href=\"#cmd-queue\">#</a><code>@<span class=\"name\">queue</span>(<span class=\"param\">name?: string</span>, <span class=\"param\">connection?: string</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/queue.html\">queue</a></span>",

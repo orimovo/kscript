@@ -47,6 +47,7 @@
 "Nto5UNgk0HTI_H0z_wUN3y":"La preparazione dei tipi integrati come <code>email</code>, <code>url</code> e <code>money</code>, una volta per esecuzione.",
 "O6MV6N6ggmPrDOQVIp516U":"Per uno script, <code>--timings</code> va prima del nome dello script. Dopo il nome, <code>--timings</code> è uno degli argomenti dello script (<code>$args</code>).",
 "Osry4MQ8V5MVwR5Cm8ICzP":"Qualsiasi strumento JSON, o uno script KScript.",
+"Ow0eHiPRf_v_75GBKR-e-P":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Precedente</span>Misurare i tempi di test, controlli e server</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Successivo</span>Ambienti: KScript.Run</a>",
 "PjsIj63gkdxaMk1n1G3hqQ":"L'ultima tabella elenca le singole chiamate, test, file o richieste più lente, dalla più lunga, con il momento in cui ognuna è iniziata (<code>At</code>, contato dall'avvio di <code>kscript</code>). Serve a trovare la chiamata lenta tra molte veloci, come la richiesta che ha aspettato un database.",
 "SmBtkTxE84C-qH0kVhnc6x":"Il caricamento di ciò che lo script importa, compresi lettura, analisi e controllo di ogni script importato.",
 "TiZQTqJzEMWjgv7Rfda_Sz":"<code>fib</code> è stata eseguita 21.891 volte, e i suoi 103,3 ms sono circa la metà dei 198,3 ms di esecuzione dello script, quindi è <code>fib</code> che va resa più veloce, non <code>split</code> o <code>filter</code>. Sul tuo computer i numeri saranno diversi; conta il confronto tra loro.",

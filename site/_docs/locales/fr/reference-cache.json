@@ -1,5 +1,6 @@
 {
 "-tk68scipmU6dzx-H-wx9Y":"<a href=\"#cmd-cache\">@cache</a>",
+"CkHXeKmXHqb62orC2LbjUJ":"<a class=\"prev\" href=\"../reference/data.html\"><span>Précédent</span>KScript.Data</a><a class=\"next\" href=\"../reference/run.html\"><span>Suivant</span>KScript.Run</a>",
 "Dv5Wp1YlQpHaOLVSic2Hvy":"Un magasin de cache : memory (par défaut, comme $cache), file, qui conserve les valeurs dans des fichiers du dossier de cache de l'application pour qu'elles survivent entre deux exécutions, ou database, qui les conserve dans la table kscript_cache de la base de données du projet pour que tous les serveurs la partagent. Un nom permet de séparer les clés d'un magasin de celles des autres magasins.",
 "EfE1JbRKSd9TNqKlbu-mlS":"Les arguments peuvent être nommés : <code>@cache(…, name: …)</code>.",
 "ErLRqIdIAnj8Ob9hFpipon":"<a href=\"#commands\">2 commandes</a><a href=\"#methods\">20 méthodes</a><a href=\"#variables\">1 variable</a>",
