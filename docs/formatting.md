@@ -46,7 +46,7 @@ echo @total($basket)
 - Blocks are indented by nesting, and so are the lines inside a `( )`, `[ ]` or `{ }` that spans several lines. A statement continued on the next line (after `+`, `,` or `=`, or before `|>` or `->`) goes one level further in.
 - Each statement goes on its own line: a one-line block such as `for i in 1..3 { echo $i }` is opened up, and statements joined with `;` are split.
 - `else`, `elif`, `catch` and `finally` go on the line of the `}` before them: `} else {`.
-- Spacing inside a line: a space is added where one is missing after a comma or a colon (`add(1, 2)`, `{ a: 1 }`), around a statement's `=` and a `=>`, before a block's `{` and before a `//` comment at the end of a line. Spaces you wrote are kept, so `$total   = 1` and a comment lined up with the ones around it stay as they are, and so does the inside of a parameter list or an expression (`$b: int=2`, `$a+$b`).
+- Spacing inside a line: a space is added where one is missing after a comma or a colon (`add(1, 2)`, `{ a: 1 }`), around a statement's `=` and a `=>`, before a block's `{` and before a `//` comment at the end of a line. A lambda's parameters sit straight after `fn`: `fn (item) =>` becomes `fn(item) =>`. Spaces you wrote are kept, so `$total   = 1` and a comment lined up with the ones around it stay as they are, and so does the inside of a parameter list or an expression (`$b: int=2`, `$a+$b`).
 - In a type, `|` is written without spaces: `int|uuid`, `status: draft|live`, `id|slug: int`. In a parameter list, the `|` that starts the next member of a one-of group (a `|` followed by `name:`) has a space on each side: `(as: draft|live | template: Template)`.
 - A line that runs past `print_width` (80 columns unless you [set it](#settings)) is wrapped, as described in [Long lines](#long-lines).
 - An enum's values go on one line, with commas, when they fit in `print_width`: `enum Size { small, medium, large }`. A longer enum gets one value per line, with no commas, the way a type holds one field per line. Values with a comment among them are left as written.
@@ -86,7 +86,7 @@ A line longer than `print_width` is broken where the code joins most loosely, on
 1. **A one-line function's body** moves to the next line, after the `=>`.
 2. **A chain** of `->` calls, or a pipe of `|>` steps, puts each call on its own line, one level in from where the chain starts. One call on a plain name (`$user->save(...)`) is left for its arguments to wrap, and a name no wider than an indent keeps its first call (`$s->trim()`).
 3. **A call, array or map** puts one item per line.
-4. **A lambda** that is a call's only argument breaks after its `=>`.
+4. **A lambda** that is a call's only argument moves down between the call's brackets, on a line of its own (`->filter(`, then `fn(item) => ...`, then `)`). If it is still too long there, its body breaks after the `=>`, one level further in.
 5. **A string** is broken between words, with a `\` at the end of the line so the break isn't part of it (the [`wrap_strings`](#turning-rules-off) rule).
 
 A `//` or `///` comment that runs past `print_width` is broken between words, and the words that move down join the next comment line when it carries on the same paragraph. In a doc comment, the rest of a tag (`@param`) or a list item hangs under its text. `@example` code, ``` fences, tables, headings and words too long to fit (like links) are left alone, and a line is never broken just before a word that would start something new on its own line: a tag such as `@deprecated`, a list item or a heading.
@@ -214,7 +214,7 @@ Each thing the formatter does is a rule you can turn off under `format.rules` (`
 | `spacing` | `.kscript` files: adds a missing space after commas and colons, around `=` and `=>`, and before a block's `{`. | Spacing inside lines is kept. |
 | `brace_style` | `.kscript` files: `} else {`, `} catch {` on one line. | `else` and `catch` stay on the line they're on. |
 | `wrap_chains` | `.kscript` files: puts each call of a `->` chain or `\|>` pipe that runs past `print_width` on its own line. | Chains stay on one line. |
-| `wrap_bodies` | `.kscript` files: moves a long one-line function's body (and a long lambda's, when it is a call's only argument) to the line after its `=>`. | Bodies stay on the `=>` line. |
+| `wrap_bodies` | `.kscript` files: moves a long one-line function's body to the line after its `=>`, and a long lambda that is a call's only argument onto its own line between the call's brackets. | Bodies stay on the `=>` line. |
 | `wrap_comments` | `.kscript` files: breaks a `//` or `///` comment line that runs past `print_width` between words. | Comments stay as written. |
 | `wrap_strings` | `.kscript` files: breaks a string that runs past `print_width` at a space, ending the line with `\` so the break isn't part of the string. | Long strings stay on one line. |
 

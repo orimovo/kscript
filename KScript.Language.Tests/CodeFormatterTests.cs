@@ -726,11 +726,12 @@ namespace KScript.Language.Tests
                 "$double = fn(x) =>",
                 "  $x * 2 + $offset_that_has_a_long_name + $another_offset_with_a_long_name"),
                 Fmt(Lines("$double = fn(x) => $x * 2 + $offset_that_has_a_long_name + $another_offset_with_a_long_name")));
-            // A lambda that is a call's only argument breaks after its => once nothing else fits.
+            // A lambda that is a call's only argument moves down between the call's brackets, in one piece.
             Assert.Equal(Lines(
                 "fn toggle_task(tasks, id) =>",
-                "  $tasks->map(fn(t) =>",
-                "    $t.id == $id ? $t->set(key: 'done', value: not $t.done) : $t)"),
+                "  $tasks->map(",
+                "    fn(t) => $t.id == $id ? $t->set(key: 'done', value: not $t.done) : $t",
+                "  )"),
                 Fmt(Lines("fn toggle_task(tasks, id) => $tasks->map(fn(t) => $t.id == $id ? $t->set(key: 'done', value: not $t.done) : $t)")));
             // A short one stays, and so does a match case (its value can't go on the next line).
             Assert.Equal(Lines("fn twice(x) => $x * 2"), Fmt(Lines("fn twice(x) => $x * 2")));
@@ -739,6 +740,52 @@ namespace KScript.Language.Tests
             string input = Lines("fn cached(key, compute) => @app_cache()->remember($key, $compute, ttl: $config.cache.ttl)");
             Assert.Equal(input, Fmt(input, Without(o => { o.WrapBodies = false; o.WrapChains = false; o.WrapAttributes = false; })));
         }
+
+        [Fact]
+        public void ALongCallbackMovesBetweenItsCallsBracketsInOnePiece()
+        {
+            // The callback stays whole on its own line rather than breaking after its =>.
+            Assert.Equal(Lines(
+                "const $between: string[] = $data->filter(",
+                "  fn(item) => $item->contains('is between')",
+                ")",
+                "const $at: string[] = $data->filter(fn(item) => $item->contains('is at'))",
+                "const $is: string[] = $data->filter(",
+                "  fn(item) => $item->contains('is') and !$item->contains('is at')",
+                ")"),
+                Fmt(Lines(
+                    "const $between: string[] = $data->filter(fn (item) => $item->contains('is between'))",
+                    "const $at: string[] = $data->filter(fn (item) => $item->contains('is at'))",
+                    "const $is: string[] = $data->filter(fn (item) => $item->contains('is') and !$item->contains('is at'))")));
+            // Still too long on its own line: the body breaks after the =>, one level past the fn line.
+            Assert.Equal(Lines(
+                "const $total = $orders",
+                "  ->filter(",
+                "    fn(order) =>",
+                "      $order.status == 'paid' and $order.total > 100 and $order.country == 'GB'",
+                "  )",
+                "  ->count()"),
+                Fmt(Lines("const $total = $orders->filter(fn(order) => $order.status == 'paid' and $order.total > 100 and $order.country == 'GB')->count()")));
+            // With other arguments, each argument takes its own line as before.
+            Assert.Equal(Lines(
+                "$sum = $orders->reduce(",
+                "  fn(total, order) => $total + $order.amount * $order.quantity * $order.rate,",
+                "  0",
+                ")"),
+                Fmt(Lines("$sum = $orders->reduce(fn(total, order) => $total + $order.amount * $order.quantity * $order.rate, 0)")));
+            Assert.Equal(Lines("$names = $people->map(fn(person) => $person.name)"), Fmt(Lines("$names = $people->map(fn(person) => $person.name)")));
+        }
+
+        [Theory]
+        [InlineData("$names = $people->map(fn (person) => $person.name)\n", "$names = $people->map(fn(person) => $person.name)\n")]
+        [InlineData("$names = $people->map(fn\t(person) => $person.name)\n", "$names = $people->map(fn(person) => $person.name)\n")]
+        [InlineData("$names = $people->map(fn  ( person ) => $person.name)\n", "$names = $people->map(fn( person ) => $person.name)\n")]
+        [InlineData("$double = fn (x) => $x * 2\n", "$double = fn(x) => $x * 2\n")]
+        [InlineData("type LoginName with [string] {\n  normalize: fn (c) => $c->trim()->lower()\n}\n", "type LoginName with [string] {\n  normalize: fn(c) => $c->trim()->lower()\n}\n")]
+        // Only the fn keyword: a call to something named fn keeps the space as written.
+        [InlineData("$y = @my_fn (1)\n", "$y = @my_fn (1)\n")]
+        [InlineData("echo 'fn (x)'\n", "echo 'fn (x)'\n")]
+        public void ALambdasParametersSitStraightAfterFn(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Fact]
         public void PutsEachCallOfALongChainOnItsOwnLine()
