@@ -411,7 +411,7 @@ kscript {
   import KScript.Http
 
   fn secure_headers(request: map, next: fn) {
-    return $next($request)->with_header('X-Frame-Options', 'DENY')
+    return $next($request)->with(headers: { 'X-Frame-Options': 'DENY' })
   }
 
   fn json_only(request: map, next: fn) {
@@ -555,7 +555,7 @@ kscript {
 }
 ```
 
-`@etag(value, weak: true)` makes a weak tag. You may also tag a response by hand with `->with_etag()` (a hash of its body) or `->with_etag($value)`.
+`@etag(value, weak: true)` makes a weak tag. You may also tag a response by hand with `->with(etag)` (a hash of its body) or `->with(etag_from: $value)`, adding `weak` for a weak tag.
 
 To tag every route at once, put `etag` in `http.middleware`, or in a group:
 
@@ -565,7 +565,7 @@ To tag every route at once, put `etag` in `http.middleware`, or in a group:
 
 ### Cache-Control
 
-`cache:` on a route, or the `cache_control` middleware, sets `Cache-Control` on successful `GET` answers and on `304`s. A number alone is a public max-age in seconds, so `cache: 300` gives `public, max-age=300`. Otherwise, list the directives: `public`, `private`, `no-cache`, `no-store`, `no-transform`, `must-revalidate`, `proxy-revalidate`, `must-understand`, `immutable`, `max-age=`, `s-maxage=`, `stale-while-revalidate=` and `stale-if-error=`. A directive the browser wouldn't understand is an error when the route file loads. A header the controller sets itself, with `->with_cache('no-store')`, wins.
+`cache:` on a route, or the `cache_control` middleware, sets `Cache-Control` on successful `GET` answers and on `304`s. A number alone is a public max-age in seconds, so `cache: 300` gives `public, max-age=300`. Otherwise, list the directives: `public`, `private`, `no-cache`, `no-store`, `no-transform`, `must-revalidate`, `proxy-revalidate`, `must-understand`, `immutable`, `max-age=`, `s-maxage=`, `stale-while-revalidate=` and `stale-if-error=`. A directive the browser wouldn't understand is an error when the route file loads. A header the controller sets itself, with `->with(cache: 'no-store')`, wins.
 
 ### Answers kept on the server
 
@@ -663,12 +663,22 @@ A form that uploads files is counted another way: its files may be 8 MiB in all 
 `@response()`, `@view()` and `@redirect()` give a response value, and middleware gets one back from `$next($request)`. You may read it and change it:
 
 - Read it with `.status`, `.body`, `.type`, `.headers`, `->header(name)`, `.is_ok` and `->convert(from: json)`.
-- Change it with `->with_status(code)`, `->with_header(name, value)`, `->with_type(type)`, `->with_etag(value)` and `->with_cache(directives)`. Each returns the response, so the calls chain.
-- `->with_cookie(name, value)` sets a cookie, and `->without_cookie(name)` deletes one. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with_cookie('theme', 'dark', expires: 30d, not http_only)`. `path:`, `domain:`, `secure` and `same_site: lax|strict|none` are there too.
-- `->with_header('Set-Cookie', ...)` adds a raw cookie header each time it is called, rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
+- Change it with one `->with()`, which takes what to change by name: `status:`, `type:` (the Content-Type), `headers:` (a map), `cookie:`, `etag` (a hash of the body, or `etag_from: $value` for a hash of a value, and `weak` for a weak tag) and `cache:` (Cache-Control). It returns the response, so it chains:
+
+```kscript
+import KScript.Http
+
+fn show(report: map) {
+  return @response($report)->with(status: 201, headers: { 'X-Frame-Options': 'DENY' }, etag, cache: 300)
+}
+```
+
+- `@cookie(name, value)` makes a cookie, and `->with(cookie: ...)` sets it: one cookie, or a list of them. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with(cookie: @cookie('theme', 'dark', expires: 30d, not http_only))`. `path:`, `domain:`, `secure` and `same_site: lax|strict|none` are there too.
+- `->without(cookie: 'theme')` tells the browser to delete a cookie (a name, a list of names, or `@cookie('theme', path: '/admin')` for one set with a path or domain), and `->without(headers: ['Server'])` drops headers.
+- A `Set-Cookie` in `headers:` adds a raw cookie header rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
 - `@response($answer)` given a response returns it as it is, with its status, and `@response($answer, status: 410)` changes the status.
 
-`kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with_header('Server', 'my-app')`.
+`kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with(headers: { Server: 'my-app' })`.
 
 ## Calling your own API
 

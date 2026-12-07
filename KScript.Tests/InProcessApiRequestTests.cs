@@ -152,9 +152,9 @@ public sealed class InProcessApiRequestTests : StorageFixture
                 import KScript.Http
                 Routes {
                   Get(path: /two) {
-                    return @response('ok')->with_header('Set-Cookie', 'a=1; Path=/')->with_header('Set-Cookie', 'b=2; Path=/; HttpOnly')
+                    return @response('ok')->with(headers: { 'Set-Cookie': 'a=1; Path=/' })->with(headers: { 'Set-Cookie': 'b=2; Path=/; HttpOnly' })
                   }
-                  Get(path: /one) { return @response('ok')->with_header('Set-Cookie', 'a=1') }
+                  Get(path: /one) { return @response('ok')->with(headers: { 'Set-Cookie': 'a=1' }) }
                 }
                 """),
             ("cookies.test.kscript", """

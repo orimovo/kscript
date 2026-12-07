@@ -5,5 +5,5 @@ import KScript.Http
 /// @public
 fn request_id(request: map, next: fn) {
   $id = $request.headers['x-request-id'] ?? @uuid()
-  return $next($request)->with_header('X-Request-Id', $id)
+  return $next($request)->with(headers: { 'X-Request-Id': $id })
 }
