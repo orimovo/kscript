@@ -89,6 +89,7 @@
 "UF_SpnHB1goBnjDGymuW7v":"Une route qui accepte un corps JSON",
 "Uf85jKuwXzlKRezr3FaA0S":"CI",
 "UmOwVXDsNqcajFJCT7MAeK":"Une valeur avec une règle propre à l'application",
+"Uukzs2UuJbhVn4yKTiObnH":"jusqu'à environ 2 300 jetons, plus les consignes du projet",
 "W2pxGG15kgdMwprV07yjb8":"Les consignes générées indiquent aussi aux agents comment essayer du code avant de l'écrire dans un fichier : <code>kscript -r '...'</code> exécute un extrait dans le projet, <code>kscript -</code> exécute du code reçu par un tube, et <code>kscript shell</code> affiche la valeur de chaque ligne qu'on lui envoie par un tube. <a href=\"../../guide/shell.html\">Le shell et le code en ligne</a>",
 "WGrOPwDzVwzOeZOg7_yNe8":"Les consignes générées indiquent aussi aux agents comment essayer du code avant de l'écrire dans un fichier : <code>kscript -r '...'</code> exécute un extrait dans le projet, <code>kscript -</code> exécute du code reçu par un tube, et <code>kscript shell</code> affiche la valeur de chaque ligne qu'on lui envoie par un tube. <a href=\"../guide/shell.html\">Le shell et le code en ligne</a>",
 "WLLny0J3SfqB2-ZlRzuVRJ":"<a href=\"../guide/agents/json-diagnostics.html\">Diagnostics JSON</a>",

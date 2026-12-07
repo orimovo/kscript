@@ -15,6 +15,7 @@
 "7S554hkQfXk_gQkSeQWLnX":"方法：要加引号，否则 shell 会把 &gt; 当作重定向。",
 "7ThbNpTs2SL8ZQH95y6D-3":"使用 <code>kscript make route</code> 和 <code>kscript make request</code>。路由用于选择控制器。控制器接收 <code>json: RequestType</code>，框架负责校验请求体。",
 "7iqBtkFMvESZkqOshM9405":"<a href=\"../../guide/agents/implementing-a-feature-in-an-existing-project.html\">在现有项目中实现功能</a>",
+"8CogTIIY3xjOYSkxWawpCF":"最多约 2,300 个 token，外加项目指引",
 "8HhwxRngfGHqKwKHIpwu1Z":"测试一个有效的规范化值、一个无效值，以及该功能可观察到的结果。在程序能够恢复或报告失败的地方，处理具体的错误。运行 <code>kscript check --output json --warnings-as-errors</code>、<code>kscript test</code> 和 <code>kscript fmt --check</code>。使用 <code>kscript agents</code> 刷新生成的指导内容，并报告验证结果。<a href=\"../../guide/projects.html#where-files-go-the-recommended-layout\">项目结构与生成器</a> · <a href=\"../../guide/types.html\">语义类型</a>",
 "8ixR8Uj9MWXKsBfNw4uCXt":"<a class=\"prev\" href=\"../../guide/agents/watching.html\"><span>上一页</span>观看</a><a class=\"next\" href=\"../../guide/agents/adding-project-guidance.html\"><span>下一页</span>添加项目指南</a>",
 "8qMcsTL7aaMnXo5PmGrvNt":"<code>kscript watch</code> 会根据项目代码构建项目生成的所有内容,并在文件停止变动片刻后重新构建:智能体文档、项目自身的文档(<code>.kscript/docs/project.md</code>,在 <code>kscript docs --project</code> 写入之后生成;参见 <a href=\"../../guide/web.html#docs-while-you-work\">编写时查看文档</a>),以及在设置了 <code>http.openapi.file</code> 时生成的 <a href=\"../../guide/http.html#api-docs-openapi\">OpenAPI 文档</a>。随着各个包添加其他生成文件,这些文件也会加入同一监视范围,因此只需一条命令,编辑器和 <code>kscript serve</code> 就能让它们全部与代码保持同步。",

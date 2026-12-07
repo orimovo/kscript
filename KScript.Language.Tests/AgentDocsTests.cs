@@ -276,11 +276,12 @@ namespace KScript.Language.Tests
             string section = AgentDocs.AgentsSection(AgentDocs.Read(dir));
             Assert.StartsWith(AgentDocs.Begin, section);
             Assert.Contains("Start with the [function and type index](.kscript/agents/index.md) and [package references](.kscript/agents/packages/).\n\nTo try code before putting it in a file, run `kscript -r '", section);
+            Assert.Contains("The `kscript mcp` server has `search_docs` and `lookup`: this project's `.mcp.json` sets it up for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents.", section);
             // Agents learn they can try a snippet in the project without writing a file.
             Assert.Contains("pipe a file to `kscript -`, or pipe lines to `kscript shell`", section);
             Assert.Contains("with its packages and `$config`.\n\n## KScript docs\n\n", section);
             // The docs of the installed kscript, on disk and on the command line, never the repository's (another version).
-            Assert.Contains("are Markdown files in `.kscript/agents/docs/` ([README.md](.kscript/agents/docs/README.md))", section);
+            Assert.Contains("are Markdown files in `.kscript/agents/docs/` ([README.md](.kscript/agents/docs/README.md)): grep them.", section);
             Assert.Contains("`kscript docs 'list->map' --print`", section);
             Assert.Contains("Don't use the KScript repository or website: they may describe another version.\n\n## Syntax", section);
             Assert.DoesNotContain("github.com", section);
@@ -525,6 +526,61 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void McpConfigGivesClaudeCodeTheDocsServerAndKeepsAPersonsOwnSetup()
+        {
+            const string ours = "{\n  \"mcpServers\": {\n    \"kscript\": {\n      \"command\": \"kscript\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n";
+            // No file yet: just the kscript server, which Claude Code starts in the project folder.
+            Assert.Equal(ours, AgentDocs.McpConfig(null));
+            Assert.Equal(ours, AgentDocs.McpConfig("  \n"));
+
+            // Other servers stay, with kscript added next to them.
+            string withOthers = AgentDocs.McpConfig("""
+                {
+                  // the team's tracker
+                  "mcpServers": { "tracker": { "type": "http", "url": "https://tracker.example/mcp" }, },
+                  "other": true
+                }
+                """);
+            var json = System.Text.Json.Nodes.JsonNode.Parse(withOthers);
+            Assert.Equal("https://tracker.example/mcp", (string)json["mcpServers"]["tracker"]["url"]);
+            Assert.Equal("kscript", (string)json["mcpServers"]["kscript"]["command"]);
+            Assert.True((bool)json["other"]);
+            Assert.Contains("\"kscript\"", AgentDocs.McpConfig("""{ "other": 1 }"""));
+
+            // Already there, under any name or with a full path, or not ours to read: left exactly as it is.
+            foreach (string kept in new[]
+            {
+                """{ "mcpServers": { "kscript": { "command": "/opt/kscript/bin/kscript", "args": ["mcp", "--syntax", "xml"] } } }""",
+                """{ "mcpServers": { "docs": { "command": "C:\\Tools\\kscript.exe", "args": ["mcp"] } } }""",
+                """{ "mcpServers": [] }""",
+                "[1, 2]",
+                "{ not json",
+            })
+            {
+                Assert.Same(kept, AgentDocs.McpConfig(kept));
+            }
+            Assert.Contains("\"kscript\"", AgentDocs.McpConfig("""{ "mcpServers": { "docs": { "command": "kscript", "args": ["lsp"] }, "x": 1 } }"""));
+        }
+
+        [Fact]
+        public void WriteAddsTheDocsServerToMcpJsonButCheckNeverAsksForIt()
+        {
+            Write("main.kscript", "fn one() => 1\n");
+            Assert.DoesNotContain(".mcp.json", AgentDocs.Write(dir, check: true));
+            Assert.False(File.Exists(Path.Combine(dir, ".mcp.json")));
+
+            Write(".mcp.json", """{ "mcpServers": { "tracker": { "url": "https://tracker.example/mcp" } } }""");
+            Assert.Contains(".mcp.json", AgentDocs.Write(dir));
+            Assert.Contains("\"tracker\"", Read(".mcp.json"));
+            Assert.Contains("\"kscript\"", Read(".mcp.json"));
+            Assert.Empty(AgentDocs.Write(dir));
+            Assert.Empty(AgentDocs.Write(dir, check: true));
+
+            // A watcher leaves the file to the agents output, so saving it doesn't loop.
+            Assert.True(new KScript.Language.Outputs.AgentsOutput().Owns(".mcp.json"));
+        }
+
+        [Fact]
         public void WriteKeepsFilesCurrentAndRemovesStalePackages()
         {
             Write("main.kscript", "fn one() => 1\n");
@@ -536,7 +592,7 @@ namespace KScript.Language.Tests
             Assert.True(File.Exists(Path.Combine(dir, ".kscript/agents/packages/KScript.Old.md")));
 
             changed = AgentDocs.Write(dir);
-            Assert.Equal(new[] { "AGENTS.md", ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".kscript/agents/packages/KScript.Old.md" }, changed);
+            Assert.Equal(new[] { "AGENTS.md", ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".kscript/agents/packages/KScript.Old.md", ".mcp.json" }, changed);
             Assert.False(File.Exists(Path.Combine(dir, ".kscript/agents/packages/KScript.Old.md")));
             Assert.Empty(AgentDocs.Write(dir));
             Assert.True(AgentDocs.IsEnabled(dir));

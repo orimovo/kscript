@@ -84,7 +84,7 @@ It ignores its own files, hidden folders (such as `.git` and `.kscript`), `bin`,
 
 | File | What it holds | Size |
 | --- | --- | --- |
-| `AGENTS.md` | Links to the symbol index and package references, a short KScript example, project-specific feature guidance and a checklist | up to about 2,100 tokens plus project guidance |
+| `AGENTS.md` | Links to the symbol index and package references, a short KScript example, project-specific feature guidance and a checklist | up to about 2,300 tokens plus project guidance |
 | `CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same file (made by `kscript make project`) | 1 line |
 | `.kscript/agents/index.md` | The project's routes, then one line per top-level `fn`, `type`, `enum` and `const`, by file | up to about 4,000 tokens |
 | `.kscript/agents/packages/<name>.md` | Package guidance and one line per command, method and statement | up to about 7,000 tokens each |

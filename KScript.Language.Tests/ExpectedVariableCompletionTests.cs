@@ -23,9 +23,10 @@ namespace KScript.Language.Tests
         [InlineData("fn f(label: string, count: int) => $count\necho 'item' |> @f($‸)")]
         [InlineData("fn f(counts: int[]) => $counts\necho @f([1, $‸])")]
         [InlineData("$count: int = $‸")]
-        public void Matching_types_come_first_and_ties_keep_their_normal_proximity_order(string use)
+        public void Only_matching_types_are_offered_in_their_normal_proximity_order(string use)
         {
-            Assert.Equal(new[] { "recent", "good", "wrong" }, Choices(Variables + use, "good", "recent", "wrong"));
+            // $wrong is text where an int goes: it never fits, so it isn't offered (the one rule in Completion.Fitting.cs).
+            Assert.Equal(new[] { "recent", "good" }, Choices(Variables + use, "good", "recent", "wrong"));
         }
 
         [Theory]
@@ -42,14 +43,14 @@ namespace KScript.Language.Tests
         public void List_slots_compare_element_types()
         {
             const string code = "$counts: int[] = [1]\n$labels: string[] = ['new']\nfn f(v: int[]) => $v\necho @f($‸)";
-            Assert.Equal(new[] { "counts", "labels" }, Choices(code, "counts", "labels"));
+            Assert.Equal(new[] { "counts" }, Choices(code, "counts", "labels"));
         }
 
         [Fact]
-        public void Enum_slots_prefer_variables_declared_with_the_same_enum()
+        public void Enum_slots_offer_only_variables_declared_with_the_same_enum()
         {
             const string code = "enum Mode { quiet, loud }\nfn f(v: Mode) => $v\n$good: Mode = quiet\n$wrong: string = 'other'\necho @f($‸)";
-            Assert.Equal(new[] { "good", "wrong" }, Choices(code, "good", "wrong"));
+            Assert.Equal(new[] { "good" }, Choices(code, "good", "wrong"));
         }
     }
 }

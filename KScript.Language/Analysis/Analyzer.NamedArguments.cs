@@ -276,6 +276,12 @@ namespace KScript.Language.Analysis
                 CheckLiteralFits("@" + ((CommandCallNode)a.Value).Name, slot.Type, region.Source.ToSource(a.Value.Span), null, 0);
                 return;
             }
+            if (slot.IsEnum && slot.ScriptParameter && WrittenValueProblem(a.Value, slot.Type) is string notOne)
+            {
+                // @paint(mode: []) for mode: Status: a list is never one of the enum's words.
+                Report(region.Source.ToSource(a.Value.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, $"The '{slot.Name}' argument needs {slot.Type}, but {notOne}.");
+                return;
+            }
             if (slot.Type == null || slot.IsEnum)
             {
                 return;

@@ -110,7 +110,7 @@ namespace KScript.Language.Agents
         public const int ExampleLimit = 100;
 
         /// <summary>Budgets in characters (about four to a token): AGENTS.md's section, index.md and each package file. KScript.Core is the biggest package file, with the methods of every native type.</summary>
-        public static int AgentsBudget = 8500;
+        public static int AgentsBudget = 9200;
         public static int IndexBudget = 16000;
         public static int PackageBudget = 64000;
 
@@ -422,8 +422,9 @@ namespace KScript.Language.Agents
             w.Append($"Start with the [function and type index]({Folder}/index.md) and [package references]({Folder}/packages/).\n\n");
             w.Append("To try code before putting it in a file, run `kscript -r '$prices = [2.5, 4]; echo $prices->sum()'` (single quotes; `;` separates statements), pipe a file to `kscript -`, or pipe lines to `kscript shell`, which prints each line's value and type. All three run in this project, with its packages and `$config`.\n\n");
             w.Append("## KScript docs\n\n");
-            w.Append($"The full KScript docs for the installed kscript, with examples in this project's syntax, are Markdown files in `{DocsFolder}/` ([README.md]({DocsFolder}/README.md)): search them with grep. They aren't committed; `kscript agents` writes them. ");
-            w.Append("To print a guide, a name or a search: `kscript docs http --print`, `kscript docs @read_json --print`, `kscript docs 'list->map' --print`, `kscript docs 'read a json file' --print`. ");
+            w.Append($"The full docs of the installed kscript, examples in this project's syntax, are Markdown files in `{DocsFolder}/` ([README.md]({DocsFolder}/README.md)): grep them. `kscript agents` writes them (not committed). ");
+            w.Append("Print a guide, name or search: `kscript docs http --print`, `kscript docs 'list->map' --print`, `kscript docs 'read a json file' --print`. ");
+            w.Append("The `kscript mcp` server has `search_docs` and `lookup`: this project's `.mcp.json` sets it up for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents. ");
             w.Append("Don't use the KScript repository or website: they may describe another version.\n\n");
             int guidanceAt = w.Length;
             w.Append("## Syntax\n\n");
@@ -866,6 +867,7 @@ namespace KScript.Language.Agents
                     if (!check) File.Delete(stale);
                 }
             }
+            if (!check && WriteMcpConfig(project.Root)) changed.Add(McpFile);
             return changed;
         }
 

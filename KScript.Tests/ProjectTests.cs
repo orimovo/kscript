@@ -510,7 +510,7 @@ public class MakeProjectTests : IDisposable
         // The KScript docs for coding agents (written once kscript has started) come from this machine's kscript and ignore themselves in git.
         var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Where(f => !f.StartsWith(".kscript/agents/docs/", StringComparison.Ordinal)).OrderBy(f => f, StringComparer.Ordinal);
-        Assert.Equal(new[] { ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "kscript.json", "main.kscript", "tests/main.test.kscript" }, files);
+        Assert.Equal(new[] { ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".mcp.json", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "kscript.json", "main.kscript", "tests/main.test.kscript" }, files);
         Assert.Contains("@greeting(name: string): string", File.ReadAllText(Path.Combine(root, ".kscript", "agents", "index.md")));
         Assert.Equal("@AGENTS.md\n", File.ReadAllText(Path.Combine(root, "CLAUDE.md")));
         Assert.Contains("kscript main.kscript    run the script", output);
@@ -547,7 +547,7 @@ public class MakeProjectTests : IDisposable
         // The KScript docs for coding agents (written once kscript has started) come from this machine's kscript and ignore themselves in git.
         var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Where(f => !f.StartsWith(".kscript/agents/docs/", StringComparison.Ordinal)).OrderBy(f => f, StringComparer.Ordinal);
-        Assert.Equal(new[] { ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".kscript/agents/packages/KScript.Http.md", ".kscript/agents/packages/KScript.Web.md", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "_layout.html", "controllers/hello.kscript", "index.html", "kscript.json", "main.kscript", "routes/api.kscript", "site.css", "tests/hello.test.kscript", "tests/main.test.kscript" }, files);
+        Assert.Equal(new[] { ".kscript/agents/index.md", ".kscript/agents/packages/KScript.Core.md", ".kscript/agents/packages/KScript.Http.md", ".kscript/agents/packages/KScript.Web.md", ".mcp.json", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "_layout.html", "controllers/hello.kscript", "index.html", "kscript.json", "main.kscript", "routes/api.kscript", "site.css", "tests/hello.test.kscript", "tests/main.test.kscript" }, files);
         Assert.Contains("kscript serve           serve the site at http://localhost:8080", output);
         Assert.Contains("kscript routes", output);
 
