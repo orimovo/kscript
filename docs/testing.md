@@ -263,6 +263,7 @@ kscript test tests/cart tests/api.test.kscript   # a folder and a file
 kscript test --filter "cart › adds"       # only tests whose full name contains the text (any case)
 kscript test --timeout 30                 # seconds per test (0: no limit)
 kscript test --junit test-results.xml     # also write a JUnit XML report
+kscript test --compact                    # a line for each file, and only the failed tests in full
 ```
 
 `kscript tests/cart.test.kscript` runs one file too.
@@ -270,6 +271,19 @@ kscript test --junit test-results.xml     # also write a JUnit XML report
 Passwords are hashed at the lowest cost during `kscript test`, as Laravel's test settings do, so a test that signs someone in takes milliseconds rather than a quarter of a second per hash. The hashes still verify. Set `KSCRIPT_FAST_PASSWORD_HASHING=0` to test with the full cost.
 
 Colours are used when the output is a terminal; set `NO_COLOR` to turn them off or `FORCE_COLOR` to keep them. Ctrl+C stops the run after the current test.
+
+`--compact` keeps a long run short, as Pest's `--compact` does: each file is one `PASS` line, and only a test that failed is shown, with its message, where it failed and what it printed. The totals at the end are the same. CI logs use it so that a failure is easy to find.
+
+```text
+   PASS  tests/cart.test.kscript
+   PASS  tests/prices.test.kscript
+   FAIL  tests/checkout.test.kscript
+  ✗ checkout › adds the delivery charge (3 ms)
+      Expected 49.99 to equal 54.99, but it was 49.99.
+      at tests/checkout.test.kscript:12:5
+
+  Tests:    1 failed, 37 passed, 38 total
+```
 
 `--junit` writes the results in the JUnit XML format that GitHub Actions reporters, GitLab, Jenkins and Azure Pipelines can show. A failed check is a `<failure>`, another error is an `<error>`, and a file that couldn't run is reported as an `<error>` on a test named `(load)`.
 
