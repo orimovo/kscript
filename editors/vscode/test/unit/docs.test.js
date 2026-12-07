@@ -41,7 +41,7 @@ test('a popup with no signature has no empty code block', () => {
 test('the full page only runs its own scripts and the docs site script', () => {
   const html = pageHtml(shape, { css: 'body{}', js: 'window.docs=1;' }, { nonce: 'abc123', cspSource: 'vscode-resource:', dark: true });
   assert.match(html, /Content-Security-Policy" content="default-src 'none'; [^"]*script-src 'nonce-abc123'/);
-  const scripts = html.match(/<script[^>]*>/g);
+  const scripts = html.match(/<script[^>]*>/gi);
   assert.ok(scripts.length >= 2 && scripts.every((s) => s.includes('nonce="abc123"')), 'every script carries the nonce: ' + scripts);
   assert.ok(html.includes('window.docs=1;'), 'the docs site script makes the examples runnable');
   assert.ok(html.includes('<pre class="try">echo 1</pre>'), 'the entry HTML is on the page');
@@ -56,7 +56,7 @@ test('the full page escapes the title', () => {
 test('the pane only runs its own script', () => {
   const html = paneHtml({ nonce: 'xyz', cspSource: 'vscode-resource:' });
   assert.match(html, /script-src 'nonce-xyz'/);
-  assert.ok(html.match(/<script[^>]*>/g).every((s) => s.includes('nonce="xyz"')));
+  assert.ok(html.match(/<script[^>]*>/gi).every((s) => s.includes('nonce="xyz"')));
   assert.ok(html.includes('Search the KScript docs'));
 });
 
@@ -86,7 +86,7 @@ test('the pane shows what it follows, and a Pin button, over the docs it shows',
   assert.ok(html.includes('<h1 class="entry-title">Shape</h1>') && html.includes('<pre class="try">echo 1</pre>'), 'the entry is in the pane');
   assert.ok(html.includes('data-open="Shape"'), 'the full page opens from the pane');
   assert.ok(html.includes('window.docs=1;'), 'the examples run in the pane');
-  assert.ok(html.match(/<script[^>]*>/g).every((s) => s.includes('nonce="n1"')));
+  assert.ok(html.match(/<script[^>]*>/gi).every((s) => s.includes('nonce="n1"')));
   const pinned = paneHtml({ nonce: 'n1', cspSource: 's', shown: { status: 'Pinned', paused: true, body: '' } });
   assert.ok(pinned.includes('<button id="follow">Follow</button>') && !pinned.includes('id="pin"'), 'a pinned pane offers Follow');
 });

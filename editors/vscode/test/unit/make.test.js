@@ -38,7 +38,7 @@ test('files are made in the project the file is in: the nearest folder with a ks
 test('the view only runs its own script and searches what make can make', () => {
   const html = makeHtml({ nonce: 'abc', cspSource: 'vscode-resource:' });
   assert.match(html, /script-src 'nonce-abc'/);
-  assert.ok(html.match(/<script[^>]*>/g).every((s) => s.includes('nonce="abc"')));
+  assert.ok(html.match(/<script[^>]*>/gi).every((s) => s.includes('nonce="abc"')));
   assert.ok(html.includes('Search what kscript make can make'));
   assert.ok(html.includes('placeholder="Search: model, migration, test, route"'));
 });
