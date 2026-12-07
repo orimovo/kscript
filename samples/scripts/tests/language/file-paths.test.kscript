@@ -5,7 +5,10 @@ describe(name: 'File paths') {
   test(name: 'a path is read from the script folder') {
     $lines = @read(./data/input.txt, as: lines)
     expect($lines, same: ['3', '7'])
-    expect(@read( ./data/input.txt, as: lines )->map(.to_number())->sum(), same: 10)
+    expect(
+      @read( ./data/input.txt, as: lines )->map(.to_number())->sum(),
+      same: 10
+    )
     expect(
       @read(path: ./data/input.txt)->trim()->lines(),
       same: ['3', '7']
