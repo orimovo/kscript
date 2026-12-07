@@ -324,7 +324,7 @@ namespace KScript.Docs.Mcp
         }
 
         private static readonly Regex MethodMention = new Regex(@"->([a-z_][a-z0-9_]*)\(", RegexOptions.Compiled);
-        private static readonly Regex GuideFileLink = new Regex(@"\]\((?:\.\./)?([a-z0-9-]+)\.md(#[^)\s]*)?\)", RegexOptions.Compiled);
+        private static readonly Regex GuideFileLink = new Regex(@"\]\((?:\.\./)?([a-z0-9_-]+)\.md(#[^)\s]*)?\)", RegexOptions.Compiled);
         private static readonly Regex MethodLink = new Regex(@"\]\(#-([a-z0-9_]+)\)", RegexOptions.Compiled);
 
         /// <summary>
@@ -333,8 +333,17 @@ namespace KScript.Docs.Mcp
         /// </summary>
         private static string GuideSection(string section, string type, string format)
         {
-            string text = GuideFileLink.Replace(section, m => DocsSite.Guides.FirstOrDefault(g => g.File == m.Groups[1].Value + ".md") is DocsSite.Guide g
-                ? $"]({UriOf("/guide/" + g.Slug)}{m.Groups[2].Value})" : m.Value);
+            // ../convert.md is a guide; list.md (beside the method guide) is another type's methods, #-name one of them.
+            string text = GuideFileLink.Replace(section, m =>
+            {
+                string name = m.Groups[1].Value, fragment = m.Groups[2].Value;
+                bool sibling = !m.Value.StartsWith("](../", StringComparison.Ordinal);
+                string methodsOf = name.EndsWith("-list", StringComparison.Ordinal) ? name[..^5] + "[]" : name;
+                if (sibling && MethodGuide.For(methodsOf) != null)
+                    return $"]({UriOf(DocsSite.TypeSlug(methodsOf))}{(fragment.StartsWith("#-", StringComparison.Ordinal) ? "#m-" + Html.Slug(fragment[2..]) : fragment)})";
+                return !sibling && DocsSite.Guides.FirstOrDefault(g => g.File == name + ".md") is DocsSite.Guide g
+                    ? $"]({UriOf("/guide/" + g.Slug)}{fragment})" : m.Value;
+            });
             text = MethodLink.Replace(text, m => $"]({UriOf(DocsSite.TypeSlug(type))}#m-{Html.Slug(m.Groups[1].Value)})");
             return Guide(text, "kscript", format).TrimEnd('\n') + "\n";
         }
