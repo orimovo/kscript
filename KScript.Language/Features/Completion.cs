@@ -180,6 +180,8 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            // $line->type() == ‸ and match $line->type() { ‸ }: only types fit.
+            if (TypeNameSlotCompletions(analysis, offset, trigger) is List<CompletionItem> typeNames) return typeNames;
             // A key of a mask's symbols: the layout's characters it doesn't list yet.
             if (MaskSymbolCompletions(analysis, offset) is List<CompletionItem> symbols) return symbols;
             if (MaskValueCompletions(analysis, offset) is List<CompletionItem> maskValues) return maskValues;

@@ -74,5 +74,35 @@ namespace KScript.Language.Analysis
                 }
             }
         }
+
+        /// <summary>
+        /// <paramref name="type"/> and every type made from it, however far down (<c>type X with [Parent]</c> or
+        /// <c>type X extends Parent</c>), in this file, its imports and the project's native type files: what
+        /// <c>->type()</c> can give for a value of <paramref name="type"/>. Just the type when nothing is made from it.
+        /// </summary>
+        internal IEnumerable<string> TypeFamily(string type)
+        {
+            List<MarkupElement> types = ImportedDocuments().Prepend(result.Markup)
+                .SelectMany(doc => doc.DescendantElements().Where(t => IsKScriptElementName(t, "type"))).ToList();
+            var seen = new HashSet<string>(StringComparer.Ordinal) { type };
+            var queue = new Queue<string>(seen);
+            yield return type;
+            while (queue.Count > 0)
+            {
+                string parent = queue.Dequeue();
+                foreach (MarkupElement child in types)
+                {
+                    string name = child.GetAttributeValue("name")?.Trim();
+                    if (string.IsNullOrEmpty(name) || seen.Contains(name)) continue;
+                    List<string> bases = WithNames(child);
+                    bool made = bases.Count == 1 && TypeInference.WithoutTypeArguments(bases[0]) == parent
+                        || child.GetAttributeValue("extends")?.Trim() == parent;
+                    if (!made) continue;
+                    seen.Add(name);
+                    queue.Enqueue(name);
+                    yield return name;
+                }
+            }
+        }
     }
 }

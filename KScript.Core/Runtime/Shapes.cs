@@ -278,7 +278,7 @@ namespace KScript.Runtime
         /// <summary>The kind of value, using the record's name where applicable.</summary>
         public static string TypeName(object value) => value is Record r ? r.Type.Name : value is ErrorValue ? "error" : Values.TypeOf(value);
 
-        internal static string RuntimeTypeName(object value) => Values.Unwrap(value) switch
+        internal static string RuntimeTypeName(object value) => value is RefinedValue refined ? refined.Type.Name : Values.Unwrap(value) switch
         {
             List<object> list => ListElementType(list) + "[]",
             // A set of one type says so, as set(of: string) is written; an empty or mixed set is just set.

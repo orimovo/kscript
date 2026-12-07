@@ -330,6 +330,7 @@ namespace KScript.Language.Analysis
                         if (!ReferenceEquals(child, match.Subject)) AnalyzeExpr(child, region, arms, ExprContext.Value);
                     }
                     CheckMatchArmChoices(match, region);
+                    CheckMatchedTypeNames(match, region);
                     return;
                 }
 

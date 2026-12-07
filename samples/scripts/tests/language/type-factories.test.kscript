@@ -159,3 +159,27 @@ describe(name: 'try each') {
     expect((try each '7' |> NumberEntry, @word)->is_a(NumberEntry), same: true)
   }
 }
+
+describe(name: '->type() on a value a factory made') {
+  test(name: 'it names the type the factory picked, not the string it is made from') {
+    expect(MicrowaveButton('42')->type(), same: 'NumberEntry')
+    expect(MicrowaveButton('<')->type(), same: 'BackspaceEntry')
+  }
+
+  test(name: 'a match on ->type() takes the arm that names that type') {
+    $kinds = @parse_buttons('7 [*2] <')
+      ->map(fn(button) => match $button->type() {
+        NumberEntry => 'number'
+        MultiplierEntry => 'multiplier'
+        _ => 'other'
+      })
+    expect($kinds, same: ['number', 'multiplier', 'other'])
+  }
+
+  test(name: 'it compares equal with the type written bare or quoted') {
+    $button = MicrowaveButton('[*3]')
+    expect($button->type() == MultiplierEntry, same: true)
+    expect($button->type() == 'MultiplierEntry', same: true)
+    expect($button->type() != NumberEntry, same: true)
+  }
+}

@@ -194,6 +194,7 @@ namespace KScript.Language.Analysis
         private void CheckEqualityKinds(BinaryNode compare, ExpressionRegion region)
         {
             CheckComparedChoice(compare, region);
+            CheckComparedTypeName(compare, region);
             if (compare.Operator is not ("==" or "!=")) return;
             (ExprNode number, LiteralNode text) = compare.Right is LiteralNode { Kind: LiteralKind.String, Template: null } right ? (compare.Left, right)
                 : compare.Left is LiteralNode { Kind: LiteralKind.String, Template: null } left ? (compare.Right, left) : (null, null);
