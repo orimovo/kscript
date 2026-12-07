@@ -31,6 +31,34 @@ public class TestCommandTests
     }
 
     [Fact]
+    public void Compact_prints_a_line_for_each_file_and_only_the_failed_tests()
+    {
+        using var site = new TempSite(
+            ("tests/cart.test.kscript", "test(name: 'adds up') {\n  expect(1 + 1, equals: 2)\n}\n"),
+            ("tests/checkout.test.kscript",
+                "test(name: 'still adds up') {\n  expect(2 + 2, equals: 4)\n}\n\ntest(name: 'adds the delivery charge') {\n  expect(49.99, equals: 54.99)\n}\n"));
+
+        // Discover reads paths against the process's folder, so the folder is given in full.
+        string tests = Path.Combine(site.Root, "tests");
+        var (code, output, _) = Command(site.Root, tests, "--compact");
+
+        Assert.Equal(1, code);
+        // Each file is one labelled line; only the test that failed is listed, with its message and where it failed.
+        Assert.Contains("PASS  tests/cart.test.kscript\n", output);
+        Assert.Contains("FAIL  tests/checkout.test.kscript\n", output);
+        Assert.DoesNotContain("adds up", output);
+        Assert.Contains("✗ adds the delivery charge", output);
+        Assert.Contains("Expected 49.99 to equal 54.99", output);
+        Assert.Contains("checkout.test.kscript:6", output);
+        // A passing file has no blank line under it, so the files stay one line each.
+        Assert.DoesNotContain("PASS  tests/cart.test.kscript\n\n", output);
+        Assert.Contains("1 failed, 2 passed, 3 total", output);
+
+        // Without it, every test is listed.
+        Assert.Contains("✓ adds up", Command(site.Root, tests).Out);
+    }
+
+    [Fact]
     public void Options_help_and_the_current_project()
     {
         using var site = new TempSite(
