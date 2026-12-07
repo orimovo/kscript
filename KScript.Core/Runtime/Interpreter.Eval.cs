@@ -1128,10 +1128,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The longest text 'ab' * n makes.</summary>
-        private const int MaxRepeatedLength = 100_000_000;
+        internal const int MaxRepeatedLength = 100_000_000;
 
         /// <summary>The most items a list made with + may hold, so a few doublings can't fill the memory.</summary>
-        private const int MaxJoinedItems = 50_000_000;
+        internal const int MaxJoinedItems = 50_000_000;
 
         private object HandleCompare(BinaryNode bin, object other, CommandCallNode word, EvalContext ctx)
         {
@@ -1474,6 +1474,7 @@ namespace KScript.Runtime
                 string name = node.Name;
                 if (node.Operator != "=")
                 {
+                    if (node.Operator == "+=" && scope.TryAppend(name, value, this, ctx.Module)) return;
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
                     AtName(() => scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module)));

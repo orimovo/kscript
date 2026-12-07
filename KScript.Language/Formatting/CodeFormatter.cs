@@ -60,6 +60,10 @@ namespace KScript.Language.Formatting
                 _ => DominantEndOfLine(body),
             };
             string lf = body.Replace("\r\n", "\n");
+            // What the file means is compared with its lines ended as the formatter works on them: the result has them
+            // ended again as the file had them, inside a multi-line string too, so a file checked out with \r\n (as
+            // Git does on Windows) isn't told that tidying it changes its text.
+            MarkupDocument unformatted = ReferenceEquals(lf, body) || lf == body ? original : CodeParser.Parse(lf);
 
             // The full set of rules first; if the result means something else, only the line layout; else nothing.
             string where = null, fullWhere = null;
@@ -68,7 +72,7 @@ namespace KScript.Language.Formatting
                 string formatted = Run(lf, options, full, rules);
                 if (Tamper != null) formatted = Tamper(formatted);
                 MarkupDocument candidate = CodeParser.Parse(formatted);
-                if (CodeMeaning.Same(original, candidate, out where))
+                if (CodeMeaning.Same(unformatted, candidate, out where))
                 {
                     formatted = FormatComponentHtml(candidate, options, rules);
                     return new FormatResult

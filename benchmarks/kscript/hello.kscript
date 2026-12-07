@@ -1,0 +1,2 @@
+// Startup: the time to run a one-line script.
+echo 'hello'

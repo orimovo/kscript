@@ -433,6 +433,7 @@ namespace KScript.Runtime
             switch (type)
             {
                 case "number" or "float" when value is double:
+                case "int" when value is double whole && Math.Truncate(whole) == whole:
                 case "string" when value is string:
                 case "bool" when value is bool:
                 case "map" when value is Dictionary<string, object>:

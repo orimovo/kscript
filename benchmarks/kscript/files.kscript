@@ -1,0 +1,17 @@
+// Files: write 200,000 lines to a file, read them back and add them up.
+import KScript.IO
+
+$path = @join_path(base: @temp_folder(), ['kscript-bench-files.txt'])
+$lines: string[] = []
+for i in 0..200000 {
+  $lines += ["{ $i },line { $i }"]
+}
+$newline = "
+"
+@write_text($path, $lines->join($newline))
+$total = 0
+for line in @read_lines($path) {
+  $total += $line->split(',')[0]->to_int()
+}
+@delete($path)
+echo $total

@@ -507,6 +507,8 @@ namespace KScript.Language.Tests
         {
             Assert.Equal("if yes {\r\n  echo 1\r\n}\r\n", Fmt("if yes {\r\necho 1\r\n}\r\n"));
             Assert.Equal("$a = 1\r\n", Fmt("$a = 1\n", new FormatOptions { EndOfLine = EndOfLine.CrLf }));
+            // A string that holds a line break keeps it as the file ends its lines, as Git checks files out on Windows.
+            Assert.Equal("$newline = \"\r\n\"\r\necho $newline\r\n", Fmt("$newline = \"\r\n\"\r\necho $newline\r\n"));
         }
 
         [Fact]

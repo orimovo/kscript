@@ -1,0 +1,12 @@
+// Text: build a long string piece by piece, then split it and measure the
+// words.
+$text = ''
+for i in 0..200000 {
+  $text += "word{ $i % 100 } "
+}
+$words = $text->trim()->split(' ')
+$letters = 0
+for word in $words {
+  $letters += $word->count()
+}
+echo "{ $words->count() } { $letters } { $text->upper()->contains('WORD99') }"
