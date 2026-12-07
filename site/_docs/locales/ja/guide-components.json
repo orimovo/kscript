@@ -308,6 +308,7 @@
 "gF7cYtcsp47ONd-_l8Ygwi":"ルートの<code>{post}</code>が指定するレコード。",
 "gJguN_XIb2c0uhU-UYqGQl":"<code>on-event</code>と名前付きの<code>on-action</code>",
 "gXfSCs1vNU7VTexJdmXfOW":"KScriptは<code>&lt;item-card /&gt;</code>を<code>_components/item-card.kscript</code>や<code>_components/item-card.html</code>などのコンポーネントに解決します。",
+"ggIDhDZfyaVATnLeT1S-_b":"最初は答えが隠れています。<strong>Opening hours</strong> をクリックすると <code>$open</code> が <code>true</code> に切り替わり、ブロックが再描画されて答えが表示されます。もう一度クリックすると、再び非表示になります。",
 "ghkaG7PcubW4cwYEjAOSpa":"<a href=\"../../guide/components/nesting-identity-and-lazy-rendering.html\">ネスト、識別、遅延レンダリング</a>",
 "gmPcodYEjmxU4myOPKnWHY":"読み取る内容",
 "gonfYsxV_NPZLdW7xKXJlw":"<a href=\"../guide/components/actions-and-browser-events.html\">アクションとブラウザイベント</a>",

@@ -11,6 +11,7 @@
 "0arAFiLlZJ-1v1Mx243JBQ":"これらはいずれもページを返すため、連結して使えます。存在しないページは <code>NotFound</code> エラーになります。<code>@emit_event()</code>(または <code>emit:</code>)で送信されたイベントは、ブラウザーと同じように他のブロックの <code>on-event</code> リスナーに届きます。届け先は <code>target:</code> で指定されたブロック、またはリッスンしているすべてのブロックです。",
 "0kSt18TAyIza-nI6VtboMM":"<a href=\"#testing-an-api\">API のテスト</a>",
 "1Jgp0ByrJr0KfsO5TS-9sS":"<code>-&gt;fill(field, value)</code> は、そのフィールドにバインドされた入力に入力し、<code>-&gt;submit(text?)</code> はフォームの送信時処理を実行します。",
+"1NEgscHgm5pmPmX1Fs5kJP":"<code>kscript make test checkout</code> は、プロジェクトに <code>tests/checkout.test.kscript</code> を作成します（<code>.test.ks.xml</code> 用の <code>--syntax xml</code>）。",
 "1R2_G4KDe1v1JKVwm1jQau":"<a href=\"#whole-scripts\">スクリプト全体</a>",
 "1e2nUgOrjM-QNtiMCC1GuT":"パスを指定せずに<code>kscript test</code>を実行すると、現在のプロジェクト内のすべてのテストファイルが実行されます。プロジェクトとは、最も近い<code>kscript.json</code>があるフォルダ、またはそれがない場合は現在のフォルダです。名前が<code>.</code>で始まるフォルダ、および<code>node_modules</code>、<code>bin</code>、<code>obj</code>は除外されます。フォルダやファイルを指定したり、名前でテストを選んだりすることもできます。",
 "1mhq9AAzZqS1zL5VmWBI3G":"<a href=\"../../guide/testing/introduction.html\" aria-current=\"page\">はじめに</a>",

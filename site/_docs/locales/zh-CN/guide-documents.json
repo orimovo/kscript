@@ -224,6 +224,7 @@
 "wEqIYbJn2iqXxhcPdTZfPW":"<a href=\"../../guide/documents/maths.html\">数学公式</a>",
 "wFjYM-mwLZXAW3MEuzged5":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>上一页</span>测试任务</a><a class=\"next\" href=\"../guide/documents/introduction.html\"><span>下一页</span>简介</a>",
 "wXia523NtEHo2YQMWU47KZ":"默认的表格线：<code>booktabs</code>、<code>grid</code> 或 <code>none</code>。",
+"wosx3BkbmBHRxW1r0N_xXQ":"在 <code>survey.md</code> 中，该注释会在末尾变为脚注 1，而 <code>Section [#methods]</code> 显示为 <code>Section 1</code>，并链接到“方法”标题。",
 "x9MxjGZ2XXBFeQO0_R5lNM":"<a href=\"../guide/documents/markdown.html\">Markdown</a>",
 "xD-7R7UG7irPD-r_3fkSmG":"模板",
 "xJM6kMN1UtVsDGt91fEJ-G":"<code>@document_templates()</code> 列出了这些模板。",

@@ -24,6 +24,12 @@ Stylesheets import `KScript.Style` for you, so its helpers, such as `@rem` and `
 
 Write a KScript expression in braces wherever CSS takes a value: `{$name}`, `{@rem(24)}`. A `{` is KScript only when `$name`, `@name(` or `!` comes next. Every other brace is CSS, and Sass's own `#{$var}` is left alone.
 
+```css
+<let name="gap" value="24" />
+.card { padding: {@rem($gap)}; }              /* padding: 1.5rem; */
+.card:empty { display: none; }                /* a CSS brace: left as written */
+```
+
 Inside a CSS string, a `<` is plain text, so `content: "<b>"` and an inline SVG in `url("data:image/svg+xml,<svg …>")` are left as written.
 
 ### Control tags
@@ -179,6 +185,16 @@ import KScript.Style
 
 `kscript serve` compiles `theme.ks.css` on each request for `theme.css`, unless a real `theme.css` is there, and never serves the `.ks.css` source itself. When a stylesheet fails, the error comes back as a CSS comment with status 500. The Team example site defines its styles in `Example Sites/team/site.ks.css`, and links to `/site.css` from its layout.
 
+```html
+<!-- _layout.html: the page asks for theme.css, and kscript serve compiles theme.ks.css for it -->
+<link rel="stylesheet" href="/theme.css">
+```
+
 ### Sass
 
 A `.ks.scss` or `.ks.sass` stylesheet compiles to ordinary Sass, which then goes through your own Sass compiler. Run `kscript css` on the KScript source before the project's Sass compiler runs.
+
+```sh
+kscript css styles/theme.ks.scss    # writes styles/theme.scss
+sass styles/theme.scss site/theme.css
+```

@@ -162,6 +162,7 @@
 "KGZyhS_hBFG1-qlx6YwNDO":"<a class=\"prev\" href=\"../../guide/data/relations.html\"><span>上一页</span>关系</a><a class=\"next\" href=\"../../guide/data/raw-sql.html\"><span>下一页</span>原生 SQL</a>",
 "KRt_Q35uQ-eJXkaggUYEHL":"撤销最近的两个迁移。",
 "KZQBO86gx_k_YVhM29NQvN":"<a href=\"#creating-records\">创建记录</a>",
+"KZiXD--g8S-f9wDs2ZnsWz":"使用 <code>extra: keep</code> 时，优惠券会保留在记录中但不做存储；默认情况下，即 <code>extra: drop</code>，则会被省略。",
 "KcuCLHZ9MXisgG4IxEpPdt":"<a class=\"prev\" href=\"../../guide/data/errors.html\"><span>上一页</span>错误</a><a class=\"next\" href=\"../../guide/data/testing-with-a-database.html\"><span>下一页</span>使用数据库进行测试</a>",
 "KrjWI4VeE590JFLvkJafyE":"定义关系",
 "KyrNAw7SQdtNqjArFY-aVo":"<a href=\"../../guide/data/models.html\">模型</a>",

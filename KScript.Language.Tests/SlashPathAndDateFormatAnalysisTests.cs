@@ -31,6 +31,8 @@ namespace KScript.Language.Tests
         [InlineData("/a,b\"/i, \"x\"", TokenKind.Regex, 7)]
         [InlineData("/I can't/i, 'x')", TokenKind.Regex, 10)]
         [InlineData("/a b/i)", TokenKind.Regex, 6)]
+        [InlineData("/prices, cache: 300)   // public, max-age=300", TokenKind.SlashPath, 7)]
+        [InlineData("/a b/   // a note", TokenKind.Regex, 5)]
         public void TheLexerTellsSlashPathsFromRegexes(string text, TokenKind kind, int length)
         {
             Token first = Lexer.Tokenize(text)[0];
@@ -91,6 +93,17 @@ namespace KScript.Language.Tests
             Assert.Contains(tokens, t => t.Kind == TokenKind.SlashPath && t.Span.Length == 4);
             Assert.DoesNotContain(tokens, t => t.Kind == TokenKind.Regex);
             Assert.Contains(tokens, t => t.Kind == TokenKind.String);
+        }
+
+        [Fact]
+        public void ABarePathBeforeACommentIsNotARegex()
+        {
+            // The first / of a // comment once read as the end of a regex: /prices, ... ) /.
+            const string routes = "import KScript.Http\n\nRoutes {\n  Get(path: /prices, redirect: \"/menu\", cache: 300) // public, max-age=300\n  Get(path: /basket, redirect: \"/menu\") // kept\n}\n";
+            DocumentAnalysis a = Code(routes, "routes.kscript");
+            Assert.DoesNotContain(a.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Equal(routes, KScript.Language.Formatting.Formatter.Format(routes, "routes.kscript").Text);
+            Assert.DoesNotContain(Lexer.Tokenize(routes), t => t.Kind == TokenKind.Regex);
         }
 
         [Fact]

@@ -1,6 +1,7 @@
 {
 "00-e59v9fu_DtwrISfPev9":"<a href=\"../guide/mcp/what-the-assistant-gets.html\">Was der Assistent erhält</a>",
 "057M5l2TSGhY8IveBtw0lk":"KI-Assistenten (MCP)",
+"0MDSnm2SYv7NzQSNuXh9nX":"Das Teeladen-Projekt, egal wo der Assistent gestartet wird.",
 "0ainUsPgq3Vn-Kde5zBdmq":"Stell dem Assistenten eine Frage, die nur diese Dokumentation beantworten kann, zum Beispiel <em>&quot;Welcher KScript-Befehl liest eine JSON-Datei, und was gibt er zurück?&quot;</em>. Er sollte <code>lookup</code> oder <code>search_docs</code> aufrufen und mit <code>@read_json</code> antworten. Die meisten Assistenten listen außerdem ihre Server auf: <code>claude mcp list</code>, <strong>MCP</strong> in den Einstellungen von Cursor oder <strong>MCP: List Servers</strong> in VS Code.",
 "0gGrmu5b8dzs-nZaEtPpaR":"Ein Assistent braucht den Server nicht, um die Doku zu lesen. In einem Projekt mit Agenten-Doku schreibt <code>kscript agents</code> auch die ganze KScript-Doku als Markdown-Dateien nach <code>.kscript/agents/docs</code>, und <code>kscript docs http --print</code> gibt jede Seite aus. Siehe <a href=\"../guide/agents.html#the-kscript-docs-where-agents-look\">Coding-Agenten</a>, wo auch die Doku beschrieben ist, die <code>kscript agents</code> aus deinem eigenen Code erstellt.",
 "2AcXeWXiQyluLsI8r7cScv":"Einrichtung",
@@ -22,6 +23,7 @@
 "BkZ5p5xA47DsYlcgGxlPpp":"<code>run_code</code> führt ein kurzes Skript in derselben Sandbox aus wie die Run-Schaltflächen der Dokumentation und gibt zurück, was es ausgegeben hat.",
 "BrvgoKfW66LJqN1--lzL3R":"Stell dem Assistenten eine Frage, die nur diese Dokumentation beantworten kann, zum Beispiel: \"Welcher KScript-Befehl liest eine JSON-Datei, und was gibt er zurück?\" . Er sollte lookup oder search_docs aufrufen und mit ... antworten.",
 "CrEwaPnX4py9PfumG_1be3":"<a href=\"../../guide/mcp/what-the-assistant-gets.html\">Was der Assistent bekommt</a>",
+"DWcQyt8zDnEjH8V5qbFZuH":"Http://localhost:4181/mcp.",
 "E-Qz019JW4xr05UvOq3n4P":"Füge ihn in deinem Projekt in <code>.cursor/mcp.json</code> hinzu oder für alle Projekte in <code>~/.cursor/mcp.json</code>:",
 "EPqzDu9fodYOKqxnz3t-tQ":"Cursor",
 "Eoc4Zy4dxO5IQS-UuhIjre":"Prüfen, ob es funktioniert · KScript-Dokumentation",
@@ -41,6 +43,7 @@
 "ONhvgO6fp-MYcvJ-uyo-pV":"Was der Assistent erhält · KScript-Dokumentation",
 "ORwSBw_JZV5TWvHBMST-yR":"Stattdessen unter http://localhost:4181/mcp bereitstellen.",
 "OUTGKJ81J5Os9KXYtvwC9l":"Ein Assistent braucht den Server nicht, um die Doku zu lesen. In einem Projekt mit Agenten-Doku schreibt <code>kscript agents</code> auch die ganze KScript-Doku als Markdown-Dateien nach <code>.kscript/agents/docs</code>, und <code>kscript docs http --print</code> gibt jede Seite aus. Siehe <a href=\"../../guide/agents.html#the-kscript-docs-where-agents-look\">Coding-Agenten</a>, wo auch die Doku beschrieben ist, die <code>kscript agents</code> aus deinem eigenen Code erstellt.",
+"OilZy5Suv4VuCD3UtanmZj":"Beispiele in XML, unabhängig davon, was das Projekt vorgibt.",
 "OzQbl4YNHcsS9RnijvX-pd":"<a href=\"../../guide/mcp/checking-that-it-works.html\" aria-current=\"page\">Prüfen, ob es funktioniert</a>",
 "PfBTagGCt6yPynZfeCEq6-":"<a href=\"#codex\">Codex</a>",
 "Ps1Op8cMbeGReKRjQkkZ-3":"<code>search_docs</code> durchsucht die Anleitungen und die Referenz: Pakete, Elemente, Befehle, Methoden, eingebaute Variablen und <code>kscript</code>-Befehle.",
@@ -104,5 +107,6 @@
 "xj46AnSvft0jelaMaL60dd":"<code>format_code</code> formatiert Code oder eine Datei wie <code>kscript fmt</code>, mit den Formatierungseinstellungen deines Projekts, und gibt das Ergebnis zurück.",
 "xxsqAM8dnJXHXUOsxmjQ9w":"Claude Code.",
 "yJHfHOF3moJSiRMTjU8pCX":"Syntax und Projekt",
+"yWIWyD4Qq1TvRwwnKmgX1p":"Http://localhost:5050/mcp.",
 "yyjQZC9Ny4D5VcvIZk_mBX":"<a href=\"#what-the-server-may-touch\">Worauf der Server zugreifen darf</a>"
 }

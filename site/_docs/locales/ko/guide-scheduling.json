@@ -1,6 +1,7 @@
 {
 "-BmXD7RxuZsUbNAuW8GDP9":"<a href=\"#defining-tasks\">작업 정의하기</a>",
 "-T6Wk0yqMyPacD6SVBkCfn":"<a href=\"../guide/scheduling.html\" aria-current=\"page\">작업 예약</a>",
+"004rkqgqFve_ybeR6v5kSd":"재빌드에 7분이 걸리면, 5분 시점에 예정된 실행은 건너뛰고 스케줄러가 <code>SKIP</code>를 출력합니다. 그래서 재빌드 두 개가 동시에 실행되지 않습니다. 다음 실행은 완료된 뒤 처음 맞는 5분 단위 시점에 시작됩니다.",
 "0MsnilI3Yu0utG_9pjt92C":"<code>every</code>는 자정부터 세므로, <code>every: 15m</code>는 :00, :15, :30, :45에 실행되고, <code>every: 1d</code>는 자정에 실행돼요. 시간은 crontab과 마찬가지로 기기의 현지 시간이에요.",
 "1UgcnvNQOQLzmfW3--nYqI":"실행 시점은 <a href=\"../../guide/types.html\">cron</a> 일정으로 지정합니다: <code>'0 3 * * *'</code> (매일 03:00), <code>'*/15 9-17 * * mon-fri'</code>, <code>'@hourly'</code>, <code>'@daily'</code>.",
 "2rFxeHs-Bq6ANK2gaxBVfg":"작업의 용도는 <code>kscript schedule list</code>에 표시됩니다.",
@@ -58,6 +59,8 @@
 "pIm8ehi1LGUF-ecwST0z9E":"운영 환경에서는 <code>kscript schedule work</code>을(를) <code>kscript worker</code> 옆에서 서비스로 실행하거나, 시스템의 crontab에 예정된 작업을 매분 실행하는 한 줄을 추가해요:",
 "rS1LqX-k89s5SsIKHrf3ac":"<a href=\"../../guide/scheduling/testing-tasks.html\" aria-current=\"page\">테스트 작업</a>",
 "rjc5OkFhWQf6NF9oNLEpf_":"테스트 작업 · KScript 문서",
+"tAJoHKQ07xmISYzmokTUhF":"모든 작업, 다음 실행 시각, 그리고 각 작업이 하는 일.",
+"tGv3IMW4wQXLn99fpr4MdW":"지금 feeds 작업을 실행하세요.",
 "uNaLUQbaD6CaeNCTZedGEG":"<code>without_overlapping</code>를 사용하면 마지막 실행이 끝나지 않은 작업은 건너뛰고, 스케줄러는 <code>SKIP</code>를 출력해요. 잡의 경우, 마지막 실행은 워커가 그 잡이 디스패치한 작업을 마칠 때까지 이어져요. 이 잠금은 큐의 <a href=\"../../guide/queues.html#unique-jobs\">고유 잡</a> 잠금이므로, <code>file</code> 또는 <code>database</code> 연결을 사용하면 여러 프로세스와 여러 머신에 걸쳐 유지돼요. 잠금은 최대 24시간 후에 해제되므로, 비정상 종료된 실행 때문에 작업이 영구히 멈추지는 않아요.",
 "usrEDtovzqxa4FTh7Gdwq7":"작업 정의 · KScript 문서",
 "wfhZmpqViSeq-kCg3JD2Hm":"<code>kscript schedule run --task name</code>은 시간과 상관없이 작업 하나를 즉시 실행해요. 작업 태스크가 무엇을 디스패치할지 확인하려면 <a href=\"../../guide/testing.html\">테스트</a>에서 해당 작업의 <code>-&gt;run()</code>를 호출하거나, 대신 <code>@fake_queue()</code>로 디스패치하세요.",

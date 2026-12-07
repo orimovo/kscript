@@ -132,6 +132,7 @@
 "Xsg09z0LTlvyQubiGwL5K0":"Тесты, на которые могут повлиять незафиксированные изменения.",
 "YFAFe_2eV-Fyc5GGG97brH":"<a href=\"#groups-and-hooks\">Группы и хуки</a>",
 "YrFXu4eCkuPRNfQvNaFgB3":"Преобразуйте коллекции и текст",
+"ZIcDzmELvX_jMBVnXlz10E":"<code>kscript make test checkout</code> создаёт <code>tests/checkout.test.kscript</code> в проекте (<code>--syntax xml</code> для <code>.test.ks.xml</code>).",
 "ZnCcvFherHlfGvnppc-lUf":"<a href=\"../../guide/testing/running-tests.html\">Запуск тестов</a>",
 "Zu5f8hNaL9kCozCTnyTsMH":"<code>expect_error { }</code> завершается с ошибкой, если его тело не останавливается с ошибкой. <code>type</code> проверяет тип ошибки (тип ошибки, который наследует его, тоже подходит), <code>contains</code> проверяет сообщение, а <code>as</code> сохраняет ошибку (<code>type</code>, <code>message</code>, <code>line</code>, <code>file</code>, <code>status</code>, <code>cause</code> и её поля) для дальнейших проверок:",
 "_90oz2LYh5CNGTybyICF25":"<code>expect</code> принимает сначала проверяемое значение без имени, а затем одну проверку: <code>expect($total, equals: 3)</code>. Значение каждой проверки задаётся выражением, поэтому текст нужно заключать в кавычки: <code>equals: 'hello'</code>.",

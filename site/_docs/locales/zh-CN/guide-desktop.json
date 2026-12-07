@@ -4,6 +4,7 @@
 "0owwfH3-0ueV6IWQfWbucx":"<a href=\"../../guide/desktop/inputs.html\" aria-current=\"page\">输入</a>",
 "1hIO4Tpnbu1Vxe0hXUrAUT":"<a class=\"prev\" href=\"../../guide/desktop/layout.html\"><span>上一页</span>布局</a><a class=\"next\" href=\"../../guide/compile.html\"><span>下一页</span>程序：kscript compile</a>",
 "1p9TOSew7uCj6P6XI9QLZx":"bind: $name 会将 TextBox、CheckBox、Select 或 Slider 与一个状态变量绑定。当用户更改输入时，变量随之更改，窗口会重新绘制。在 on_change 中……",
+"3RStWHZe3m2iYDzKB59GG3":"窗口尺寸为 280×160，且不可调整大小。在深色主题下，时间显示为金色；将鼠标悬停在圆角的 <strong>开始</strong> 按钮上会显示 <em>开始冲泡</em>。点击后，文字会变为 <code>Brewing</code>。",
 "4Dz0V_715LcP4eZFg55wA6":"<a href=\"../../guide/desktop/how-a-window-works.html\" aria-current=\"page\">窗口的工作方式</a>",
 "5DP4jfMo-LTOO54Kf8eTsM":"<a class=\"prev\" href=\"../../guide/desktop/inputs.html\"><span>上一页</span>输入</a><a class=\"next\" href=\"../../guide/desktop/building-the-app.html\"><span>下一页</span>构建应用</a>",
 "6W41m36hObiiDJlEm8vCne":"窗口的工作方式类似于页面中的 <live> 块。直接位于 Window 内的变量和 fn 函数只运行一次，并保存窗口的状态。其他内容都属于布局。",

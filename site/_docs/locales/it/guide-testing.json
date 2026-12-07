@@ -57,6 +57,7 @@
 "FPEehE9x7WinASaVTHWCHv":"Secondi per test (0: nessun limite)",
 "FV2G6JgCn6nx6S3JYGkhj7":"Una mappa ha queste chiavi con questi valori, e può averne altre. Una mappa annidata viene controllata allo stesso modo. Per una lista, ogni elemento deve averle.",
 "FfUlGaC0wLXM_SPzcP-yQj":"Il valore è un <code>string</code>, <code>number</code>, <code>bool</code>, <code>list</code>, <code>map</code>, <code>date</code>, <code>fn</code> o <code>null</code>.",
+"FnoUQABYZPjumM_Rz3-_LR":"<code>kscript make test checkout</code> crea <code>tests/checkout.test.kscript</code> nel progetto (<code>--syntax xml</code> per <code>.test.ks.xml</code>).",
 "FroHSRA53EICfhfSmPuQgi":"<a href=\"../guide/testing/learning-from-the-language-tests.html\">Imparare dai test del linguaggio</a>",
 "FuGRAJ4q_wVOd1N26X8cua":"Poiché conta ciò che ogni test ha effettivamente eseguito, un file di test può importare mezzo progetto e un test dipende comunque solo dal codice che ha attraversato.",
 "G8U_MXRdXxVCMQIRtcrKNT":"<a href=\"../../guide/testing/running-tests.html\">Eseguire i test</a>",

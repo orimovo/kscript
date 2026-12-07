@@ -75,6 +75,7 @@
 "9-Z_zlUwEus3zz99t5bNe_":"<a href=\"../../guide/data.html#scopes\">스코프</a>는 관계에서도 동작하며, 해당 관계의 레코드 안에서만 적용돼요: <code>$ada-&gt;posts()-&gt;live()-&gt;count()</code>은 Ada의 게시물 중 삭제되지 않은 것만 세요.",
 "93vZ9RS77nfOffCmkSlDea":"<a class=\"prev\" href=\"../../guide/data/making-a-model.html\"><span>이전</span>모델 만들기</a><a class=\"next\" href=\"../../guide/data/in-the-editor.html\"><span>다음</span>편집기에서</a>",
 "9HYT8V1GaQUjY4-dZxfEoZ":"모델은 별도의 연결 코드 없이 KScript 의 나머지 기능과 함께 동작합니다:",
+"9Im0pX04M8Q4OoSK3hPLdI":"<code>extra: keep</code>을 쓰면 쿠폰은 기록에는 남지만 저장되지 않습니다. 기본값인 <code>extra: drop</code>를 쓰면 쿠폰은 제외됩니다.",
 "9KdtbU5NVyfxy4PcOQEEgG":"<code>@sql</code>의 원시 SQL은 그대로 데이터베이스에 전달되므로, 해당 데이터베이스의 고유 방언으로 작성하세요.",
 "9WTztF-Z8c7XKyS1J0rzHC":"레코드가 삭제된 후",
 "9pv095dsZiwwLWgFbVLp3n":"설정이 없으면 데이터베이스는 프로젝트 폴더의 <code>data/app.sqlite</code>이며, <code>DATABASE_URL</code> 환경 변수가 설정되어 있으면 그 값을 사용합니다. 다른 데이터베이스를 사용하려면 <code>kscript.json</code>의 <code>config</code> 섹션에서 <code>database</code> 아래에 연결을 나열하세요:",

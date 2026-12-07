@@ -53,7 +53,12 @@ The exit code is 0 when every test passed. It is 1 when a test failed, a test fi
 
 A test file is a normal script named `name.test.kscript` or `name.test.ks.xml`. The examples here use the `.kscript` format: switch them to XML to see `<describe>`, `<test>` and `<expect>`. Test files may use KScript.Test without an `import`, and so may the editor.
 
-`kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`). `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
+`kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`).
+
+```sh
+kscript make test checkout    # tests/checkout.test.kscript
+kscript test                  # runs every test file in the project
+``` `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
 
 ### How a test file runs
 
@@ -63,6 +68,23 @@ Each file runs in its own interpreter, in two steps:
 2. Each test then runs on its own, in a new scope inside the one it was written in. It sees the file's variables and functions, and the variables of the `describe` blocks around it.
 
 A test passes if its body finishes. It fails at the first check that doesn't hold, or at any error, and the remaining tests still run. Variables a test declares belong to that test. Variables declared outside the tests are shared, so reset them in `before_each`.
+
+```kscript
+$basket = []
+
+before_each {
+  $basket = []
+}
+
+test(name: 'adding a scone') {
+  $basket = $basket->push('scone')
+  expect($basket->count(), equals: 1)
+}
+
+test(name: 'the basket starts empty again') {
+  expect($basket->count(), equals: 0)    // passes because before_each emptied it
+}
+```
 
 What a test prints with `echo` is kept, and shown under the test only when it fails.
 

@@ -197,7 +197,6 @@
 "nEi5KPuylbwTWwZic_F4H_":"インストールする kscript は事前にコンパイルされているため、ミリ秒で起動し、.NET も不要です。このビルドでできないのは、スクリプトの負荷の高いループや関数を、実行中にマシンコードへコンパイルすることです。それができると、ループや数値計算が数倍速くなり、数値の密なループはさらにずっと速くなります。各リリースには、それを行える .NET プログラムとして同じ kscript も同梱されています。それが JIT ランタイムです（<code>kscript-runtime-&lt;platform&gt;</code> アーカイブで、<a href=\"../guide/compile.html\"><code>kscript compile</code></a>もプログラムのビルドに使います）。",
 "oIedQeorEbk4-rM2EBYhYm":"保存されたバージョン",
 "orbtypRvwWEU-ftdYwYZxy":"<a href=\"../../guide/install/reading-the-docs.html\">ドキュメントの読み方</a>",
-"ot9U-PLuUS25qsp0Eroz9O":"<span class=\"code-lang\">js</span>",
 "p5K5NQICAOcNG7sR1QBrLf":"お使いのバージョン。",
 "pLUE-Nanlou4w-1BkniW2T":"すべてのコマンドは、KScript 0.50.0 で実行されるようになりました。",
 "q-l-wB2t6BKjFFUtY6UBFv":"インストール · KScriptドキュメント",
