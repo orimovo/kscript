@@ -1,7 +1,6 @@
 {
   "name": "samples",
   // Mistakes kept on purpose, so the tests can say what kscript check and the run report about them.
-  // fast-number-chains tests elif and else chains, which lint would rather see as early returns.
-  "lint": { "exclude": ["tests/mistakes/*.kscript", "tests/mistakes/sad-path", "tests/language/fast-number-chains.test.kscript"] },
+  "lint": { "exclude": ["tests/mistakes/*.kscript", "tests/mistakes/sad-path"] },
   "format": { "exclude": ["tests/mistakes/trailing-commas.kscript", "tests/mistakes/sad-path"] }
 }
