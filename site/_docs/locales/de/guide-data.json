@@ -363,6 +363,7 @@
 "omAERAoxz-QDjnY9u2pUQb":"<a href=\"../../guide/data/with-the-rest-of-kscript.html\" aria-current=\"page\">Mit dem restlichen KScript</a>",
 "omdBJk-KY7cJ_C5y1akBeg":"Optionen stehen in Klammern hinter dem Namen des Modells. Eine Option, die einfach aktiviert ist, schreibt man als nacktes Wort, die übrigen erhalten einen Wert:",
 "ovUF1-g4FTykScSnL5Rvii":"Soft Deletes",
+"p3WW9Z3KTuevWdErDQMMuA":"Mit <code>extra: keep</code> wird der Gutschein im Datensatz behalten, aber nicht gespeichert, und mit dem Standardwert <code>extra: drop</code> wird er weggelassen.",
 "pDhCkU0CYQXbCyiPU2JD_w":"Dein erstes Modell braucht keine Einrichtung. SQLite wird mit KScript ausgeliefert, und die Datenbank ist die Datei <code>data/app.sqlite</code> im Projektordner (dem Ordner mit <code>kscript.json</code> oder dem eigenen Ordner des Skripts). Wenn du zu Postgres, MySQL oder MariaDB wechselst, änderst du nur eine URL: siehe <a href=\"#connections\">Verbindungen</a>.",
 "pPFhmHP2BCS4ofFLZGuM_g":"Verbindungen und das Anlegen von Tabellen",
 "pS5hFwfRscadq0M5Y6Dwb-":"<strong>Gehört zu.</strong> <code>author: User</code> in Post speichert eine <code>author_id</code>-Spalte, einen Fremdschlüssel auf <code>users</code>. Das Modell erhält außerdem ein Feld <code>author_id</code>.",

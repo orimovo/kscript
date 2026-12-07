@@ -38,6 +38,11 @@ See `Example Sites/team` for a complete site with a layout, a component, a Markd
 
 During development, open the site in a browser and save a page, component, script, stylesheet or asset. Open HTML pages reload by themselves. `kscript serve --no-reload` turns that off. Production and compiled sites serve pages without the reload script.
 
+```sh
+kscript serve               # pages reload when you save
+kscript serve --no-reload   # they don't: refresh the browser yourself
+```
+
 Each request runs your scripts fresh, so a save shows up on the next request without restarting the server. The server doesn't parse every script again for that, though: it parses each script once and keeps the result, and parses a script again only when its text changes. When you save one controller, that controller is the only file parsed again. The pages and route files that import it pick up the new version on the next request. The route table is built again when a route file changes, or any script or file the routes reach does, such as a controller or a config file.
 
 The installed kscript hands the server to the [JIT runtime](install.md#the-jit-runtime), which runs busy routes several times faster, downloading it the first time. `kscript serve --no-jit` serves from the installed kscript instead.
@@ -266,6 +271,16 @@ A status is from 100 to 999, and header values are plain ASCII without line brea
 
 The file a URL serves comes from its path. `/people` serves `people.html`, `people.md` or `people/index.html`. A folder or file name in brackets matches any value, so `/people/42` can match `people/[id].html`, where the value is `$request.params.id`.
 
+```text
+site/
+  index.html            /
+  about.md              /about
+  people.html           /people
+  people/[id].html      /people/42, with $request.params.id as '42'
+  _layout.html          never served: it starts with _
+  helpers.kscript       never served: it is a KScript source
+```
+
 Files and folders whose names start with `_` or `.`, and KScript sources (`.kscript`, `.ks.xml` and any other `.xml`), are never served. Nor is what a project is built and run with: `Dockerfile`, `Makefile`, `package.json`, `package-lock.json`, `node_modules`, `README.md`, databases (`.sqlite`, `.sqlite3`, `.db`) and `.log` files. A file of one of those kinds that is meant to be downloaded goes in the public folder (`serve.public`), which is served as it is. An address with a backslash or an empty part (`/\example.com`, `//example.com`) names no page and no route, because browsers read those as another site's address. A symbolic link is followed to where it really leads: a link inside the site folder to a file or folder outside it, or to one of the parts above, is not served, and pages and routes can't read or write through it either. A link to another part of the site works as usual. `_404.html` is used for missing pages, and may use layouts, components and live blocks like any page.
 
 Pictures, fonts and other files that never change can live in a folder of their own: set `"public": "public"` in the `serve` section of kscript.json, and `public/brand/logo.png` is served at `/brand/logo.png`. The folder is relative to kscript.json, so it may sit beside the site folder rather than in it. A file in the site folder wins over one with the same address in the public folder, and nothing in the public folder is run as a page: an `.html` file there is sent as it is.
@@ -427,6 +442,21 @@ To drag one element onto another, mark the source with `@drag(copy, value: $item
 
 To reorder siblings, use `on-sort` on their container and a unique `sort-item="{$item.id}"` on each child. People may drag a child, or focus it and press Alt+Up or Alt+Down. `sort-axis="horizontal"` suits left-to-right lists. The handler receives `$event.item`, `$event.from` and `$event.index` (counted from 0), and the proposed `$event.order`. Check the order before saving it.
 
+Here a playlist is put in order by dragging. Each song is its own `sort-item`, so `$event.order` is the list of songs in their new order, and the handler keeps it:
+
+```html
+<live id="playlist">
+  <state name="songs" value="['Blue Monday', 'Fade Into You', 'Teardrop']" />
+  <ol on-sort="$songs = $event.order">
+    <for each="song" in="$songs">
+      <li sort-item="{$song}">{$song}</li>
+    </for>
+  </ol>
+</live>
+```
+
+Dragging **Teardrop** to the top gives `$event.item` as `'Teardrop'`, `$event.from` as `2`, `$event.index` as `0` and `$event.order` as `['Teardrop', 'Blue Monday', 'Fade Into You']`, so the list redraws in that order.
+
 ### Feedback while a request runs
 
 `live-loading` shows a status message while a request runs, `live-disable` disables a control, and `live-offline` shows an offline notice. `live-dirty` shows that an edit hasn't been sent yet, and naming a binding watches only that field. `<span role="alert" live-error></span>` shows a failed request:
@@ -448,17 +478,58 @@ To reorder siblings, use `on-sort` on their container and a unique `sort-item="{
 
 Live updates keep matching elements in place. Give repeated siblings `live-key="{$item.id}"`, so they keep their identity when they're reordered, and use `live-replace` on an element that should be rebuilt on every update. `live-cloak` hides an element until the browser runtime starts. `live-ignore` keeps a widget the browser owns as it is through updates. Keep server handlers and bindings outside that widget.
 
+```html
+<live id="tasks">
+  <state name="tasks" value="[{ id: 7, title: 'Buy milk' }, { id: 9, title: 'Post a letter' }]" />
+  <ul>
+    <for each="task" in="$tasks">
+      <li live-key="{$task.id}"><label><input type="checkbox"> {$task.title}</label></li>
+    </for>
+  </ul>
+  <div id="map" live-ignore></div>
+</live>
+```
+
+Each task keeps its element when the list is reordered, so a ticked box stays with its task, and the map a browser script draws into `#map` is left alone when the block redraws.
+
 ### Blocks inside blocks, and events between them
 
 A live block may hold another, independent one. Give the inner block a unique, stable ID so it keeps its state when the outer one redraws, and change the ID when a change should start a fresh one. Requests from the inner block carry the signed state of the blocks around it.
 
 `@emit_event('items-changed', data: $item.id, target: 'summary')` in a handler tells another block that something happened. Leave out `target` to tell the whole page. The first matching `on-event` in each block runs. `event-name="items-changed"` filters by name, and the handler reads `$event.name`, `$event.data` and `$event.source`. Check event data before saving a change.
 
+Here the basket tells the summary each time a scone is added:
+
+```html
+<live id="basket">
+  <state name="count" value="0" />
+  <button on-click="$count += 1; @emit_event('basket-changed', data: $count, target: 'summary')">Add a scone</button>
+</live>
+
+<live id="summary">
+  <state name="items" value="0" />
+  <p on-event="$items = $event.data" event-name="basket-changed">{$items} in your basket</p>
+</live>
+```
+
+After two clicks on **Add a scone**, the summary reads `2 in your basket`, because each click sends the new count to the `summary` block, whose `on-event` handler keeps it.
+
 ### Uploads, downloads and navigation
 
 A named `<input type="file" name="attachment" live-upload>` sends what was picked with its `on-change` handler, or its form's `on-submit`. The handler receives `$event.files.attachment`, a list with each file's `name`, `type`, `size` and base64 `bytes`. Uploads are limited to 8 MiB per request. Treat file names and types as the browser's word, and check the content before saving it. `live-replace` on the input clears what was picked after the action.
 
 From a handler, `@live_redirect('/account')` goes to another page on the site once the action succeeds, `@live_download('report.txt', bytes: $report->to_base64())` downloads a file, and `@skip_render()` keeps the block's HTML as it is, for an action that only changes state or sends an event.
+
+```html
+<live id="receipts">
+  <state name="picked" value="''" />
+  <input type="file" name="receipt" live-upload on-change="$picked = $event.files.receipt[0].name">
+  <p>{$picked}</p>
+  <button on-click="@live_download('sales.txt', bytes: 'Tea: 12, Cake: 7'->to_base64())">Download the sales</button>
+</live>
+```
+
+Picking `march.pdf` shows `march.pdf` under the input, and the button downloads a file named `sales.txt` that holds `Tea: 12, Cake: 7`.
 
 ### How live requests are checked
 

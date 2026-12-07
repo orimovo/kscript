@@ -466,6 +466,16 @@ A command it doesn't read is an error that names it, so nothing is left out with
 
 Handlers contain KScript statements and can call imported functions. A handler can also be a function or one of the component's methods, which is called, so `@on-click($save)` runs `fn save()`. To flip a bool field, use the `toggle:` shorthand: `@on-click(toggle: $open)` is the same as `@on-click($open = not $open)`. A bare bool such as `@on-click($open)` is an error with a quick fix to `toggle:`.
 
+```html
+<live id="faq">
+  <state name="open" value="false" />
+  <button @on-click(toggle: $open)>Opening hours</button>
+  <p @if($open)>Open 8am to 6pm, every day.</p>
+</live>
+```
+
+The answer is hidden at first. A click on **Opening hours** flips `$open` to `true`, and the block redraws with the answer showing. A second click hides it again.
+
 ### Handler shorthands
 
 A handler can name what it does instead of spelling out the statement. Each shorthand is optional: the statement form keeps working. Several shorthands run left to right in one handler, such as `@on-click(add: $draft, to: $tags, set: $draft, to: '')`. A handler holds shorthands or statements, not both.
@@ -763,6 +773,17 @@ Call `KScriptLive.call(component, 'save', payload)` with the component element o
 Run `kscript check .` from the site folder to catch invalid declarations and missing props. Put parsing, validation, and persistence logic in functions that can also be exercised by `kscript test`. A browser test should serve the project, open an actual page, perform the interaction, and assert what the visitor sees.
 
 For a streamed action, wait for an intermediate value while the request is still pending, then assert the final state and run another action. For a portal, exercise its controls at the destination, trigger a redraw, and verify it disappears when the source is removed. For in-page navigation, test Back and Forward after query and hash changes. Keep a test for a rejected action or unauthorized field when the component writes data.
+
+```kscript
+// tests/faq.test.kscript
+import KScript.Web
+
+test(name: 'the opening hours show when asked') {
+  $page = @visit('/faq')
+  expect($page.text, not_contains: 'Open 8am')
+  expect($page->click('Opening hours').text, contains: 'Open 8am to 6pm')
+}
+```
 
 ## Troubleshoot
 

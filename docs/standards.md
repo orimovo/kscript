@@ -27,6 +27,11 @@ To use a standard, name it in `kscript.json`:
 
 It writes the formatter's layout out in full: `print_width` 80, `max_blank_lines` 1, `end_of_line` auto, and every format rule on. The indent is left to the editor's tab settings (2 for `kscript fmt`), so set `format.indent` in your own standard to pin it.
 
+```jsonc
+// kscript.json: the recommended rules, with a four-space indent
+{ "standard": "kscript:recommended", "format": { "indent": 4 } }
+```
+
 ### kscript:strict
 
 `kscript:strict` extends `kscript:recommended`. Its style rules are errors, and `lint.warnings_as_errors` is on, so `kscript check` fails on any warning. It changes lint severities only; [strict types](language.md#strict-types), which hold every value to a proven type, are turned on with `strict` in a file or `"strict": true` in kscript.json:
@@ -101,6 +106,15 @@ Settings are applied in layers, and later layers win:
 3. `kscript.json`'s own `lint` and `format` settings.
 
 Settings are replaced one at a time, as is each format rule and each lint code, so a project that changes `print_width` keeps the rest of its standard. `preserve` is replaced as a whole list.
+
+```jsonc
+// kscript.json
+{
+  "standard": "kscript:recommended",    // print_width 80, every rule on
+  "format": { "print_width": 100 },     // wins: lines may be 100 wide, and the rest of the standard stays
+  "lint": { "rules": { "KS6002": "off" } }   // wins: unused functions aren't reported
+}
+```
 
 `kscript check --warnings-as-errors` turns `warnings_as_errors` on, whatever the layers say. In an editor, its tab settings only fill in the indent when no layer sets `format.indent`.
 

@@ -41,6 +41,7 @@
 "5y_zFZQIG1xnXH0C85mZDC":"Você pode alterar a opção de uma base para um único uso, passando-a entre colchetes após o nome da base:",
 "62JU02BmKe9bfEnhCnV-L5":"<code>diff</code> e <code>status</code> enxergam os models na conexão padrão, na pasta de models e <a href=\"../guide/components.html#types-that-belong-to-a-component\">dentro de componentes</a>. Models em outra conexão, e alterações feitas por um passo <code>Sql</code>, ficam de fora, então, depois de um passo <code>Sql</code> que altera uma tabela, <code>diff</code> pode sugerir desfazer a mudança.",
 "62Y627I7mplHhmKTB-p087":"<a href=\"../guide/data/errors.html\">Erros</a>",
+"6518IGrzJWtL0WCu_aUZgo":"Com <code>extra: keep</code>, o cupom é mantido no registro, mas não é armazenado; com o padrão, <code>extra: drop</code>, ele é deixado de fora.",
 "6AreRDzDNzyMES83JO1nRh":"Textos são comparados exatamente, mas e-mails não diferenciam maiúsculas de minúsculas, então <code>JOAN@example.com</code> encontra <code>joan@example.com</code>, e um e-mail único não pode ser usado duas vezes com capitalizações diferentes. No Postgres, <code>-&gt;create_table()</code> cria uma collation sem distinção de maiúsculas para e-mails, <code>kscript_nocase</code>. No MySQL e no MariaDB, as tabelas usam <code>utf8mb4_bin</code> e os e-mails usam <code>utf8mb4_unicode_ci</code>.",
 "6BTV1378BpxH9MoH2x5x-E":"Executando e revertendo",
 "6FvnclgYvBo2jK6X2-hh0R":"Os passos de migração chamam as colunas de uma tabela de campos, como os modelos fazem.",

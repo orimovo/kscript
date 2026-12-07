@@ -160,6 +160,7 @@
 "eWnc3Ccr0MwX5E1p5XRZh5":"Tests schreiben · KScript-Doku",
 "ewKyAfq46hmmEDfZVghVrI":"Der Exit-Code ist 0, wenn alle Tests bestanden wurden. Er ist 1, wenn ein Test fehlgeschlagen ist, eine Testdatei nicht ausgeführt werden konnte, keine Tests gefunden wurden oder der Ordner keine Testdateien enthält. Er ist 2, wenn der Befehlszeilenaufruf oder <code>kscript.json</code> falsch ist, etwa bei einer unbekannten Option oder einem Pfad, den es nicht gibt. <code>kscript test</code> kann also einen CI-Job steuern. <a href=\"../../guide/projects.html#exit-codes\">Exit-Codes</a> sind bei jedem Befehl gleich.",
 "fho_sDGDGebP3NGF5msnXP":"<code>kscript test --watch</code> führt die Tests aus und beobachtet danach weiter das Projekt. Bei jedem Speichern laufen nur die Tests, die das Geänderte erreichen. Speicherst du eine Datei, die kein Test erreicht, etwa eine README, passiert nichts. In einem Terminal ersetzt jeder Lauf den vorherigen auf dem Bildschirm, sodass du immer die neuesten Ergebnisse siehst; wenn die Ausgabe in eine Datei oder Pipe geht oder mit <code>--no-ansi</code>, wird jeder Lauf unter den vorherigen angehängt. Mit Strg+C beendest du es.",
+"gGhWtJpxdgsfrSB7dtAsri":"<code>kscript make test checkout</code> erstellt <code>tests/checkout.test.kscript</code> im Projekt (<code>--syntax xml</code> für <code>.test.ks.xml</code>).",
 "gKWZMqhPPuVHvVtyu76Lfu":"<a href=\"../guide/testing/in-the-editor.html\">Im Editor</a>",
 "gVh-J1-Ao0LpAGsSJ-ME0D":"Gruppen und Hooks",
 "gbSGDKZBC_GqIV6lvuybby":"<a href=\"#testing-a-git-diff\">Ein git-Diff testen</a>",

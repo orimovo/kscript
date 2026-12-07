@@ -89,6 +89,13 @@ kscript test       # 12 tests, against a database in memory
 
 Pass `--examples` or select **Include the Notes example?** in the wizard to add a [live](web.md#reactive-pages-with-live-no-javascript) Notes page, a CRUD API and their tests. The page calls the API through `lib/notes-client.kscript` with `@api(/api/notes)`.
 
+```sh
+kscript make project tea-shop --template fullstack --examples -n
+cd tea-shop
+kscript test     # the health endpoint and Notes tests pass
+kscript serve    # the site, with the Notes page at /notes
+```
+
 ### Database, sign-in, cache and Docker
 
 The api and fullstack templates share these options:

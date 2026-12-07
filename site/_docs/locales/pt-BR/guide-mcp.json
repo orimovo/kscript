@@ -7,6 +7,7 @@
 "0UpX9_uQjck8H_4ufl8-3b":"<a href=\"../../guide/mcp/introduction.html\" aria-current=\"page\">Introdução</a>",
 "2ABrrXxD5oLNMn1wwbomSj":"O que o assistente recebe",
 "2C9uKezkmF6A9E8SY10CGP":"<a class=\"prev\" href=\"../guide/errors/ks6026.html\"><span>Anterior</span>KS6026</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>Próximo</span>Introdução</a>",
+"2llVov-QkIIp2NcqSpdqHx":"Http://localhost:5050/mcp.",
 "4F3BR4jWyOOg4B95_CBBkO":"Configuração · Documentação do KScript",
 "4Nf7jmCk4ydHdZ1ZNxGNlK":"Um projeto criado com <code>kscript make project</code>, ou em que você rodou <code>kscript agents</code>, já tem o servidor no seu <code>.mcp.json</code>, então o Claude Code o oferece ao abrir o projeto. <code>kscript agents</code> adiciona uma entrada <code>kscript</code> ao lado dos servidores que o arquivo já lista, e deixa o arquivo como está se ele já roda <code>kscript mcp</code> (com qualquer nome) ou não for JSON válido, então sua própria configuração sempre prevalece. O editor atualiza o arquivo ao salvar, como o <code>AGENTS.md</code>, assim que <code>.kscript/agents</code> existir.",
 "4afHaSSAocy4B0rZ82C4_V":"<a href=\"#running-the-server\">Executando o servidor</a>",
@@ -16,6 +17,7 @@
 "6sGU1sMjQluqs1E040E5bx":"<a href=\"#codex\">Codex</a>",
 "81UqpEC7Z-y14yUO4C6dr_":"<a href=\"#claude-code\">Claude Code</a>",
 "8AE4Xcy2ddOsFJdTR1N0Ze":"<code>convert_code</code> converte entre XML e <code>.kscript</code>, como <code>kscript convert</code>.",
+"8AkXwfqECeA5-Biz0UFUWX":"Exemplos em XML, qualquer que seja o projeto.",
 "9FcbxcPQVmeVSjYVENJmV-":"<a href=\"../../guide/mcp/what-the-assistant-gets.html\" aria-current=\"page\">O que o assistente recebe</a>",
 "9VygamQmPTGYXrN6Uxzj3y":"Para outros assistentes, <a href=\"#setting-it-up\">adicione-o uma vez</a> e o assistente o inicia quando precisar:",
 "9z7ZQGKPq7TBQBPby1aX9u":"<code>search_docs</code> pesquisa nos guias e na referência: pacotes, elementos, comandos, métodos, variáveis integradas e comandos <code>kscript</code>.",
@@ -34,6 +36,7 @@
 "Fa2hM5qSte-vUMvUeIBSgW":"Cada página também é um recurso, como <code>kscript://docs/guide/language</code> ou <code>kscript://docs/reference/io</code>, para assistentes que permitem anexar recursos a um chat.",
 "FwI7C3by6pF0osFOgLMH8s":"Para documentação que um assistente lê sem servidor, gerada a partir do seu próprio código, veja <a href=\"../guide/agents.html\">Agentes de código</a> (<code>kscript agents</code>).",
 "GFj-dBBpLYVPZRm8N-gZDG":"Sintaxe e projeto",
+"HTBYvEfuG8c8AfK1VLQ2-7":"Http://localhost:4181/mcp.",
 "IlqKcPn2_ihJqD-hrg1IDn":"<a href=\"#claude-desktop\">Claude Desktop</a>",
 "IsZUGjmusA2TqWjy_mH10K":"No <strong>FlowIDE</strong>, todo agente que ele inicia em um projeto KScript recebe as ferramentas do servidor junto com as do próprio FlowIDE.",
 "IwEERagkpU-Ylbw2Mcy8ih":"Para outros assistentes, <a href=\"../../guide/mcp.html#setting-it-up\">adicione-o uma vez</a> e o assistente o inicia quando precisar:",
@@ -105,6 +108,7 @@
 "xgNG2R3Pi6Yu-oAGPVVVEE":"<a href=\"../guide/mcp.html\" aria-current=\"page\">Assistentes de IA (MCP)</a>",
 "y5TJhgIbzbVmR2gByNOnb-":"Assistentes de IA (MCP)",
 "y8wTM81ySV6hiRoWbZF1H3":"Ou adicione em <code>~/.codex/config.toml</code>:",
+"yuXp19Y6kkywYV3eAl7t5-":"O projeto da loja de chás, independentemente de onde o assistente começa.",
 "zG5n2ppxVp5X2hYsZuXgWp":"<a href=\"#what-the-assistant-gets\">O que o assistente recebe</a>",
 "zmzR7y6eLeVWyjc725QdLl":"Gemini CLI"
 }

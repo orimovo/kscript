@@ -176,6 +176,7 @@
 "NwOduipvhBrP_HsPbhBYfk":"Escribe models/user.kscript.",
 "NwRjscd_lkGWxQMPcuMk8v":"<a href=\"../../guide/data/relations.html\" aria-current=\"page\">Relaciones</a>",
 "NzvDJ-sUVzyKMUim4tomiE":"Cuando una tabla o columna ha desaparecido y otra ha aparecido, <code>diff</code> pregunta si fue renombrada, para que un cambio de nombre conserve sus filas en lugar de eliminarlas. Cuando no puede preguntar, como en CI o con la entrada redirigida, asume que no, elimina y añade, y avisa de cada uno. Conviene leer siempre una migración antes de ejecutarla.",
+"O-zwfGDsd2ulhuKaHo35BC":"Con <code>extra: keep</code>, el cupón se guarda en el registro pero no se almacena, y con el valor por defecto, <code>extra: drop</code>, se omite.",
 "O8iLq5u0hEskNE_eEfJ5Kb":"<a href=\"#how-fields-are-stored\">Cómo se almacenan los campos</a>",
 "OiAHSYkOK9bnpzaiN66KiE":"KScript.Data lanza errores que puedes capturar por tipo. En una ruta, cada uno se convierte automáticamente en un código HTTP adecuado:",
 "OvM5DY1zuPnPjPtx8Iq459":"<a href=\"../guide/data/creating-and-updating-records.html\">Crear y actualizar registros</a>",

@@ -49,6 +49,8 @@
 "SfG3KZLLL8NEwuB4Cpo-pK":"<a href=\"#on-each-platform\">플랫폼별 설명</a>",
 "Sg3tfH_kfz-5XIwy8clH1A":"각 프로그램은 파일 하나입니다. 다만 Mac 데스크톱 앱은 파일 하나를 감싼 <code>.app</code> 폴더입니다. 프로그램에는 스크립트, 가져오는 스크립트, 그리고 그 폴더나 프로젝트의 다른 모든 파일(데이터, 페이지, 이미지 등)이 들어가므로 <code>import</code>, <code>@read_text</code>, 페이지는 <code>kscript</code>를 사용할 때와 같이 동작합니다. 프로그램을 시작할 때 전달하는 인수는 스크립트의 <code>$args</code>가 받습니다.",
 "SogEu7NCQfZWoxhuw6mEO9":"프로젝트에서는 <a href=\"../guide/projects.html#project-settings-kscriptjson\"><code>app</code> 섹션의 <code>kscript.json</code></a>가 프로그램을 설명합니다.",
+"T27B6tMWhUrMjAiXYDar0l":"KScript.UI를 가져옵니다. 데스크톱 툴킷도 함께 포함됩니다.",
+"TmlwlnMef8C-gWlCJYJMtT":"KScript.IO만 가져옵니다. 작은 터미널 프로그램입니다.",
 "URtiIgMgyQi36CWAxsTtnS":"<a href=\"../../guide/compile/on-each-platform.html\">플랫폼별 참고 사항</a>",
 "UhK7wM_0jn6KlnrYU7Oa_Z":"app.main가 없지만 index.html, index.md, routes.kscript 또는 api.kscript가 있는 폴더(또는 프로젝트)는 kscript serve와 같이 사이트를 제공하는 프로그램으로 컴파일됩니다. 사이트는…",
 "VM4D4uBYERLH6V9lNSycHa":"<a href=\"#your-files\">파일</a>",

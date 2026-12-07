@@ -55,6 +55,7 @@
 "BXVARfko97BgOvlBrOcEfs":"<a href=\"#parts-as-components\">部品としてのパーツ</a>",
 "BcEdCgsD_zPBqUxg8-qISJ":"<a class=\"prev\" href=\"../../guide/documents/letters-and-invoices.html\"><span>前へ</span>手紙と請求書</a><a class=\"next\" href=\"../../guide/documents/fonts-and-characters.html\"><span>次へ</span>フォントと文字</a>",
 "CBKkclo1wSz2Dj1nQefpRP":"<a href=\"../guide/documents/saving-documents.html\">文書の保存</a>",
+"CBwd83fKGR1J27dwYIZYhm":"<code>survey.md</code> では、注釈は末尾の脚注 1 になり、<code>Section [#methods]</code> は <code>Section 1</code> と表示され、Methods の見出しにリンクされます。",
 "DKery8gDEPOsDKJJbWX4qN":"<a href=\"../../guide/documents/citations-and-references.html\">引用と参考文献</a>",
 "DOftwVbl2RwttSxOqQ0GIG":"Letterは、その中にある段落を中心にレターを配置します。アドレスでは、\\nによって新しい行が始まります:",
 "DUnQGrd5pMcl4Otsph45vA":"テキスト、<code>latex</code> の値、または <code>.tex</code> ファイルからの LaTeX：<a href=\"../../guide/documents.html#latex\">以下を参照してください</a>。",

@@ -15,6 +15,7 @@
 "-kBJoXFaPNum3dWUuDgva4":"Escribe texto en el archivo, reemplazándolo. Las carpetas se crean según sea necesario. Devuelve el archivo.",
 "-l8yQAzme-T8dRaoLLya8G":"El puerto en el que escuchar.",
 "-lnlSfOPkxwYet2HlsMxTk":"Un trabajo en cola que agotó sus intentos. $err.cause es el último error.",
+"-meFozMAq5AIT6XJVhOlms":"<span class=\"code-lang\">js</span>",
 "-pVAWiihk3QgeQTFi8yKFI":"Atajos de manejadores",
 "-qCmetKJ4bgsWcmvwGqWIq":"Ajustes para el middleware cors.",
 "-tcamfU9636oGWw-Z52GxN":"Lee como máximo este número de filas.",

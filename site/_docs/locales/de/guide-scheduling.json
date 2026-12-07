@@ -1,6 +1,7 @@
 {
 "--3Y9FPg9chVGZ1f-0lOxA":"Jeder <code>Task</code> legt fest <strong>wann</strong> er läuft, mit <code>cron</code> oder <code>every</code>, und <strong>was</strong> er tut, mit <code>job</code> oder <code>run</code>.",
 "0QDzU-Z9yh5-xDGF-CyiI9":"Aufgaben testen",
+"1XyYrwonHufPzh-eyVecC7":"Die Aufgabe feeds jetzt ausführen.",
 "2A1XBFp88RPj1ZoAXww13O":"Aufgaben definieren",
 "6CYQuIo4-tyW5yqX8Gdcg7":"Mit <code>without_overlapping</code> wird eine Aufgabe übersprungen, deren letzter Lauf noch nicht beendet ist, und der Scheduler gibt <code>SKIP</code> aus. Bei einem Job dauert der letzte Lauf, bis ein Worker den versendeten Job abgeschlossen hat. Die Sperre ist die <a href=\"../guide/queues.html#unique-jobs\">Unique-Job</a>-Sperre der Queue; mit einer <code>file</code>- oder <code>database</code>-Verbindung gilt sie daher über Prozesse und Rechner hinweg. Eine Sperre wird spätestens nach 24 Stunden freigegeben, damit ein abgestürzter Lauf eine Aufgabe nicht dauerhaft blockieren kann.",
 "6yr1TqVr81P4jwwi1oCgnY":"Den Scheduler starten",
@@ -49,8 +50,10 @@
 "j4cAhXRa47YM7c7yzCQD4p":"<a href=\"../../guide/scheduling/introduction.html\" aria-current=\"page\">Einführung</a>",
 "jgbJk-Pgy4R5kNO96yq6Rw":"Der Lauf jeder Minute lädt die Zeitplan-Datei neu, daher wirkt eine Änderung ab der nächsten Minute, ohne Neustart. Eine Aufgabe, die länger als eine Minute dauert, hält die Aufgaben der nächsten Minute nicht auf. <code>--file</code> benennt eine andere Zeitplan-Datei; ohne sie sucht der Scheduler zuerst nach <code>schedule.kscript</code>, dann nach <code>routes/schedule.kscript</code>.",
 "kjZBg3ReRqpdjIfjm61w9-":"Jede Aufgabe legt fest, wann sie läuft, mit cron oder every, und was sie tut, mit job oder run.",
+"mBu5oRNUSpPnggh3yBnDYy":"Jede Aufgabe, ihr nächster Lauf und was sie tut.",
 "mHv9nL51hXF3t8kSBq8v01":"Führt die fälligen Aufgaben zu Beginn jeder Minute aus, bis du Strg+C drückst.",
 "maPYy0mXeviydZCg-i9PVg":"<code>kscript schedule run --task name</code> führt eine Aufgabe sofort aus, unabhängig von ihrer Zeit. Um zu prüfen, was eine Job-Aufgabe versenden würde, rufe <code>-&gt;run()</code> des Jobs in einem <a href=\"../../guide/testing.html\">Test</a> auf oder versende ihn mit <code>@fake_queue()</code> an ihrer Stelle.",
+"oAe7SRL-b1IVutx0V4E1bM":"Dauert ein Rebuild sieben Minuten, wird der Lauf übersprungen, der fünf Minuten nach Beginn fällig wäre, und der Scheduler gibt <code>SKIP</code> aus, sodass nie zwei Rebuilds gleichzeitig laufen. Der nächste Lauf startet bei der ersten Fünf-Minuten-Marke nach Abschluss des Rebuilds.",
 "qPICSXUe7U1m6nl4smEmqQ":"Wofür die Aufgabe da ist, gezeigt durch <code>kscript schedule list</code>.",
 "qcQbdob16ohrMmm9vEW-pB":"Überlappungen verhindern",
 "rKmKLA5V0UpiWyGYSQCzAh":"Aufgaben planen · KScript-Doku",

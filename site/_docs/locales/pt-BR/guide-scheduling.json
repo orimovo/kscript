@@ -1,6 +1,7 @@
 {
 "1Vsc7AeAuvPl29X0qgpjFe":"Em produção, execute kscript schedule work como um serviço junto com kscript worker, ou adicione uma linha ao crontab do sistema que executa as tarefas vencidas a cada minuto:",
 "1W6YtbHpc0NOpoo-CDOeAE":"Quando executa, como uma agenda <a href=\"../guide/types.html\">cron</a>: <code>'0 3 * * *'</code> (às 03:00 todos os dias), <code>'*/15 9-17 * * mon-fri'</code>, <code>'@hourly'</code>, <code>'@daily'</code>.",
+"1pBlrsjkf6QrhbRoZzYg_0":"Quando uma reconstrução leva sete minutos, a execução prevista para cinco minutos depois é ignorada e o agendador imprime <code>SKIP</code>, de modo que duas reconstruções nunca rodem ao mesmo tempo. A próxima execução começa na primeira marca de cinco minutos após o término.",
 "1yyd6dyiTcHuaeP6N7vM8I":"<a href=\"../../guide/scheduling/defining-tasks.html\">Definindo tarefas</a>",
 "2ym2jBUBIkJcssAxI2pqC8":"<a class=\"prev\" href=\"../../guide/scheduling/introduction.html\"><span>Anterior</span>Introdução</a><a class=\"next\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Próximo</span>Executando o agendador</a>",
 "383XxWihw_aFFZLk3uWKQ8":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Anterior</span>Executando o agendador</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Próximo</span>Pastas do aplicativo: KScript.Storage</a>",
@@ -32,7 +33,9 @@
 "R0myjybbUEfvAjYiZsdM06":"Definindo tarefas · Documentação do KScript",
 "Rx2NjwsQOPFdAch36x0kX5":"Definindo tarefas",
 "SL87rCDbGkzt5ntQfgO0rc":"<a href=\"#preventing-overlaps\">Evitando sobreposições</a>",
+"SO76vJw9qbzvLm-6irGkei":"Cada tarefa, na próxima execução, e o que ela faz.",
 "VB4GXH-O8iOj-C8Awaxh2G":"Executa as tarefas vencidas no início de cada minuto, até você pressionar Ctrl+C.",
+"VDh4OSrl8rDlWAbOfmVy1l":"Execute agora a tarefa feeds.",
 "VkG58Ddiq5rBhpToTBEBqe":"<a href=\"#jobs-or-functions\">Trabalhos ou funções</a>",
 "Y3xnXrlzbeBv0mTMScxUhn":"<a class=\"prev\" href=\"../../guide/scheduling/defining-tasks.html\"><span>Anterior</span>Definindo tarefas</a><a class=\"next\" href=\"../../guide/scheduling/testing-tasks.html\"><span>Próximo</span>Testando tarefas</a>",
 "Z6GYMW629aahoUG5xXzFId":"kscript schedule run --task name executa uma tarefa imediatamente, independentemente do seu horário. Para verificar o que uma tarefa de job despacharia, chame ->run() do seu job em um teste, ou despache-a com…",

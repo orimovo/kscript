@@ -57,6 +57,7 @@
 "BtUwY_F0tRjTdBJXc6QzBF":"<a class=\"prev\" href=\"../../guide/documents/footnotes-and-cross-references.html\"><span>Precedente</span>Note a piè di pagina e riferimenti incrociati</a><a class=\"next\" href=\"../../guide/documents/latex.html\"><span>Successivo</span>LaTeX</a>",
 "C8Vh2gjJhb3qk8PQNDd2GV":"<code>Paragraph(lines: true)</code> mantiene le interruzioni di riga, come in un indirizzo o in una poesia. <code>align:</code> (left, center, right, justify) sostituisce l'allineamento del documento.",
 "CHxdFskAHmuiX8O7--xPIa":"<a href=\"../../guide/documents/parts-as-components.html\" aria-current=\"page\">Parti come componenti</a>",
+"CQ9xgX7H-03e5C9leaOcNB":"In <code>survey.md</code>, la nota diventa la nota a piè di pagina 1 alla fine, e <code>Section [#methods]</code> legge <code>Section 1</code>, collegato al titolo Methods.",
 "CTItUmd1Y93z0SScQtnGsL":"to: salva il documento alla fine del blocco. L'estensione sceglie il formato, e un elenco di percorsi salva più formati:",
 "CZ7z71pDuBf8nvQpR5c04L":"La cartella <a href=\"https://github.com/orimovo/kscript/tree/master/samples/documents\">samples/documents</a> contiene un articolo completo, un report, una lettera e una fattura. <code>kscript make document</code> ne crea uno nuovo.",
 "Cj8EROHkTv-XBHWJZMzBl3":"<a href=\"../../guide/documents/documents-from-source.html\" aria-current=\"page\">Documenti dalla fonte</a>",

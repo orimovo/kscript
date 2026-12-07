@@ -52,9 +52,29 @@ The folders are named after the app. KScript.Storage finds the name in this orde
 
 `@app_name()` tells you the name a script gets. Characters that can't be in a folder name, such as `/` and `:`, become dashes.
 
+```kscript
+// notes.kscript, in a folder with no kscript.json
+import KScript.Storage
+
+echo @app_name()                        // 'notes' because that is the script's file name
+$data = @storage(data, app: 'Notes')    // the Notes app's data folder, whatever the script is called
+```
+
 ## Reading and writing files
 
 A folder has methods for the files in it. A file's name is its path inside the folder, with `/` between folders on every platform. A name that would leave the folder, such as `../other` or an absolute path, is refused.
+
+```kscript
+import KScript.Storage
+
+$data = @storage(data)
+$data->write('lists/shopping.txt', 'Milk')         // makes the lists folder too
+$data->write('lists/shopping.txt', ', eggs', append)
+echo $data->read('lists/shopping.txt')             // 'Milk, eggs' because append adds to the end
+echo $data->exists('lists/shopping.txt')           // true because the file is there now
+```
+
+Reading `'../other.txt'` stops with a `Permission` error, because that name leaves the folder. [Storage folders](/reference/methods/storage) lists every method.
 
 ### Reading files
 
@@ -186,6 +206,10 @@ Two environment variables move the folders, which tests, portable installs and c
 - [`KSCRIPT_STORAGE_ROOT`](/reference/environment#env-kscript-storage-root) moves every app's folders to `<root>/<app>/<kind>`, such as `<root>/notes/data`.
 - [`KSCRIPT_PROJECT_DATA_ROOT`](/reference/environment#env-kscript-project-data-root) is the folder for relative auth and SQLite paths in `kscript.json`, instead of the project folder. A path that leaves it is an error.
 
-Both need an absolute path. In Docker, put both on a volume, or users, sessions and stored files are lost when the container is recreated. The files `kscript make docker` writes do this for you (see [Where a container keeps its data](projects.md#where-a-container-keeps-its-data)).
+Both need an absolute path.
+
+```sh
+KSCRIPT_STORAGE_ROOT=/tmp/notes-test kscript test   # the tests' files go to /tmp/notes-test/<app>/data and the like
+``` In Docker, put both on a volume, or users, sessions and stored files are lost when the container is recreated. The files `kscript make docker` writes do this for you (see [Where a container keeps its data](projects.md#where-a-container-keeps-its-data)).
 
 KScript.Cache keeps its file cache in the `cache` folder (see [Caching](cache.md)).

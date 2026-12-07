@@ -41,6 +41,7 @@
 "Tu-bB6EyaO2qPGGmBtmYHW":"<a href=\"../../guide/desktop/building-the-app.html\" aria-current=\"page\">Creare l'app</a>",
 "V-78sizDbycM4AXbb_cXzL":"<a href=\"../guide/desktop/inputs.html\">Input</a>",
 "WQfMIrccfNLP2-7Pg79luy":"KScript.UI permette a uno script di aprire una finestra nativa su macOS, Windows o Linux. Descrivi nello script il layout della finestra e il suo stato, e KScript la disegna. Non serve altro…",
+"WXxYORBs2uuARpM5CzCO_k":"La finestra è 280 per 160 e non può essere ridimensionata. L'orario è dorato nel tema scuro, e passando sopra il pulsante arrotondato <strong>Start</strong> compare <em>Start brewing</em>. Un clic cambia il testo in <code>Brewing</code>.",
 "YtdTM6bBvPEu4j7_t0YHYf":"Per questo computer.",
 "ZKrEWKanBgOQs5RmAWNrAa":"Un <a href=\"../../guide/components.html#components-in-windows-and-the-terminal\">componente</a> con una finestra <code>render</code> viene disegnato scrivendolo come istruzione, ad esempio <code>NoteCard(title: 'Milk')</code>. Ognuno mantiene il proprio stato.",
 "ZQru49RdpkZpj9-8-XKU43":"bind: $name collega un TextBox, CheckBox, Select o Slider a una variabile di stato. Quando la persona modifica l'input, la variabile cambia e la finestra viene ridisegnata. In on_change …",
