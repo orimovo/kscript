@@ -32,6 +32,11 @@ namespace KScript.Language.Analysis
     {
         public static readonly DiskFileSystem Instance = new DiskFileSystem();
 
+        private const int MaxKept = 4096;
+
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text)> texts =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime, long, string)>(StringComparer.Ordinal);
+
         public bool FileExists(string path) => !string.IsNullOrEmpty(path) && File.Exists(path);
 
         public bool DirectoryExists(string path) => !string.IsNullOrEmpty(path) && Directory.Exists(path);
@@ -40,7 +45,17 @@ namespace KScript.Language.Analysis
         {
             try
             {
-                return File.Exists(path) ? File.ReadAllText(path) : null;
+                // A check reads the same files many times (each script's imports, the project's native types), so a
+                // file's text is kept until its time or length changes: one look at the file instead of a read.
+                var info = new FileInfo(path);
+                if (!info.Exists) return null;
+                DateTime written = info.LastWriteTimeUtc;
+                long length = info.Length;
+                if (texts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length) return kept.Text;
+                string text = File.ReadAllText(path);
+                if (texts.Count >= MaxKept) texts.Clear();
+                texts[path] = (written, length, text);
+                return text;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
