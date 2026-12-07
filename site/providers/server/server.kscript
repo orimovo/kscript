@@ -1,0 +1,442 @@
+import KScript.Run
+import KScript.IO
+
+/// Deploys to any machine with Docker, over SSH: ->deploy(to: Server(host:
+/// 'example.com', folder: '/opt/shop')). kscript deploy builds the project's
+/// image (Docker's image:), pushes it, writes the compose file into the deploy
+/// folder, swaps the containers to the new image and waits for ->check(). If
+/// the check fails, the image that ran before comes back.
+type Server extends Provider {
+  /// The machine's address.
+  host?: string
+
+  /// The user kscript deploy signs in as: one in the docker group.
+  user: string = 'ubuntu'
+
+  /// The private key to sign in with, as text (a CI secret). Without one, ssh
+  /// uses this machine's own keys.
+  key?: string
+
+  /// The machine's host key, as ssh-keyscan prints it. Without one, the key is
+  /// trusted the first time, with a warning.
+  known_hosts?: string
+
+  /// The SSH port.
+  port: int = 22
+
+  /// The folder on the machine the environment is deployed into.
+  folder: string
+
+  /// The registry login for the image: { user, token }. This machine signs in
+  /// with it to push, and the server to pull.
+  registry?: map
+
+  /// Variables made once on the server, random, and kept there in .secret:
+  /// ['APP_KEY'].
+  secrets: list = []
+
+  /// How many images the server keeps for kscript deploy --rollback.
+  keep: int = 3
+
+  /// Scripts in the project to run after kscript deploy --upload, in the
+  /// deployed image, with the deploy folder as the folder they run in.
+  on_upload: list = []
+
+  /// How long the check may take to pass once the containers start.
+  wait: duration = 60s
+
+  /// A server adds nothing to the setup.
+  fn provide(setup: Setup) {
+  }
+
+  /// What kscript deploy does, step by step, for kscript deploy --plan.
+  fn plan(setup: Setup): list {
+    $docker: Docker = $setup.runs_in ?? Docker()
+    $check = $setup.health != null ? "GET {$setup.health.path} answers" : 'the \
+      project is running'
+    return [
+      "build {$docker.image ?? 'the image'}, tagged with the commit, and push it",
+      "copy compose.yaml to {.user}@{.host ?? '(no host)'}:{.folder}",
+      'pull the image there and start the containers',
+      "wait up to {.wait.seconds} s until {$check}, else put the last image back",
+      "keep {.keep} images for kscript deploy --rollback",
+    ]
+  }
+
+  /// Builds and pushes the image, ships the compose file and the files it
+  /// mounts, starts the new image and waits for the check. Returns 0 once the
+  /// new image is live.
+  fn deploy(setup: Setup): int {
+    $docker: Docker = $setup.runs_in
+    if $docker == null or $docker.image == null {
+      echo "Server deploys a Docker image: write ->run(in: Docker(image: \
+        'ghcr.io/you/{@file($setup.root).name}')) in the environment."
+      return 2
+    }
+    if not $this->ready() {
+      return 2
+    }
+    $image = "{$docker.image}:{$this->tag($setup)}"
+    $this->login_here($docker.image)
+    echo "Building {$image}"
+    if $docker->build_image($setup, $image) != 0 {
+      return 1
+    }
+    if @run('docker', args: ['push', $image], allow_failure).code != 0 {
+      return 1
+    }
+    $code = $this->ship($setup, $docker)
+    if $code != 0 {
+      return $code
+    }
+    return $this->swap($setup, $docker, $image)
+  }
+
+  /// Starts the image that ran before the last deploy again.
+  fn rollback(setup: Setup): int {
+    if not $this->ready() {
+      return 2
+    }
+    $docker: Docker = $setup.runs_in
+    return $this->swap($setup, $docker, '')
+  }
+
+  /// Copies a folder into the deploy folder (to: is a path below it), replacing
+  /// what was there in one step, then runs the on_upload scripts.
+  fn upload(setup: Setup, from: string, to: string): int {
+    if not $this->ready() {
+      return 2
+    }
+    if $to->contains('..') or $to->starts_with('/') or $to == '' {
+      echo "--to is a path below {.folder}, such as v/0.63.0, not {$to}."
+      return 2
+    }
+    $incoming = ".incoming-{$to->replace('/', '-')}"
+    $code = $this->remote(
+      ```sh
+      rm -rf "$INCOMING" && mkdir -p "$INCOMING"
+      ```,
+      { INCOMING: $incoming }
+    )
+    if $code != 0 {
+      return $code
+    }
+    // One compressed tar stream over one connection: a file at a time would
+    // pay a round trip for each of thousands of files.
+    $stream = @run(
+      'sh',
+      args: [
+        '-c',
+        'tar -C "$FROM" -czf - . | ssh "$@" "tar -xzf - --no-same-owner -C $INCOMING"',
+        'upload',
+      ] + $this->ssh_args(),
+      variables: { FROM: $from, INCOMING: "{.folder}/{$incoming}" },
+      allow_failure,
+    )
+    if $stream.code != 0 {
+      return $stream.code
+    }
+    return $this->remote(
+      ```sh
+      find "$INCOMING" -type d -exec chmod 755 {} + && find "$INCOMING" -type f -exec chmod 644 {} +
+      mkdir -p "$(dirname "$TARGET")"
+      rm -rf "$TARGET" && mv "$INCOMING" "$TARGET"
+      echo "Uploaded to $TARGET"
+      image=$(sed -n 's/^IMAGE=//p' .images 2>/dev/null || true)
+      for script in $SCRIPTS; do
+        [ -n "$image" ] || { echo "Nothing is deployed yet, so $script can't run in its image." >&2; exit 1; }
+        docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" -e HOME=/tmp \
+          -v "$PWD:/srv" -w /srv "$image" kscript "$WORKDIR/$script"
+      done
+      ```,
+      {
+        INCOMING: $incoming,
+        TARGET: $to,
+        SCRIPTS: .on_upload->join(' '),
+        WORKDIR: $this->workdir($setup),
+      }
+    )
+  }
+
+  /// True when the server can be reached: a host and a full folder path.
+  private fn ready(): bool {
+    if (.host ?? '') == '' {
+      echo "Server needs host: the machine to deploy to, such as a DEPLOY_HOST \
+        variable in CI."
+      return false
+    }
+    if not .folder->starts_with('/') {
+      echo "Server's folder is a full path on the machine, such as /opt/shop, \
+        not {.folder}."
+      return false
+    }
+    return true
+  }
+
+  /// The image's tag: the commit being deployed, else the time.
+  private fn tag(setup: Setup): string {
+    $commit = @env('GITHUB_SHA', '')
+    if $commit == '' {
+      $git = @run(
+        'git',
+        args: ['rev-parse', 'HEAD'],
+        folder: $setup.root,
+        capture,
+        allow_failure,
+      )
+      $commit = $git.code == 0 ? $git.output->trim() : ''
+    }
+    if $commit != '' {
+      return $commit->slice(0, 12)
+    }
+    return @now()->format('yyyyMMdd-HHmmss')
+  }
+
+  /// Signs this machine in to the image's registry, for the push.
+  private fn login_here(image: string) {
+    if .registry == null {
+      return
+    }
+    @run(
+      'docker',
+      args: [
+        'login',
+        $this->registry_host($image),
+        '--username',
+        .registry.user,
+        '--password-stdin',
+      ],
+      input: .registry.token,
+      capture,
+    )
+  }
+
+  /// The registry an image lives in: ghcr.io for ghcr.io/you/shop, Docker Hub
+  /// for a name without one.
+  private fn registry_host(image: string): string {
+    $first = $image->split('/')->first()
+    return $first->contains('.') or $first->contains(':') ? $first : 'docker.io'
+  }
+
+  /// Makes the deploy folder, then copies compose.yaml and the project files
+  /// the containers mount into it.
+  private fn ship(setup: Setup, docker: Docker): int {
+    $code = $this->remote(
+      ```sh
+      sudo -n install -d -o "$(id -un)" -g "$(id -gn)" -m 755 "$FOLDER" 2>/dev/null || mkdir -p "$FOLDER"
+      mkdir -p "$FOLDER/.docker"
+      ```,
+      {},
+      not in_folder
+    )
+    if $code != 0 {
+      return $code
+    }
+    $compose = @join_path($this->scratch(), 'compose.yaml')
+    @write(
+      $compose,
+      $docker->compose_file($setup, image: '${IMAGE:?IMAGE is not set}')
+    )
+    $code = $this->copy($compose, 'compose.yaml')
+    $sources = $docker.files->values()
+    for service in $setup.services {
+      $sources = $sources + ($service.files ?? {})->values()
+    }
+    for source in $sources->unique() {
+      $local = @join_path($setup.root, $source)
+      if $code == 0 and @is_file($local) {
+        $code = $this->copy($local, $source)
+      }
+    }
+    return $code
+  }
+
+  /// Swaps the server to an image (or, given '', back to the one before),
+  /// waits for the check and puts the last image back if it fails.
+  private fn swap(setup: Setup, docker: Docker, image: string): int {
+    $health = $setup.health != null ? $setup.health.path : ''
+    return $this->remote(
+      ```sh
+      umask 077
+      export DOCKER_CONFIG="$PWD/.docker"
+      if [ -n "$REGISTRY_TOKEN" ]; then
+        printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin > /dev/null
+      fi
+      # Variables made once, random, and kept.
+      touch .secret
+      for name in $SECRETS; do
+        grep -q "^$name=" .secret || printf '%s=%s\n' "$name" "$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')" >> .secret
+      done
+      new=$NEW_IMAGE
+      if [ -z "$new" ]; then
+        new=$(sed -n 2p .images.history 2>/dev/null || true)
+        [ -n "$new" ] || { echo "There is no earlier image to go back to." >&2; exit 1; }
+      fi
+      # The image live now, as only kscript deploy records it.
+      previous=$(sed -n 1p .images.history 2>/dev/null || true)
+      compose() { docker compose --env-file .images -f compose.yaml "$@"; }
+      # A container name the compose file gives that another container holds
+      # (one an older setup of this folder started, say) is taken over.
+      take_over() {
+        for name in $NAMES; do
+          id=$(docker ps -aq --filter "name=^$name\$")
+          [ -n "$id" ] || continue
+          owner=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}/{{index .Config.Labels "com.docker.compose.service"}}' "$id")
+          [ "$owner" = "$PROJECT/app" ] || docker rm -f "$id" > /dev/null
+        done
+      }
+      healthy() {
+        id=$(compose ps -q app)
+        [ -n "$id" ] || return 1
+        [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || return 1
+        [ -z "$HEALTH" ] || docker exec "$id" curl -fs -o /dev/null "http://127.0.0.1:$PORT$HEALTH"
+      }
+      echo "IMAGE=$new" > .images
+      # The project's image must come; a service's can be the one already here.
+      compose pull --quiet --ignore-pull-failures > /dev/null 2>&1 || true
+      if ! compose pull --quiet app; then
+        echo "Couldn't pull $new." >&2
+        if [ -n "$previous" ]; then echo "IMAGE=$previous" > .images; fi
+        exit 1
+      fi
+      take_over
+      compose up -d --remove-orphans
+      for _ in $(seq "$TRIES"); do
+        if healthy; then
+          echo "Live on $new"
+          { echo "$new"; grep -vx "$new" .images.history 2>/dev/null || true; } | head -n "$KEEP" > .images.history.new
+          mv .images.history.new .images.history
+          kept=$(paste -sd'|' .images.history)
+          docker images --format '{{.Repository}}:{{.Tag}}' "$REPOSITORY" | grep -vxE "$kept" | xargs -r docker rmi > /dev/null 2>&1 || true
+          exit 0
+        fi
+        sleep 5
+      done
+      echo "The new containers didn't pass the check${HEALTH:+ at $HEALTH} in time." >&2
+      compose logs --tail 60 >&2 || true
+      if [ -n "$previous" ] && [ "$previous" != "$new" ]; then
+        echo "IMAGE=$previous" > .images
+        compose up -d --remove-orphans
+        echo "Put $previous back." >&2
+      fi
+      exit 1
+      ```,
+      {
+        NEW_IMAGE: $image,
+        PROJECT: $docker->compose_file($setup, image: $image).name,
+        NAMES: $setup.service_name ?? '',
+        REPOSITORY: $docker.image ?? '',
+        REGISTRY: $image == '' ? '' : $this->registry_host($image),
+        REGISTRY_USER: .registry != null ? .registry.user : '',
+        REGISTRY_TOKEN: .registry != null ? .registry.token : '',
+        SECRETS: .secrets->join(' '),
+        HEALTH: $health,
+        PORT: "{$setup.port ?? 8080}",
+        TRIES: "{(.wait.seconds / 5)->ceil()->max(1)}",
+        KEEP: "{.keep}",
+      }
+    )
+  }
+
+  /// Where the project is in its image, for scripts run there.
+  private fn workdir(setup: Setup): string {
+    $docker: Docker = $setup.runs_in ?? Docker()
+    return $docker.include->count() > 0 ? "/app/{@file($setup.root).name}" : '/app'
+  }
+
+  /// Runs a shell script on the server, in the deploy folder (or not, with
+  /// not in_folder), with the variables set first. The script and its
+  /// variables go over ssh's standard input, so a token never shows in a
+  /// command line. Returns its exit code.
+  private fn remote(script: string, variables: map, in_folder: bool = true): int {
+    $lines = ['set -euo pipefail']
+    $all = { FOLDER: .folder } + $variables
+    for name, value in $all {
+      $text = "{$value}"
+      $lines = $lines + ["export {$name}={$this->quoted($text)}"]
+    }
+    if $in_folder {
+      $lines = $lines + ['cd "$FOLDER"']
+    }
+    $result = @run(
+      'ssh',
+      args: $this->ssh_args() + ['bash', '-s'],
+      input: ($lines + [$script, ''])->join(@char_of(10)),
+      allow_failure,
+    )
+    return $result.code
+  }
+
+  /// A value in single quotes for the shell, with any single quote in it kept.
+  private fn quoted(value: string): string {
+    $inner = $value->replace("'", "'\"'\"'")
+    return "'{$inner}'"
+  }
+
+  /// Copies one file into the deploy folder, making the folder it goes in.
+  private fn copy(from: string, to: string): int {
+    $made = $this->remote(
+      ```sh
+      mkdir -p "$(dirname "$TO")"
+      ```,
+      { TO: $to }
+    )
+    if $made != 0 {
+      return $made
+    }
+    $result = @run(
+      'scp',
+      args: ['-q', '-P', "{.port}"] + $this->ssh_options() + [
+        $from,
+        "{.user}@{.host}:{.folder}/{$to}",
+      ],
+      allow_failure,
+    )
+    return $result.code
+  }
+
+  /// ssh's arguments: the options, the port, then where to.
+  private fn ssh_args(): list =>
+    $this->ssh_options() + ['-p', "{.port}", "{.user}@{.host}"]
+
+  /// The options ssh and scp share: the key, and the host key to check.
+  private fn ssh_options(): list {
+    $options = ['-o', 'BatchMode=yes']
+    $scratch = $this->scratch()
+    $private_key = .key ?? ''
+    if $private_key != '' {
+      $key_file = @join_path($scratch, 'key')
+      @write($key_file, [$private_key->trim()], as: lines)
+      @run('chmod', args: ['600', $key_file])
+      $options = $options + ['-i', $key_file, '-o', 'IdentitiesOnly=yes']
+    }
+    $known = @join_path($scratch, 'known_hosts')
+    $host_keys = .known_hosts ?? ''
+    if $host_keys != '' {
+      @write($known, [$host_keys->trim()], as: lines)
+    }
+    if $host_keys == '' and not @is_file($known) {
+      echo "No known_hosts for {.host}: trusting its host key the first time."
+      $scan = @run(
+        'ssh-keyscan',
+        args: ['-T', '15', '-p', "{.port}", .host],
+        capture,
+        allow_failure,
+      )
+      @write($known, $scan.output)
+    }
+    return $options + [
+      '-o',
+      "UserKnownHostsFile={$known}",
+      '-o',
+      'StrictHostKeyChecking=yes',
+    ]
+  }
+
+  /// A folder of this deploy's own, for the key and the files it ships.
+  private fn scratch(): string {
+    $scratch = @join_path(@temp_folder(), "kscript-deploy-{.host ?? 'none'}")
+    @create_folder($scratch)
+    return $scratch
+  }
+}

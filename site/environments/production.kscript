@@ -1,0 +1,45 @@
+import KScript.Run
+
+/// kscript.orimovo.co.uk, on the orimovo shared server in /opt/kscript-site.
+/// nginx (kscript-site) takes every request from the edge Caddy, serves each
+/// release's files at /v/ and docs at /docs/ itself, and passes the rest to
+/// the website (kscript-web), which kscript serve runs. site.yml deploys it
+/// with kscript deploy, and uploads a release's files and docs with kscript
+/// deploy --upload.
+environment production {
+  fn build(setup: Setup) => $setup
+    ->run(
+      in: Docker(
+        image: 'ghcr.io/orimovo/kscript-web',
+        project: 'kscript-site',
+        read_only,
+        memory: '256m',
+        // The download page lists the releases from v/index.json.
+        files: { '/app/_releases': 'v' },
+      ),
+      as: site,
+      name: 'kscript-web',
+      port: 8080,
+      restart: unless_stopped,
+    )
+    ->provide([
+      Nginx(
+        name: 'kscript-site',
+        config: '_deploy/nginx.conf',
+        includes: ['_deploy/security-headers.conf'],
+        serve: { v: 'v', docs: 'docs' },
+        networks: ['orimovo-edge'],
+      ),
+    ])
+    ->check(path: '/')
+    ->deploy(to: Server(
+      host: @env('DROPLET_HOST'),
+      key: @env('DROPLET_SSH_KEY'),
+      known_hosts: @env('DROPLET_KNOWN_HOSTS'),
+      folder: '/opt/kscript-site',
+      registry: { user: @env('GHCR_USER'), token: @env('GHCR_TOKEN') },
+      // Signs the website's live blocks, so they keep working across restarts.
+      secrets: ['KSCRIPT_SECRET'],
+      on_upload: ['_deploy/index.kscript'],
+    ))
+}
