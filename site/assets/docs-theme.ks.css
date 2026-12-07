@@ -108,6 +108,15 @@ code, kbd, pre, textarea.code-input { font-variant-ligatures: none; }
 .lang-head { margin: 2px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: {$palette.ink['ink-3']}; }
 .lang-note { margin: 8px 12px 2px; font-size: 13px; color: {$palette.ink['ink-3']}; max-width: 220px; }
 @media (max-width: 720px) { .lang-code { display: none; } .lang-panel { right: -8px; } }
+/* Phones, for docs exported before docs.css had these (0.61.3 and older). */
+@media (max-width: 600px) {
+  .top { gap: 6px; padding: 0 10px; }
+  .top > .fmt-switch { display: none; }
+  .search { min-width: 0; }
+  .search input { padding: 0 30px 0 10px; }
+  .results { position: fixed; top: 64px; left: 10px; right: 10px; width: auto; max-height: calc(100vh - 80px); }
+}
+@media (max-width: 380px) { .version.version-pick { display: none; } }
 
 /* Light mode: when the device is light the docs are too, with frosted white glass and
    the light code colours from KScript's own docs. It switches live with the device. */

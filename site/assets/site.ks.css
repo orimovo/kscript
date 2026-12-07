@@ -199,7 +199,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .copy-btn { padding: 0 11px; }
 }
 @media (max-width: 460px) {
-  .site-header .lockup span { display: none; }
+  .site-header .lockup-name { display: none; }
 }
 
 /* The logo */
@@ -344,6 +344,11 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .show-flip .show-copy { order: 0; }
   .show-art { left: auto; right: -8px; top: -64px; width: 130px; }
   .show-art-fade::before { display: none; }
+  /* The art sits over the window's top right corner: room above the tests
+     window keeps it off the lede, and the file name stops short of it. */
+  .tools .show-media { margin-top: 64px; }
+  .show-media .lights { flex: none; }
+  .show-media:has(.show-art) .window-title { min-width: 0; margin-right: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .why-grid { grid-template-columns: 1fr 1fr; }
   .pkg-grid { grid-template-columns: 1fr 1fr; }
 }
@@ -351,6 +356,9 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .hero-logo { right: 2%; }
   .hero-logo .glass-logo { --s: 124; }
   .hero-art { padding-top: 48px; }
+  .show-art { top: -56px; width: 108px; }
+  .tools .show-media { margin-top: 52px; }
+  .show-media:has(.show-art) .window-title { margin-right: 82px; }
   .why-grid, .pkg-grid { grid-template-columns: 1fr; }
   .window-code pre { font-size: 13px; }
 }
