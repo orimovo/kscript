@@ -84,7 +84,7 @@ jobs:
           # server. A pull request with only these skips every build and test, on its own run and on its batch,
           # except that a batch changing VERSION still publishes Native AOT on Linux (release, below).
           # (site.yml tests deploy/server and its own files on a pull request that changes them.)
-          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs)\.yml'
+          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs)\.yml'
           not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|site-releases\.sh|check-site-art\.py)'
           not_dotnet_github='\.github/([^/]+\.md|dependabot\.yml|CODEOWNERS)'
           not_dotnet_root='\.mergify\.yml|VERSION|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.dockerignore'
