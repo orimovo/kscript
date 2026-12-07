@@ -24,7 +24,7 @@ namespace KScript.Language.Analysis
         /// What a character matches, as hovers and colours tell it apart: itself (not in symbols), a value, a regex, a
         /// fn, any (not part of the shape), or null (the retired spelling of any).
         /// </summary>
-        public enum Meaning { Self, Value, Regex, Test, Anything, Null, Same }
+        public enum Meaning { Self, Value, Regex, Test, Anything, Null, Same, Link }
 
         /// <summary>One character of the layout, where it's written.</summary>
         public sealed record Cell(string Symbol, TextSpan Span, int Layer, int Row, int Column);
@@ -156,6 +156,7 @@ namespace KScript.Language.Analysis
             {
                 Meaning.Self => "itself",
                 Meaning.Anything or Meaning.Null => MaskContract.Any,
+                Meaning.Link => MaskContract.Link,
                 _ => Symbols[c].Written,
             }));
             return "```text\n" + string.Join("\n", lines) + "\n```\n" + string.Join(" · ", legend);
@@ -169,6 +170,7 @@ namespace KScript.Language.Analysis
             {
                 Meaning.Self => $"'{symbol}' matches a cell holding '{symbol}'.",
                 Meaning.Anything or Meaning.Null => $"'{symbol}' is any: not part of the shape. The cell can hold anything, and can hang over the edge.",
+                Meaning.Link => $"'{symbol}' is link: it joins the two nodes at its ends with an edge, in a graph's drawing.",
                 Meaning.Regex => $"'{symbol}' matches a cell whose text fits `{s.Written}`.",
                 Meaning.Test => $"'{symbol}' matches a cell when `{s.Written}` gives true for it.",
                 Meaning.Same => s.Written == MaskContract.Same
@@ -183,6 +185,7 @@ namespace KScript.Language.Analysis
             LiteralNode { Kind: LiteralKind.Null } => Meaning.Null,
             IdentifierNode { Name: MaskContract.Any } => Meaning.Anything,
             IdentifierNode { Name: MaskContract.Same } => Meaning.Same,
+            IdentifierNode { Name: MaskContract.Link } => Meaning.Link,
             CallNode { Callee: IdentifierNode { Name: MaskContract.Same } } => Meaning.Same,
             LiteralNode { Kind: LiteralKind.Regex } => Meaning.Regex,
             LambdaNode => Meaning.Test,

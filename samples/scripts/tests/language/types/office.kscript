@@ -1,0 +1,11 @@
+/// Four rooms of an office, drawn where they are, with a door between rooms
+/// that share a link.
+type Office extends Mask {
+  layout: ```text
+    Hall---Kitchen
+     |        |
+    Study----Garden
+    ```
+
+  symbols: { '-': link, '|': link }
+}

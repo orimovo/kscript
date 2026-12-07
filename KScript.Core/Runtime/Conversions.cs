@@ -26,7 +26,7 @@ namespace KScript.Runtime
         public static readonly IReadOnlyList<string> From = new[] { "json", "yaml", "csv", "markdown", "latex" };
 
         /// <summary>The formats a value can be written as.</summary>
-        public static readonly IReadOnlyList<string> To = new[] { "json", "yaml", "csv", "html", "markdown", "latex" };
+        public static readonly IReadOnlyList<string> To = new[] { "json", "yaml", "csv", "html", "markdown", "latex", "mermaid", "dot" };
 
         private static readonly object Gate = new object();
         private static readonly List<(string Package, string Format, int Priority, Func<CallContext, object, object> Write)> Writers = new();
@@ -58,7 +58,7 @@ namespace KScript.Runtime
         {
             string from = Words(From), to = Words(To);
             p.Method(KType.Any, "convert", $"from?: {from}, to?: {to}, header?: bool, as?: type, headers?: list, indented?: bool",
-                "Changes the value's format. from: reads text written in a format (json, yaml, csv, markdown or latex), and to: writes the value in one (json, yaml, csv, or html, markdown and latex for documents); give both to turn one into the other. "
+                "Changes the value's format. from: reads text written in a format (json, yaml, csv, markdown or latex), and to: writes the value in one (json, yaml, csv, html, markdown and latex for documents, or mermaid and dot for a graph); give both to turn one into the other. "
                 + "Reading csv: `not header` when there is no header line. Reading json, yaml or csv: as: a type checks the data and turns it into records. Writing csv: headers: picks and orders the columns. Writing json: indented spreads it over lines. "
                 + "->from(type:) and ->to(type:) are shortcuts for from: and to: on their own.",
                 KType.Any, (t, c) => Convert(c, t, Format(c, 0, From), Format(c, 1, To), c.Bool(2, true), c.Has(3) ? 3 : -1, c.Has(4) ? 4 : -1, c.Bool(5)));
@@ -140,7 +140,12 @@ namespace KScript.Runtime
                 case "json":
                     return Native("json", Values.ToJson(data, indented));
                 case "yaml":
-                    return Yaml.Write(data);
+                    return Yaml.Write(Values.Unwrap(data) is GraphValue graphData ? graphData.ToData() : data);
+                // A graph drawn by Mermaid (a ```mermaid block in Markdown) or by Graphviz.
+                case "mermaid" or "dot":
+                    if (Values.Unwrap(data) is not GraphValue drawn)
+                        throw c.Error($"Only a graph can be written as {to}, but this is {Values.Describe(data)}.", ErrorTypes.Type);
+                    return to == "mermaid" ? drawn.ToMermaid() : drawn.ToDot();
                 case "csv":
                     if (Values.Unwrap(data) is not List<object> rows)
                         throw c.Error($"Only a list of rows can be written as csv, but this is {Values.Describe(data)}.", ErrorTypes.Type);

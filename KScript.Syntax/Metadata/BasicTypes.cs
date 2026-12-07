@@ -99,6 +99,19 @@ namespace KScript.Metadata
                 MethodsSummary = "Sets such as `['tea', 'milk'] as set`: each item once, with `in`, `+` and `-` that stay fast however big the set gets. Methods that change a set return a new one.",
                 IgnoresCase = false, ExtendsAs = KType.Set, Testable = true, JsonType = "array",
             },
+            new BasicTypeInfo("graph", "Nodes joined by edges: a ```graph block (`London -- Oxford (57)`), `$pairs as graph`, or `graph(of: T, edge: E, directed)` for nodes of one type, edges that carry an E and one-way edges.")
+            {
+                MethodsSummary = "Graphs such as a ```graph block: nodes joined by edges that can carry values, with routes (`->path()`), neighbours, order, groups and the middle. Methods that change a graph return a new one.",
+                IgnoresCase = false, ExtendsAs = KType.Graph, Testable = true, JsonType = "object",
+            },
+            new BasicTypeInfo("graph_path", "A route through a graph, from `->path()`: `.nodes`, `.edges`, `.cost` and `.steps`, and it prints as the route.")
+            {
+                MethodsSummary = "Routes from a graph's `->path()`.", IgnoresCase = false, Declarable = false, Testable = true,
+            },
+            new BasicTypeInfo("graph_edge", "One edge of a graph: `.from`, `.to`, the value it carries (`.weight` for a number, or its record's own fields).")
+            {
+                MethodsSummary = "Edges of a graph, from `->edges()` and `->edge()`.", IgnoresCase = false, Declarable = false, Testable = true,
+            },
             new BasicTypeInfo("map", "Names and values: `{ name: 'Joan', age: 82 }`.")
             {
                 MethodsSummary = "Maps such as `{ name: 'Joan', age: 82 }`.",

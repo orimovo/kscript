@@ -752,6 +752,17 @@ namespace KScript.Language.Analysis
             int open = t.IndexOf('(');
             if (open <= 0 || !t.EndsWith(")", StringComparison.Ordinal)) return;
             string name = t.Substring(0, open).Trim();
+            // graph(of: City, edge: Road, directed) names its nodes' and edges' types: they aren't rules.
+            if (name == KType.Graph)
+            {
+                if (TypeText.GraphInside(t.Substring(open + 1, t.Length - open - 2), out string graphProblem) is TypeText.GraphOptions graph)
+                {
+                    if (graph.Of != null) CheckTypeArguments(graph.Of, span);
+                    if (graph.Edge != null) CheckTypeArguments(graph.Edge, span);
+                }
+                else Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, graphProblem);
+                return;
+            }
             if (!IsBuiltInTypeName(name) || TypeRef.ParseArgs(t.Substring(open + 1, t.Length - open - 2)) is not { } options) return;
             TypeRules rules = TypeRules.FromOptions(options, out string error);
             string problem = error ?? rules?.ProblemFor(BuiltInTypeName(name), t);

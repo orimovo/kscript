@@ -117,7 +117,6 @@
 "iD4iw-Kqrh7NbBfOcAW0kz":"<a href=\"#cmd-revoke-token\">@revoke_token</a>",
 "imqe8Zdjafe55Zie9ZLkcK":"<a class=\"anchor\" href=\"#cmd-authorize\">#</a><code>@<span class=\"name\">authorize</span>(<span class=\"param\">ability</span>, <span class=\"param\">target</span>)</code> <span class=\"returns\">→ <span class=\"type\">any</span></span>",
 "ivRAvu3WvHo5kAVWpPKJAb":"<a href=\"#cmd-oidc-disconnect\">@oidc_disconnect</a>",
-"iza-Z7J-xBObCcGicPgtMY":"<code>within</code> <span class=\"opt\">optional</span>",
 "j01VI-kgCnjjzm4R38gdS7":"플래그: <code>session</code> 또는 <code>not session</code>",
 "jLfQHBk-MbTS0WIN-kwyic":"인수에 이름을 붙일 수 있어요: <code>@reset_password(…, password: …)</code>.",
 "jkZVodsCTEDaX1I8OQPoP1":"<a href=\"../reference/auth.html\" aria-current=\"page\">KScript.Auth</a>",

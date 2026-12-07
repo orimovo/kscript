@@ -1,0 +1,271 @@
+import KScript.Test
+import "types/office.kscript"
+import "types/triangle.kscript"
+import "types/road.kscript"
+
+const $towns = ```graph
+  London -- Oxford (57)
+  Oxford -- Bath (70)
+  London -- Reading (40)
+  Reading -- Bath (73)
+  ```
+
+describe(name: 'Making a graph') {
+  test(name: 'a graph block reads nodes and edges in the order they are written') {
+    expect($towns->nodes(), same: ['London', 'Oxford', 'Bath', 'Reading'])
+    expect($towns->count(), same: 4)
+    expect($towns->edges()->count(), same: 4)
+    expect(
+      $towns->edges(to: 'Oxford')->map(fn(road) => $road.from),
+      same: ['London', 'Bath']
+    )
+    expect($towns->is_directed(), same: false)
+  }
+
+  test(name: 'arrows make a one-way graph') {
+    $jobs = ```graph
+      install -> test
+      test -> deploy
+      ```
+    expect($jobs->is_directed(), same: true)
+    expect($jobs->neighbours(of: 'test'), same: ['deploy'])
+    expect(
+      $jobs->neighbours(of: 'test', direction: incoming),
+      same: ['install']
+    )
+  }
+
+  test(name: 'named values and flags in brackets read as the edge') {
+    $roads = ```graph
+      London -- Oxford (distance: 57, lit)
+      ```
+    $road = $roads->edge(from: 'Oxford', to: 'London')
+    expect($road.distance, same: 57)
+    expect($road.lit, same: true)
+    expect($road.from, same: 'Oxford')
+  }
+
+  test(name: 'text that mixes -- and -> is not a graph') {
+    // A ```graph block that mixes them is marked by kscript check; text is only
+    // read when it runs.
+    $mixed = ```text
+      a -- b
+      b -> c
+      ```
+    expect_error(
+      type: Format,
+      contains: "This text isn't a graph: line 2 uses ->"
+    ) {
+      echo $mixed as graph
+    }
+  }
+
+  test(name: 'text reads as a graph block does') {
+    expect(
+      ('London -- Oxford (57)' as graph)->edges()->first().weight,
+      same: 57
+    )
+  }
+
+  test(name: 'an empty graph grows with add and connect') {
+    $plan: graph = []
+    $plan = $plan->add('Bath', x: 1, y: 0)
+    $plan = $plan->connect('Bath', 'Leeds', 3)
+    expect($plan->nodes(), same: ['Bath', 'Leeds'])
+    expect($plan->position(of: 'Bath'), same: { x: 1, y: 0 })
+    expect($plan->edge(from: 'Bath', to: 'Leeds').weight, same: 3)
+  }
+
+  test(name: 'a list of pairs, triples or nodes with their links reads as a graph') {
+    expect(([['a', 'b'], ['b', 'c', 5]] as graph)->edges()->count(), same: 2)
+    expect(([[5, [7, 6, 2]]] as graph)->neighbours(of: 5), same: [7, 6, 2])
+  }
+
+  test(name: 'graph(of:, edge:, directed) converts each node and edge') {
+    $typed: graph(of: int, edge: int, directed) = [['1', '2', '5']]
+    expect($typed->type(), same: 'graph(of: int, edge: int, directed)')
+    expect($typed->nodes(), same: [1, 2])
+    expect($typed->edge(from: 1, to: 2).value, same: 5)
+  }
+
+  test(name: 'edge: a record type fills each edge from a map') {
+    $roads: graph(edge: Road) = [['London', 'Oxford', { distance: 57 }]]
+    expect($roads->edge(from: 'London', to: 'Oxford').value.lit, same: false)
+  }
+
+  test(name: 'a pair that is not a list is an error') {
+    expect_error(type: Type, contains: "can't be a graph: item 1 is a number") {
+      echo [1, 2] as graph
+    }
+  }
+}
+
+describe(name: 'Operators') {
+  test(name: 'in asks whether a node is in the graph') {
+    expect('Bath' in $towns, same: true)
+    expect('Leeds' in $towns, same: false)
+  }
+
+  test(name: 'plus joins two graphs, minus takes nodes away') {
+    $ferries = [['Bath', 'Cork', 200]] as graph
+    expect(($towns + $ferries)->count(), same: 5)
+    expect(($towns - ['Bath'])->edges()->count(), same: 2)
+  }
+
+  test(name: '+= adds one node and -= takes one away') {
+    $stops: graph = []
+    $stops += 'Leeds'
+    $stops += 'York'
+    $stops -= 'Leeds'
+    expect($stops->nodes(), same: ['York'])
+  }
+
+  test(name: 'a for loop walks the nodes') {
+    $names = []
+    for town in $towns {
+      $names += $town
+    }
+    expect($names, same: ['London', 'Oxford', 'Bath', 'Reading'])
+  }
+}
+
+describe(name: 'Routes') {
+  test(name: 'path finds the cheapest route by the edge numbers') {
+    $route = $towns->path(from: 'London', to: 'Bath')
+    expect($route.nodes, same: ['London', 'Reading', 'Bath'])
+    expect($route.cost, same: 113)
+  }
+
+  test(name: 'fewest counts steps, whatever the edges hold') {
+    expect($towns->path(from: 'London', to: 'Bath', fewest).steps, same: 2)
+  }
+
+  test(name: 'avoid keeps a route away from nodes') {
+    expect(
+      $towns->path(from: 'London', to: 'Bath', avoid: ['Reading']).cost,
+      same: 127
+    )
+  }
+
+  test(name: 'paths lists every route without repeating a node') {
+    expect($towns->paths(from: 'London', to: 'Bath')->count(), same: 2)
+  }
+
+  test(name: 'distances gives the cheapest cost to each node') {
+    expect(
+      $towns->distances(from: 'London'),
+      same: { London: 0, Reading: 40, Oxford: 57, Bath: 113 }
+    )
+  }
+
+  test(name: 'a node that is not in the graph is an error with the nodes it has') {
+    expect_error(type: Argument, contains: "Nowhere isn't a node of this graph") {
+      echo $towns->path(from: 'London', to: 'Nowhere')
+    }
+  }
+}
+
+describe(name: 'Structure') {
+  test(name: 'order puts each job after the jobs it needs') {
+    $jobs = ```graph
+      install -> test
+      install -> lint
+      lint -> deploy
+      test -> deploy
+      ```
+    expect($jobs->order(), same: ['install', 'test', 'lint', 'deploy'])
+  }
+
+  test(name: 'cycles finds each loop once') {
+    $net = [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'A']] as graph
+    expect($net->cycles()->count(), same: 3)
+  }
+
+  test(name: 'groups splits a graph into the parts that link up') {
+    $parts = [['a', 'b'], ['c', 'd']] as graph
+    expect($parts->groups(), same: [['a', 'b'], ['c', 'd']])
+  }
+
+  test(name: 'middle is the node with the nearest farthest node') {
+    $lights = [
+      [1, [2, 4]],
+      [2, [3, 5]],
+      [3, [6]],
+      [4, [5, 7]],
+      [5, [6, 8]],
+      [6, [9]],
+      [7, [8]],
+      [8, [9]]
+    ] as graph
+    expect($lights->middle(), same: 5)
+  }
+}
+
+describe(name: 'Drawings') {
+  test(name: 'a graph read from a mask drawing has each node where it is drawn') {
+    $office = @graph(Office)
+    expect($office->nodes(), same: ['Hall', 'Kitchen', 'Study', 'Garden'])
+    expect($office->edges()->count(), same: 4)
+    expect($office->position(of: 'Garden'), same: { x: 9, y: 2 })
+  }
+
+  test(name: 'a grid graph links the open cells next to each other') {
+    $maze = @graph(grid: ['..#', '#..', '...'], open: '.')
+    expect($maze->count(), same: 7)
+    expect(
+      $maze->path(from: { row: 0, column: 0 }, to: { row: 2, column: 2 }).steps,
+      same: 4
+    )
+  }
+
+  test(name: 'shapes finds each group of nodes that fits the drawing') {
+    $net = [['A', 'B'], ['B', 'C'], ['C', 'A'], ['C', 'D'], ['D', 'A']] as graph
+    expect($net->shapes(Triangle)->count(), same: 2)
+    $triangle = ```graph
+      a -- b
+      b -- c
+      c -- a
+      ```
+    expect($net->shapes($triangle)->count(), same: 2)
+    expect($net->shapes($triangle)->first().kind, same: 'graph')
+  }
+
+  test(name: 'arrange(grid) lays the nodes out in rows and columns, turned to fit the pins') {
+    $lights = [
+      [1, [2, 4]],
+      [2, [3, 5]],
+      [3, [6]],
+      [4, [5, 7]],
+      [5, [6, 8]],
+      [6, [9]],
+      [7, [8]],
+      [8, [9]]
+    ] as graph
+    $laid = $lights->arrange(
+      grid,
+      pin: { 1: { x: 10, y: 10 }, 2: { x: 11, y: 10 }, 4: { x: 10, y: 11 } }
+    )
+    expect($laid->position(of: 9), same: { x: 12, y: 12 })
+  }
+
+  test(name: 'link is only for graphs') {
+    expect_error(type: Argument, contains: 'link draws an edge in a graph') {
+      echo 'a-b'->shapes(Office)
+    }
+  }
+}
+
+describe(name: 'Writing a graph') {
+  test(name: 'convert to mermaid draws the graph') {
+    $drawn = ([['a', 'b']] as graph)->convert(to: mermaid)
+    expect(
+      $drawn->lines(),
+      same: ['graph LR', '  n0["a"]', '  n1["b"]', '  n0 --- n1']
+    )
+  }
+
+  test(name: 'json writes nodes and edges, and reads back as a graph') {
+    $text = $towns->convert(to: json)
+    expect($text->convert(from: json) as graph, same: $towns)
+  }
+}
