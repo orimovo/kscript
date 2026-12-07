@@ -64,6 +64,7 @@
 "tJNPA6uQfRH0fnrcB8QQfa":"<code>kscript schedule list</code> に指定するタスク名は、スケジューラーの出力に表示されます。既定値はジョブまたは関数の名前です。同じ名前を複数のタスクに付けることはできません。",
 "tbbCeBzHMMZe-W2eCaxKNQ":"<a class=\"prev\" href=\"../../guide/scheduling.html\"><span>前へ</span>タスクのスケジュール設定</a><a class=\"next\" href=\"../../guide/scheduling/defining-tasks.html\"><span>次へ</span>タスクの定義</a>",
 "u2cVg2-XpvFdaD40sMnXlP":"タスクの定義 · KScript ドキュメント",
+"uJ85pQ4pgwXbvRaPxCuGF2":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>前へ</span>スケジューラの実行</a><a class=\"next\" href=\"../../guide/storage.html\"><span>次へ</span>アプリのフォルダ: KScript.Storage</a>",
 "wHTXzzUPNOf8rDngwtUSMI":"タスクのスケジューリング · KScript ドキュメント",
 "zYRubXFaXCwm7BecB_uml2":"<code>kscript schedule run --task name</code> は、時間に関係なく1つのタスクを直ちに実行します。ジョブのタスクがどのように割り当てられるかを確認するには、<a href=\"../../guide/testing.html\">テスト</a>でそのジョブの<code>-&gt;run()</code>を呼び出すか、代わりに<code>@fake_queue()</code>を使って割り当ててください。"
 }

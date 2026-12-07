@@ -63,6 +63,7 @@
 "wCdFY2KPQrSkJtXwoVLF1p":"<a href=\"#defining-tasks\">Aufgaben definieren</a>",
 "wO285iE1XgCwOlXE0dy8vg":"Aufgaben testen · KScript-Doku",
 "xbtkheJwztb91RwLHWMpUC":"<a href=\"../guide/scheduling/running-the-scheduler.html\">Scheduler ausführen</a>",
+"xwhAf0kKJNVw6RiOlWaOR4":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Zurück</span>Den Scheduler ausführen</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Weiter</span>App-Ordner: KScript.Storage</a>",
 "yK7ACafM0svjkdlusQBaR4":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Zurück</span>Scheduler ausführen</a><a class=\"next\" href=\"../../guide/documents.html\"><span>Weiter</span>Dokumente: KScript.Document</a>",
 "yS3gRi2KlvLlzTQG3GSMy6":"<a href=\"../../guide/scheduling/introduction.html\">Einführung</a>",
 "yp_5NvUqDuXAg5MiROyz-m":"Manche Aufgaben laufen zu festen Zeiten statt dann, wenn sie jemand anfordert: alte Sitzungen jede Stunde aufräumen, um 03:00 einen Bericht per E-Mail senden, alle fünf Minuten einen Feed prüfen. Statt einer Zeile…"

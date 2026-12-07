@@ -75,6 +75,7 @@
 "kIC4UqiwpRZVywAHkR1FBX":"결과를 다른 폴더에 기록합니다.",
 "kXQVXkjoj-Y2zi9_DMPAQB":"<code>@css_var()</code>은 대체 값과 함께 CSS 사용자 정의 속성을 읽습니다. <code>@css_vars()</code>는 맵의 모든 항목에 대해 사용자 정의 속성을 쓰며, 중첩된 키는 대시로 연결합니다:",
 "kehUS9yYZ1neY6w1ODGayR":"<code>@contrast_color()</code>은 색상 위에서 더 잘 읽히는 검은색 또는 흰색을 고릅니다. 두 번째와 세 번째 인수로 직접 어두운 색과 밝은 색을 지정할 수 있습니다:",
+"l30uhPhbUrB0fXe0ZqSwWn":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>이전</span>사용자 정의 속성</a><a class=\"next\" href=\"../../guide/documents.html\"><span>다음</span>문서: KScript.Document</a>",
 "lG3pObmVKtRC8EAXCyxBpm":"스타일시트: kscript css",
 "mZ0Kc2Xf8k5D4Njp6FDW9i":"<a href=\"../../guide/stylesheets/custom-properties.html\">사용자 정의 속성</a>",
 "naQygeKIw6jN5HVmMgjbmp":"<a href=\"../../guide/stylesheets/breakpoints.html\" aria-current=\"page\">중단점</a>",

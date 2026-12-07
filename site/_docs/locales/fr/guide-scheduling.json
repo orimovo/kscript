@@ -28,6 +28,7 @@
 "R6v5YL4wGtmEpzQtw8uIs4":"<a class=\"prev\" href=\"../../guide/scheduling/defining-tasks.html\"><span>Précédent</span>Définition des tâches</a><a class=\"next\" href=\"../../guide/scheduling/testing-tasks.html\"><span>Suivant</span>Test des tâches</a>",
 "RJzY7AnHXqQcyvXlZTBUOa":"<a href=\"#testing-tasks\">Tâches de test</a>",
 "RkylC5rzTEtEzGx5OPWY5m":"<a class=\"prev\" href=\"../../guide/scheduling/introduction.html\"><span>Précédent</span>Introduction</a><a class=\"next\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Suivant</span>Lancer le planificateur</a>",
+"Ro1LFgybCYoy9t8fdJVICP":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Précédent</span>Exécuter le planificateur</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Suivant</span>Dossiers d'application : KScript.Storage</a>",
 "U7cIwfsXfF22CeLheIJ_wd":"<a href=\"#preventing-overlaps\">Empêcher les chevauchements</a>",
 "V9ZiY-tTglZTmUzdA5gqrP":"Lorsqu'elle s'exécute, sous forme de planification <a href=\"../guide/types.html\">cron</a> : <code>'0 3 * * *'</code> (à 03 h 00 chaque jour), <code>'*/15 9-17 * * mon-fri'</code>, <code>'@hourly'</code>, <code>'@daily'</code>.",
 "WPFUjcA6WBKwz76ThVxl2T":"<a href=\"#jobs-or-functions\">Tâches ou fonctions</a>",

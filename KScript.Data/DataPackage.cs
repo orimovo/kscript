@@ -605,7 +605,7 @@ namespace KScript.Data
         {
             p.Variable("db", KType.Database,
                 "The default database connection: $db->table('users'), $db->tables(), $db->create_table(User). With no config it is SQLite in data/app.sqlite in the project folder; database.connections in your config sets others.",
-                (i, m) => new DefaultDatabase(i.Host, m?.Directory ?? i.Host.WorkingDirectory));
+                (i, m) => new DefaultDatabase(i.Host, Database.FolderOf(i, m)));
 
             CallableInfo db = p.Command("db", "table?, connection?", "A query on a table with no model (`@db('users')->where(active: 1)->get()` gives maps), or with no table the database itself. connection names one from database.connections in your config.", KType.Any,
                 c =>

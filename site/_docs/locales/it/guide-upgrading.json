@@ -120,7 +120,6 @@
 "QGWzo3O9J-UYiEIqZqhvDO":"<a href=\"../../guide/upgrading/files.html\">File</a>",
 "QZlIcDp-yK2TKN0hx3a-xG":"<code>$date + 1d</code> o <code>-&gt;add(days: 1)</code>; <code>$a - $b</code> è ora una durata",
 "Qg0nt2nzUaz3I7jkZ8SP0N":"l'istruzione <code>transaction</code>, oppure <code>$db-&gt;transaction(fn)</code>",
-"QhrWpADvPtUWEWGlb5CEQd":"una lista",
 "RgFh2V1UtYVQxHHEElWidB":"<a href=\"#ownable-keeps-a-user-and-a-guest\">Ownable mantiene un utente e un ospite</a>",
 "Rn782X9BmDWkiUHXQdr5qE":"<code>kscript convert</code> trasforma uno script da una forma nell'altra e rinomina le importazioni che vi puntano. Vedi <a href=\"../../guide/code-format.html\">Il formato .kscript</a>.",
 "RsrD8ICD3bDPDKQBUqoCc1":"<a class=\"prev\" href=\"../../guide/upgrading/arguments.html\"><span>Precedente</span>Argomenti</a><a class=\"next\" href=\"../../guide/upgrading/methods-and-fields.html\"><span>Successivo</span>Metodi e campi</a>",

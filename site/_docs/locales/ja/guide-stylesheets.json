@@ -9,6 +9,7 @@
 "1LJpVlerpRyB79wxwTrfCB":"<a href=\"../../guide/stylesheets/colours.html\" aria-current=\"page\">色</a>",
 "1VaUlEUHjJUAx4mASbIs2Y":"<code>kscript serve</code> は、<code>theme.css</code> へのリクエストごとに <code>theme.ks.css</code> をコンパイルします。ただし実際の <code>theme.css</code> が存在する場合を除きます。また、<code>.ks.css</code> のソースそのものは決して配信しません。スタイルシートが失敗した場合、エラーは status 500 の CSS コメントとして返されます。Team のサンプルサイトは <code>Example Sites/team/site.ks.css</code> でスタイルを定義し、レイアウトから <code>/site.css</code> にリンクしています。",
 "1ZXmH-fvS382eF1E7N3kpX":"このフォルダー内のすべてのスタイルシート。",
+"2ZT1oSFSHTQMuEM7tayjT7":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>前へ</span>カスタムプロパティ</a><a class=\"next\" href=\"../../guide/documents.html\"><span>次へ</span>ドキュメント: KScript.Document</a>",
 "2k8I0_xudYpLUI212GM6bc":"明度",
 "3Y-viAwo3SP6py08OUyHs9":"<code>&lt;let&gt;</code>、<code>&lt;if&gt;</code>、<code>&lt;for&gt;</code> は、スクリプトと同じように動作します。CSS のルールの間では、それぞれを別の行に置いてください。タグだけの行は、空行を残さないでください。",
 "4UYeMdrC8cSGysxBc5G1lu":"<a href=\"#building-stylesheets\">スタイルシートの構築</a>",

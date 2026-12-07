@@ -460,6 +460,27 @@ public sealed class DataModelTests : DataFixture
             """);
         Assert.Equal("Ada", lines[0]);
     }
+
+    [Fact]
+    public void ImportedModelsShareTheDatabaseOfTheScriptThatRan()
+    {
+        // With no kscript.json, models/book.kscript reading its author used to open models/data/app.sqlite, which has no tables.
+        FileOf("models/author.kscript", "import KScript.Data\n\nmodel Author {\n  name: string\n  books: Book[]\n}\n");
+        FileOf("models/book.kscript", "import KScript.Data\n\nmodel Book {\n  title: string\n  author: Author\n}\n");
+        FileOf("models/shelf.kscript", "import KScript.Data\n\nfn shelf_tables() => $db->tables()\n");
+        string[] lines = Lines("""
+            import "models/author.kscript"
+            import "models/book.kscript"
+            import "models/shelf.kscript"
+            $db->create_table(Author)
+            $db->create_table(Book)
+            Book->create(title: 'Emma', author: Author->create(name: 'Jane Austen'))
+            echo Book->first().author.name
+            echo @shelf_tables()
+            """);
+        Assert.Equal(new[] { "Jane Austen", "authors, books" }, lines);
+        Assert.False(Directory.Exists(Path.Combine(Project, "models", "data")));
+    }
 }
 
 public sealed class DataQueryTests : DataFixture

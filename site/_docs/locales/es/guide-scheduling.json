@@ -10,6 +10,7 @@
 "73Xi7lpu0SbiCGu33y7_d2":"Luego, un único comando de larga duración ejecuta cada tarea en su momento:",
 "7UV6S6DBN7q_azOymCVtKm":"Ejecuta las tareas pendientes al inicio de cada minuto, hasta que pulses Ctrl+C.",
 "8c_jxuW_dqNi_RA6s0NoS5":"<a href=\"#preventing-overlaps\">Evitar solapamientos</a>",
+"CZn3W6lvY4C4UQPxsdhhPK":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Anterior</span>Ejecutar el planificador</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Siguiente</span>Carpetas de la aplicación: KScript.Storage</a>",
 "EFo-yh-2G9slGw8UdxYE0X":"Programar tareas · Documentación de KScript",
 "FR-SLyGRWGPEnGWNzHx0tO":"<a href=\"../../guide/scheduling/introduction.html\">Introducción</a>",
 "HR6tqrEWlfuS1FtF7oE5x2":"Con qué frecuencia se ejecuta en su lugar, en minutos enteros: <code>1m</code>, <code>5m</code>, <code>1h</code>, <code>1d</code>.",

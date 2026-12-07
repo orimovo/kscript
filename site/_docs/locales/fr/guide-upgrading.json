@@ -34,7 +34,6 @@
 "5aJJsRjwpdkBXYGaIlC0kA":"La section <code>config</code> contient désormais les paramètres propres à votre application, et rien n'y indique quels fichiers charger. <code>config.files</code> est une erreur qui indique où va chacun de ses fichiers :",
 "5e3HJPqp9S2WRKW2UMg19b":"<a class=\"prev\" href=\"../../guide/upgrading/kscriptjson.html\"><span>Précédent</span>kscript.json</a><a class=\"next\" href=\"../../guide/upgrading/files.html\"><span>Suivant</span>Fichiers</a>",
 "5siTcQMdnUf5ATDAUFVkjY":"<code>kscript convert</code> convertit un script d'une forme à l'autre, et renomme les imports qui pointent vers lui. Voir <a href=\"../guide/code-format.html\">Le format .kscript</a>.",
-"5xTD7fJKXCJ75T_kX7Dxnw":"une liste",
 "6H-GMvpNCawez5JoUk7jst":"Instructions et opérateurs · Documentation KScript",
 "6uWW1E4qC-E5uw7gJW_lNP":"<code>config.kscript</code> à côté de kscript.json, lu seul. Son <code>configure(environment)</code> est appelé comme avant",
 "78D_At12Ng_gLI6wuBIFnU":"<a href=\"../../guide/upgrading/names.html\">Noms</a>",

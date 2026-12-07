@@ -299,6 +299,7 @@
 "f6HaVmlmE3mgIS-bSYXPP0":"MariaDB 10.6 以降: <code>mariadb://user:password@host:3306/app</code>。",
 "fRL_0FKzc9KGVjuTp7jCfp":"<code>author: User</code>のように型が別のモデルであるフィールドは<a href=\"../../guide/data.html#relations\">リレーション</a>です。<code>author_id</code>列として保存され、<code>users</code>への外部キーが設定されます。",
 "fUEVz1_7Pq4IH6DtAA-dtY":"<a href=\"../guide/data/creating-and-updating-records.html\">レコードの作成と更新</a>",
+"f_qX6mpDQxu_sxEz711rNC":"<a class=\"prev\" href=\"../guide/ai/trying-it-without-a-key.html\"><span>前へ</span>キーなしで試す</a><a class=\"next\" href=\"../guide/data/introduction.html\"><span>次へ</span>はじめに</a>",
 "fbLAjMmxqz7lEd6u3Ix0EQ":"<code>-&gt;or_where()</code>は別の一致方法を追加し、<code>-&gt;where_not()</code>は一致しない行を残します:",
 "ffEosQ9InRP-iZCbHgXLp9":"リレーションは、相手モデルの <a href=\"../../guide/data.html#scopes\">スコープ</a> の一つが残す레코드だけを対象にすることもできます: <code>drafts: Post[](by: author, scope: drafts)</code>。",
 "fo5A5BampuDSgCtg5tqx5A":"<a href=\"#model-hooks\">モデルフック</a>",

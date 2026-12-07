@@ -60,6 +60,12 @@ namespace KScript.Runtime
         /// <summary>Every script loaded so far, imports included, such as what kscript compile embeds.</summary>
         public IEnumerable<Module> LoadedModules => modulesByPath.Values;
 
+        /// <summary>
+        /// The first script this interpreter made: the one that was run, before any it imports. Without a kscript.json,
+        /// its folder is the project folder for every file it imports too.
+        /// </summary>
+        public Module EntryModule { get; internal set; }
+
         public Module Load(string path)
         {
             string full = System.IO.Path.GetFullPath(path);

@@ -127,6 +127,7 @@
 "XRAQywJO_vdeDETYEHcXq-":"<a href=\"../../guide/testing/learning-from-the-language-tests.html\">Обучение на языковых тестах</a>",
 "XSHE3iLxMPmgYVkg0PQkIx":"Значения равны, как их сравнивает <code>==</code>: <code>'5'</code> равно <code>5</code>. Списки и словари сравниваются поэлементно, а при ошибке указывается, где они различаются.",
 "Xe0xJI8XJyxEfLaEQOzktY":"<code>@run_script(path, { args, input })</code> запускает другой скрипт самостоятельно, как это делает <code>kscript path args…</code>, и возвращает <code>{ output, code, error }</code>: то, что он вывел, код выхода (3, если он завершился с ошибкой), а также ошибку или <code>null</code>. Путь указывается относительно файла теста. Скрипт получает пакеты проекта, но не KScript.Test.",
+"XmgOuKAKnew-jRuq-OksV2":"<a class=\"prev\" href=\"../guide/cache/http-caching.html\"><span>Назад:</span> Кэширование HTTP</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Далее:</span> Введение</a>",
 "Xqyd14iOb3MoItwqt_d6fX":"<code>@assert(condition, message?)</code> проверяет условие, на отдельной строке или внутри выражения, например лямбды. Когда сравнение не проходит, показывает значение каждой стороны:",
 "Xsg09z0LTlvyQubiGwL5K0":"Тесты, на которые могут повлиять незафиксированные изменения.",
 "YFAFe_2eV-Fyc5GGG97brH":"<a href=\"#groups-and-hooks\">Группы и хуки</a>",

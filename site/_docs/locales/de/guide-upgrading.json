@@ -222,7 +222,6 @@
 "o0pDuVdRiE2gELwiqgSF1T":"Die Kommandozeile · KScript-Dokumentation",
 "p-cO3th5jeE-8XpkELGWeK":"<a href=\"../../guide/upgrading/methods-and-fields.html\" aria-current=\"page\">Methoden und Felder</a>",
 "pGdSqRKP2tQ6UDk1pyGfbT":"Eine Aktion ist ein Befehl, daher kann ihr Ergebnis in einem Ausdruck verwendet werden.",
-"pl7tFyN2xjUp2YkDL4XD2e":"eine Liste",
 "pq4u2RYEEM-oK8qZsuMqir":"KScript hat jetzt eine einzige Schreibweise für jede Sache. Diese Seite listet jede Schreibweise auf, die umbenannt oder entfernt wurde, mit dem, was du stattdessen schreibst.",
 "puo-3rYB2ihyFzuX7w5n0l":"--output gibt immer an, wie das Ergebnis ausgegeben wird, und --syntax gibt immer an, in welcher der beiden Formen ein Skript geschrieben ist.",
 "pyNVaFM5MY5LjL9PjhDWmq":"<code>-&gt;convert(from: json, as?)</code>, <code>-&gt;convert(from: yaml)</code>, <code>-&gt;convert(from: csv, not header, as?)</code>, <code>-&gt;convert(from: markdown, to: html)</code>; <code>-&gt;from(type: json)</code> ist die Kurzform",
