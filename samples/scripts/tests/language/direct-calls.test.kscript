@@ -1,0 +1,88 @@
+// Calls a function makes to another again and again, which go straight into its
+// body once the first call has read its types: each must check and convert its
+// values as the first call did.
+
+fn fib(n: int): int {
+  if $n < 2 => return $n
+  return @fib($n - 1) + @fib($n - 2)
+}
+
+fn half(n: int): int => $n / 2
+
+fn halves(count: int): int {
+  $total = 0
+  for i in 0..$count {
+    $total += @half($i * 2)
+  }
+  return $total
+}
+
+fn odd_half(count: int): int {
+  $total = 0
+  for i in 0..$count {
+    $total += @half($i)
+  }
+  return $total
+}
+
+fn shout(word: string) => $word + '!'
+
+fn shout_numbers(count: int) {
+  $said = []
+  for i in 0..$count {
+    // Text for the first calls, then a number.
+    $said += [@shout($i < 2 ? 'hey' : $i)]
+  }
+  return $said
+}
+
+fn needs_whole(n: int) => $n
+
+fn whole_steps(count: int) {
+  $total = 0
+  for i in 0..$count {
+    $total += @needs_whole($i / 2)
+  }
+  return $total
+}
+
+fn either(a: any, b: string) => "{ $a }{ $b }"
+
+fn joins(count: int) {
+  $said = []
+  for i in 0..$count {
+    $said += [@either($i, 'x')]
+  }
+  return $said
+}
+
+describe(name: 'Calls straight into a function body') {
+  test(name: 'recursive calls with whole numbers') {
+    expect(@fib(20), equals: 6765)
+  }
+
+  test(name: 'a call in a loop gives the same answers each time') {
+    expect(@halves(10), equals: 45)
+  }
+
+  test(name: 'an int result is still made whole after the first calls') {
+    // 0, 0.5, 1, 1.5 and 2 come back as 0, 0, 1, 1 and 2.
+    expect(@odd_half(5), equals: 4)
+  }
+
+  test(name: 'a value the parameter refuses is refused on a later call too') {
+    expect_error(type: Type, as: err) {
+      @shout_numbers(3)
+    }
+    expect($err.message, contains: 'argument of @shout()')
+  }
+
+  test(name: 'a number that is not whole is made whole for an int parameter after whole ones went through') {
+    // 0, 0.5, 1 and 1.5 arrive as 0, 0, 1 and 1.
+    expect(@whole_steps(4), equals: 2)
+  }
+
+  test(name: 'an any parameter takes numbers and text alike') {
+    expect(@joins(3), equals: ['0x', '1x', '2x'])
+  }
+}
