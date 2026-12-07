@@ -68,6 +68,7 @@
 "I_ob2Ryz-H7xE02Ohk4jSy":"Un file di test in tests/, eseguito con kscript test",
 "J_wg9jIN0Nb5l5NgSWxxyl":"Il titolo della finestra (predefinito dal nome)",
 "JbLMV3SXYsbx2F0WrpMe4g":"Ogni tipo deriva da un modello. <code>kscript make templates</code> li copia nella cartella <code>_templates</code> del progetto, dove puoi modificare ciò che generano o aggiungere tipi tuoi. Aggiungi <code>--dry-run</code> a qualsiasi comando per vedere cosa creerebbe, e <code>--force</code> per sostituire un file. In un nuovo progetto, <code>make route name=users</code> esegue <code>kscript make route users</code> (vedi <a href=\"../guide/projects.html\">Progetti</a>).",
+"JyDYuHC5SbJyLooZqMJZ3q":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> crea un file dove il progetto tiene quel tipo di file e crea le cartelle che servono. Gli script sono scritti nel formato del progetto (<code>.kscript</code>, a meno che <code>make.syntax</code> in kscript.json non indichi <code>xml</code>). Separa i nomi con delle virgole per crearne diversi in una volta (<code>kscript make type Line,Row,Column</code>); non viene creato nulla se uno dei file esiste già. <code>kscript make --list</code> stampa questo elenco e <code>kscript make &lt;type&gt; --help</code> stampa una voce.",
 "KTW7apfm9AvBv-6KDW88gP":"I metodi con cui iniziare, separati da virgola. Ciascuno restituisce $this finché non lo completi",
 "KkllrNtdK2_rH_0XpmQRHM":"Regole per i parametri, ad esempio \"id: int\"",
 "LN3FXpUB4x0f91e1qssjTU":"<a href=\"#make-tests\">Test</a>",

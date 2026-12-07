@@ -145,6 +145,7 @@
 "d_3dqEmLYa0pAjeJyraVow":"ativado / desativado para o projeto",
 "drvwCeU2x5f9Av5I7r6Jcf":"<a class=\"prev\" href=\"../../guide/install.html\"><span>Anterior</span>Instalando o KScript</a><a class=\"next\" href=\"../../guide/install/installing.html\"><span>Próximo</span>Instalação</a>",
 "e--KMfc7oSq83PhDdiajYI":"O runtime JIT",
+"e2PHC2blwlZ4y40gSrY0zX":"Se os docs já estiverem rodando, porque um <code>kscript docs</code> anterior ainda está aberto ou o <code>kscript serve --with-docs</code> os serve junto ao seu site, o <code>kscript docs</code> os abre no navegador e encerra, em vez de iniciar um segundo servidor. Ele só faz isso com docs da mesma versão do <code>kscript</code>, para que o que você lê sempre corresponda ao <code>kscript</code> que você executa. Para iniciar um servidor separado mesmo assim, dê a ele uma porta com <code>--port</code>.",
 "eZpP1Bp6xh3aC3vRxgr_50":"Você também pode baixar uma versão na <a href=\"https://kscript.orimovo.co.uk/releases\">página de releases</a>. Há versões para <code>linux-x64</code>, <code>linux-arm64</code>, <code>osx-arm64</code> (Apple Silicon), <code>osx-x64</code> e <code>win-x64</code>.",
 "egOzp90gcEa_t0HNMF4y3g":"o playground",
 "f-sQz0JE3QjhJz4y6cZjiZ":"Cada release tem um arquivo SHA256SUMS que lista o SHA-256 de cada arquivo dela. Os scripts de instalação, kscript update , kscript version e kscript compile (quando ele baixa o kscript…",

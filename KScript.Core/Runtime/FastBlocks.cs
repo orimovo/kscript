@@ -62,7 +62,7 @@ namespace KScript.Runtime
             public double D;
 
             /// <summary>The variable's value, or <see cref="Unset"/>.</summary>
-            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText ? ScopeVariables.Read(O) : O;
+            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber ? ScopeVariables.Read(O) : O;
         }
 
         /// <summary>In a <see cref="Cell"/>: the value is the number beside it.</summary>
@@ -116,6 +116,13 @@ namespace KScript.Runtime
             {
                 Cell[] frame = Frame(Slots);
                 for (int i = 0; i < values.Length; i++) frame[i].O = values[i];
+                frame[Slots - 1].O = null;
+                return Body(new Env(closure, frame));
+            }
+
+            /// <summary>A call whose parameters' values are already in <paramref name="frame"/>, the rest of it unset.</summary>
+            public object RunFrame(Scope closure, Cell[] frame)
+            {
                 frame[Slots - 1].O = null;
                 return Body(new Env(closure, frame));
             }
@@ -381,6 +388,18 @@ namespace KScript.Runtime
                 return Taken(signal, out returned);
             }
 
+            public int Slots => slots;
+            public string[] Parameters => parameters;
+
+            /// <summary>A call whose parameters' values are already in the first slots of <paramref name="frame"/> (see <see cref="RunCall"/>).</summary>
+            public ControlSignal RunFrame(Scope closure, Cell[] frame, out object returned)
+            {
+                // Null, not Unset: a call's scope that hasn't been made yet.
+                frame[slots - 1].O = null;
+                ControlSignal signal = RunStatements(statements, new Env(closure, frame));
+                return Taken(signal, out returned);
+            }
+
             private static ControlSignal Taken(ControlSignal signal, out object returned)
             {
                 if (signal == Returning)
@@ -390,6 +409,32 @@ namespace KScript.Runtime
                 }
                 returned = null;
                 return signal;
+            }
+        }
+
+        /// <summary>Whether a call can put the values of <paramref name="names"/> straight into <paramref name="block"/>'s slots (see UserFunction.Direct).</summary>
+        internal static bool TakesFrame(Block block, string[] names, out int slots)
+        {
+            slots = 0;
+            if (block is not RegionBlock { Parameters: string[] parameters } region || !names.AsSpan().SequenceEqual(parameters)) return false;
+            slots = region.Slots;
+            return true;
+        }
+
+        /// <summary>Runs a block <see cref="TakesFrame"/> allowed with the call's own frame.</summary>
+        internal static ControlSignal RunFrame(Block block, Scope closure, Cell[] frame, out object returned) =>
+            ((RegionBlock)block).RunFrame(closure, frame, out returned);
+
+        /// <summary>A frame for a call: every slot unset.</summary>
+        internal static Cell[] NewFrame(int slots) => Frame(slots);
+
+        /// <summary>A frame made ready to be used again: every slot unset, as <see cref="NewFrame"/> makes it.</summary>
+        internal static void Clear(Cell[] frame)
+        {
+            for (int i = 0; i < frame.Length; i++)
+            {
+                frame[i].O = Unset;
+                frame[i].D = 0;
             }
         }
 
@@ -2164,10 +2209,67 @@ namespace KScript.Runtime
                     }
                     // As the method tier's CallCommand: the script function an undotted name found last time, while it still would.
                     CallCache cache = name.Contains('.') ? null : new CallCache();
+                    // Each argument as a number with no box, where it is one (see CompileNumber).
+                    Num[] numbers = command.Arguments.Select(a => CompileNumber(a.Value, lex)).ToArray();
                     return env =>
                     {
-                        var a = new object[args.Length];
-                        for (int i = 0; i < a.Length; i++) a[i] = args[i](env);
+                        object[] a;
+                        int done = 0;
+                        // The function this site called last, while it still is the one the name finds: straight into
+                        // its body, the values checked into its frame as CallPlain would check them.
+                        if (cache?.Seen is { } quick && interpreter.Options.Debugger == null && env.Scope.SeenFunction(name, quick) is UserFunction direct)
+                        {
+                            UserFunction.DirectCall way = cache.Direct;
+                            // Tried on the first calls, then now and then: a function's first call works out what its
+                            // parameters' types mean, and the body is compiled when it first runs.
+                            if (!ReferenceEquals(cache.DirectFor, direct) || way == null && (cache.DirectMisses < 4 || (cache.DirectMisses & 1023) == 0))
+                            {
+                                way = direct.Direct(interpreter, args.Length);
+                                if (way == null) cache.DirectMisses++;
+                                else cache.DirectMisses = 0;
+                                cache.DirectFor = direct;
+                                cache.Direct = way;
+                            }
+                            else if (way == null) cache.DirectMisses++;
+                            if (way != null && direct.StillDirect(way))
+                            {
+                                Cell[] frame = Frame(way.Slots);
+                                PlainKind[] kinds = way.Kinds;
+                                for (; done < args.Length; done++)
+                                {
+                                    PlainKind kind = kinds[done];
+                                    if (numbers[done] is Num n && kind is PlainKind.Number or PlainKind.Int or PlainKind.Any && n(env, out double x))
+                                    {
+                                        frame[done].O = Number;
+                                        frame[done].D = x;
+                                        if (kind == PlainKind.Int && !(Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x))) break;
+                                        continue;
+                                    }
+                                    object v = args[done](env);
+                                    frame[done].O = v;
+                                    if (v is BareWord or BareList or LatePositional or DotMember || !kind.Holds(v)) break;
+                                }
+                                if (done == args.Length)
+                                {
+                                    try
+                                    {
+                                        return interpreter.CallDirect(way, frame);
+                                    }
+                                    catch (Exception ex) when (NeedsPlace(ex))
+                                    {
+                                        throw Place(ex, command, ctx);
+                                    }
+                                }
+                                // A value the parameter doesn't take as it is: the usual way, which converts it or says why
+                                // not, with the values worked out so far (the one that stopped included).
+                                a = new object[args.Length];
+                                for (int i = 0; i <= done; i++) a[i] = frame[i].Value;
+                                done++;
+                            }
+                            else a = new object[args.Length];
+                        }
+                        else a = new object[args.Length];
+                        for (int i = done; i < a.Length; i++) a[i] = args[i](env);
                         try
                         {
                             Scope scope = env.Scope;

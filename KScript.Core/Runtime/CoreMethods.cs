@@ -14,6 +14,12 @@ namespace KScript.Runtime
         {
             // A pick from ->combinations() or ->permutations() fills a function that names one parameter per picked item:
             // ->combinations(2)->count_of(fn(left, right) => ...) gets the two picked items, and ->combinations(3) fills fn(first, second, third).
+            // A lambda takes the item (and the index, when it names one) with no array and a frame used again.
+            if (f is Lambda lambda && (item is double or string or bool || Values.Unwrap(item) is not Arrangement))
+            {
+                bool indexed = lambda.Node.Parameters.Count >= 2;
+                if (lambda.TryCallPlain(c.Interpreter, item, indexed ? Boxes.Of((double)index) : null, indexed ? 2 : 1, out object result)) return result;
+            }
             if (item is not (double or string or bool) && Values.Unwrap(item) is Arrangement picked && picked.Count >= 2 && ParameterCount(f) == picked.Count)
                 return c.Call(f, picked.ToArray());
             return TakesIndex(f) ? c.Call(f, item, (double)index) : c.Call(f, item);
@@ -606,8 +612,8 @@ namespace KScript.Runtime
                 : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)));
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", "string[]", (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
-                : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Cast<object>().ToList());
-            p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').Cast<object>().ToList());
+                : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToItems());
+            p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').ToItems());
             p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).ConvertAll(ch => (object)ch));
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
                 (double)(c.Bool(2) ? S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)) : S(t).IndexOf(c.Str(0), CaseOf(c, 1))));
@@ -643,7 +649,8 @@ namespace KScript.Runtime
             p.Method(s, "to_number", "default?", "The text as a number, or default when it isn't one.", KType.Number, (t, c) =>
                 WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type));
             p.Method(s, "to_int", "default?", "The text as a whole number, or default when it isn't one.", KType.Number, (t, c) =>
-                WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
+                WholeNumbers.TryParseSmall(S(t), out double small) ? small
+                : WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? Math.Truncate(d) : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_int(0).", ErrorTypes.Type));
             p.Method(s, "to_bool", "", "Text such as 'true', 'false', 'yes', 'no', '1' or '0' as a bool.", KType.Bool, (t, c) =>
                 Values.ParseBool(S(t)) ?? throw c.Error($"'{S(t)}' is not a true/false value.", ErrorTypes.Type));
             p.Method(s, "to_date", "format?: date_format", "Reads the text as a date: '2026-11-22'->to_date(), or with the way it is written, '22-11-2026'->to_date(dd-MM-yyyy).", KType.Date, (t, c) =>

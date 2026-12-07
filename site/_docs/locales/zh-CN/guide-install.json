@@ -60,6 +60,7 @@
 "Emo7xINuz3620oQGChmlLW":"<a href=\"#switching-versions\">切换版本</a>",
 "FJn-hjkaFh__jWFWrjgvk5":"下载校验 · KScript 文档",
 "FPS-Z39zSlcf0BB257O9uh":"有时一台计算机需要同时使用多个版本的 KScript。较早的项目可能是针对其最初发布的版本编写的，某个库可能需要针对最近几个版本进行测试，或者您可能想试用新版本，若出现问题再切换回去。<code>kscript version</code> 会将您指定的每个版本并排保存，而 PATH 中的 <code>kscript</code> 会为每个命令运行对应的正确版本。不会替换任何内容，因此切换回去是即时的，并且可以离线使用。",
+"FUHawbMcaS8j394cEP1xXI":"如果文档已在运行（比如之前的 <code>kscript docs</code> 仍开着，或 <code>kscript serve --with-docs</code> 在你的网站旁提供文档），<code>kscript docs</code> 会在浏览器中打开它并退出，而不是再启动一个服务器。只有同一版本 <code>kscript</code> 的文档才会这样，所以你读到的内容总与你运行的 <code>kscript</code> 一致。如果仍想启动单独的服务器，用 <code>--port</code> 指定端口。",
 "FgsxwnkIXaZRooLkLbXBGO":"<a href=\"../../guide/install/the-jit-runtime.html\" aria-current=\"page\">JIT 运行时</a>",
 "FmGEFXDntz1p2PVQ008XVW":"当最新版本比你当前的版本更新时，kscript update 会安装最新发布版本：",
 "Fug_onqqg3VrO1IZb3kWyT":"<a href=\"../guide/install.html\" aria-current=\"page\">安装与编辑器</a>",

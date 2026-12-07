@@ -19,7 +19,7 @@ namespace KScript.LanguageServer
     /// </summary>
     public sealed partial class KScriptLanguageServer
     {
-        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp", "comment" };
+        public static readonly string[] TokenTypes = { "variable", "parameter", "function", "method", "property", "keyword", "operator", "string", "number", "namespace", "type", "regexp", "comment", "enumMember" };
         public static readonly string[] TokenModifiers = { "declaration", "readonly", "defaultLibrary", "oneOf", "signature", "key", "native" };
 
         private readonly JsonRpcConnection connection;
@@ -218,7 +218,7 @@ namespace KScript.LanguageServer
         private static readonly HashSet<string> AboutTheCaret = new HashSet<string>(StringComparer.Ordinal)
         {
             "textDocument/completion", "textDocument/hover", "textDocument/signatureHelp", "textDocument/documentHighlight",
-            "textDocument/codeAction",
+            "textDocument/codeAction", "kscript/docsAt", "kscript/docsForSuggestion",
         };
 
         /// <summary>
@@ -284,7 +284,6 @@ namespace KScript.LanguageServer
                 case "initialize":
                     initialized = true;
                     service.DocsCommand = p?["initializationOptions"]?["docsCommand"]?.GetValue<string>();
-                    docsPopupCommand = p?["initializationOptions"]?["docsPopupCommand"]?.GetValue<string>();
                     RememberFolders(p);
                     RememberClientCapabilities(p);
                     workspaceProblems = p?["initializationOptions"]?["workspaceDiagnostics"]?.GetValue<bool>() != false;
@@ -371,6 +370,7 @@ namespace KScript.LanguageServer
                 case "workspace/willRenameFiles": return WillRenameFiles(p);
                 case "textDocument/documentLink": return DocumentLinks(p);
                 case "kscript/docsAt": return DocsAt(p);
+                case "kscript/docsForSuggestion": return DocsForSuggestion(p);
                 case "kscript/docs": return DocsEntry(p);
                 case "kscript/searchDocs": return SearchDocs(p);
                 case "kscript/runExample": return RunExample(p);
@@ -1101,11 +1101,6 @@ namespace KScript.LanguageServer
             foreach (DocumentLink link in a.Links)
             {
                 links.Add((JsonNode)new JsonObject { ["range"] = Range(a.Source, link.Span), ["target"] = Workspace.PathToUri(link.TargetPath), ["tooltip"] = "Open " + link.Kind });
-            }
-            // Built-ins have no source to go to, so a Cmd-click on one shows its docs in a popup instead.
-            foreach (JsonNode link in DocsLinks(a, p["textDocument"]["uri"].GetValue<string>()))
-            {
-                links.Add(link);
             }
             return links;
         }

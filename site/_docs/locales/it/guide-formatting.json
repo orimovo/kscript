@@ -71,6 +71,7 @@
 "QX_BydpLYL72vKQPiHar7j":"<code>Style</code> sovrascrive le impostazioni predefinite di formattazione dell'intero documento. Accetta <code>indent_size</code>, <code>use_tabs</code>, <code>print_width</code>, <code>max_blank_lines</code>, <code>end_of_line</code> e le opzioni elencate sotto <a href=\"#turning-rules-off\">Disattivare le regole</a>. La formattazione parte dallo stile integrato, poi applica il rientro dell'editor, le impostazioni <code>Style</code> del progetto e le impostazioni esplicite <code>format</code> in <code>kscript.json</code>, in quest'ordine.",
 "QXzIYO_D7FPXYypSsR7YXY":"<a href=\"../../guide/formatting/turning-rules-off.html\" aria-current=\"page\">Disattivare le regole</a>",
 "QnB64v7Si7OcnpSIttt59i":"Vengono mantenuti.",
+"Qnt5jghW6uNbX1_jRmDOFX":"Un tipo con soli campi scritto su una riga, <code>type Rule { name, kind, x? }</code>, resta su una riga, con le virgole, se sta in <code>print_width</code>; uno più lungo riceve un campo per riga, senza virgole. In un tipo scritto su più righe, i campi uniti da virgole vanno ciascuno su una riga propria.",
 "RhqHXvl9EnybbNZxGoefBg":"Gli elementi sono indentati in base al loro livello di annidamento, e ogni istruzione di uno script va su una riga propria.",
 "Rom658Ia8okaq3mwsr6LxV":"Formattazione: kscript fmt",
 "S1PZWJj9zuZzyCQ5jBVI9K":"Script e pagine XML",

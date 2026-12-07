@@ -115,6 +115,28 @@ namespace KScript.Runtime
         }
 
         /// <summary>Text of a whole number literal or a whole number in text, read exactly when it is past 2 to the power 53.</summary>
+        /// <summary>
+        /// Plain digits with an optional leading minus and at most 15 of them ('42', '-7'): the number, read with no
+        /// parser. False for anything else, which the full readers take.
+        /// </summary>
+        public static bool TryParseSmall(string text, out double value)
+        {
+            value = 0;
+            int start = text.Length > 0 && text[0] == '-' ? 1 : 0;
+            int length = text.Length - start;
+            if (length == 0 || length > 15) return false;
+            long n = 0;
+            for (int i = start; i < text.Length; i++)
+            {
+                int digit = text[i] - '0';
+                if ((uint)digit > 9) return false;
+                n = n * 10 + digit;
+            }
+            // '-0' is minus zero, as the parser reads it.
+            value = start == 1 ? -(double)n : n;
+            return true;
+        }
+
         public static bool TryParseBig(string text, out object value)
         {
             value = null;

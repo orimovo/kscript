@@ -209,7 +209,7 @@ namespace KScript
                 new[]
                 {
                     O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read_json, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
-                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken)."),
+                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
                     O("--project", "Write .kscript/docs/project.md, the docs of this project's own code (its conventions, routes, functions and types). From then on kscript watch, kscript serve and saving in the editor keep it up to date."),
@@ -283,11 +283,12 @@ namespace KScript
                     O("--to exe", "What to make: exe, a program, is the default and the only choice so far."),
                 },
                 Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. Without app.main, a project with pages compiles to a program that serves the site, and any other compiles its main.kscript (or index.kscript)." },
-            new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list",
+            new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list [--output json]",
                 "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, mail, page, component, stylesheet, model, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
                 new[]
                 {
                     O("--list", "Every type of file kscript make can make, with its options and examples. kscript make <type> --help shows one."),
+                    O("--output text|json", "kscript make --list: json lists every type for an editor, with its section, usage, options (and which are yes/no flags) and examples."),
                     O("--template name", "kscript make project: web (the default), api (a JSON API), fullstack (pages and their API) or bare. With no options at a terminal, a setup wizard asks."),
                     O("--examples", "Add the optional Notes example to a fullstack project."),
                     O("-n, --no-interaction", "kscript make project: ask nothing, and take the defaults."),
