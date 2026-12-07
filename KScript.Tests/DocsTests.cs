@@ -20,7 +20,12 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
     /// <summary>Builds the site before the first test, so no one test's time includes it.</summary>
     public sealed class BuiltSite
     {
-        public BuiltSite() => _ = Site.Value;
+        public BuiltSite()
+        {
+            _ = Site.Value;
+            // kscript docs serves the site without the install guide: built once too, for the tests of that command.
+            _ = DocsSite.Build(includeInstallGuide: false);
+        }
     }
 
     private static readonly Lazy<DocsSite> Site = new Lazy<DocsSite>(() => DocsSite.Build());
@@ -254,8 +259,10 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         Assert.True(missing.Count == 0, "These need an example (p.Examples in their package, or Example on the element): " + string.Join(", ", missing));
     }
 
-    [Fact]
-    public void Every_catalog_example_converts_and_passes_check_in_both_formats()
+    private const int CatalogExamplesPerCase = 40;
+
+    /// <summary>Every example in the catalog: an element's, then each command's and method's.</summary>
+    private static List<(string Key, string Example, string Package, bool Element)> CatalogExamples()
     {
         var catalog = LanguageCatalog.Default;
         var examples = new List<(string Key, string Example, string Package, bool Element)>();
@@ -264,6 +271,21 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
             examples.Add(("<" + e.Name + ">", e.Example, e.Package, true));
         foreach (CallableInfo c in catalog.Commands.Concat(catalog.Methods).Where(c => c.Example != null))
             examples.Add((c.Kind == CallableKind.Method ? c.ReceiverType + "->" + c.Name : "@" + c.Name, c.Example, c.Package, false));
+        return examples;
+    }
+
+    /// <summary>The catalog's examples in parts, as checking all of them in one test takes a second.</summary>
+    public static IEnumerable<object[]> CatalogExampleParts() =>
+        Enumerable.Range(0, (CatalogExamples().Count + CatalogExamplesPerCase - 1) / CatalogExamplesPerCase).Select(part => new object[] { part });
+
+    [Fact]
+    public void There_are_catalog_examples_to_check() => Assert.True(CatalogExamples().Count > CatalogExamplesPerCase);
+
+    [Theory]
+    [MemberData(nameof(CatalogExampleParts))]
+    public void Every_catalog_example_converts_and_passes_check_in_both_formats(int part)
+    {
+        var examples = CatalogExamples().Skip(part * CatalogExamplesPerCase).Take(CatalogExamplesPerCase);
 
         // Examples are fragments, so they may use variables and functions from around them. Everything else must be valid.
         // That goes for a package the script around them imports, and for the function a <return> is in, too.
@@ -674,14 +696,16 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
     {
         var catalog = LanguageCatalog.Default;
         DocsSite site = Site.Value;
+        // Entries by kind and title, first one kept, as the search box finds them.
+        var entries = site.Search.GroupBy(s => (s.Kind, s.Title)).ToDictionary(g => g.Key, g => g.First());
         void Has(string title, string kind)
         {
-            SearchEntry entry = site.Search.FirstOrDefault(s => s.Title == title && s.Kind == kind);
-            Assert.True(entry != null, $"{kind} {title} is not in the docs.");
+            Assert.True(entries.TryGetValue((kind, title), out SearchEntry entry), $"{kind} {title} is not in the docs.");
             string[] parts = entry.Url.Split('#');
             DocPage page = site.Find(parts[0]);
             Assert.NotNull(page);
-            Assert.Contains($"id=\"{parts[1]}\"", page.Body);
+            // Ordinal: xUnit compares text the culture's way by default, far slower over thousands of names.
+            Assert.Contains($"id=\"{parts[1]}\"", page.Body, StringComparison.Ordinal);
         }
 
         foreach (string package in catalog.Packages.Keys)
@@ -1018,7 +1042,7 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         Assert.NotNull(loop.Error);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30));
 
-        PlaygroundResult wait = Playground.Run("<wait duration=\"10s\" />", timeout: TimeSpan.FromMilliseconds(300));
+        PlaygroundResult wait = Playground.Run("<wait duration=\"10s\" />", timeout: TimeSpan.FromMilliseconds(50));
         Assert.NotNull(wait.Error);
 
         PlaygroundResult big = Playground.Run("<for each=\"i\" in=\"0..2000\"><echo>{ 'x'->repeat(60) }</echo></for>");
@@ -1300,17 +1324,28 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
     /// <summary>Functions that examples call as if the reader's script declared them; every other unknown @name fails.</summary>
     private static readonly HashSet<string> AssumedFunctions = new HashSet<string> { "greet", "greeting", "slugify", "set_age", "sign_up" };
 
-    [Fact]
-    public void Every_example_in_the_guides_and_readme_matches_the_code()
+    /// <summary>Each guide, and the README, by the name problems are reported under.</summary>
+    private static List<(string File, string Markdown)> GuideSources()
     {
         var sources = DocsSite.GuideFiles.Select(f => ("docs/" + f, DocsSite.ReadEmbeddedGuide(f))).ToList();
         string root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "KScript.sln"))) root = Path.GetDirectoryName(root);
         if (root != null) sources.Add(("README.md", File.ReadAllText(Path.Combine(root, "README.md"))));
+        return sources;
+    }
 
+    public static IEnumerable<object[]> GuideSourceNames() => GuideSources().Select(s => new object[] { s.File });
+
+    [Fact]
+    public void The_guides_and_readme_have_examples_to_check() =>
+        Assert.True(GuideSources().Sum(s => Markdig.Markdown.Parse(s.Markdown, Html.Pipeline).Descendants<FencedCodeBlock>().Count(b => b.Info is "kscript" or "xml")) > 40);
+
+    [Theory]
+    [MemberData(nameof(GuideSourceNames))]
+    public void Every_example_in_the_guides_and_readme_matches_the_code(string source)
+    {
         var problems = new List<string>();
-        int checkedCount = 0;
-        foreach (var (file, markdown) in sources)
+        foreach (var (file, markdown) in GuideSources().Where(s => s.File == source))
         {
             foreach (FencedCodeBlock example in Markdig.Markdown.Parse(markdown, Html.Pipeline).Descendants<FencedCodeBlock>())
             {
@@ -1337,7 +1372,6 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
                 if (wrap) body = "<kscript>\n" + body + "\n</kscript>";
                 string path = rules ? ruleFile : code ? "example.kscript" : "example.ks.xml";
                 var analysis = KScript.Language.Analysis.Analyzer.Analyze(body, path, KScript.Language.Analysis.EmptyFileSystem.Instance);
-                checkedCount++;
                 if (expected.Length > 0 && !analysis.Diagnostics.Any(d => d.Code == expected))
                     problems.Add($"{file}:{example.Line + 1}: the example should report {expected}.");
                 foreach (var d in analysis.Diagnostics.Where(d => d.Code != expected && (OutOfSync.Contains(d.Code) || (rules && d.Severity == DiagnosticSeverity.Error))))
@@ -1356,7 +1390,6 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
                 }
             }
         }
-        Assert.True(checkedCount > 40, $"Only {checkedCount} examples were found.");
         Assert.True(problems.Count == 0, "Examples out of step with the code:\n" + string.Join("\n", problems));
     }
 
