@@ -32,32 +32,6 @@ namespace KScript.LanguageServer
         /// <summary>The docs the editor shows, or null when kscript gave none (as in tests of the protocol alone).</summary>
         private readonly EditorDocsSource docs;
 
-        /// <summary>
-        /// The command a Cmd-click on a built-in runs (the VS Code extension's <c>kscript.docs.popup</c>), or null when
-        /// the editor has none: then built-ins get no links, and Cmd-click does what it always did.
-        /// </summary>
-        private string docsPopupCommand;
-
-        /// <summary>
-        /// The built-in names in a document that have docs, as links whose target runs the editor's popup command with
-        /// the name and where it is: <c>[name, uri, line, character]</c>.
-        /// </summary>
-        private IEnumerable<JsonNode> DocsLinks(DocumentAnalysis a, string uri)
-        {
-            if (docs == null || docsPopupCommand == null) yield break;
-            foreach (DocsTarget target in service.GetDocsTargets(a))
-            {
-                JsonObject range = Range(a.Source, target.Span);
-                var args = new JsonArray(JsonValue.Create(target.Name), JsonValue.Create(uri), range["start"]["line"].DeepClone(), range["start"]["character"].DeepClone());
-                yield return new JsonObject
-                {
-                    ["range"] = range,
-                    ["target"] = "command:" + docsPopupCommand + "?" + Uri.EscapeDataString(args.ToJsonString()),
-                    ["tooltip"] = "Show the KScript docs for " + target.Name,
-                };
-            }
-        }
-
         /// <summary>kscript/docsAt: the built-in at a position that has docs, <c>{ name, range }</c>, or null.</summary>
         private JsonNode DocsAt(JsonNode p)
         {
@@ -65,6 +39,28 @@ namespace KScript.LanguageServer
             if (a == null || docs == null) return null;
             DocsTarget target = service.GetDocsTarget(a, Offset(a.Source, p["position"]));
             return target == null ? null : new JsonObject { ["name"] = target.Name, ["range"] = Range(a.Source, target.Span) };
+        }
+
+        /// <summary>
+        /// kscript/docsForSuggestion: what the KScript Docs pane shows for the suggestion VS Code has highlighted, found
+        /// as if it had been picked: its text put in place of the range it replaces, then read as the caret is. The
+        /// built-in's <c>{ name }</c>, the project's own declaration as <c>{ definition }</c>, or null.
+        /// </summary>
+        private JsonNode DocsForSuggestion(JsonNode p)
+        {
+            DocumentAnalysis current = Analysis(p, out OpenDocument doc);
+            string text = Text(p, "text");
+            if (current == null || string.IsNullOrEmpty(text) || p["range"] is not JsonObject range) return null;
+            int start = Offset(current.Source, range["start"]), end = Offset(current.Source, range["end"]);
+            if (start < 0 || end < start || end > doc.Text.Length) return null;
+            string picked = doc.Text.Substring(0, start) + text + doc.Text.Substring(end);
+            DocumentAnalysis a = checker.Analyze(picked, doc.AnalysisPath, ProjectFor(doc.Path), doc.Kind, doc.Path);
+            // On the name's second letter, as a caret on the word would be (past a @ or $ in front of it).
+            int name = start + text.TakeWhile(c => !char.IsLetter(c) && c != '_').Count();
+            int at = Math.Min(name + 1, start + text.Length);
+            if (docs != null && service.GetDocsTarget(a, at) is DocsTarget target) return new JsonObject { ["name"] = target.Name };
+            SourceLocation declared = service.GetDefinition(a, at).FirstOrDefault();
+            return declared == null ? null : new JsonObject { ["definition"] = Location(doc, a, declared) };
         }
 
         private static string Text(JsonNode p, string name) => p?[name] is JsonValue v && v.TryGetValue(out string s) ? s : null;

@@ -296,17 +296,21 @@ public sealed class TimingsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_span_that_ends_on_another_thread_leaves_that_threads_stack_alone()
+    public void A_span_that_ends_on_another_thread_leaves_that_threads_stack_alone()
     {
         var recorder = new TimingRecorder();
         TimingFrame moved = recorder.Enter(TimingKind.Function, "moved");
         TimingFrame other = null;
-        await Task.Run(() =>
+        // A thread of its own: Task.Run can run on the thread that awaits it (a pool thread takes the work back while
+        // it waits), and on one thread "other" is a span left open inside "moved", the case of the test above.
+        var thread = new Thread(() =>
         {
             other = recorder.Enter(TimingKind.Function, "other");
             moved.Leave();
             other.Leave();
         });
+        thread.Start();
+        thread.Join();
         Assert.Equal(1, recorder.Totals().Single(t => t.Name == "moved").Count);
         Assert.Equal(1, recorder.Totals().Single(t => t.Name == "other").Count);
     }
