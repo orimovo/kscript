@@ -63,6 +63,10 @@ namespace KScript.Language.Tests.Editor
             }
             // What a read gives, from the extension or as:.
             yield return Script("read-lines-is-a-list", "$lines = @read('todo.txt', as: lines)\necho $lines->firs‸", Expect.ShowsFirst("s", "first"));
+            // A csv read as a type is a list of that type, so list methods are offered, also for a path only known at run time.
+            yield return Script("read-csv-as-type-is-a-list", $"{Person}$people = @read('people.csv', as: Person)\necho $people->firs‸", Expect.ShowsFirst("s", "first"));
+            yield return Script("read-csv-as-type-first-clean", $"{Person}$people = @read('people.csv', as: Person)\necho $people->first().name‸", Expect.ReportsNothing());
+            yield return Script("read-unknown-path-as-type-clean", $"{Person}fn names(path: string) => @read($path, as: Person)->first().name\necho @names('people.csv')‸", Expect.ReportsNothing());
             yield return Script("read-text-is-text", "$text = @read('notes.txt')\necho $text->upp‸", Expect.ShowsFirst("p", "upper"));
             // The old commands stop with what to write instead, wherever the caret is.
             foreach ((string old, string message) in new[]

@@ -41,7 +41,8 @@ namespace KScript.Language.Analysis
             }
             if (reference) return new TypeShape(KType.Fn);
             TypeShape json = null;
-            if (command.Name == "read" && ReadFormat(c) is string format)
+            string readFormat = command.Name == "read" ? ReadFormat(c) : null;
+            if (readFormat is string format)
             {
                 // @read('people.json') is JSON, @read('notes.txt') text and @read('todo.txt', as: lines) a list.
                 if (format == "json" && c.Arguments.Count > 0 && c.Arguments[0].Value is LiteralNode { Kind: LiteralKind.String } file) json = result.JsonFileShape(file.Value);
@@ -49,7 +50,9 @@ namespace KScript.Language.Analysis
                 {
                     "text" => new TypeShape(KType.String),
                     "lines" => new TypeShape(KType.List) { Element = new TypeShape(KType.String) },
-                    "csv" => new TypeShape(KType.List),
+                    "csv" => MappedShape(command, c.Arguments, 0, null, region) is TypeShape row
+                        ? (row.Type == KType.List ? row : new TypeShape(KType.List) { Element = row })
+                        : new TypeShape(KType.List),
                     "env" => new TypeShape(KType.Map),
                     "bytes" => new TypeShape("base64"),
                     _ => null,
@@ -58,6 +61,9 @@ namespace KScript.Language.Analysis
             }
             if (MappedShape(command, c.Arguments, 0, json, region) is TypeShape mapped)
             {
+                // @read($path, as: Row) with a path that isn't written out: csv gives a list of Rows and json either one
+                // Row or a list, so only a list type is certain.
+                if (command.Name == "read" && readFormat == null && mapped.Type != KType.List) return TypeShape.Unknown;
                 return command.ReturnType == KType.List && mapped.Type != KType.List
                     ? new TypeShape(KType.List) { Element = mapped } : mapped;
             }
