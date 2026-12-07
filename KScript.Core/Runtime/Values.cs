@@ -85,14 +85,72 @@ namespace KScript.Runtime
 
         public static object ParseJson(string text)
         {
+            text ??= string.Empty;
             try
             {
-                using var doc = JsonDocument.Parse(text ?? string.Empty, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                // Read straight into lists and maps, with no document in between.
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text),
+                    new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                reader.Read();
+                object value = ReadJson(ref reader);
+                // Nothing but comments may follow the value.
+                reader.Read();
+                return value;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            {
+                // Anything the reader refuses goes the way it always went, so the error (or a reading the document
+                // allows) is the document's.
+            }
+            try
+            {
+                using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
                 return FromJson(doc.RootElement);
             }
             catch (JsonException ex)
             {
                 throw new KScriptException($"Not valid JSON: {ex.Message}", ErrorTypes.Json);
+            }
+        }
+
+        /// <summary>The value the reader is at, as <see cref="FromJson"/> makes it from a document, leaving the reader at its end.</summary>
+        private static object ReadJson(ref Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                {
+                    var map = new Dictionary<string, object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+                    {
+                        string name = reader.GetString();
+                        reader.Read();
+                        map[name] = ReadJson(ref reader);
+                    }
+                    return map;
+                }
+                case JsonTokenType.StartArray:
+                {
+                    var list = new List<object>();
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader));
+                    return list;
+                }
+                case JsonTokenType.Number:
+                    // Fewer than 16 characters is never past the numbers a double keeps whole (see WholeNumbers.TryParseBig).
+                    // The reader is over one array, so the value is always in ValueSpan.
+                    if (reader.ValueSpan.Length >= 16 && WholeNumbers.TryParseBig(Encoding.UTF8.GetString(reader.ValueSpan), out object big))
+                        return big;
+                    return reader.GetDouble();
+                case JsonTokenType.True:
+                    return true;
+                case JsonTokenType.False:
+                    return false;
+                case JsonTokenType.String:
+                    return reader.GetString();
+                case JsonTokenType.Null:
+                    return null;
+                default:
+                    throw new InvalidOperationException("Not a JSON value.");
             }
         }
 
@@ -105,7 +163,11 @@ namespace KScript.Runtime
                     foreach (var p in e.EnumerateObject()) map[p.Name] = FromJson(p.Value);
                     return map;
                 case JsonValueKind.Array:
-                    return e.EnumerateArray().Select(FromJson).ToList();
+                {
+                    var list = new List<object>(e.GetArrayLength());
+                    foreach (JsonElement item in e.EnumerateArray()) list.Add(FromJson(item));
+                    return list;
+                }
                 case JsonValueKind.Number:
                     return WholeNumbers.TryParseBig(e.GetRawText(), out object big) ? big : e.GetDouble();
                 case JsonValueKind.True:

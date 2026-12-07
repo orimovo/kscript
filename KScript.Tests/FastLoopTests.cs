@@ -1194,6 +1194,58 @@ public class FastLoopTests
     }
 
     /// <summary>
+    /// A loop among statements the interpreter runs itself (the script declares a function, so its statements aren't
+    /// compiled together) runs compiled all the same: it must do what the interpreter's loop does.
+    /// </summary>
+    [Theory]
+    [InlineData("""
+        fn double(n) {
+          return $n * 2
+        }
+        $total = 0
+        for i in 0..1000 {
+          $total += $i % 7
+        }
+        echo @double($total)
+        """, "5994\n")]
+    [InlineData("""
+        fn first_over(limit) {
+          $n = 0
+          while true {
+            $n += 3
+            if $n > $limit => return $n
+          }
+        }
+        $found = []
+        for i in 0..3 {
+          if $i == 1 => continue
+          $found += [@first_over($i * 10)]
+        }
+        echo $found
+        """, "3, 21\n")]
+    [InlineData("""
+        fn noop() {
+          return 1
+        }
+        for i in 0..0 {
+          echo 'never'
+        } else {
+          echo 'empty'
+        }
+        $words = ''
+        for word in ['a', 'b'] {
+          $words += $word
+        }
+        echo $words
+        """, "empty\nab\n")]
+    public void LoopsBesideFunctionsAgree(string code, string expected)
+    {
+        var result = Same(code);
+        Assert.Null(result.Error);
+        Assert.Equal(expected, result.Output);
+    }
+
+    /// <summary>
     /// A place that calls a method remembers the one it found for a plain value (see Interpreter.PlainMethod): a value
     /// of another kind, text that reads as a number, a list of typed items or an extension method must still find its own.
     /// </summary>

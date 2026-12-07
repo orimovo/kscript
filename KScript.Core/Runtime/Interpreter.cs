@@ -1152,6 +1152,10 @@ namespace KScript.Runtime
             }
 
             bool? chain = null;
+            // A loop among these statements runs compiled when it can, as it would among compiled statements (see
+            // FastBlocks.LoopRegion), unless an <else> after it reads whether it looped.
+            FastBlocks loops = Options.Compile is Compilation.Full or Compilation.Regions && Options.Debugger == null && ReferenceEquals(module.Interpreter, this)
+                ? module.Fast ??= new FastBlocks(this, module) : null;
             for (int i = firstStatement; i < nodes.Count; i++)
             {
                 if (nodes[i] is MarkupElement e)
@@ -1159,6 +1163,16 @@ namespace KScript.Runtime
                     if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e)))
                     {
                         chain = null;
+                        continue;
+                    }
+                    if (loops != null && e.Name is "for" or "while" && !ChainedAfter(nodes, i) && loops.TryRunLoop(e, scope))
+                    {
+                        chain = null;
+                        if (Pending is ControlSignal looped)
+                        {
+                            Pending = null;
+                            return looped;
+                        }
                         continue;
                     }
                     chain = ExecuteElement(e, scope, module, chain, signalled: true);
@@ -1170,6 +1184,16 @@ namespace KScript.Runtime
                 }
             }
             return null;
+        }
+
+        // Whether the next element after nodes[i] is an <elif> or <else>, which reads the result of the one at i.
+        private static bool ChainedAfter(IReadOnlyList<MarkupNode> nodes, int i)
+        {
+            for (int j = i + 1; j < nodes.Count; j++)
+            {
+                if (nodes[j] is MarkupElement next) return next.Name is "else" or "elif";
+            }
+            return false;
         }
 
         internal bool IsFunctionDeclaration(Module module, MarkupElement e) =>
