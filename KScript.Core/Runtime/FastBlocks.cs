@@ -330,8 +330,9 @@ namespace KScript.Runtime
                 return Taken(signal, out returned);
             }
 
-            // The slots of the script's variables this copy of a loop borrows (see Borrowing).
+            // The slots of the script's variables this copy of a loop borrows (see Borrowing), and of what is known of each.
             public int[] Borrowed;
+            public int[] Facts;
 
             public ControlSignal RunBorrowing(Scope scope, Borrowing borrowing)
             {
@@ -340,8 +341,10 @@ namespace KScript.Runtime
                 var owners = new Scope[names.Length];
                 for (int i = 0; i < names.Length; i++)
                 {
-                    owners[i] = scope.TryBorrow(names[i], borrowing.Assigned[i], out object stored);
-                    if (owners[i] != null) frame[borrowing.Cells[i]].O = stored;
+                    owners[i] = scope.TryBorrow(names[i], borrowing.Assigned[i], out object stored, out bool constant, out string type);
+                    if (owners[i] == null) continue;
+                    frame[borrowing.Cells[i]].O = stored;
+                    frame[borrowing.Facts[i]].O = new Lent { Const = constant, Type = type };
                 }
                 ControlSignal signal;
                 try
@@ -494,6 +497,26 @@ namespace KScript.Runtime
             };
         }
 
+        // The loops the interpreter runs among a script's statements, compiled as LoopRegion compiles them; NoLoop for
+        // one that can't be.
+        private readonly ConditionalWeakTable<MarkupElement, Statement> topLoops = new ConditionalWeakTable<MarkupElement, Statement>();
+        private static readonly Statement NoLoop = (_, _) => null;
+
+        /// <summary>
+        /// Runs a &lt;for&gt; or &lt;while&gt; among statements the interpreter runs itself (a script that declares
+        /// functions or imports, whose statements aren't compiled together) as a compiled loop, as <see cref="LoopRegion"/>
+        /// would among compiled ones. False, with nothing run, when it can't be one. A return, break or continue it
+        /// gives is left in <see cref="Interpreter.Pending"/>, as the interpreter's own would be.
+        /// </summary>
+        internal bool TryRunLoop(MarkupElement e, Scope scope)
+        {
+            if (e.Name is not ("for" or "while")) return false;
+            Statement loop = topLoops.GetValue(e, element => LoopRegion(element) ?? NoLoop);
+            if (ReferenceEquals(loop, NoLoop)) return false;
+            loop(new Env(scope, Array.Empty<Cell>()), null);
+            return true;
+        }
+
         /// <summary>
         /// A top-level loop's copy that keeps the script's variables it uses in its slots while it runs, rather than
         /// looking each up in the scope at every step: they are read in when it starts and the ones it sets are put
@@ -508,6 +531,15 @@ namespace KScript.Runtime
             public string[] Names;
             public int[] Cells;
             public bool[] Assigned;
+            // Where each one's Lent is kept, for an item set in it to be checked without asking the scope.
+            public int[] Facts;
+        }
+
+        /// <summary>What a borrowed variable's scope says of it, asked once as the loop starts (see Borrowing).</summary>
+        private sealed class Lent
+        {
+            public bool Const;
+            public string Type;
         }
 
         private Borrowing Borrow(MarkupElement e, MarkupNode[] nodes)
@@ -526,6 +558,7 @@ namespace KScript.Runtime
                     Names = borrowed,
                     Cells = block.Borrowed,
                     Assigned = borrowed.Select(assigned.Contains).ToArray(),
+                    Facts = block.Facts,
                 };
             }
             catch (Exception)
@@ -615,7 +648,14 @@ namespace KScript.Runtime
                 // Slots of the region's own for the script's variables it borrows (see Borrowing). One a block of the
                 // loop declares too is found there first, and left unset it is passed over, as a name no block holds.
                 int[] borrowedCells = borrowed?.Select(root.Declare).ToArray();
-                if (borrowed != null) region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
+                int[] factCells = null;
+                if (borrowed != null)
+                {
+                    region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
+                    factCells = borrowed.Select(_ => region.Count++).ToArray();
+                    region.Facts = new Dictionary<string, int>(StringComparer.Ordinal);
+                    for (int i = 0; i < borrowed.Length; i++) region.Facts[borrowed[i]] = factCells[i];
+                }
                 if (slotted)
                 {
                     // A parameter the body sets again would part from the scope made for it, so such a body keeps scopes.
@@ -629,7 +669,7 @@ namespace KScript.Runtime
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
                 if (region.Refused || borrowed != null && region.Opaque) return NotCompiled.Instance;
-                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells };
+                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells, Facts = factCells };
                 if (it.Options.Compile != Compilation.Full || region.Appends) return block;
                 if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
@@ -695,6 +735,7 @@ namespace KScript.Runtime
             // The script's variables this copy of a loop keeps in slots (see Borrowing): still the scope's, so a type
             // declared for one is still checked.
             public HashSet<string> Borrowed;
+            public Dictionary<string, int> Facts;
         }
 
         /// <summary>The region's declarations, then which of its lambdas may keep a copy of its variables.</summary>
@@ -1170,6 +1211,10 @@ namespace KScript.Runtime
                 bool local = lex != null && lex.Candidates(name).Length > 0 && lex.Region.Borrowed?.Contains(name) != true;
                 // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
                 string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
+                Num keyNumber = target is IndexNode numbered ? CompileNumber(numbered.Index, lex) : null;
+                int fact = lex?.Region.Facts != null && lex.Region.Facts.TryGetValue(name, out int at) ? at : -1;
+                if (keyNumber != null || fact >= 0)
+                    return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex, keyNumber, fact);
                 return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex);
             }
 
@@ -1179,9 +1224,11 @@ namespace KScript.Runtime
 
         /// <summary>$list[i] = v, $map.name = v: the container and key worked out, then set as the interpreter would.</summary>
         private void AssignThrough(Env env, object v, AssignmentNode node, ExprNode target, Expr container, Expr key, bool local, string typedItems,
-            EvalContext ctx, Lex lex)
+            EvalContext ctx, Lex lex, Num keyNumber = null, int fact = -1)
         {
-            if (!local && env.Scope.IsConst(node.Name))
+            // A borrowed variable's const and type, as the loop started (see Borrowing), else the scope's.
+            Lent lent = fact >= 0 ? env.Slots[fact].O as Lent : null;
+            if (!local && (lent?.Const ?? env.Scope.IsConst(node.Name)))
             {
                 it.AssignValue(node, v, Materialize(env, lex), ctx, false);
                 return;
@@ -1194,13 +1241,22 @@ namespace KScript.Runtime
                     SetMember(node, (MemberNode)target, c, v, env.Scope, ctx);
                     return;
                 }
+                // The usual case, an item of a list that is already there, of the type the list was declared with, if any:
+                // first with a number key worked out unboxed, then with any key.
+                if (keyNumber != null && c is List<object> items && node.Operator == "=" && keyNumber(env, out double at))
+                {
+                    int i = (int)at;
+                    if (i == at && i >= 0 && i < items.Count && ItemFits(env, typedItems, lent, v, ctx))
+                    {
+                        items[i] = v;
+                        return;
+                    }
+                }
                 object k = key(env);
-                // The usual case, an item of a list that is already there, of the type the list was declared with, if any.
                 if (c is List<object> list && k is double d && node.Operator == "=")
                 {
                     int i = (int)d;
-                    if (i == d && i >= 0 && i < list.Count
-                        && (typedItems == null || env.Scope.DeclaredType(typedItems) is not string type || TypeDefaults.NoneNow(ctx.Module) && Scope.AlreadyItem(type, v)))
+                    if (i == d && i >= 0 && i < list.Count && ItemFits(env, typedItems, lent, v, ctx))
                     {
                         list[i] = v;
                         return;
@@ -1216,6 +1272,11 @@ namespace KScript.Runtime
                 throw;
             }
         }
+
+        // Whether v can go into the list as it is: the list's variable declares no type of item, or v is of it already.
+        private static bool ItemFits(Env env, string typedItems, Lent lent, object v, EvalContext ctx) =>
+            typedItems == null || (lent != null ? lent.Type : env.Scope.DeclaredType(typedItems)) is not string type
+            || TypeDefaults.NoneNow(ctx.Module) && Scope.AlreadyItem(type, v);
 
         // x = v, x += v in a region: the innermost block that has x, else the scope the region started in, else (for a
         // declaring assignment) a new variable in this block, which is where the interpreter's scopes would put it.
@@ -1583,6 +1644,11 @@ namespace KScript.Runtime
                     // A list is copied here: the loop walks it as it was, whatever the body then does to it.
                     items = ((List<object>)walked).ToArray();
                 }
+                else if (walked is NumberRange range)
+                {
+                    // A range of numbers, as ForItems gives it, without a scope made for its errors: it has none.
+                    items = range;
+                }
                 else
                 {
                     // The names, what to loop over and its items, with the interpreter's errors.
@@ -1934,6 +2000,24 @@ namespace KScript.Runtime
                     // $list[$i] reads an item, so the list stays its variable's own (see Peek).
                     Expr target = index.Target is VariableNode held ? Peek(held, ctx, lex) : Compile(index.Target, ctx, lex);
                     Expr key = Compile(index.Index, ctx, lex);
+                    // A list's item at a number worked out unboxed: $sieve[$i].
+                    if (CompileNumber(index.Index, lex) is Num at)
+                    {
+                        return env =>
+                        {
+                            object t = target(env);
+                            if (t is List<object> list && at(env, out double d))
+                            {
+                                int i = (int)d;
+                                if (i == d)
+                                {
+                                    if (i < 0) i += list.Count;
+                                    return i >= 0 && i < list.Count ? list[i] : null;
+                                }
+                            }
+                            return ReadIndex(t, key(env), index, ctx, env);
+                        };
+                    }
                     return env => ReadIndex(target(env), key(env), index, ctx, env);
                 }
 

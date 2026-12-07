@@ -242,11 +242,28 @@ namespace KScript.Runtime
         /// <c>start..end step s</c> when the ends are native values or dates with a native step. False when no type
         /// declares a range for them, so number ranges work as before.
         /// </summary>
+        // The range operators of each type they start from, for the set of types it was made from: a loop over 0..n asks
+        // once each time it starts, and most ask for numbers, which no native type ranges over.
+        private static (Dictionary<string, NativeType> For, Dictionary<string, NativeOperator[]> Ranges) rangesByType;
+
+        private static NativeOperator[] RangesFrom(string type)
+        {
+            var known = rangesByType;
+            Dictionary<string, NativeType> types = Types;
+            if (!ReferenceEquals(known.For, types))
+            {
+                var ranges = types.Values.SelectMany(t => t.Operators.RangeList).Where(r => r.Left != null).GroupBy(r => r.Left, StringComparer.Ordinal)
+                    .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
+                rangesByType = known = (types, ranges);
+            }
+            return known.Ranges.TryGetValue(type, out NativeOperator[] found) ? found : Array.Empty<NativeOperator>();
+        }
+
         public static bool TryRange(object start, object end, object step, bool inclusive, out List<object> items)
         {
             items = null;
             string type = TypeOf(start) == "string" ? TypeOf(end) : TypeOf(start);
-            foreach (NativeOperator range in All.SelectMany(t => t.Operators.RangeList).Where(r => r.Left == type))
+            foreach (NativeOperator range in RangesFrom(type))
             {
                 object x = As(type, start), y = As(type, end);
                 object s = step == null ? null : As(range.Right, step);
