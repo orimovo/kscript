@@ -205,7 +205,8 @@ namespace KScript.Language.Features
                                 }
                                 break;
                             case TokenKind.Regex:
-                                tokens.Add(new SemanticToken(span, SemanticTokenType.Regexp, SemanticTokenModifiers.None));
+                                // No token: one token would paint the whole regex one colour over the grammar, which
+                                // colours its parts (anchors, groups, classes, quantifiers) as VS Code colours a JS regex.
                                 break;
                             case TokenKind.Variable:
                             {

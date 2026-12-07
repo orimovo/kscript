@@ -610,8 +610,7 @@
           "name": "string.unquoted.path.kscript"
         },
         {
-          "match": "(?<![\\w)\\]$'\"])/(?![\\s/*])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+/[imsx]*(?!\\w)",
-          "name": "string.regexp.kscript"
+          "include": "#regex"
         },
         {
           "match": "(?<![\\w)\\]$'\"./])/(?:\\{[A-Za-z_]\\w*[?*]?\\}|(?:[\\w.~%]|-(?!>))+)(?:/(?:\\{[A-Za-z_]\\w*[?*]?\\}|(?:[\\w.~%]|-(?!>))+))*(?:/(?![/*]))?(?![\\w])",
@@ -1189,6 +1188,149 @@
               "name": "punctuation.definition.string.end.kscript"
             }
           }
+        }
+      ]
+    },
+    "regex": {
+      "comment": "A regex literal, /^(?<name>[A-Z]+) is .+$/i: one value, with its parts coloured as VS Code colours a JavaScript regex. It is only a regex when it closes on the same line (the lexer's regex rule); 10 / 2 / 5 stays division.",
+      "begin": "(?<![\\w)\\]$'\"])(/)(?![\\s/*])(?=(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+/[imsx]*(?!\\w))",
+      "end": "(/)([imsx]*)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.begin.regexp.kscript"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.regexp.kscript"
+        },
+        "2": {
+          "name": "keyword.other.flag.regexp.kscript"
+        }
+      },
+      "name": "string.regexp.kscript",
+      "patterns": [
+        {
+          "include": "#regexParts"
+        }
+      ]
+    },
+    "regexParts": {
+      "patterns": [
+        {
+          "match": "(\\()(\\?[imnsx-]+)(\\))",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            },
+            "2": {
+              "name": "constant.other.option.regexp.kscript"
+            },
+            "3": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            }
+          }
+        },
+        {
+          "begin": "(\\()(?:(\\?(?:<|&lt;)?[=!])|(\\?(?:<|&lt;))([A-Za-z_]\\w*)((?:>|&gt;))|(\\?'(?:[A-Za-z_]\\w*)')|(\\?:)|(\\?[imnsx-]+:)|(\\?(?:>|&gt;)))?",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            },
+            "2": {
+              "name": "punctuation.definition.group.assertion.regexp.kscript"
+            },
+            "3": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            },
+            "4": {
+              "name": "variable.other.group-name.regexp.kscript"
+            },
+            "5": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            },
+            "6": {
+              "name": "variable.other.group-name.regexp.kscript"
+            },
+            "7": {
+              "name": "punctuation.definition.group.no-capture.regexp.kscript"
+            },
+            "8": {
+              "name": "constant.other.option.regexp.kscript"
+            },
+            "9": {
+              "name": "punctuation.definition.group.no-capture.regexp.kscript"
+            }
+          },
+          "end": "(\\))|(?=/[imsx]*(?!\\w))",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.group.regexp.kscript"
+            }
+          },
+          "name": "meta.group.regexp.kscript",
+          "patterns": [
+            {
+              "include": "#regexParts"
+            }
+          ],
+          "comment": "A group: (...), (?:...), (?<name>...), lookarounds (?=, (?!, (?<=, (?<!. < and > may be written &lt; and &gt; in an XML attribute."
+        },
+        {
+          "begin": "(\\[)(\\^)?",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.character-class.regexp.kscript"
+            },
+            "2": {
+              "name": "keyword.operator.negation.regexp.kscript"
+            }
+          },
+          "end": "(\\])",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.character-class.regexp.kscript"
+            }
+          },
+          "name": "constant.other.character-class.set.regexp.kscript",
+          "patterns": [
+            {
+              "match": "(?:\\\\.|[^\\]\\\\])-(?:\\\\.|[^\\]\\\\])",
+              "name": "constant.other.character-class.range.regexp.kscript"
+            },
+            {
+              "match": "\\\\[wWsSdD]|\\\\[pP]\\{[\\w-]+\\}",
+              "name": "constant.other.character-class.regexp.kscript"
+            },
+            {
+              "match": "\\\\.",
+              "name": "constant.character.escape.backslash.regexp.kscript"
+            }
+          ]
+        },
+        {
+          "match": "\\\\k(?:<|&lt;)[A-Za-z_]\\w*(?:>|&gt;)|\\\\[1-9]\\d*",
+          "name": "keyword.other.back-reference.regexp.kscript"
+        },
+        {
+          "match": "\\^|\\$|\\\\[bBAzZG]",
+          "name": "keyword.control.anchor.regexp.kscript"
+        },
+        {
+          "match": "(?:[?*+]|\\{\\d+(?:,\\d*)?\\})[?+]?",
+          "name": "keyword.operator.quantifier.regexp.kscript"
+        },
+        {
+          "match": "\\|",
+          "name": "keyword.operator.or.regexp.kscript"
+        },
+        {
+          "match": "\\\\[wWsSdD]|\\\\[pP]\\{[\\w-]+\\}|\\.",
+          "name": "constant.other.character-class.regexp.kscript"
+        },
+        {
+          "match": "\\\\(?:x\\h{2}|u\\h{4}|c[A-Za-z]|[0-7]{1,3}|[tnrfvae0]|[^wWsSdDbBAzZGkpP\\d])",
+          "name": "constant.character.escape.backslash.regexp.kscript"
         }
       ]
     }
