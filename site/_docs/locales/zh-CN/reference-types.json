@@ -1,4 +1,5 @@
 {
+"--C273ealYjGg59VRytP7P":"由边连接的节点：```graph 代码块（<code>London -- Oxford (57)</code>）、<code>$pairs as graph</code>，或一种类型的节点、携带 E 的边，单向边用 <code>graph(of: T, edge: E, directed)</code>。",
 "-VsUA2jdbu3y0FVykZv1Li":"以 / 连接的名称,如 /docs/getting-started 或 /My Apps/Notes:表示页面、菜单或分类的路径,而非文件。它总是以 / 开头,因此 home 为 /home。每个名称两侧的空格、空部分、. 以及末尾的 / 会被去除,.. 则表示向上一级。",
 "1h-jlre9EvO_g2_Xh2eUzl":"<a class=\"type\" href=\"../reference/methods/phone.html\">phone</a>",
 "6mP-icYTVK3cAKsTJb1rRW":"日期与时间:<code>@now()</code>、<code>@today()</code>、<code>'2026-11-19'-&gt;to_date()</code>。",
@@ -15,6 +16,7 @@
 "GFrTzBhBZJn1NIjZ3jZ8zw":"文件或文件夹的位置:脚本所在文件夹中的 ./data/input.txt、上一级文件夹中的 ../shared/rates.json,或主文件夹中的 ~/notes.md。绝对路径或含空格的路径需加引号:'/var/log/app.log'、'C:\\Reports\\May 2026.pdf'。",
 "I7gzQK8F0NZyjIs5PqnV0q":"<a class=\"type\" href=\"../reference/methods/regex.html\">regex</a>",
 "IH8yA92TFVnkXRGXtpP3iG":"<a class=\"type\" href=\"../reference/methods/slash_path.html\">slash_path</a>",
+"IOMi9YluU1zE5GzWbJcGAr":"<a class=\"type\" href=\"../reference/methods/graph.html\">graph</a>",
 "IqAMqUkTLpOthJGUOOnP8t":"<a class=\"type\" href=\"../reference/methods/card.html\">card</a>",
 "IqH_Hw_zwR1mcH4ezUHIqA":"<a class=\"type\" href=\"../reference/methods/semver.html\">semver</a>",
 "LCVcZWUSq7CkprUdWKr5JR":"日期的书写格式,如 dd-MM-yyyy 或 d MMMM yyyy、HH:mm:dd 表示日,MM 表示月,yyyy 表示年,HH 表示小时,mm 表示分钟。文本部分需加引号('at' HH:mm)。",

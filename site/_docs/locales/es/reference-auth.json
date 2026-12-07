@@ -8,7 +8,6 @@
 "0kByBmMRZ2jZx0IpEn1MBr":"<a href=\"#cmd-api-tokens\">@api_tokens</a>",
 "20Rr1dfmCrmiyRG3BdqpZR":"<a class=\"anchor\" href=\"#cmd-oidc-disconnect\">#</a><code>@<span class=\"name\">oidc_disconnect</span>(<span class=\"param\">client_id</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",
 "2CcE_TjkqtbZt0vuF6MgOw":"<a href=\"#cmd-openid-start\">@openid_start</a>",
-"2GEuTEPpAS1PgVQ-ZVY6LR":"<code>within</code> <span class=\"opt\">optional</span>",
 "2dBz5S1IwETghGMy3mQOIL":"<a href=\"#cmd-attempt\">@attempt</a>",
 "2mNbuqHQ1vCjxrjWljCVL-":"<a class=\"anchor\" href=\"#cmd-oidc-subscriptions\">#</a><code>@<span class=\"name\">oidc_subscriptions</span>(<span class=\"param\">user</span>, <span class=\"param\">blocking_only?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/list.html\">list</a></span>",
 "2tdUsnKnvGE0blp-_uZ9h8":"Revoca una de las passkeys del usuario con sesión iniciada, por su id. Devuelve true si se eliminó.",
