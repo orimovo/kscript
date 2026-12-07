@@ -58,7 +58,9 @@ A test file is a normal script named `name.test.kscript` or `name.test.ks.xml`. 
 ```sh
 kscript make test checkout    # tests/checkout.test.kscript
 kscript test                  # runs every test file in the project
-``` `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
+```
+
+`kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
 
 ### How a test file runs
 

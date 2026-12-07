@@ -295,6 +295,5 @@
 "ytvo-vtJo50WUC3PbfWnic":"<a href=\"../../guide/projects/generating-files-kscript-make.html\" aria-current=\"page\">Генерация файлов: kscript make</a>",
 "z552OIScYqWq8AXnpmdke7":"Kscript.staging.json, настройки для окружения staging.",
 "zAMrBGlU3tqR4TyI2q_Cwu":"Генераторы и шаблоны проектов работают именно так, а в проекте <code>kscript check</code> выдаёт предупреждение (KS6008) о файле, который объявляет второй тип, и подсказывает, куда его перенести. Скрипт вне проекта, запущенный сам по себе, может хранить свои типы при себе. <a href=\"../../guide/components.html#types-that-belong-to-a-component\">Компонент</a> может содержать типы, перечисления, ошибки и модели, которые используются только внутри его блока.",
-"z_wRoo8fHWw7EKJ6gGlgTm":"<a href=\"../../guide/data.html\">Модель</a> <code>Note</code>, таблица которой создаётся при первом использовании.",
-"zxwHkqsG8JJWTfWFWYWZhc":"Tests/checkout.test.kscript."
+"z_wRoo8fHWw7EKJ6gGlgTm":"<a href=\"../../guide/data.html\">Модель</a> <code>Note</code>, таблица которой создаётся при первом использовании."
 }

@@ -185,7 +185,6 @@
 "ZFsR56jNDvCg1xv-itxhZD":"コメントと末尾のカンマが使えます。不明な設定は黙って無視されず、警告として報告されます。VS Code拡張機能はファイルを検証し、入力中に設定を補完します。",
 "ZGU76M0vaGLCFNZ5FXeGus":"<a class=\"prev\" href=\"../../guide/projects/project-settings-kscriptjson.html\"><span>前へ</span>プロジェクト設定: kscript.json</a><a class=\"next\" href=\"../../guide/projects/exit-codes.html\"><span>次へ</span>終了コード</a>",
 "ZGuNiv3U8e9JQSybPfvHKd":"Types/line.kscript、types/row.kscript、types/column.kscript。",
-"_85fDAsDUkUSbX3M46-Ob6":"Tests/checkout.test.kscript。",
 "_8NNIEDziFR9FNy3RJAeJb":"Restoring a project's libraries",
 "_WVSvW2VC1Dkwj0NH-tkti":"<code>http</code>は、KScript.Httpのルートファイル、ミドルウェア、CORS、認証、レート制限を設定します(<a href=\"../guide/http.html#settings-kscriptjson\">ルート、コントローラー、ミドルウェア</a>を参照)。",
 "_m-STUbt5VKPbAkxT46ndM":"生成されるファイルには、各種類に必要な関数がすでに書かれており、<code>// TODO:</code>（HTMLでは<code>&lt;!-- TODO: --&gt;</code>）のコメントで、そこに何を書くかが示されています。コントローラーの<code>show(id)</code>には、レコードを検索し、存在しなければ404を返すように書かれており、ジョブの<code>handle()</code>には、そこで作業を行うように書かれています。生成されたファイルは、<code>kscript check</code>と<code>kscript fmt --check</code>をそのまま通過させます。",

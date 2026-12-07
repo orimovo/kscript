@@ -1,5 +1,6 @@
 {
 "0-b_vMTOrCxdlopJuuGclM":"<a href=\"../../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> es la carpeta para las rutas relativas de autenticación y SQLite en <code>kscript.json</code>, en lugar de la carpeta del proyecto. Una ruta que salga de ella es un error.",
+"0Ob7_8XGbohaluDVdB9AiJ":"En Docker, pon ambas en un volumen; si no, los usuarios, las sesiones y los archivos guardados se pierden al recrear el contenedor. Los archivos que escribe <code>kscript make docker</code> ya lo hacen por ti (consulta <a href=\"../guide/projects.html#where-a-container-keeps-its-data\">Dónde guarda sus datos un contenedor</a>).",
 "12SscSZNk3vYQg7zhErTx-":"Leer y escribir archivos",
 "2QbNU1CNykD8H6YMUrdS_Z":"<code>@app_folders()</code> muestra cada carpeta como un mapa, lo que resulta útil para un comando del tipo «muéstrame dónde están mis archivos»:",
 "2ji0Xp29PHP6KD7QDXlARl":"$config contiene la configuración del proyecto, a partir de la sección config de kscript.json (consulta Configuración). Con \"user_config\": true en la sección app, también lee config.json de la carpeta de la app…",
@@ -82,6 +83,7 @@
 "nhKF17AUtc_x2V_rQ7xOat":"<a href=\"../../guide/storage/introduction.html\">Introducción</a>",
 "oAgMidDdEONEztf1NMBxFU":"<a href=\"../guide/storage/the-folders.html\">Las carpetas</a>",
 "p-5GmcxpNEO_Lf7NZPsT5D":"<code>-&gt;list()</code> devuelve los nombres de los archivos, ordenados, como <code>['notes/a.txt', 'settings.json']</code>. Dale un comodín como <code>'*.json'</code> para listar solo algunos, y <code>recursive</code> para mirar también dentro de las carpetas. <code>-&gt;delete()</code> elimina un archivo, o una carpeta y todo lo que contiene, y devuelve true si se eliminó algo. <code>-&gt;clear()</code> elimina todo lo de la carpeta y devuelve cuántos archivos había:",
+"p3CwtJsjrC3RcYPIsCtznw":"En Docker, pon ambas en un volumen; si no, los usuarios, las sesiones y los archivos guardados se pierden al recrear el contenedor. Los archivos que escribe <code>kscript make docker</code> ya lo hacen por ti (consulta <a href=\"../../guide/projects.html#where-a-container-keeps-its-data\">Dónde guarda sus datos un contenedor</a>).",
 "p_69J_uWvfhKvibIBkhCUX":"<a href=\"#binary-files-moving-and-copying\">Archivos binarios, mover y copiar</a>",
 "ph1sRu9AQIMIfkYLte3L0S":"Historial, archivos recientes, posiciones de ventana",
 "qIxt3om7QNkCHjRHYlb6nT":"Las carpetas",

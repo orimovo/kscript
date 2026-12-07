@@ -79,7 +79,6 @@
 "G8JX7hGZbQXVbz-qY1XZVD":"<a href=\"#project-settings-kscriptjson\">项目设置：kscript.json</a>",
 "GFgjfOf0azefku5D1vr_FW":"在项目内相同操作的结果。",
 "GfExaZl-oAm2sQoXPxxL85":"<a href=\"#the-makefile\">Makefile 文件</a>",
-"GmCDIKbdaZrDcXFGPxLW_k":"Tests/checkout.test.kscript。",
 "Goa-pDXJubXIvj_Kd5LBnA":"<a class=\"prev\" href=\"../../guide/projects/installing-source-libraries.html\"><span>上一页</span>安装源库</a><a class=\"next\" href=\"../../guide/projects/generating-files-kscript-make.html\"><span>下一页</span>生成文件：kscript make</a>",
 "GqwfL5wlmvRcahNflzyMyx":"不含 <code>/</code> 的模式（例如 <code>_templates</code> 或 <code>*.draft.html</code>）会匹配任意位置同名的文件或文件夹。否则，它会与来自 <code>kscript.json</code> 的路径进行匹配：<code>*</code> 只在一个文件夹内匹配，<code>**</code> 可跨越多个文件夹，文件夹则匹配其中的所有内容。",
 "GzOwWBIxbf85xVKxorj_sI":"Types/line.kscript、types/row.kscript 和 types/column.kscript。",

@@ -41,6 +41,7 @@
 "6lNzPr1SX9jx6AS5kJ1Vi-":"Una clave de acceso inicia la sesión de alguien con el bloqueo de su dispositivo (una huella dactilar, el rostro o un PIN) en lugar de con una contraseña. KScript proporciona el código del navegador y los endpoints HTTP, así que solo tú…",
 "6sE2T_7rLvQjDMPZCOWXcR":"<a href=\"../guide/auth/what-kscript-make-auth-writes.html\">Lo que escribe kscript make auth</a>",
 "7A4CKmorinGUdJftmTlwTD":"Escribe policies/post.kscript.",
+"7CW_1t2gEiW18JJYvZahvz":"Reiniciar un servidor descarta las ceremonias pendientes. Con varios workers, envía los dos pasos al mismo worker. Las cuentas y las credenciales completadas se conservan en el almacén de autenticación.",
 "7mDGly3enmGG53d4I8wa7_":"El dominio de la parte que confía en las credenciales.",
 "8DEEttbenpmosGrnUZKadV":"<a href=\"#deciding-before-every-ability\">Decidir antes de cada habilidad</a>",
 "8FvQlXyotpKt7JDuR5kfrx":"Adonde las aplicaciones cambian un código por tokens, desde su servidor.",
