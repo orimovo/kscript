@@ -12,6 +12,7 @@ Language support for [KScript](https://github.com/orimovo/kscript): scripts (`.k
 - A step debugger: press `F5` or click **Debug** above a script to stop at breakpoints, step into, over and out of functions, and see every variable in the Variables view. Conditional breakpoints, hit counts and log points work too, and the script pauses where an error is thrown
 - Suggestions with the everyday statements and methods first, parameter names shown beside plain values, and hovers with an example and an **Open docs** link
 - Docs for the built-ins that have no source to go to: **Cmd+click** (**Ctrl+click** on Windows and Linux) on `Shape`, `Validation`, `echo`, `@now` or `->count` shows what the docs say about it in a popup right there, with its signature and an example. **Open full page** opens it as a tab where every example runs, and the **KScript Docs** pane in the activity bar searches all of the docs
+- The KScript docs for AI agents: Copilot's agent mode in VS Code and Cursor's agent get `kscript mcp` (search the docs, look up a method, check and run code) as soon as the project opens, with nothing to set up
 - How many times each function is used, shown above it, and **Go to Symbol in Workspace** (`Ctrl+T`) across every script
 - Format Document and format on save, using the same formatter as `kscript fmt` (scripts in both forms, and pages)
 

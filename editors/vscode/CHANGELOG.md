@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AI agents get the KScript docs tools (`search_docs`, `lookup`, `check_code` and the rest, from `kscript mcp`) as soon as a KScript project opens, in Cursor as well as VS Code. Cursor has no MCP provider API like VS Code's, so the extension registers the server with Cursor's own, one per workspace folder.
+
 - **Cmd+click** (**Ctrl+click** on Windows and Linux) on a built-in that has no source, such as `Shape`, `Validation`, `echo`, `@read_json` or `->count`, shows its docs in a popup at the word, so you stay where you are. The popup has the signature in KScript's colours, what it does and an example. **Open full page** opens the same docs as a tab beside your code, where every example has a **Run** button and an XML switch. The new **KScript Docs** pane in the activity bar (or **KScript: Search Docs**) searches every guide and reference entry and opens a result in that tab. Your own functions and types still go to their definitions. The docs come from the `kscript` the extension runs, so they match its version and need no network. Built-in error types (`Shape`, `Validation`, `NotFound` and the rest) also have hovers now, with what they extend and their HTTP status.
 
 - Typing no longer makes the code jump. The **Run**, **Debug** and **1 use** lines above your code used to vanish for a moment after some keys (often `*`), pulling every line below them up and then back down. The language server now answers a lens, inlay hint, fold, outline or link request even when you have typed since, and VS Code moves the old answer along with your edit until the new one arrives.

@@ -3667,6 +3667,7 @@
 "uxLC3kWC8SMYWkWMKUhHaU":"KS4006",
 "uxXasLjxJ6h8RTYsAJTg8H":"Las partes del texto separadas por líneas en blanco, cada una sin los saltos de línea que la rodean: 'a\\nb\\n\\nc'->blocks() es ['a\\nb', 'c'].",
 "uyuD919-zk_URQ7Bl5i_F5":"Elementos que aparecen una sola vez, conservados en el orden en que se añadieron por primera vez: ['tea', 'milk'] como set. set(of: T) es un conjunto de T, como set(of: string).",
+"uzqeVEG17-RoAiqX5D3X42":"FlowIDE",
 "v-TZCc2e8zSzPQb_Q6jYQC":"If en una línea",
 "v-crEGfMV75UwGmqi3IphH":"@ seguido de letras, dígitos, _, . o -: un nombre de usuario como @joan. En minúsculas.",
 "v0fHN-oCuflTP14IMU-QSe":"Mantiene sincronizados un control y un campo: @bind($title) . Las opciones como on: blur y trim van después del campo.",
