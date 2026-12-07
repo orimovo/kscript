@@ -880,6 +880,9 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>A provider's folder and command name from its type's name: MySql is mysql, AwsS3 is awss3.</summary>
+        private static string StubNameOf(string typeName) => typeName.ToLowerInvariant();
+
         private void AnalyzeCall(CallNode call, ExpressionRegion region, Scope scope, ExprNode pipedValue = null)
         {
             bool piped = pipedValue != null;
@@ -941,6 +944,15 @@ namespace KScript.Language.Analysis
                     {
                         Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
                             $"{id.Name}() is a method: call it on a value ($x->{id.Name}()) or pipe into it ($x |> {id.Name}()).");
+                    }
+                    else if (char.IsUpper(id.Name[0]) && result.Markup.RootElements.SelectMany(Descendants).Any(e => e.Name == "environment") && NestedElsewhere(id.Name) is not { Length: > 0 })
+                    {
+                        // An environment names providers (Docker(mount), Postgres): one the project doesn't have is one to install.
+                        // Its arguments are that provider's, so a flag (mount) isn't reported as a stray word as well.
+                        string folder = StubNameOf(id.Name);
+                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
+                            $"This project has no provider called {id.Name}. Install it with kscript lib add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
+                        foreach (ArgumentNode argument in call.Arguments) pendingBare.Remove(argument);
                     }
                     else
                     {

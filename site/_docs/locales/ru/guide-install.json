@@ -162,6 +162,7 @@
 "e2tr0PSxjBe1wW7ozs_ogJ":"ближайший <code>kscript.json</code> с настройкой <code>&quot;kscript&quot;</code>",
 "e86yDWQWq0L3CRxIIjHjPC":"<a class=\"prev\" href=\"../../guide/install.html\"><span>Назад</span>Установка KScript</a><a class=\"next\" href=\"../../guide/install/installing.html\"><span>Далее</span>Установка</a>",
 "eGEnmICsC5T_mXBDL1AeR8":"Только этот запуск.",
+"f3uJBomzstl5kn50J_rI6X":"<span class=\"code-lang\">dockerfile</span>",
 "fPKkcd6BaCt5kVr2lhNjhh":"ничего",
 "g18HXElxME5OXgIoIbO0B5":"<code>kscript version</code> указывает, где находится JIT-компилятор. <code>kscript version jit</code> загружает среду выполнения сейчас, чтобы образ Docker или задача CI имели её до первого запуска <code>kscript serve</code>:",
 "gSXXYLDTdgq5rq4aFz1b78":"Архивы <code>kscript-runtime-&lt;platform&gt;</code> — это то, из чего <a href=\"../guide/compile.html\"><code>kscript compile</code></a> собирает программы, а <a href=\"#the-jit-runtime\">среда выполнения JIT</a>, на которой работает <code>kscript serve</code>. kscript сам загружает нужный архив.",

@@ -25,6 +25,7 @@
 "3D_Z4Mv7GwG4MwhKwavOmz":"<a class=\"anchor\" href=\"#cli-version\">#</a>--version y --help",
 "3EfYAPryjNz2mD8mR7K441":"Copia a tu carpeta de modelos un modelo que incluye un paquete, como User, Guest u Ownable, para modificarlo, o escribe la migración de las tablas de la cola de base de datos o de la tabla de sesiones de base de datos.",
 "3QOBgIa3QtXVfmZfA25hoR":"Compila hello.kscript en un programa para este equipo.",
+"3Wd2rRzM1Uhu-zVe9Jm6KI":"Crea un proyecto de API con Postgres y un entorno que lo ejecuta en Docker junto a Postgres.",
 "3XwbKinbRtd7ZP6Sa81sFp":"No escribe nada; falla si la documentación para agentes está desactualizada (para CI).",
 "3cDhJDyqUHtHpYPyPcFjX0":"El puerto en el que servir la documentación (por defecto 4180, o un puerto libre si ese está ocupado).",
 "3inq6zCgKQlkboT4hUx48R":"Ejecuta el código entre comillas y muestra 3.",

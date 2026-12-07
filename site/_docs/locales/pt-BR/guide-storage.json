@@ -24,6 +24,7 @@
 "9rE3eJEhhwl5euFq59ISoD":"Informe um tipo para <code>-&gt;read_json()</code> com <code>as:</code>, e ele verifica a forma do arquivo e transforma seus objetos em registros desse tipo. Um arquivo ausente devolve o padrão exatamente como você escreveu, então faça o padrão um registro do mesmo tipo:",
 "ALYzJX_nOqU-y-SkLaL7b3":"Onde o armazenamento funciona",
 "AawWC7cI-wIo5SYRFq5we0":"O KScript.Cache mantém o cache de arquivos na pasta <code>cache</code> (veja <a href=\"../../guide/cache.html\">Caching</a>).",
+"B-sbGKxq3_xesx9oOfdYgj":"No Docker, coloque as duas em um volume, ou usuários, sessões e arquivos guardados se perdem quando o contêiner é recriado. O provedor Docker que <code>kscript make docker</code> configura faz isso por você (veja <a href=\"../guide/projects.html#where-a-container-keeps-its-data\">Onde um contêiner guarda seus dados</a>).",
 "Bc2okxAsZljMEp4Mb51pQb":"<a href=\"../../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> é a pasta para os caminhos relativos de autenticação e do SQLite em <code>kscript.json</code>, em vez da pasta do projeto. Um caminho que sai dela é um erro.",
 "BlKDdEa3JbzH5TdrOgS_ty":"Movendo as pastas",
 "CtmXx1XLtoe50EUTFomzO_":"<a href=\"../../guide/storage/where-storage-works.html\" aria-current=\"page\">Onde o armazenamento funciona</a>",
@@ -111,6 +112,7 @@
 "wgwJM1IjV52DhdEgVz_2PS":"Uma pasta tem métodos para os arquivos dentro dela. O nome de um arquivo é o seu caminho dentro da pasta, com / entre as pastas em todas as plataformas. Um nome que sairia da pasta, como…",
 "wmbN6fy6rE1XnkhPxtrW-W":"<a class=\"prev\" href=\"../../guide/storage.html\"><span>Anterior</span>Pastas do app: KScript.Storage</a><a class=\"next\" href=\"../../guide/storage/the-folders.html\"><span>Próximo</span>As pastas</a>",
 "wr3uAIJXn4df34M8hzRvxz":"A qual aplicativo as pastas pertencem",
+"x2sAQLc8Exi9gZLgcl5KPm":"No Docker, coloque as duas em um volume, ou usuários, sessões e arquivos guardados se perdem quando o contêiner é recriado. O provedor Docker que <code>kscript make docker</code> configura faz isso por você (veja <a href=\"../../guide/projects.html#where-a-container-keeps-its-data\">Onde um contêiner guarda seus dados</a>).",
 "yYPknXCElhkoUdyoOhOiG6":"<a href=\"../../guide/storage/the-folders.html\" aria-current=\"page\">As pastas</a>",
 "zp_RUU9RricURwRmHW1Hyl":"<code>@app_name()</code> informa o nome que um script recebe. Caracteres que não podem existir em um nome de pasta, como <code>/</code> e <code>:</code>, são substituídos por traços."
 }

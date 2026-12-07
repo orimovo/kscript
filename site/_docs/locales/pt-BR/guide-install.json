@@ -204,6 +204,7 @@
 "r_5jYICFnrPYbcSbKLLMzo":"<a href=\"../../guide/install/installing-by-hand.html\" aria-current=\"page\">Instalação manual</a>",
 "rc2i1QPFldbpy4k45XVgIl":"<a href=\"../guide/install/running-scripts.html\">Executando scripts</a>",
 "rgAJWOa2gws-ywKNdlLlJS":"Grave a documentação em kscript-docs.",
+"s0DXhWkuAku1XX_6wLQ4Nf":"<span class=\"code-lang\">dockerfile</span>",
 "sOluicxFfZL481MpXdG-Hm":"<code>KSCRIPT_INSTALL</code> escolhe a pasta.",
 "seqfDB2BleNPW2lw12eo4b":"Pressione <code>F5</code> em um script para depurá-lo: ele para nos seus breakpoints, avança uma linha por vez e mostra todas as variáveis. Veja <a href=\"../../guide/debugging.html\">Depuração</a>.",
 "sqwsL0CZVnP21ReH9Z5Yr-":"<a href=\"#docs-without-kscript-running\">Documentação sem o kscript em execução</a>",

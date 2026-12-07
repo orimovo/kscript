@@ -129,6 +129,7 @@
 "XuwRhcehy6E0BGS4c4zz4a":"Rimuove \"kscript\" da kscript.json e lascia invariate le altre impostazioni e i commenti.",
 "Z5S57bqt5ATysUnl3KN8-t":"KScript è un unico programma, kscript , che esegue script, serve siti, controlla il codice e crea app. È un programma nativo, quindi non richiede .NET o altro installato in precedenza. Uno script di installazione sceglie la build giusta per il tuo computer e la inserisce nel tuo PATH.",
 "ZU-dDD5YbZ-Qo_EXgbWNJA":"Gli script girano nel kscript installato, perché il runtime JIT impiega circa un terzo di secondo in più ad avviarsi, cosa che la maggior parte degli script non recupera mai. Uno script che passa secondi nei cicli può richiederlo:",
+"ZaZU2xH6iD2wFdo7IIXZU1":"<span class=\"code-lang\">dockerfile</span>",
 "Zjqayz7uJiotBtIwLny3YS":"<a href=\"#editor-support\">Supporto per gli editor</a>",
 "ZtVl-MRLXzZIqil_M5VJPK":"Ogni comando ora esegue KScript 0.50.0.",
 "_07I1qSh_bFKwo1tsZS4ti":"Installa l'ultima release se è più recente.",

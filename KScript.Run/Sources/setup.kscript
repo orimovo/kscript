@@ -64,7 +64,7 @@ type Setup {
   health?: map
 
   /// The processes providers describe, each a map with name, image, package,
-  /// ports, files, command and variables.
+  /// ports, files, command, variables, data and ready.
   services: list = []
 
   /// Where the project runs and what kind of process it is. Only the arguments
@@ -150,7 +150,9 @@ type Setup {
 
   /// A process that runs beside the project, described by a provider (or the
   /// environment itself). image: is what a container runs; package: is what
-  /// must be installed when it runs on the host.
+  /// must be installed when it runs on the host. data: is the folder it keeps
+  /// its data in, which outlives a new container; ready: is a command that
+  /// succeeds once it takes requests, so the project starts after it.
   fn service(
     name: string,
     image: string? = null,
@@ -159,6 +161,8 @@ type Setup {
     files: map = {},
     command: string? = null,
     variables: map = {},
+    data: string? = null,
+    ready: string? = null,
   ): Setup {
     .services = .services->filter(fn(s) => $s.name != $name) + [{
       name: $name,
@@ -168,6 +172,8 @@ type Setup {
       files: $files,
       command: $command,
       variables: $variables,
+      data: $data,
+      ready: $ready,
     }]
     return $this
   }

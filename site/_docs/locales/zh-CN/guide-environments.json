@@ -1,4 +1,5 @@
 {
+"-YlkDFhlSkhEtCtspVFf3I":"<code>-&gt;service()</code> 描述一个在项目旁边运行的进程:<code>image:</code> 是容器运行的内容,<code>package:</code> 是在主机上运行时必须安装的内容,还有它的 <code>ports:</code>、<code>files:</code>、<code>command:</code> 和 <code>variables:</code>。<code>data:</code> 是它存放数据的文件夹,运行时会在多次运行之间保留它(一个 Docker 卷);<code>ready:</code> 是一条在它能接受请求后就会成功的命令,项目会在它之后启动:",
 "-itbp_lafJgy37tbQ3-qA0":"<code>kscript.json</code> 旁边唯一一个名称是某个环境的 <code>.env.&lt;name&gt;</code> 文件：如果那里只有 <code>.env.stage</code>，就运行 stage。",
 "-ndggzKY_yC0d_m_tp5max":"<a href=\"#providers-provide-and-without\">提供者：provide() 和 without()</a>",
 "00CLRWVxMHsvthsZJVcDjt":"预览会发生什么 · KScript 文档",
@@ -106,6 +107,7 @@
 "ocupwXtmuUUrX-9GGsCEni":"<code>-&gt;env()</code> 处理环境变量：",
 "qHe12DScMG4gV-YmNs0WHT":"<a class=\"prev\" href=\"../../guide/environments/seeing-what-would-happen.html\"><span>上一页</span>预览会发生什么</a><a class=\"next\" href=\"../../guide/environments/running-other-programs-run.html\"><span>下一页</span>运行其他程序：@run()</a>",
 "qwi46-yULSdzo7KCoDl8Jt":"提供者是扩展 <code>Provider</code> 的类型，带有 <code>fn provide(setup: Setup)</code>。把它保存在项目的 <code>providers</code> 文件夹中，每个文件一个：和 <a href=\"../../guide/types.html\">natives</a> 一样，项目中的每个脚本无需 import 就能看到它。",
+"roA0EefsND9x0qubYqY49V":"Docker 这样的运行时 provider 会启动它们;在这台机器上,它们应已在运行。",
 "rx-qfHfmMwsoJD8BP5cP9M":"Docker、Web 服务器、数据库和部署目标都像库一样用 <code>kscript lib add</code> 按名称安装。provider 会放进项目的 <code>providers/</code> 文件夹,而不是 <code>lib/</code>,所以每个环境都能直接使用,无需 import:",
 "rxsoaBqSWC1oh76D4AZKIY":"如果有不止一个这样的文件，取标有 <code>default</code> 的那个。没有标记则是错误，错误信息会说明如何选择。",
 "sRh4ciwZHUWTCGR13yuow6":"编写环境",

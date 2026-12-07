@@ -451,34 +451,61 @@ public class ScaffolderTests
     }
 
     [Fact]
-    public void DockerKitHonoursTheProjectConfigAndChecksEveryOutputBeforeWriting()
+    public void DockerKitWritesAnEnvironmentAndInstallsTheProvidersItUses()
     {
-        using var site = new TempSite(("kscript.json", """{"serve":{"root":"public","port":4820}}"""), ("public/index.html", "Ready"));
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"root":"public","port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"postgres","database":"shop","username":"shop","password":"secret"}}}}}
+            """), ("public/index.html", "Ready"));
         string web = Path.Combine(site.Root, "public");
         Assert.Contains("kscript make docker", Make(web, "docker", "--help").Out);
-        Assert.Contains("Would create Dockerfile", Make(web, "docker", "--dry-run").Out);
-        Assert.False(File.Exists(Path.Combine(site.Root, "compose.yaml")));
-        File.WriteAllText(Path.Combine(site.Root, ".dockerignore"), "mine");
-        Assert.NotEqual(0, Make(web, "docker").Code);
-        Assert.False(File.Exists(Path.Combine(site.Root, "Dockerfile")));
-        Assert.Equal("mine", Read(site, ".dockerignore"));
+        var dry = Make(web, "docker", "--dry-run").Out;
+        Assert.Contains("Would create environments/docker.kscript", dry);
+        Assert.Contains("Would install the providers it uses: docker, postgres", dry);
+        Assert.False(File.Exists(Path.Combine(site.Root, "environments", "docker.kscript")));
 
+        var made = Make(web, "docker");
+        Assert.Equal(0, made.Code);
+        Assert.Contains("kscript run --env docker", made.Out);
+        string environment = Read(site, "environments/docker.kscript");
+        Assert.Contains("environment docker {", environment);
+        Assert.Contains("->run(in: Docker(mount), as: site, port: 4820, reload)", environment);
+        Assert.Contains("->provide([Postgres(database: 'shop', user: 'shop')])", environment);
+        Assert.Equal(FakeProviders.Sources["docker"], Read(site, "providers/docker/docker.kscript"));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "postgres", "postgres.kscript")));
+        using (var project = System.Text.Json.JsonDocument.Parse(Read(site, "kscript.json")))
+            Assert.Equal("https://github.com/orimovo/kscript-libs/tree/HEAD/providers/postgres",
+                project.RootElement.GetProperty("libraries").GetProperty("postgres").GetProperty("source").GetString());
+
+        // There already: replaced only with --force.
+        File.WriteAllText(Path.Combine(site.Root, "environments", "docker.kscript"), "mine");
+        Assert.NotEqual(0, Make(web, "docker").Code);
+        Assert.Equal("mine", Read(site, "environments/docker.kscript"));
         Assert.Equal(0, Make(web, "docker", "--force").Code);
-        Assert.False(File.Exists(Path.Combine(web, "Dockerfile")));
-        Assert.Contains("4820:4820", Read(site, "compose.yaml"));
-        Assert.Contains("USER app", Read(site, "Dockerfile"));
-        Assert.Contains("EXPOSE 4820", Read(site, "Dockerfile"));
-        Assert.Contains("HEALTHCHECK", Read(site, "Dockerfile"));
-        Assert.Contains("KSCRIPT_SOURCE", Read(site, "compose.yaml"));
+        Assert.Contains("environment docker {", Read(site, "environments/docker.kscript"));
     }
 
     [Fact]
-    public void DockerSourceIsPinnedForReleasesAndExplicitForDevelopmentBuilds()
+    public void DockerKitSaysWhichProviderToInstallWhenGitHubCantBeReached()
     {
-        const string sha = "0123456789abcdef0123456789abcdef01234567";
-        Assert.Contains(".git#" + sha, DockerMaker.SourceContext(sha));
-        Assert.Contains("KSCRIPT_SOURCE:?", DockerMaker.SourceContext(null));
-        Assert.Contains("KSCRIPT_SOURCE:?", DockerMaker.SourceContext("main"));
+        using var site = new TempSite(("kscript.json", """{"serve":{"port":4820}}"""));
+        var previous = KScript.Scaffolding.DockerMaker.Handler;
+        KScript.Scaffolding.DockerMaker.Handler = () => new Unreachable();
+        try
+        {
+            var made = Make(site.Root, "docker");
+            Assert.Equal(0, made.Code);
+            Assert.Contains("Run kscript lib add docker once GitHub can be reached", made.Out);
+            Assert.DoesNotContain("Postgres", Read(site, "environments/docker.kscript"));
+            Assert.False(Directory.Exists(Path.Combine(site.Root, "providers")));
+        }
+        finally { KScript.Scaffolding.DockerMaker.Handler = previous; }
+    }
+
+    private sealed class Unreachable : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            throw new HttpRequestException("No network.");
     }
 
     [Fact]
@@ -489,8 +516,9 @@ public class ScaffolderTests
         {
             ["template"] = "bare", ["web"] = "true", ["api"] = "true", ["port"] = "4820", ["docker"] = "true",
         }, dryRun: true);
-        Assert.Contains("4820:4820", project.Contents["compose.yaml"]);
-        Assert.Contains("**/*.sqlite*", project.Contents[".dockerignore"]);
+        Assert.Contains("->run(in: Docker(mount), as: site, port: 4820, reload)", project.Contents["environments/docker.kscript"]);
+        Assert.DoesNotContain("->provide(", project.Contents["environments/docker.kscript"]);
+        Assert.Contains("--dry-run leaves out the providers environments/docker.kscript uses (docker)", project.Note);
         Assert.False(Directory.Exists(project.Directory));
     }
 

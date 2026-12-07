@@ -105,7 +105,8 @@ public sealed class DocsConventionTests
             case DiagnosticCodes.InvalidAttributeValue:
                 return d.Message.StartsWith("File not found", StringComparison.Ordinal) || Regex.IsMatch(d.Message, "^Unknown type '[A-Z]");
             case DiagnosticCodes.UnknownCommand:
-                return Regex.IsMatch(d.Message, @"^Unknown (function|command) ");
+                // A function the example doesn't declare, or a provider the project installs (kscript lib add docker).
+                return Regex.IsMatch(d.Message, @"^(Unknown (function|command) |This project has no provider called )");
             case DiagnosticCodes.UnknownElement:
                 // A component drawn as a statement (NoteCard(title: "Milk")) comes from a file the example imports.
                 return Regex.IsMatch(d.Message, "^Unknown statement '[A-Z]") && body.Contains("import \"");

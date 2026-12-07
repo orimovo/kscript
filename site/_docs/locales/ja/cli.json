@@ -166,6 +166,7 @@
 "SX4EyA5HvooPvdj2-MWmj3":"<a class=\"anchor\" href=\"#cli-shell\">#</a>kscript shell",
 "Sau-R4Sehg-Vi85Cg0MYuT":"<a class=\"anchor\" href=\"#cli-version\">#</a>--version and --help",
 "Sd-gOq6of2KzUzsqxTXxn6":"--translate と一緒に使います。コピーを書き出す代わりに、翻訳がないテキストがあれば失敗します。",
+"Sxs2xyEacdPfGXRcuf4txn":"Postgres を使う API プロジェクトを作り、Docker で Postgres と並べて動かす環境も用意します。",
 "T2IuJgqkCAimq_DXMkQUJ2":"Ctrl+C で止めるまで、毎分の開始時に期限が来たタスクを実行します。実行中のタスクは完了させます。",
 "Tq7M8Jqi50_tQgrEiVfyZn":"ターミナルではなくファイルに書き出します。",
 "TyUioRydng0KL5WlEqWcQw":"選ばれた環境で kscript run が何をするかを表示します。チェック、プロバイダー、サービス、ステップ、設定が対象です。",

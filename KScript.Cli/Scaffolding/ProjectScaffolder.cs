@@ -119,12 +119,15 @@ namespace KScript.Scaffolding
 
             var rendered = template.Render(values);
             var kits = ProjectTemplate.RenderLines(template.Makes, values).Select(line => line.Trim()).ToList();
+            // The Docker kit: environments/docker.kscript, and the providers it uses, installed once the files are written.
+            IReadOnlyList<string> dockerProviders = null;
             if (kits.RemoveAll(kit => string.Equals(kit, "docker", StringComparison.OrdinalIgnoreCase)) > 0)
             {
-                var project = rendered.TryGetValue("kscript.json", out string config)
-                    ? ProjectConfig.Parse(config, Path.Combine(dir, "kscript.json")) : null;
-                foreach (var (path, content) in DockerMaker.Render(project))
-                    if (!rendered.TryAdd(path, content)) throw new StubException($"The project template already makes the Docker kit's {path}.");
+                rendered.TryGetValue("kscript.json", out string config);
+                var project = config != null ? ProjectConfig.Parse(config, Path.Combine(dir, "kscript.json")) : null;
+                var (environment, providers) = DockerMaker.Render(values["title"], config, project?.Serve.Port ?? 8080);
+                if (!rendered.TryAdd(DockerMaker.File, environment)) throw new StubException($"The project template already makes the Docker kit's {DockerMaker.File}.");
+                dockerProviders = providers;
             }
 
             if (!force)
@@ -175,6 +178,25 @@ namespace KScript.Scaffolding
                 if (values.TryGetValue("db", out string db) && db == "none") authOptions["users"] = "files";
                 AuthResult auth = AuthMaker.Make(dir, authOptions, force, dryRun: false);
                 foreach (var (_, path) in auth.Files) if (!files.Contains(path) && File.Exists(Path.Combine(dir, path))) files.Add(path);
+            }
+
+            // The providers the Docker environment uses, from orimovo/kscript-libs, pinned in kscript.json.
+            if (dockerProviders != null)
+            {
+                if (dryRun) notes.Add("Note: --dry-run leaves out the providers environments/docker.kscript uses (" + string.Join(", ", dockerProviders) + "), installed with kscript lib add once the project is made.");
+                else
+                {
+                    foreach (string install in DockerMaker.Install(dir, dockerProviders))
+                        notes.Add($"Note: couldn't install a provider environments/docker.kscript uses. Run {install} in the project once GitHub can be reached.");
+                    foreach (string provider in dockerProviders)
+                    {
+                        string folder = Path.Combine(dir, ProjectConfig.ProvidersFolder, provider);
+                        if (!System.IO.Directory.Exists(folder)) continue;
+                        files.AddRange(System.IO.Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                            .Select(f => Path.GetRelativePath(dir, f).Replace('\\', '/')).Where(f => !files.Contains(f)));
+                    }
+                    if (!files.Contains("kscript.json") && File.Exists(Path.Combine(dir, "kscript.json"))) files.Add("kscript.json");
+                }
             }
 
             // A template with an AGENTS.md gets its agent docs filled in from the new project's code.

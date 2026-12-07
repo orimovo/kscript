@@ -212,6 +212,6 @@ Both need an absolute path.
 KSCRIPT_STORAGE_ROOT=/tmp/notes-test kscript test   # the tests' files go to /tmp/notes-test/<app>/data and the like
 ```
 
-In Docker, put both on a volume, or users, sessions and stored files are lost when the container is recreated. The files `kscript make docker` writes do this for you (see [Where a container keeps its data](projects.md#where-a-container-keeps-its-data)).
+In Docker, put both on a volume, or users, sessions and stored files are lost when the container is recreated. The Docker provider `kscript make docker` sets up does this for you (see [Where a container keeps its data](projects.md#where-a-container-keeps-its-data)).
 
 KScript.Cache keeps its file cache in the `cache` folder (see [Caching](cache.md)).

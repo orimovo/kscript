@@ -207,7 +207,29 @@ type Redis extends Provider {
 }
 ```
 
-`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `files:`, `command:` and `variables:`. A runtime provider such as Docker starts them; on this machine they're expected to be running already.
+`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `files:`, `command:` and `variables:`. `data:` is the folder it keeps its data in, which a runtime keeps between runs (a Docker volume), and `ready:` is a command that succeeds once it takes requests, so the project starts after it:
+
+```kscript
+import KScript.Run
+
+/// MySQL, for the shop's orders.
+type MySql extends Provider {
+  version: string = '8.4'
+
+  fn provide(setup: Setup) {
+    $setup->service(
+      name: 'mysql',
+      image: "mysql:{.version}",
+      ports: [3306],
+      variables: { MYSQL_DATABASE: 'shop', MYSQL_RANDOM_ROOT_PASSWORD: 'yes' },
+      data: '/var/lib/mysql',
+      ready: 'mysqladmin ping -h localhost'
+    )
+  }
+}
+```
+
+A runtime provider such as Docker starts them; on this machine they're expected to be running already.
 
 A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `deploy`, `rollback` and `upload`. Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
 
