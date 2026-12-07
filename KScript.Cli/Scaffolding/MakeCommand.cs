@@ -599,9 +599,10 @@ namespace KScript.Scaffolding
                     foreach (StubOption option in t.Options)
                     {
                         string key = option.Name.TrimStart('-');
-                        options.Add(new System.Text.Json.Nodes.JsonObject { ["name"] = key, ["description"] = option.Description, ["flag"] = MakeWizard.IsFlag(t, key) });
+                        // As a JsonNode, so the trim-safe Add is the one called (Native AOT builds refuse the generic one).
+                        options.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["name"] = key, ["description"] = option.Description, ["flag"] = MakeWizard.IsFlag(t, key) });
                     }
-                    types.Add(new System.Text.Json.Nodes.JsonObject
+                    types.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = t.Type,
                         ["section"] = category,
