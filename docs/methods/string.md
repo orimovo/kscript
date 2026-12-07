@@ -21,7 +21,7 @@ Positions count from 0, and a negative position counts from the end. A character
 
 **Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid) · [shapes](#-shapes)
 
-**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../language.md#converting-between-formats-convert)
+**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../convert.md)
 
 **Make it safe to send:** [escape](#-escape) · [url_encode](#-url_encode) · [url_decode](#-url_decode) · [to_base64](#-to_base64) · [from_base64](#-from_base64) · [md5](#-md5) · [sha1](#-sha1) · [sha256](#-sha256) · [sha512](#-sha512) · [hmac](#-hmac)
 
@@ -382,7 +382,7 @@ echo 'tea'->sha512()->count()   // 128
 
 ## ->shapes()
 
-`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. A mask's layout can be a regex, which reads along each line, any length. `repeated` stamps the mask over the whole text and gives the first copy, and `blank: '?'` lets the `?`s fit anything. See [list ->shapes()](list.md#-shapes) for every argument, and [masks](../language.md#shapes-of-your-own-masks) for the guide.
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. A mask's layout can be a regex, which reads along each line, any length. `repeated` stamps the mask over the whole text and gives the first copy, and `blank: '?'` lets the `?`s fit anything. See [list ->shapes()](list.md#-shapes) for every argument, and [masks](../shapes.md#shapes-of-your-own-masks) for the guide.
 
 ````kscript
 $orchard = ```text
