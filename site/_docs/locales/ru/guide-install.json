@@ -164,6 +164,7 @@
 "gSXXYLDTdgq5rq4aFz1b78":"Архивы <code>kscript-runtime-&lt;platform&gt;</code> — это то, из чего <a href=\"../guide/compile.html\"><code>kscript compile</code></a> собирает программы, а <a href=\"#the-jit-runtime\">среда выполнения JIT</a>, на которой работает <code>kscript serve</code>. kscript сам загружает нужный архив.",
 "gZ5hF0K1NOhkf0XcmyCdlz":"<a class=\"prev\" href=\"../../guide/install/running-scripts.html\"><span>Назад</span>Запуск скриптов</a><a class=\"next\" href=\"../../guide/install/reading-the-docs.html\"><span>Далее</span>Чтение документации</a>",
 "gtMY3NVyZ5CfZW5XBgIHLp":"Открыть документацию.",
+"hLxZJ9LJ3MJljDOHW_voG7":"Если документация уже запущена, потому что предыдущий <code>kscript docs</code> всё ещё открыт или <code>kscript serve --with-docs</code> отдаёт её рядом с вашим сайтом, <code>kscript docs</code> открывает её в браузере и завершается, не запуская второй сервер. Так происходит только для документации той же версии <code>kscript</code>, поэтому то, что вы читаете, всегда соответствует запускаемому <code>kscript</code>. Чтобы всё же запустить отдельный сервер, укажите порт через <code>--port</code>.",
 "hq1utQR2CRQkUBqW3wkQAj":"<a href=\"#introduction-1\">Введение</a>",
 "hq9EbniFATVvq-0UxnA0aY":"Поддержка редакторов · документация KScript",
 "hry8phPU4U-L4xIJgMNOC9":"<code>/guide/roadmap</code> (или <code>guide/roadmap</code>)",

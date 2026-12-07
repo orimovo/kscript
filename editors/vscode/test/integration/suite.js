@@ -535,12 +535,14 @@ async function run() {
   await manifestCompletions(folder);
   await debugsScripts(folder);
   await showsBuiltInDocs(folder);
+  await makesFromTheMakeView(folder);
 
   console.log('VS Code integration test passed');
 }
 
-// Cmd-click on a built-in with no source: the link VS Code underlines, the popup it shows at the word (in place of the
-// usual hover), the full page it opens as a tab, and the KScript Docs pane in the activity bar.
+// Cmd-click on a built-in with no source: the definition VS Code underlines only while Cmd is held, the popup the click
+// shows at the word (in place of the usual hover), the full page it opens as a tab, and the KScript Docs pane, which
+// follows the caret and the highlighted suggestion.
 async function showsBuiltInDocs(folder) {
   const doc = await vscode.workspace.openTextDocument(path.join(folder, 'docs.kscript'));
   const editor = await vscode.window.showTextDocument(doc);
@@ -548,28 +550,38 @@ async function showsBuiltInDocs(folder) {
   const shapeLine = lineOf('catch Shape');
   const shape = new vscode.Position(shapeLine, doc.lineAt(shapeLine).text.indexOf('Shape') + 2);
 
-  // What VS Code underlines while Cmd is held: Shape, Validation (in the throw and the catch) and echo, but not
-  // rename, which is the script's own function and goes to its definition instead.
-  const links = await waitFor(async () => {
-    const found = await vscode.commands.executeCommand('vscode.executeLinkProvider', doc.uri);
-    return found && found.some((l) => l.range.contains(shape)) ? found : null;
-  }, 'a docs link on Shape');
-  const linked = links.filter((l) => String(l.target).startsWith('command:kscript.docs.popup')).map((l) => doc.getText(l.range));
-  for (const word of ['Shape', 'Validation', 'echo']) assert.ok(linked.includes(word), `${word} is a docs link: ${JSON.stringify(linked)}`);
-  assert.ok(!linked.includes('rename'), 'the script\'s own function is not a docs link');
-  assert.strictEqual(linked.filter((w) => w === 'Validation').length, 2, 'Validation is a link in the throw and the catch');
+  // Nothing is a document link, which VS Code would underline all the time.
+  await waitFor(async () => (await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, shape)).length > 0, 'the server');
+  const links = await vscode.commands.executeCommand('vscode.executeLinkProvider', doc.uri);
+  assert.deepStrictEqual(links.map((l) => doc.getText(l.range)), [], 'no document links');
 
-  // The click runs the link's command, which shows the popup where the word is: the hover there is now the docs.
-  const link = links.find((l) => l.range.contains(shape));
-  const args = JSON.parse(decodeURIComponent(String(link.target).split('?')[1]));
-  assert.deepStrictEqual([args[0], args[2]], ['Shape', shapeLine], 'the link carries the name and where it is');
-  await vscode.commands.executeCommand('kscript.docs.popup', ...args);
-  assert.ok(editor.selection.active.isEqual(new vscode.Position(shapeLine, doc.lineAt(shapeLine).text.indexOf('Shape'))), 'the caret moved to the word');
-  const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, shape);
-  const text = hovers.flatMap((h) => h.contents.map((c) => c.value || String(c))).join('\n');
+  // A built-in's definition is beside the word, so Cmd underlines it as it does the script's own names.
+  const shapeWord = new vscode.Range(shapeLine, shape.character - 2, shapeLine, shape.character + 3);
+  const definitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', doc.uri, shape);
+  assert.strictEqual(definitions.length, 1, 'Shape has one definition');
+  const target = definitions[0];
+  assert.ok((target.originSelectionRange || target.range).isEqual(shapeWord), 'the underline covers Shape');
+  assert.strictEqual(String(target.targetUri || target.uri), String(doc.uri), 'the definition is in the script itself');
+  const landing = target.targetRange || target.range;
+  assert.ok(landing.isEmpty && landing.start.isEqual(shapeWord.end.translate(0, 1)), 'just past the word, with nothing to preview');
+
+  // Clicking it (Go to Definition) shows the popup where the word is: the hover there is now the docs.
+  editor.selection = new vscode.Selection(shape, shape);
+  await vscode.commands.executeCommand('editor.action.revealDefinition');
+  const text = await waitFor(async () => {
+    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, shape);
+    const all = hovers.flatMap((h) => h.contents.map((c) => c.value || String(c))).join('\n');
+    return all.includes('Open full page') ? all : null;
+  }, 'the Shape popup');
+  assert.ok(editor.selection.active.isEqual(shapeWord.start), 'the caret is at the start of the word');
   assert.match(text, /\*\*Shape\*\* · error type/, 'the popup names Shape and what it is: ' + text);
   assert.match(text, /```kscript-code\nerror Shape extends Type\n```/, 'the signature is coloured as KScript');
   assert.match(text, /command:kscript\.docs\.open\?/, 'the popup links to the full page');
+
+  // The script's own function still goes to its source.
+  const renameCall = new vscode.Position(lineOf("@rename('al')"), doc.lineAt(lineOf("@rename('al')")).text.indexOf('rename') + 2);
+  const own = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', doc.uri, renameCall);
+  assert.strictEqual((own[0].targetRange || own[0].range).start.line, 0, 'rename goes to its declaration');
 
   // Moving away closes it: the next hover there is the usual one again.
   editor.selection = new vscode.Selection(0, 0, 0, 0);
@@ -586,9 +598,53 @@ async function showsBuiltInDocs(folder) {
   await vscode.commands.executeCommand('kscript.docs.open', '/guide/language/errors');
   await waitFor(() => tabs().length === 1 && tabs()[0].label !== 'Shape · KScript Docs', 'the guide page in the same tab');
 
-  // The pane opens from Search Docs.
-  await vscode.commands.executeCommand('kscript.docs.search');
+  // The pane opens from Search Docs, and then follows the caret: a built-in's page, then the script's own function.
   await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+  await vscode.commands.executeCommand('kscript.docs.search');
+  const followed = await vscode.window.showTextDocument(doc);
+  const pane = () => vscode.commands.executeCommand('kscript.docs.paneState');
+  await waitFor(async () => (await pane()).visible, 'the pane');
+  const echoLine = lineOf("echo 'never'");
+  followed.selection = new vscode.Selection(echoLine, 3, echoLine, 3);
+  let state = await waitFor(async () => { const s = await pane(); return s.key === 'builtin:echo' ? s : null; }, 'the pane on echo');
+  assert.strictEqual(state.status, `Following the caret · line ${echoLine + 1}`);
+  followed.selection = new vscode.Selection(renameCall, renameCall);
+  state = await waitFor(async () => { const s = await pane(); return String(s.key).startsWith('own:') ? s : null; }, 'the pane on rename');
+  assert.match(state.key, /docs\.kscript:0$/, 'the pane shows rename where it is declared: ' + state.key);
+
+  // A plain word keeps what the pane shows.
+  const quoted = new vscode.Position(echoLine, doc.lineAt(echoLine).text.indexOf('never') + 1);
+  followed.selection = new vscode.Selection(quoted, quoted);
+  await new Promise((r) => setTimeout(r, 800));
+  assert.strictEqual((await pane()).key, state.key, 'a string keeps the last page');
+
+  // While suggestions are open, the pane shows the highlighted one, and moves with it.
+  const end = doc.lineAt(doc.lineCount - 1).range.end;
+  await followed.edit((e) => e.insert(end, "\n$drink = 'tea'\n$drink->"));
+  const typed = doc.lineAt(doc.lineCount - 1).range.end;
+  followed.selection = new vscode.Selection(typed, typed);
+  await vscode.commands.executeCommand('editor.action.triggerSuggest');
+  const first = await waitFor(async () => { const s = await pane(); return String(s.key).startsWith('builtin:string->') ? s : null; }, 'the pane on the highlighted suggestion', 20000);
+  assert.strictEqual(first.status, 'Following the suggestion list · ↑ ↓ to change');
+  await vscode.commands.executeCommand('selectNextSuggestion');
+  const second = await waitFor(async () => { const s = await pane(); return s.key !== first.key && String(s.key).startsWith('builtin:string->') ? s : null; }, 'the pane on the next suggestion', 20000);
+  await vscode.commands.executeCommand('selectPrevSuggestion');
+  await waitFor(async () => (await pane()).key === first.key, 'the pane back on the first suggestion', 20000);
+  console.log('docs pane followed', first.key, second.key);
+  await vscode.commands.executeCommand('hideSuggestWidget');
+  await vscode.commands.executeCommand('workbench.action.files.revert');
+}
+
+// The Make view under Docs: it lists what kscript make can make, and makes one in the workspace as its form does.
+async function makesFromTheMakeView(folder) {
+  await vscode.commands.executeCommand('kscript.makePane.focus');
+  const made = await vscode.commands.executeCommand('kscript.make.run', 'model', 'Invoice', { timestamps: true });
+  assert.ok(made, 'model is a type the Make view lists');
+  assert.ok(made.types > 10, `the view lists every type: ${made.types}`);
+  assert.strictEqual(made.code, 0, made.stderr);
+  assert.deepStrictEqual(made.files, ['models/invoice.kscript']);
+  assert.match(fs.readFileSync(path.join(folder, 'models', 'invoice.kscript'), 'utf8'), /model Invoice/);
+  fs.rmSync(path.join(folder, 'models'), { recursive: true, force: true });
 }
 
 // The step debugger, driven as a person would: a breakpoint set in the editor, F5's command, then Step Into (F11),
