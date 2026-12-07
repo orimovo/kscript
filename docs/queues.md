@@ -43,7 +43,27 @@ Every file that declares or dispatches a job starts with `import KScript.Queue`.
 
 `kscript make job SendWelcome` writes a job file for you. A job's name starts with a capital letter. Its fields are written as in a [type](types.md): `name: type`, `name?: type` for one that may be left out, and `name: type = default`.
 
-Inside `handle`, each field is a variable and `$this` is the job. In the editor, a job without `fn handle()` has a quick fix that writes it.
+Inside `handle`, each field is read with a leading dot (`.photo_id`), as in a type's methods, and `$this` is the job. In the editor, a job without `fn handle()` has a quick fix that writes it.
+
+```kscript
+import KScript.Queue
+
+/// Resizes an uploaded photo.
+job ResizePhoto(connection: 'sync') {
+  photo_id: int
+  width: int = 800
+  caption?: string
+
+  fn handle() {
+    echo "Photo { .photo_id } at { .width } pixels wide, { .caption ?? 'no caption' }"
+  }
+}
+
+ResizePhoto(photo_id: 12)->dispatch()
+ResizePhoto(photo_id: 13, width: 400, caption: 'Harbour at dusk')->dispatch()
+```
+
+The first dispatch prints `Photo 12 at 800 pixels wide, no caption`, because `width` takes its default and `caption` was left out. The second prints `Photo 13 at 400 pixels wide, Harbour at dusk`. `connection: 'sync'` runs each job as it is dispatched, so the example shows its output straight away.
 
 A queued job is saved as JSON until a worker runs it, so keep its fields small and plain. Pass the user's id, not the user. A `password` field is an error for the same reason.
 
@@ -94,6 +114,22 @@ Options go in the brackets after the job's name. Times are durations, written wi
 ### Queues and connections
 
 `queue` is the queue the job goes on (`default` unless you say), and `connection` is the connection in `kscript.json` it goes to (`queue.default` unless you say). See [Connections and drivers](#connections-and-drivers).
+
+```kscript
+import KScript.Queue
+
+/// Sends the monthly invoice, on its own queue so it never waits behind the mail.
+job SendInvoice(queue: 'billing', connection: 'reports') {
+  account_id: int
+
+  fn handle() {
+    echo "Invoicing account { .account_id }"
+  }
+}
+
+SendInvoice(account_id: 7)->dispatch()                    // on the billing queue of the reports connection
+SendInvoice(account_id: 8)->dispatch(queue: 'urgent')     // this one on the urgent queue instead
+```
 
 ### Retries and backoff
 
@@ -474,6 +510,11 @@ The `memory` driver keeps jobs in memory, in one process only. `kscript serve --
 
 The `sync` driver doesn't queue anything: `->dispatch()` runs the job straight away, and its errors reach the caller. It suits tests, and scripts where waiting isn't worth it.
 
+```jsonc
+// kscript.json: in tests, every job runs as it is dispatched
+{ "queue": { "env": { "test": { "default": "sync" } } } }
+```
+
 ## Running workers
 
 `kscript worker` runs jobs from the default connection and queues until you press Ctrl+C:
@@ -538,3 +579,24 @@ The fake queue's `->pushed(Job)` lists the dispatched jobs, and `->dispatches()`
 ## Errors
 
 A job that runs past its `timeout` throws `JobTimeout`, a kind of `Timeout`. `failed(err)` receives a `JobFailed`, with the last error as `err.cause`, and `@fail_job('message')` throws one too. Both may be caught, listed in `retry_on` and `fail_on`, and extended like any other [error type](/reference/errors).
+
+```kscript
+import KScript.Queue
+
+/// Charges a card for an order.
+job ChargeCard(connection: 'sync', timeout: 30s) {
+  order_id: int
+
+  fn handle() {
+    @fail_job("Card declined for order { .order_id }")
+  }
+}
+
+try {
+  ChargeCard(order_id: 42)->dispatch()
+} catch JobFailed as err {
+  echo $err.message
+}
+```
+
+This prints `Card declined for order 42`: on the `sync` connection the job's error reaches the code that dispatched it, where `catch JobFailed` handles it. On a queue, the worker catches it and the job's `failed()` function hears about it instead.
