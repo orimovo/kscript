@@ -204,7 +204,16 @@ public sealed class ClaudeModelTests : IDisposable
         (string shell, string run) = OperatingSystem.IsWindows() ? ("cmd", "/c") : ("sh", "-c");
         Assert.Null(ClaudeConnection.RunAnt(shell, run + " \"exit 3\""));
         Assert.NotNull(ClaudeConnection.RunAnt(shell, run + " \"echo token\""));
-        _ = ClaudeConnection.AntToken();
+        string ant = ClaudeConnection.AntProgram;
+        ClaudeConnection.AntProgram = "kscript-no-such-program-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Assert.Null(ClaudeConnection.AntToken());
+        }
+        finally
+        {
+            ClaudeConnection.AntProgram = ant;
+        }
     }
 
     [Fact]

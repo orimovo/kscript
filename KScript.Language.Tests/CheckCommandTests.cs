@@ -1,4 +1,6 @@
+using KScript.Language.Analysis;
 using KScript.LanguageServer;
+using KScript.Projects;
 
 namespace KScript.Language.Tests
 {
@@ -208,11 +210,37 @@ namespace KScript.Language.Tests
             Assert.Equal(2, Run(false).Code);
         }
 
+        private const int SamplesPerCase = 10;
+
+        private static string Samples => Path.Combine(AppContext.BaseDirectory, "samples");
+
+        /// <summary>The sample files kscript check covers, in the order it checks them.</summary>
+        private static List<string> SampleFiles() =>
+            ProjectChecker.FilesIn(Samples, ProjectConfig.FindAndLoad).OrderBy(f => f, StringComparer.Ordinal).ToList();
+
+        /// <summary>The samples in parts of a few files, as checking all of them at once takes seconds.</summary>
+        public static IEnumerable<object[]> SampleParts() =>
+            Enumerable.Range(0, (SampleFiles().Count + SamplesPerCase - 1) / SamplesPerCase).Select(part => new object[] { part });
+
         [Fact]
-        public void TheSamplesAreClean()
+        public void There_are_samples_to_check() => Assert.True(SampleFiles().Count > SamplesPerCase);
+
+        [Theory]
+        [MemberData(nameof(SampleParts))]
+        public void TheSamplesAreClean(int part)
         {
-            (int code, string output) = Run(true, Path.Combine(AppContext.BaseDirectory, "samples"));
-            Assert.True(code == 0, output);
+            // What kscript check does for each file of a folder: the file's project settings, its lint.exclude, and warnings as errors.
+            var checker = new ProjectChecker(all: true);
+            var problems = new List<string>();
+            foreach (string file in SampleFiles().Skip(part * SamplesPerCase).Take(SamplesPerCase))
+            {
+                ProjectConfig config = ProjectConfig.FindAndLoad(Path.GetDirectoryName(file));
+                problems.AddRange(config?.Errors ?? Enumerable.Empty<string>());
+                problems.AddRange(checker.Problems(file, File.ReadAllText(file), config)
+                    .Where(d => d.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning)
+                    .Select(d => $"{Path.GetRelativePath(Samples, file)}: {d.Code} {d.Message}"));
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
 
         [Fact]

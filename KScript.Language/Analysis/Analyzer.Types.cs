@@ -89,12 +89,32 @@ namespace KScript.Language.Analysis
         private static IReadOnlyList<string> DeclaredNativeNames(string text)
         {
             if (text == null) return Array.Empty<string>();
-            return DeclaredNativeName.Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct(StringComparer.Ordinal).ToList();
+            // Kept with the text itself: the file system hands back the same text until the file changes, and every
+            // analysis in a project reads the names of every native file.
+            return TextFacts.GetValue(text, t => new TextFact(t)).Names;
         }
 
         /// <summary>True when the file at <paramref name="path"/> imports another script, whose changes its exports would follow.</summary>
         private bool ImportsAnything(string path) =>
-            files.ReadText(path) is string text && System.Text.RegularExpressions.Regex.IsMatch(text, @"(^|\n)\s*(import\b|<import\b)");
+            files.ReadText(path) is string text && TextFacts.GetValue(text, t => new TextFact(t)).Imports;
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, TextFact> TextFacts = new();
+
+        /// <summary>What a native file's text declares and whether it imports anything, worked out once per text.</summary>
+        private sealed class TextFact
+        {
+            private static readonly System.Text.RegularExpressions.Regex Import =
+                new System.Text.RegularExpressions.Regex(@"(^|\n)\s*(import\b|<import\b)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+            public TextFact(string text)
+            {
+                Names = DeclaredNativeName.Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct(StringComparer.Ordinal).ToList();
+                Imports = Import.IsMatch(text);
+            }
+
+            public IReadOnlyList<string> Names { get; }
+            public bool Imports { get; }
+        }
 
         /// <summary>The exports of imported files, by path, shared by the passes of one analysis.</summary>
         private Dictionary<string, Dictionary<string, ImportedName>> importCache =
