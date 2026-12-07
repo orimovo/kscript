@@ -42,6 +42,9 @@ namespace KScript.Runtime
 
         public override (object Value, string Reason) Parse(string s)
         {
+            // Most text is valid JSON: read it straight into lists and maps, with no document in between.
+            if (Values.TryReadStrictJson(s, out object read))
+                return (new NativeText("json", s.Trim(), new Dictionary<string, object> { ["value"] = read }), null);
             try
             {
                 using var doc = System.Text.Json.JsonDocument.Parse(s);

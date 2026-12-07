@@ -1136,6 +1136,25 @@ public class FastLoopTests
         }
         echo $flags
         """, "false, true, true\n", false)]
+    // A list declared int[] or string[] that the loop only adds to is borrowed: an item already of the type is
+    // added in place, any other goes back to the scope to be converted.
+    [InlineData("""
+        $nums: int[] = []
+        for i in 0..5 {
+          $nums += [$i]
+        }
+        for i in 0..2 {
+          $nums += ['8']
+          $nums += [$i]
+        }
+        echo $nums
+        echo $nums->sum()
+        $words: string[] = ['a']
+        for i in 0..3 {
+          $words += [$i]
+        }
+        echo $words->join('|')
+        """, "0, 1, 2, 3, 4, 8, 0, 8, 1\n27\na|0|1|2\n", false)]
     // A typed variable and a const, set in the loop, still check what they are given.
     [InlineData("""
         $count: int = 1

@@ -83,6 +83,28 @@ namespace KScript.Runtime
 
         #region JSON
 
+        /// <summary>
+        /// Reads strict JSON (no comments or trailing commas) straight into lists and maps. False when the reader
+        /// refuses it; the caller then asks a document, so the error is the document's.
+        /// </summary>
+        internal static bool TryReadStrictJson(string text, out object value)
+        {
+            value = null;
+            try
+            {
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
+                if (!reader.Read()) return false;
+                value = ReadJson(ref reader);
+                if (reader.Read()) return false;
+                return true;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            {
+                value = null;
+                return false;
+            }
+        }
+
         public static object ParseJson(string text)
         {
             text ??= string.Empty;
@@ -306,7 +328,10 @@ namespace KScript.Runtime
             return negative ? "-" + plain : plain;
         }
 
-        public static bool Truthy(object value) => Unwrap(value) switch
+        // A bool, the usual condition, is told apart before the interface tests below.
+        public static bool Truthy(object value) => value is bool flag ? flag : TruthyOf(value);
+
+        private static bool TruthyOf(object value) => Unwrap(value) switch
         {
             null => false,
             IKObject native when NativeTypeRegistry.TryFalsy(native, out bool falsy) => !falsy,
@@ -453,6 +478,8 @@ namespace KScript.Runtime
 
         private static int? Compare(object a, object b, string op, bool allowUnordered)
         {
+            // Two numbers, the usual case (->max(), ->sort()), before the tests for wrapped and native values.
+            if (a is double p && b is double q) return p.CompareTo(q);
             a = Unwrap(a);
             b = Unwrap(b);
             if (a is PasswordValue || b is PasswordValue) throw PasswordValue.CompareError();

@@ -341,10 +341,10 @@ namespace KScript.Runtime
                 var owners = new Scope[names.Length];
                 for (int i = 0; i < names.Length; i++)
                 {
-                    owners[i] = scope.TryBorrow(names[i], borrowing.Assigned[i], out object stored, out bool constant, out string type);
+                    owners[i] = scope.TryBorrow(names[i], borrowing.Assigned[i], borrowing.Appends[i], out object stored, out bool constant, out string type);
                     if (owners[i] == null) continue;
                     frame[borrowing.Cells[i]].O = stored;
-                    frame[borrowing.Facts[i]].O = new Lent { Const = constant, Type = type };
+                    frame[borrowing.Facts[i]].O = new Lent { Owner = owners[i], Const = constant, Type = type };
                 }
                 ControlSignal signal;
                 try
@@ -357,6 +357,8 @@ namespace KScript.Runtime
                     {
                         if (owners[i] == null || !borrowing.Assigned[i]) continue;
                         Cell cell = frame[borrowing.Cells[i]];
+                        // Given back already, part way (see RegionAssignment).
+                        if (cell.O == Unset) continue;
                         owners[i].GiveBack(names[i], cell.O == Number ? Boxes.Of(cell.D) : cell.O);
                     }
                 }
@@ -531,6 +533,8 @@ namespace KScript.Runtime
             public string[] Names;
             public int[] Cells;
             public bool[] Assigned;
+            // Set only by += [...], so a list declared with a type of item can be borrowed (see Scope.TryBorrow).
+            public bool[] Appends;
             // Where each one's Lent is kept, for an item set in it to be checked without asking the scope.
             public int[] Facts;
         }
@@ -538,6 +542,7 @@ namespace KScript.Runtime
         /// <summary>What a borrowed variable's scope says of it, asked once as the loop starts (see Borrowing).</summary>
         private sealed class Lent
         {
+            public Scope Owner;
             public bool Const;
             public string Type;
         }
@@ -547,9 +552,10 @@ namespace KScript.Runtime
             if (it.Options.Compile != Compilation.Regions || it.Options.Scripts != null) return null;
             var names = new HashSet<string>(StringComparer.Ordinal);
             var assigned = new HashSet<string>(StringComparer.Ordinal);
+            var appended = new HashSet<string>(StringComparer.Ordinal);
             try
             {
-                if (!Sealed(e, names, assigned) || names.Count == 0) return null;
+                if (!Sealed(e, names, assigned, appended) || names.Count == 0) return null;
                 string[] borrowed = names.ToArray();
                 if (CompileRegion(nodes, null, borrowed) is not RegionBlock block || block.Borrowed == null) return null;
                 return new Borrowing
@@ -557,7 +563,8 @@ namespace KScript.Runtime
                     Block = block,
                     Names = borrowed,
                     Cells = block.Borrowed,
-                    Assigned = borrowed.Select(assigned.Contains).ToArray(),
+                    Assigned = borrowed.Select(n => assigned.Contains(n) || appended.Contains(n)).ToArray(),
+                    Appends = borrowed.Select(n => appended.Contains(n) && !assigned.Contains(n)).ToArray(),
                     Facts = block.Facts,
                 };
             }
@@ -573,29 +580,29 @@ namespace KScript.Runtime
         };
 
         // Whether the loop's code can only reach its own variables (see Borrowing), and the names it uses.
-        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned)
+        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended)
         {
             if (!SealedStatements.Contains(e.Name)) return false;
             foreach (MarkupAttribute attribute in e.Attributes)
             {
                 if (attribute.Value == null) return false;
                 if (e.Name == "for" && attribute.Name is "each" or "at") continue;
-                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned)) return false;
+                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended)) return false;
             }
             if (e.Name == "do")
             {
                 DecodedText content = it.ContentOf(module, e);
                 if (content != null && content.Value.Trim().Length > 0
-                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned)) return false;
+                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended)) return false;
             }
             foreach (MarkupNode child in e.Children)
             {
-                if (child is MarkupElement inner && !Sealed(inner, names, assigned)) return false;
+                if (child is MarkupElement inner && !Sealed(inner, names, assigned, appended)) return false;
             }
             return true;
         }
 
-        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned)
+        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended)
         {
             if (parsed.Errors.Count > 0) return false;
             foreach (ExprNode root in parsed.Nodes)
@@ -612,7 +619,7 @@ namespace KScript.Runtime
                             break;
                         case AssignmentNode { Target: VariableNode or IdentifierNode } a:
                             names.Add(a.Name);
-                            assigned.Add(a.Name);
+                            (a.Operator == "+=" && a.Value is ListNode ? appended : assigned).Add(a.Name);
                             break;
                         case AssignmentNode { Target: IndexNode }:
                             break;
@@ -1332,14 +1339,24 @@ namespace KScript.Runtime
                 };
             }
 
-            return env =>
+            // A borrowed variable (see Borrowing) may have a declared type: what its Lent says.
+            int fact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(name, out int at) ? at : -1;
+
+            void Assign(Env env, object v)
             {
-                object v = value(env);
                 Cell[] slots = env.Slots;
                 foreach (int c in candidates)
                 {
                     object held = slots[c].O;
                     if (held == Unset) continue;
+                    // A typed list the loop borrowed goes back to its scope, which converts what is added as it always
+                    // has, and stays there for the rest of the loop.
+                    if (fact >= 0 && slots[fact].O is Lent { Type: not null } lent)
+                    {
+                        lent.Owner.GiveBack(name, held);
+                        slots[c].O = Unset;
+                        break;
+                    }
                     if (op == "=") slots[c].O = v;
                     // $list += [...] and $text += '...' add to what the variable keeps to itself (see ScopeVariables.OwnedList).
                     else if (op == "+=" && ScopeVariables.Appended(held, v) is object appended) slots[c].O = appended;
@@ -1347,7 +1364,47 @@ namespace KScript.Runtime
                     return;
                 }
                 AssignOutside(env, v, node, ctx, lex, mayDeclare, own, binary);
-            };
+            }
+
+            // $list += [item]: the item added to the list the variable keeps to itself, with no list made for it, when it
+            // is already of the type a borrowed list was declared with.
+            if (op == "+=" && node.Value is ListNode { Items.Count: 1 } single && single.Items[0] is not (IdentifierNode or ListNode or MapNode)
+                && !single.DescendantsAndSelf().Any(n => n is UnaryNode { Operator: "..." }))
+            {
+                Expr item = Compile(single.Items[0], ctx, lex);
+                Module where = module;
+                return env =>
+                {
+                    Cell[] slots = env.Slots;
+                    foreach (int c in candidates)
+                    {
+                        object held = slots[c].O;
+                        if (held == Unset) continue;
+                        if (held is not (ScopeVariables.OwnedList or List<object>)) break;
+                        object x = item(env);
+                        string type = fact >= 0 ? (slots[fact].O as Lent)?.Type : null;
+                        if (type == null || TypeDefaults.NoneNow(where) && Scope.AlreadyItem(type, x))
+                        {
+                            if (held is ScopeVariables.OwnedList { Shared: false } owned && owned.List.Count < Interpreter.MaxJoinedItems)
+                            {
+                                owned.List.Add(x);
+                                return;
+                            }
+                            // The first += on a list the variable shares: a copy it then owns, as + would make.
+                            if (ScopeVariables.Appended(held, new List<object>(1) { x }) is object copied)
+                            {
+                                slots[c].O = copied;
+                                return;
+                            }
+                        }
+                        Assign(env, new List<object>(1) { x });
+                        return;
+                    }
+                    Assign(env, value(env));
+                };
+            }
+
+            return env => Assign(env, value(env));
         }
 
         /// <summary>x op= v once x's current value is known: plain numbers here, anything else as the interpreter does.</summary>
@@ -1831,22 +1888,23 @@ namespace KScript.Runtime
         /// </summary>
         private sealed class MethodSite
         {
-            public MethodSite(object target, Module module, MethodDefinition method)
+            public MethodSite(object target, Module module, MethodDefinition method, bool numberText, bool apart)
             {
                 Type = target.GetType();
-                NumberText = target is string text && Values.TryNumber(text, out _);
+                NumberText = numberText;
+                Apart = apart;
                 Basis = module.Methods.Count;
                 Method = method;
             }
 
             private readonly Type Type;
-            private readonly bool NumberText;
+            private readonly bool NumberText, Apart;
             private readonly int Basis;
             public readonly MethodDefinition Method;
 
             public bool Fits(object target, Module module) =>
                 target != null && target.GetType() == Type && module.Methods.Count == Basis && !Interpreter.HasExtensions(module)
-                && (Type != typeof(string) || Values.TryNumber((string)target, out _) == NumberText)
+                && (!Apart || Values.TryNumber((string)target, out _) == NumberText)
                 && (target is not List<object> list || Interpreter.PlainReceiver(list));
         }
 
@@ -2065,7 +2123,11 @@ namespace KScript.Runtime
                                 return interpreter.InvokeFound(known.Method, t, a, CallerScope(env, lex), ctx);
                             if (interpreter.PlainMethod(t, name, ctx.Module) is MethodDefinition plain)
                             {
-                                found_ = new MethodSite(t, ctx.Module, plain);
+                                // Whether text that reads as a number finds another method than other text does: only
+                                // then does the site have to tell them apart, which costs a try at reading each one.
+                                bool numberText = t is string s && Values.TryNumber(s, out _);
+                                bool apart = t is string && !ReferenceEquals(interpreter.PlainMethod(numberText ? "x" : "0", name, ctx.Module), plain);
+                                found_ = new MethodSite(t, ctx.Module, plain, numberText, apart);
                                 return interpreter.InvokeFound(plain, t, a, CallerScope(env, lex), ctx);
                             }
                             return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
