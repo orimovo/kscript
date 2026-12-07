@@ -13,7 +13,6 @@
 "2_7CZ0pDBDhtAA74yFa8aU":"<a href=\"#where-a-container-keeps-its-data\">Où un conteneur conserve ses données</a>",
 "2w3HjnXIDCiDoqmCfOYPRL":"<code>kscript serve</code> ne sert jamais les fichiers <code>kscript.json</code>, <code>kscript.&lt;env&gt;.json</code>, <code>.env</code>, ni les fichiers JSON <code>config.*</code>.",
 "31nT3yKhlD4JQ2A1TxnZdr":"Types/size.kscript.",
-"3RgSoqXMNnnOGMjM-1esEm":"Tests/checkout.test.kscript.",
 "3exq19eYyoRvWAZnTmUM0Y":"Controllers/people.kscript : index, show, store, update, destroy.",
 "3wHEvqu58fnwoKVboTkekB":"Les générateurs et les modèles de projet fonctionnent tous de cette façon. Dans un projet, <code>kscript check</code> signale (KS6008) un fichier qui déclare un second type et indique où le déplacer. Un script hors projet, exécuté seul, peut conserver ses types avec lui. Un <a href=\"../../guide/components.html#types-that-belong-to-a-component\">composant</a> peut contenir les types, énumérations, erreurs et modèles qui ne sont utilisés que dans son propre bloc.",
 "43OzGtBXJJ3C99mjQQY5II":"Le fichier <code>Dockerfile</code> généré définit deux dossiers sur le volume <code>app-state</code> :",

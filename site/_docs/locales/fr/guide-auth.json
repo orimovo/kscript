@@ -302,6 +302,7 @@
 "hQRLa-1nWTyPhbkYJlrK5y":"Conserve une valeur. Les valeurs sont conservées au format JSON, et un mot de passe est refusé.",
 "hSUlTeMjIqPLKfi0AkajRc":"<a class=\"prev\" href=\"../../guide/auth/guests-and-owners.html\"><span>Précédent</span>Invités et propriétaires</a><a class=\"next\" href=\"../../guide/auth/email-verification.html\"><span>Suivant</span>Vérification des e-mails</a>",
 "hbb-BGJWof6mIw5qi8iHiu":"Où sont conservés les sessions, jetons d'API, jetons de réinitialisation et défis de clés d'accès. <code>file</code> les garde dans le dossier d'état de l'application, ils survivent donc aux redémarrages. <code>memory</code> les garde jusqu'à l'arrêt de kscript. <code>database</code> les garde dans la base de données du projet, donc tous les serveurs les partagent. Voir <a href=\"#sessions-on-several-servers\">Sessions sur plusieurs serveurs</a>.",
+"hhLjbLCTmzmmpOgUaVWf5M":"Redémarrer un serveur abandonne les cérémonies en attente. Avec plusieurs workers, envoyez les deux étapes au même worker. Les comptes et les identifiants finalisés sont conservés dans le stockage d’authentification.",
 "hjAHUm7t9uKFjTdriW_hh0":"<a href=\"#keeping-a-guests-rows-when-they-sign-up\">Conserver les lignes d'un invité lors de son inscription</a>",
 "hvh798Q6prCLNENN3pvg8g":"Connexion : KScript.Auth",
 "hwyVD-tPJSIkmy1mcMfAy5":"<a href=\"../guide/auth/guests-and-owners.html\">Visiteurs et propriétaires</a>",

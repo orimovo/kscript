@@ -237,7 +237,9 @@ const result = await fetch('/_ks/passkeys/login/verify', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credential),
 }).then((answer) => answer.json());
 if (result.ok) location.href = result.redirect;
-``` Restarting a server discards pending ceremonies. When using several workers, route both steps to the same worker. Accounts and completed credentials persist in the auth store.
+```
+
+Restarting a server discards pending ceremonies. When using several workers, route both steps to the same worker. Accounts and completed credentials persist in the auth store.
 
 ### Deploying passkeys
 

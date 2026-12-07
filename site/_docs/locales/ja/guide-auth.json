@@ -427,5 +427,6 @@
 "zj4dkyD4QdPmA5n0W_HIFe":"リレーションはモデルに従います。ユーザーモデル（<code>User</code>）にuuidのキーを設定すると、Ownableの<code>user</code>もuuidとして保存されます。",
 "zo4fsG59LROhvtgJcCHjXl":"<a href=\"#the-session\">セッション</a>",
 "zuL1teR42ypIzus4MJKeFB":"ルートの保護 · KScriptドキュメント",
+"zvdz6wmnsKq73R3DPIz6nH":"サーバーを再起動すると、保留中のセレモニーは破棄されます。複数のワーカーを使う場合は、両方のステップを同じワーカーに送ってください。アカウントと完了した認証情報は認証ストアに残ります。",
 "zws81k8cH7qrF8nlV-CKcN":"<a href=\"#asking-a-policy\">ポリシーに問い合わせる</a>"
 }

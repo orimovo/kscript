@@ -403,6 +403,7 @@
 "vyvwnoQPFNVLa3A7ioAcDN":"Responder",
 "w0NnS9ignIlqaymqE5Nv-D":"<code>clients.json</code>, ao lado de <code>kscript.json</code>, lista os aplicativos que podem autenticar pessoas:",
 "wCirGpESd5R2QQOqVlghec":"Agir como convidado substitui o cookie de convidado, não o login. Uma requisição que envia o cookie de sessão de alguém que entrou roda como essa pessoa, assim como aconteceria em um navegador, então um teste pode acompanhar um convidado durante o login:",
+"wUerwsJdcH1VYOq06zYbBO":"Reiniciar um servidor descarta as cerimônias pendentes. Com vários workers, envie as duas etapas para o mesmo worker. As contas e as credenciais concluídas ficam guardadas no armazenamento de autenticação.",
 "wiLTUZkqCrag7mWtH-my6T":"Uma pasta, relativa ao site, para usuários, sessões e tokens.",
 "wtKSF520XPyC00iDSRT4pJ":"Somente o token bearer naquela variável de ambiente, como antes do KScript.Auth.",
 "x3nVfIhct77cty_QyYrKgk":"Cadastro, login, logout, esqueci a senha e uma página de conta.",
