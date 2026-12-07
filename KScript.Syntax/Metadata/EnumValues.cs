@@ -23,6 +23,7 @@ namespace KScript.Metadata
             foreach ((string name, int start) in NameList.Split(OnePerLine(text)))
             {
                 Wording problem = !IsWord(name) ? BadWord(name)
+                    : name is "true" or "false" or "null" ? Literal(name)
                     : !seen.Add(name) ? Twice(name)
                     : null;
                 yield return new Written(name, start, problem);
@@ -71,6 +72,12 @@ namespace KScript.Metadata
             $"enum {enumName} needs at least one value: enum {enumName} {{ small, large }}.");
 
         public static Wording BadWord(string name) => $"'{name}' can't be an enum value: use letters, digits and _, starting with a letter.";
+
+        /// <summary>
+        /// true, false and null: written bare they are always the bool or null, so a value with one of those names could
+        /// never be written. Every other word can be a value, keywords and word operators included (<c>enum RuleKind { at, in, not }</c>).
+        /// </summary>
+        public static Wording Literal(string name) => $"'{name}' can't be an enum value: written bare it is always {(name == "null" ? "null" : "the bool " + name)}. Use another word.";
 
         public static Wording Twice(string name) => $"'{name}' is listed twice.";
     }
