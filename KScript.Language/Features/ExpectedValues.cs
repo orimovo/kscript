@@ -1,4 +1,5 @@
 using KScript.Language.Analysis;
+using KScript.Metadata;
 using KScript.Runtime;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -9,7 +10,31 @@ namespace KScript.Language.Features
     public sealed partial class LanguageService
     {
         // In a typed map, field values are ordinary expressions. Its text values need quotes.
-        private readonly record struct ExpectedValueSlot(string Type, bool InMap = false, bool InContainer = false, bool IsField = false, TypeShape Shape = null, IReadOnlyList<string> Values = null);
+        // OnlyFitting: the slot's type is declared right there (a field, a typed variable, a parameter's default, a typed
+        // list's item), so only what fits it is offered. NoList: the caret is inside a list written where the type is one
+        // value a list can never be ($lights: Graph = [‸]), so nothing written there fits.
+        private readonly record struct ExpectedValueSlot(string Type, bool InMap = false, bool InContainer = false, bool OnlyFitting = false, TypeShape Shape = null, IReadOnlyList<string> Values = null, bool NoList = false);
+
+        /// <summary>
+        /// True when no list can be <paramref name="type"/>: text, a number, true/false (and the types made from them),
+        /// or a record made from its fields. The analyzer reports such a list as an error, as the run does.
+        /// </summary>
+        private bool ListNeverFits(DocumentAnalysis analysis, string type, int offset)
+        {
+            TypeRef parsed = TypeRef.Parse(type);
+            if (parsed == null || parsed.ListDepth > 0 || type.Contains('|', StringComparison.Ordinal)) return false;
+            TypeShape shape = new TypeInference(Catalog, analysis).TypeNamed(type, offset);
+            if (shape == null) return false;
+            if (shape.Type is KType.String or KType.Number or KType.Bool or KType.Date) return true;
+            // A type read from text (email, duration, money...) is one value too.
+            if (NativeTypes.IsNative(shape.Type)) return true;
+            return shape.Type == KType.Map && shape.Name != null && shape.Fields.Count > 0 && shape.RefinementBase == null;
+        }
+
+        /// <summary>The caret is inside a list written for a type that is one value, never a list (see <see cref="ListNeverFits"/>).</summary>
+        private bool InListThatNeverFits(DocumentAnalysis analysis, int offset) =>
+            analysis.Markup.Syntax == SourceSyntax.Code && offset > 0
+            && ExpectedSlotAt(analysis, RawValueStart(analysis.Source.Text, offset)) is { NoList: true };
 
         private static bool IsFiniteRefinement(DocumentAnalysis analysis, string type) =>
             FiniteValueChoices(analysis, type) != null;
@@ -80,9 +105,9 @@ namespace KScript.Language.Features
             if (XmlFieldValueAt(analysis, start) is MarkupAttribute attrValue
                 && analysis.Source.Text.AsSpan(attrValue.Value.SourceSpan.Start, start - attrValue.Value.SourceSpan.Start).Trim().IsEmpty
                 && analysis.Markup.FindElementAt(start)?.GetAttributeValue("type") is string fieldType)
-                return new ExpectedValueSlot(fieldType, IsField: true);
+                return new ExpectedValueSlot(fieldType, OnlyFitting: true);
             if (AssignmentTypeAt(analysis, start) is string declared)
-                return new ExpectedValueSlot(declared, IsField: BlockOwnerAt(analysis, start) != null);
+                return new ExpectedValueSlot(declared, OnlyFitting: true);
             string text = analysis.Source.Text;
             int before = start;
             while (before > 0 && char.IsWhiteSpace(text[before - 1])) before--;
@@ -106,20 +131,24 @@ namespace KScript.Language.Features
                 if (index == 0)
                 {
                     string type = inValue ? element.GetAttributeValue("type") : null;
+                    // The type is declared right there: the let's or field's own type, or the typed line's.
                     type ??= AssignmentTypeAt(analysis, tokens[index].Span.Start);
-                    return type == null ? null : new ExpectedValueSlot(type, IsField: element?.Name == "field");
+                    return type == null ? null : new ExpectedValueSlot(type, OnlyFitting: true);
                 }
                 Token previous = tokens[index - 1];
                 if (previous.Is("="))
                     return AssignmentTypeAt(analysis, previous.Span.End) is string typeName
-                        ? new ExpectedValueSlot(typeName, IsField: BlockOwnerAt(analysis, previous.Span.End) != null)
+                        ? new ExpectedValueSlot(typeName, OnlyFitting: true)
                         : AssignedFieldSlot(analysis, previous.Span.Start);
                 if (previous.Is("[") || previous.Is(","))
                 {
                     int open = previous.Is("[") ? index - 1 : EnclosingDelimiter(index - 1);
                     if (open < 0 || !tokens[open].Is("[") || SlotBefore(open, depth + 1) is not ExpectedValueSlot list) return null;
+                    if (list.NoList) return list;
                     TypeRef type = TypeRef.Parse(list.Type);
-                    return type?.ListDepth > 0 ? new ExpectedValueSlot(type.Item.ToString(), list.InMap, true, list.IsField, list.Shape?.Element) : null;
+                    if (type?.ListDepth > 0) return new ExpectedValueSlot(type.Item.ToString(), list.InMap, true, list.OnlyFitting, list.Shape?.Element);
+                    // $lights: Graph = [‸]: a list where one Graph goes. The list is the mistake, so nothing in it fits.
+                    return list.Values == null && ListNeverFits(analysis, list.Type, start) ? list with { NoList = true } : null;
                 }
                 if (!previous.Is(":") || index < 3) return null;
 
@@ -148,7 +177,7 @@ namespace KScript.Language.Features
                 else return null;
 
                 return record?.Fields.TryGetValue(key.Text, out FieldInfo field) == true && field.ValueType is string valueType
-                    ? new ExpectedValueSlot(valueType, opening.Is("{"), true, IsField: true, field.Shape) : null;
+                    ? new ExpectedValueSlot(valueType, opening.Is("{"), true, OnlyFitting: true, field.Shape) : null;
             }
 
             int EnclosingDelimiter(int index)
@@ -191,7 +220,7 @@ namespace KScript.Language.Features
             TypeShape receiver = InferAt(analysis, region, Interpreter.AssignedThrough(owner));
             // Assignment evaluates an ordinary expression, so text choices need quotes here.
             return receiver.Fields.TryGetValue(key, out FieldInfo field) && field.ValueType is string type
-                ? new ExpectedValueSlot(type, InMap: true, IsField: true, Shape: field.Shape) : null;
+                ? new ExpectedValueSlot(type, InMap: true, OnlyFitting: true, Shape: field.Shape) : null;
         }
 
         /// <summary>

@@ -132,8 +132,17 @@ those through `NativeType.Suggest` (KScript.Core/Runtime/Natives), which gets a 
 file, the project folder, what is typed, the type's options and the project's routes, read from the route files
 without running them) and returns `NativeValueSuggestion`s. By default it gives the type's `Completions`; timezone,
 country, currency and locale override it with every value, and slash_path with the project's routes. Hover on a type name and signature help
-say what the type accepts. Straight after `@` only commands and functions are offered (those that give the expected type
-first), and straight after `$` only variables.
+say what the type accepts. Straight after `@` only commands and functions are offered, and straight after `$` only
+variables.
+
+Wherever the type is known, only what can be that type is offered at all (`OnlyWhatFits` in
+KScript.Language/Features/Completion.Fitting.cs, one rule for every slot): variables of the type (or of no known type),
+functions and commands that give it, the type itself to make one (`Graph` for `$lights: Graph = ‸`), and the words that
+fit (`null` for an optional type, `true`/`false` for a bool). Text variables fit a type read from text, such as an email
+or a date. Inside a list written where one value goes (`$lights: Graph = [‸]`) nothing is offered, and `kscript check`
+reports the list. Two generated sweeps keep this true: `TypedSlotSweepTests` walks the caret through every way of writing
+a typed value (and a new typed statement fails until it has a form there), and `CatalogSlotSweepTests` covers every
+method's, command's and statement's typed arguments and every native type, straight from the catalog.
 
 An editor that runs a script can set `KSCRIPT_ERROR_PATHS=full`, and the error a script stops with then names its file
 with the whole path (`ERROR  /work/app/hello.kscript:3:5: ...`) so the editor can link to the line.
