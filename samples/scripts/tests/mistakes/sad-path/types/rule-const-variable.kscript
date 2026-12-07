@@ -1,0 +1,10 @@
+// expect check: error KS3006 at 7:8: min: takes a written value or a const, and $shortest is a variable that can change. Declare it with const $shortest = ... so the rule stays the same.
+// expect run: Value at 7:8: min: takes a written value or a const, and $shortest is a variable that can change. Declare it with const $shortest = ... so the rule stays the same.
+
+$shortest = 3
+
+type Code with [string] {
+  min: $shortest
+}
+
+echo Code('abcd')
