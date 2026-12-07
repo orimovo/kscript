@@ -93,6 +93,7 @@
 "C4ofnoqqrC8AIZq0unsQg-":"disabilitato",
 "CCFpUpd1q5E9iz5qW4b1Yi":"Indirizzo",
 "CGHxCO-9MYMqGjmdD99G0S":"Le route di accesso: un gruppo <code>guest</code> per i moduli e un gruppo <code>auth</code> per la pagina dell'account.",
+"CGl_90ftc0BZ1lZ1KWz2ij":"<code>/auth</code> manda il browser a <code>{interaction}/{uid}</code> (<code>/interaction/{uid}</code> di default): la tua pagina per quel passo di accesso. <code>@oidc_interaction($uid)</code> restituisce il passo, o null quando questo browser non l'ha avviato o è scaduto. Il suo <code>prompt</code> dice cosa mostrare: <code>login</code> (accedere o creare un account) o <code>consent</code> (se questa app può sapere chi è). Quando qualcuno ha effettuato l'accesso, manda il browser al <code>resume</code> del passo. Per il consenso, invia un modulo a una tua route e rispondi con <code>@oidc_consent($uid, allow)</code>, che dà l'indirizzo successivo. <code>@oidc_abort($uid)</code> annulla.",
 "CUlePLSw6Y3_NnzetHWUON":"Una pagina mostra un link solo a chi può usarlo:",
 "CYkEfUWcfwOcCWSBHzAfBF":"Accesso con l'account di un altro sito",
 "Cav9piaWUDXYjpy0ZERrO_":"Una funzione chiamata <code>before</code> viene eseguita per prima. <code>true</code> consente e <code>false</code> nega, indipendentemente da ciò che dice la capacità. <code>null</code> prosegue fino alla capacità.",

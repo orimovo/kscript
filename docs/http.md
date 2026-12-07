@@ -535,8 +535,8 @@ import KScript.Http
 import "controllers/people.kscript" as people
 
 Routes {
-  Get(path: /people, to: @people.index, etag: true, cache: 60)
-  Get(path: /people/{id}, to: @people.show, etag: true, cache: 'private, max-age=0, must-revalidate')
+  Get(path: /people, to: @people.index, etag, cache: 60)
+  Get(path: /people/{id}, to: @people.show, etag, cache: 'private, max-age=0, must-revalidate')
 }
 ```
 

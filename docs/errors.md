@@ -462,7 +462,7 @@ The KS6xxx codes come in two kinds.
 
 ## KS6011
 
-**yes/no where true/false is meant.** An error in a `.kscript` file. Booleans are `true` and `false` everywhere in `.kscript`: `Section(numbered: false)`. A flag on its own (`Section(numbered)`) means true. `kscript check --fix` rewrites it.
+**yes/no where true/false is meant.** An error in a `.kscript` file. Booleans are `true` and `false` everywhere in `.kscript`, and a yes/no option is a flag: `Section(numbered)` means true and `Section(not numbered)` means false. `kscript check --fix` rewrites it.
 
 ## KS6012
 
@@ -527,7 +527,7 @@ $rows = $readings->cells(not header) // the same call, written as a flag
 
 The script still runs, so this is a warning. **Write not header** rewrites it, and `kscript check --fix` does every one in a file.
 
-Directive options are checked the same way: `@on-click(toggle: $open, once: true)` is written `@on-click(toggle: $open, once)`, and `@bind($name, trim: true)` is written `@bind($name, trim)`.
+Statements and directives are checked the same way: `Tr(header: true)` is written `Tr(header)`, `Section(numbered: false)` is written `Section(not numbered)`, `@on-click(toggle: $open, once: true)` is written `@on-click(toggle: $open, once)`, and `@bind($name, trim: true)` is written `@bind($name, trim)`.
 
 ## KS6025
 

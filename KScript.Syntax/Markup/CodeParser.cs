@@ -864,6 +864,19 @@ namespace KScript.Syntax.Markup
                     continue;
                 }
                 string name = ReadName();
+                if (name == "not" && NegatedFlagStart() is int flagStart)
+                {
+                    // Tr(not header): a yes/no flag that is off, as ->cells(not header) writes it on a method.
+                    pos = flagStart;
+                    string flag = ReadName();
+                    TextSpan flagSpan = new TextSpan(flagStart, flag.Length);
+                    if (e.GetAttribute(flag) != null)
+                    {
+                        Error(flagSpan, DiagnosticCodes.DuplicateAttribute, $"{flag} is given twice.");
+                    }
+                    AddAttribute(e, flag, DecodedText.Plain("no", flagStart), TextSpan.FromBounds(nameStart, flagSpan.End), flagSpan, '\0');
+                    continue;
+                }
                 if (wasFirst && name.Length > 0 && name == CodeArguments.Positional(e.Name))
                 {
                     int after = pos;
@@ -920,6 +933,21 @@ namespace KScript.Syntax.Markup
                     AddAttribute(e, name, DecodedText.Plain("yes", nameStart), nameSpan, nameSpan, '\0');
                 }
             }
+        }
+
+        /// <summary>
+        /// After <c>not</c> in an argument list: where the flag's name starts when one follows on its own
+        /// (<c>not header</c>, then <c>,</c> or <c>)</c>), or null when <c>not</c> is something else (<c>not: [...]</c>).
+        /// </summary>
+        private int? NegatedFlagStart()
+        {
+            int at = pos;
+            while (at < text.Length && text[at] is ' ' or '\t') at++;
+            if (at == pos || at >= text.Length || !Lexer.IsIdentStart(text[at])) return null;
+            int start = at;
+            while (at < text.Length && (Lexer.IsIdentChar(text[at]) || text[at] == '-')) at++;
+            while (at < text.Length && text[at] is ' ' or '\t' or '\r' or '\n') at++;
+            return at >= text.Length || text[at] is ',' or ')' ? start : null;
         }
 
         /// <summary>True when the text here is <c>name:</c> (or <c>name=</c>), the start of a named argument.</summary>
