@@ -282,6 +282,35 @@ namespace KScript.Runtime
             return false;
         }
 
+        /// <summary>
+        /// A variable a loop may keep in a slot while it runs (see FastBlocks.Borrowing): the scope that holds it, and its
+        /// value as stored, owned list or text included. Null for a name not set, a function, a type or a record field,
+        /// and, when the loop sets it, a const or a typed variable, which the long way checks.
+        /// </summary>
+        internal Scope TryBorrow(string name, bool assigned, out object stored)
+        {
+            stored = null;
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object held) || held is FieldBinding or UserFunction or IDeclaredType) return null;
+                    if (assigned && (s.constants != null && s.constants.Contains(name) || s.types != null && s.types.ContainsKey(name) || s.visiblePatterns != null))
+                        return null;
+                    stored = held;
+                    return s;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Puts back the value of a variable <see cref="TryBorrow"/> lent, as stored.</summary>
+        internal void GiveBack(string name, object stored)
+        {
+            lock (vars) SetValue(name, stored);
+        }
+
         /// <summary>Whether <see cref="TryAssignPlain"/> would set the variable, without setting it.</summary>
         internal bool CanAssignPlain(string name)
         {
