@@ -32,10 +32,10 @@ agents:
 {{#if docker}}
 
 up:
-	docker compose up --build
+	$(KSCRIPT) run --env docker
 
 down:
-	docker compose down
+	docker compose --file .kscript/docker/compose.yaml down
 {{/if}}
 
 help:

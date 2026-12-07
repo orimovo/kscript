@@ -2663,6 +2663,7 @@
 "d7Tgvg65rYk_d8RjKTLQZB":"Denaro",
 "d8BCgOUWYzl_8VyrT67uRJ":"Gestisce le code: cosa è in attesa, cosa è fallito e perché, ed esegue di nuovo i job falliti.",
 "d8GCG0w_prEJEKq8Djpx9Y":"Il job da inviare quando tutti i job del batch sono stati eseguiti, con o senza successo. Restituisce il batch, per concatenare.",
+"d9A7iCChednj7K-pg7Z4hJ":"Eseguire un progetto in Docker",
 "d9TziPTHPbM5GRXz2KRAyn":"@redirect()",
 "dAsNOnCu8aNQAlGFHNt8Oi":"Impostazioni",
 "dAyQ15j4CVEW7wqIyhwlxu":"Consente di accedere ad altre app (OpenID Connect, flusso con codice e PKCE). true usa i valori predefiniti.",

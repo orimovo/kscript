@@ -179,6 +179,7 @@
 "jw_wHjy0KwZiGmJek5zYmf":"Los archivos <code>kscript-runtime-&lt;platform&gt;</code> son aquellos a partir de los que <a href=\"../guide/compile.html\"><code>kscript compile</code></a> crea programas, y el <a href=\"#the-jit-runtime\">runtime JIT</a> sobre el que se ejecuta <code>kscript serve</code>. kscript descarga por sí mismo el que necesita.",
 "jyKrIZP9bngddP_goEKDce":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>Anterior</span>Leer la documentación</a><a class=\"next\" href=\"../../guide/language.html\"><span>Siguiente</span>El lenguaje KScript</a>",
 "k7bEJCXpHRd86jRXBtF0tj":"Escribe la documentación en kscript-docs.",
+"kIdM4ooNvDNSFAt6nGo3wx":"<span class=\"code-lang\">dockerfile</span>",
 "kz6xY8gqitrZyCToubRN6D":"on / off para esta ejecución (antes del nombre del script)",
 "lz9OKXLKitqi31jSCBc14j":"Instalar KScript · Documentación de KScript",
 "mCCrtRJKAf3AI-lXkwwgJ1":"<code>kscript check &lt;folder&gt;</code> informa de los mismos problemas en la línea de comandos, para CI. Consulta <a href=\"https://github.com/orimovo/kscript/blob/master/docs/language-server.md\">el servidor de lenguaje</a> para ver cómo funciona.",

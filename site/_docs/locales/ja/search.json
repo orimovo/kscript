@@ -1359,6 +1359,7 @@
 "K7J7qSvIWTe-_W4sNq58d4":"数値を書式設定して返します(.NET の書式。既定は N0 で、1,234 のように表示されます)。",
 "K88xXydBjRLNpy7vnT2xCi":"kscript debug",
 "K8OIvMYIQBV_q2yST-nGHc":"ポリシーのテスト",
+"KBPQkoKKyvbzGUX5vnb4d9":"プロジェクトを Docker で動かす",
 "KC470k-TFvrxFUo_Jmcx7J":"ドキュメントをファイルに書き出します。ファイル名の拡張子 (または as:) で形式を指定します。.tex はソースをそのまま保存し、.pdf、.docx、.md、.html は LaTeX ドキュメントの部分を描画して出力します。",
 "KCHjW7y4lkPPZ6GdsZ1lm-":"テキストの読み込み: from",
 "KD8aqY5P15QY7Z0_XG8-7W":"number のメソッド",

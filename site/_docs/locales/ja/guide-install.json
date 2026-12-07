@@ -155,6 +155,7 @@
 "eKm8mjuNkJ3hncfykP4UeD":"<a href=\"#editor-support\">エディターサポート</a>",
 "eMldYv6Nf2sluk2gjTtGqz":"システム",
 "eRRDWdywVWmmHafqUGgToO":"設定方法:",
+"ecVAcILyNrBcbbSE5gQ1Pi":"<span class=\"code-lang\">dockerfile</span>",
 "f5L_Utx0pSfVNfSnRJz5hU":"バージョンの切り替え · KScript ドキュメント",
 "fBH29m9aTr31kNt4WzzEJX":"スクリプト内で<code>F5</code>を押すとデバッグできます。ブレークポイントで停止し、1行ずつ実行して、すべての変数を表示します。<a href=\"../../guide/debugging.html\">デバッグ</a>をご覧ください。",
 "fJSFpiOrbCJnxBNX8HGbiN":"<code>dotnet build</code>または<code>dotnet run</code>でビルドした kscript は、すでに JIT コンパイラーを持っているため、ランタイムに引き渡すことはありません。",

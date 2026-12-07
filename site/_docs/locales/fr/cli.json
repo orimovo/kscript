@@ -280,6 +280,7 @@
 "q9KE9x82nGrtqf3oP4xWvz":"Exécute aussi les tâches du fichier de planification à leurs heures, comme le fait kscript schedule work, pendant que le serveur tourne.",
 "qD3E3vSGRX0joPnl-z9Mfy":"<a href=\"#cli-repo\">kscript repo</a>",
 "qFkQX4J2BpfAre2D3iF1yf":"<a href=\"#cli-agents\">kscript agents</a>",
+"qSnO1NCOiLpQ-SKU87iss1":"Crée un projet d'API sur Postgres, avec un environnement qui l'exécute dans Docker à côté de Postgres.",
 "qXnUp1YE8NhG4QuYyelfrm":"Ce qu'il faut produire : exe, un programme, est le choix par défaut et le seul pour l'instant.",
 "qhSqnPkJ9TAM3-rWA1AuFD":"<a href=\"#cli-version\">--version et --help</a>",
 "rDuivjUFmhvSARgLAqLinH":"Liste les environnements de environments/ et indique lequel kscript run utilise.",

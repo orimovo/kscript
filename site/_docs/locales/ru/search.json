@@ -1741,6 +1741,7 @@
 "PwemEooUdOe09xRD2ro5Qq":"Выводит заголовок жирным жёлтым, как разделы kscript --help.",
 "PwwglYgC-O13L4oeNI5aVO":"Его значение в виде числа: «ff» даёт 255.",
 "Px5m8X86dtQoXfysZNhZui":"Строка запроса в виде словаря: ?page=2&q=cats даёт { page: '2', q: 'cats' }.",
+"PxrvWo3uNGE8vikHbL1Ah3":"Запуск проекта в Docker",
 "PyvvaRn7lniXA6Ueu9Z2RJ":"Сервис Compose, который запускает сайт.",
 "PywFKOknZd8Hs0ZDV0-xbo":"@stream()",
 "Q0CWp_GfZw5iwuDmKA7o6G":"Отладка скриптов",

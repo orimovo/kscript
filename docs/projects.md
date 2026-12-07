@@ -102,66 +102,55 @@ The api and fullstack templates share these options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `--db sqlite\|postgres\|mysql\|none` | `sqlite` | The database configured in `kscript.json`'s `config` section. With `none`, the Notes example uses a JSON file (`notes.file` in the config). With `postgres` or `mysql` the app connects to that server (`DATABASE_URL` overrides the url, and `--docker` adds it to the compose file), while `kscript test` still uses SQLite in memory. |
+| `--db sqlite\|postgres\|mysql\|none` | `sqlite` | The database configured in `kscript.json`'s `config` section. With `none`, the Notes example uses a JSON file (`notes.file` in the config). With `postgres` or `mysql` the app connects to that server (`DATABASE_URL` overrides the url, and with `--docker` the Docker environment runs it beside the app), while `kscript test` still uses SQLite in memory. |
 | `--auth`, `--no-auth` | on (api), off (fullstack) | Sign-in. In the api template: `POST /api/register`, `/api/tokens`, `GET /api/me`, and notes that belong to who is signed in. In the fullstack template it also runs [`kscript make auth`](auth.md) for the sign-in pages; the pages call the API as whoever is viewing them. |
 | `--cache`, `--no-cache` | on | Adds cache configuration and helpers. The Notes example uses them to cache the list and answer repeat requests with `304 Not Modified`. |
-| `--docker` | off | Adds a `Dockerfile`, `.dockerignore` and `compose.yaml`, with a Postgres or MySQL service for those databases, and `make up` / `make down`. |
+| `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript lib add`. |
 | `--port` | `8080` | The port `kscript serve` uses. |
 
 Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
 
-### Adding Docker to an existing site
+### Running a project in Docker
 
-Run `kscript make docker` anywhere in a project. It adds `Dockerfile`, `compose.yaml` and `.dockerignore` beside `kscript.json`. Preview the files with `--dry-run`. If any output already exists, the command stops before writing. Use `--force` to replace those files. The same kit is available when creating a bare site.
-
-```sh
-kscript make project portal --bare --web --api --port 4820 --docker -n
-cd portal
-docker compose up --build
-```
-
-Open `http://localhost:4820`. The container serves the project's configured `serve.root` and uses `serve.port`. If you change the port, regenerate the kit or update the published port, `EXPOSE` and health check together.
-
-Compose 2.17+ and BuildKit build KScript for Linux ARM64 or AMD64 from the released CLI's Git revision, using pinned multi-architecture .NET base images. A development build requires a source checkout. For a modified or unpublished KScript build, set `KSCRIPT_SOURCE` to its checkout.
+Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript lib add`: `docker`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
 
 ```sh
-KSCRIPT_SOURCE=/absolute/path/to/kscript docker compose up --build
+kscript make project shop --template api --db postgres --docker -n
+cd shop
+kscript run --env docker
 ```
 
-The app runs as an unprivileged user with a read-only application directory. Compose keeps KScript.Storage, authentication state and project-relative SQLite files in the `app-state` volume at `/var/lib/kscript`. The volume survives container replacement. `KSCRIPT_PROJECT_DATA_ROOT` places configured relative auth and SQLite paths under that folder. For an absolute path or a separate database server, configure the corresponding mount or connection for your deployment. Restart `kscript serve` when changing storage paths so it refreshes the private files excluded from public serving. Secrets can be supplied as runtime environment variables. The generated `.dockerignore` excludes dotfiles, common credential files, local databases and runtime state. Add any project-specific secret filenames before building.
+The environment it writes for that project:
+
+```kscript
+import KScript.Run
+
+/// Shop in Docker, beside PostgreSQL.
+/// Run it with kscript run --env docker. The project folder is mounted, so a saved
+/// change shows at once.
+environment docker {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker(mount), as: site, port: 8080, reload)
+    ->provide([Postgres(database: 'shop', user: 'shop')])
+}
+```
+
+`kscript run --env docker` builds the image, starts Postgres, waits until it answers, then serves the project on its port. The providers are recorded in `kscript.json` like libraries, so `kscript lib restore` puts them back in a fresh checkout. If GitHub can't be reached when the project is made, it says which `kscript lib add` to run; until then, `kscript check` reports each missing provider with the command that installs it.
 
 ### Where a container keeps its data
 
-The generated `Dockerfile` sets two folders on the `app-state` volume:
+The Docker provider sets two folders on its `kscript_data` volume:
 
 | Variable | Set to | What it holds |
 | --- | --- | --- |
 | `KSCRIPT_STORAGE_ROOT` | `/var/lib/kscript/storage` | Every app's [app folders](storage.md#the-folders): KScript.Auth users, sessions and API tokens kept in its default folder, `@storage()` files and the file cache |
-| `KSCRIPT_PROJECT_DATA_ROOT` | `/var/lib/kscript/project` | Relative paths in `kscript.json` for auth data (`http.auth.folder`) and SQLite databases, which would otherwise be inside the read-only `/app` |
+| `KSCRIPT_PROJECT_DATA_ROOT` | `/var/lib/kscript/project` | Relative paths in `kscript.json` for auth data (`http.auth.folder`) and SQLite databases |
 
-Both need to be on a volume. Without one, everything in them is lost each time the container is recreated, which happens on every `docker compose up --build`. `kscript serve` in a container prints a warning when either variable is missing.
+The volume outlives the container, so users, sessions and stored files stay when the image is rebuilt. A database provider keeps its own data in a volume of its own. `kscript serve` in a container prints a warning when either variable is missing.
 
-#### Docker files from before 0.27
+#### Docker files from an earlier kscript make docker
 
-Docker files made by an earlier `kscript make docker` mount only `app-data:/app/data`, so users and sessions stay in the container's home folder and **every account is lost when the container is recreated**. To keep your own changes to those files, such as an added Postgres service, update them by hand instead of using `--force`:
-
-```dockerfile
-# Dockerfile: make the folder, owned by the app's user, and point KScript at it
-RUN install -d -o app -g app -m 700 /var/lib/kscript
-ENV KSCRIPT_STORAGE_ROOT=/var/lib/kscript/storage KSCRIPT_PROJECT_DATA_ROOT=/var/lib/kscript/project
-```
-
-```yaml
-# compose.yaml
-services:
-  app:
-    volumes:
-      - app-state:/var/lib/kscript
-volumes:
-  app-state:
-```
-
-Accounts made before the change are inside the old container and go when it is replaced. To keep them, copy them out of the running container first: `docker compose cp app:/home/app/.local ./kscript-backup`. Each app's files are in `share/<app>` and `state/<app>` there. Once the new container is up, copy them into `/var/lib/kscript/storage/<App name>/data` and `/var/lib/kscript/storage/<App name>/state`.
+An earlier `kscript make docker` wrote a `Dockerfile`, `compose.yaml` and `.dockerignore` into the project. They keep working with `docker compose up --build`. To move to the environment, run `kscript make docker`, move any service you added to compose.yaml into the environment (`->service()`, or a provider such as `Postgres`), then delete the three files.
 
 ### Running the development site in Docker
 

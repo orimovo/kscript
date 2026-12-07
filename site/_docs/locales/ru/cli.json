@@ -204,6 +204,7 @@
 "_4poZDhuceBG-v2rgfB3-Q":"Запускает скрипт ($args содержит аргументы; --env выбирает kscript.staging.json, .env.staging...). Слово run можно опустить. Без скрипта или с папкой запускается главный скрипт: app.main в kscript.json, затем main.kscript, затем index.kscript. -r вместо этого запускает код, написанный в командной строке, а - запускает код, переданный через конвейер.",
 "_FUCtpDQfNhNGveGJxZWW2":"<a href=\"#cli-docs\">kscript docs</a>",
 "_IQZfga2nVVeaKdPw_1dC3":"Каждая команда kscript и её параметры.",
+"_U3zrwfsl6-nHkJ4pzhiyt":"Создаёт API-проект на Postgres с окружением, которое запускает его в Docker рядом с Postgres.",
 "_arytHOuVaPb-Q4_Zv7mIo":"Запускает одну задачу сейчас, независимо от того, пришло ли её время.",
 "_j1nz6q8Krl95Kp5WXJBH6":"Миграции и сидеры: создает миграцию по моделям, применяет её к базе данных, откатывает и заполняет таблицы.",
 "_o3qHUBKhbH3-ioFzRiKDR":"<a href=\"#cli-check\">kscript check</a>",

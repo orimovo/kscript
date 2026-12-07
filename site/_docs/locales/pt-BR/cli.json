@@ -128,6 +128,7 @@
 "Lv4_971KJ5xUoGbj55gXM3":"Copia um modelo que um pacote oferece, como User, Guest ou Ownable, para a sua pasta de modelos para alterá-lo, ou gera a migration das tabelas da fila de banco de dados ou da tabela de sessões do banco de dados.",
 "LyEGv7t3H9lg9RACQHuold":"Também grava um relatório XML do JUnit, para CI.",
 "Lz0tp3yPjm-qI9wM0PYxYw":"Adiciona a documentação do KScript ao Claude Code.",
+"MaryoqvColEK16ADe0xLiA":"Cria um projeto de API com Postgres e um ambiente que o executa no Docker ao lado do Postgres.",
 "McixG7b9sgecbGJre35OIM":"Serve a pasta do site na porta 3000.",
 "MwAZCNxIi2j1JyWVtVwhrB":"Mostra uma linha PASS por arquivo, e só os testes que falharam completos.",
 "NFMJMrzgericNCDx7gZbIU":"Aplica as correções que são sempre seguras (texto entre aspas, true e false, listas como arrays), depois verifica o que restou.",

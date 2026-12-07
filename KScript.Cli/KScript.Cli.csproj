@@ -15,11 +15,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <!-- Only tagged release builds can promise a Git revision the Docker generator can fetch. -->
-  <ItemGroup Condition="'$(GITHUB_REF_TYPE)' == 'tag' and '$(GITHUB_REPOSITORY)' == 'orimovo/kscript'">
-    <AssemblyMetadata Include="KScriptPublishedRevision" Value="$(GITHUB_SHA)" />
-  </ItemGroup>
-
   <ItemGroup>
     <!-- Built-in templates for kscript make -->
     <EmbeddedResource Include="Scaffolding\Templates\*" LogicalName="KScript.Scaffolding.Templates.%(Filename)%(Extension)" WithCulture="false" />
@@ -28,7 +23,6 @@
     <!-- Shared source libraries used by the offline API and fullstack project templates. -->
     <EmbeddedResource Include="..\libraries\app-cache\index.kscript" WithCulture="false" LogicalName="KScript.Scaffolding.Libraries/app-cache" />
     <EmbeddedResource Include="..\libraries\request-id\index.kscript" WithCulture="false" LogicalName="KScript.Scaffolding.Libraries/request-id" />
-    <EmbeddedResource Include="Scaffolding\Docker\*" WithCulture="false" LogicalName="KScript.Scaffolding.Docker/%(Filename)%(Extension)" />
     <!-- kscript make auth: the sign-in controller, views and routes, by their path under Scaffolding/Auth. -->
     <EmbeddedResource Include="Scaffolding\Auth\**\*" WithCulture="false" LogicalName="KScript.Scaffolding.Auth/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
