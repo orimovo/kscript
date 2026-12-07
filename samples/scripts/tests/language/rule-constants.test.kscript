@@ -1,0 +1,48 @@
+// A type's rules can name a const instead of writing the value in place:
+// pattern: $name_line, max: limits.longest_name, one_of: $shirt_sizes, and
+// string(pattern: $slug_re) where a type is given rules where it is used.
+
+import "types/name-line.kscript"
+import "types/person-name.kscript"
+import "types/shirt-size.kscript"
+
+const $slug_re = /^[a-z0-9-]+$/
+
+fn slug(text: string(pattern: $slug_re)): string => $text
+
+describe(name: 'Consts in type rules') {
+  test(name: 'a pattern const keeps its named groups') {
+    $line = NameLine('ADA is here')
+    expect($line->name(), same: 'ADA')
+    expect($line->rest(), same: 'here')
+  }
+
+  test(name: 'a value the const pattern does not match is refused') {
+    $lower = 'ada is here'
+    expect_error(type: Shape) {
+      echo NameLine($lower)
+    }
+  }
+
+  test(name: 'a number const from an imported script sets the max') {
+    expect(PersonName('Ada Lovelace'), same: 'Ada Lovelace')
+    expect_error(type: Shape) {
+      echo PersonName('A'->repeat(41))
+    }
+  }
+
+  test(name: 'a list const gives one_of its values') {
+    expect(ShirtSize('m'), same: 'm')
+    expect_error(type: Shape) {
+      echo ShirtSize('xl')
+    }
+  }
+
+  test(name: 'a const in a type argument checks the parameter') {
+    expect(@slug('hello-there'), same: 'hello-there')
+    $spaced = 'Hello There'
+    expect_error(type: Shape) {
+      echo @slug($spaced)
+    }
+  }
+}

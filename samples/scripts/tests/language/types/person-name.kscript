@@ -1,0 +1,7 @@
+import "../../../lib/limits.kscript" as limits
+
+// A person's name: its longest length is the const another script exports.
+type PersonName with [string] {
+  min: 1
+  max: limits.longest_name
+}

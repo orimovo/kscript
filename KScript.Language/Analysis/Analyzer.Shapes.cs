@@ -811,7 +811,7 @@ namespace KScript.Language.Analysis
                 }
                 string root = RefinedRoot(e);
                 if (root == null) return;
-                foreach (KScript.Runtime.RuleProblem problem in KScript.Runtime.TypeRules.DeclarationProblems(rule => e.GetAttribute(rule)?.ValueText, root, name))
+                foreach (KScript.Runtime.RuleProblem problem in KScript.Runtime.TypeRules.DeclarationProblems(rule => e.GetAttribute(rule)?.Value == null ? null : RuleValue(e, rule), root, name))
                 {
                     MarkupAttribute attr = e.GetAttribute(problem.Rule);
                     Report(attr != null ? OptionSpan(attr) : e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem.Message);

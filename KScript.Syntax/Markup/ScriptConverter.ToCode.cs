@@ -726,8 +726,9 @@ namespace KScript.Syntax.Markup
                     {
                         return null;
                     }
-                    string written = name switch
+                    string written = KScript.Metadata.RuleConstants.TryRead(value, out _, out _) ? value.Trim() : name switch
                     {
+                        // pattern="$name_line" names a const, written as it is: pattern: $name_line.
                         "pattern" => value.StartsWith('/') ? value : Quote(value),
                         "min" or "max" => NumberText.IsNumber(value) ? value : Quote(value),
                         "one_of" or "not" => value.StartsWith('[') ? value : "[" + string.Join(", ", value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0)) + "]",

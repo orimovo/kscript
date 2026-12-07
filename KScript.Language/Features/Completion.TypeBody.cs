@@ -21,6 +21,10 @@ namespace KScript.Language.Features
         private static readonly string[] RecordRuleLines = { "pattern", "parse", "validate" };
 
         private static readonly Regex BodyWordLine = new Regex(@"^[ \t]*(\w*)$", RestrictOptions);
+        /// <summary><c>pattern: $na‸</c>: a rule that names a const (see <see cref="RuleConstants"/>); group 1 is the name so far.</summary>
+        private static readonly Regex RuleConstantLine = new Regex(@"^[ \t]*(?:" + string.Join("|", Lexicon.TypeRuleAttributes) + @")[ \t]*:[ \t]*\$(\w*)$", RestrictOptions);
+        /// <summary><c>string(pattern: $na‸</c>: a type argument's rule naming a const; group 1 is the name so far.</summary>
+        private static readonly Regex RuleConstantArgument = new Regex(@":[ \t]*[A-Za-z_][\w.]*\([^()]*\b(?:" + string.Join("|", Lexicon.TypeRuleAttributes) + @")[ \t]*:[ \t]*\$(\w*)$", RestrictOptions);
         private static readonly Regex BodySettingLine = new Regex(@"^[ \t]*(\w+)[ \t]*:[ \t]*(.*)$", RestrictOptions);
 
         private const RegexOptions RestrictOptions = RegexOptions.Compiled | RegexOptions.CultureInvariant;
@@ -107,6 +111,26 @@ namespace KScript.Language.Features
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// <c>pattern: $na‸</c> in a type's block, or <c>string(pattern: $na‸)</c> in a type: the consts, never a variable
+        /// that could change while the script runs (see <see cref="RuleConstants"/>).
+        /// </summary>
+        private List<CompletionItem> RuleConstantCompletions(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code) return null;
+            string text = analysis.Source.Text;
+            int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
+            string before = text.Substring(lineStart, offset - lineStart);
+            Match constant = RuleConstantLine.Match(before);
+            if (!constant.Success || DeclarationBlockAt(analysis, offset) is not { Name: "type" })
+            {
+                constant = RuleConstantArgument.Match(before);
+                if (!constant.Success) return null;
+            }
+            TextSpan named = TextSpan.FromBounds(offset - constant.Groups[1].Length, offset);
+            return VariableCompletions(analysis, offset, named, withSigil: false).Where(i => i.Kind == CompletionKind.Constant).ToList();
         }
 
         /// <summary>A new line in a job: the functions it may declare and doesn't have yet (handle, failed, middleware).</summary>
