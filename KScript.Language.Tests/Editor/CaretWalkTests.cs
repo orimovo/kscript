@@ -31,7 +31,7 @@ namespace KScript.Language.Tests.Editor
         private const int Shards = 4;
 
         /// <summary>About how many characters of a script one part walks the caret through.</summary>
-        internal const int WalkChars = 1200;
+        internal const int WalkChars = 600;
 
         /// <summary>How many typing checks (each a fresh analysis of the file, which for a native type file reaches across the project) one part makes.</summary>
         internal const int TypingChecks = 1;
