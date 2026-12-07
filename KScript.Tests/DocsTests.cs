@@ -15,8 +15,14 @@ using Microsoft.AspNetCore.Http;
 
 namespace KScript.Tests;
 
-public sealed class DocsTests
+public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
 {
+    /// <summary>Builds the site before the first test, so no one test's time includes it.</summary>
+    public sealed class BuiltSite
+    {
+        public BuiltSite() => _ = Site.Value;
+    }
+
     private static readonly Lazy<DocsSite> Site = new Lazy<DocsSite>(() => DocsSite.Build());
 
     [Fact]
