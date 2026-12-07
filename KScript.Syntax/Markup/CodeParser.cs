@@ -23,7 +23,7 @@ namespace KScript.Syntax.Markup
         internal static readonly IReadOnlySet<string> DispatchedWords = new HashSet<string>(StringComparer.Ordinal)
         {
             "import", "const", "let", "set", "var", "echo", "if", "guard", "while", "for", "match", "fn", "function", "def", "func",
-            "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "try", "return", "exit", "wait", "throw",
+            "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "environment", "try", "return", "exit", "wait", "throw",
             "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default", "strict",
         };
 
@@ -410,6 +410,7 @@ namespace KScript.Syntax.Markup
                 case "policy" when StartsPolicy(): ParsePolicy(parent, start, doc); return;
                 case "event" when StartsDeclaration(5): ParseType(parent, start, doc, "event"); return;
                 case "listener" when StartsPolicy("listener"): ParsePolicy(parent, start, doc, "listener"); return;
+                case "environment" when StartsDeclaration(11): ParseEnvironment(parent, start, doc); return;
                 case "try": ParseTry(parent, start); return;
                 case "return": ParseOptionalValue(parent, start, "return", "value"); return;
                 case "exit": ParseOptionalValue(parent, start, "exit", "code"); return;

@@ -142,9 +142,23 @@ namespace KScript.Runtime
                 Merge(values, CopySettings(options.Defaults));
                 sources.Add(new ConfigSource { Name = "defaults", Kind = "defaults" });
             }
+            // The run environment's settings (its providers' and ->config()) go after kscript.<env>.json and before
+            // config.kscript, so a value config.kscript works out from @env() still wins.
+            bool environmentMerged = options.Files != null;
+            void MergeEnvironment()
+            {
+                if (environmentMerged) return;
+                environmentMerged = true;
+                if (EnvironmentSettings(host) is Dictionary<string, object> provided)
+                {
+                    Merge(values, CopySettings(provided));
+                    sources.Add(new ConfigSource { Name = "environment " + (environment ?? string.Empty), Kind = "environment" });
+                }
+            }
             foreach (var layer in layers)
             {
                 string fileName = Path.GetFileName(layer.Path);
+                if (layer.Kind is ConfigLayerKind.Script || (layer.Kind == ConfigLayerKind.Json && layer.Path == user)) MergeEnvironment();
                 if (layer.Kind == ConfigLayerKind.EnvFile)
                 {
                     sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "env-file" });
@@ -166,6 +180,7 @@ namespace KScript.Runtime
                 Merge(values, CopySettings(map));
                 sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" });
             }
+            MergeEnvironment();
             if (!string.IsNullOrEmpty(options.Prefix))
             {
                 var pairs = new List<KeyValuePair<string, string>>();
@@ -190,6 +205,18 @@ namespace KScript.Runtime
                 throw new KScriptException($"These settings are required but not set: {string.Join(", ", absent)}. Add them to {SettingsHome(options)}{hint}.", ErrorTypes.Config);
             }
             return (values, sources, environment, dotenv);
+        }
+
+        /// <summary>
+        /// The settings the run environment gives (<see cref="KScript.Projects.RunEnvironments.ConfigVariable"/>, JSON
+        /// that KScript.Run sets before the script runs), or null.
+        /// </summary>
+        private static Dictionary<string, object> EnvironmentSettings(KScriptHost host)
+        {
+            string json = host.HideEnvironment ? null : System.Environment.GetEnvironmentVariable(KScript.Projects.RunEnvironments.ConfigVariable);
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try { return Values.ParseJson(json) as Dictionary<string, object>; }
+            catch (KScriptException) { return null; }
         }
 
         /// <summary>Where a missing setting should be added, for error messages.</summary>

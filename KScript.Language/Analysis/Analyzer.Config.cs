@@ -46,6 +46,13 @@ namespace KScript.Language.Analysis
             string script = ConfigLoader.ScriptNames.Select(n => System.IO.Path.Combine(projectDir, n)).FirstOrDefault(files.FileExists);
             if (script != null && !SamePath(script, result.Path))
                 complete &= ReadConfigScript(script, root);
+            foreach (string folder in new[] { RunEnvironments.Folder, ProjectConfig.ProvidersFolder })
+            {
+                string path = System.IO.Path.Combine(projectDir, folder);
+                if (!files.DirectoryExists(path)) continue;
+                foreach (string file in files.ListFiles(path, "*").Where(ScriptFiles.IsScript).Where(f => !SamePath(f, result.Path)).OrderBy(f => f, StringComparer.Ordinal))
+                    complete &= ReadSetupConfig(file, root);
+            }
             foreach (var key in root.Keys)
                 config.Shape.Fields[key.Key] = new FieldInfo(key.Key, ConfigShape("$config." + key.Key, key.Value, complete), null, "A setting from the project's config.");
             if (complete) closedConfig = config.Shape;
@@ -131,6 +138,33 @@ namespace KScript.Language.Analysis
             // A ternary of two maps, a call: its keys are worked out when it runs.
             _ => new ConfigKey { Open = true },
         };
+
+        /// <summary>
+        /// The settings an environment or a provider gives with <c>$setup-&gt;config({ ... })</c> (KScript.Run), laid over
+        /// kscript.&lt;env&gt;.json when it runs; false when one of them isn't a map written out.
+        /// </summary>
+        private bool ReadSetupConfig(string file, ConfigKey root)
+        {
+            string text = files.ReadText(file);
+            if (text == null) return false;
+            bool complete = true;
+            MarkupDocument markup = MarkupParser.Parse(new SourceText(text), DocumentKind.Script, file);
+            foreach (MarkupAttribute attribute in markup.RootElements.SelectMany(Descendants).SelectMany(e => e.Attributes))
+            {
+                if (attribute.Value == null || !attribute.ValueText.Contains("config", StringComparison.Ordinal)) continue;
+                ParseResult parsed = ExpressionParser.ParseExpression(attribute.ValueText);
+                if (!parsed.Success) continue;
+                foreach (MethodCallNode call in Descendants(parsed.Root).OfType<MethodCallNode>().Where(c => c.Name == "config"))
+                {
+                    if (call.Arguments.Count == 1 && call.Arguments[0].Value is MapNode map)
+                    {
+                        foreach (MapEntryNode entry in map.Entries.Where(e => e.Key != null)) Lay(root.Keys, entry.Key, FromExpression(entry.Value));
+                    }
+                    else complete = false;
+                }
+            }
+            return complete;
+        }
 
         /// <summary>The one map configure(environment) returns, with the attribute that holds it; null when it returns anything else.</summary>
         private static MapNode ConfigureReturn(MarkupDocument markup, out MarkupAttribute holder)

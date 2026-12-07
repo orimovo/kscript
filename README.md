@@ -131,6 +131,7 @@ import "lib/strings.kscript" // your own functions
 | `KScript.Cache` | A memory and file cache with time limits, and ETags and `Cache-Control` for routes |
 | `KScript.Data` | Models with relations, a query builder whose conditions are lambdas, transactions, safe raw SQL, and migrations written from the models by `kscript db diff`, on SQLite, Postgres, MySQL and MariaDB |
 | `KScript.Auth` | Accounts, passwords, passkeys, sessions, CSRF protection and API tokens. See [passkey sign-in](docs/auth.md#passkeys) and [model forms](docs/web.md#model-forms). |
+| `KScript.Run` | Run environments: `environment` declarations, providers (`type MySql extends Provider`), `kscript env`, `kscript run --plan`, and `@run()` for other programs |
 | `KScript.Queue` | Background jobs: `job`, `->dispatch()`, retries with backoff, failed jobs, chains, and `kscript worker` to run them |
 | `KScript.Mail` | Email with `@send_mail` over SMTP, to the log or to a fake, now or queued, and `@fake_mail()` for tests |
 | `KScript.Document` | Papers, reports, letters and invoices with LaTeX maths, tables, figures and citations, saved as PDF, Word, LaTeX, Markdown or HTML |

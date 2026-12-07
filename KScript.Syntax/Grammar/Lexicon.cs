@@ -205,6 +205,11 @@ namespace KScript.Syntax.Grammar
                 DeclaresType = true, Snippet = "listener for ${1:OrderPlaced} {\n\tfn ${2:send_receipt}(event: ${1:OrderPlaced}) {\n\t\t$0\n\t}\n}",
                 Help = "Listens for an event (KScript.Queue). Write `listener for OrderPlaced { fn send_receipt(event: OrderPlaced) { } }`.",
             },
+            new Statement("environment", Declaration)
+            {
+                DeclaresType = true, Snippet = "environment ${1:local}(default) {\n\tfn build(setup: Setup) => \\$setup->run(as: ${2:site})$0\n}",
+                Help = "Says how the project runs in one place (KScript.Run): `environment local(default) { fn build(setup: Setup) => $setup->run(as: site, port: 8080)->provide([MySql]) }`, one per file in environments/. kscript, kscript run and kscript <file> run the project the way the picked one says.",
+            },
             new Statement("policy", Declaration)
             {
                 DeclaresType = true, Snippet = "policy for ${1:Post} {\n\tfn ${2:update}(user: User, ${3:post}: ${1:Post}) => $0\n}",

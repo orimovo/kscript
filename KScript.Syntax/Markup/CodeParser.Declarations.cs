@@ -242,6 +242,7 @@ namespace KScript.Syntax.Markup
             "policy" => StartsPolicy(),
             "event" => StartsDeclaration(5),
             "listener" => StartsPolicy("listener"),
+            "environment" => StartsDeclaration(11),
             _ => false,
         };
 
@@ -475,6 +476,49 @@ namespace KScript.Syntax.Markup
             {
                 // error Timeout extends Network needs no block.
                 pos = save;
+                e.StartTagSpan = TextSpan.FromBounds(start, pos);
+            }
+            Finish(e, start);
+        }
+
+        /// <summary>
+        /// <c>environment stage(default) extends production { fn build(setup: Setup) => ... }</c>: an &lt;environment&gt;
+        /// (KScript.Run) whose block holds its <c>fn build</c>. The options and <c>extends</c> are optional.
+        /// </summary>
+        private void ParseEnvironment(MarkupElement parent, int start, string doc)
+        {
+            MarkupElement e = Begin(parent, "environment", start);
+            SkipSpaces();
+            AddRawAttribute(e, "name", ReadNameSpan(allowDash: false));
+            ParseDeclarationOptions(e);
+            if (doc != null)
+            {
+                AddAttribute(e, "description", DecodedText.Plain(doc, pendingDocStart), new TextSpan(e.NameSpan.Start, 0));
+            }
+            int save = pos;
+            SkipSpaces();
+            int clauseStart = pos;
+            if (TryWord("extends"))
+            {
+                TextSpan clause = TextSpan.FromBounds(clauseStart, pos);
+                SkipSpaces();
+                TextSpan parentName = ReadNameSpan(allowDash: false);
+                if (parentName.Length == 0)
+                {
+                    Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the environment it builds on after 'extends', such as production.");
+                }
+                AddRawAttribute(e, "extends", parentName, clause);
+                save = pos;
+                SkipSpaces();
+            }
+            if (Peek(0) == '{')
+            {
+                ParseBlock(e);
+            }
+            else
+            {
+                pos = save;
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MarkupSyntax, "An environment needs a block with its build function: environment local { fn build(setup: Setup) => $setup }.");
                 e.StartTagSpan = TextSpan.FromBounds(start, pos);
             }
             Finish(e, start);

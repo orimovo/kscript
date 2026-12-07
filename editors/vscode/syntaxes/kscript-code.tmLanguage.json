@@ -576,7 +576,7 @@
           }
         },
         {
-          "match": "\\b(type|model|enum|extend|error|job|event)\\s+([A-Za-z_]\\w*)",
+          "match": "\\b(type|model|enum|extend|error|job|event|environment)\\s+([A-Za-z_]\\w*)",
           "captures": {
             "1": {
               "name": "storage.type.kscript"

@@ -191,10 +191,26 @@ namespace KScript.Projects
         /// <summary>The folder the project reads native types from when kscript.json doesn't say.</summary>
         public const string DefaultNativesFolder = "natives";
 
-        /// <summary>The project's native type files, full paths in a stable order (see <see cref="Natives"/>).</summary>
+        /// <summary>
+        /// The folder of the project's own providers (KScript.Run): <c>type Redis extends Provider</c>, one per file.
+        /// Like natives, they work in every script in the project without an import, so an environment names them.
+        /// </summary>
+        public const string ProvidersFolder = "providers";
+
+        /// <summary>
+        /// The project's native type files, full paths in a stable order (see <see cref="Natives"/>), then its
+        /// providers (see <see cref="ProvidersFolder"/>).
+        /// </summary>
         public List<string> NativeFiles(Func<string, bool> directoryExists = null, Func<string, bool> fileExists = null,
-            Func<string, IEnumerable<string>> listFiles = null, Func<string, IEnumerable<string>> listDirectories = null) =>
-            FilesIn(Natives ?? new List<string> { DefaultNativesFolder }, directoryExists, fileExists, listFiles, listDirectories);
+            Func<string, IEnumerable<string>> listFiles = null, Func<string, IEnumerable<string>> listDirectories = null)
+        {
+            List<string> found = FilesIn(Natives ?? new List<string> { DefaultNativesFolder }, directoryExists, fileExists, listFiles, listDirectories);
+            foreach (string file in FilesIn(new List<string> { ProvidersFolder }, directoryExists, fileExists, listFiles, listDirectories))
+            {
+                if (!found.Contains(file, StringComparer.Ordinal)) found.Add(file);
+            }
+            return found;
+        }
 
         /// <summary>
         /// The scripts in the models folder (paths.models), full paths in a stable order. KScript.Data finds a model
