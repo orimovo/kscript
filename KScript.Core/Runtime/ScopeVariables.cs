@@ -92,6 +92,17 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// A number only its variable holds, made by <c>$x += n</c> (see <see cref="Scope.TryUpdateNumber"/>), so the next
+        /// <c>+= n</c> changes it in place rather than making a new boxed number. Reading the variable gives the number.
+        /// </summary>
+        internal sealed class OwnedNumber
+        {
+            public OwnedNumber(double value) => Value = value;
+
+            public double Value;
+        }
+
+        /// <summary>
         /// The items <c>list += value</c> adds: a plain list's own items, or the value alone. Null for a list of
         /// another kind, which the long way joins.
         /// </summary>
@@ -160,6 +171,7 @@ namespace KScript.Runtime
         {
             OwnedList list => list.HandOut(),
             OwnedText text => text.Value,
+            OwnedNumber number => Boxes.Of(number.Value),
             _ => stored,
         };
 

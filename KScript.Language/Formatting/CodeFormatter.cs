@@ -104,6 +104,7 @@ namespace KScript.Language.Formatting
             if (full)
             {
                 text = LayOutEnums(text, options);
+                text = LayOutTypes(text, options);
             }
             text = Layout(text, options);
             if (full && (options.WrapAttributes || options.WrapStrings || options.WrapChains || options.WrapBodies || options.WrapComments || rules.HasDeclarationRules))
@@ -158,6 +159,100 @@ namespace KScript.Language.Formatting
             }
             for (int i = edits.Count - 1; i >= 0; i--)
                 text = text.Substring(0, edits[i].Start) + edits[i].With + text.Substring(edits[i].End);
+            return text;
+        }
+
+        /// <summary>
+        /// The '{' and '}' of each declaration block that holds only fields (<c>type Rule { name, kind, x? }</c>), with
+        /// the fields' source text, or nothing when the text doesn't parse. A field with a comment or a doc comment
+        /// keeps its block as written.
+        /// </summary>
+        private static IEnumerable<(MarkupElement Type, int Open, int Close, List<MarkupElement> Fields)> FieldBlocks(string text)
+        {
+            MarkupDocument parsed = CodeParser.Parse(text);
+            if (parsed.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) yield break;
+            foreach (MarkupElement e in parsed.DescendantElements().Where(e => e.Name is "type" or "model" or "event" or "error"))
+            {
+                List<MarkupElement> fields = e.ChildElements.ToList();
+                if (fields.Count == 0 || fields.Any(f => f.Name != "field" || f.GetAttribute("description") != null)) continue;
+                if (e.Children.Any(c => c is MarkupComment)) continue;
+                int open = fields[0].Span.Start - 1;
+                while (open > e.Span.Start && char.IsWhiteSpace(text[open])) open--;
+                int close = e.Span.End - 1;
+                if (open <= e.Span.Start || text[open] != '{' || close <= open || text[close] != '}') continue;
+                string inside = text.Substring(open + 1, close - open - 1);
+                if (inside.Contains("//", StringComparison.Ordinal) || inside.Contains("/*", StringComparison.Ordinal)) continue;
+                yield return (e, open, close, fields);
+            }
+        }
+
+        /// <summary>
+        /// The '{' of each block of fields written on one line with commas (<c>type Rule { name, kind, x? }</c>):
+        /// <see cref="LayOutTypes"/> lays these out, so splitting statements leaves them alone.
+        /// </summary>
+        private static HashSet<int> OneLineFieldBlocks(string text) =>
+            FieldBlocks(text).Where(b => !text.AsSpan(b.Open, b.Close - b.Open).Contains('\n') && FieldSeparators(text, b.Fields).All(sep => sep == ','))
+                .Select(b => b.Open).ToHashSet();
+
+        /// <summary>What separates each field from the next: ',' or ';' on one line, '\n' for a new line.</summary>
+        private static IEnumerable<char> FieldSeparators(string text, List<MarkupElement> fields)
+        {
+            for (int i = 1; i < fields.Count; i++)
+            {
+                string between = text.Substring(fields[i - 1].Span.End, fields[i].Span.Start - fields[i - 1].Span.End);
+                yield return between.Contains('\n') ? '\n' : between.Contains(';') ? ';' : ',';
+            }
+        }
+
+        /// <summary>
+        /// A type of fields only, written on one line with commas, stays on one line when it fits in the print width,
+        /// <c>type Rule { name, kind, x? }</c>, and otherwise gets one field per line with no commas, as an enum does.
+        /// In any other block, a field followed by a comma and more on its line is split there, and a comma after the
+        /// last member goes.
+        /// </summary>
+        private static string LayOutTypes(string text, FormatOptions options)
+        {
+            MarkupDocument parsed = CodeParser.Parse(text);
+            if (parsed.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return text;
+            var edits = new List<(int Start, int End, string With)>();
+            HashSet<int> oneLine = OneLineFieldBlocks(text);
+            foreach (var (type, open, close, fields) in FieldBlocks(text).Where(b => oneLine.Contains(b.Open)))
+            {
+                List<string> written = fields.Select(f => text.Substring(f.Span.Start, f.Span.Length).Trim()).ToList();
+                int lineStart = type.Span.Start == 0 ? 0 : text.LastIndexOf('\n', type.Span.Start - 1) + 1;
+                string indent = text.Substring(lineStart, type.Span.Start - lineStart);
+                if (indent.Any(c => !char.IsWhiteSpace(c))) continue;
+                string unit = options.UseTabs ? "\t" : new string(' ', options.IndentSize);
+                string single = "{ " + string.Join(", ", written) + " }";
+                int width = indent.Replace("\t", new string(' ', options.IndentSize)).Length + (open - type.Span.Start) + single.Length;
+                string laidOut = width <= options.PrintWidth ? single
+                    : "{\n" + string.Concat(written.Select(w => indent + unit + w + "\n")) + indent + "}";
+                if (text.Substring(open, close + 1 - open) != laidOut) edits.Add((open, close + 1, laidOut));
+            }
+            foreach (MarkupElement e in parsed.DescendantElements().Where(e => e.Name is "type" or "model" or "event" or "error"))
+            {
+                List<MarkupElement> members = e.ChildElements.ToList();
+                if (members.Count == 0 || e.Span.End - 1 >= text.Length || text[e.Span.End - 1] != '}') continue;
+                int open = members[0].Span.Start - 1;
+                while (open > e.Span.Start && char.IsWhiteSpace(text[open])) open--;
+                if (oneLine.Contains(open)) continue;
+                for (int i = 0; i < members.Count; i++)
+                {
+                    if (members[i].Name != "field") continue;
+                    int end = members[i].Span.End;
+                    int next = i + 1 < members.Count ? members[i + 1].Span.Start : e.Span.End - 1;
+                    int comma = end;
+                    while (comma < next && text[comma] is ' ' or '\t') comma++;
+                    if (comma >= next || text[comma] != ',') continue;
+                    int after = comma + 1;
+                    while (after < next && text[after] is ' ' or '\t' or '\r') after++;
+                    // fields, then the next member on the same line: a line of its own; a comma before a new line or the } goes.
+                    bool sameLine = after == next && i + 1 < members.Count;
+                    edits.Add((end, sameLine ? next : comma + 1, sameLine ? "\n" : string.Empty));
+                }
+            }
+            foreach (var edit in edits.OrderByDescending(e => e.Start))
+                text = text.Substring(0, edit.Start) + edit.With + text.Substring(edit.End);
             return text;
         }
 
@@ -259,12 +354,13 @@ namespace KScript.Language.Formatting
         {
             Scan s = Read(text);
             Edits edits = new Edits();
+            HashSet<int> oneLineTypes = options.StatementPerLine ? OneLineFieldBlocks(text) : new HashSet<int>();
             for (int i = 0; i < text.Length; i++)
             {
                 if (!Editable(s, i)) continue;
                 char c = text[i];
 
-                if (options.StatementPerLine && c == '{' && s.IsBlock[i] && s.Match[i] > i)
+                if (options.StatementPerLine && c == '{' && s.IsBlock[i] && s.Match[i] > i && !oneLineTypes.Contains(i))
                 {
                     int close = s.Match[i];
                     int next = SkipSpaces(text, i + 1);

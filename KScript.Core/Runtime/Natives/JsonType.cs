@@ -40,11 +40,39 @@ namespace KScript.Runtime
         {
         }
 
+        /// <summary>A json value's parts: "value", the lists and maps its text holds, read the first time they are asked for.</summary>
+        private sealed class ReadWhenAsked : IReadOnlyDictionary<string, object>
+        {
+            private readonly Lazy<object> value;
+
+            public ReadWhenAsked(string text) =>
+                value = new Lazy<object>(() => KScript.Runtime.Values.TryReadStrictJson(text, out object read) ? read : null, LazyThreadSafetyMode.ExecutionAndPublication);
+
+            public object this[string key] => key == "value" ? value.Value : throw new KeyNotFoundException(key);
+            public IEnumerable<string> Keys => new[] { "value" };
+            public IEnumerable<object> Values => new[] { value.Value };
+            public int Count => 1;
+            public bool ContainsKey(string key) => key == "value";
+
+            public bool TryGetValue(string key, out object found)
+            {
+                found = key == "value" ? value.Value : null;
+                return key == "value";
+            }
+
+            public IEnumerator<KeyValuePair<string, object>> GetEnumerator()
+            {
+                yield return new KeyValuePair<string, object>("value", value.Value);
+            }
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
         public override (object Value, string Reason) Parse(string s)
         {
-            // Most text is valid JSON: read it straight into lists and maps, with no document in between.
-            if (Values.TryReadStrictJson(s, out object read))
-                return (new NativeText("json", s.Trim(), new Dictionary<string, object> { ["value"] = read }), null);
+            // Most text is valid JSON: checked now, and read into lists and maps only when something asks for them.
+            if (Values.IsStrictJson(s))
+                return (new NativeText("json", s.Trim(), new ReadWhenAsked(s)), null);
             try
             {
                 using var doc = System.Text.Json.JsonDocument.Parse(s);

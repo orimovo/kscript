@@ -130,6 +130,7 @@
 "pljqs4YG0kurZjBVqda57X":"줄은 원래 있던 들여쓰기를 유지해요.",
 "pqzdsar06ddTEeS3A7fzFX":"<code>.kscript</code> 파일: 쉼표와 콜론 뒤에 빠진 공백을 추가하고, <code>=</code> 및 <code>=&gt;</code> 주위와 블록의 <code>{</code> 앞에 공백을 추가해요.",
 "q-nta041P2GXmmxWGEny4V":"긴 문자열은 한 줄에 유지돼요.",
+"rPk2QvBc_jLr73E6REEOY4":"필드만 있고 한 줄로 쓴 타입 <code>type Rule { name, kind, x? }</code>은 <code>print_width</code>에 들어가면 쉼표와 함께 한 줄로 남아요. 더 긴 타입은 쉼표 없이 한 줄에 필드 하나씩 놓여요. 여러 줄로 쓴 타입에서는 쉼표로 이어진 필드가 각각 자기 줄로 나뉘어요.",
 "rY5VI3Z07k_GgLeQFNDvLZ":"<a href=\"#long-lines\">긴 줄</a>",
 "sDy0oHCXuzremDA1IA2Grg":"<code>print_width</code>(기본값은 80열이며, <a href=\"../../guide/formatting.html#settings\">설정을 변경</a>할 수 있습니다)을 넘는 줄은 <a href=\"#long-lines\">긴 줄</a>에 설명된 대로 줄바꿈됩니다.",
 "tIdd3Hwr_dt1jN2nfUVdD8":"<a href=\"#xml-scripts-and-pages\">XML 스크립트와 페이지</a>",
