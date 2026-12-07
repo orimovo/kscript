@@ -19,7 +19,6 @@
 "BZ-H3VdjdQSesg8_LsHEMs":"<a href=\"../guide/mcp/setting-it-up.html\">Configuration</a>",
 "C1en-F3_5KICUCcjmDZR9r":"Dans un espace de travail approuvé, l'extension KScript fournit automatiquement <strong>KScript Docs</strong> aux agents qui utilisent les serveurs MCP de VS Code. Retrouvez-le avec <strong>MCP : Lister les serveurs</strong> dans la palette de commandes, puis activez ses outils dans le sélecteur d'outils de l'agent. L'extension utilise la même installation de KScript que l'éditeur, y compris <code>kscript.server.path</code> s'il est défini. Dans un espace de travail Remote SSH, installez KScript sur l'hôte distant. Chaque dossier de l'espace de travail obtient un serveur qui utilise les paramètres de syntaxe, de lint et de formatage de ce dossier.",
 "CK-yY7Js0erhV8Z1I0XQ80":"Ce que reçoit l'assistant · Documentation KScript",
-"ChDjeOqM1AABFqOhnkidHh":"<a href=\"#tools\">Outils</a>",
 "CpKr8Xzxq64vliQZywJajW":"Posez à l'assistant une question que seule cette documentation peut éclairer, par exemple « Quelle commande KScript lit un fichier JSON, et que renvoie-t-elle ? ». Il devrait appeler lookup ou search_docs et répondre avec…",
 "DxRtVu_YgmLum_L8srHcr8":"Lancer le serveur",
 "E7rR1RoXPyZw61iyLhyJvJ":"<a href=\"#running-the-server\">Lancer le serveur</a>",

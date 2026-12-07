@@ -259,7 +259,6 @@
 "wp0tJ_PKvIoM_3pVKK_waH":"<code>symbols: { '.': any }</code>: um caractere corresponde a si mesmo, a menos que symbols diga o contrário, então uma máscara sem nada a alterar não precisa de symbols. <code>null</code> é um erro com uma correção que escreve <code>any</code>, e <code>'#': '#'</code> é um aviso (KS6025) com uma correção que o remove",
 "wyx1-sbtVzMJGikqqv6gg7":"<a href=\"../guide/upgrading/names.html\">Nomes</a>",
 "xBrSVzrha_dRYlkT7qOfJY":"Os nomes dos argumentos usam snake_case. Um nome com hífen gera um erro que indica o novo nome: max-tokens é max_tokens, must-exist é must_exist, new-page é new_page, on-click é…",
-"xSIk7QnwpSF9IQnGkZFg6C":"uma lista",
 "xm9sQyHfZOGWMguyBCkBJI":"<a href=\"../guide/upgrading/statements-that-became-commands.html\">Instruções que viraram comandos</a>",
 "xrrn7bKPFGy7mMad3LwQLh":"Usuários de arquivo têm ids uuid, e o <code>User</code> embutido tem uma chave numérica. Publique-o com <code>kscript publish User</code> e dê a ele uma chave uuid, para que sessões, tokens de API e donos continuem encontrando as mesmas pessoas:",
 "yMUolY2Hs7l2ydQ29mW1qP":"<code>Section(title: &quot;Results&quot;)</code>: texto em um argumento vai entre aspas, e uma palavra solta é um nome",

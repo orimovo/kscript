@@ -82,7 +82,6 @@
 "kA6aGgRtMRYs4pAeqhpAAW":"如果您在未安装 KScript 扩展的情况下使用 VS Code,可以通过 <strong>MCP: 添加服务器</strong> 添加该服务器,或在 <code>.vscode/mcp.json</code> 中添加:",
 "l8TbbIzqdRkrDcGzIeZ964":"以 XML 而非 .kscript 显示示例。",
 "mPSrdiYxmJNHRbxOOzEt_X":"用 <code>kscript make project</code> 创建的项目，或运行过 <code>kscript agents</code> 的项目，其 <code>.mcp.json</code> 中已经有该服务器，所以 Claude Code 打开项目时会提供它。<code>kscript agents</code> 会在文件已有的服务器旁边添加一个 <code>kscript</code> 条目；如果文件已经运行 <code>kscript mcp</code>（无论名称是什么），或者不是有效的 JSON，就不会改动文件，因此你自己的设置始终优先。只要 <code>.kscript/agents</code> 存在，编辑器就会在保存时像更新 <code>AGENTS.md</code> 一样更新这个文件。",
-"mqSjOsDinEqQohLFpE4ZWp":"<a href=\"#tools\">工具</a>",
 "mrfai_bFnFommC0XUjWmkh":"Claude Code。",
 "nSV55DGJuWRrL1HprmrsqE":"Cursor",
 "p-3l3JB_HXEfbsxXhcMDYa":"<a href=\"../../guide/mcp/what-the-assistant-gets.html\">助手能获取什么</a>",

@@ -40,7 +40,6 @@
 "LI2V6BgDZFnL3Wqw43aUWA":"<code>list_make_commands</code> は、プロジェクトの <code>kscript make</code> テンプレート（組み込みのものと <code>_templates/</code>）と、プロジェクトのテンプレートを一覧表示します。",
 "LeZY-xNX3kPBuPJ3E2ThMq":"AI アシスタント（MCP）",
 "MYkuPvEZEFGgWNeE8UgieC":"AIコーディングアシスタントは多くの言語に精通していますが、KScript、またはお使いのバージョンについては知らない場合があります。<code>kscript mcp</code> を使うと、これらのドキュメントを参照できるようになるため、推測に頼るのではなく、インストール済みのバージョンのリファレンスに基づいて KScript を記述できます。",
-"MjQqyr6Yehyv51Fnu7vOMi":"<a href=\"#tools\">ツール</a>",
 "MpwRO3ImoIwVsp5h41R8pZ":"VS Codeの拡張機能「KScript」は、サーバーを自動で見つけます。その他のアシスタントの場合は、<a href=\"../../guide/mcp.html#setting-it-up\">一度だけ追加</a>してください。アシスタントが必要になると、自動的に起動します:",
 "NtSooBNX_WPXEzWqDAp-lu":"代わりに http://localhost:4181/mcp で提供します。",
 "O48WhweGpwsmdeFtumpYk6":"Claude Code.",

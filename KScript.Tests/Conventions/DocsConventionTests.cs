@@ -229,7 +229,9 @@ public sealed class DocsConventionTests
             if (fence.Words.Contains(WrongMarker))
             {
                 // The mark is kept honest: an example marked wrong that checks clean has lost its point.
-                if (found.Count == 0) notWrong.Add($"{file}:{fence.Line}: marked \"{WrongMarker}\", but nothing is wrong with it.");
+                // One that names its code (```kscript wrong KS6003) is held to that code by DocsTests, even where the code
+                // is one an excerpt is let off (an unused variable, a function the example doesn't declare).
+                if (found.Count == 0 && !fence.Words.Any(w => Regex.IsMatch(w, @"^KS\d{4}$"))) notWrong.Add($"{file}:{fence.Line}: marked \"{WrongMarker}\", but nothing is wrong with it.");
                 continue;
             }
             problems.AddRange(found);

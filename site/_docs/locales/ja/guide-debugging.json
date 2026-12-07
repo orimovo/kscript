@@ -118,7 +118,6 @@
 "khLSkFiOZ4LEAsiZvHZNPW":"<a href=\"../../guide/debugging/starting-the-debugger.html\">デバッガーの起動</a>",
 "kzww6WRv2TvkYnnbO4Yd98":"<a class=\"prev\" href=\"../../guide/debugging/breakpoints.html\"><span>前へ</span>ブレークポイント</a><a class=\"next\" href=\"../../guide/debugging/the-variables-view.html\"><span>次へ</span>変数ビュー</a>",
 "lVzFRNcHpXqeMu4BDrd40f":"デバッガーは kscript debug で、標準入力と標準出力で Debug Adapter Protocol を使用します。VS Code が自動的に起動します。Debug Adapter Protocol クライアントを備えた任意のエディターから…",
-"lk-ZKgYzq1bMyKp2_8eNFb":"その他のエディタ · KScript ドキュメント",
 "nrI3UDduvl8BWSD1-_vv9L":"変数を出力するか、一時停止した行の変数を使って式を計算します: <code>p $basket_total</code>, <code>p $prices-&gt;sum()</code>。",
 "o4giCQFAvuP8S_H7nZ_Lis":"スクリプトが一時停止している間は、エディター上部のボタン(およびそのキー)でスクリプトを進められます:",
 "oB5KcGkiqcbPerIps2Zdpf":"スクリプトのデバッグにエディタは必要ありません。<code>kscript --debug</code>はターミナルでスクリプトを実行し、最初の文の前で一時停止します。現在の位置と前後の行を表示し、コマンドの入力を待ちます：",

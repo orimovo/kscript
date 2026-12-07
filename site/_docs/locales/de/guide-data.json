@@ -99,6 +99,7 @@
 "DQPRmUkD5RSq_-1ShCYgyI":"<code>string</code>, <code>email</code>, <code>handle</code> und <code>uuid</code> sind Text. E-Mail-Adressen werden ohne Beachtung der Groß- und Kleinschreibung verglichen, sodass <code>JOAN@example.com</code> <code>joan@example.com</code> findet.",
 "DStya-aq2FTausE1WzKgWz":"<a href=\"../guide/data/queries.html\">Abfragen</a>",
 "Dw-VTTuyLXIsfbu-WBHAOE":"<strong>Routen.</strong> Ein als Modell typisierter Controller-Parameter, etwa <code>fn show(post: Post)</code>, ist der Datensatz, dessen Schlüssel im Pfad steht, oder ein 404. Siehe <a href=\"../../guide/http.html\">Controller</a>.",
+"Dz7mZaWoikoyKF9xy2BNW6":"<a class=\"prev\" href=\"../guide/ai/trying-it-without-a-key.html\"><span>Zurück</span>Ausprobieren ohne Schlüssel</a><a class=\"next\" href=\"../guide/data/introduction.html\"><span>Weiter</span>Einführung</a>",
 "E-y6Koza8PjabB6OuRHa6y":"<a class=\"prev\" href=\"../../guide/data/queries.html\"><span>Zurück</span>Abfragen</a><a class=\"next\" href=\"../../guide/data/transactions.html\"><span>Weiter</span>Transaktionen</a>",
 "E6BSvDN8dD8epxk6No-Z3O":"<code>AddIndex(table:, columns:)</code> fügt einen Index hinzu, mit <code>unique</code> für einen eindeutigen, und <code>DropIndex(...)</code> entfernt ihn.",
 "E8RovAgoqAJFHlAUQlK3ij":"Eine Gehört-zu-Beziehung wird am Datensatz selbst gesetzt. <code>$post.author = $ben</code> setzt <code>author_id</code>, und <code>$post-&gt;save()</code> speichert es.",

@@ -119,6 +119,7 @@
 "VPvI_H2W2vNY4_79IIpJ7H":"<code>kscript serve --with-docs</code> stellt diese Dokumentation auch auf localhost bereit, neben der Website, mit einer Seite über dein Projekt unter <code>/project</code>:",
 "VTHzaZUTfB5sE7_oqAJdWB":"<a href=\"#routing\">Routing</a>",
 "VphbQBPDVDDhAy4WP5mxLd":"Zustand",
+"VqWtd0NpwmQmZsL_FqY9En":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>Zurück</span>CSV-Werte</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>Weiter</span>Einführung</a>",
 "VrocYfc8KknAWXy79nbbnj":"<code>kscript serve</code> fügt seine kleine Laufzeitumgebung (<code>/_ks/live.js</code>) Seiten hinzu, die <code>&lt;live&gt;</code> verwenden, sodass Seiten sie nie selbst einbinden. Wiederverwendbare Komponenten werden von selbst live, wenn ihre Templates Zustand, Handler, Bindungen oder Live-Direktiven verwenden. Verwende einen <code>&lt;live&gt;</code>-Block auf einer Seite oder wenn eine Komponente ihre Live-Wurzel anpassen muss. Jede Direktive und jeder Handler ist unter <a href=\"../../reference/directives.html\">Seiten-Direktiven</a> aufgelistet.",
 "WBJcUJ6tQFYewRFfIilmLy":"<a href=\"../guide/web/templates.html\">Templates</a>",
 "WIauoA32gQ0G8n7C2o7LIW":"KScript in Seiten · KScript-Doku",

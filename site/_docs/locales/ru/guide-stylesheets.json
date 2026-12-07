@@ -95,6 +95,7 @@
 "t5KC9TRES6fwBDvIyj0tR_":"<a href=\"#writing-stylesheets\">Написание таблиц стилей</a>",
 "tCZ1Xov09rmcU1WXFO9gg0":"Таблицы стилей автоматически подключают <code>KScript.Style</code>, поэтому его вспомогательные функции, например <code>@rem</code> и <code>@contrast_color</code>, всегда доступны. Запустите <code>kscript docs KScript.Style</code>, чтобы получить справочник по пакету.",
 "v5YfscnofcZC06pBDOHfU5":"Конфигурация проекта: <code>{$config.theme.accent}</code>.",
+"vhsTZCx7wqW2ZZFezyZyz8":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>Назад:</span> Пользовательские свойства</a><a class=\"next\" href=\"../../guide/documents.html\"><span>Далее:</span> Документы: KScript.Document</a>",
 "vuVEnmPEgWhD72FNjD0Td9":"<a class=\"prev\" href=\"../../guide/stylesheets/introduction.html\"><span>Назад</span>Введение</a><a class=\"next\" href=\"../../guide/stylesheets/sizes.html\"><span>Далее</span>Размеры</a>",
 "wGiRqM4TrGIQRLTh2sqbzP":"С <code>--out</code>, если две таблицы стилей должны быть записаны в один и тот же файл, ничего не собирается, и команда сообщает, какие это файлы.",
 "wxW-1pe1ceTF4oWMLu40-R":"Раздача таблиц стилей",

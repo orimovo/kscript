@@ -288,6 +288,7 @@
 "fo2mQ4gkgjf3iBXxmRbsMa":"소프트 삭제",
 "fwd0Jfur_UcZTKrhHOWHyF":"같은 작업을 add_bio라는 이름으로 합니다.",
 "g3j74afxxCMkMQd3fNAusH":"설정이 없으면 데이터베이스는 프로젝트 폴더의 data/app.sqlite이며, DATABASE_URL 환경 변수가 설정되어 있으면 그 값을 사용합니다. 다른 데이터베이스를 사용하려면 …에서 연결을 나열하세요.",
+"gCyNIeUOdnol2GXoPid83t":"<a class=\"prev\" href=\"../guide/ai/trying-it-without-a-key.html\"><span>이전</span>키 없이 사용해 보기</a><a class=\"next\" href=\"../guide/data/introduction.html\"><span>다음</span>소개</a>",
 "gDOzeG5LYP8HbUeZRK1faW":"관계 읽기",
 "gMMMjKTVP5KIIv9ECT34pS":"레코드 생성",
 "gR4iOKMU2QxrMZqHkRWrLA":"<code>date</code>는 ISO 순서의 텍스트로 저장되므로 날짜가 올바르게 정렬되고 비교됩니다.",

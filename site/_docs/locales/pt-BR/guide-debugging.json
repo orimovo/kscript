@@ -57,7 +57,6 @@
 "M1OBoLwFpCnPRhsryIpVdC":"<a href=\"../guide/debugging.html\" aria-current=\"page\">Depuração</a>",
 "MSsqtArL_XLvUU1OUN4-rN":"Para ver a exceção do .NET e o rastreamento de pilha por trás de um erro, que <code>--debug</code> mostrou antes de executar o depurador, use <code>--stack-trace</code>.",
 "NDMx7UXfv5b0Rw1SoyfLJ3":"<span class=\"code-lang\">lua</span>",
-"NGlqNh3moB6kxedK9qfmbr":"Outros editores · Documentação do KScript",
 "NRgCjwdMgrW9AKaZWgYL8i":"Pausa na primeira linha dentro da função chamada pela linha. Em uma linha sem chamada, o mesmo que Passar por cima.",
 "NyUWTxAk8jeYC2-PSZA6mb":"Pausando em erros · Documentação do KScript",
 "OLkjXXxAxWybKY6niV21vZ":"<a class=\"prev\" href=\"../../guide/debugging/other-editors.html\"><span>Anterior</span>Outros editores</a><a class=\"next\" href=\"../../guide/timings.html\"><span>Próximo</span>Tempos</a>",

@@ -58,6 +58,7 @@
 "dKhjmQhgTSjpeeCsRfKe_Y":"<a href=\"../guide/storage/the-persons-own-settings.html\">Los ajustes propios de la persona</a>",
 "e0WwLPz-T7yHUxnq6Kh7ns":"<a href=\"#listing-deleting-and-clearing\">Listar, eliminar y vaciar</a>",
 "elxBIckJyYiJj0GCZJrHBb":"<a href=\"#reading-typed-settings\">Leer ajustes con tipo</a>",
+"fO9I9R7_YLdLABgz8k8GMc":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>Anterior</span>Tareas de prueba</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "fs8od2y7M9ug5DZJXf6fe_":"<a class=\"prev\" href=\"../../guide/storage/the-persons-own-settings.html\"><span>Anterior</span>Los ajustes propios de la persona</a><a class=\"next\" href=\"../../guide/cache.html\"><span>Siguiente</span>Caché: KScript.Cache</a>",
 "g5I4_iNZmkEJhOcNDCoYOM":"<a class=\"prev\" href=\"../../guide/storage/reading-and-writing-files.html\"><span>Anterior</span>Lectura y escritura de archivos</a><a class=\"next\" href=\"../../guide/storage/where-storage-works.html\"><span>Siguiente</span>Dónde funciona el almacenamiento</a>",
 "gKT50UQaIWHv4w5_CH4kfN":"Puedes usar KScript.Storage en scripts, aplicaciones de escritorio y en los controladores de kscript serve. En un controlador, las carpetas de la aplicación son el único lugar fuera de la carpeta del sitio al que puede acceder...",

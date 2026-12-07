@@ -101,6 +101,7 @@
 "BQZigDDF9NpEmtxUSHUHmP":"<a href=\"#raw-sql\">原生SQL</a>",
 "BSpC04W61aZvCUMLnU_ZYA":"查询 · KScript 文档",
 "BbTDy-U-MQ9tJnwL_1Tpgv":"要开始使用，请导入该包并声明一个模型：",
+"Bd18v6suxOUKrJhm9_9_iS":"<a class=\"prev\" href=\"../guide/ai/trying-it-without-a-key.html\"><span>上一页</span>无密钥试用</a><a class=\"next\" href=\"../guide/data/introduction.html\"><span>下一页</span>简介</a>",
 "BdGh5sc5Dbt1pFEMCESb73":"模型无需任何胶水代码即可与 KScript 的其他部分协同工作:",
 "BfR1zkahHbjRh3hQIneZee":"多对多关系通过其中间表进行链接。<code>-&gt;attach()</code> 会链接记录（或键，或两者之一的列表），并保留已存在的链接。<code>-&gt;detach()</code> 会解除你给出的记录的链接，或解除全部链接。<code>-&gt;sync()</code> 会精确链接你给出的记录并解除其余记录的链接，<code>-&gt;toggle()</code> 则会对每条记录进行切换：",
 "Bjblkk2G_8RnqqJ8vV0HqI":"<code>UniqueViolation</code>，是一种<code>Conflict</code>，意味着保存时会让两条记录拥有相同的唯一值。<code>$e.fields</code>用于指定字段。路由会返回 409。",

@@ -32,7 +32,6 @@
 "XluV7eej_BU78wPcbhZCha":"<span class=\"f-xml\">自闭合。</span><span class=\"f-ks\">独立的语句。</span>仅限页面。放在 <span class=\"f-xml\"><code>&lt;live&gt;</code></span><span class=\"f-ks\"><code>live</code></span> 内部。",
 "YaidPldHVTqr0pA5wT4bQH":"在初始文档就绪后加载该块。",
 "ZKi7J1u1NhHeyGamSQQKmg":"<span class=\"f-xml\">自闭合。</span><span class=\"f-ks\">单独成句的语句。</span>仅用于页面。",
-"c7ENVvY4KmrOC4aRHFdzgY":"<span class=\"code-lang\">XML</span>",
 "cpPvV6HY16R-SPGCPXaaiG":"参数可以命名：<code>@stream(…, text: …, mode: …)</code>。",
 "dFonwwC6Wx1JcP98X77kmw":"要包含的文件，路径相对于当前页面。",
 "dRiFak0gnZquUQz1H3L4XG":"关于 <a href=\"../reference/methods/page_visit.html\">page_visit</a> 的值：<a href=\"../reference/methods/page_visit.html#m-click\"><code>-&gt;click()</code></a>、<a href=\"../reference/methods/page_visit.html#m-change\"><code>-&gt;change()</code></a>、<a href=\"../reference/methods/page_visit.html#m-press\"><code>-&gt;press()</code></a>、<a href=\"../reference/methods/page_visit.html#m-submit\"><code>-&gt;submit()</code></a>、<a href=\"../reference/methods/page_visit.html#m-fill\"><code>-&gt;fill()</code></a>、<a href=\"../reference/methods/page_visit.html#m-classes\"><code>-&gt;classes()</code></a>",

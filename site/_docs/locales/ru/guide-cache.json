@@ -9,6 +9,7 @@
 "3U8YCQ6IPPxr798leKXuKV":"Группы",
 "4WtKE8t6bNNRMYJ1ytBm3N":"<code>-&gt;increment()</code> прибавляет число к значению и возвращает новое. Ключ, которого нет, начинается с 0. Увеличение выполняется за один шаг, поэтому запросы и скрипты, считающие одновременно, учитываются все. Счётчик сохраняет ограничение по времени, с которым был создан, если вы не зададите новое:",
 "5mLJ8U_foYPSCWp6O_zjIa":"<a class=\"prev\" href=\"../../guide/cache/using-the-cache.html\"><span>Назад</span>Использование кэша</a><a class=\"next\" href=\"../../guide/cache/time-limits.html\"><span>Далее</span>Ограничения по времени</a>",
+"68olrpKCn_JLA-BQXboFmb":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Назад:</span> Ограничения по времени</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Далее:</span> Тестирование скриптов: kscript test</a>",
 "7ZOG3YT5pGd3wXHfsvYdDz":"Кэширование: KScript.Cache · Документация KScript",
 "7b_gWPJD0o_-CJD0Qy_tRI":"ttl — это время хранения значения, записанное как длительность: 500ms, 30s, 10m, 2h, 1d или 1w, а также их комбинация (1h30m). Простое число означает секунды, поэтому ttl: 90 — это полторы минуты…",
 "7v0ZgytZHUtrqMxaB1tsR8":"<code>-&gt;set()</code> сохраняет значение и возвращает его. <code>-&gt;set_if_absent()</code> сохраняет его, только если ключа ещё нет (или срок истёк), и возвращает true, когда этот вызов его сохранил, что делает её простой блокировкой:",

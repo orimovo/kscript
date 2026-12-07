@@ -110,6 +110,7 @@
 "QAH0DJIeahHYTTFJ9Pybbl":"<a href=\"#files-errors-and-safety\">파일, 오류, 안전</a>",
 "QEEcj3CeK1o4CWizPqWPfD":"kscript serve --with-docs를 실행하면 이 문서도 사이트와 함께 localhost에서 제공되며, 프로젝트 정보 페이지는 /project에서 볼 수 있습니다:",
 "QJbmO6nKOSP6alcEIfn7wV":"형제 요소들의 순서를 바꾸려면, 컨테이너에 <code>on-sort</code>을 쓰고 각 자식에 고유한 <code>sort-item=&quot;{$item.id}&quot;</code>를 주세요. 사용자는 자식을 드래그하거나, 포커스를 맞춘 뒤 Alt+위쪽 또는 Alt+아래쪽 키를 누를 수 있어요. <code>sort-axis=&quot;horizontal&quot;</code>는 왼쪽에서 오른쪽으로 읽는 목록에 알맞아요. 핸들러는 <code>$event.item</code>, <code>$event.from</code>, <code>$event.index</code>(0부터 셈)과 제안된 <code>$event.order</code>을 받아요. 저장하기 전에 순서를 확인하세요.",
+"QNdSk94My0-WSCcklz7qc7":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>이전</span>CSV 값</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>다음</span>소개</a>",
 "QOyzYkhrynFyeHunib0WbM":"<a href=\"../../guide/web/routing.html\">라우팅</a>",
 "RCf61ibY59uWSWuhwD68Dc":"바인딩 입력",
 "RTqkvZKgC2SShFTjnJe5rd":"<a href=\"#keeping-elements\">요소 유지하기</a>",

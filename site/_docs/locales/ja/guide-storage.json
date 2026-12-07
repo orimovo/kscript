@@ -23,6 +23,7 @@
 "FFcqV7WHIG8FNh4GP4eBQy":"フォルダーは、初めてそこに何かが書き込まれたときに作成されます。まだ何も保存していないアプリから読み込むと、エラーではなく既定値が返ります。",
 "GfK1wuPS-LYM7JSDMuepBI":"<a href=\"../../guide/storage/the-folders.html\" aria-current=\"page\">フォルダー</a>",
 "GgWlubjO6D9FFdJkPS9edv":"アプリのフォルダー: KScript.Storage · KScriptドキュメント",
+"GiNhPWP3hWGgKSKzWdsIuT":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>前へ</span>テストのタスク</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>次へ</span>はじめに</a>",
 "H2zE4eLxZiVJDlrAsXY9dk":"<code>@storage(kind)</code> はアプリのフォルダの1つを返します。種類は、省略した場合 <code>data</code> になります：",
 "HAdhKiNmCnQQIXOjKZN-Bm":"フォルダーの中のフォルダー",
 "HZBnyYz5boCEJMik1c6r29":"ドキュメントの「試してみる」ボックスでは KScript.Storage は実行されません。これは、例のフォルダの外に書き込むためです。",

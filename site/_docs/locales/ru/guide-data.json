@@ -173,6 +173,7 @@
 "Oli9aFKLn2Dg0smQqLfZuo":"Транзакции · Документация KScript",
 "OzusiEQG340E1L09oAhd9L":"Подсчёт запросов",
 "P52gbpRRFlJP9rX-Sr7Wja":"<a href=\"#running-and-rolling-back\">Выполнение и откат</a>",
+"P9xl9k51UJZjkjyFnR4KUl":"<a class=\"prev\" href=\"../guide/ai/trying-it-without-a-key.html\"><span>Назад</span>Пробный запуск без ключа</a><a class=\"next\" href=\"../guide/data/introduction.html\"><span>Далее</span>Введение</a>",
 "PIhOOrcK1onuMmcdmoVF1l":"<a class=\"prev\" href=\"../../guide/data/creating-and-updating-records.html\"><span>Назад</span>Создание и обновление записей</a><a class=\"next\" href=\"../../guide/data/relations.html\"><span>Далее</span>Связи</a>",
 "PUtIXbcY2QH-CjLCyDaN-S":"<a class=\"prev\" href=\"../../guide/data.html\"><span>Назад</span>Базы данных: KScript.Data</a><a class=\"next\" href=\"../../guide/data/models.html\"><span>Далее</span>Модели</a>",
 "P_CB_PSzjukV-OTBjd_dee":"В <a href=\"../reference/methods/query.html\">справочнике запросов</a> типы методов запросов записываются с помощью <code>Self</code>, который обозначает записи модели. <code>-&gt;find(id): Self?</code> даёт <code>Order</code> или <code>null</code>, <code>-&gt;get(): Self[]</code> — список таких записей, а <code>-&gt;value(column: Self.fields): Self[column]</code> — тип указанного вами поля, поэтому <code>Order-&gt;value(total)</code> — это <code>number</code>. Параметр с типом <code>Self.fields</code> принимает одно из имён полей модели, а <code>values...: Self</code> принимает поля и значения, каждое из которых проверяется по типу своего поля:",

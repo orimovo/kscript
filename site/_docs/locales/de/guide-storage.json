@@ -100,6 +100,7 @@
 "x8mK7BuMBzhQYGWpG_p0BY":"<a class=\"prev\" href=\"../../guide/storage/the-folders.html\"><span>Zurück</span>Die Ordner</a><a class=\"next\" href=\"../../guide/storage/the-persons-own-settings.html\"><span>Weiter</span>Die eigenen Einstellungen der Person</a>",
 "xWhU7FDp45m_Cv1wKseCnT":"Typisierte Einstellungen lesen",
 "x_sLFRvt2k7Hde2FML880j":"KScript.Cache hält seinen Dateicache im Ordner <code>cache</code> (siehe <a href=\"../guide/cache.html\">Caching</a>).",
+"xmB7pEXmXyjCniMM5mMCiz":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>Zurück</span>Testaufgaben</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>Weiter</span>Einführung</a>",
 "xmvQqqG83zK-x3r8vxWCHr":"<code>-&gt;read()</code> liefert den Text einer Datei. Fehlt die Datei, erhältst du <code>null</code> oder den Standardwert, den du angibst:",
 "yNkQr75PalBw8TgppJzbx4":"Die Ordner",
 "yigcA7yqtZTYnasJVhzO_D":"Unter Windows gehören Einstellungen in den Roaming-Ordner <code>AppData</code>, damit sie dem Benutzer auf einen anderen Computer folgen, alles andere bleibt in <code>LocalAppData</code>. macOS hält Einstellungen, Daten und Status zusammen in Application Support, wie es Mac-Apps tun. Unter Linux wird der Ordnername klein geschrieben und mit Bindestrichen getrennt, sodass <code>Life Lab</code> zu <code>life-lab</code> wird, und die Variablen <code>XDG_*</code> werden verwendet, wenn sie einen absoluten Pfad enthalten.",

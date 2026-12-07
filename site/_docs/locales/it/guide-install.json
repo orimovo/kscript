@@ -53,6 +53,7 @@
 "Ce7ylOdCQsMD2QI64xTFX1":"Con gli esempi mostrati prima come XML.",
 "ClGUHSTLMpUxgUrewLDHj7":"<a href=\"../../guide/install/editor-support.html\">Supporto per l'editor</a>",
 "CozpUZ7BsuaLm5BOCEqpQG":"<a href=\"../../guide/install/installing-by-hand.html\">Installazione manuale</a>",
+"DB44xHf5HwM1xsgdaSVH7V":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>Precedente</span>Leggere la documentazione</a><a class=\"next\" href=\"../../guide/editor.html\"><span>Successivo</span>L'editor</a>",
 "DrE0WK5Y0WK3V1VgHGOiXh":"Su Windows, esegui questo comando in PowerShell:",
 "EFvK2hGmUE0L9QEq9qLceQ":"<code>kscript version use</code> sceglie la versione che ogni cartella di questo computer esegue, a meno che un progetto non ne richieda un'altra. Una versione non ancora presente sul computer viene prima scaricata e verificata con il <code>SHA256SUMS</code> della sua release, nello stesso modo in cui <a href=\"#updating\"><code>kscript update</code></a> verifica una release:",
 "ET5Zl3RAMF4Ahbx5geZXTV":"on / off per questa esecuzione (prima del nome dello script)",
