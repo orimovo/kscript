@@ -29,10 +29,9 @@ kscript-vscode.vsix` installs a local build.
 
 ### Docs for built-ins
 
-Built-ins have no source to go to, so a client that passes `"docsPopupCommand"` in `initializationOptions` gets a
-document link on each one (`Shape`, `Validation`, `echo`, `@read`, `->count`, `string`) whose target runs that
-command with `[name, uri, line, character]`. `LanguageService.GetDocsTargets` finds them: the words whose hover links to
-the docs, minus anything the script declares itself, which keeps its usual go to definition. The server answers the
+Built-ins have no source to go to, so the server tells a client which built-in is at a spot (`Shape`, `Validation`,
+`echo`, `@read`, `->count`, `string`) through `kscript/docsAt`. `LanguageService.GetDocsTarget` finds it: the word
+whose hover links to the docs, never a name the script declares itself, which keeps its usual go to definition. The server answers the
 editor's docs requests from the same docs as `kscript docs` and `kscript mcp`, built in the background a few seconds
 after it starts (`EditorDocs` in KScript.Docs, handed to the server by `kscript lsp`, so compiled programs never load it):
 
@@ -43,10 +42,14 @@ after it starts (`EditorDocs` in KScript.Docs, handed to the server by `kscript 
 | `kscript/searchDocs` `{ query, limit? }` | `[{ name, title, kind, section, summary }]`, where `name` opens the result through `kscript/docs`. |
 | `kscript/runExample` `{ code, format?, input? }` | Runs an example in the docs sandbox: `{ output, error, exit_code, ms, truncated }`. |
 | `kscript/convertExample` `{ code, to }` | The example in the other format: `{ code }` or `{ error }`. |
+| `kscript/docsForSuggestion` `{ textDocument, range, text }` | Reads the document as if the suggestion `text` replaced `range`: `{ name }` for a built-in, `{ definition }` (a location) for one of the project's own names, or null. The VS Code pane uses it to follow the highlighted suggestion. |
 | `kscript/docsAssets` | The docs site's `docs.css` and `docs.js`, for a page that looks and runs like the site. |
 
-The VS Code extension (`src/docs.js`) shows the popup as the hover at the clicked word, opens the full page in a webview
-tab whose `fetch('/api/run')` goes to `kscript/runExample`, and adds the **KScript Docs** search pane.
+The VS Code extension (`src/docs.js`) answers Go to Definition on a built-in with a spot just past the word, so a Cmd+click
+shows the popup there (as the hover) without a permanent link underline. It opens the full page in a webview tab whose
+`fetch('/api/run')` goes to `kscript/runExample`, and adds the **KScript Docs** pane, which follows the caret through
+`kscript/docsAt` and the highlighted suggestion through `kscript/docsForSuggestion`. Built-ins are not document links, so no
+editor underlines them all the time.
 
 ## How it is built
 
@@ -60,7 +63,7 @@ tab whose `fetch('/api/run')` goes to `kscript/runExample`, and adds the **KScri
 ### Types
 
 `TypeInference` gives every expression a `TypeShape`: a type, the fields of a map and the item shape of a list.
-Shapes come from literals, the catalog's return types, `@read` files, loop and lambda items, parameter
+Shapes come from literals, the catalog's return types, `@read` JSON files, loop and lambda items, parameter
 types and defaults, and what functions return (`Analyzer.Types.cs`). A function's return type comes from its
 `value` or its `<return>`s; because a call can come before the function, `Analyzer.Analyze` repeats the analysis
 (at most five passes) until the return types stop changing. Imported files are analysed for their functions'

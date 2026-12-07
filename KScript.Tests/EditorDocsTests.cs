@@ -10,7 +10,7 @@ using KScript.Syntax;
 namespace KScript.Tests;
 
 /// <summary>
-/// Cmd-click on a built-in in the editor: the links the language server puts on built-ins, the popup's and full page's
+/// Cmd-click on a built-in in the editor: which names have docs where they are written, the popup's and full page's
 /// entry for each, the KScript Docs pane's search, and the page's Run and format tabs, as the VS Code extension asks
 /// for them.
 /// </summary>
@@ -19,7 +19,6 @@ public sealed class EditorDocsTests
     private static readonly Lazy<EditorDocs> Docs = new Lazy<EditorDocs>(() => new EditorDocs());
 
     private const string Uri = "file:///work/main.kscript";
-    private const string Popup = "kscript.docs.popup";
 
     private const string Script = """
         type Repo {
@@ -62,11 +61,7 @@ public sealed class EditorDocsTests
 
     private static JsonObject Req(int id, string method, JsonNode p = null) => new JsonObject { ["id"] = id, ["method"] = method, ["params"] = p };
 
-    private static JsonObject Init(string popup = Popup) => Req(1, "initialize", new JsonObject
-    {
-        ["capabilities"] = new JsonObject(),
-        ["initializationOptions"] = popup == null ? null : new JsonObject { ["docsPopupCommand"] = popup },
-    });
+    private static JsonObject Init() => Req(1, "initialize", new JsonObject { ["capabilities"] = new JsonObject() });
 
     private static JsonObject Open(string text = Script) => new JsonObject
     {
@@ -76,10 +71,10 @@ public sealed class EditorDocsTests
 
     private static JsonObject Doc() => new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } };
 
-    /// <summary>The server's answers to the requests, by id, after an initialize (with the popup command unless null) and the script opened.</summary>
-    private static Dictionary<int, JsonNode> Ask(EditorDocsSource docs, string popup, params JsonObject[] requests)
+    /// <summary>The server's answers to the requests, by id, after an initialize and the script opened.</summary>
+    private static Dictionary<int, JsonNode> Ask(EditorDocsSource docs, params JsonObject[] requests)
     {
-        var messages = new[] { Init(popup), new JsonObject { ["method"] = "initialized", ["params"] = new JsonObject() }, Open() }.Concat(requests)
+        var messages = new[] { Init(), new JsonObject { ["method"] = "initialized", ["params"] = new JsonObject() }, Open() }.Concat(requests)
             .Append(Req(999, "shutdown")).Append(new JsonObject { ["method"] = "exit" });
         using var input = new MemoryStream(messages.SelectMany(Frame).ToArray());
         using var output = new MemoryStream();
@@ -115,28 +110,31 @@ public sealed class EditorDocsTests
     #endregion
 
     [Fact]
-    public void Built_ins_are_links_that_show_their_docs_and_the_scripts_own_names_are_not()
+    public void Built_ins_have_docs_where_they_are_written_and_the_scripts_own_names_do_not()
     {
-        JsonArray links = Ask(Source(), Popup, Req(2, "textDocument/documentLink", Doc()))[2].AsArray();
-        var docsLinks = links.Where(l => l["target"].GetValue<string>().StartsWith("command:" + Popup + "?", StringComparison.Ordinal)).ToList();
-        var words = docsLinks.Select(l => WordAt(l["range"])).ToList();
-
-        foreach (string word in new[] { "Shape", "Validation", "echo", "@read", "upper", "try", "catch", "throw", "string" })
-            Assert.True(words.Contains(word), word + " is not a link: " + string.Join(", ", words));
-        Assert.Equal(2, words.Count(w => w == "Validation"));
-        // The script's own type and function go to their definitions, as before; variables and fields aren't built-ins.
-        foreach (string word in new[] { "Repo", "load", "@load", "path", "repo", "name", "message", "err" })
-            Assert.DoesNotContain(word, words);
-
-        // The link carries what the popup needs: the name to look up and where the word is.
-        JsonNode shape = docsLinks.Single(l => WordAt(l["range"]) == "Shape");
-        var args = JsonNode.Parse(System.Uri.UnescapeDataString(shape["target"].GetValue<string>().Split('?', 2)[1])).AsArray();
-        var (line, character) = Where("Shape");
-        Assert.Equal(new object[] { "Shape", Uri, line, character }, new object[] { args[0].GetValue<string>(), args[1].GetValue<string>(), args[2].GetValue<int>(), args[3].GetValue<int>() });
-        Assert.Equal("Show the KScript docs for Shape", shape["tooltip"].GetValue<string>());
-
-        JsonNode method = docsLinks.Single(l => WordAt(l["range"]) == "upper");
-        Assert.Equal("string->upper", JsonNode.Parse(System.Uri.UnescapeDataString(method["target"].GetValue<string>().Split('?', 2)[1]))[0].GetValue<string>());
+        // What a Cmd-click shows docs for, and what the KScript Docs pane follows the caret onto.
+        string[] builtIns = { "Shape", "Validation", "echo", "@read", "upper", "try", "catch", "throw", "string" };
+        string[] own = { "Repo", "load", "@load", "path", "repo", "name", "message", "err" };
+        JsonObject At(string word)
+        {
+            var (line, character) = Where(word, word is "Repo" or "load" or "message" ? 1 : 0);
+            if (word.StartsWith('@')) character++;
+            var p = Doc();
+            p["position"] = new JsonObject { ["line"] = line, ["character"] = character + 1 };
+            return p;
+        }
+        string[] words = builtIns.Concat(own).ToArray();
+        var answers = Ask(Source(), words.Select((w, i) => Req(i + 2, "kscript/docsAt", At(w))).ToArray());
+        for (int i = 0; i < words.Length; i++)
+        {
+            JsonNode answer = answers.TryGetValue(i + 2, out JsonNode found) ? found : null;
+            if (builtIns.Contains(words[i]))
+                Assert.True(answer != null, words[i] + " has no docs");
+            else
+                Assert.True(answer == null, words[i] + " is the script's own and goes to its definition, not the docs: " + answer?.ToJsonString());
+        }
+        Assert.Equal("string->upper", answers[Array.IndexOf(words, "upper") + 2]["name"].GetValue<string>());
+        Assert.Equal("Shape", WordAt(answers[2]["range"]));
     }
 
     [Fact]
@@ -149,7 +147,7 @@ public sealed class EditorDocsTests
             p["position"] = new JsonObject { ["line"] = line, ["character"] = character + 2 };
             return p;
         }
-        var answers = Ask(Source(), Popup,
+        var answers = Ask(Source(),
             Req(2, "textDocument/hover", At("Shape", 0)),
             Req(3, "textDocument/hover", At("Validation", 0)),
             Req(4, "textDocument/hover", At("Validation", 1)));
@@ -165,12 +163,11 @@ public sealed class EditorDocsTests
     }
 
     [Fact]
-    public void An_editor_without_the_popup_gets_no_docs_links()
+    public void Built_ins_are_never_document_links_so_the_editor_never_underlines_them()
     {
-        JsonArray withoutPopup = Ask(Source(), null, Req(2, "textDocument/documentLink", Doc()))[2].AsArray();
-        Assert.DoesNotContain(withoutPopup, l => l["target"].GetValue<string>().StartsWith("command:", StringComparison.Ordinal));
-        JsonArray withoutDocs = Ask(null, Popup, Req(2, "textDocument/documentLink", Doc()))[2].AsArray();
-        Assert.DoesNotContain(withoutDocs, l => l["target"].GetValue<string>().StartsWith("command:", StringComparison.Ordinal));
+        // Editors underline every document link all the time; Cmd-click on a built-in goes through definition instead.
+        JsonArray links = Ask(Source(), Req(2, "textDocument/documentLink", Doc()))[2].AsArray();
+        Assert.DoesNotContain(links, l => l["target"].GetValue<string>().StartsWith("command:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -183,7 +180,7 @@ public sealed class EditorDocsTests
             p["position"] = new JsonObject { ["line"] = line, ["character"] = character + 1 };
             return p;
         };
-        var answers = Ask(Source(), Popup,
+        var answers = Ask(Source(),
             Req(2, "kscript/docsAt", at("Shape", 0)),
             Req(3, "kscript/docsAt", at("Validation", 0)),
             Req(4, "kscript/docsAt", at("echo", 0)),
@@ -196,9 +193,38 @@ public sealed class EditorDocsTests
     }
 
     [Fact]
+    public void A_highlighted_suggestion_is_read_as_if_it_had_been_picked()
+    {
+        // The Docs pane follows the suggestion list: VS Code says what the highlighted item would insert, and where.
+        JsonObject Suggest(string replaced, string text, int nth = 0)
+        {
+            var (line, character) = Where(replaced, nth);
+            var p = Doc();
+            p["range"] = new JsonObject
+            {
+                ["start"] = new JsonObject { ["line"] = line, ["character"] = character },
+                ["end"] = new JsonObject { ["line"] = line, ["character"] = character + replaced.Length },
+            };
+            p["text"] = text;
+            return p;
+        }
+        var answers = Ask(Source(),
+            Req(2, "kscript/docsForSuggestion", Suggest("upper()", "lower()")),
+            Req(3, "kscript/docsForSuggestion", Suggest("load", "load", 1)),
+            Req(4, "kscript/docsForSuggestion", Suggest("@read", "@now")),
+            Req(5, "kscript/docsForSuggestion", Suggest("upper()", "")));
+        Assert.Equal("string->lower", answers[2]["name"].GetValue<string>());
+        // The script's own function: where it is declared, for the pane to show its doc comment and first lines.
+        Assert.Equal(Uri, answers[3]["definition"]["uri"].GetValue<string>());
+        Assert.Equal(Where("fn load").Line, answers[3]["definition"]["range"]["start"]["line"].GetValue<int>());
+        Assert.Equal("@now", answers[4]["name"].GetValue<string>());
+        Assert.False(answers.TryGetValue(5, out JsonNode nothing) && nothing != null, "an empty suggestion shows nothing");
+    }
+
+    [Fact]
     public void An_error_type_entry_has_its_signature_docs_and_a_runnable_example()
     {
-        JsonNode shape = Ask(Source(), Popup, Req(2, "kscript/docs", new JsonObject { ["name"] = "Shape" }))[2];
+        JsonNode shape = Ask(Source(), Req(2, "kscript/docs", new JsonObject { ["name"] = "Shape" }))[2];
         Assert.Equal("Shape", shape["title"].GetValue<string>());
         Assert.Equal("error type", shape["kind"].GetValue<string>());
         Assert.Equal("error Shape extends Type", shape["signature"].GetValue<string>());
@@ -260,7 +286,7 @@ public sealed class EditorDocsTests
     [Fact]
     public void The_pane_searches_names_and_guides()
     {
-        var answers = Ask(Source(), Popup,
+        var answers = Ask(Source(),
             Req(2, "kscript/searchDocs", new JsonObject { ["query"] = "Shape", ["limit"] = 10 }),
             Req(3, "kscript/searchDocs", new JsonObject { ["query"] = "errors" }),
             Req(4, "kscript/searchDocs", new JsonObject { ["query"] = "  " }));
@@ -278,7 +304,7 @@ public sealed class EditorDocsTests
     [Fact]
     public void The_page_runs_and_converts_examples_through_the_server()
     {
-        var answers = Ask(Source(), Popup,
+        var answers = Ask(Source(),
             Req(2, "kscript/runExample", new JsonObject { ["code"] = "$fruit = ['plum', 'fig']\necho $fruit->count()", ["format"] = "kscript" }),
             Req(3, "kscript/convertExample", new JsonObject { ["code"] = "echo 'hi'", ["to"] = "xml" }),
             Req(4, "kscript/convertExample", new JsonObject { ["code"] = "<kscript><echo", ["to"] = "kscript" }),
@@ -291,7 +317,7 @@ public sealed class EditorDocsTests
         Assert.False(string.IsNullOrEmpty(answers[5]["css"].GetValue<string>()));
 
         // A kscript without the docs says so instead of failing.
-        var none = Ask(null, Popup, Req(2, "kscript/runExample", new JsonObject { ["code"] = "echo 1" }), Req(3, "kscript/docs", new JsonObject { ["name"] = "Shape" }));
+        var none = Ask(null, Req(2, "kscript/runExample", new JsonObject { ["code"] = "echo 1" }), Req(3, "kscript/docs", new JsonObject { ["name"] = "Shape" }));
         Assert.Contains("can't run examples", none[2]["error"].GetValue<string>());
         Assert.Null(none[3]);
     }

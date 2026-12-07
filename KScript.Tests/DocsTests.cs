@@ -1308,6 +1308,66 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         Assert.DoesNotContain(Directory.GetDirectories(Path.GetTempPath(), "kscript-docs-*"), d => !before.Contains(d) && !d.Contains("-test-"));
     }
 
+    [Fact]
+    public async Task Kscript_docs_opens_the_docs_already_running_instead_of_starting_another_server()
+    {
+        using var stop = new CancellationTokenSource();
+        int port = DocsCommand.FreePort(DocsCommand.DefaultPort + 9);
+        string first = null;
+        var server = Task.Run(() => DocsCommand.Run(new[] { "--port", port.ToString(), "--syntax", "xml" }, TextWriter.Null, TextWriter.Null, stop.Token, url => first = url));
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (first == null && DateTime.UtcNow < deadline && !server.IsCompleted) await Task.Delay(50);
+        Assert.Equal($"http://localhost:{port}", first);
+
+        // The running server says it is KScript's docs, from this kscript, showing XML examples.
+        using (var http = new HttpClient())
+        {
+            string about = await http.GetStringAsync($"http://localhost:{port}{DocsCommand.AboutPath}");
+            Assert.Contains($"\"app\":\"{DocsCommand.AboutApp}\"", about);
+            Assert.Contains($"\"version\":\"{DocsCommand.Version}\"", about);
+            Assert.Contains("\"format\":\"xml\"", about);
+        }
+
+        // kscript docs with no --port (what the editor's "Open docs" runs) opens that one at the search and exits.
+        var output = new StringWriter();
+        string opened = null;
+        Assert.Equal(0, DocsCommand.Run(new[] { "--syntax", "xml", "replace" }, output, TextWriter.Null, CancellationToken.None, url => opened = url));
+        Assert.Equal($"http://localhost:{port}/?q=replace", opened);
+        Assert.Contains($"KScript docs are already running: http://localhost:{port}/?q=replace", output.ToString());
+
+        stop.Cancel();
+        Assert.Equal(0, await server.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.False(File.Exists(Path.Combine(DocsCommand.RunningFolder, port.ToString())), "a stopped server takes its note away");
+    }
+
+    [Fact]
+    public void A_noted_port_that_is_closed_or_not_kscripts_docs_is_never_opened()
+    {
+        Directory.CreateDirectory(DocsCommand.RunningFolder);
+        // A note left by a server that was killed: nothing listens there now, so the note is tidied away.
+        int closed = DocsCommand.AnyFreePort();
+        string closedNote = Path.Combine(DocsCommand.RunningFolder, closed.ToString());
+        File.WriteAllText(closedNote, "1");
+        // A port another program has taken since: it answers, but not as KScript's docs.
+        var other = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        int taken = ((IPEndPoint)other.LocalEndpoint).Port;
+        string takenNote = Path.Combine(DocsCommand.RunningFolder, taken.ToString());
+        File.WriteAllText(takenNote, "1");
+        try
+        {
+            string found = DocsCommand.RunningDocs("xml", mustMatchFormat: false);
+            Assert.NotEqual($"http://localhost:{closed}", found);
+            Assert.NotEqual($"http://localhost:{taken}", found);
+            Assert.False(File.Exists(closedNote));
+        }
+        finally
+        {
+            other.Stop();
+            File.Delete(takenNote);
+        }
+    }
+
     /// <summary>
     /// Codes that mean an example in a guide is out of step with the code: something it uses was removed, renamed or
     /// deprecated, or takes different arguments now.
