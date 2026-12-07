@@ -30,6 +30,11 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
     public TimeLimitFramework(IMessageSink messageSink) : base(messageSink)
     {
+        // Many tests wait on a server, a debugger or a language server running on the thread pool while xUnit runs
+        // others beside them. The pool starts with one thread per core and adds about one a second when they are all
+        // busy, so on a two-core runner a test could wait seconds for a thread: start with enough for that.
+        ThreadPool.GetMinThreads(out int workers, out int io);
+        ThreadPool.SetMinThreads(Math.Max(workers, 32), Math.Max(io, 32));
     }
 
     protected override ITestFrameworkExecutor CreateExecutor(AssemblyName assemblyName) =>
