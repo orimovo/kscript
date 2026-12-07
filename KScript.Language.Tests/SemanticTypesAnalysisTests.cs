@@ -181,7 +181,8 @@ namespace KScript.Language.Tests
             Assert.Contains(tokens, t => a.Source[t.Span] == "uuid" && t.Type == SemanticTokenType.Type);
             Assert.Contains(tokens, t => a.Source[t.Span] == "int" && t.Type == SemanticTokenType.Type);
             Assert.DoesNotContain(tokens, t => a.Source[t.Span] == "v" && t.Type == SemanticTokenType.Type);
-            Assert.Contains(tokens, t => a.Source[t.Span] == "/a+/i" && t.Type == SemanticTokenType.Regexp);
+            // A regex has no token, so the grammar's colours for its parts show (editors/vscode/test/unit/grammar-code.test.js).
+            Assert.DoesNotContain(tokens, t => a.Source[t.Span].Contains("a+"));
             Assert.Contains(tokens, t => a.Source[t.Span] == "joan@example.com" && t.Type == SemanticTokenType.String);
         }
 
