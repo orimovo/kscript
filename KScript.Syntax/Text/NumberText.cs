@@ -11,6 +11,9 @@ namespace KScript.Syntax.Text
             number = 0;
             string t = text?.Trim();
             if (string.IsNullOrEmpty(t)) return false;
+            // A finite number starts with a digit or a point, after its sign: most text is turned away here, before parsing.
+            char first = t[0] is '+' or '-' && t.Length > 1 ? t[1] : t[0];
+            if (first is not ((>= '0' and <= '9') or '.')) return false;
             if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed) || !double.IsFinite(parsed)) return false;
             number = parsed;
             return true;

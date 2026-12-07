@@ -200,6 +200,32 @@ namespace KScript.Runtime
             }
         }
 
+        // The compiled body a plain call last used, and the interpreter it was compiled by (see TryCallPlain).
+        private FastBlocks.LambdaBody plainBody;
+        private Interpreter plainFor;
+
+        /// <summary>
+        /// A call from a built-in (->map(fn), ->filter(fn), ...) with values in their places, done as <see cref="Call"/>
+        /// would do it but with no context made: for a lambda whose body keeps its parameters in slots and whose
+        /// parameters have no types. False (and nothing run) for anything else, which takes <see cref="Call"/>.
+        /// </summary>
+        internal bool TryCallPlain(Interpreter interpreter, object[] args, out object result)
+        {
+            result = null;
+            if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
+            FastBlocks.LambdaBody body = plainBody;
+            if (body == null || !ReferenceEquals(plainFor, interpreter))
+            {
+                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                    || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
+                plainBody = body = made;
+                plainFor = interpreter;
+            }
+            if (Unbound(args)) return false;
+            result = body.RunArgs(Closure, args, Node.Parameters.Count);
+            return true;
+        }
+
         private static bool Unbound(IReadOnlyList<object> args)
         {
             for (int i = 0; i < args.Count; i++)
@@ -850,7 +876,8 @@ namespace KScript.Runtime
         }
 
         /// <summary>Calls a function value with these arguments.</summary>
-        public object Call(ICallable fn, params object[] args) => Interpreter.Call(fn, args, null, Scope, Module);
+        public object Call(ICallable fn, params object[] args) =>
+            fn is Lambda lambda && lambda.TryCallPlain(Interpreter, args, out object result) ? result : Interpreter.Call(fn, args, null, Scope, Module);
 
         public KScriptException Error(KScript.Syntax.Wording message, string type = "Error") => new KScriptException(message, type);
     }

@@ -30,6 +30,8 @@ namespace KScript.Runtime
         private static bool TakesIndex(ICallable f) => f switch
         {
             UserFunction u => u.Parameters.Count >= 2,
+            // A lambda leaves out arguments past its parameters, so one that names no index isn't given it.
+            Lambda l => l.Node.Parameters.Count >= 2,
             NativeFunction => false,
             _ => true,
         };
@@ -202,7 +204,14 @@ namespace KScript.Runtime
             });
             p.Method(l, "filter", "fn(item, index?)", "The items for which fn(item, index) is true.", l, (t, c) => ListFilters.Where(L(t), (x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))));
             p.Method(l, "reject", "fn(item, index?)", "The items for which fn is false.", l, (t, c) => ListFilters.Where(L(t), (x, i) => !Values.Truthy(Apply(c, c.Fn(0), x, i))));
-            p.Method(l, "map", "fn(item, index?)", "A new list with fn(item, index) applied to each item.", l, (t, c) => L(t).Select((x, i) => Apply(c, c.Fn(0), x, i)).ToList());
+            p.Method(l, "map", "fn(item, index?)", "A new list with fn(item, index) applied to each item.", l, (t, c) =>
+            {
+                List<object> items = L(t);
+                ICallable fn = c.Fn(0);
+                var mapped = new List<object>(items.Count);
+                for (int i = 0; i < items.Count; i++) mapped.Add(Apply(c, fn, items[i], i));
+                return mapped;
+            });
             p.Method(l, "flat_map", "fn(item, index?)", "Maps each item, then spreads each result list by one level.", l, (t, c) =>
             {
                 ICallable fn = c.Fn(0);
