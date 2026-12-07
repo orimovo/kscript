@@ -40,6 +40,9 @@ h2 { font-size: clamp(28px, 3.6vw, 44px); }
 h3 { font-size: 21px; letter-spacing: -0.015em; }
 p { margin: 0.7em 0 0; }
 code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligatures: none; }
+/* Inline code in prose stays whole: the chip moves to the next line as one box, and only one
+   longer than a whole line wraps inside itself. */
+:where(:not(pre)) > code:where(:not([class])) { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 :focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
 ::selection { background: var(--violet); color: #fff; }
 
