@@ -288,7 +288,9 @@ namespace KScript.Docs
         {
             if (target.Length == 0) return anchor;
             string file = target.Replace("docs/", string.Empty);
-            Guide guide = Guides.FirstOrDefault(g => string.Equals(g.File, file, StringComparison.OrdinalIgnoreCase));
+            // A method guide (docs/methods/) links a guide as ../convert.md.
+            Guide guide = Guides.FirstOrDefault(g => string.Equals(g.File, file, StringComparison.OrdinalIgnoreCase))
+                ?? (file.StartsWith("../", StringComparison.Ordinal) ? Guides.FirstOrDefault(g => string.Equals(g.File, file.Substring(3), StringComparison.OrdinalIgnoreCase)) : null);
             if (guide != null)
                 return !includeInstallGuide && guide.Slug == "install"
                     ? $"{Repository}/blob/master/docs/{guide.File}{anchor}"
