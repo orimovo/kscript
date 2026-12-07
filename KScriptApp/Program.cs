@@ -949,6 +949,11 @@ namespace KScript
                 return ListEnvironments(args.Skip(1).ToArray());
             }
 
+            if (args[0] == "deploy")
+            {
+                return Deploy(args.Skip(1).ToArray());
+            }
+
             // kscript run app.kscript is kscript app.kscript. kscript run on its own runs the project's entry script.
             if (args[0] == "run")
             {
@@ -1101,6 +1106,76 @@ namespace KScript
             else if (picked.Declared == null) cli.Line($"  kscript run uses {picked.Name} ({picked.Reason}), which only has settings: no file in {RunEnvironments.Folder}/ declares it.");
             else cli.Line($"  kscript run uses {picked.Name}: {picked.Reason}. kscript run --plan shows what it would do.");
             return ExitCodes.Ok;
+        }
+
+        /// <summary>
+        /// kscript deploy [environment] [--plan | --rollback | --upload folder --to path]: puts the project where its
+        /// environment's deploy provider says, through that provider's deploy, rollback or upload.
+        /// </summary>
+        int Deploy(string[] args)
+        {
+            string named = null, upload = null, to = null;
+            bool plan = false, rollback = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                switch (a)
+                {
+                    case "--plan": plan = true; break;
+                    case "--rollback": rollback = true; break;
+                    case "--upload" or "--to":
+                        if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                        {
+                            new KScript.Output.CliOutput(Error).Error(a == "--upload" ? "--upload needs the folder to copy: kscript deploy --upload dist --to v/0.63.0." : "--to needs where the files go, below the deploy folder: --to v/0.63.0.");
+                            return ExitCodes.Usage;
+                        }
+                        if (a == "--upload") upload = args[++i];
+                        else to = args[++i];
+                        break;
+                    default:
+                        if (a.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            Error.WriteLine(CliReference.UnknownOption("deploy", a));
+                            return ExitCodes.Usage;
+                        }
+                        if (named != null)
+                        {
+                            new KScript.Output.CliOutput(Error).Error($"kscript deploy takes one environment, not {named} and {a}.");
+                            return ExitCodes.Usage;
+                        }
+                        named = a;
+                        break;
+                }
+            }
+            if ((plan ? 1 : 0) + (rollback ? 1 : 0) + (upload != null ? 1 : 0) > 1)
+            {
+                new KScript.Output.CliOutput(Error).Error("Give one of --plan, --rollback and --upload.");
+                return ExitCodes.Usage;
+            }
+            if ((upload == null) != (to == null))
+            {
+                new KScript.Output.CliOutput(Error).Error(upload == null ? "--to goes with --upload: kscript deploy --upload dist --to v/0.63.0." : "--upload needs --to, where the files go below the deploy folder: --to v/0.63.0.");
+                return ExitCodes.Usage;
+            }
+            string from = upload == null ? null : Path.GetFullPath(Path.Combine(WorkingFolder.Current, upload));
+            if (from != null && !Directory.Exists(from))
+            {
+                new KScript.Output.CliOutput(Error).Error($"There is no folder at '{upload}' to upload.");
+                return ExitCodes.Usage;
+            }
+
+            KScript.Running.EnvironmentLaunch launch = KScript.Running.EnvironmentLaunch.PrepareDeploy(WorkingFolder.Current, named, Out, Error, out int failed);
+            if (launch == null) return failed;
+            EnvironmentName = launch.Name;
+            if (plan)
+            {
+                launch.WriteDeployPlan(Out);
+                return ExitCodes.Ok;
+            }
+            launch.WriteDeployHeader();
+            if (rollback) return launch.Deploy("rollback");
+            if (from != null) return launch.Deploy("upload", from, to.Replace('\\', '/').Trim('/'));
+            return launch.Deploy("deploy");
         }
 
         /// <summary>kscript run --plan [folder]: what running the project would do in its environment, without doing it.</summary>

@@ -45,6 +45,7 @@
 "Z8xtWcK4E9zWf1GcMZvR9j":"Uno scope. Mantiene le righe del proprietario corrente. Fuori da una richiesta (test, job o script), indica l'utente: ->mine(as: $user).",
 "ZCvnK55DF_vAW-dgCxUi_w":"Una persona con un account. KScript.Auth conserva gli utenti in questo modello quando\nkscript.json contiene &quot;http&quot;: { &quot;auth&quot;: { &quot;users&quot;: &quot;User&quot; } }: @register ne crea\nuno, e @user() è quello attualmente connesso. Viene fornito con KScript.Auth; kscript\npublish User lo copia nella cartella dei modelli del progetto, dove si possono modificare i suoi campi\ne la sua chiave.",
 "_NI2nRxmjPRiHAFHaNno9S":"True quando il record appartiene a chi sta effettuando la richiesta.",
+"__L41IC3rtaqPXupr97DJP":"Un provider può fare di più avendo più metodi. Uno in cui gira un ambiente (-&gt;run(in: Docker)) ha start(setup), run_script(setup, script, args), stop(setup), status(setup) e logs(setup, service, follow). Uno che fa il deploy (-&gt;deploy(to: Server(...))) ha deploy(setup), rollback(setup), upload(setup, from, to) e plan(setup), i passaggi che elenca kscript deploy --plan.",
 "aUNQBFniRKMErVQVh2xPzm":"<a href=\"../reference/models.html\" aria-current=\"page\">Modelli e mixin</a>",
 "c9A06ClbKfOZQOLXgQa-3u":"<a href=\"#decl-host\">Host</a>",
 "ekEvZxBIcfFLZT3aXl4ksR":"<code>Provider</code> <span class=\"muted\">tipo in <a href=\"../reference/run.html\">KScript.Run</a></span>",

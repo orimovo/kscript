@@ -8,7 +8,9 @@ import KScript.Run
 /// A provider can do more by having more methods. One a setup runs in
 /// (->run(in: Docker)) has start(setup), run_script(setup, script, args),
 /// stop(setup), status(setup) and logs(setup, service, follow). One that
-/// deploys has deploy(setup), rollback(setup) and upload(setup, from, to).
+/// deploys (->deploy(to: Server(...))) has deploy(setup), rollback(setup),
+/// upload(setup, from, to) and plan(setup), the steps kscript deploy --plan
+/// lists.
 type Provider {
   fn provide(setup: Setup);
 }

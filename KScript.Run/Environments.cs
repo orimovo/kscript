@@ -59,6 +59,9 @@ namespace KScript.Running
         /// <summary>What the project runs in: null for Host (this machine), else the runtime provider.</summary>
         public Record RunsIn => this["runs_in"] is Record r && r.Type.Name != "Host" ? r : null;
 
+        /// <summary>Where kscript deploy puts the environment (->deploy(to:)), or null.</summary>
+        public Record DeploysTo => this["deploys_to"] as Record;
+
         /// <summary>The providers, each a record of its provider type.</summary>
         public IReadOnlyList<Record> Providers => (this["providers"] as List<object> ?? new List<object>()).OfType<Record>().ToList();
 
@@ -182,7 +185,8 @@ namespace KScript.Running
                 providers[i] = Instance(interpreter, providers[i], "->provide()");
             }
             if (setup["runs_in"] != null) setup["runs_in"] = Instance(interpreter, setup["runs_in"], "->run(in:)");
-            foreach (Record provider in providers.Cast<Record>().ToList().Prepend(setup["runs_in"] as Record).Where(p => p != null).Distinct())
+            if (setup["deploys_to"] != null) setup["deploys_to"] = Instance(interpreter, setup["deploys_to"], "->deploy(to:)");
+            foreach (Record provider in providers.Cast<Record>().ToList().Prepend(setup["runs_in"] as Record).Append(setup["deploys_to"] as Record).Where(p => p != null).Distinct())
             {
                 CallMethod(interpreter, provider, "provide", new List<object> { setup }, first.Module);
             }

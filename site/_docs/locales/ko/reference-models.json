@@ -32,6 +32,7 @@
 "LRvrEyHHWVwtfzpqm0TZrL":"데이터베이스 큐 드라이버에서 모든 재시도에 실패한 작업이에요. <code>kscript queue failed</code>이 목록을 보여줘요. <a href=\"../guide/queues.html\">더 보기</a>.",
 "MV7GNTuMnMGWS_IZy5r0i4":"<a href=\"#option-with\">with</a>",
 "Mrkn4DvisljG4aljq4jDDr":"이름이에요.",
+"Msd01dyA-LCZQXbhFBHmkG":"프로바이더는 메서드를 더 가지면 더 많은 일을 할 수 있어요. 환경이 실행되는 프로바이더(-&gt;run(in: Docker))는 start(setup), run_script(setup, script, args), stop(setup), status(setup), logs(setup, service, follow)를 가져요. 배포하는 프로바이더(-&gt;deploy(to: Server(...)))는 deploy(setup), rollback(setup), upload(setup, from, to), 그리고 kscript deploy --plan이 나열하는 단계인 plan(setup)을 가져요.",
 "NHyk6jfEYbau8qTuSMXfop":"계정 없이 앱을 쓰는 사용자예요. 브라우저마다 하나씩 주어지며, 오래 유지되는 쿠키에 저장돼요. 이 사용자가 처음으로 레코드의 소유자가 될 때 저장돼요. 키는 @guest()가 돌려주는 값이에요. KScript.Auth에 포함되어 있고, kscript publish Guest 명령으로 프로젝트의 models 폴더에 복사해 키와 필드를 바꿀 수 있어요.",
 "Pqg7GmjnTUEoJwwtX5rSuP":"<a href=\"#option-fields\">fields</a>",
 "QExoVozY7bbHyUpSNQh-A3":"이 레코드가 속한 사용자예요. 게스트가 만든 경우에는 null이에요. 사용자를 삭제하면 그 사용자의 레코드도 삭제돼요.",

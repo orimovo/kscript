@@ -74,7 +74,13 @@ namespace KScript.Running
             if (picked.Name == null) return null;
             System.Environment.SetEnvironmentVariable("KSCRIPT_ENV", picked.Name);
             if (picked.Declared == null) return null;
+            return Load(root, picked, output, error, out failed);
+        }
 
+        /// <summary>Builds the picked environment and checks its variables: null, with <paramref name="failed"/> set, when either goes wrong.</summary>
+        private static EnvironmentLaunch Load(string root, PickedEnvironment picked, TextWriter output, TextWriter error, out int failed)
+        {
+            failed = 0;
             try
             {
                 var host = KScriptHost.Console();
@@ -96,6 +102,113 @@ namespace KScript.Running
                 failed = 1;
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The environment <c>kscript deploy</c> deploys, built: the one named (or picked by --env), else the one
+        /// environment with a deploy provider (->deploy(to:)). Null, with <paramref name="failed"/> set and the reason
+        /// written, when there is none, more than one, or it has no deploy provider.
+        /// </summary>
+        public static EnvironmentLaunch PrepareDeploy(string folder, string named, TextWriter output, TextWriter error, out int failed)
+        {
+            failed = ExitCodes.Usage;
+            var cli = new CliOutput(error);
+            string manifest = ProjectConfig.Find(folder);
+            if (manifest == null)
+            {
+                cli.Error("There is no kscript.json here or above, so there is nothing to deploy. kscript deploy runs in a project.");
+                return null;
+            }
+            string root = Path.GetDirectoryName(manifest);
+            IReadOnlyList<DeclaredEnvironment> declared = RunEnvironments.Declared(root);
+            const string Example = "->deploy(to: Server(host: 'example.com', folder: '/opt/shop'))";
+            if (declared.Count == 0)
+            {
+                cli.Error($"The project has no environments, so kscript deploy doesn't know where it goes. Write one in {RunEnvironments.Folder}/production.kscript whose build says {Example}.");
+                return null;
+            }
+
+            string asked = !string.IsNullOrWhiteSpace(named) ? named.Trim() : System.Environment.GetEnvironmentVariable("KSCRIPT_ENV");
+            PickedEnvironment picked;
+            if (!string.IsNullOrWhiteSpace(asked) && asked.Trim() != RunEnvironments.None)
+            {
+                picked = RunEnvironments.Pick(root, asked);
+                if (picked.Declared == null)
+                {
+                    cli.Error($"There is no {picked.Name} environment in {RunEnvironments.Folder}/. Declared: {string.Join(", ", declared.Select(d => d.Name))}.");
+                    return null;
+                }
+                if (named != null) picked = picked with { Reason = "named on the command line" };
+            }
+            else
+            {
+                // The environments that say where they go. Building one runs only its file, so this reads each.
+                var deploying = new List<DeclaredEnvironment>();
+                foreach (DeclaredEnvironment candidate in declared.Where(d => d.Name != "test"))
+                {
+                    try
+                    {
+                        var host = KScriptHost.Console();
+                        host.WorkingDirectory = root;
+                        if (Environments.Build(host, root, new PickedEnvironment(candidate.Name, "", candidate)).DeploysTo != null) deploying.Add(candidate);
+                    }
+                    catch (KScriptException)
+                    {
+                        // A broken environment is reported when it is the one deployed.
+                    }
+                }
+                if (deploying.Count == 0)
+                {
+                    cli.Error($"No environment says where the project goes. Add {Example} to the build of the one to deploy, such as {RunEnvironments.Folder}/production.kscript.");
+                    return null;
+                }
+                if (deploying.Count > 1)
+                {
+                    cli.Error($"{string.Join(" and ", deploying.Select(d => d.Name))} each have a deploy provider. Name the one to deploy: kscript deploy {deploying[0].Name}.");
+                    return null;
+                }
+                picked = new PickedEnvironment(deploying[0].Name, "the only environment with a deploy provider", deploying[0]);
+            }
+
+            System.Environment.SetEnvironmentVariable("KSCRIPT_ENV", picked.Name);
+            EnvironmentLaunch launch = Load(root, picked, output, error, out failed);
+            if (launch == null) return null;
+            if (launch.Built.DeploysTo == null)
+            {
+                cli.Error($"{picked.Name} doesn't say where it goes. Add {Example} to its build in {Path.GetRelativePath(root, picked.Declared.Path).Replace('\\', '/')}.");
+                failed = ExitCodes.Usage;
+                return null;
+            }
+            return launch;
+        }
+
+        /// <summary>
+        /// kscript deploy: calls the deploy provider's <paramref name="method"/> (deploy, rollback or upload) with the
+        /// setup and <paramref name="args"/>, and returns its exit code. A provider without the method is an error.
+        /// </summary>
+        public int Deploy(string method, params object[] args)
+        {
+            Record target = Built.DeploysTo;
+            if (!Environments.HasMethod(target, method))
+            {
+                string signature = method == "upload" ? "fn upload(setup: Setup, from: string, to: string): int" : $"fn {method}(setup: Setup): int";
+                new CliOutput(error).Error($"{target.Type.Name} can't {(method == "deploy" ? "deploy" : method == "rollback" ? "roll back" : "upload files")}: it has no {signature}.");
+                return ExitCodes.Usage;
+            }
+            object result = Built.Call(target, method, args);
+            return result is double code ? (int)code : 0;
+        }
+
+        /// <summary>The first line kscript deploy prints: the environment, why it was picked, and where it goes.</summary>
+        public void WriteDeployHeader()
+        {
+            new CliOutput(error).Label("ENV", CliOutput.InfoCode, $"{Name} · {Built.Reason} → {Built.DeploysTo.Type.Name}");
+        }
+
+        /// <summary>kscript deploy --plan: the run plan, then the steps the deploy provider lists with plan(setup).</summary>
+        public void WriteDeployPlan(TextWriter writer)
+        {
+            WritePlan(writer, deploying: true);
         }
 
         /// <summary>The .env file the environment reads: env(file:) or .env.&lt;name&gt;.</summary>
@@ -130,7 +243,7 @@ namespace KScript.Running
         }
 
         /// <summary>What running would do, step by step, without doing any of it: kscript run --plan.</summary>
-        public void WritePlan(TextWriter writer)
+        public void WritePlan(TextWriter writer, bool deploying = false)
         {
             var cli = new CliOutput(writer);
             cli.Label("ENV", CliOutput.InfoCode, $"{Name} · {Built.Reason}");
@@ -162,6 +275,16 @@ namespace KScript.Running
                 Step("Check", $"GET {Values.ToStr(health.GetValueOrDefault("path"))} every {Values.ToStr(health.GetValueOrDefault("every"))}");
             if (Built["settings"] is Dictionary<string, object> { Count: > 0 } settings)
                 Step("Settings", string.Join(", ", settings.Keys) + " (laid over kscript." + Name + ".json)");
+            if (deploying)
+            {
+                Record target = Built.DeploysTo;
+                if (Environments.HasMethod(target, "plan") && Built.Call(target, "plan") is List<object> steps)
+                    foreach (object deployStep in steps) Step("Deploy", Values.ToStr(deployStep));
+                else Step("Deploy", target.Type.Name);
+                cli.Line();
+                cli.Line($"  Deploy it with kscript deploy {Name}.");
+                return;
+            }
             cli.Line();
             cli.Line($"  Run it with kscript run{(System.Environment.GetEnvironmentVariable("KSCRIPT_ENV") == Name && Built.Reason.StartsWith("asked", StringComparison.Ordinal) ? " --env " + Name : string.Empty)}.");
         }

@@ -188,6 +188,50 @@ kscript env   # each environment, its file, default / extends / .env file, and w
    7  Settings   app, database (laid over kscript.stage.json)
 ```
 
+## Deploying
+
+`->deploy(to:)` says where `kscript deploy` puts an environment: a deploy provider, installed by name like any other. `Server` deploys a Docker image to any machine that has Docker, over SSH:
+
+```kscript
+import KScript.Run
+
+/// The live shop, on our server, behind its web front.
+environment production {
+  fn build(setup: Setup) => $setup
+    ->run(
+      in: Docker(image: 'ghcr.io/acme/shop', read_only, memory: '256m'),
+      as: site,
+      name: 'shop-web',
+      port: 8080,
+      restart: unless_stopped,
+    )
+    ->check(path: '/up')
+    ->deploy(to: Server(
+      host: @env('DEPLOY_HOST'),
+      key: @env('DEPLOY_SSH_KEY'),
+      folder: '/opt/shop',
+      registry: { user: @env('REGISTRY_USER'), token: @env('REGISTRY_TOKEN') },
+    ))
+}
+```
+
+`kscript deploy` then builds the image, pushes it, copies the compose file to `/opt/shop`, swaps the containers to the new image and waits for `->check()`. If the check doesn't pass, the image that ran before comes back. The values come from `@env()`, so in CI they are the workflow's secrets, and nothing secret is in the project.
+
+| Command | What it does |
+| --- | --- |
+| `kscript deploy` | Deploys the one environment that has a deploy provider. With more than one, name it: `kscript deploy stage` (or `--env stage`) |
+| `kscript deploy --plan` | Builds the environment and lists the steps a deploy would take, without taking them |
+| `kscript deploy --rollback` | Starts the version that ran before the last deploy again |
+| `kscript deploy --upload dist --to v/0.63.0` | Copies a folder's files into the deploy folder, below the path `--to` names, replacing what was there in one step. The provider's upload steps run after it |
+
+The first line says which environment and where it goes, and kscript exits with the provider's exit code:
+
+```text
+   ENV  production · the only environment with a deploy provider → Server
+```
+
+An environment without `->deploy(to:)` can't be deployed; kscript says which line to add. A deploy provider is a type with `fn deploy(setup: Setup): int`, and `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)` when it can do those.
+
 ## Writing a provider
 
 A provider is a type that extends `Provider`, with `fn provide(setup: Setup)`. Save it in the project's `providers` folder, one per file: like [natives](types.md), every script in the project sees it without an import.
@@ -207,7 +251,7 @@ type Redis extends Provider {
 }
 ```
 
-`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `files:`, `command:` and `variables:`. `data:` is the folder it keeps its data in, which a runtime keeps between runs (a Docker volume), and `ready:` is a command that succeeds once it takes requests, so the project starts after it:
+`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `command:` and `variables:`. `files:` puts files and folders at paths in its container, read only: `{ '/etc/nginx/conf.d/default.conf': 'deploy/nginx.conf' }`, each a path in the project here and in the deploy folder on a server. `data:` is the folder it keeps its data in, which a runtime keeps between runs (a Docker volume), and `ready:` is a command that succeeds once it takes requests, so the project starts after it. `memory:` caps it (`'128m'`), `read_only` keeps it from writing anywhere but `/tmp`, and `networks:` names networks made outside the project that it joins as well:
 
 ```kscript
 import KScript.Run
@@ -231,7 +275,7 @@ type MySql extends Provider {
 
 A runtime provider such as Docker starts them; on this machine they're expected to be running already.
 
-A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `deploy`, `rollback` and `upload`. Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
+A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `fn deploy(setup: Setup): int`, and can have `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)`, the list of steps `kscript deploy --plan` shows (see [Deploying](#deploying)). Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
 
 ### Installing a provider
 

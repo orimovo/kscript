@@ -64,8 +64,13 @@ type Setup {
   health?: map
 
   /// The processes providers describe, each a map with name, image, package,
-  /// ports, files, command, variables, data and ready.
+  /// ports, files, command, variables, data, ready, memory, read_only and
+  /// networks.
   services: list = []
+
+  /// Where kscript deploy puts the environment: a deploy provider such as
+  /// Server.
+  deploys_to?: any
 
   /// Where the project runs and what kind of process it is. Only the arguments
   /// given change.
@@ -148,11 +153,23 @@ type Setup {
     return $this
   }
 
+  /// Where kscript deploy puts the environment: ->deploy(to: Server(host:
+  /// 'example.com', folder: '/opt/shop')). The deploy provider builds, ships and
+  /// starts it there.
+  fn deploy(to: any): Setup {
+    .deploys_to = $to
+    return $this
+  }
+
   /// A process that runs beside the project, described by a provider (or the
   /// environment itself). image: is what a container runs; package: is what
-  /// must be installed when it runs on the host. data: is the folder it keeps
-  /// its data in, which outlives a new container; ready: is a command that
-  /// succeeds once it takes requests, so the project starts after it.
+  /// must be installed when it runs on the host. files: puts project files
+  /// (or, on a server, the deploy folder's) at paths in the container, read
+  /// only. data: is the folder it keeps its data in, which outlives a new
+  /// container; ready: is a command that succeeds once it takes requests, so
+  /// the project starts after it. memory: caps it ('128m'), read_only keeps it
+  /// from writing anywhere but /tmp, and networks: names networks made outside
+  /// the project that it joins as well.
   fn service(
     name: string,
     image: string? = null,
@@ -163,6 +180,9 @@ type Setup {
     variables: map = {},
     data: string? = null,
     ready: string? = null,
+    memory: string? = null,
+    read_only: bool = false,
+    networks: list = [],
   ): Setup {
     .services = .services->filter(fn(s) => $s.name != $name) + [{
       name: $name,
@@ -174,6 +194,9 @@ type Setup {
       variables: $variables,
       data: $data,
       ready: $ready,
+      memory: $memory,
+      read_only: $read_only,
+      networks: $networks,
     }]
     return $this
   }
