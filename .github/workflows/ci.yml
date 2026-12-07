@@ -132,6 +132,9 @@ jobs:
     if: needs.changes.outputs.dotnet == 'true' || needs.changes.outputs.vscode == 'true'
     timeout-minutes: 15
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v5
 
@@ -168,6 +171,14 @@ jobs:
           name: kscript-linux-release
           path: ${{ runner.temp }}/kscript-linux-release.tar
           retention-days: 1
+
+      # A build that fails fails the run, so stop the train's Windows, macOS and AOT jobs now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
 
   # The docs in every language of the website: each piece of text the docs show needs a translation in
   # site/_docs/locales. Nothing here calls a model: whoever changes the docs' English translates the new
@@ -211,10 +222,14 @@ jobs:
 
   # The rest of CI, on a merge queue batch only. They are separate files so that a pull request's own checks show two
   # skipped lines here, not a skipped line for every job and matrix name in them.
+  # actions: write lets a job that fails cancel the rest of the run (.github/scripts/stop-run.sh).
   train-own-build:
     name: Train (Windows, macOS, Native AOT)
     needs: changes
     if: needs.changes.outputs.train == 'true'
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/ci-train-own-build.yml
     with:
       full: ${{ needs.changes.outputs.full == 'true' }}
@@ -224,6 +239,9 @@ jobs:
     name: Train (Linux tests, templates, databases, editor)
     needs: [ changes, build-linux ]
     if: needs.changes.outputs.train == 'true'
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/ci-train-linux.yml
     with:
       dotnet: ${{ needs.changes.outputs.dotnet == 'true' }}

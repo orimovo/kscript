@@ -23,7 +23,8 @@ namespace KScript.Tests;
 /// </para>
 /// <para>
 /// With <see cref="TimesVariable"/> set to a folder, every test's result and time is also written there, one line per
-/// test in <c>&lt;assembly&gt;.tsv</c>, limit or not. CI logs only the failures, and reads the slow tests from these.
+/// test in <c>&lt;assembly&gt;.tsv</c>, limit or not, and each failure in full in <c>&lt;assembly&gt;.failures.jsonl</c>.
+/// CI logs only the failures, reads the slow tests from these, and lists the failures in the job summary.
 /// </para>
 /// </summary>
 public sealed class TimeLimitFramework : XunitTestFramework
@@ -234,6 +235,7 @@ internal sealed class TimesSink : LongLivedMarshalByRefObject, IMessageSink
 {
     private readonly IMessageSink inner;
     private readonly StreamWriter writer;
+    private readonly StreamWriter failures;
 
     public TimesSink(IMessageSink inner, string folder, string assemblyName)
     {
@@ -242,6 +244,7 @@ internal sealed class TimesSink : LongLivedMarshalByRefObject, IMessageSink
         string name = assemblyName.Split(',')[0].Trim();
         // Written as each test ends, so a run that hangs and is stopped still says how long the finished tests took.
         writer = new StreamWriter(Path.Combine(folder, name + ".tsv"), append: false) { AutoFlush = true };
+        failures = new StreamWriter(Path.Combine(folder, name + ".failures.jsonl"), append: false) { AutoFlush = true };
     }
 
     public bool OnMessage(IMessageSinkMessage message)
@@ -252,10 +255,31 @@ internal sealed class TimesSink : LongLivedMarshalByRefObject, IMessageSink
             ITestFailed failed => Line(failed, "Failed"),
             _ => null,
         };
-        if (line != null) lock (writer) writer.WriteLine(line);
-        if (message is ITestAssemblyFinished) lock (writer) writer.Dispose();
+        lock (writer)
+        {
+            if (line != null) writer.WriteLine(line);
+            if (message is ITestFailed failure) failures.WriteLine(Failure(failure));
+            if (message is ITestAssemblyFinished)
+            {
+                writer.Dispose();
+                failures.Dispose();
+            }
+        }
         return inner.OnMessage(message);
     }
+
+    /// <summary>
+    /// A failed test as one line of JSON: its name, message and stack trace (inner exceptions included) and what it
+    /// printed. .github/scripts/test-failures.py turns these into the job summary, annotations and the log's last block.
+    /// </summary>
+    internal static string Failure(ITestFailed failed) =>
+        System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["name"] = failed.Test.DisplayName,
+            ["message"] = ExceptionUtility.CombineMessages(failed),
+            ["stack"] = ExceptionUtility.CombineStackTraces(failed) ?? "",
+            ["output"] = failed.Output ?? "",
+        });
 
     internal static string Line(ITestResultMessage result, string outcome) =>
         string.Create(CultureInfo.InvariantCulture, $"{result.ExecutionTime * 1000m:0}\t{outcome}\t{result.Test.DisplayName.Replace('\t', ' ').Replace('\n', ' ')}");
