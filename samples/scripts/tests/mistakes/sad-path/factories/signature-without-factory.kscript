@@ -1,0 +1,7 @@
+// expect check: error KS3006 at 5:6: fn side(): string has no body, so every value of Coin must be made as a type that writes it. Give Coin a factory (factory(label) => try each $label |> NumberEntry, MultiplierEntry) whose types each declare fn side(): string, or write its body here.
+// expect run: Type at 4:1: fn side(): string has no body, so every value of Coin must be made as a type that writes it. Give Coin a factory (factory(label) => try each $label |> NumberEntry, MultiplierEntry) whose types each declare fn side(): string, or write its body here.
+
+type Coin with [string] {
+  fn side(): string;
+}
+echo Coin('heads')

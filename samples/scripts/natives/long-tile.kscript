@@ -1,0 +1,6 @@
+/// 'long 2x3': a tile 2 wide and 3 long.
+type LongTile with [Tile] {
+  pattern: /^long (?<width>[0-9]+)x(?<length>[0-9]+)$/
+
+  fn area(): int => .group('width')->to_int() * .group('length')->to_int()
+}

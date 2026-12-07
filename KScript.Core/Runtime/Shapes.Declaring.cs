@@ -33,8 +33,8 @@ namespace KScript.Runtime
             List<string> with = bases ?? TypeNames(run.Raw("with"));
             if (with.Count == 1 && IsRefinable(with[0], run.Scope))
             {
-                if (run.Has("extends") || run.ChildElements.Any(e => e.GetAttribute("signature") != null))
-                    throw run.Error("Method signatures and extends require a record type.", "extends", ErrorTypes.Type);
+                if (run.Has("extends"))
+                    throw run.Error("extends requires a record type.", "extends", ErrorTypes.Type);
                 return DeclareRefined(run, name, with[0]);
             }
             // A component's own types, enums, errors and models are declared first, beside it: its fields and
@@ -240,6 +240,7 @@ namespace KScript.Runtime
             if (!baseType.IsBuiltIn && baseType.Args == null && baseType.ListDepth == 0 && run.Scope.TryGet(baseType.Name, out object found) && found is RefinedType inner) baseType = TypeRef.Of(inner);
             TypeRules rules = TypeRules.Read(run.Element, run);
             Dictionary<string, MarkupElement> methods = null;
+            var signatures = new Dictionary<string, MethodSignature>(StringComparer.Ordinal);
             foreach (MarkupElement e in run.ChildElements)
             {
                 if (e.Name == "catch") continue;
@@ -247,6 +248,16 @@ namespace KScript.Runtime
                 {
                     string method = e.GetAttributeValue("name")?.Trim().TrimStart('@');
                     if (string.IsNullOrEmpty(method)) throw run.Error("A method needs a name.", null, ErrorTypes.Syntax);
+                    // fn dest(): string[]; has no body: each type the factory makes writes it.
+                    if (e.GetAttribute("signature") != null)
+                    {
+                        if (run.Element.GetAttribute(TypeFactory.Rule) == null)
+                            throw run.Error(TypeFactory.SignatureNeedsFactory(name, MethodSignature.From(e).Display), null, ErrorTypes.Type);
+                        signatures[method] = MethodSignature.From(e);
+                        continue;
+                    }
+                    if (e.GetAttribute("optional") != null)
+                        throw run.Error($"Only a method signature can be optional ({method}).", null, ErrorTypes.Syntax);
                     methods ??= new Dictionary<string, MarkupElement>(StringComparer.Ordinal);
                     methods[method] = e;
                     continue;
@@ -260,7 +271,18 @@ namespace KScript.Runtime
             {
                 DeclarationOffset = run.Element.NameSpan.Start,
                 Factory = run.Element.GetAttribute(TypeFactory.Rule)?.Value,
+                Signatures = signatures,
             };
+            // A type the factory makes writes every method its parents declare without a body; one with a factory of its own
+            // hands that on to the types it makes.
+            if (type.Factory == null)
+                for (RefinedType parent = type.BaseRefinement; parent != null; parent = parent.BaseRefinement)
+                    foreach (MethodSignature signature in parent.Signatures.Values)
+                    {
+                        type.TryFindMethod(signature.Name, out _, out MarkupElement implementation);
+                        if (signature.Problem(implementation) is string problem)
+                            throw run.Error(TypeFactory.MustImplement(name, problem, parent.Name), null, ErrorTypes.Type);
+                    }
             type.Catches = TypeCatch.Collect(run, type.BaseRefinement?.Catches ?? Array.Empty<TypeCatch>(), recordFields: false);
             // The same check the editor makes: each rule against the type's base, such as one_of values an int can't be.
             if (TypeRules.DeclarationProblems(rule => rules.Options.GetValueOrDefault(rule), type.Root(), name).FirstOrDefault() is { Message: not null } ruleProblem)
