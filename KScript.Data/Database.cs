@@ -272,9 +272,21 @@ namespace KScript.Data
             return this;
         }
 
-        /// <summary>The database of the script making a call (its module's folder), with an optional connection name.</summary>
-        public static Database For(CallContext call, string name = null) =>
-            For(call.Host, call.Module?.Directory ?? call.Host.WorkingDirectory, name);
+        /// <summary>The database of the script making a call (see <see cref="FolderOf"/>), with an optional connection name.</summary>
+        public static Database For(CallContext call, string name = null) => For(call.Host, FolderOf(call.Interpreter, call.Module), name);
+
+        /// <summary>
+        /// The folder a script's database settings are read from: its own. With no kscript.json above it, the folder of
+        /// the script that was run instead, so a model imported from models/ keeps its rows in the same database as the
+        /// script that uses it, not in a models/data of its own.
+        /// </summary>
+        public static string FolderOf(Interpreter interpreter, Module module)
+        {
+            string folder = module?.Directory ?? interpreter.Host.WorkingDirectory;
+            if (interpreter.EntryModule?.Path is string entry && folder != System.IO.Path.GetDirectoryName(entry) && ProjectConfig.Find(folder) == null)
+                return System.IO.Path.GetDirectoryName(entry);
+            return folder;
+        }
 
         /// <summary>
         /// Refuses database work while a migration file is read for its steps: that happens before any step runs (and

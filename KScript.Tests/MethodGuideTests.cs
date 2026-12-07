@@ -83,7 +83,8 @@ public class MethodGuideTests
             string where = $"->{name}() in docs/methods/{MethodGuide.FileName(type)}";
             var fences = Fence.Matches(section).Cast<Match>().Where(f => !f.Groups[0].Value.Split('\n')[0].Contains(" file=", StringComparison.Ordinal)).ToList();
             if (fences.Count == 0) problems.Add($"{where} has no kscript example.");
-            if (!section.Contains($"`->{name}(", StringComparison.Ordinal)) problems.Add($"{where} should open by naming the method, such as `->{name}(...)`.");
+            // `->find(id)`, or with what it is called on: `Book->find(id)`.
+            if (!Regex.IsMatch(section, $@"`[A-Za-z_$]*->{name}\(")) problems.Add($"{where} should open by naming the method, such as `->{name}(...)`.");
             string prose = Regex.Replace(Regex.Replace(section, @"^(`{3,}).*?^\1[ \t]*$", string.Empty, RegexOptions.Multiline | RegexOptions.Singleline), @"`[^`]*`", "x");
             if (prose.Trim().Length < ExplanationLength) problems.Add($"{where} needs a sentence or two on what the method is for and when to use it.");
             var claims = fences.SelectMany(f => f.Groups[2].Value.Split('\n')).Select(l => Claim.Match(l)).Where(m => m.Success && ValueStart.IsMatch(Expected(m))).ToList();
