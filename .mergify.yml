@@ -36,8 +36,7 @@ pull_request_rules:
       - queue-position=-1
       - head-repo-full-name=orimovo/kscript
     actions:
-      update:
-        update_method: merge
+      update: {}
 
   # A conflict is for a person (or the agent working on the pull request) to resolve; Mergify says so once.
   - name: say when a pull request conflicts with master
