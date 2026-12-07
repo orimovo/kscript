@@ -230,16 +230,16 @@ kscript make project my-app --template ../starters/api   # any folder
 
 ## Installing source libraries
 
-`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of its own `orimovo/kscript` catalog, the trusted public repositories matching `orimovo/*` and `waggr-gb/*`, and repositories registered in your project. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Failing both, `providers/<name>/` is a provider for run environments, such as `kscript lib add docker`: it installs into the project's `providers/` folder, where every environment can use it without an import.
+`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of the library source repositories, then the repositories registered in your project. The sources are listed in one file, [`library-sources.json`](../library-sources.json) at the root of KScript's repository, and `kscript lib add` reads its current copy each time, so a library that moves to another repository is still found by the same name. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Failing both, `providers/<name>/` is a provider for run environments, such as `kscript lib add docker`: it installs into the project's `providers/` folder, where every environment can use it without an import.
 
-A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both trusted and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
+A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both a library source and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
 
 | Official library | What it provides | Runtime package it uses |
 | --- | --- | --- |
 | [`integer-math`](../libraries/integer-math/README.md) | Greatest common divisor, least common multiple and factorial | Core only |
 | [`app-cache`](../libraries/app-cache/README.md) | Caches computed values using the project's cache store and expiry settings | `KScript.Cache` |
 | [`request-id`](../libraries/request-id/README.md) | HTTP middleware that passes through a caller's request ID or generates one for the response | `KScript.Http` |
-| [`isolink-connect`](https://github.com/orimovo/kscript-libs/blob/HEAD/libraries/isolink-connect/README.md) | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
+| `isolink-connect` | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
 
 Core is available in every script. The other runtime packages in the table ship with KScript, and each library imports the one it uses. For example, install Isolink Connect by name.
 
@@ -247,10 +247,10 @@ Core is available in every script. The other runtime packages in the table ship 
 kscript lib add isolink-connect
 ```
 
-You can select a public repository under either trusted owner explicitly in a fresh project. For example, the Isolink SDK lives in `orimovo/kscript-libs`, the public repository for KScript libraries and providers.
+Every library installs by its name, whichever source repository holds it, so a script or README never needs to say where a library lives. To skip the search, you can still name the repository as `owner/repo@library`. For example, `integer-math` ships in KScript's own repository.
 
 ```sh
-kscript lib add orimovo/kscript-libs@isolink-connect
+kscript lib add orimovo/kscript@integer-math
 ```
 
 A qualified install skips discovery across other publishers. Use it if discovery cannot finish or you are close to GitHub’s API limit. It still needs API quota to resolve the selected revision. If GitHub has exhausted the quota, retry after it resets.
@@ -282,13 +282,13 @@ In VS Code, completions inside the project's `packages` array show which runtime
 
 `kscript lib add` records the source URL and full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
 
-A named Isolink install records the selected publisher folder and commit. For example, a project pinned to one revision looks like this.
+A named install records the folder it came from and the commit. For example, a project pinned to one revision of `integer-math` looks like this.
 
 ```json
 {
   "libraries": {
-    "isolink-connect": {
-      "source": "https://github.com/orimovo/kscript-libs/tree/HEAD/libraries/isolink-connect",
+    "integer-math": {
+      "source": "https://github.com/orimovo/kscript/tree/HEAD/libraries/integer-math",
       "commit": "d12745f9989a9523fcb33922f75625f0c1a96766"
     }
   }
@@ -301,7 +301,7 @@ On a fresh checkout, run the following command from the project or one of its su
 kscript lib restore
 ```
 
-Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/isolink-connect/` from `orimovo/kscript-libs`. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
+Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
 
 ### Publishing a named library
 
