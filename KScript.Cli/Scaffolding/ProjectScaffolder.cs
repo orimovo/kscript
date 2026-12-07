@@ -180,7 +180,7 @@ namespace KScript.Scaffolding
                 foreach (var (_, path) in auth.Files) if (!files.Contains(path) && File.Exists(Path.Combine(dir, path))) files.Add(path);
             }
 
-            // The providers the Docker environment uses, from orimovo/kscript-libs, pinned in kscript.json.
+            // The providers the Docker environment uses, installed by name and pinned in kscript.json.
             if (dockerProviders != null)
             {
                 if (dryRun) notes.Add("Note: --dry-run leaves out the providers environments/docker.kscript uses (" + string.Join(", ", dockerProviders) + "), installed with kscript lib add once the project is made.");
