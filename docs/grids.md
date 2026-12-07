@@ -114,3 +114,65 @@ echo $trees->combinations(2)->count_of(fn(left, right) {
 })
 // 1 because only the trees at columns 0 and 3 of row 0 have trees 3 rows below both of them
 ````
+
+## Counting cells
+
+A grid is a list of rows, so list methods work on it. `->flatten()` gives every cell in one list, which makes counting simple, and `->map()` with `->count_of()` counts row by row:
+
+````kscript
+$seats = ```text
+XX.X
+.X..
+```
+
+$plan = $seats->grid()
+echo $plan->flatten()->count_of('X')                   // 4 because four seats are taken
+echo $plan->map(fn(row) => $row->count_of('.'))        // [1, 3] because the front row has one free seat and the back row three
+````
+
+## Changing a cell
+
+Lists don't change in place, so changing a cell makes a new row and a new grid. `->replace_at(index, item)` replaces one item; use it on the row, then on the grid:
+
+````kscript
+$seats = ```text
+XX.X
+.X..
+```
+
+$plan = $seats->grid()
+$booked = $plan->replace_at(0, $plan[0]->replace_at(2, 'X'))
+echo $booked[0]->join('')     // 'XXXX' because the free seat in the front row is now taken
+echo $plan[0]->join('')       // 'XX.X' because the first grid is left as it was
+````
+
+## Turning and flipping a grid
+
+`->cells(columns)` turns rows into columns, so the grid is mirrored along its diagonal. Reverse each new row and the grid is turned a quarter clockwise; reverse each row of the grid itself and it is flipped left to right. Puzzles that ask about a shape "in any direction" try each of these:
+
+````kscript
+$arrow = ```text
+#.
+##
+```
+
+$grid = $arrow->grid()
+$turned = $grid->cells(columns)->map(fn(row) => $row->reverse())
+echo $turned->map(fn(row) => $row->join(''))                       // ['##', '#.'] because a quarter turn clockwise puts the left column on top, read from the bottom
+echo $grid->map(fn(row) => $row->reverse()->join(''))              // ['.#', '##'] because each row is read right to left
+````
+
+## Routes through a grid
+
+To find a way through a grid, such as a maze or a room with furniture in the way, make it a [graph](graphs.md#graphs-from-grids): `@graph(grid: $rows, open: '.')` joins each open cell to the open cells beside it, and `->path()` finds the shortest way between two points:
+
+````kscript
+$room = ```text
+..#.
+#...
+```
+
+$floor = @graph(grid: $room->lines(), open: '.')
+$route = $floor->path(from: { row: 0, column: 0 }, to: { row: 0, column: 3 })
+echo $route.steps     // 5 because the way goes right, down, right, right and up, round the #
+````
