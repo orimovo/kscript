@@ -32,6 +32,12 @@ namespace KScript.Metadata
         /// </summary>
         public IReadOnlyList<string> Values { get; }
 
+        /// <summary>
+        /// For a type parameter that also takes words (<c>as?: text|lines|'json'|type</c>): the words it takes besides a
+        /// type's name, or null.
+        /// </summary>
+        public IReadOnlyList<string> TypeWords { get; init; }
+
         /// <summary>Named fields accepted when this parameter is a map. Each field can describe a nested map.</summary>
         public IReadOnlyList<ParameterInfo> Fields { get; init; } = Array.Empty<ParameterInfo>();
 
@@ -126,7 +132,8 @@ namespace KScript.Metadata
 
         public string Label => PositionalOnly && FunctionSignature != null ? FunctionSignature.FunctionLabel + (Optional ? "?" : string.Empty)
             : (Variadic ? Name + "..." : Optional ? Name + "?" : Name)
-            + (Values.Count > 0 ? ": " + WordUnion.Write(Values) : Type != null ? ": " + (FunctionSignature?.FunctionLabel ?? Type) : string.Empty);
+            + (Values.Count > 0 ? ": " + WordUnion.Write(Values) : TypeWords != null ? ": " + WordUnion.Write(TypeWords) + "|" + Type
+                : Type != null ? ": " + (FunctionSignature?.FunctionLabel ?? Type) : string.Empty);
     }
 
     /// <summary>One way to call a command or method.</summary>
@@ -200,7 +207,7 @@ namespace KScript.Metadata
 
         /// <summary>The parameters as written, with each one-of group as one entry: <c>url, post|put?: any</c>.</summary>
         public string Label => KScript.Syntax.ParameterList.Label(Parameters, p => p.Group, p => p.GroupOptional, p => p.Name,
-            p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.Type, p => p.Label);
+            p => p.Values.Count > 0 ? WordUnion.Write(p.Values) : p.TypeWords != null ? WordUnion.Write(p.TypeWords) + "|" + p.Type : p.Type, p => p.Label);
 
         /// <summary>The members of each one-of group, in order.</summary>
         public IEnumerable<List<ParameterInfo>> Groups => groups ??= Parameters.Where(p => p.InGroup).GroupBy(p => p.Group).Select(g => g.ToList()).ToList();
@@ -242,7 +249,15 @@ namespace KScript.Metadata
                     p = p.Substring(0, colon).Trim();
                     // A word union (form?: NFC|NFD) lists the words the parameter allows; a union with a type in
                     // it (table: model|string) is a type like any other.
-                    if (WordUnion.Words(spec) is IReadOnlyList<string> words)
+                    if (WordUnion.WordsOrType(spec) is IReadOnlyList<string> typeWords)
+                    {
+                        // as?: text|lines|'json'|type: one of the words, or a type's name.
+                        ParameterInfo Make(string name, bool optional, bool variadic) =>
+                            new ParameterInfo(name, optional: optional, variadic: variadic, type: KType.Type) { TypeWords = typeWords };
+                        return p.EndsWith("...") ? Make(p.Substring(0, p.Length - 3), false, true)
+                            : p.EndsWith("?") ? Make(p.Substring(0, p.Length - 1), true, false) : Make(p, false, false);
+                    }
+                    else if (WordUnion.Words(spec) is IReadOnlyList<string> words)
                     {
                         values = words.ToArray();
                         type = KType.String;

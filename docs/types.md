@@ -369,18 +369,18 @@ Every command that reads or writes files takes one, so a script that reads its p
 ```kscript
 import KScript.IO
 
-$lines = @read_lines(./data/input.txt)
+$lines = @read(./data/input.txt, as: lines)
 echo $lines->map(.to_number())->sum()
 
 $day = 3
-$notes = @read_text(./days/day{ $day }.txt)
-$settings = @read_json(../shared/settings.json)
-@write_text(./out/report.txt, $notes)
+$notes = @read(./days/day{ $day }.txt)
+$settings = @read(../shared/settings.json)
+@write(./out/report.txt, $notes)
 ```
 
 As you type a path, the editor lists the files and folders that are there: after `./` it shows what is next to the script, folders first, and picking a folder such as `./data/` shows what is inside it. Names that start with a dot, such as `.env`, show once you type the dot.
 
-Quote a path that is absolute or has spaces in it: `@read_text('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
+Quote a path that is absolute or has spaces in it: `@read('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
 
 A file path is kept as written, so it prints the way you wrote it. Its fields read its parts without touching the disk:
 

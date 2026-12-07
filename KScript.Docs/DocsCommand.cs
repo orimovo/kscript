@@ -236,7 +236,7 @@ namespace KScript.Docs
 
         /// <summary>
         /// <c>kscript docs [words] --print</c>: the docs as Markdown, for a terminal or a coding agent. The words name a
-        /// page (http, KScript.IO, /guide/types, string methods) or a name (->map, @read_json, &lt;for&gt;, Shape), else
+        /// page (http, KScript.IO, /guide/types, string methods) or a name (->map, @read, &lt;for&gt;, Shape), else
         /// they are searched for and the best matches listed. No words lists every page.
         /// </summary>
         public static int Print(IReadOnlyList<string> words, string format, TextWriter output, TextWriter error)

@@ -75,6 +75,7 @@
 "Cor9fVUj-RUqJq4ztkyFLS":"Com --translate: as traduções, uma pasta por idioma com arquivos JSON dentro, como os locales de um site.",
 "D1ub6RKSl0LwPR4UFZmfsK":"<a href=\"#cli-run\">Executando um script</a>",
 "D50po5Mi20YAvt0fTUNGkm":"<a href=\"#cli-css\">kscript css</a>",
+"DCV_HAZUj6_geIjq3a7JMP":"Imprime a documentação em Markdown em vez de abrir um navegador: uma página (http, KScript.IO, /guide/types), tudo sobre um nome (-&gt;map, @read, &lt;for&gt;) ou, se não, os melhores resultados para as palavras. Sem palavras, todas as páginas. Fica ligado quando a saída do kscript vai para outro programa, como o shell de um agente de código; --no-print serve o site mesmo assim.",
 "DP2CkyCOr9osI8C064BCcm":"<a href=\"#cli-worker\">kscript worker</a>",
 "DeiAi2rZi-yUwa_uShKwoa":"Lista os models e mixins que os pacotes trazem e quais deles o projeto tem como cópia própria.",
 "Dpya0_C3bD9_H1L6PZX5OP":"Com queue: a conexão de fila de banco de dados cujas tabelas serão gravadas (padrão: database).",

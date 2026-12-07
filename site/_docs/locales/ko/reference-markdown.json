@@ -11,6 +11,7 @@
 "N33bhJLjlPOmc-8AlGnumP":"<a href=\"../reference/markdown.html\" aria-current=\"page\">KScript.Markdown</a>",
 "N_9J72E-5ttZjTi6iQgw4f":"<a class=\"anchor\" href=\"#cmd-read-markdown\">#</a><code>@<span class=\"name\">read_markdown</span>(<span class=\"param\">path</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "Tpj0Pf4D7sj5CKqkBRBh75":"인자에는 이름을 붙일 수 있어요: <code>@markdown(…, html: …)</code>.",
+"VIDPjcqTlYgtXTxY3nT3kk":"<a href=\"#commands\">명령 1개</a><a href=\"#methods\">메서드 2개</a>",
 "dNjGvyTbw0VsQ7wR82gvuH":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>, <span class=\"param\">html?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "i2QyJeeZjRkxvXLqltuZRg":"Markdown을 렌더링해요: $doc.html, $doc.title, $doc.meta(프런트 매터), $doc.text. 텍스트 안의 원시 HTML은 텍스트로 표시되며, javascript: 링크는 아무 곳으로도 가지 않으므로 방문자의 댓글이 스크립트를 추가할 수 없어요. html은 여러분이 직접 쓴 텍스트를 위해 원시 HTML을 유지해요.",
 "r7_0yloeN24Apeu7T8O-KP":"<a href=\"#cmd-read-markdown\">@read_markdown</a>"

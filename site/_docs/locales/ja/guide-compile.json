@@ -14,6 +14,7 @@
 "5YIU6uNlA_X9dPMqWRot7d":"app.mainの内容に関係なく、このスクリプトです。",
 "6N4lPOSkAMZxuPAfvnwLP4":"<code>hello</code>、またはデスクトップアプリの場合は<code>Name.app</code>",
 "6p9x1_Xsc9DsJnCcPuKdJb":"Windows（x64 および、エミュレーションによる ARM）",
+"7_dGXu_gIKaLjahoGl83u_":"プログラムは1つのファイルで、例外はMacのデスクトップアプリです。これは1つのファイルを囲む <code>.app</code> フォルダーです。プログラムには、スクリプト、そのスクリプトが読み込むスクリプト、そして同じフォルダーまたはプロジェクト内のその他のすべてのファイル（データ、ページ、画像など）が含まれます。そのため、<code>import</code>、<code>@read</code>、ページは <code>kscript</code> と同じように動作します。プログラムの起動時に渡す引数は、スクリプトの <code>$args</code> になります。",
 "7sKoZjF3bLSr4ZYN-QVCor":"<code>.env</code> と <code>.env.*</code> のファイルは除外され、<code>kscript compile</code> がその旨を通知します。配布するプログラムに鍵を含めるべきではありません。これらの値はプログラムを実行する環境で環境変数として設定し、<code>config.kscript</code> の <code>@env()</code> で読み取ってください（<a href=\"../../guide/language.html#settings-config\"><code>$config</code></a> を参照）。<code>kscript.json</code>、<code>kscript.&lt;env&gt;.json</code>、<code>config.kscript</code> は含まれます。",
 "7tDvezMdKGwtn3FZvHMmqC":"目安として、Linuxではターミナルスクリプトが約35 MB、Life Labが約42 MB、サイトが約46 MBです。<code>kscript</code> 全体は60 MBです。残りの大部分は .NET 自体です。",
 "8-ZLw2Gai1UJsdGVp-fjl_":"Raspberry Pi 4 や 5 などの ARM 上の Linux",

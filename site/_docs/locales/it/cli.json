@@ -151,6 +151,7 @@
 "TtSbpd3fc3M7WFle12znaT":"Altro in <a href=\"guide/scheduling.html\">Pianificare i task</a>.",
 "TycEpNJI0iRrj99pUgylWE":"La porta su cui servire la documentazione (predefinita 4180, o una porta libera se quella è occupata).",
 "UTMbWuC0fGekttIceSzVk9":"Scrive la documentazione nella cartella kscript-docs, da leggere offline o pubblicare su un qualsiasi server web.",
+"UaqnkiSgg0yeeTi7L6VyIp":"Stampa la documentazione in Markdown invece di aprire un browser: una pagina (http, KScript.IO, /guide/types), tutto su un nome (-&gt;map, @read, &lt;for&gt;) oppure i risultati migliori per le parole. Senza parole, tutte le pagine. Attivo quando l’output di kscript va a un altro programma, come la shell di un agente di programmazione; --no-print avvia comunque il sito.",
 "UsmhMz-0K1WXg6RirSaL3u":"Applica le correzioni sempre sicure (testo tra virgolette, true e false, liste come array), poi controlla ciò che resta.",
 "UtF9TbYAw6BzMhwaV51N42":"Compila ogni foglio di stile in styles/ dentro public/.",
 "VIuJlvAOjk8m01wuhV8YHZ":"Esegue il codice ricevuto tramite pipe, qui quello di un file, come farebbe kscript notes.kscript.",

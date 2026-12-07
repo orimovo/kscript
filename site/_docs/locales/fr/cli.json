@@ -157,6 +157,7 @@
 "Th_67FosYajSvDfndgRorn":"Chaque type créé, avec ses options : <a href=\"cli/make.html\">kscript make commands</a>.",
 "Ti9X-SC8oaYhfvqW2KpDj-":"Indique seulement s'il existe une version plus récente.",
 "Tj3gy2LO0F_eDnHAl6GfzJ":"Exécute les jobs en file jusqu'à ce que vous l'arrêtiez.",
+"TuBCihkeFN5UWL7ibx1QzM":"Affiche la documentation en Markdown au lieu d’ouvrir un navigateur : une page (http, KScript.IO, /guide/types), tout sur un nom (-&gt;map, @read, &lt;for&gt;), ou sinon les meilleurs résultats pour les mots. Sans mots, toutes les pages. Activé quand la sortie de kscript va vers un autre programme, comme le shell d’un agent de code ; --no-print sert quand même le site.",
 "U8456E2YwsJP-FyLE2JCwg":"<a class=\"anchor\" href=\"#cli-convert\">#</a>kscript convert",
 "UBazQ7Xw270mbEtTYIzeNs":"Affiche chaque tâche et son prochain moment d'exécution.",
 "UDKfvlePMPA_NsqlY9I2hS":"Active ou désactive les couleurs. NO_COLOR et FORCE_COLOR ont le même effet.",

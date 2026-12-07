@@ -39,6 +39,7 @@
 "4_QeqAbBFdcI9x40pqKf97":"<a href=\"#cli-debug\">kscript debug</a>",
 "4bb30VDv8fO7yr9q2tQZfX":"<a class=\"anchor\" href=\"#cli-worker\">#</a>kscript worker",
 "4gfYEyrfwYCGdwhBe9cwDA":"<a class=\"anchor\" href=\"#cli-repo\">#</a>kscript repo",
+"58ZDFcPcrX_HflfuCUQHyp":"Выводит документацию в Markdown вместо открытия браузера: страницу (http, KScript.IO, /guide/types), всё об имени (-&gt;map, @read, &lt;for&gt;) или лучшие совпадения для слов. Без слов — все страницы. Включается сам, когда вывод kscript идёт в другую программу, например в оболочку агента для программирования; --no-print всё равно запускает сайт.",
 "5BcOq7uuCPtbKH8ZKVBoRg":"Все типы файлов, которые может создать kscript make, с их параметрами и примерами. kscript make &lt;type&gt; --help показывает один тип.",
 "5P7NNjIMIzFYU6xUSdVeIg":"Дополнительно записывает отчёт в формате JUnit XML для CI.",
 "5P7n_xdRR6rJ2ihgomKqZ0":"Отменяет последний пакет. --steps n отменяет последние n миграций, --all — все.",

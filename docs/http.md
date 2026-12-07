@@ -174,7 +174,7 @@ kscript {
   import KScript.IO
   import KScript.Http
 
-  fn all() => @read_json(./data/people.json)
+  fn all() => @read(./data/people.json)
   fn find(id: int) => @all()->find(fn(p) => $p.id == $id)
 
   fn index(query: map) {
@@ -249,7 +249,7 @@ import KScript.Storage
 fn store(files: map) {
   $avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
   if !$avatar.type->starts_with('image/') => return @redirect_back('/profile')
-  @storage(data)->write_bytes("avatars/{ @uuid() }.png", $avatar.bytes)
+  @storage(data)->write("avatars/{ @uuid() }.png", $avatar.bytes)
   return @redirect('/profile')
 }
 ```
@@ -347,7 +347,7 @@ kscript {
 }
 ```
 
-A `base64` body, such as `@response(@read_bytes(./logo.png), type: 'image/png')`, sends the original bytes. Its content type is `application/octet-stream` unless you give one.
+A `base64` body, such as `@response(@read(./logo.png, as: bytes), type: 'image/png')`, sends the original bytes. Its content type is `application/octet-stream` unless you give one.
 
 To stop a request from anywhere, call `@abort()`: `@abort(404)` or `@abort(403, message: 'Admins only')`. It works in a controller, a function it calls, or middleware, and `try` doesn't catch it.
 
@@ -565,7 +565,7 @@ kscript {
   import KScript.IO
 
   fn show(id: int) {
-    $person = @read_json(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
+    $person = @read(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
     @etag($person.updated_at)
     return @view('people/show', person: $person)
   }

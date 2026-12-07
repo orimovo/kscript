@@ -299,7 +299,7 @@ public class TypedJsonTests
             File.WriteAllText(Path.Combine(dir, "users.json"), "[{ \"login\": \"a\", \"id\": 1 }, { \"login\": \"b\", \"id\": 2 }]");
             string script = Path.Combine(dir, "t.ks.xml");
             File.WriteAllText(script, "<kscript><import package=\"KScript.IO\" /><type name=\"User\" fields=\"login: string, id: int\" />"
-                + "<echo>{ @read_json('users.json', as: User)->map(fn(u) => $u.login + $u->type())->join(',') } { @read_json('users.json')[0]->type() }</echo></kscript>");
+                + "<echo>{ @read('users.json', as: User)->map(fn(u) => $u.login + $u->type())->join(',') } { @read('users.json')[0]->type() }</echo></kscript>");
             Assert.Equal("aUser,bUser map\n", RunScriptFile(script));
         }
         finally

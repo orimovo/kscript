@@ -683,8 +683,8 @@ public class HttpAppTests
         using var site = Site("""
             <KScript.Routes>
               <import package="KScript.IO" />
-              <Post path="/save"><do>@write_text('data/out.txt', 'saved')</do><return value="'ok'" /></Post>
-              <Post path="/escape"><do>@write_text('../out.txt', 'no')</do><return value="'ok'" /></Post>
+              <Post path="/save"><do>@write('data/out.txt', 'saved')</do><return value="'ok'" /></Post>
+              <Post path="/escape"><do>@write('../out.txt', 'no')</do><return value="'ok'" /></Post>
             </KScript.Routes>
             """);
         var app = App(site);
