@@ -1,4 +1,5 @@
 using KScript.Metadata;
+using KScript.Syntax.Markup;
 using KScript.Syntax;
 using KScript.Syntax.Text;
 
@@ -40,6 +41,9 @@ namespace KScript.Language.Analysis
             {
                 return actual.Type is KType.String or KType.Number or KType.Bool or KType.Map ? $"this value is {kind}, not a list" : null;
             }
+            // $site: email = [], $when: date = {}: a type read from one piece of text (or a date) is never a list or a map.
+            if (actual.Type is KType.List or KType.Map && (type == KType.Date || NativeTypes.IsNative(type)))
+                return $"this value is {kind}, not {Article(type)}";
             return type switch
             {
                 "string" when actual.Type is KType.List or KType.Map or KType.Number or KType.Bool => $"this value is {kind}, not text",
@@ -56,6 +60,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private string RecordProblem(TypeShape actual, string expected, int offset)
         {
+            if (NotARecordProblem(actual, expected) is string notRecord) return notRecord;
             if (actual?.Name == null || actual.Fields.Count == 0 || expected == null) return null;
             string type = TypeText.WithoutOptional(expected).Trim();
             if (TypeText.IsList(type) || TypeNamed(type, offset) is not { Name: string name } wanted || wanted.Fields.Count == 0 || name == actual.Name) return null;
@@ -63,6 +68,80 @@ namespace KScript.Language.Analysis
             if (missing.Count == 0) return null;
             return $"this value is a {actual.Name}, which has no {string.Join(", ", missing)} field{(missing.Count == 1 ? string.Empty : "s")}";
         }
+
+        /// <summary>
+        /// A list, text, number or true/false where a record type is declared (<c>$lights: Graph = []</c>): a record is made
+        /// from its fields, so the run stops on it. Null when the type isn't a plain record declared in the script or an
+        /// import, or when it can be read from text (it has a pattern, a parse function or variants).
+        /// </summary>
+        private string NotARecordProblem(TypeShape actual, string expected)
+        {
+            if (actual?.Type is not (KType.List or KType.String or KType.Number or KType.Bool or KType.Map) || expected == null) return null;
+            if (actual.Type == KType.String && (actual.Enum != null || actual.Spelling != null)) return null;
+            if (EnumWordsOf(expected) is { } words && actual.Type is not KType.String && (actual.Type != KType.Map || actual.Name == null && actual.Instance == null))
+            {
+                // $mode: Status = []: an enum is one of its words.
+                string enumName = TypeInference.WithoutTypeArguments(TypeText.WithoutOptional(expected).Trim());
+                string what = actual.Type switch { KType.List => "a list", KType.Map => "a map", KType.Number => "a number", _ => "true or false" };
+                return $"this value is {what}, not {Article(enumName)}: {Article(enumName)} is one of {string.Join(", ", words)}";
+            }
+            if (actual.Type == KType.Map) return null;
+            string name = RecordTypeName(expected);
+            if (name == null || actual.Type == KType.String && !RecordTakesNoText(name)) return null;
+            string kind = actual.Type switch
+            {
+                KType.List => "a list",
+                KType.String => "text",
+                KType.Number => "a number",
+                _ => "true or false",
+            };
+            return $"this value is {kind}, not {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }})";
+        }
+
+        /// <summary>
+        /// The name of <paramref name="type"/> when it is a record type declared with <c>type</c> (in this file or an
+        /// import), with no base it refines; else null.
+        /// </summary>
+        private string RecordTypeName(string type)
+        {
+            string t = TypeText.WithoutOptional(type ?? string.Empty).Trim();
+            if (t.Length == 0 || TypeText.IsList(t) || TypeText.IsUnion(t)) return null;
+            string name = TypeInference.WithoutTypeArguments(t);
+            if (IsBuiltInTypeName(name) || TypeElementNamed(name) is not { Name: "type" } element || RefinedRoot(element) != null) return null;
+            return RefinementChain(element).Any(e => e.GetAttribute("variants") != null) ? null : name;
+        }
+
+        /// <summary>The words of <paramref name="type"/> when it is an enum declared in the script or an import; else null.</summary>
+        private IReadOnlyList<string> EnumWordsOf(string type)
+        {
+            string t = TypeText.WithoutOptional(type ?? string.Empty).Trim();
+            if (t.Length == 0 || TypeText.IsList(t) || TypeText.IsUnion(t)) return null;
+            return result.RootScope.Lookup(TypeInference.WithoutTypeArguments(t), int.MaxValue)?.EnumValues;
+        }
+
+        /// <summary>
+        /// The kind of a value written out (<c>[]</c>, <c>{ }</c>, <c>'a'</c>, <c>5</c>, <c>true</c>) where a type is declared
+        /// and nothing else is known: a default (<c>fn f(x: Graph = [])</c>, <c>x: string = []</c> in a type). Null when it
+        /// fits, or isn't written out.
+        /// </summary>
+        private string WrittenValueProblem(ExprNode value, string type)
+        {
+            TypeShape shape = value switch
+            {
+                ListNode => new TypeShape(KType.List),
+                MapNode => new TypeShape(KType.Map),
+                LiteralNode { Kind: LiteralKind.Bool } => new TypeShape(KType.Bool),
+                _ => null,
+            };
+            if (shape == null || type == null) return null;
+            bool listWanted = TypeText.IsList(TypeText.WithoutOptional(type).Trim());
+            return (shape.Type is KType.List or KType.Map || listWanted ? AssignProblem(shape, type) : null) ?? NotARecordProblem(shape, type);
+        }
+
+        /// <summary>A record type that can't be read from text: none of its levels has a pattern or a parse function.</summary>
+        private bool RecordTakesNoText(string name) =>
+            TypeElementNamed(name) is MarkupElement element
+            && !RefinementChain(element).Any(e => e.GetAttribute("pattern") != null || e.GetAttribute("parse") != null);
 
         /// <summary>
         /// The fixes for a number or true/false where text is declared (<c>@count_trees(1)</c> for <c>input: string</c>):
