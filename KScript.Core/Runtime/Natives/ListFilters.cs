@@ -30,7 +30,11 @@ namespace KScript.Runtime
 
         internal static List<object> Where(List<object> items, Func<object, int, bool> predicate, string elementType = null)
         {
-            List<object> result = items.Where(predicate).ToList();
+            var result = new List<object>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (predicate(items[i], i)) result.Add(items[i]);
+            }
             if (result.Count == 0) RememberEmptyType(result, elementType switch
             {
                 "int" or "float" => "number",

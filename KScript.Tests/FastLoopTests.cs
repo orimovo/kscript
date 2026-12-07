@@ -1094,6 +1094,48 @@ public class FastLoopTests
     }
 
     /// <summary>
+    /// A place that calls a method remembers the one it found for a plain value (see Interpreter.PlainMethod): a value
+    /// of another kind, text that reads as a number, a list of typed items or an extension method must still find its own.
+    /// </summary>
+    [Theory]
+    [InlineData("""
+        $out = []
+        for v in ['ab', '12', 3, true, [1, 2], { a: 1 }, 'xyz'] {
+          $out += [$v->to_string()]
+        }
+        echo $out->join('|')
+        """, "ab|12|3|true|1, 2|{\"a\":1}|xyz\n")]
+    [InlineData("""
+        $total = 0
+        for v in ['12', '30', '7'] {
+          $total += $v->to_int()
+        }
+        echo $total
+        """, "49\n")]
+    [InlineData("""
+        extend string {
+          fn shout() => $this->upper() + '!'
+        }
+        $out = []
+        for v in ['ab', 'cd'] {
+          $out += [$v->shout()]
+        }
+        echo $out->join(' ')
+        """, "AB! CD!\n")]
+    [InlineData("""
+        $words = ['b', 'a', 'c']
+        $lengths = $words->map(fn(w, i) => "{ $w }{ $i }")
+        echo $lengths->join(',')
+        echo [1, 2, 3, 4]->filter(fn(n) => $n % 2 == 0)->map(fn(n) => $n * 10)->join(',')
+        """, "b0,a1,c2\n20,40\n")]
+    public void MethodSitesAgree(string code, string expected)
+    {
+        var result = Same(code);
+        Assert.Null(result.Error);
+        Assert.Equal(expected, result.Output);
+    }
+
+    /// <summary>
     /// More steps than one stretch of the second copy may count (<see cref="Interpreter.StepBatch"/>). Only the
     /// compiled ways have second copies; the interpreter, which takes seconds over this many steps, is checked on the
     /// same loops by the cases above.

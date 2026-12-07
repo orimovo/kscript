@@ -119,6 +119,18 @@ namespace KScript.Runtime
                 frame[Slots - 1].O = null;
                 return Body(new Env(closure, frame));
             }
+
+            /// <summary>
+            /// As <see cref="RunWith"/> for a call that gave <paramref name="args"/> as they are: the first
+            /// <paramref name="parameters"/> fill the parameters, a missing one is null and any more are left out.
+            /// </summary>
+            public object RunArgs(Scope closure, object[] args, int parameters)
+            {
+                Cell[] frame = Frame(Slots);
+                for (int i = 0; i < parameters; i++) frame[i].O = i < args.Length ? args[i] : null;
+                frame[Slots - 1].O = null;
+                return Body(new Env(closure, frame));
+            }
         }
 
         // Kept as the blocks are (see BlockTable): weakly, unless the parsed scripts outlive this interpreter.
@@ -1565,6 +1577,32 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// The method a place's <c>value->name()</c> found on a plain value: still the one to call while the value is
+        /// of the same kind (text that reads as a number apart from other text), the script has the same methods and
+        /// no extension methods.
+        /// </summary>
+        private sealed class MethodSite
+        {
+            public MethodSite(object target, Module module, MethodDefinition method)
+            {
+                Type = target.GetType();
+                NumberText = target is string text && Values.TryNumber(text, out _);
+                Basis = module.Methods.Count;
+                Method = method;
+            }
+
+            private readonly Type Type;
+            private readonly bool NumberText;
+            private readonly int Basis;
+            public readonly MethodDefinition Method;
+
+            public bool Fits(object target, Module module) =>
+                target != null && target.GetType() == Type && module.Methods.Count == Basis && !Interpreter.HasExtensions(module)
+                && (Type != typeof(string) || Values.TryNumber((string)target, out _) == NumberText)
+                && (target is not List<object> list || Interpreter.PlainReceiver(list));
+        }
+
+        /// <summary>
         /// A variable read for a use that doesn't keep the value (an item of it, its count): as <see cref="Variable"/>,
         /// but a list the variable keeps to itself isn't handed out (see ScopeVariables.OwnedList), so a loop that reads
         /// <c>$list[$i]</c> while it adds to the list with <c>+=</c> still adds in place.
@@ -1740,6 +1778,7 @@ namespace KScript.Runtime
                         };
                     }
                     int core = Interpreter.CoreMethodCode(name, args.Length);
+                    MethodSite found_ = null;
                     // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
                     Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
                     return env =>
@@ -1754,6 +1793,15 @@ namespace KScript.Runtime
                         if (peek != null) t = target(env);
                         try
                         {
+                            // The method this place found last time, while the value is of the same kind and nothing could
+                            // come before it (see Interpreter.PlainMethod).
+                            if (found_ is MethodSite known && known.Fits(t, ctx.Module))
+                                return interpreter.InvokeFound(known.Method, t, a, CallerScope(env, lex), ctx);
+                            if (interpreter.PlainMethod(t, name, ctx.Module) is MethodDefinition plain)
+                            {
+                                found_ = new MethodSite(t, ctx.Module, plain);
+                                return interpreter.InvokeFound(plain, t, a, CallerScope(env, lex), ctx);
+                            }
                             return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
                         }
                         catch (Exception ex) when (NeedsPlace(ex))
