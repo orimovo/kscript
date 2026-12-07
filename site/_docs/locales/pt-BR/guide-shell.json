@@ -13,6 +13,7 @@
 "5bSH_sXiuswN445qaybYH_":"Blocos em várias linhas",
 "5mY3tpJEbtKQheHou-1w8t":"O <code>^</code> aponta o erro na linha que você digitou. Uma linha com um erro encontrado pela verificação não roda, então <code>$count</code> continua sendo <code>1</code>. Uma linha que falha enquanto roda mantém o que fez antes da falha.",
 "8fDS3W2OtS_rWY4i9CGujN":"Escreva o código depois de -r (ou --run ), entre aspas simples. As aspas simples impedem que o shell do seu terminal leia os $nomes por conta própria, então o KScript os vê como foram escritos:",
+"8iwx_SQpnQJMDGWDDjVxuG":"<a class=\"prev\" href=\"../guide/environments/running-other-programs-run.html\"><span>Anterior</span>Executando outros programas: @run()</a><a class=\"next\" href=\"../guide/shell/introduction.html\"><span>Próximo</span>Introdução</a>",
 "8uq6cjbAPSkw_rSWfuiQN_":"<a href=\"#blocks-over-several-lines\">Blocos em várias linhas</a>",
 "8xcTVHBdtK6s5d1Ea_N0Ua":"Ctrl+U, Ctrl+K, Ctrl+W",
 "8yCLPzL7q6u1SZ0qTttamW":"Exibe 3.",

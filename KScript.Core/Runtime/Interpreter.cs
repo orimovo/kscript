@@ -934,17 +934,19 @@ namespace KScript.Runtime
 
         /// <summary>
         /// Runs the scripts a package ships (once per interpreter) and declares what they export in
-        /// <paramref name="scope"/>. A package's own script doesn't see its scripts this way, or it would import itself.
+        /// <paramref name="scope"/>. A package's own script sees only the scripts listed before it that a project
+        /// can't replace (Host extends Provider, which comes first), or it would import itself; a replaceable one is
+        /// found in the project, where its copy may be.
         /// </summary>
         internal void DeclarePackageSources(Module module, KScriptPackage package, Scope scope)
         {
             if (package.Sources.Count == 0) return;
-            if (PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
             List<string> modelFiles = ProjectModelFiles(module.Directory);
             // The project's own copy of a package script (kscript publish) is one of the package's scripts too.
             string self = module.Path != null ? System.IO.Path.GetFullPath(module.Path) : null;
-            if (self != null && package.Sources.Any(s => s.ProjectCopy(modelFiles) == self)) return;
-            foreach (PackageSource source in package.Sources)
+            int own = package.Sources.ToList().FindIndex(s => s.Path == module.Path || (self != null && s.ProjectCopy(modelFiles) == self));
+            if (own < 0 && PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
+            foreach (PackageSource source in own < 0 ? package.Sources : package.Sources.Take(own).Where(s => !s.Replaceable))
             {
                 string copy = source.ProjectCopy(modelFiles);
                 if (!modulesByPath.TryGetValue(copy ?? source.Path, out Module imported))

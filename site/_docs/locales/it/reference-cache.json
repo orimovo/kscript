@@ -14,6 +14,7 @@
 "b5m2OSZMzi01-WnfjFru9x":"KScript.Cache",
 "cxx76GIS43OVRr5UXzJ0p2":"Un limite di frequenza per qualsiasi cosa, non solo per le route: al massimo limit tentativi per chiave in ogni finestra di per, ad esempio 5 reimpostazioni della password all'ora per ogni email. I tentativi vengono conteggiati in un archivio di cache: la cache in memoria dell'app per impostazione predefinita, oppure l'archivio indicato (@cache(file), o un archivio condiviso quando più server devono contare insieme).",
 "kN5h2-ljMg6Jzk08dcP9fj":"<code>store</code> <span class=\"opt\">facoltativo</span>",
+"kX9_qL40JGyxdazLkLMA8B":"<a class=\"prev\" href=\"../reference/data.html\"><span>Precedente</span>KScript.Data</a><a class=\"next\" href=\"../reference/run.html\"><span>Successivo</span>KScript.Run</a>",
 "l2EDUDsPyN9EYO4DctXuki":"<a href=\"../reference/cache.html\" aria-current=\"page\">KScript.Cache</a>",
 "lhj56-5DCVtdDhNKpOXIUJ":"KScript.Cache · Documentazione KScript",
 "m9Z41o-Jz0jT5ZtXHxMqUk":"Una cache di valori per chiave, con limiti di tempo: in memoria, oppure in file nella cartella di cache dell'app.",

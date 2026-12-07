@@ -275,11 +275,15 @@ namespace KScript.Language.Formatting
 
         private static readonly string[] ChainOperators = { "->", "|>", "?.", "." };
 
-        /// <summary>The line starts with a chained call or pipe: <c>->name()</c>, <c>|> step()</c> or <c>.field</c> (not <c>..</c>).</summary>
+        /// <summary>
+        /// The line starts with a chained call or pipe: <c>->name()</c>, <c>|> step()</c> or <c>?.field</c> (not <c>..</c>).
+        /// <c>.items = []</c> and <c>.save()</c> start statements of their own, as the parser reads them: the record's member.
+        /// </summary>
         private static bool StartsWithChain(string text, int p)
         {
             while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
             if (string.CompareOrdinal(text, p, "..", 0, 2) == 0) return false;
+            if (p + 1 < text.Length && text[p] == '.' && KScript.Syntax.Lexer.IsIdentStart(text[p + 1])) return false;
             return ChainOperators.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0);
         }
 

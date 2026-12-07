@@ -29,6 +29,7 @@
 "FzMdhkrlxuxD3ACvgVxXvP":"<a href=\"#cmd-fake-queue\">@fake_queue</a>",
 "G3fANGORJZTY2LhyxvgLAO":"Mentre un job con gli stessi campi è in attesa o in esecuzione, un altro dispatch dello stesso job viene scartato, per al massimo questo tempo, ad esempio 10m.",
 "G4pF5ZGuThF6uYIgVcBF-D":"I campi su una riga, come parametri di fn: <code>order_id: int, total: number</code>. Gli eventi più grandi li elencano uno per riga. Solo XML: un file .kscript scrive i campi nel blocco, su una riga quando sono pochi (<code>type Point { x: int, y: int }</code>).",
+"GbUmfdOprnZS0YT7VtIiCQ":"<a class=\"prev\" href=\"../reference/run.html\"><span>Precedente</span>KScript.Run</a><a class=\"next\" href=\"../reference/mail.html\"><span>Successivo</span>KScript.Mail</a>",
 "H9cJ1lwJKxYeD4lC5L2rm1":"Middleware per job, per fn middleware(): solo un job di questo tipo con la stessa chiave gira alla volta; un altro torna sulla sua coda per release_after (10s di default) senza consumare un tentativo. expires libera la chiave se un worker si ferma mentre la tiene (per default il timeout del job).",
 "H9hSjuI--NKpHZnnm_LHsI":"Job in coda: dichiarazioni dei job, dispatch, nuovi tentativi con backoff, job falliti, il worker che li esegue e la pianificazione delle attività da eseguire a orari stabiliti.",
 "HkXoNbqDUw84RiCBHAubdx":"I campi su una riga, come i parametri di una fn: <code>user_id: int, email: email</code>. I job più grandi li elencano uno per riga.",

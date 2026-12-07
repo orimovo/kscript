@@ -41,6 +41,7 @@
 "MNREEUwgeC8XzIWGJqNXaR":"<a href=\"https://www.speedscope.app\">speedscope</a> (glissez-y le fichier).",
 "MyyBI1VSO9xIbsZ-wgDWr8":"Le fichier <code>.json</code> se présente ainsi, avec les temps en millisecondes (<code>_ms</code>) et les mêmes noms que le résumé :",
 "NWztu1bLTyLuyNnu9AJRKS":"Utilisez les chiffres pour savoir quoi accélérer dans KScript lui-même, et pas seulement dans vos scripts : un <code>parse</code> ou un <code>check</code> lent mérite d'être signalé, avec le fichier <code>.trace.json</code> joint.",
+"N_iiRPDevBt5ToJPS0NKki":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Précédent</span>Mesurer le temps des tests, vérifications et serveurs</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Suivant</span>Environnements : KScript.Run</a>",
 "P7J-MYVH3zZ7RPG56jmTvi":"Le nom du fichier se termine par",
 "Pd9a0wnI_W2_LawPbHr6MD":"La préparation des types intégrés comme <code>email</code>, <code>url</code> et <code>money</code>, une fois par exécution.",
 "PdJPvazIgxKHX0UnlqPkYk":"Les mesures vont sur stderr. <code>kscript --timings app.kscript &gt; out.txt</code> enregistre ce que le script a affiché et montre quand même les mesures.",

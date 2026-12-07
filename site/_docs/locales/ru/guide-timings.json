@@ -18,6 +18,7 @@
 "9qtZ7bGvUxIsAUN77iJxSq":"Вторая таблица перечисляет то, что заняло больше всего собственного времени, поэтому в первой строке — то, на что действительно ушло время. Каждая строка относится к одному из этих видов:",
 "9tcmjQYap1e3EkynEdRCGl":"<a href=\"#slowest-single-calls\">Самые медленные отдельные вызовы</a>",
 "AFl2EcrYF5ReOmnnOMZVf9":"<code>fib</code> выполнилась 21 891 раз, и её 103,3 мс — это примерно половина из 198,3 мс работы скрипта, так что ускорять нужно именно <code>fib</code>, а не <code>split</code> или <code>filter</code>. На вашей машине числа будут другими; важно, как они соотносятся.",
+"AYpUkHmi5ekxusQNM5m9JE":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Назад</span>Замер времени тестов, проверок и серверов</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Далее</span>Окружения: KScript.Run</a>",
 "E4_qeueE9Lk7LQ0TfSVGAM":"<a href=\"../../guide/timings/introduction.html\">Введение</a>",
 "EEG4Vaame8Y00Yx1mWrHDU":"<a href=\"https://www.speedscope.app\">speedscope</a> (перетащите файл в окно).",
 "FcfwNSUCCkuGLviMYRpKY7":"любое другое <code>.json</code>",

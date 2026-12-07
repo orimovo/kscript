@@ -154,7 +154,7 @@ namespace KScript.Syntax.Markup
         private static readonly HashSet<string> OneLineIfRefuses = new HashSet<string>(StringComparer.Ordinal)
         {
             "if", "elif", "else", "guard", "while", "for", "match", "fn", "try", "import", "const", "type", "model", "enum",
-            "error", "job", "policy", "event", "listener", "extend", "override",
+            "error", "job", "policy", "environment", "event", "listener", "extend", "override",
         };
 
         /// <summary>

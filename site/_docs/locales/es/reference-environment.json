@@ -1,4 +1,5 @@
 {
+"-8eFBJlbHA3W8PNZGJGrAd":"<a href=\"#env-kscript-environment-config\">KSCRIPT_ENVIRONMENT_CONFIG</a>",
 "-TqLCv5IxiMMN6aBZU8RjI":"Cuando no se define: lo establece tu terminal.",
 "00aFMjUMFCgUzMclv9CEPl":"El checkout de KScript desde el que se compilan los archivos Docker <code>kscript make docker</code> para un runtime no publicado o modificado. Lo lee <code>docker compose</code>, no kscript. Más información en <a href=\"../guide/projects.html\">Proyectos y kscript.json</a>.",
 "0Ehwx8HnKz6p4nabOs43cD":"<a href=\"#env-no-color\">NO_COLOR</a>",
@@ -30,9 +31,11 @@
 "A6syDwUAvkSudaR456FkxH":"Cada variable de entorno que lee kscript: KSCRIPT_ENV, KSCRIPT_SECRET, KSCRIPT_STORAGE_ROOT y el resto, con sus valores por defecto y ejemplos.",
 "AY_wh9YhTxqaZF91Sfo970":"<a href=\"#serving-and-docker\">Servidor y Docker</a>",
 "B3NLGFgFX1LbW3-PxDQnsn":"Envía las peticiones de KScript.AI a otro host, como un proxy o un servidor de sustitución para las pruebas. Más información en <a href=\"../guide/language.html\">El lenguaje</a>.",
+"BeWz9VXHTXdhV-rL0O-Mj0":"Un entorno (KScript.Run) lo establece en <code>1</code> en el contenedor o servicio que inicia, para que el kscript de allí ejecute el proyecto tal cual en lugar de elegir e iniciar de nuevo el entorno. Más en <a href=\"../guide/environments.html\">Entornos: KScript.Run</a>.",
 "C1IxXQ6eWe8rBaynr4LWyT":"Lo establece kscript para el runtime JIT al que le entrega un comando (ver <code>KSCRIPT_JIT</code>), para que el runtime ejecute el comando por sí mismo. No lo configuras tú. Más información en <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>.",
 "CAOcn4jNVKbxXMstNe5NJ0":"Cuando no se define: <code>config.environment</code> en kscript.json; si no, none.",
 "CRUf8SktUCuWv0i_5PCIPL":"<a href=\"#env-kscript-fast-password-hashing\">KSCRIPT_FAST_PASSWORD_HASHING</a>",
+"Cv5iLMHXFJW6WNszFQ-3Fr":"El entorno en el que se ejecuta un script o servidor, como <code>staging</code> o <code>production</code>. Sus archivos de ajustes (<code>kscript.staging.json</code>, <code>.env.staging</code>) se superponen a los base, y se usa la conexión de base de datos correspondiente. <code>kscript --env</code> tiene prioridad sobre él y lo establece para los scripts que inicia. Más en <a href=\"../guide/environments.html\">Entornos: KScript.Run</a>.",
 "D-KyRuK9DuBToAuLEKY6f3":"Mueve las carpetas de todas las apps a <code>&lt;root&gt;/&lt;app&gt;/&lt;kind&gt;</code>, como <code>&lt;root&gt;/notes/data</code>: los usuarios y sesiones de KScript.Auth, los archivos <code>@storage()</code> y la caché de archivos. Necesita una ruta absoluta. Resulta útil para pruebas, instalaciones portables y contenedores. Más información en <a href=\"../guide/storage.html\">Carpetas de apps: KScript.Storage</a>.",
 "DuoGoKM4ARWqkOI01jIxW-":"<a href=\"#env-kscript-env\">KSCRIPT_ENV</a>",
 "EBj50Ve9uuNC7at-iu9diV":"Si estableces <code>1</code> y <code>kscript serve</code>, se aplican las migraciones pendientes antes de servir y se detiene si alguna falla. <code>kscript serve --docker</code> lo configura en el contenedor, así que no tienes que hacerlo tú. Más información en <a href=\"../guide/projects.html\">Proyectos y kscript.json</a>.",
@@ -110,6 +113,7 @@
 "tTEZ5tFprI1SYe-9dpQj-l":"El secreto de la aplicación: <code>kscript serve</code> firma las páginas y los componentes activos con él, y <code>@signed_url()</code>, <code>@encrypt()</code> y <code>@decrypt()</code> usan claves generadas a partir de él. Establécelo como un valor aleatorio y largo para que las páginas ya abiertas, los enlaces firmados y los valores cifrados sigan funcionando tras un reinicio, y para que todos los servidores detrás de un balanceador de carga los acepten. Más información en <a href=\"../guide/components.html\">Componentes</a>.",
 "tk-YNPDrD8YRvXzEtMJrRy":"Si no está definida: coste completo: argon2id con 19 MiB y 2 pasadas, coste 12 de bcrypt; <code>kscript test</code> la pone a <code>1</code>.",
 "tpZRYItXxsYVP0oRm-rHbj":"La versión que instala el script de instalación, por ejemplo <code>v0.34.0</code>. Los Dockerfile que genera <code>kscript make project</code> la reciben como argumento de compilación para fijar una. Para ejecutar otra versión en un equipo que ya tiene kscript, usa <code>kscript version use</code> o <code>KSCRIPT_USE</code>. Más información en <a href=\"../guide/install.html\">Instalación y editores</a>.",
+"u3Byd5CYfoSb2wvsY7Gnqq":"Si no está definida: sin definir.",
 "vEKmb-y_PXwr1pg5NYQQmC":"Ponla a <code>1</code> y <code>-&gt;hash()</code> usa los costes más bajos de argon2id y bcrypt, así que las pruebas que cifran contraseñas tardan milisegundos. Los hashes hechos así se siguen verificando, y <code>-&gt;needs_rehash()</code> es verdadero para ellos cuando la variable está desactivada, así que una ejecución real los vuelve a hacer en el siguiente inicio de sesión. No la pongas nunca donde se guardan contraseñas reales. Más en <a href=\"../guide/testing.html#running-tests\">/guide/testing#running-tests</a>.",
 "vG9JAF-Vr-ZoqN255ON_lN":"Cuando no se define: las carpetas habituales de cada aplicación en este equipo.",
 "vHixlOrc6kPETjxducF-gy":"Cuando no está definido: <code>kscript serve</code> delega en Docker cuando el proyecto tiene un archivo Compose.",
@@ -119,6 +123,8 @@
 "x1YmwsQRs3XIeMXZqgaZhp":"Cuando no está definido: <code>kscript serve</code> se ejecuta en el runtime JIT, los scripts en el kscript instalado.",
 "xAOxi5_aLtMT6ZmwuX2s_y":"<a href=\"#env-kscript-templates\">KSCRIPT_TEMPLATES</a>",
 "xGGo6H8Bz_8_pO3meIZmeB":"<a href=\"#env-anthropic-api-key\">ANTHROPIC_API_KEY</a>",
+"yZHCFEg6uUwg7kh1BsPPtm":"Los ajustes que dan los proveedores de un entorno y <code>-&gt;config()</code>, como JSON, que <code>$config</code> superpone a <code>kscript.&lt;env&gt;.json</code> y coloca por debajo de <code>config.kscript</code>. kscript lo establece cuando ejecuta un proyecto en un entorno; tú no lo estableces. Más en <a href=\"../guide/environments.html\">Entornos: KScript.Run</a>.",
+"yqJ-nhreWql0kvIqSIhqyu":"<a href=\"#env-kscript-environment-inside\">KSCRIPT_ENVIRONMENT_INSIDE</a>",
 "zQQOvxaVsUh8stZ0QLpQAs":"<a href=\"#env-kscript-no-modify-path\">KSCRIPT_NO_MODIFY_PATH</a>",
 "zReOIUxq0wFrgSKQGbozZ2":"<a href=\"#env-kscript-no-loops\">KSCRIPT_NO_LOOPS</a>"
 }

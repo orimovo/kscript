@@ -12,6 +12,7 @@
 "QS3zMnmSMXpRop5RRkwy7n":"<a class=\"prev\" href=\"../reference/data.html\"><span>上一页</span>KScript.Data</a><a class=\"next\" href=\"../reference/queue.html\"><span>下一页</span>KScript.Queue</a>",
 "WJLHClBpiLHMcIy0_P1ZnX":"参数可以命名：<code>@cache(…, name: …)</code>。",
 "XqceFsEza2hWFs9LI0eHhL":"<a class=\"anchor\" href=\"#cmd-rate-limit\">#</a><code>@<span class=\"name\">rate_limit</span>(<span class=\"param\">key</span>, <span class=\"param\">limit: number</span>, <span class=\"param\">per: duration</span>, <span class=\"param\">store?: cache</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/rate_limit.html\">rate_limit</a></span>",
+"Ya6Go-KXTzsuNkcxysqCHd":"<a class=\"prev\" href=\"../reference/data.html\"><span>上一页</span>KScript.Data</a><a class=\"next\" href=\"../reference/run.html\"><span>下一页</span>KScript.Run</a>",
 "ZcdtTK8uVRhJEJJJirh8_9":"缓存存储：memory（默认，类似 $cache）、file（将值保存在应用缓存文件夹的文件中，使其在多次运行之间保留）或 database（将值保存在项目数据库的 kscript_cache 表中，使所有服务器共享）。名称可将一个存储的键与其他存储的键区分开。",
 "c-oD4U62Di9tD6ygvH2O5P":"<a href=\"#cmd-rate-limit\">@rate_limit</a>",
 "j1foDFr_IQek3h5DzJMNjp":"按键缓存值，并带有时间限制：可存于内存，或存于应用缓存文件夹中的文件。",

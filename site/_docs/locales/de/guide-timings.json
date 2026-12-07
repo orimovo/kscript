@@ -25,6 +25,7 @@
 "Fuwd0xienmk22Loxh7YIBC":"<code>Times</code> gibt an, wie oft der Schritt vorkam: Ein Skript, das zwei andere importiert, liest drei Dateien. <code>Share</code> ist der Anteil des Schritts an der gesamten Zeit. Weil <code>imports</code> das Lesen, Parsen und Prüfen der importierten Skripte enthält, können die Anteile zusammen mehr als 100 % ergeben.",
 "G9RHtENGQr4whQ2QZNzwcu":"Gut zu wissen",
 "GSjtnhMaYOMCsxjVwnXnmL":"jede andere <code>.json</code>",
+"HELhWUjR3gVu2Fq8wMqmON":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Zurück</span>Tests, Prüfungen und Server zeitlich messen</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Weiter</span>Umgebungen: KScript.Run</a>",
 "ItVjTDeiNYZtayrzuqnlmJ":"Tests, Prüfungen und Server messen",
 "J1fbUGFqyrUYU7QPulr-Bu":"Eine in KScript geschriebene Funktion, etwa <code>fn fib(n: int)</code>, mit der Datei und Zeile, in der sie deklariert wurde. Methoden eines Typs und Erweiterungsmethoden zählen hier ebenfalls.",
 "JO19NaMdnr0N_WU_blJmc8":"Die Messwerte gehen an stderr. <code>kscript --timings app.kscript &gt; out.txt</code> speichert, was das Skript ausgegeben hat, und zeigt trotzdem die Messwerte.",

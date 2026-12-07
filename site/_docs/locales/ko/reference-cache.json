@@ -18,5 +18,6 @@
 "odIyZRuqcHLVOZKEPQgs-C":"<a href=\"#cmd-rate-limit\">@rate_limit</a>",
 "s9GKvYwv1GsFzsrkS4suTN":"<a href=\"../reference/methods/rate_limit.html\">rate_limit</a> 값의 속성: <a href=\"../reference/methods/rate_limit.html#m-attempt\"><code>-&gt;attempt()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-hit\"><code>-&gt;hit()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-is-limited\"><code>-&gt;is_limited()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-remaining\"><code>-&gt;remaining()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-available-in\"><code>-&gt;available_in()</code></a>, <a href=\"../reference/methods/rate_limit.html#m-clear\"><code>-&gt;clear()</code></a>",
 "si8n9X8dQLrnme2CpCKr3y":"KScript.Cache는 실행 사이에도 값을 유지하므로, 예제는 문서 안에서 실행할 수 없습니다. 예제를 복사해서 <code>.ks.xml</code> 파일에 붙여 넣고 <code>kscript</code>로 실행해 보세요.",
+"tdM1mXNq18yFlfVNTiGreh":"<a class=\"prev\" href=\"../reference/data.html\"><span>이전</span>KScript.Data</a><a class=\"next\" href=\"../reference/run.html\"><span>다음</span>KScript.Run</a>",
 "x1cWcF7Ell0jd5XV99znn0":"인수는 이름을 지정할 수 있습니다: <code>@rate_limit(…, limit: …, per: …)</code>."
 }

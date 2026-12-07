@@ -1,4 +1,5 @@
 {
+"061k5wibmtRARLZFvfIWwl":"<a href=\"#decl-host\">Host</a>",
 "0p6aduuRiQi4R3J02oqMaq":"데이터베이스 큐 드라이버에서 고유 작업의 키예요. <a href=\"../guide/queues.html\">더 보기</a>.",
 "1EgxhJr388dAZGQXHIYVDm":"<a href=\"../reference/models.html\" aria-current=\"page\">모델과 믹스인</a>",
 "2MOsqSBoJBw2APPUfMCdD7":"<code>Guest</code> <span class=\"muted\"><a href=\"../reference/auth.html\">KScript.Auth</a>의 모델</span>",
@@ -6,9 +7,11 @@
 "5O8B7XjosuCdEmxPZXchc1":"KScript.Auth는 사용자, 세션, 토큰을 앱 폴더의 파일로 보관하고, 패스키는 <code>_passkeys</code> 폴더의 별도 데이터베이스 파일에 보관해요. 그래서 사용자를 직접 정의한 모델로 지정하지 않는 한 이들은 데이터베이스에 들어가지 않아요. <a href=\"../guide/auth.html#users-in-a-model\">모델로 관리하는 사용자</a>를 참고하세요.",
 "5uPCnJ9xlw8pDL6aa3R1xv":"<code>User</code> <span class=\"muted\">KScript.Auth의 <a href=\"../reference/auth.html\">모델</a></span>",
 "5y3ZfOi5lu-3w7wBKI5-2U":"모델에 created_at과 updated_at을 추가해요. 레코드를 처음 저장할 때 둘 다 설정되고, 다시 저장할 때마다 updated_at이 바뀌어요.",
+"6NRh2KOPUkEPPTlrzvEL-8":"<a href=\"#decl-setup\">Setup</a>",
 "8Klh76Fnp5K6TYMjbxx2eM":"모델의 테이블, 키, 고유 필드 같은 설정은 이름 뒤 대괄호 안의 옵션으로 지정해요. 단독으로 쓰는 옵션은 단어 하나로 적고, 옵션은 함께 쓸 수 있어요: <code>model Task(auto_create, unique: [title]) extends Timestamps { ... }</code>. 믹스인도 옵션을 지정할 수 있고, 이를 확장한 모델은 그 옵션을 함께 받아요.",
 "8evX8zu6Vmn-K3hEtpRSSW":"로그인할 때 쓰는 주소예요.",
 "8m2v-HSgGo-crdhXumNZD2":"모델에 deleted_at을 추가해요. ->delete()는 행을 지우는 대신 이 값을 설정하고, 쿼리는 그런 레코드를 제외해요. ->with_trashed()는 이들을 포함하고, ->restore()는 하나를 되돌리며, ->force_delete()는 영구히 삭제해요.",
+"92zDLtHxki2R0RlVC17rE_":"이 컴퓨터: 프로젝트가 여기서 kscript 자체로 실행돼요. 환경이 다른 말을 하지 않을 때 하는 동작이에요. 프로바이더가 설명하는 서비스는 이름이 정해진 패키지로 이미 여기서 실행 중이라고 가정해요.",
 "BSg5InOiNZb16unNJyhECC":" 실행된 모든 마이그레이션과 실행된 배치 번호예요. <code>kscript db migrate</code>와 <code>kscript db rollback</code>가 이 테이블을 읽고 써요. <a href=\"../guide/data.html#running-and-rolling-back\">더 보기</a>.",
 "BSpOB4Rd9X5QPNM00sMg9Y":"<a href=\"#option-guarded\">guarded</a>",
 "Bh8tzx6oWTac1AIOVj99d8":"테이블",
@@ -19,6 +22,8 @@
 "GUg6qV7oUHl-5y3jmoXnds":"<a href=\"#decl-user\">User</a>",
 "HsRTJ1kX-q2ejQ76li3lWO":"<a href=\"#option-connection\">connection</a>",
 "Hw8aBldMuAXihTyo-BRc7W":"<a href=\"#built-in\">내장 모델과 믹스인</a>",
+"IEIIMlK9Vn4FJgClkjJbYi":"<code>Host</code> <span class=\"muted\"><a href=\"../reference/run.html\">KScript.Run</a>의 타입</span>",
+"IjlsTSs0dPjC7T-hVXSFf3":"<code>Provider</code> <span class=\"muted\"><a href=\"../reference/run.html\">KScript.Run</a>의 타입</span>",
 "JHVeH71KUQRCEiVBImZIeP":"주소가 본인 것임을 인증한 시점이에요 (@verify_email). 인증하지 않았다면 null이에요.",
 "JPL3xCjJzvOCX2Qm32vXCc":"<a href=\"#option-index\">index</a>",
 "JSJVfKQCZxdXuVR8kJibjH":"한 명의 소유자에 속하는 레코드예요. 로그인한 사용자 또는 브라우저의 게스트가 소유자가 돼요. Ownable을 확장한 모델은 user와 guest 필드를 가지며, 둘 중 하나는 레코드를 만드는 사람에 따라 채워지고 이후 바뀌지 않아요. mine() 스코프와 ->is_mine()도 함께 제공돼요. KScript.Auth에 포함되어 있고, kscript publish Ownable 명령으로 프로젝트의 models 폴더에 복사해 수정할 수 있어요.",
@@ -41,6 +46,8 @@
 "WNL9030tSBVaGr-eejxFBo":"<a href=\"#option-key\">key</a>",
 "XK2AjYpS0mbxjS3PwRoM2g":"<a href=\"#option-hidden\">hidden</a>",
 "XjRAb6PGIB1fFMXSPaOMA6":"<a href=\"#options\">옵션</a>",
+"XtmBtEEBqTPzlVwpFUVqAP":"모든 프로바이더가 무엇인지: 가져오는 것(서비스, 설정, 변수)을 환경의 셋업에 추가하는 타입이에요. type Varnish extends Provider { fn provide(setup: Setup) { ... } }처럼 써요. 필드가 옵션이므로 Varnish(port: 6081)을 프로바이더를 넣는 자리에 쓸 수 있어요.",
+"Y0PQ6-4pRyCtxpnPRnnHGp":"환경의 build 함수가 채우는 것: 프로젝트가 어디서 실행되는지, 어떤 종류의 프로세스인지, 함께 오는 프로바이더, 변수, 설정, 단계, 헬스 체크예요. 각 메서드는 셋업을 돌려주므로 호출을 이어 쓸 수 있어요: $setup-&gt;run(in: Host, as: site, port: 8080)-&gt;provide([MySql]). 다시 호출하면 준 것만 바뀌어요. 환경 stage extends production이 하나만 바꾸는 방법이 이거예요.",
 "_7F3CsCw8J5vrPsy1Fv4WC":"옵션: <code>guarded: [user, guest]</code>.",
 "avnCZkluIqDjOU1qC38LrI":"<a href=\"#tables\">KScript가 관리하는 테이블</a>",
 "boNtyli8l2Hp9pfdWXrm_K":"이들은 KScript로 작성된 패키지에 포함되어 있으며, 직접 선언하기보다는 확장해서 사용합니다. 패키지를 가져온 뒤 믹스인을 확장하면 모델에 필드와 메서드가 추가됩니다: <code>model Note extends Ownable { ... }</code>. 모든 모델이 기본으로 갖는 <code>-&gt;where()</code>, <code>-&gt;save()</code> 같은 기능은 <a href=\"../reference/methods/model.html\">모델 메서드</a>와 <a href=\"../reference/methods/record.html\">레코드 메서드</a>에 정리되어 있습니다.",
@@ -50,6 +57,7 @@
 "kNhhvRV72f8rTTnT2syFh8":"<a href=\"#decl-softdeletes\">SoftDeletes</a>",
 "kaTYPKzibSUPZ5sdY5My2V":"데이터베이스 큐 드라이버에서 실행 대기 중이거나 실행 중인 작업이에요. 연결의 <code>tables</code> 설정으로 큐 테이블 이름을 바꿀 수 있고, <code>kscript publish queue</code>는 그 마이그레이션을 작성해요. <a href=\"../guide/queues.html#naming-the-tables-and-making-them-with-migrations\">더 보기</a>.",
 "oI7RLt8EYIfyncyndunqHS":"이 레코드가 속한 게스트예요. 로그인한 사용자가 만든 경우에는 null이에요.",
+"rCJH5s1g5sOaiNowhhYwjk":"<code>Setup</code> <span class=\"muted\"><a href=\"../reference/run.html\">KScript.Run</a>의 타입</span>",
 "t3_przQE4V3x4WvivYJTW9":"옵션: <code>auto_create, unique: [email], hidden: [password], with: Timestamps</code>.",
 "ujuAS1ig7enEj4W304s0Jv":"<a href=\"#decl-ownable\">Ownable</a>",
 "uxK4u4bPNZEHy_IovkGQC7":"모델: 옵션과 내장 믹스인 · KScript 문서",
@@ -57,5 +65,7 @@
 "w8IKFEOq40pwa6l23_qpOg":"<a class=\"prev\" href=\"../reference/variables.html\"><span>이전</span>내장 변수</a><a class=\"next\" href=\"../reference/directives.html\"><span>다음</span>페이지 지시문과 핸들러</a>",
 "wQ7PZQczfeyoNmNTzVKG0h":"계정을 가진 사용자입니다. kscript.json에 &quot;http&quot;: { &quot;auth&quot;: { &quot;users&quot;: &quot;User&quot; } }가 설정되어 있으면 KScript.Auth가 이 모델에 사용자를 저장합니다. @register가 사용자를 만들고, @user()는 로그인한 사용자를 반환합니다. KScript.Auth에 포함되어 있으며, kscript publish User를 실행하면 프로젝트의 models 폴더로 복사되어 필드와 키를 바꿀 수 있습니다.",
 "yJTVjosPC9uMyVlRI3wNqx":"패키지에 포함된 모든 믹스인(예: <code>Timestamps</code>, <code>SoftDeletes</code>, <code>Ownable</code>), <code>model</code>가 받는 모든 옵션, 그리고 KScript가 관리하는 테이블입니다. 모델이 동작하는 방식은 <a href=\"../guide/data.html\">데이터베이스: KScript.Data</a>에서 확인할 수 있습니다.",
-"yWc62dW5Y67mvTJA0j8LRk":"<a href=\"#decl-guest\">Guest</a>"
+"yWc62dW5Y67mvTJA0j8LRk":"<a href=\"#decl-guest\">Guest</a>",
+"z-KD2YXsbNDQE8eOVJ_wDm":"프로바이더는 메서드를 더 가지면 더 많은 일을 할 수 있어요. 셋업이 그 안에서 실행되는 프로바이더(-&gt;run(in: Docker))에는 start(setup), run_script(setup, script, args), stop(setup), status(setup), logs(setup, service, follow)가 있어요. 배포하는 프로바이더에는 deploy(setup), rollback(setup), upload(setup, from, to)가 있어요.",
+"zcVUCuEefDD2TAiiSIWn4s":"<a href=\"#decl-provider\">Provider</a>"
 }
