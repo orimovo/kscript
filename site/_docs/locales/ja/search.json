@@ -3165,6 +3165,7 @@
 "n-UDJQ28MT58tQJdkAbOW_":"KScript: テストを実行",
 "n-pPHcj7ekg_0SBOv3Zea8":"paths.locales",
 "n-sKwQqTtmQIi8o5hPfp-8":"http.cors.headers",
+"n0o8VZwcZ_STP5KSWTGS4e":"定数からのルール",
 "n2hgZoDJEF6wf4SNKEasrC":"現在のスコープに変数を宣言します。値はvalueに、長い値は要素のテキストに記述します。nameを省略すると、テキストは$x = 3のような代入文になります。",
 "n3EewBignFjti5bd26by1i":"Livewire 4からの移行",
 "n3MB5y-Gr0JCesFV8HJkL6":"Yaml",
