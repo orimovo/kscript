@@ -175,6 +175,22 @@ namespace KScript.Docs
         public static string Convert(string code, string to)
         {
             if (string.IsNullOrWhiteSpace(code) || (code.Length > MaxCode)) return null;
+            // The docs convert the same thousand examples each time they are built (each export, each test), and a
+            // conversion depends on nothing but the code and the built-in catalog.
+            var key = (code, to == "kscript");
+            if (Converted.TryGetValue(key, out string done)) return done;
+            string converted = ConvertNow(code, to);
+            if (Converted.Count >= MaxConverted) Converted.Clear();
+            Converted[key] = converted;
+            return converted;
+        }
+
+        private const int MaxConverted = 8192;
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Code, bool ToCode), string> Converted = new();
+
+        private static string ConvertNow(string code, string to)
+        {
             // The parsers report problems as diagnostics rather than exceptions, so code with errors gives null here.
             if (to == "kscript")
             {

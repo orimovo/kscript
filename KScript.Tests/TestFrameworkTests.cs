@@ -478,23 +478,62 @@ public class TestFrameworkTests
         Assert.Contains("red[31m", test.Element("system-out").Value);
     }
 
+    private static readonly string[] SampleFolders = { ScriptRunner.RepoFile("samples", "scripts"), ScriptRunner.RepoFile("samples", "xml") };
+
+    /// <summary>
+    /// Every test file of the samples, as its folder, its path in there and the tests to run. A file that checks every
+    /// script of a folder beside it (sad-path.test.kscript and sad-path/) runs a few of those scripts at a time, picked by the
+    /// tests' names, which hold each script's path; the rest of its tests run in a case of their own.
+    /// </summary>
+    public static IEnumerable<object[]> SampleTestFiles()
+    {
+        foreach (string samples in SampleFolders)
+        {
+            foreach (string file in TestRunner.Discover(new[] { samples }))
+            {
+                string relative = Path.GetRelativePath(samples, file).Replace('\\', '/');
+                string beside = Path.Combine(Path.GetDirectoryName(file), Path.GetFileName(file).Replace(".test.kscript", string.Empty));
+                if (!Directory.Exists(beside) || Directory.EnumerateFiles(beside, "*.kscript").Any())
+                {
+                    yield return new object[] { Path.GetFileName(samples), relative, null };
+                    continue;
+                }
+                yield return new object[] { Path.GetFileName(samples), relative, "there are scripts to check" };
+                // A case per subfolder, or for a big one, per first letter of its scripts' names: the file reads every
+                // script to name its tests, so a case per script would read them all again and again.
+                var scripts = Directory.GetFiles(beside, "*.kscript", SearchOption.AllDirectories)
+                    .Where(script => !File.ReadAllText(script).StartsWith("// sad-path helper", StringComparison.Ordinal))
+                    .Select(script => Path.GetRelativePath(Path.GetDirectoryName(beside), script).Replace('\\', '/'))
+                    .ToList();
+                foreach (var folder in scripts.GroupBy(script => script.Substring(0, script.LastIndexOf('/') + 1)).OrderBy(g => g.Key, StringComparer.Ordinal))
+                {
+                    IEnumerable<string> picks = folder.Count() <= 16 ? new[] { folder.Key }
+                        : folder.Select(script => folder.Key + script.Substring(folder.Key.Length, 1)).Distinct();
+                    foreach (string pick in picks.OrderBy(p => p, StringComparer.Ordinal))
+                        yield return new object[] { Path.GetFileName(samples), relative, pick };
+                }
+            }
+        }
+    }
+
     [Fact]
-    // Runs every test file of the samples.
-    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
-    public void TheSampleTestsPass()
+    public void EverySampleFolderHasTests() =>
+        Assert.All(SampleFolders, samples => Assert.NotEmpty(TestRunner.Discover(new[] { samples })));
+
+    [Theory]
+    [MemberData(nameof(SampleTestFiles))]
+    public void TheSampleTestsPass(string folder, string file, string tests)
     {
         // The samples' @check_script() asks the checker the kscript command hands over when it starts. Hand it over here
         // too, so this test doesn't depend on another test having run a command first.
         KScript.Testing.ScriptChecks.Checker = KScript.LanguageServer.ProjectChecker.ProblemsAsValues;
-        foreach (string samples in new[] { ScriptRunner.RepoFile("samples", "scripts"), ScriptRunner.RepoFile("samples", "xml") })
-        foreach (string f in TestRunner.Discover(new[] { samples }).DefaultIfEmpty(null))
-        {
-            Assert.True(f != null, samples + " has no tests.");
-            TestFileResult r = TestRunner.RunFile(f, new TestRunSettings { BaseDirectory = samples });
-            Assert.Null(r.Error);
-            Assert.NotEmpty(r.Tests);
-            Assert.All(r.Tests, t => Assert.True(t.Outcome == TestOutcome.Passed, $"{f}: {t.FullName}: {t.Message}"));
-        }
+        string samples = ScriptRunner.RepoFile("samples", folder);
+        string f = Path.Combine(samples, file);
+        // A test's name holds its script's path as the system writes it, so on Windows with \ where the pick has /.
+        TestFileResult r = TestRunner.RunFile(f, new TestRunSettings { BaseDirectory = samples, Filter = tests?.Replace('/', Path.DirectorySeparatorChar) });
+        Assert.Null(r.Error);
+        Assert.Contains(r.Tests, t => t.Outcome != TestOutcome.Skipped);
+        Assert.All(r.Tests, t => Assert.True(t.Outcome == TestOutcome.Passed, $"{f}: {t.FullName}: {t.Message}"));
     }
 
     [Fact]
