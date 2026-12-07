@@ -72,6 +72,11 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"environment-provider-provide-not-unused-{spacing}",
                     $"import KScript.Run\n\n/// Redis, for the cache.\ntype Redis extends Provider {{\n  fn provide‸(setup:{s}Setup){s}{{\n    $setup->service(name: 'redis', image: 'redis:7')\n  }}\n}}\n",
                     DoesNotReport(DiagnosticCodes.UnusedFunction), Provider);
+
+                // A provider's own methods are for other providers to call ($docker->build_image() from a deploy provider).
+                yield return Script($"environment-provider-method-not-unused-{spacing}",
+                    $"import KScript.Run\n\n/// Redis, for the cache.\ntype Redis extends Provider {{\n  fn provide(setup:{s}Setup){s}{{\n    $setup->service(name: 'redis', image: 'redis:7')\n  }}\n\n  /// The port Redis listens on.\n  fn port‸(setup:{s}Setup):{s}int {{\n    return 6379\n  }}\n}}\n",
+                    DoesNotReport(DiagnosticCodes.UnusedFunction), Provider);
             }
         }
     }

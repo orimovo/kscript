@@ -1,0 +1,37 @@
+describe(name: 'Piped callbacks') {
+  test(name: 'a callback that starts with |> pipes each item through its steps') {
+    $words = ['  ada ', ' bob']
+    // |> trim() is the pipe form of ->trim(): each item goes in as the first
+    // argument.
+    expect($words->map(|> trim()), equals: ['ada', 'bob'])
+    // Each |> takes the value so far, so the steps run left to right.
+    expect($words->map(|> trim() |> upper()), equals: ['ADA', 'BOB'])
+  }
+
+  test(name: 'every callback method takes a piped callback') {
+    $words = ['  ada ', ' bob', 'cy  ']
+    // filter keeps the original items: only the test is piped.
+    expect($words->filter(|> trim() |> starts_with('b')), equals: [' bob'])
+    expect($words->any(|> trim() |> ends_with('y')), equals: true)
+    expect(
+      $words->sort(by: |> trim())->map(|> trim()),
+      equals: ['ada', 'bob', 'cy']
+    )
+    expect($words |> map(|> trim()) |> join(','), equals: 'ada,bob,cy')
+  }
+
+  test(name: 'a short function carries on with |> as it does with ->') {
+    $people = [{ name: 'ada' }, { name: 'bob' }]
+    // .name |> upper() reads the field, then pipes it: the same as fn(person)
+    // => $person.name |> upper().
+    expect($people->map(.name |> upper()), equals: ['ADA', 'BOB'])
+    expect([' a ']->map(.trim() |> upper()), equals: ['A'])
+  }
+
+  test(name: 'a .method() step calls the method of the piped value') {
+    // $text |> .trim() is $text->trim(), in a callback or on its own.
+    expect('  ada ' |> .trim(), equals: 'ada')
+    expect('  ada ' |> .trim()->upper() |> count(), equals: 3)
+    expect(['  ada ']->map(|> .trim()), equals: ['ada'])
+  }
+}
