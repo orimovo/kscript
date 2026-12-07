@@ -140,7 +140,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The NuGet packages, from the cache ci-caches.yml keeps on master: a pull request's own copy would be seen by
       # no other run, so nothing is saved here.
@@ -163,7 +163,7 @@ jobs:
             --exclude='*/runtimes/ios*' --exclude='*/runtimes/tvos*' --exclude='*/runtimes/android*' \
             --exclude='*/runtimes/browser*' --exclude='*/runtimes/linux-arm*' --exclude='*/runtimes/linux-musl*' \
             --exclude='*/runtimes/linux-x86' --exclude='*/runtimes/linux-bionic*' \
-            KScriptApp/bin/Release/net8.0 KScript.Tests/bin/Release/net8.0 KScript.Language.Tests/bin/Release/net8.0
+            KScriptApp/bin/Release/net10.0 KScript.Tests/bin/Release/net10.0 KScript.Language.Tests/bin/Release/net10.0
           ls -lh "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - uses: actions/upload-artifact@v6
@@ -197,7 +197,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         with:
@@ -209,7 +209,7 @@ jobs:
 
       - name: Every piece of the docs is translated
         env:
-          KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net8.0/KScript.dll
+          KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net10.0/KScript.dll
         run: site/_tools/docs-translations.sh check
 
       # It answers within about 2 minutes, long before the tests: when it fails, stop the rest of the run rather
@@ -249,7 +249,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         if: steps.pick.outputs.mode != 'none'
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         if: steps.pick.outputs.mode != 'none'
@@ -269,8 +269,8 @@ jobs:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
           FILTER: ${{ steps.pick.outputs.mode == 'some' && steps.pick.outputs.filter || '' }}
         run: >-
-          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
-          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          dotnet test KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           ${FILTER:+--filter "$FILTER"} -- RunConfiguration.MaxCpuCount=0
 
       - name: List the failed tests

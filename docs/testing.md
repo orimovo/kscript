@@ -477,7 +477,7 @@ Use `kscript check path/to/script.kscript --output json` for the diagnostic code
 From the repository root, after building KScript in Release mode and installing the extension's npm dependencies, run the same protocol checks as CI:
 
 ```sh
-node editors/vscode/test/smoke.js KScriptApp/bin/Release/net8.0/KScript.dll
+node editors/vscode/test/smoke.js KScriptApp/bin/Release/net10.0/KScript.dll
 ```
 
 The test opens every language suite and helper. For the [diagnostic fixtures](../editors/vscode/test/fixtures/diagnostics), it checks the expected source spans, compares the server's messages and severities to the CLI report, and verifies that a correction clears the old diagnostics before saving the file.

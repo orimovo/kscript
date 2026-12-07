@@ -37,6 +37,7 @@
 "6YwD8SXyUmtwRh51640whB":"<code>KSCRIPT_USE</code> exécute une commande avec une version donnée sans rien changer d'autre. Elle l'emporte sur le projet et sur l'ordinateur, ce qui en fait la méthode pour tester un projet avec plusieurs versions dans la CI :",
 "6_0cqScVq9JU_wlJlLUswv":"Documentation pour votre site web",
 "6dw0n73HRh3HoPTNPAOLWO":"Supprimer 0.50.0 : indiquez le numéro de version exact.",
+"6fkYwLH9avB221PlXzRRTF":"Pour compiler kscript vous-même, il vous faut le SDK .NET 10 et une chaîne d'outils C++ pour Native AOT : <code>clang</code> et <code>zlib1g-dev</code> sous Linux, Xcode sous macOS, ou les outils C++ de Visual Studio sous Windows. Publiez ensuite pour votre plateforme :",
 "6oMHGCCbPiMFRjEs8hZKli":"<span class=\"code-lang\">js</span>",
 "7PcaBR8ao5luBG9cXYIH2V":"le terrain de jeu",
 "7bIjS_FufzOrSguriI1eOz":"Le code de sortie est 0, le code passé à <code>exit</code>, ou 3 lorsque le script s'arrête sur une erreur, affichée sous la forme <code>file:line:column: Type: message</code>. 2 signifie que la ligne de commande elle-même était incorrecte (voir <a href=\"../guide/projects.html#exit-codes\">codes de sortie</a>). Ctrl+C arrête un script, et ses blocs <code>finally</code> s'exécutent quand même.",

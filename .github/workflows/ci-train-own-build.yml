@@ -49,7 +49,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The NuGet packages, from the cache ci-caches.yml keeps on master: a pull request's own copy would be seen by
       # no other run, so nothing is saved here.
@@ -82,7 +82,7 @@ jobs:
       - name: Check the samples and new projects
         if: matrix.samples
         shell: bash
-        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
@@ -127,7 +127,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The ILCompiler and runtime packs too: ci-caches.yml restores this job's publishes when it fills the cache.
       - uses: actions/cache/restore@v5
@@ -142,11 +142,8 @@ jobs:
         run: |
           dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} \
             -p:PublishAot=true -p:TrimmerSingleWarn=false -p:DebugType=none -p:Version=0.0.0-aot --output aot | tee aot.log
-          # Allowed: one warning inside ASP.NET Core 8 (JsonOptions), and the IL2113 warnings on Microsoft.Data.Sqlite's
-          # SqliteConnectionStringBuilder (its designer surface, ICustomTypeDescriptor), both on paths kscript doesn't use.
-          # Anything else fails the job.
-          grep -o "warning IL[0-9]*: [^[]*" aot.log | sort -u | grep -v "Microsoft.AspNetCore.Http.Json.JsonOptions" \
-            | grep -v "IL2113: Microsoft.Data.Sqlite.SqliteConnectionStringBuilder: .*ICustomTypeDescriptor" > warnings.txt || true
+          # On .NET 10 the publish has no trim or AOT warnings at all, so any warning fails the job.
+          grep -o "warning IL[0-9]*: [^[]*" aot.log | sort -u > warnings.txt || true
           if [ -s warnings.txt ]; then echo "New trim or AOT warnings:"; cat warnings.txt; exit 1; fi
           ls -l aot
           echo "K=$PWD/aot/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
