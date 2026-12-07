@@ -110,7 +110,8 @@ public sealed class AgentsCliTests : IDisposable
     [Fact]
     public async Task ServeKeepsTheAgentDocsUpToDate()
     {
-        Write("kscript.json", $"{{ \"name\": \"site\", \"serve\": {{ \"port\": {TestServer.FreePort()}, \"host\": \"127.0.0.1\" }} }}");
+        int port = TestServer.FreePort();
+        Write("kscript.json", $"{{ \"name\": \"site\", \"serve\": {{ \"port\": {port}, \"host\": \"127.0.0.1\" }} }}");
         Write("index.html", "<h1>Hi</h1>");
         Write("lib/tasks.kscript", "fn one() => 1\n");
         Assert.Equal(0, Kscript("agents", dir).Code);
@@ -120,7 +121,8 @@ public sealed class AgentsCliTests : IDisposable
         var o = new StringWriter();
         var e = new StringWriter();
         Task<int> serving = Task.Run(() => new CommandLine { Out = TextWriter.Synchronized(o), Error = e, Cancellation = stop.Token }.Run(new[] { "serve", dir }));
-        Thread.Sleep(500);
+        // Serve watches the project before it starts listening, so once it says where it listens a change is seen.
+        Assert.True(SpinWait.SpinUntil(() => o.ToString().Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), 15_000), o.ToString() + e);
         Write("lib/tasks.kscript", "fn one() => 1\nfn two() => 2\n");
         bool updated = SpinWait.SpinUntil(() => { try { return File.ReadAllText(index).Contains("@two()"); } catch (IOException) { return false; } }, 15_000);
         stop.Cancel();

@@ -199,6 +199,8 @@ public class UIDesktopCoverageTests
     }
 
     [Fact]
+    // Shows a real window, which starts the desktop platform (Avalonia, Skia) for it.
+    [Trait(TimeLimitFramework.SpeedTrait, TimeLimitFramework.Slow)]
     public void Shown_windows_tick_and_close_from_the_script()
     {
         const string xml = """

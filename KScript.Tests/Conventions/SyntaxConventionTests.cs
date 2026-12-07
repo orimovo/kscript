@@ -168,26 +168,35 @@ public class SyntaxConventionTests
         }
     }
 
+    private const int ExamplesPerCase = 100;
+
+    private static List<(string Key, string Example)> WrittenCatalogExamples() =>
+        CatalogExamples().Where(e => !string.IsNullOrWhiteSpace(e.Example)).Select(e => (e.Key, e.Example)).ToList();
+
+    /// <summary>The catalog's examples a hundred at a time, as analysing them all takes a second.</summary>
+    public static IEnumerable<object[]> CatalogExampleParts() =>
+        Enumerable.Range(0, (WrittenCatalogExamples().Count + ExamplesPerCase - 1) / ExamplesPerCase).Select(part => new object[] { part });
+
     [Fact]
-    public void CatalogExamplesSetVariablesWithTheirSigil()
+    public void There_are_catalog_examples_to_check()
+    {
+        int count = WrittenCatalogExamples().Count;
+        Assert.True(count > 500, $"expected the catalog's examples to be found, saw {count}");
+    }
+
+    [Theory]
+    [MemberData(nameof(CatalogExampleParts))]
+    public void CatalogExamplesSetVariablesWithTheirSigil(int part)
     {
         var problems = new List<string>();
-        int count = 0;
-        foreach ((string key, string example) in CatalogExamples())
+        foreach ((string key, string example) in WrittenCatalogExamples().Skip(part * ExamplesPerCase).Take(ExamplesPerCase))
         {
-            if (string.IsNullOrWhiteSpace(example))
-            {
-                continue;
-            }
-            count++;
-
             // An example is a few elements or one expression.
             string script = example.TrimStart().StartsWith('<') ? $"<kscript>\n{example}\n</kscript>" : $"<kscript><echo>{{ {example} }}</echo></kscript>";
             problems.AddRange(Analyzer.Analyze(script, "example.ks.xml").Diagnostics
                 .Where(d => d.Code == DiagnosticCodes.BareDeclaration)
                 .Select(d => $"{key}: {d.Message} In: {example}"));
         }
-        Assert.True(count > 500, $"expected the catalog's examples to be found, saw {count}");
         Assert.Empty(problems.Distinct());
     }
 

@@ -277,7 +277,18 @@ namespace KScript.Language.Analysis
                     return cached.Imports;
                 }
             }
-            return Analyse(key, file, text, target, targetText, files, catalog).Imports;
+            // From the parse alone: a full analysis of each file that mentions the script took a second for a library
+            // many files name, each time an edit changed what the library declares.
+            HashSet<string> imports = Analyzer.ImportTargets(text, file, files, catalog);
+            lock (Gate)
+            {
+                if (ImportsCache.Count >= CacheLimit)
+                {
+                    ImportsCache.Clear();
+                }
+                ImportsCache[key] = (text, imports);
+            }
+            return imports;
         }
 
         private static (HashSet<(string Path, string Name)> Uses, HashSet<string> Imports) Analyse(string key, string file, string text, string target, string targetText, IFileSystem files, LanguageCatalog catalog)

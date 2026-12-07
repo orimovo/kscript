@@ -113,13 +113,16 @@ public sealed class DataRelationTests : DataFixture
         // avg was renamed, and says so.
         Assert.Equal("average", RetiredMembers.Method("query", "avg").Rename);
         Assert.Equal("average", RetiredMembers.Method("model", "avg").Rename);
-        Assert.Contains("->average(column)", Fails(Blog + "$ada->posts()->avg(views)").Message);
-        Assert.Contains("->average(column)", Fails(Blog + "Post->avg(views)").Message);
-        Assert.Contains("no SQL form", Fails(Blog + "User->where(fn(u) => $u.posts->avg(fn(p) => $p.views) > 25)->get()").Message);
-        // A relation in a condition has the methods a list has: no second names.
-        Assert.Contains("no SQL form", Fails(Blog + "User->where(fn(u) => $u.posts->none())->get()").Message);
-        Assert.Contains("no SQL form", Fails(Blog + "User->where(fn(u) => $u.posts->length() > 1)->get()").Message);
     }
+
+    // The renamed avg says what it is now, and a relation in a condition has the methods a list has: no second names.
+    [Theory]
+    [InlineData(Blog + "$ada->posts()->avg(views)", "->average(column)")]
+    [InlineData(Blog + "Post->avg(views)", "->average(column)")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->avg(fn(p) => $p.views) > 25)->get()", "no SQL form")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->none())->get()", "no SQL form")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->length() > 1)->get()", "no SQL form")]
+    public void TheOldAvgAndMeansWithNoSqlFormSayWhy(string code, string message) => Assert.Contains(message, Fails(code).Message);
 
     [Fact]
     public void AFieldIsSetThroughABareName()
@@ -265,23 +268,21 @@ public sealed class DataRelationTests : DataFixture
         Assert.Equal("Engines", lines[23]);
     }
 
-    [Fact]
-    public void RelationsInConditionsThatCantBeSqlSayWhy()
-    {
-        Assert.Contains("is a list of Post records", Fails(Blog + "User->where(fn(u) => $u.posts.title == 'x')->get()").Message);
-        Assert.Contains("is a list of Post records", Fails(Blog + "User->where(fn(u) => $u.posts)->get()").Message);
-        Assert.Contains("is a Profile record", Fails(Blog + "User->where(fn(u) => $u.profile)->get()").Message);
-        Assert.Contains("never null", Fails(Blog + "User->where(fn(u) => $u.posts == null)->get()").Message);
-        Assert.Contains("compare one of its fields", Fails(Blog + "User->where(fn(u) => $u.profile == $ada)->get()").Message);
-        Assert.Contains("is one User record", Fails(Blog + "Post->where(fn(p) => $p.author->count() > 1)->get()").Message);
-        Assert.Contains("takes a lambda", Fails(Blog + "User->where(fn(u) => $u.posts->any(true))->get()").Message);
-        Assert.Contains("one parameter", Fails(Blog + "User->where(fn(u) => $u.posts->any(fn(a, b) => true))->get()").Message);
-        Assert.Contains("takes no arguments", Fails(Blog + "User->where(fn(u) => $u.posts->is_empty(fn(p) => true))->get()").Message);
-        Assert.Contains("needs a lambda", Fails(Blog + "User->where(fn(u) => $u.posts->all())->get()").Message);
-        Assert.Contains("picks the value", Fails(Blog + "User->where(fn(u) => $u.posts->sum() > 1)->get()").Message);
-        Assert.Contains("has no SQL form", Fails(Blog + "User->where(fn(u) => $u.posts->first() == null)->get()").Message);
-        Assert.Contains("hasn't been saved", Fails(Blog + "Post->where(fn(p) => $p.author == User(name: 'x', email: 'x@example.com'))->get()").Message);
-    }
+    [Theory]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts.title == 'x')->get()", "is a list of Post records")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts)->get()", "is a list of Post records")]
+    [InlineData(Blog + "User->where(fn(u) => $u.profile)->get()", "is a Profile record")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts == null)->get()", "never null")]
+    [InlineData(Blog + "User->where(fn(u) => $u.profile == $ada)->get()", "compare one of its fields")]
+    [InlineData(Blog + "Post->where(fn(p) => $p.author->count() > 1)->get()", "is one User record")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->any(true))->get()", "takes a lambda")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->any(fn(a, b) => true))->get()", "one parameter")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->is_empty(fn(p) => true))->get()", "takes no arguments")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->all())->get()", "needs a lambda")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->sum() > 1)->get()", "picks the value")]
+    [InlineData(Blog + "User->where(fn(u) => $u.posts->first() == null)->get()", "has no SQL form")]
+    [InlineData(Blog + "Post->where(fn(p) => $p.author == User(name: 'x', email: 'x@example.com'))->get()", "hasn't been saved")]
+    public void RelationsInConditionsThatCantBeSqlSayWhy(string code, string message) => Assert.Contains(message, Fails(code).Message);
 
     [Fact]
     public void NamedConditionsAndSortingUseTheLinkColumn()
@@ -328,25 +329,23 @@ public sealed class DataRelationTests : DataFixture
         Assert.Contains("\"attached\": [1]", all.Replace("\n    ", " ").Replace("[ ", "["));
     }
 
-    [Fact]
-    public void LinkingNeedsSavedRecordsOfTheRightModel()
-    {
-        Assert.Contains("hasn't been saved", Fails(Blog + "Post->create(title: 'x', author: User(name: 'x', email: 'x@example.com'))").Message);
-        Assert.Contains("can't take a User", Fails(Blog + "$engines->tags()->attach($ada)").Message);
-        Assert.Contains("hasn't been saved", Fails(Blog + "$engines->tags()->attach(Tag(name: 'x'))").Message);
-        Assert.Contains("nothing to link to", Fails(Blog + "Post(title: 'x', author_id: 1)->tags()->attach(1)").Message);
-        Assert.Contains("nothing to link to", Fails(Blog + "User(name: 'x', email: 'x@example.com')->posts()->create(title: 'x')").Message);
-        Assert.Contains("pivot table", Fails(Blog + "$ada->posts()->attach(1)").Message);
-        Assert.Contains("Set the Post's field instead", Fails(Blog + "$ada->posts()->sync([1])").Message);
-        Assert.Contains("pivot table", Fails(Blog + "$engines->author()->detach()").Message);
-        Assert.Contains("can't add to it", Fails(Blog + "$ada->comments()->create(body: 'x')").Message);
-        Assert.Contains("can't add to it", Fails(Blog + "$engines->author()->create(name: 'x')").Message);
-        Assert.Contains("relation of one record", Fails(Blog + "Post->where(published: true)->attach(1)").Message);
-        Assert.Contains("takes no arguments", Fails(Blog + "$ada->posts(1)").Message);
-        Assert.Contains("needs its author", Fails(Blog + "Post->create(title: 'x')").Message);
-        Assert.Contains("isn't saved with the User", Fails(Blog + "User->create(name: 'x', email: 'x@example.com', posts: [$engines])").Message);
-        Assert.Contains("can't be set on the record", Fails(Blog + "$ada.posts = []").Message);
-    }
+    [Theory]
+    [InlineData(Blog + "Post->create(title: 'x', author: User(name: 'x', email: 'x@example.com'))", "hasn't been saved")]
+    [InlineData(Blog + "$engines->tags()->attach($ada)", "can't take a User")]
+    [InlineData(Blog + "$engines->tags()->attach(Tag(name: 'x'))", "hasn't been saved")]
+    [InlineData(Blog + "Post(title: 'x', author_id: 1)->tags()->attach(1)", "nothing to link to")]
+    [InlineData(Blog + "User(name: 'x', email: 'x@example.com')->posts()->create(title: 'x')", "nothing to link to")]
+    [InlineData(Blog + "$ada->posts()->attach(1)", "pivot table")]
+    [InlineData(Blog + "$ada->posts()->sync([1])", "Set the Post's field instead")]
+    [InlineData(Blog + "$engines->author()->detach()", "pivot table")]
+    [InlineData(Blog + "$ada->comments()->create(body: 'x')", "can't add to it")]
+    [InlineData(Blog + "$engines->author()->create(name: 'x')", "can't add to it")]
+    [InlineData(Blog + "Post->where(published: true)->attach(1)", "relation of one record")]
+    [InlineData(Blog + "$ada->posts(1)", "takes no arguments")]
+    [InlineData(Blog + "Post->create(title: 'x')", "needs its author")]
+    [InlineData(Blog + "User->create(name: 'x', email: 'x@example.com', posts: [$engines])", "isn't saved with the User")]
+    [InlineData(Blog + "$ada.posts = []", "can't be set on the record")]
+    public void LinkingNeedsSavedRecordsOfTheRightModel(string code, string message) => Assert.Contains(message, Fails(code).Message);
 
     [Fact]
     public void SettingALinkSetsItsColumn()
@@ -425,12 +424,15 @@ public sealed class DataRelationTests : DataFixture
             echo $ada->posts()->popular(40)->pluck(title)
             """);
         Assert.Equal(new[] { "Engines", "Engines, Hello", "Hello", "Engines" }, lines);
-        Assert.Contains("must return the query", Fails("model A {\n  name: string\n  fn bad(query) => 1\n}\n$db->create_table(A)\nA->bad()").Message);
-        Assert.Contains("must return the query", Fails(Blog + "User->with(posts: fn(q) => 1)->get()").Message);
-        Assert.Contains("must return the query", Fails(Blog + "User->with_count(posts: fn(q) => 1)->get()").Message);
-        Assert.Contains("takes a function", Fails(Blog + "User->with(posts: 1)").Message);
-        Assert.Contains("needs a relation", Fails(Blog + "User->with()").Message);
     }
+
+    [Theory]
+    [InlineData("model A {\n  name: string\n  fn bad(query) => 1\n}\n$db->create_table(A)\nA->bad()", "must return the query")]
+    [InlineData(Blog + "User->with(posts: fn(q) => 1)->get()", "must return the query")]
+    [InlineData(Blog + "User->with_count(posts: fn(q) => 1)->get()", "must return the query")]
+    [InlineData(Blog + "User->with(posts: 1)", "takes a function")]
+    [InlineData(Blog + "User->with()", "needs a relation")]
+    public void ScopesAndWithFunctionsUsedWronglySayWhy(string code, string message) => Assert.Contains(message, Fails(code).Message);
 
     [Fact]
     public void AScopeOnARelationIsMovedIntoItsSubquery()
@@ -507,29 +509,27 @@ public sealed class DataRelationTests : DataFixture
         Assert.Equal(new[] { "A, B", "2", "Top", "B", "A", "1" }, lines[1..]);
     }
 
-    [Fact]
-    public void RelationsThatCantBeWorkedOutSayWhy()
-    {
-        Assert.Contains("point at each other", Fails("model A {\n  b: B\n}\nmodel B {\n  a: A\n}\n$db->create_table(A)").Message);
-        Assert.Contains("point at each other", Fails("model A {\n  b?: B\n}\nmodel B {\n  a?: A\n}\n$db->create_table(A)").Message);
-        Assert.Contains("Say which one links them", Fails("model U {\n  name: string\n  posts: P[]\n}\nmodel P {\n  author: U\n  editor: U\n}\n$db->create_table(U)").Message);
-        Assert.Contains("has no field nope", Fails("model U {\n  posts: P[](by: nope)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)").Message);
-        Assert.Contains("no scope by that name", Fails("model U {\n  posts: P[](scope: nope)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)").Message);
-        Assert.Contains("isn't an option", Fails("model U {\n  posts: P[](by: author, max: 3)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)").Message);
-        Assert.Contains("cascade, restrict or set_null", Fails("model P {\n  author: U(on_delete: maybe)\n}\nmodel U {\n  name: string\n}\n$db->create_table(P)").Message);
-        Assert.Contains("on_delete is for a field that is one record", Fails("model U {\n  posts: P[](on_delete: cascade)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)").Message);
-        Assert.Contains("can't be a table name", Fails("model U {\n  tags: T[](pivot: 'bad name')\n}\nmodel T {\n  name: string\n}\n$db->create_table(U)").Message);
-        Assert.Contains("no relation by that name", Fails("model U {\n  name: string\n  cs: C[](through: nope)\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)").Message);
-        Assert.Contains("through works with a has-one or has-many", Fails("model U {\n  name: string\n  tags: T[]\n  cs: C[](through: tags)\n}\nmodel T {\n  name: string\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)").Message);
-        Assert.Contains("needs a field that lists C records", Fails("model U {\n  name: string\n  ps: P[]\n  cs: C[](through: ps)\n}\nmodel P {\n  u: U\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)").Message);
-        Assert.Contains("more than one", Fails("model U {\n  name: string\n  ps: P[]\n  cs: C[](through: ps)\n}\nmodel P {\n  u: U\n  a: C[](by: p1)\n  b: C[](by: p2)\n}\nmodel C {\n  p1: P\n  p2: P\n  name: string\n}\nU->with_count(cs)").Message);
-        Assert.Contains("no relation 'nope'", Fails(Blog + "User->with(nope)->get()").Message);
-        Assert.Contains("A relation is a field", Fails("model A {\n  name: string\n}\n$db->create_table(A)\nA->with(x)").Message);
-        Assert.Contains("Its relations are", Fails(Blog + "Tag->with(x)").Message);
-        Assert.Contains("which has no model", Fails(Blog + "@db(users)->with(posts)").Message);
-        Assert.Contains("which has no model", Fails(Blog + "@db(users)->with_count(posts)").Message);
-        Assert.Contains("is one User", Fails(Blog + "Post->with_count(author)").Message);
-    }
+    [Theory]
+    [InlineData("model A {\n  b: B\n}\nmodel B {\n  a: A\n}\n$db->create_table(A)", "point at each other")]
+    [InlineData("model A {\n  b?: B\n}\nmodel B {\n  a?: A\n}\n$db->create_table(A)", "point at each other")]
+    [InlineData("model U {\n  name: string\n  posts: P[]\n}\nmodel P {\n  author: U\n  editor: U\n}\n$db->create_table(U)", "Say which one links them")]
+    [InlineData("model U {\n  posts: P[](by: nope)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)", "has no field nope")]
+    [InlineData("model U {\n  posts: P[](scope: nope)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)", "no scope by that name")]
+    [InlineData("model U {\n  posts: P[](by: author, max: 3)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)", "isn't an option")]
+    [InlineData("model P {\n  author: U(on_delete: maybe)\n}\nmodel U {\n  name: string\n}\n$db->create_table(P)", "cascade, restrict or set_null")]
+    [InlineData("model U {\n  posts: P[](on_delete: cascade)\n}\nmodel P {\n  author: U\n}\n$db->create_table(U)", "on_delete is for a field that is one record")]
+    [InlineData("model U {\n  tags: T[](pivot: 'bad name')\n}\nmodel T {\n  name: string\n}\n$db->create_table(U)", "can't be a table name")]
+    [InlineData("model U {\n  name: string\n  cs: C[](through: nope)\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)", "no relation by that name")]
+    [InlineData("model U {\n  name: string\n  tags: T[]\n  cs: C[](through: tags)\n}\nmodel T {\n  name: string\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)", "through works with a has-one or has-many")]
+    [InlineData("model U {\n  name: string\n  ps: P[]\n  cs: C[](through: ps)\n}\nmodel P {\n  u: U\n}\nmodel C {\n  name: string\n}\nU->with_count(cs)", "needs a field that lists C records")]
+    [InlineData("model U {\n  name: string\n  ps: P[]\n  cs: C[](through: ps)\n}\nmodel P {\n  u: U\n  a: C[](by: p1)\n  b: C[](by: p2)\n}\nmodel C {\n  p1: P\n  p2: P\n  name: string\n}\nU->with_count(cs)", "more than one")]
+    [InlineData(Blog + "User->with(nope)->get()", "no relation 'nope'")]
+    [InlineData("model A {\n  name: string\n}\n$db->create_table(A)\nA->with(x)", "A relation is a field")]
+    [InlineData(Blog + "Tag->with(x)", "Its relations are")]
+    [InlineData(Blog + "@db(users)->with(posts)", "which has no model")]
+    [InlineData(Blog + "@db(users)->with_count(posts)", "which has no model")]
+    [InlineData(Blog + "Post->with_count(author)", "is one User")]
+    public void RelationsThatCantBeWorkedOutSayWhy(string code, string message) => Assert.Contains(message, Fails(code).Message);
 
     [Fact]
     public void AModelWithAnotherKeyLinksByIt()

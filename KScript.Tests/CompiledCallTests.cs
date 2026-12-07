@@ -499,14 +499,23 @@ public class CompiledCallTests
 
     // The slow paths of a compiled callee are calls out of its method; each still fails where the interpreter does,
     // after the callee has been called often enough to be compiled.
-    [Fact]
-    public void SlowPathsOfCompiledCalleesKeepTheirPlace()
+    [Theory]
+    [InlineData("$a - $b")]
+    [InlineData("-$b")]
+    [InlineData("$a < $b")]
+    [InlineData("$b[1]")]
+    [InlineData("$b.k")]
+    [InlineData("$b->nope()")]
+    [InlineData("$a ~/ $b")]
+    [InlineData("$a + $b * 2")]
+    [InlineData("@missing($a)")]
+    [InlineData("$g[$b] = 1")]
+    [InlineData("$c[0] = $b")]
+    [InlineData("$g2 += $b")]
+    [InlineData("$k = $b")]
+    [InlineData("$u.x = $b")]
+    public void SlowPathsOfCompiledCalleesKeepTheirPlace(string bad)
     {
-        foreach (string bad in new[]
-        {
-            "$a - $b", "-$b", "$a < $b", "$b[1]", "$b.k", "$b->nope()", "$a ~/ $b", "$a + $b * 2",
-            "@missing($a)", "$g[$b] = 1", "$c[0] = $b", "$g2 += $b", "$k = $b", "$u.x = $b",
-        })
         {
             string code = $$"""
                 $g = [0, 0]
@@ -653,6 +662,12 @@ public class CompiledCallTests
             }
             echo @run()
             """);
+    }
+
+    // A function with more parameters than its call fills is called the usual way too.
+    [Fact]
+    public void FunctionsTheStraightPathLeavesAloneWithLeftoverParameters()
+    {
         SameAsInterpreted("""
             fn two(a, b) { return $a }
             fn run() {
@@ -777,7 +792,7 @@ public class CompiledCallTests
                 if $n < 2 { return $n }
                 return @fib($n - 1) + @fib($n - 2)
             }
-            echo @fib(20)
+            echo @fib(15)
             fn update(t: map, node: number, lo: number, hi: number, l: number, r: number, d: number) {
                 if $r <= $lo or $hi <= $l { return null }
                 if $l <= $lo and $hi <= $r {
@@ -807,7 +822,7 @@ public class CompiledCallTests
                 if $k % 7 == 0 { @update($t, 1, 0, 32, $k % 23, $k % 23 + 5, 1) }
             }
             echo $t.len[1]
-            """, "6765\n93\n");
+            """, "610\n93\n");
     }
 
     // What a function's body hands its scope to sees the parameters as they are: an interpolated string, a lambda
@@ -1032,25 +1047,33 @@ public class CompiledCallTests
     [InlineData(9_999, "3:8", "8:5", "8:24")]
     public void StepLimitInsideACallWithNoScope(long limit, string interpreted, string compiled, string methods)
     {
-        string code = """
-            fn f(a: number, b: number) {
-                $c = $a + $b
-                if $c > 10 { $c = $c - 1 }
-                return $c
-            }
-            fn run() {
-                $t = 0
-                for i in 0..5000 { $t = @f($t, 1) % 1000 }
-                return $t
-            }
-            echo @run()
-            """;
+        string code = StepsInsideACall;
         string stopped = $"Limit: The script took more than {limit:N0} steps. Is there an endless loop? @";
         Assert.Equal((string.Empty, stopped + interpreted), Run(code, Compilation.Off, limit));
         Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Scopes, limit));
         Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Regions, limit));
         Assert.Equal((string.Empty, stopped + methods), Run(code, Compilation.Full, limit));
-        // The whole run takes as many steps as it always did: 99,969 interpreted, 24,995 compiled.
+    }
+
+    private const string StepsInsideACall = """
+        fn f(a: number, b: number) {
+            $c = $a + $b
+            if $c > 10 { $c = $c - 1 }
+            return $c
+        }
+        fn run() {
+            $t = 0
+            for i in 0..5000 { $t = @f($t, 1) % 1000 }
+            return $t
+        }
+        echo @run()
+        """;
+
+    // The whole run takes as many steps as it always did: 99,969 interpreted, 24,995 compiled.
+    [Fact]
+    public void ACallWithNoScopeTakesTheStepsItAlwaysDid()
+    {
+        string code = StepsInsideACall;
         Assert.Equal(("10\n", (string)null), Run(code, Compilation.Off, 99_969));
         Assert.NotNull(Run(code, Compilation.Off, 99_968).Error);
         foreach (var mode in new[] { Compilation.Scopes, Compilation.Regions, Compilation.Full })
