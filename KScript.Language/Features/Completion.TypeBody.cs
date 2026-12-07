@@ -564,6 +564,11 @@ namespace KScript.Language.Features
             {
                 return null;
             }
+            // run(in: Docker(‸)): a record type is never given rules, so after a colon it is a call that makes one.
+            if (analysis.ScopeAt(open).Lookup(type, open)?.Shape is { Type: KType.Type, Instance: { Type: KType.Map, RefinementBase: null } })
+            {
+                return null;
+            }
             string args = text.Substring(open + 1, wordStart - open - 1);
             HashSet<string> written = new HashSet<string>(Regex.Matches(args, @"(\w+)[ \t]*:").Select(m => m.Groups[1].Value), StringComparer.Ordinal);
             return (type, TextSpan.FromBounds(wordStart, offset), written);

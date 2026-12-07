@@ -2218,6 +2218,7 @@
 "XDOT2wrao9Hxl8aKs0rLP4":"set->average()",
 "XDOxQbRSyIFqI2xm05ZrGA":"list->take_while()",
 "XDUvtt8pKeAkkFq0Wtcd0y":"request.path",
+"XDas90NfKfEPqnWg4PRS2p":"Установка провайдера",
 "XEwbbxF1KG6-4cXmxp2L6g":"query->order_by()",
 "XGSr-Y7WQtHhzZIXA96VSi":"True, если сохранённый хеш создан с более слабыми настройками или другим алгоритмом, чем использует сейчас ->hash(), поэтому его следует заменить после успешного входа.",
 "XI5F_lxigqirkogtholCOF":"Вход пользователей через аккаунт другого сайта (OpenID Connect, поток кода с PKCE): @openid_start, @openid_finish, @openid_logout_url и @openid_notice.",

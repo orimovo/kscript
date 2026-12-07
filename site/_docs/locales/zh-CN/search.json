@@ -3020,6 +3020,7 @@
 "ihzrQV4Ec2gzBRmyXlrY65":"索引",
 "iiBRZUmnSVtLRO4wqNCl5M":"等待按下一个键(若输入来自管道,则等待回车)。元素文本即为提示语。",
 "iiVZHwejpCs_4j0cR0OmrR":"database->drop_table()",
+"ikDzSBOMnnIcG9Sl_wBDPl":"安装 provider",
 "ikPJGgjJPesrX6crqqekFp":"kscript make partial",
 "ikw_8IdgGOgL9u__bORSSl":"http.throttle.seconds",
 "ilYCcf4kowqEYl1dNkctKy":"生成一个新的 UUID。默认的第 4 版是随机生成的。第 7 版以时间开头,因此较新的 UUID 排序靠后,并在数据库索引中聚集在一起;其 .timestamp 可以还原出生成时间……",

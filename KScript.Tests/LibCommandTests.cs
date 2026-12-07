@@ -20,6 +20,10 @@ public sealed class LibCommandTests : IDisposable
         internal byte[] Archive { get; set; }
         internal string Contents { get; set; } = "[]";
         internal HttpStatusCode? ContentsStatus { get; set; }
+        /// <summary>Folders a contents request finds nothing at (404), such as libraries/docker for a provider.</summary>
+        internal HashSet<string> MissingFolders { get; } = new();
+        /// <summary>Files under a commit that raw.githubusercontent.com has, such as providers/docker/docker.kscript.</summary>
+        internal HashSet<string> RawFiles { get; } = new();
         internal HttpStatusCode? ArchiveStatus { get; set; }
         internal List<string> Requests { get; } = new();
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -50,14 +54,14 @@ public sealed class LibCommandTests : IDisposable
             }
             else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/contents/"))
             {
-                status = ContentsStatus ?? status;
+                status = MissingFolders.Contains(request.RequestUri.AbsolutePath.Split("/contents/")[1]) ? HttpStatusCode.NotFound : ContentsStatus ?? status;
                 body = new StringContent(Contents);
             }
             else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.StartsWith("/users/"))
                 body = new StringContent("[]");
             else if (request.RequestUri.Host == "raw.githubusercontent.com")
             {
-                status = HttpStatusCode.NotFound;
+                status = RawFiles.Contains(request.RequestUri.AbsolutePath.Split('/', 5)[^1]) ? HttpStatusCode.OK : HttpStatusCode.NotFound;
                 body = new StringContent("");
             }
             else throw new InvalidOperationException($"Unexpected request {request.RequestUri}");
@@ -138,6 +142,47 @@ public sealed class LibCommandTests : IDisposable
         Assert.Equal("edited", File.ReadAllText(Path.Combine(folder, "index.kscript")));
         Assert.Equal(ExitCodes.Failed, Add("another/library").Code);
         Assert.Equal(2, github.Requests.Count);
+    }
+
+    [Fact]
+    public void AProviderInstallsIntoTheProvidersFolderAndRestoresThere()
+    {
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0),
+            ("providers/docker/README.md", "# Docker", 0), ("libraries/other/index.kscript", "other", 0));
+        github.MissingFolders.Add("libraries/docker");
+        github.RawFiles.Add("providers/docker/docker.kscript");
+        var result = Add("docker");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains($"https://api.github.com/repos/orimovo/kscript/contents/providers/docker?ref={Sha}", github.Requests);
+        Assert.Contains("Every environment in this project can use it, with no import: providers/docker/docker.kscript", result.Output);
+        string installed = Path.Combine(root, "providers", "docker");
+        Assert.Equal("type Docker extends Provider { }", File.ReadAllText(Path.Combine(installed, "docker.kscript")));
+        Assert.False(Directory.Exists(Path.Combine(root, "lib")));
+        using (var project = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "kscript.json"))))
+            Assert.Equal("https://github.com/orimovo/kscript/tree/HEAD/providers/docker",
+                project.RootElement.GetProperty("libraries").GetProperty("docker").GetProperty("source").GetString());
+
+        // Named with its repository, the same provider is already there.
+        Assert.Contains("Already installed", Add("orimovo/kscript@docker").Output);
+
+        // A fresh checkout restores it into providers/ again.
+        Directory.Delete(installed, recursive: true);
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(ExitCodes.Ok, LibCommand.Run(new[] { "restore" }, output, error, root, github));
+        Assert.True(File.Exists(Path.Combine(installed, "docker.kscript")), error.ToString());
+    }
+
+    [Fact]
+    public void AQualifiedNameFindsAProviderWhenTheRepositoryHasNoLibraryOfThatName()
+    {
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0));
+        github.MissingFolders.Add("libraries/docker");
+        var result = Add("orimovo/kscript@docker");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.True(File.Exists(Path.Combine(root, "providers", "docker", "docker.kscript")));
+        using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "providers", "docker", ".kscript-lib.json")));
+        Assert.Equal("https://github.com/orimovo/kscript/tree/HEAD/providers/docker", receipt.RootElement.GetProperty("source").GetString());
     }
 
     [Fact]
@@ -353,8 +398,10 @@ public sealed class LibCommandTests : IDisposable
         var missingLibrary = Add("orimovo/kscript@missing");
         Assert.Equal(ExitCodes.Failed, missingLibrary.Code);
         Assert.Contains("libraries/missing/ was not found in orimovo/kscript", missingLibrary.Error);
-        Assert.Equal(4, github.Requests.Count);
-        Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/kscript.json", github.Requests.Last());
+        // libraries/missing/, a package at the root, then a provider: providers/missing/.
+        Assert.Equal(5, github.Requests.Count);
+        Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/kscript.json", github.Requests[^2]);
+        Assert.Equal($"https://api.github.com/repos/orimovo/kscript/contents/providers/missing?ref={Sha}", github.Requests.Last());
         Assert.False(Directory.Exists(Path.Combine(root, "lib", "missing")));
     }
 
