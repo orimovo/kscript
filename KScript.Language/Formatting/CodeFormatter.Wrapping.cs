@@ -138,6 +138,17 @@ namespace KScript.Language.Formatting
                     // Only a list that itself runs past the width: wrapping (a, b) "long text" wouldn't help.
                     if (Columns(text.Substring(start, end - start), options) + (close + 1 - start) - LeadingWidth(text, start, end) <= options.PrintWidth) continue;
                     List<int> commas = TopLevelCommas(s, i, close);
+                    if (commas.Count == 0 && c == '(' && IsLoneLambda(s, i, close))
+                    {
+                        // $list->filter(fn(item) => ...) moves the whole callback down a level, between the brackets,
+                        // like dart format: the callback reads in one piece, and its body only breaks if it still doesn't fit.
+                        edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
+                        int last = close - 1;
+                        while (last > i && (text[last] == ' ' || text[last] == '\t')) last--;
+                        edits.Replace(last + 1, close - last - 1, "\n");
+                        wrapped = true;
+                        break;
+                    }
                     if (commas.Count == 0 || commas.Any(k => !Editable(s, k))) continue;
 
                     edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
@@ -161,6 +172,23 @@ namespace KScript.Language.Formatting
                 }
             }
             return edits.Apply(text);
+        }
+
+        /// <summary>
+        /// The brackets from <paramref name="open"/> to <paramref name="close"/> hold just one lambda,
+        /// <c>fn(item) =&gt; body</c>, written on one line.
+        /// </summary>
+        private static bool IsLoneLambda(Scan s, int open, int close)
+        {
+            string text = s.Text;
+            int p = SkipAllSpaces(text, open + 1);
+            if (p + 2 >= close || text[p] != 'f' || text[p + 1] != 'n' || !Editable(s, p)) return false;
+            int head = p + 2;
+            while (head < close && text[head] is ' ' or '\t') head++;
+            if (head >= close || text[head] != '(' || s.Match[head] < 0 || s.Match[head] >= close) return false;
+            int arrow = SkipAllSpaces(text, s.Match[head] + 1);
+            return arrow + 1 < close && text[arrow] == '=' && text[arrow + 1] == '>' && Editable(s, arrow)
+                && text.IndexOf('\n', open, close - open) < 0;
         }
 
         /// <summary>
