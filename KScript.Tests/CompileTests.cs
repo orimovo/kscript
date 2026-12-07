@@ -281,6 +281,9 @@ public sealed class CompileTests : IDisposable
         JsonNode config = JsonNode.Parse(program.FindType(BundleFileType.RuntimeConfigJson)!.Content())!;
         Assert.Equal("kscript-app/kscript-app.json", config["runtimeOptions"]!["configProperties"]![ProgramPackager.ConfigProperty]!.GetValue<string>());
         Assert.True(config["runtimeOptions"]!["configProperties"]!["A"]!.GetValue<bool>());
+        // The program finds its extracted files by its bundle id, which covers everything but this file.
+        Assert.Equal(program.BundleId, config["runtimeOptions"]!["configProperties"]![ProgramPackager.BundleIdProperty]!.GetValue<string>());
+        Assert.Equal(program.ComputeId(except: program.FindType(BundleFileType.RuntimeConfigJson)), program.BundleId);
 
         JsonNode manifest = JsonNode.Parse(program.Find("kscript-app/kscript-app.json")!.Content())!;
         Assert.Equal("script", manifest["kind"]!.GetValue<string>());

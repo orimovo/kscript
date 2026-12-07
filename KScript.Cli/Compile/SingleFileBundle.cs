@@ -182,12 +182,14 @@ namespace KScript.Compile
             return bytes;
         }
 
-        /// <summary>A short id from the contents: a changed program gets a new id, so the host extracts it afresh.</summary>
-        public string ComputeId()
+        /// <summary>A short id from the contents: a changed program gets a new id, so the host extracts it afresh.
+        /// <paramref name="except"/> is left out (the runtimeconfig.json that will name the id).</summary>
+        public string ComputeId(BundleEntry except = null)
         {
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (BundleEntry e in Entries)
             {
+                if (e == except) continue;
                 hash.AppendData(Encoding.UTF8.GetBytes(e.RelativePath));
                 hash.AppendData(e.Data);
             }
