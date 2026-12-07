@@ -6,6 +6,8 @@ on:
   workflow_call:
     inputs:
       full: { type: boolean, required: true }
+      # VERSION changed: merging this train tags a release, so Linux publishes Native AOT (see native-aot).
+      release: { type: boolean, required: false, default: false }
 
 env:
   DOTNET_NOLOGO: 'true'
@@ -75,7 +77,7 @@ jobs:
 
   native-aot:
     name: Native AOT and kscript compile (${{ matrix.name }})
-    if: inputs.full
+    if: inputs.full || inputs.release
     timeout-minutes: 30
     # kscript releases are Native AOT builds. This publishes one per OS, fails on any new trim or AOT warning, and runs
     # the commands that matter with it: scripts, check/fmt/test, openapi, serve, docs, MCP, KScript.AI (against a
@@ -85,11 +87,12 @@ jobs:
     # terminal script, Life Lab and a site with it, and runs what it can. Programs for other platforms come out
     # byte-for-byte the same wherever they are compiled, so each platform checks its own.
     #
-    # On pull requests (a merge-queue batch is one) only Linux does the Native AOT publish; macOS and Windows run the
-    # same commands with the single-file runtime. The AOT publish took 9.4 minutes on a hosted Mac and 6 to 7.5 on
-    # Windows (3.9 to 5 on Linux), and set the length of every batch. Trim and AOT warnings are the same on every
-    # system, so Linux still fails on any new one; release.yml builds and verifies every system's AOT binaries, and a
-    # run of CI by hand checks them all.
+    # On pull requests (a merge-queue batch is one) the commands run with the single-file runtime, and only a batch
+    # that changes VERSION (so merging it tags a release) does the Native AOT publish, on Linux only. The AOT publish
+    # took 9.4 minutes on a hosted Mac and 6 to 7.5 on Windows; on Linux it was 4.3 to 5.5 minutes and still the
+    # last job of every batch, 1 to 1.75 minutes after the rest. Trim and AOT warnings are the same on every system,
+    # so the release batch's Linux publish fails on any new one before the tag; release.yml builds and verifies every
+    # system's AOT binaries, and a run of CI by hand checks them all.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -117,7 +120,7 @@ jobs:
             nuget-${{ runner.os }}-
 
       - name: Publish with PublishAot
-        if: matrix.name == 'linux' || github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || (matrix.name == 'linux' && inputs.release)
         run: |
           dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} \
             -p:PublishAot=true -p:TrimmerSingleWarn=false -p:DebugType=none -p:Version=0.0.0-aot --output aot | tee aot.log
@@ -140,7 +143,7 @@ jobs:
             -p:DebugType=none -p:Version=0.0.0-aot --output runtime > /dev/null
           ls -l runtime
           echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
-          # No AOT build (macOS or Windows on a pull request): the runtime is kscript for the steps below.
+          # No AOT build (a pull request, except Linux on a release batch): the runtime is kscript for the steps below.
           if [ -z "${K:-}" ]; then echo "K=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"; fi
 
       - name: Run, check and test scripts
