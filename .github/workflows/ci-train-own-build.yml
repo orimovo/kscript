@@ -24,7 +24,9 @@ jobs:
     # share the process's directory and console, so they can't run in parallel). So Windows runs it as two jobs of
     # about 6 minutes, split by class: the first filter holds the slowest classes (FastLoopTests alone is 2.5
     # minutes), the second is everything else, so a new test class always runs. KScript.Language.Tests (7 minutes)
-    # and the sample checks are a third. macOS has only 5 runners across the account, so it stays one job.
+    # and the sample checks are a third. macOS is split the same way: as one job (the whole solution's tests) it took
+    # 9 minutes and set the length of every train. That takes 3 of the account's 5 macOS runners, and pull requests
+    # run no macOS jobs, so only a train uses them.
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +36,11 @@ jobs:
               filter: 'FullyQualifiedName~KScript.Tests.FastLoopTests|FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.Migration|FullyQualifiedName~KScript.Tests.Queue' }
           - { name: 'windows, runtime 2', os: windows-latest, tests: KScript.Tests/KScript.Tests.csproj,
               filter: 'FullyQualifiedName!~KScript.Tests.FastLoopTests&FullyQualifiedName!~KScript.Tests.Data&FullyQualifiedName!~KScript.Tests.Migration&FullyQualifiedName!~KScript.Tests.Queue' }
-          - { name: macos, os: macos-latest, tests: KScript.sln, samples: true }
+          - { name: 'macos, language', os: macos-latest, tests: KScript.Language.Tests/KScript.Language.Tests.csproj, samples: true }
+          - { name: 'macos, runtime 1', os: macos-latest, tests: KScript.Tests/KScript.Tests.csproj,
+              filter: 'FullyQualifiedName~KScript.Tests.FastLoopTests|FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.Migration|FullyQualifiedName~KScript.Tests.Queue' }
+          - { name: 'macos, runtime 2', os: macos-latest, tests: KScript.Tests/KScript.Tests.csproj,
+              filter: 'FullyQualifiedName!~KScript.Tests.FastLoopTests&FullyQualifiedName!~KScript.Tests.Data&FullyQualifiedName!~KScript.Tests.Migration&FullyQualifiedName!~KScript.Tests.Queue' }
 
     steps:
       - uses: actions/checkout@v5
