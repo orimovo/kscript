@@ -1,0 +1,76 @@
+name: CI caches
+
+# The NuGet packages every CI job restores, kept as one cache per operating system on master.
+#
+# A merge-queue batch is a pull request (Mergify's draft from mergify/merge-queue/...), and so is every other run of
+# ci.yml. GitHub scopes a cache to the ref that saved it: one saved by a pull request's run is seen by that pull request
+# alone, and only master's caches are seen by all. ci.yml never runs on master, so its jobs only ever saved copies no
+# other run could read (over 10 GB of them, past GitHub's limit, which then evicts the caches that were of use). This
+# workflow saves the caches on master instead, and ci.yml's jobs only restore them.
+#
+# It restores what the solution needs, and what the Native AOT and single-file publishes of kscript need for the
+# operating system (the ILCompiler and runtime packs), so the AOT jobs start with their packages too. It runs when a
+# project file changes on master, and once a week so that GitHub, which drops a cache unused for 7 days, keeps them.
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - '**/*.csproj'
+      - '**/Directory.Build.props'
+      - '**/Directory.Packages.props'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/ci-caches.yml'
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+concurrency:
+  group: ci-caches
+  cancel-in-progress: true
+
+jobs:
+  nuget:
+    name: NuGet packages (${{ matrix.name }})
+    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux,   os: ubuntu-latest,  rid: linux-x64 }
+          - { name: macos,   os: macos-latest,   rid: osx-arm64 }
+          - { name: windows, os: windows-latest, rid: win-x64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      # The key ci.yml's jobs restore. With an exact hit there is nothing new to save, and the job ends here.
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Restore the solution and kscript's publishes
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          dotnet restore KScript.sln
+          dotnet restore KScriptApp/KScriptApp.csproj --runtime ${{ matrix.rid }} -p:PublishAot=true
+          dotnet restore KScriptApp/KScriptApp.csproj --runtime ${{ matrix.rid }} -p:SelfContained=true -p:PublishSingleFile=true
