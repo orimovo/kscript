@@ -131,8 +131,24 @@ namespace KScript.Language.Agents
             return Directory.Exists(full) ? full : Path.GetDirectoryName(full);
         }
 
-        /// <summary>True when the project has agent docs, so the editor should keep them up to date.</summary>
-        public static bool IsEnabled(string root) => root != null && Directory.Exists(Path.Combine(root, Folder));
+        /// <summary>
+        /// True when the project has agent docs, so the editor should keep them up to date: a .kscript/agents folder, or
+        /// an AGENTS.md that kscript wrote (a fresh clone has only that, since .kscript is gitignored).
+        /// </summary>
+        public static bool IsEnabled(string root)
+        {
+            if (root == null) return false;
+            if (Directory.Exists(Path.Combine(root, Folder))) return true;
+            try
+            {
+                string agents = Path.Combine(root, AgentsFile);
+                return File.Exists(agents) && File.ReadAllText(agents).Contains("<!-- kscript agents: begin", StringComparison.Ordinal);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
 
         #region Reading the project
 
@@ -839,8 +855,13 @@ namespace KScript.Language.Agents
             project = Read(root, catalog, format, skip);
             IReadOnlyDictionary<string, string> files = Render(project, catalog);
             var changed = new List<string>();
+            // The first time .kscript is made, the project's .gitignore gets the editor and kscript folders.
+            if (!check && ProjectIgnore.BeforeGeneratedFolder(project.Root)) changed.Add(".gitignore");
+            // When .kscript is gitignored, each machine writes its own .kscript/agents, so --check (CI) looks at AGENTS.md alone.
+            bool local = check && ProjectIgnore.Lists(project.Root, ProjectConfig.GeneratedFolder);
             foreach (var (relative, text) in files)
             {
+                if (local && relative.StartsWith(ProjectConfig.GeneratedFolder + "/", StringComparison.Ordinal)) continue;
                 string path = Path.Combine(project.Root, relative);
                 string old = File.Exists(path) ? File.ReadAllText(path) : null;
                 if (relative != AgentsFile) old = old?.Replace("\r\n", "\n");
@@ -857,7 +878,7 @@ namespace KScript.Language.Agents
             }
 
             string packagesFolder = Path.Combine(project.Root, Folder, "packages");
-            if (Directory.Exists(packagesFolder))
+            if (!local && Directory.Exists(packagesFolder))
             {
                 foreach (string stale in Directory.GetFiles(packagesFolder, "KScript.*.md").OrderBy(path => path, StringComparer.Ordinal))
                 {

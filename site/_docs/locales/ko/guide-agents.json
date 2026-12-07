@@ -112,6 +112,7 @@
 "gW65Y1jQLh9BC9-F1M8_Oo":"심볼 인덱스와 패키지 참조 문서로 가는 링크, 간단한 KScript 예제, 프로젝트별 기능 안내, 그리고 체크리스트를 제공해요.",
 "hZF2h7Kn9u5ZcWGWjagT18":"이 폴더는 컴퓨터에 설치된 kscript에서 만들어지므로 실행하는 버전과 항상 일치합니다. 자체 <code>.gitignore</code>이 있어 커밋되지 않으며, kscript가 바뀌거나 프로젝트가 <code>.kscript</code>와 XML 사이를 전환할 때만 다시 씁니다.",
 "iLQoZP1LnWYu-T5-r23MzO":"문제가 발생하면 경고를 포함해 모두 실패 처리합니다.",
+"iZoOBSD-_-05srqF-VZE9w":"에이전트 문서는 커밋하지 않습니다. 각 컴퓨터가 직접 작성합니다. kscript가 프로젝트에서 처음으로 <code>.kscript</code>을 만들 때 프로젝트의 <code>.gitignore</code>에 <code>.kscript/</code>, <code>.flowide/</code>, <code>.vscode/</code>를 추가하고, 파일이 없으면 새로 만듭니다. 직접 지운 줄은 다시 추가되지 않습니다.",
 "ivNs0f9L-vgvfpBrTIjrHE":"CI",
 "j9eYYTPHndzvACf1JGccL2":"<a href=\"../../guide/agents/adding-project-guidance.html\">프로젝트 지침 추가하기</a>",
 "jAzKHa7rtQ81ar2wC35WWe":"기능에 필요할 때",

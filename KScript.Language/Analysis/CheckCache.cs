@@ -154,6 +154,7 @@ namespace KScript.Language.Analysis
             try
             {
                 string folder = Path.GetDirectoryName(path);
+                ProjectIgnore.BeforeGeneratedFolder(projectRoot);
                 Directory.CreateDirectory(folder);
                 string ignore = Path.Combine(folder, ".gitignore");
                 if (!File.Exists(ignore)) File.WriteAllText(ignore, "# Made by kscript: caches of this machine's runs.\n*\n");

@@ -150,6 +150,8 @@ namespace KScript.Scaffolding
             }
 
             var files = rendered.Keys.ToList();
+            // Editor and kscript folders (.flowide, .kscript, .vscode) stay out of git, added to the template's .gitignore or one of its own.
+            if (!dryRun && ProjectIgnore.Ensure(dir) && !files.Contains(".gitignore")) files.Add(".gitignore");
             foreach (string line in template.Notes.Count > 0 ? ProjectTemplate.RenderLines(template.Notes, values) : Array.Empty<string>())
                 notes.Add("Note: " + line.Trim());
 
