@@ -262,6 +262,28 @@ public sealed class EditorDocsTests
     }
 
     [Fact]
+    public void A_method_entry_is_its_full_guide_section_with_returns_and_related_methods()
+    {
+        // The pane shows what the reference page shows: the method guide's worked examples, not the catalog's one line.
+        JsonObject entry = Docs.Value.Entry("number[]->type");
+        Assert.NotNull(entry);
+        string markdown = entry["markdown"]!.GetValue<string>();
+        Assert.Contains("'number[]' because every item is a number", markdown);
+        Assert.Contains("'any[]' because the items are of different types", markdown);
+        Assert.Matches(@"Returns \[?`string`", markdown);
+        Assert.Contains("->is_a()", markdown);
+        // The guide replaces the catalog's single example, so it isn't shown twice.
+        Assert.DoesNotContain("\nExample:\n", markdown);
+        string html = entry["html"]!.GetValue<string>();
+        Assert.Contains("href=\"/reference/methods/any#m-is-a\"", html);
+
+        // A section that names other methods lists them as related; a guide link points at the guide, not GitHub.
+        string convert = Docs.Value.Entry("any->convert")!["html"]!.GetValue<string>();
+        Assert.Contains("href=\"/guide/convert\"", convert);
+        Assert.DoesNotContain("github.com", convert);
+    }
+
+    [Fact]
     public void A_guide_section_is_an_entry_too()
     {
         JsonObject section = Docs.Value.Entry("/guide/language/errors#error-types");

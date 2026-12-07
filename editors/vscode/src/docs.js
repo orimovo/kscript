@@ -69,6 +69,8 @@ main.doc { max-width: 860px; margin: 0 auto; padding: 20px 32px 48px; }
 .signature code { font-style: italic; }
 .try .run { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 .try .run:hover { background: var(--vscode-button-hoverBackground); }
+.ks-tip { position: fixed; z-index: 1000; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 3px 7px; font: 12px/1.4 var(--vscode-font-family); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); background: var(--vscode-editorHoverWidget-background, var(--bg)); border: 1px solid var(--vscode-editorHoverWidget-border, var(--border)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,.3)); pointer-events: none; overflow-wrap: anywhere; }
+.ks-tip[hidden] { display: none; }
 `;
 
 // In the page, the docs script's calls to /api/run and /api/convert go to the language server through the extension,
@@ -100,8 +102,55 @@ const BRIDGE_JS = `
     event.preventDefault();
     vscode.postMessage({ type: 'open', href: href });
   });
+
+  // A button's tooltip, drawn inside the view: a narrow pane cut the browser's own tooltip off at its edge.
+  const tip = document.createElement('div');
+  tip.className = 'ks-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let tipped;
+  function hideTip() { tip.hidden = true; tipped = undefined; }
+  function showTip(el) {
+    if (el.hasAttribute('title')) {
+      el.dataset.tip = el.getAttribute('title');
+      el.removeAttribute('title');
+    }
+    if (!el.dataset.tip) return hideTip();
+    tipped = el;
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+    const box = el.getBoundingClientRect();
+    const width = tip.offsetWidth, height = tip.offsetHeight;
+    const left = Math.max(4, Math.min(box.left + box.width / 2 - width / 2, window.innerWidth - width - 4));
+    const below = box.bottom + 6;
+    tip.style.left = left + 'px';
+    tip.style.top = (below + height > window.innerHeight - 4 ? Math.max(4, box.top - height - 6) : below) + 'px';
+  }
+  document.addEventListener('mouseover', function (event) {
+    const el = event.target.closest && event.target.closest('[title], [data-tip]');
+    if (el === tipped) return;
+    if (el) showTip(el); else hideTip();
+  });
+  document.addEventListener('focusin', function (event) {
+    const el = event.target.closest && event.target.closest('[title], [data-tip]');
+    if (el && event.target.matches(':focus-visible')) showTip(el); else hideTip();
+  });
+  document.addEventListener('mouseleave', hideTip);
+  document.addEventListener('click', hideTip, true);
+  window.addEventListener('scroll', hideTip, true);
 })();
 `;
+
+/**
+ * The method a docs link points at, as the docs name it (any->is_a, number[]->sum), or undefined for any other link.
+ * The reference links a method as /reference/methods/<type>#m-<name>, its name with - for _.
+ */
+function methodOfLink(href) {
+  const match = /^\/reference\/methods\/([a-z0-9_-]+)#m-([a-z0-9-]+)$/.exec(String(href || ''));
+  if (!match) return undefined;
+  return `${match[1].replace(/-list$/, '[]')}->${match[2].replace(/-/g, '_')}`;
+}
 
 /** The full page: the docs site's stylesheet and script, the entry, and every example a playground. */
 function pageHtml(entry, assets, { nonce, cspSource, dark, format }) {
@@ -151,7 +200,14 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .kind { margin-left: 6px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 .summary { display: block; font-size: 12px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { color: var(--vscode-descriptionForeground); margin: 8px 2px; }
-main.doc.pane-doc { max-width: none; margin: 0; padding: 0 2px 16px; font-size: 13px; }
+html, body { overflow-x: hidden; }
+main.doc.pane-doc { max-width: none; margin: 0; padding: 0 2px 16px; font-size: 13px; line-height: 1.55; overflow-wrap: break-word; }
+main.doc.pane-doc p { margin: 0 0 10px; }
+main.doc.pane-doc .try, main.doc.pane-doc .code { margin: 0 0 12px; }
+main.doc.pane-doc .table { overflow-x: auto; }
+main.doc.pane-doc .signature pre { white-space: pre-wrap; }
+main.doc.pane-doc .editor { font-size: 12.5px; }
+main.doc.pane-doc .editor pre, main.doc.pane-doc .editor textarea { padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 main.doc.pane-doc .entry-title { font-size: 18px; margin: 6px 0 8px; }
 main.doc.pane-doc h2 { font-size: 14px; }
 .own pre, .own code { font-family: var(--vscode-editor-font-family); }
@@ -404,6 +460,7 @@ function registerDocs(vscode, context, getClient) {
 
   async function openPage(name) {
     if (!name) return;
+    name = methodOfLink(name) || name;
     const entry = await request('kscript/docs', { name });
     if (!entry) {
       vscode.window.showInformationMessage(`The KScript docs have nothing on ${name}.`);
@@ -477,6 +534,17 @@ function registerDocs(vscode, context, getClient) {
     if (!following()) return;
     shownKey = target.key;
     shown = { status, body, assets };
+    drawPane();
+  }
+
+  /** Shows a built-in the pane's own links lead to (a related method), pinned so the caret doesn't move it on. */
+  async function showPinned(name) {
+    const entry = await request('kscript/docs', { name });
+    if (!entry || !paneView) return;
+    assets = assets || (await request('kscript/docsAssets', {})) || {};
+    pinned = true;
+    shownKey = `builtin:${name}`;
+    shown = { status: 'Pinned', body: builtInHtml(entry), assets };
     drawPane();
   }
 
@@ -584,7 +652,8 @@ function registerDocs(vscode, context, getClient) {
       view.webview.onDidReceiveMessage(async (message) => {
         if (!message) return;
         if (message.type === 'open' && message.name) openPage(message.name);
-        if (message.type === 'open' && message.href) pageMessage(message, view.webview);
+        if (message.type === 'open' && message.href && methodOfLink(message.href)) showPinned(methodOfLink(message.href));
+        else if (message.type === 'open' && message.href) pageMessage(message, view.webview);
         if (message.type === 'api') pageMessage(message, view.webview);
         if (message.type === 'goto') {
           const { uri, line, character } = message.location;
@@ -690,6 +759,6 @@ function registerDocs(vscode, context, getClient) {
 }
 
 module.exports = {
-  registerDocs, popupMarkdown, pageHtml, paneHtml, builtInHtml, ownHtml, groupResults, commandLink, escapeHtml,
+  registerDocs, popupMarkdown, pageHtml, paneHtml, builtInHtml, ownHtml, groupResults, commandLink, escapeHtml, methodOfLink,
   matchSuggestion, declarationPreview, ownKind, POPUP_COMMAND, OPEN_COMMAND, PANE_VIEW,
 };
