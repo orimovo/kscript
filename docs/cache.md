@@ -183,6 +183,15 @@ echo "Removed { $cache->clear_group('rates') } rates"
 
 `ttl` is how long a value is kept, written as a duration: `500ms`, `30s`, `10m`, `2h`, `1d` or `1w`, joined for more (`1h30m`). A plain number is seconds, so `ttl: 90` is a minute and a half. Without a `ttl`, a value is kept until you remove it or clear the store.
 
+```kscript
+import KScript.Cache
+
+$cache->set('session_token', 'abc123', ttl: 1h30m)
+echo $cache->ttl('session_token')     // 1h30m, as it was just set
+$cache->set('motd', 'Scones are back')
+echo $cache->ttl('motd')              // null, because it never runs out
+```
+
 ## HTTP caching
 
 KScript.Http uses KScript.Cache for HTTP caching. A route may tag its answers with an ETag, answer `304 Not Modified` when the browser already has the latest answer, set `Cache-Control`, and keep whole answers in the memory cache:

@@ -1,7 +1,6 @@
 {
 "-D_FZ6K3MFdq5OJAQ16tSF":"<code>KSCRIPT_VERSION=v0.34.0</code> instala una versión concreta en lugar de la más reciente.",
 "-OvmToBvJUu-VPz5UthVzS":"on / off",
-"-meFozMAq5AIT6XJVhOlms":"<span class=\"code-lang\">js</span>",
 "-rua0WNsgAOn36QiQSEYLa":"El código de salida es 0, el que se pasa a <code>exit</code>, o 3 cuando el script se detiene con un error, que se muestra como <code>file:line:column: Type: message</code>. 2 significa que la propia línea de comandos era incorrecta (consulta <a href=\"../guide/projects.html#exit-codes\">códigos de salida</a>). Ctrl+C detiene un script, y sus bloques <code>finally</code> se siguen ejecutando.",
 "-wwnXuSjE96AA4bWF-Qd99":"Los ejemplos todavía se pueden leer, copiar y cambiar entre <code>.kscript</code> y XML, pero no se pueden ejecutar, porque para ejecutarlos hace falta <code>kscript docs</code>. Por eso se omiten los cuadros <em>Ejecutar</em> y el editor del playground, y cada ejemplo ejecutable deja un marcador oculto en el lugar donde iba su cuadro:",
 "08QN8l0LDSpfxqEXYHBvLZ":"<a href=\"#switching-versions\">Cambiar de versión</a>",

@@ -64,6 +64,17 @@ A task with `run` calls its function in the scheduler itself. It suits short wor
 
 With `without_overlapping`, a task whose last run hasn't finished is skipped, and the scheduler prints `SKIP`. For a job, the last run lasts until a worker has finished the job it dispatched. The lock is the queue's [unique job](queues.md#unique-jobs) lock, so with a `file` or `database` connection it holds across processes and machines. A lock is let go after 24 hours at the most, so a crashed run can't stop a task for good.
 
+```kscript
+import KScript.Queue
+import "jobs/rebuild-search.kscript"
+
+Schedule {
+  Task(every: 5m, job: RebuildSearch(), without_overlapping)
+}
+```
+
+When a rebuild takes seven minutes, the run due five minutes in is skipped and the scheduler prints `SKIP`, so two rebuilds never run at once. The next run starts at the first five-minute mark after it finishes.
+
 ## Running the scheduler
 
 ```sh
@@ -85,3 +96,8 @@ Each minute's run loads the schedule file afresh, so a change to it takes effect
 ## Testing tasks
 
 `kscript schedule run --task name` runs one task straight away, whatever its time. To check what a job task would dispatch, call its job's `->run()` in a [test](testing.md), or dispatch it with `@fake_queue()` in place.
+
+```sh
+kscript schedule list                 # every task, when it next runs, and what it does
+kscript schedule run --task feeds     # run the feeds task now
+```

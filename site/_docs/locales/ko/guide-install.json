@@ -216,7 +216,6 @@
 "shB3-AcApoAgfD2Cma2nGM":"그림이나 지원에 관한 안내 같은 자신의 내용을 추가하거나 페이지를 교체하려면, 설정을 JSON 파일에 쓰고 <code>--config</code>로 전달하세요:",
 "t58Ajv-qd16bMjEbPMebeG":"스크립트에서 <code>F5</code>를 누르면 디버깅할 수 있어요. 중단점에서 멈추고, 한 줄씩 실행하며, 모든 변수를 보여줘요. <a href=\"../guide/debugging.html\">디버깅</a>을 참고하세요.",
 "tJyroz6M17gf2JKC90sQos":"파일 안의 경로는 그 파일이 있는 폴더 기준으로 찾아요. 명령줄은 파일에 덧붙여요: <code>--hide</code>은 <code>hide</code>에 추가되며, <code>--published</code>, <code>--versions</code>, <code>--stylesheet</code>, <code>--syntax</code>은 파일보다 우선해요.",
-"tXqMj_4gyri5OPQ2tvM8C9":"<span class=\"code-lang\">js</span>",
 "tb69H0QXjjKmtfaxCIwhBI":"그런 다음 제대로 동작하는지 확인하세요:",
 "ttQBiRqRbu3ikh27zr0CCi":"프로젝트 고정을 해제하여 컴퓨터에 설치된 버전으로 다시 실행되도록 하려면 다음을 사용하세요:",
 "tziRuTBujsE1Gg5phPLfhv":"참조 항목 하나: 주소의 앵커",

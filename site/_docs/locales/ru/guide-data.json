@@ -219,6 +219,7 @@
 "VjgcaEI5BPMBEqJ_bkcFXE":"KScript.Auth также может хранить своих пользователей в вашей собственной модели. См. <a href=\"../../guide/auth.html#users-in-a-model\">Пользователи в модели</a>.",
 "WbSVx0KTwvv0Uluu5FUHkV":"<code>unique:</code> перечисляет поля, которые не могут совпадать у двух записей. Вложенный список — это набор полей, которые должны быть уникальными в сочетании. Сохранение, нарушающее это правило, завершается ошибкой <code>UniqueViolation</code>:",
 "WfOrOfA1B2GfrlTFWjhgIM":"<a href=\"../../guide/data/models.html\" aria-current=\"page\">Модели</a>",
+"WkaiWF-VV5X_nIZsLnUUWf":"При <code>extra: keep</code> купон сохраняется в записи, но не хранится, а при значении по умолчанию <code>extra: drop</code> он пропускается.",
 "WrG8kvWVHHvIzzglGvy5Ou":"<a href=\"../../guide/data/migrations.html\" aria-current=\"page\">Миграции</a>",
 "Wyrg2DrYqMyMkRB72bqla4":"Откат отменяет каждый шаг в обратном порядке. Созданная таблица удаляется, добавленный столбец удаляется, а удалённые таблица или столбец восстанавливаются в исходном виде, но пустыми. Для этого шагу <code>Sql</code> нужен его <code>down:</code>, а блоку <code>Run</code> нужен блок <code>Down</code>. Если вы хотите сами описать шаги, добавьте блок <code>Down { ... }</code>, и откат выполнит его. Выполненные миграции записываются в таблицу <code>kscript_migrations</code> вместе с пакетом, в котором каждая была выполнена.",
 "X4doBFwypqLNjFy8I5SEER":"<code>Query</code> означает, что база данных отклонила запрос или условие не удалось преобразовать в SQL. Маршрут отвечает кодом 500.",

@@ -185,3 +185,8 @@ kscript serve --timings serve.trace.json
 - Timing every call makes the run a little slower than it would otherwise be, so compare runs that were both timed.
 - A statement such as `if` or a loop is part of the function it is in: its time is that function's own time.
 - Use the numbers to find what to make faster in KScript itself, as well as in your scripts: a slow `parse` or `check` is worth reporting with the `.trace.json` file attached.
+
+```sh
+kscript --timings report.kscript > report.txt     # the report goes to report.txt, the timings to the terminal
+kscript --timings timings.json report.kscript     # also saves timings.json and timings.trace.json
+```

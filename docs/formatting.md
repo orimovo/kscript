@@ -23,6 +23,24 @@ A folder covers the same files as `kscript check`: scripts everywhere, and `.htm
 
 The formatter changes layout and separators, and keeps what the file does.
 
+```kscript
+// before
+fn total(prices: number[]): number {
+    return $prices->sum()
+}
+$basket=[3,4.5]
+echo @total($basket)
+```
+
+```kscript
+// after kscript fmt
+fn total(prices: number[]): number {
+  return $prices->sum()
+}
+$basket = [3, 4.5]
+echo @total($basket)
+```
+
 ### .kscript files
 
 - Blocks are indented by nesting, and so are the lines inside a `( )`, `[ ]` or `{ }` that spans several lines. A statement continued on the next line (after `+`, `,` or `=`, or before `|>` or `->`) goes one level further in.

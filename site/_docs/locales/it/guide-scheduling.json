@@ -1,4 +1,5 @@
 {
+"00pfmLEhcuFIKdlgv6UHMy":"Ogni task, alla sua prossima esecuzione, e che cosa fa.",
 "09kn3f3Plzt7KRoO65oBQ9":"In produzione, esegui <code>kscript schedule work</code> come servizio accanto a <code>kscript worker</code>, oppure aggiungi una riga al crontab di sistema che esegue le attività scadute ogni minuto:",
 "0VA_5udJD_5LBJocxbdraX":"Con quale frequenza viene eseguito invece, in minuti interi: <code>1m</code>, <code>5m</code>, <code>1h</code>, <code>1d</code>.",
 "1jZS530IQ1Daja3C6alBxU":"Le attività in scadenza in questo minuto, poi interrompi.",
@@ -17,6 +18,7 @@
 "BnJdihEmnj7ucKYTGSPrsQ":"<a href=\"../../guide/scheduling/running-the-scheduler.html\" aria-current=\"page\">Esecuzione dello scheduler</a>",
 "CQdJmhXidYY0NE-DMT_Knp":"<a href=\"../../guide/scheduling/defining-tasks.html\" aria-current=\"page\">Definizione delle attività</a>",
 "Cy4PXZLdd0l6_FbFH6oBYC":"<a href=\"#defining-tasks\">Definizione delle attività</a>",
+"DKMmxzG-UU93FYJbsydqid":"Esegui ora il task dei feed.",
 "Eg055CAZi755gA0Fb0C-kg":"In produzione, esegui kscript schedule work come servizio accanto a kscript worker, oppure aggiungi una riga alla crontab di sistema che esegue i task in scadenza ogni minuto:",
 "GsBqgP3_XCtJlWw5rNswj-":"Ogni attività, quando viene eseguita e la sua prossima esecuzione.",
 "HT6UTqf2lXLKCqNBjv5i3m":"Ogni Task indica quando viene eseguita, tramite cron o every, e cosa fa, tramite job o run.",
@@ -48,6 +50,7 @@
 "h5NX2nlhrQrTcVafgoheiA":"<a href=\"../../guide/scheduling/running-the-scheduler.html\">Avvio dello scheduler</a>",
 "hP970kBJvKMwsYlMj1tThp":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Precedente</span>Eseguire lo scheduler</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Successivo</span>Cartelle dell'app: KScript.Storage</a>",
 "iiI4xWV2NQNoj24vsjS3Ye":"Pianificazione delle attività",
+"jGy1orM3osNNB5p7tiluvN":"Quando una ricostruzione richiede sette minuti, l'esecuzione prevista cinque minuti dopo viene saltata e lo scheduler stampa <code>SKIP</code>, così due ricostruzioni non girano mai contemporaneamente. La successiva esecuzione parte al primo multiplo di cinque minuti dopo la sua fine.",
 "jgTs9Igbckhon1T2Rtgu4C":"<a href=\"#testing-tasks\">Attività di test</a>",
 "joR_uiJ6mNOp06sJw84psp":"Esecuzione dello scheduler · Documentazione KScript",
 "k33b3vi4hkdPisKO8uQrNn":"<code>kscript make schedule prune-sessions --every 1h</code> scrive il file con un primo compito per te. La pianificazione fa parte di <a href=\"../../guide/queues.html\">KScript.Queue</a>, quindi il file inizia con <code>import KScript.Queue</code>.",

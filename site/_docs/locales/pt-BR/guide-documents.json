@@ -81,6 +81,7 @@
 "JAFIIB9Eb6f40MYj58Tdjd":"<a href=\"../guide/documents/citations-and-references.html\">Citações e referências</a>",
 "JRzcaOfnn_w1bj_m_Ui_Fb":"Notas de rodapé e referências cruzadas",
 "Jgmq7ts8Yub5pAtjEAG0rs":"<a href=\"../../guide/documents/tables.html\">Tabelas</a>",
+"JkSo4x-2hbyIGalxH_PjFz":"Em <code>survey.md</code>, a nota vira a nota de rodapé 1 no fim, e <code>Section [#methods]</code> lê <code>Section 1</code>, vinculado ao título Methods.",
 "JvOSzvOEp9C6Rt-J2mHd81":"Uma parte que você usa em vários documentos, como um achado, um método ou um bloco de assinatura, pode ser um <a href=\"../guide/components.html#components-in-documents\">componente</a>. Seu <code>render</code> contém elementos de documento, ou retorna a parte como um bloco <code>md</code> ou <code>latex</code>, e um documento a invoca pelo nome: <code>Finding(title: 'Gliders', count: 3)</code>.",
 "KZGRThCKluR9vjjZ6dHYeG":"Os modelos e para que serve cada um.",
 "KklimC6VreGQkkgl0Fckpt":"Markdown a partir do seu texto ou de um arquivo: <a href=\"#markdown\">veja abaixo</a>.",
