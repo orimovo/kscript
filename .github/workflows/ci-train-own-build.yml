@@ -68,12 +68,30 @@ jobs:
 
       - name: Test
         shell: bash
+        env:
+          KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
         run: dotnet test ${{ matrix.tests }} --configuration Release --no-build --logger "console;verbosity=minimal" ${{ matrix.filter && format('--filter "{0}"', matrix.filter) || '' }}
+
+      # Each failed test once more, together at the end of the log, as annotations on the test's line, and as a
+      # table in the job summary (.github/scripts/test-failures.py).
+      - name: List the failed tests
+        if: failure()
+        shell: bash
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Build and test (${{ matrix.name }})"
 
       - name: Check the samples and new projects
         if: matrix.samples
         shell: bash
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+
+      # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
 
   native-aot:
     name: Native AOT and kscript compile (${{ matrix.name }})
@@ -281,3 +299,11 @@ jobs:
         run: |
           npm ci
           npm run smoke -- "$K"
+
+      # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
