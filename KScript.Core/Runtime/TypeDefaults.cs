@@ -28,8 +28,9 @@ namespace KScript.Runtime
         public static TypeRules For(Module module, string type)
         {
             if (module == null) return null;
-            // Each module keeps the entry it last found, so a typed call doesn't look its folder up again.
-            if (module.TypeDefaults is not Entry entry || !Fresh(entry))
+            // Each module keeps the entry it last found, so a typed call doesn't look its folder up again, nor at the
+            // file more than once every SeenFor while the script runs: a look on every typed call was a system call each.
+            if (module.TypeDefaults is not Entry entry || !Recent(entry))
             {
                 string dir = module.Directory;
                 if (dir == null) return null;
@@ -57,6 +58,17 @@ namespace KScript.Runtime
                 entry = found;
             }
             if (entry.Types.Count > 0) return false;
+            if (entry.File == null) return true;
+            long now = Environment.TickCount64;
+            if (now - Volatile.Read(ref entry.Seen) < SeenFor) return true;
+            if (!Fresh(entry)) return false;
+            Volatile.Write(ref entry.Seen, now);
+            return true;
+        }
+
+        /// <summary><see cref="Fresh"/>, looking at the file again only once <see cref="SeenFor"/> has passed.</summary>
+        private static bool Recent(Entry entry)
+        {
             if (entry.File == null) return true;
             long now = Environment.TickCount64;
             if (now - Volatile.Read(ref entry.Seen) < SeenFor) return true;

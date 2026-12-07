@@ -15,6 +15,8 @@ type Counter {
   fn rename(to: any) {
     .label = $to
   }
+
+  fn ahead(by: int, times: int = 1): int => .n + $by * $times
 }
 
 test(name: 'a method that assigns a bare field changes the record') {
@@ -35,4 +37,16 @@ test(name: 'a bare field write keeps the declared field type') {
 test(name: 'a computed field is worked out from the stored fields') {
   $counter = Counter(n: 4)
   expect($counter.shown, equals: 'clicks: 4')
+}
+
+test(name: 'a method takes values in their places and by name, on each record its own fields') {
+  $few = Counter(n: 1)
+  $many = Counter(n: 100)
+  // The same method runs on both, each reading its own n.
+  expect($few->ahead(2, times: 3), same: 7)
+  expect($many->ahead(2, times: 3), same: 106)
+  expect($few->ahead(times: 2, by: 5), same: 11)
+  expect($many->ahead(4), same: 104)
+  expect($few->ahead(2, steps: 3), throws: Argument)
+  expect($few->ahead(2, by: 3), throws: Argument)
 }
