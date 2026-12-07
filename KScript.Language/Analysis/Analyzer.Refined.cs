@@ -762,6 +762,14 @@ namespace KScript.Language.Analysis
             }
             int open = t.IndexOf('(');
             if (open <= 0 || !t.EndsWith(")", StringComparison.Ordinal)) return;
+            // string(min: 1)[](max: 4): a list of refined items. Check the item's own arguments.
+            int close = ClosingParen(t, open);
+            if (close < 0) return;
+            if (close != t.Length - 1)
+            {
+                CheckTypeArguments(t.Substring(0, close + 1), span);
+                return;
+            }
             string name = t.Substring(0, open).Trim();
             // graph(of: City, edge: Road, directed) names its nodes' and edges' types: they aren't rules.
             if (name == KType.Graph)
@@ -790,6 +798,21 @@ namespace KScript.Language.Analysis
             TypeRules rules = TypeRules.FromOptions(KnownArguments(written), out string error);
             string problem = error ?? rules?.ProblemFor(BuiltInTypeName(name), t);
             if (problem != null) Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, problem);
+        }
+
+        private static int ClosingParen(string text, int open)
+        {
+            int depth = 0;
+            char quote = '\0';
+            for (int i = open; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
+                if (c == '\'' || c == '"') quote = c;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if ((c == ')' || c == ']' || c == '}') && --depth == 0) return c == ')' ? i : -1;
+            }
+            return -1;
         }
 
         /// <summary>A uuid(v: 4), email(domains: [...]) or password(min: 12) literal that breaks the arguments given where it is used.</summary>
