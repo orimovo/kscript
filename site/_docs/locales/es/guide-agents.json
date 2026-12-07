@@ -3,6 +3,7 @@
 "-JKOveJPHBMZJyUrN-2yOs":"<a href=\"#checking-and-printing\">Comprobación e impresión</a>",
 "-QHRG_kQdgJc3UM-aS84SX":"<a href=\"../../guide/agents/watching.html\" aria-current=\"page\">Viendo</a>",
 "-SEk6RmjTc1XjbIKBpkbZ0":"CI · Documentación de KScript",
+"-vE6uXBag59X5KrB1sDNBq":"Los documentos para agentes no se suben al repositorio: cada máquina escribe los suyos. La primera vez que kscript crea <code>.kscript</code> en un proyecto, añade <code>.kscript/</code>, <code>.flowide/</code> y <code>.vscode/</code> al <code>.gitignore</code> del proyecto, y lo crea si no existe. Una línea que quites no vuelve.",
 "-zGN4oOlXSbawtVg3zjmRH":"<a class=\"prev\" href=\"../guide/mcp/checking-that-it-works.html\"><span>Anterior</span>Comprobar que funciona</a><a class=\"next\" href=\"../guide/agents/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "0AeXpj_G2wxMuo_g3HnnOd":"se lee según haga falta",
 "0oRhz4iMPSiJ3En26-obuz":"Una dirección de correo, un UUID, una duración o una URL",

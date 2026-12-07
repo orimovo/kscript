@@ -22,6 +22,7 @@
 "5mWP-Ome5d1dbsAoK7OJeM":"<code>kscript make type</code> を使用し、レコードをインポートして、関数の境界で受け取ってください。外部 JSON には <code>-&gt;convert(from: json, as: Type)</code> を使用してください。キーが本当に任意となるデータには <code>map</code> を引き続き使用してください。",
 "5pjhsfMV1u6WZYOt_nlIee":"プロジェクトが使用しているパッケージのみファイルが生成されます。使用されなくなったパッケージのファイルは削除されます。ファイルがその上限を超える場合は、項目の途中ではなく項目の切れ目で止まり、除外された件数が表示されます。残りは<a href=\"../guide/mcp.html\"><code>kscript mcp</code></a>サーバーで確認できます。KScriptは、スクリプトのチェック、フォーマット、テスト、サービングの対象からAGENTS.mdとCLAUDE.mdを除外します。",
 "61bkpVFNAobVSoXIsMtpF7":"<a href=\"../../guide/agents/what-gets-written.html\" aria-current=\"page\">書き込まれる内容</a>",
+"6Bcevi5kdz81EChBZMBEV7":"エージェント向けドキュメントはコミットしません。各マシンがそれぞれ書き出します。kscriptがプロジェクトで初めて<code>.kscript</code>を作るとき、プロジェクトの<code>.gitignore</code>に<code>.kscript/</code>、<code>.flowide/</code>、<code>.vscode/</code>を追加します。ファイルがなければ作成します。削除した行が戻ることはありません。",
 "6VzxhibYaOv381qbsWl-xL":"<a href=\"#implementing-a-feature-in-an-existing-project\">既存のプロジェクトへの機能の実装</a>",
 "6bkfuTK17s5H5biOOsgEXt":"KScriptは、独自のファイル、隠しフォルダ（<code>.git</code>や<code>.kscript</code>など）、<code>bin</code>、<code>obj</code>、<code>node_modules</code>、<code>dist</code>を無視します。",
 "6jIoNLTQk5D71OPOu1NlOu":"<code>kscript check --output json</code> は JSON ドキュメントを 1 つ出力するため、エージェントはテキストを解析せずに問題を修正できます:",
