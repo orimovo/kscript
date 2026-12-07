@@ -108,6 +108,7 @@
 "sTYQXYtPRWuL8o5xtyySie":"build 函数",
 "skZrVqVQTYsHJ0L5RdJDKk":"<code>require:</code> 列出在任何东西启动之前必须设置的变量：<code>-&gt;env(require: ['DB_PASSWORD', 'MAIL_TOKEN'])</code>。把它们的值放在 <code>.env.&lt;name&gt;</code> 或机器的环境中。缺少某个变量时，什么都不会启动，kscript 会说明缺的是哪个：<code>production needs a variable that isn't set: DB_PASSWORD. Add it to .env.production or this machine's environment.</code>",
 "szq3PXmCglraRPh9r4MQuY":"<a href=\"../../guide/environments/seeing-what-would-happen.html\" aria-current=\"page\">预览会发生什么</a>",
+"tfJJpAVexmVcfEOY9cejfK":"在别处运行项目的提供程序还有 <code>fn start(setup: Setup)</code> 和 <code>fn run_script(setup: Setup, script: string, args: list)</code>，并且可以有 <code>stop</code>、<code>status</code> 和 <code>logs</code>。负责部署的提供程序有 <code>deploy</code>、<code>rollback</code> 和 <code>upload</code>。Docker、Web 服务器、数据库和部署目标都是这样的提供程序。它们位于 <a href=\"https://github.com/orimovo/kscript/blob/master/library-sources.json\"><code>library-sources.json</code></a> 列出的库源仓库中，用 <code>kscript lib add</code> 按名称安装。",
 "twjwMxpFcDCy6haGrsNZet":"<a href=\"../guide/environments/running.html\">运行</a>",
 "uFPMmTSC-oBJvnulO1UiFu":"在命令行上指定的脚本 <code>kscript tools/report.kscript</code> 是<strong>一次性运行</strong>：它带着环境的变量和设置运行，但不执行环境的步骤，这些步骤是用来启动项目的。",
 "uaBY84FJZUroXvWmQhfOeT":"运行",
@@ -122,7 +123,6 @@
 "ynZxEk5LpkElOvps_ZGvoG":"<a href=\"../../guide/environments/introduction.html\">简介</a>",
 "yyejdVl4hAoPEmQZ-hSY5t":"构建环境时，每个提供者的 <code>fn provide(setup: Setup)</code> 在每次 build 之后运行，并添加它带来的内容：它需要的服务（<code>-&gt;service()</code>）、设置（<code>-&gt;config()</code>）和变量（<code>-&gt;env()</code>）。",
 "z8qna2VG3fEpLW_K786nNT":"运行哪个环境",
-"zRmSZr-vlQTdzlzGyf-CeB":"在别处运行项目的提供者还有 <code>fn start(setup: Setup)</code> 和 <code>fn run_script(setup: Setup, script: string, args: list)</code>，还可以有 <code>stop</code>、<code>status</code> 和 <code>logs</code>。负责部署的提供者有 <code>deploy</code>、<code>rollback</code> 和 <code>upload</code>。Docker、Web 服务器、数据库和部署目标都是这样的提供者，保存在公开的 <a href=\"https://github.com/orimovo/kscript-libs\">kscript-libs</a> 仓库中。",
 "z_6p-UGKbEJ-MCCwx6fXt1":"每个环境、它的文件、默认 / 扩展 / .env 文件，以及运行哪一个和原因。",
 "zpqYSIDH2Rce0IhgzB7-G5":"kscript 和 kscript run 在所选环境中运行项目。在本机（ in: Host ）上，过程是："
 }

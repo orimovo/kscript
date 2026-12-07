@@ -25,6 +25,7 @@ public sealed class LibCommandTests : IDisposable
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         internal Dictionary<string, HttpStatusCode> RefErrors { get; } = new();
         internal Dictionary<string, string> Redirects { get; } = new();
+        internal string Sources { get; set; } = "{ \"repositories\": [\"orimovo/kscript\"] }";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -55,6 +56,12 @@ public sealed class LibCommandTests : IDisposable
             }
             else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.StartsWith("/users/"))
                 body = new StringContent("[]");
+            else if (request.RequestUri.AbsoluteUri == LibrarySources.LiveUrl)
+            {
+                // These tests search KScript's own repository only; PublisherDiscoveryTests covers the full list.
+                status = HttpStatusCode.OK;
+                body = new StringContent(Sources);
+            }
             else if (request.RequestUri.Host == "raw.githubusercontent.com")
             {
                 status = HttpStatusCode.NotFound;
@@ -360,7 +367,6 @@ public sealed class LibCommandTests : IDisposable
 
     [Theory]
     [InlineData("orimovo/another-sdk")]
-    [InlineData("orimovo/kscript-libs")]
     [InlineData("waggr-gb/.github")]
     [InlineData("orimovo/_tools")]
     [InlineData("orimovo/-tools")]
@@ -480,8 +486,8 @@ public sealed class LibCommandTests : IDisposable
         var result = Add("slugs");
         Assert.Equal(ExitCodes.Failed, result.Code);
         Assert.NotEmpty(result.Error);
-        Assert.Equal(new[] { "https://api.github.com/repos/orimovo/kscript/commits/HEAD",
-            $"https://api.github.com/repos/orimovo/kscript/contents/libraries/slugs?ref={Sha}" }, github.Requests);
+        Assert.Equal(new[] { LibrarySources.LiveUrl,
+            "https://api.github.com/repos/orimovo/kscript/contents/libraries/slugs?ref=HEAD" }, github.Requests);
         Assert.False(Directory.Exists(Path.Combine(root, "lib", "slugs")));
     }
 
