@@ -659,6 +659,15 @@ namespace KScript.Runtime
                         case LiteralNode { FenceTag: null, Template: null }:
                         case IndexNode or UnaryNode or BinaryNode or ListNode or MapNode or MapEntryNode or RangeNode or ConditionalNode:
                             break;
+                        // "k{ $i % 50 }": text with values in it, each of them sealed too.
+                        case LiteralNode { FenceTag: null, Template: Template template }:
+                            foreach (TemplateSegment segment in template.Segments)
+                            {
+                                if (segment.Kind == TemplateSegmentKind.Text) continue;
+                                if (segment.Kind != TemplateSegmentKind.Interpolation || segment.Expression == null
+                                    || !SealedCode(segment.Expression, names, assigned, appended)) return false;
+                            }
+                            break;
                         case VariableNode v:
                             names.Add(v.Name);
                             break;
@@ -1038,7 +1047,12 @@ namespace KScript.Runtime
 
         private static void Reset(Cell[] slots, int[] own)
         {
-            for (int i = 0; i < own.Length; i++) slots[own[i]].O = Unset;
+            // Only where something is set: every write of a reference pays for the collector's barrier.
+            for (int i = 0; i < own.Length; i++)
+            {
+                ref object o = ref slots[own[i]].O;
+                if (o != Unset) o = Unset;
+            }
         }
 
         #endregion
@@ -1361,9 +1375,11 @@ namespace KScript.Runtime
                         if (held == Unset) continue;
                         if (number(env, out double by))
                         {
+                            // The mark is written only when it isn't there already: every write of a reference
+                            // pays for the collector's barrier.
                             if (code == 0)
                             {
-                                slots[c].O = Number;
+                                if (held != Number) slots[c].O = Number;
                                 slots[c].D = by;
                                 return;
                             }
@@ -1371,9 +1387,10 @@ namespace KScript.Runtime
                             if (held == Number) x = slots[c].D;
                             else if (held is double d) x = d;
                             else break;
-                            if (NumberOp(code, x, by, out double result))
+                            double result;
+                            if (code == 1 ? Math.Abs(result = x + by) < WholeNumbers.SafeLimit : NumberOp(code, x, by, out result))
                             {
-                                slots[c].O = Number;
+                                if (held != Number) slots[c].O = Number;
                                 slots[c].D = result;
                                 return;
                             }
@@ -1766,7 +1783,7 @@ namespace KScript.Runtime
                     for (int i = 0; i < total; i++)
                     {
                         Reset(slots, own);
-                        slots[first].O = Number;
+                        if (slots[first].O != Number) slots[first].O = Number;
                         slots[first].D = start + i * step;
                         ControlSignal signal;
                         try
@@ -2481,6 +2498,25 @@ namespace KScript.Runtime
             "+" => 1, "-" => 2, "*" => 3, "/" => 4, "%" => 5, "%%" => 6, "~/" => 7, _ => 0,
         };
 
+        /// <summary>
+        /// x % y for y != 0, as .NET gives it: whole numbers below 2^53 by whole-number division, which costs far less than
+        /// the floating-point remainder (and gives the same, a zero keeping x's sign); anything else the usual way.
+        /// </summary>
+        private static double Remainder(double x, double y)
+        {
+            const double whole = 9007199254740992.0;
+            if (Math.Abs(x) < whole && Math.Abs(y) < whole)
+            {
+                long a = (long)x, b = (long)y;
+                if (a == x && b == y && b != 0)
+                {
+                    long r = a % b;
+                    return r == 0 && double.IsNegative(x) ? -0.0 : r;
+                }
+            }
+            return x % y;
+        }
+
         /// <summary><see cref="Interpreter.PlainNumbers"/> for an operator of <see cref="NumberOperator"/>.</summary>
         private static bool NumberOp(int code, double x, double y, out double r)
         {
@@ -2491,14 +2527,21 @@ namespace KScript.Runtime
                 case 2: r = x - y; return Math.Abs(r) < limit;
                 case 3: r = x * y; return Math.Abs(r) < limit;
                 case 4: r = y == 0 ? 0 : x / y; return y != 0;
-                case 5: r = y == 0 ? 0 : x % y; return y != 0;
+                case 5:
+                    if (y == 0)
+                    {
+                        r = 0;
+                        return false;
+                    }
+                    r = Remainder(x, y);
+                    return true;
                 case 6:
                     if (y == 0)
                     {
                         r = 0;
                         return false;
                     }
-                    r = x % y;
+                    r = Remainder(x, y);
                     if (r != 0 && (r < 0) != (y < 0)) r += y;
                     return true;
                 case 7: r = y == 0 ? 0 : Math.Floor(x / y); return y != 0;

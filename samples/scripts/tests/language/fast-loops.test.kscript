@@ -1,0 +1,35 @@
+// Loops at a script's top level keep its variables in slots while they run:
+// what they leave behind must be what the long way leaves.
+
+$counts = {}
+for i in 0..20 {
+  $key = "k{ $i % 4 }"
+  $counts[$key] = ($counts[$key] ?? 0) + 1
+}
+
+$label = 'start'
+for i in 0..3 {
+  $label = "{ $label }-{ $i * 2 }"
+}
+
+$total = 0
+$parts = 'x'
+for i in 0..4 {
+  $total += $i % 3
+  $parts += "{ $total }"
+}
+
+describe(name: 'Loops at the top level of a script') {
+  test(name: 'text with values in it reads the loop variables') {
+    expect($counts, equals: { k0: 5, k1: 5, k2: 5, k3: 5 })
+  }
+
+  test(name: 'text built from the variable it is assigned to') {
+    expect($label, equals: 'start-0-2-4')
+  }
+
+  test(name: 'numbers and text added to as the loop runs') {
+    expect($total, equals: 3)
+    expect($parts, equals: 'x0133')
+  }
+}
