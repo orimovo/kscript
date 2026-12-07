@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { registerCommands } = require('../../src/commands');
+const { registerCommands, docsTaskRunning } = require('../../src/commands');
 
 // Exercise the same command handlers the palette, toolbar and CodeLens invoke.
 function setup(onTask = () => 0) {
@@ -156,4 +156,12 @@ test('Run with no script open runs the project entry with kscript run in the pro
   assert.equal(await commands.get('kscript.runProject')(), 0);
   assert.deepEqual(tasks[1].execution.args, ['run']);
   assert.equal(messages.length, 0);
+});
+
+test('Open Docs runs kscript docs as a plain process while the docs task already runs', () => {
+  const task = (type, command) => ({ task: { definition: { type, command } } });
+  assert.equal(docsTaskRunning([]), false);
+  assert.equal(docsTaskRunning(undefined), false);
+  assert.equal(docsTaskRunning([task('kscript', 'serve'), task('npm', 'docs')]), false, 'only the kscript docs task counts');
+  assert.equal(docsTaskRunning([task('kscript', 'serve'), task('kscript', 'docs')]), true);
 });

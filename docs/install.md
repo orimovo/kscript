@@ -272,6 +272,8 @@ kscript docs           # open the docs
 kscript docs replace   # open them with a search for "replace"
 ```
 
+If the docs are already running, because an earlier `kscript docs` is still open or `kscript serve --with-docs` serves them next to your site, `kscript docs` opens those in your browser and exits instead of starting a second server. It only does this for docs from the same version of `kscript`, so what you read always matches the `kscript` you run. To start a separate server anyway, give it a port with `--port`.
+
 ### Docs without kscript running
 
 To read the docs somewhere `kscript docs` can't run, such as a computer without KScript, a USB stick or your own web server, export them. `--export-to` writes the whole site into a folder as plain files:
