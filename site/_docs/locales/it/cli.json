@@ -229,6 +229,7 @@
 "l_urZ64tUCekSNjz18R6Sk":"Mantiene aggiornati i file generati del progetto mentre salvi.",
 "lb-ObgQQNMcTzRFWB7aV_e":"Controlla anche ogni file che salvi e stampa i suoi problemi.",
 "libGisAUFjdzRfHPZsg609":"Crea un controller con le azioni index, show, store, update e destroy.",
+"lkJCfJtMEZh_f4SsnmUebn":"kscript make --list: json elenca ogni tipo per un editor, con la sua sezione, l'uso, le opzioni (e quali sono flag sì/no) e gli esempi.",
 "lp-fuHFTeQAO4WsSfsZzBu":"Altro in <a href=\"guide/code-format.html\">Il formato .kscript</a>.",
 "lpeVUTVfnJtu9RIyZX2YOn":"Scrive .kscript/docs/project.md, la documentazione del codice di questo progetto (le sue convenzioni, route, funzioni e tipi). Da quel momento kscript watch, kscript serve e il salvataggio nell'editor la mantengono aggiornata.",
 "luMRffkCO1wbmVMcDebEFL":"Scrive su un file invece che nel terminale.",

@@ -3660,6 +3660,7 @@
 "vMGkU4008MwT1gLVWAi4NU":"serve.docs_port",
 "vNIWb4kOinnCzFPd5niTel":"KS3007",
 "vNgfalIdO1qWsrX0-ngYAW":"Что сохраняется",
+"vOHeUnTJ1MU2dTIDQpJ3Z9":"KScript: Обновить список того, что может создать Make",
 "vQ30g1qybEefcymv_GPXF-":"ForeignKeyViolation",
 "vQL7IZkZ-pVkoOzBIwwBsR":"string->truncate()",
 "vVaeA5EXiXoxtfi5XLHsCO":"Заголовки ответа, которые отправляются со всем, что отвечает сервер (страницы, файлы, маршруты и вход), если ответ не задаёт заголовок сам, например {\"X-Frame-Options\": \"DENY\"}…",

@@ -163,6 +163,7 @@
 "_4J4bQTMJZfi4dmZ9EvVn0":"Sagt nur, ob es eine neuere Version gibt, ohne sie zu installieren.",
 "_9zgJB1rl6CpMoUYr5x65Z":"kscript make project: web (der Standard), api (eine JSON-API), fullstack (Seiten und ihre API) oder bare. Ohne Optionen im Terminal fragt ein Einrichtungsassistent nach.",
 "_VPxXhSAFx9OHHk6nanrEY":"Schlägt fehl, wenn AGENTS.md veraltet ist (für CI).",
+"_WuYT2lyWMDJ-tN-fuxQi4":"kscript make --list: json listet jeden Typ für einen Editor auf, mit Abschnitt, Aufruf, Optionen (und welche davon Ja/Nein-Schalter sind) und Beispielen.",
 "_XprAH9p4q_BzRUSyzwGhA":"Setzt jeden fehlgeschlagenen Job zurück in seine Warteschlange.",
 "_hj4dZhjIZM-j-QUL2QhOY":"Gibt das Ergebnis aus, statt eine Datei zu schreiben.",
 "_qq3YNLoZaGtoUvfpaAOJ7":"Mit queue: die Datenbank-Warteschlangenverbindung, deren Tabellen geschrieben werden (Standard: database).",

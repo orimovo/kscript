@@ -34,6 +34,7 @@
 "dVp-V3tD-f1GV16OuLQGLu":"<strong>KScript: Open Install Guide</strong>",
 "eErapadtIPpU3sRguvpTTG":"<strong>KScript: Check Project</strong>",
 "eUpuCpseEdSHxuWuRO67Jb":"프로젝트 전체에 <code>kscript check</code>을 실행하고, 발견한 내용을 Problems에 나열합니다.",
+"nt6gbAoG5Hi0c5gg72CIpj":"<strong>KScript: Make로 만들 수 있는 항목 새로 고침</strong>",
 "oBrTm64zaYRe01FPgOjiPf":"<strong>KScript: Format Project</strong>",
 "ocN7G2-82o2_r2YKMwPbGi":"언어 서버를 실행하는 <code>kscript</code> 실행 파일입니다. 비워 두면 설치된 KScript를 사용합니다(<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, 그다음 <code>PATH</code>). 소스 빌드의 <code>KScript.dll</code>도 동작합니다(<code>dotnet</code>로 실행). <code>~</code>과 <code>${env:NAME}</code>은 펼쳐집니다.",
 "p-d2nO5tBDd6laBwNEH08i":"KScript VS Code 확장 기능의 모든 명령과 설정을 키와 기본값과 함께 정리했습니다.",

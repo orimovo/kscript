@@ -143,6 +143,7 @@
 "Tu5TMSnAVWqKTFK_xrGTC3":"与 --translate 一起使用：如果有文本没有翻译就失败，而不是写出副本。",
 "TvzsPAMcEkvzsYI8L8kBYA":"将整个文档站点以普通文件的形式写入一个文件夹,可离线使用:在浏览器中打开其 index.html 即可,无需服务器或网络。搜索功能可用;示例无法运行,因此每个示例都带有一个隐藏占位符,供你自己的运行器使用。",
 "TyxaeUQn3cf7Yer5Ml2wxx":"显示哪些迁移已运行,以及模型中有哪些更改没有任何迁移处理。",
+"UWmF3r1bpvrvItmRAS91RF":"kscript make --list：json 为编辑器列出每种类型，包括其分组、用法、选项（以及哪些是是/否开关）和示例。",
 "UivnzOt_6pyTDmOBnwIGnt":"<a class=\"anchor\" href=\"#cli-publish\">#</a>kscript publish",
 "UsMB8OoJ96L5ntxWNLant1":"计划文件(默认为 schedule.kscript,或 routes/schedule.kscript)。",
 "Uy42BGoTalmIPxS_jF9RIS":"要查看的连接(默认 queue.default)。",
