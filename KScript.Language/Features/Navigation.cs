@@ -315,6 +315,50 @@ namespace KScript.Language.Features
             return locations;
         }
 
+        /// <summary>
+        /// Where the type of the value at <paramref name="offset"/> is declared, for Go to Type Definition and the type a
+        /// hover peeks at: <c>$point</c> typed <c>Point</c> goes to <c>type Point { ... }</c>, a field to its own type, a
+        /// function to the type it returns, and a list to its items' type. Empty for built-in types.
+        /// </summary>
+        public List<SourceLocation> GetTypeDefinition(DocumentAnalysis analysis, int offset)
+        {
+            List<SourceLocation> locations = new List<SourceLocation>();
+            TypeShape shape = null;
+            if (analysis.ReferenceAt(offset) is SymbolReference reference)
+            {
+                Symbol s = reference.Symbol;
+                if (s.IsTypeDeclaration || TypeInference.IsTypeSymbol(s))
+                {
+                    return GetDefinition(analysis, offset);
+                }
+                shape = s.Kind == SymbolKind.Function ? s.ReturnShape : s.Shape;
+            }
+            else
+            {
+                Cursor cursor = Locate(analysis, offset);
+                if (cursor.Region != null && cursor.InCode && NodeAt(cursor.Region, cursor.LocalIndex) is MemberNode member && member.NameSpan.Contains(cursor.LocalIndex)
+                    && InferAt(analysis, cursor.Region, member.Target).Fields.TryGetValue(member.Name, out FieldInfo field))
+                {
+                    shape = field.Shape;
+                }
+            }
+            for (int depth = 0; shape != null && shape.Name == null && shape.Element != null && depth < 8; depth++)
+            {
+                shape = shape.Element;
+            }
+            string name = shape?.Name ?? shape?.Spelling;
+            if (string.IsNullOrEmpty(name))
+            {
+                return locations;
+            }
+            Symbol type = analysis.ScopeAt(offset).Lookup(name, offset) ?? analysis.RootScope.Lookup(name, int.MaxValue);
+            if (type != null && (type.IsTypeDeclaration || TypeInference.IsTypeSymbol(type)) && DeclarationOf(analysis, type) is SourceLocation declaration)
+            {
+                locations.Add(declaration);
+            }
+            return locations;
+        }
+
         /// <summary>Where a symbol is declared, as go to definition finds it; null for a built-in. In this document when the path is null.</summary>
         private static SourceLocation DeclarationOf(DocumentAnalysis analysis, Symbol s, bool fromDeclaration = false)
         {
