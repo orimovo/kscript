@@ -280,6 +280,10 @@ namespace KScript.Pages
             // Nor are the packages a project's tools install.
             if (segments.Any(s => s.Equals("node_modules", StringComparison.OrdinalIgnoreCase)))
                 return true;
+            // Nor are the project's run environments and the providers they use (KScript.Run): how it runs, not what it serves.
+            if (segments.Count > 1 && (segments[0].Equals(Projects.RunEnvironments.Folder, StringComparison.OrdinalIgnoreCase)
+                    || segments[0].Equals(Projects.ProjectConfig.ProvidersFolder, StringComparison.OrdinalIgnoreCase)))
+                return true;
             // Nor are the project's own notes (README.md) and the notes for coding agents (AGENTS.md, CLAUDE.md), with or without .md.
             if (segments.Count == 1 && new[] { "AGENTS", "AGENTS.md", "CLAUDE", "CLAUDE.md", "README", "README.md" }.Contains(segments[0], StringComparer.OrdinalIgnoreCase))
                 return true;
