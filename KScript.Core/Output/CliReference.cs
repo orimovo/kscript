@@ -60,16 +60,25 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]",
-                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript.",
+            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
+                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. -r runs code written on the command line instead, and - runs code piped in.",
                 new[]
                 {
+                    O("-r, --run code", "Run this code instead of a script, as if it were a .kscript file in the current folder. Quote it with single quotes, so the shell leaves $names alone."),
                     O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
                     O("--jit | --no-jit", "Run the script on the JIT runtime, which makes long loops and number work several times faster but starts about a third of a second slower. The release kscript downloads it the first time. \"jit\": true in kscript.json or KSCRIPT_JIT=1 does the same for every script; --no-jit turns it off."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+            new CliCommand("shell", "kscript shell [--env name]",
+                "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
+                Array.Empty<CliOption>(),
+                Ex(("kscript shell", "Starts the shell in the current folder's project, with its packages and settings."), ("kscript shell --env staging", "Starts the shell with the staging settings in $config."), ("kscript shell < steps.kscript", "Runs the lines piped in one at a time, printing the value of each line that is one, and goes on after a mistake.")), "shell")
+            {
+                Group = "run",
+                Details = "At a terminal, the arrow keys move along the line and Up brings back earlier lines, kept between shells. Tab finishes a variable or function name, Ctrl+C drops the line being typed or stops the one running, and Ctrl+L clears the screen.",
+            },
             new CliCommand("check", "kscript check [file-or-folder]... [--fix] [--all] [--warnings-as-errors] [--output text|json]",
                 "Check scripts and pages without running them (no path: the current project).",
                 new[]
@@ -208,7 +217,7 @@ namespace KScript
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
-                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken)."),
+                    O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
                     O("--project", "Write .kscript/docs/project.md, the docs of this project's own code (its conventions, routes, functions and types). From then on kscript watch, kscript serve and saving in the editor keep it up to date."),
@@ -282,11 +291,12 @@ namespace KScript
                     O("--to exe", "What to make: exe, a program, is the default and the only choice so far."),
                 },
                 Ex(("kscript compile hello.kscript", "Builds hello.kscript into a program for this computer."), ("kscript compile --target all", "Builds the project for macOS, Windows and Linux.")), "compile") { Group = "build", Details = "It holds the script, its imports and files, and only the packages it uses: a terminal script, a KScript.Window desktop app, or a kscript serve site.\nWith no script, kscript.json names it: { \"app\": { \"main\": \"app.kscript\", \"name\": \"My App\", \"icon\": \"icon.png\" } }. Without app.main, a project with pages compiles to a program that serves the site, and any other compiles its main.kscript (or index.kscript)." },
-            new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list",
+            new CliCommand("make", "kscript make project [folder] [--template web|api|fullstack|bare] [--db sqlite] [--auth] [--docker] [--examples]\nkscript make <type> <name> [--key value]\nkscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api]\nkscript make --list [--output json]",
                 "Start a new project, or generate a file: a route (added to the routes file), controller, request, middleware, view, mail, page, component, stylesheet, model, type, enum, window, config, test and more. kscript make --list shows them all, with their options.",
                 new[]
                 {
                     O("--list", "Every type of file kscript make can make, with its options and examples. kscript make <type> --help shows one."),
+                    O("--output text|json", "kscript make --list: json lists every type for an editor, with its section, usage, options (and which are yes/no flags) and examples."),
                     O("--template name", "kscript make project: web (the default), api (a JSON API), fullstack (pages and their API) or bare. With no options at a terminal, a setup wizard asks."),
                     O("--examples", "Add the optional Notes example to a fullstack project."),
                     O("-n, --no-interaction", "kscript make project: ask nothing, and take the defaults."),
@@ -359,7 +369,7 @@ namespace KScript
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>
         public static readonly IReadOnlyList<(string Group, string[] Commands)> Groups = new[]
         {
-            ("run", new[] { "run", "test", "watch" }),
+            ("run", new[] { "run", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),

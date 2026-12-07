@@ -26,7 +26,8 @@
     "onDebugResolve:kscript",
     "onDebugInitialConfigurations",
     "onDebugDynamicConfigurations:kscript",
-    "onView:kscript.docsPane"
+    "onView:kscript.docsPane",
+    "onView:kscript.makePane"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [
@@ -332,6 +333,12 @@
         "command": "kscript.docs.popup",
         "title": "Show Docs Popup",
         "category": "KScript"
+      },
+      {
+        "command": "kscript.make.refresh",
+        "title": "Refresh What Make Can Make",
+        "category": "KScript",
+        "icon": "$(refresh)"
       }
     ],
     "viewsContainers": {
@@ -341,7 +348,8 @@
     },
     "views": {
       "kscript": [
-        { "type": "webview", "id": "kscript.docsPane", "name": "Docs", "contextualTitle": "KScript Docs" }
+        { "type": "webview", "id": "kscript.docsPane", "name": "Docs", "contextualTitle": "KScript Docs" },
+        { "type": "webview", "id": "kscript.makePane", "name": "Make", "contextualTitle": "KScript Make" }
       ]
     },
     "breakpoints": [
@@ -454,6 +462,13 @@
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "kscript.make.refresh",
+          "when": "view == kscript.makePane",
+          "group": "navigation"
+        }
+      ],
       "file/newFile": [
         {
           "command": "kscript.newScript",
@@ -640,6 +655,64 @@
             "settings": {
               "foreground": "#6FA8F7"
             }
+          },
+          {
+            "scope": [
+              "string.regexp.kscript",
+              "constant.other.character-class.regexp.kscript",
+              "constant.other.character-class.set.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#D16969"
+            }
+          },
+          {
+            "scope": [
+              "punctuation.definition.group.regexp.kscript",
+              "punctuation.definition.group.assertion.regexp.kscript",
+              "punctuation.definition.group.no-capture.regexp.kscript",
+              "punctuation.definition.character-class.regexp.kscript",
+              "keyword.operator.negation.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#CE9178"
+            }
+          },
+          {
+            "scope": [
+              "keyword.control.anchor.regexp.kscript",
+              "keyword.operator.or.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#DCDCAA"
+            }
+          },
+          {
+            "scope": [
+              "keyword.operator.quantifier.regexp.kscript",
+              "constant.character.escape.backslash.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#D7BA7D"
+            }
+          },
+          {
+            "scope": [
+              "variable.other.group-name.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#9CDCFE"
+            }
+          },
+          {
+            "scope": [
+              "keyword.other.flag.regexp.kscript",
+              "keyword.other.back-reference.regexp.kscript",
+              "constant.other.option.regexp.kscript"
+            ],
+            "settings": {
+              "foreground": "#569CD6"
+            }
           }
         ],
         "[*Light*]": {
@@ -699,6 +772,64 @@
               ],
               "settings": {
                 "foreground": "#1F5FBF"
+              }
+            },
+            {
+              "scope": [
+                "string.regexp.kscript",
+                "constant.other.character-class.regexp.kscript",
+                "constant.other.character-class.set.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#811F3F"
+              }
+            },
+            {
+              "scope": [
+                "punctuation.definition.group.regexp.kscript",
+                "punctuation.definition.group.assertion.regexp.kscript",
+                "punctuation.definition.group.no-capture.regexp.kscript",
+                "punctuation.definition.character-class.regexp.kscript",
+                "keyword.operator.negation.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#D16969"
+              }
+            },
+            {
+              "scope": [
+                "keyword.control.anchor.regexp.kscript",
+                "keyword.operator.or.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#EE0000"
+              }
+            },
+            {
+              "scope": [
+                "keyword.operator.quantifier.regexp.kscript",
+                "constant.character.escape.backslash.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#EE0000"
+              }
+            },
+            {
+              "scope": [
+                "variable.other.group-name.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#001080"
+              }
+            },
+            {
+              "scope": [
+                "keyword.other.flag.regexp.kscript",
+                "keyword.other.back-reference.regexp.kscript",
+                "constant.other.option.regexp.kscript"
+              ],
+              "settings": {
+                "foreground": "#0000FF"
               }
             }
           ]
@@ -938,7 +1069,7 @@
     ]
   },
   "scripts": {
-    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js && node --check src/docs.js",
+    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js && node --check src/docs.js && node --check src/make.js",
     "test": "node --test test/unit/*.test.js",
     "smoke": "node test/smoke.js",
     "package": "vsce package --no-dependencies --skip-license -o kscript-vscode.vsix",

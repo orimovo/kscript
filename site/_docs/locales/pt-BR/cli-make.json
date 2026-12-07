@@ -152,6 +152,7 @@
 "hWcdo0WnmpUO6rw268ujM_":"<a href=\"#make-seeder\">seeder</a>",
 "he-9jYiNOvYiAlfamC4zZI":"<a href=\"#make-markdown\">markdown</a>",
 "heIrxPKMWdhNHMaLJQfXwl":"<a class=\"anchor\" href=\"#make-markdown\">#</a>kscript make markdown",
+"homg2BjoLW74qMlOIrHEew":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> cria um arquivo onde o projeto guarda esse tipo de arquivo e cria as pastas necessárias. Os scripts são escritos no formato do projeto (<code>.kscript</code>, a menos que <code>make.syntax</code> no kscript.json diga <code>xml</code>). Separe os nomes com vírgulas para criar vários de uma vez (<code>kscript make type Line,Row,Column</code>); nada é criado se algum dos arquivos já existir. <code>kscript make --list</code> mostra esta lista e <code>kscript make &lt;type&gt; --help</code> mostra uma entrada.",
 "hwf6XhXlRnLTPoKwdQaEqC":"Os únicos valores permitidos, separados por vírgula",
 "inNieXr4JwoHLIRpa0SiAp":"O modelo do qual gera registros: é importado, pronto para Post-&gt;create(...)",
 "ip77t7YV39pe4Elrgb6I9k":"Obtém os campos de um exemplo salvo dos dados em vez disso",

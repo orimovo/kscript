@@ -143,6 +143,7 @@ namespace KScript.Language.Analysis
             CheckListeners();
 
             WalkChildren(result.Markup.Children, root, markupMode: Kind != DocumentKind.Script);
+            ReferenceRuleConstants();
             WalkTestBodies();
             CheckRowColumns();
             ReportUnclaimedDots();

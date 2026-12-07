@@ -399,9 +399,24 @@ public sealed class MakeGeneratorTests : IDisposable
                 }
             }
             AssertNoErrors(app);
+            AssertNewestSpellings(app);
             var fmt = new StringWriter();
             Assert.True(KScript.LanguageServer.FormatCommand.Run(new[] { "--check", app }, fmt) == 0, fmt.ToString());
         }
+    }
+
+    /// <summary>
+    /// What kscript make writes is what people copy, so it uses the newest spelling of everything: no warning but
+    /// unused code (a new function that nothing calls yet is the point of a generator). A retired form, a flag
+    /// written flag: true or text in needless double quotes fails here.
+    /// </summary>
+    private static void AssertNewestSpellings(string dir)
+    {
+        var check = new StringWriter();
+        KScript.LanguageServer.CheckCommand.Run(new[] { dir }, check);
+        string[] unused = { "KS6002", "KS6003", "KS6004", "KS6005" };
+        var others = check.ToString().Split('\n').Where(l => l.Contains(": warning KS", StringComparison.Ordinal) && !unused.Any(l.Contains)).ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
     }
 
     [Fact]
@@ -612,6 +627,31 @@ public sealed class MakeGeneratorTests : IDisposable
         (_, output, _) = Make(app);
         Assert.Contains("Scripts and data:\n  script ", output);
         Assert.Contains("Your templates:\n  card", output);
+    }
+
+    [Fact]
+    public void ListAsJsonGivesEditorsEachTypeWithItsOptionsAndWhichAreFlags()
+    {
+        // The VS Code extension's Make view reads this: the same types and sections as --list, in the same order.
+        string app = Project();
+        File.WriteAllText(Path.Combine(app, "_templates", "card.html").Also(p => Directory.CreateDirectory(Path.GetDirectoryName(p)!)), "--- make\ndescription: A card\n---\n<div></div>\n");
+        var (code, output, _) = Make(app, "--list", "--output", "json");
+        Assert.Equal(0, code);
+        var types = System.Text.Json.Nodes.JsonNode.Parse(output)!.AsArray();
+        var controller = types.Single(t => t!["type"]!.GetValue<string>() == "controller")!;
+        Assert.Equal("Routes and APIs", controller["section"]!.GetValue<string>());
+        Assert.StartsWith("kscript make controller <name> [--resource]", controller["usage"]!.GetValue<string>());
+        Assert.Contains("kscript make controller people --resource", controller["examples"]!.AsArray().Select(e => e!.GetValue<string>()));
+        var options = controller["options"]!.AsArray().ToDictionary(o => o!["name"]!.GetValue<string>(), o => o!["flag"]!.GetValue<bool>());
+        Assert.True(options["resource"], "--resource is a yes/no flag");
+        Assert.False(options["model"], "--model takes a value");
+        var card = types.Single(t => t!["type"]!.GetValue<string>() == "card")!;
+        Assert.Equal("Your templates", card["section"]!.GetValue<string>());
+        Assert.False(card["builtIn"]!.GetValue<bool>());
+
+        (code, _, string error) = Make(app, "--list", "--output", "yaml");
+        Assert.Equal(2, code);
+        Assert.Contains("--output should be text or json, not 'yaml'", error);
     }
 
     [Fact]

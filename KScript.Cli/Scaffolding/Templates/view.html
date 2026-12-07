@@ -16,6 +16,6 @@ hint: Render it from a controller: return @view('{{ dir }}{{ kebab }}'{{#each va
 {{#each vars}}
   <p>{{ item | title }}: {${{ item | var }}}</p>
 {{else}}
-  <p>Rendered at { @now()->format(pattern: 'HH:mm') }.</p>
+  <p>Rendered at { @now()->format('HH:mm') }.</p>
 {{/each}}
 </layout>

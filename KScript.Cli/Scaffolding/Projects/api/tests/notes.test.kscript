@@ -6,10 +6,10 @@ import KScript.Net
 
 /// Signs up someone new and gives the headers that send their API token.
 fn sign_up() {
-  $email = 'test-' + @uuid() + '@example.com'
+  $email = "test-{@uuid()}@example.com"
   $body = { name: 'Test', email: $email, password: 'correct horse battery staple' }
   $account = @api(/api/register, post: $body)->check()->convert(from: json)
-  return { Authorization: 'Bearer ' + $account.token }
+  return { Authorization: "Bearer {$account.token}" }
 }
 {{/if}}
 

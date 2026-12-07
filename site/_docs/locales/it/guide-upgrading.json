@@ -158,6 +158,7 @@
 "aDlIZEhU-PNsh6HyB10wId":"Prima",
 "aTfRRkz-W5RyDV6e9E5RM7":"i valori nella sezione <code>&quot;config&quot;</code> di kscript.json, e <code>kscript.&lt;env&gt;.json</code> per l'ambiente di una singola installazione",
 "acQXxgVP6Al3dAM8SvtpVJ":"Istruzioni diventate comandi · Documentazione KScript",
+"aguzNQGQQDqSa0SuwfsG64":"<code>-&gt;with(status:, headers: { name: value }, type:, etag, etag_from:, cache:)</code> in una sola chiamata",
 "bNLy4v7BE-iH22P0ASSISL":"Tipi, modelli ed errori",
 "bUEGaTmTguQWSvHpfXBUzh":"<a href=\"../guide/upgrading/statements-that-were-renamed.html\">Istruzioni rinominate</a>",
 "bkRdyL5tFSRbYpUPlxG_6l":"<code>-&gt;with(query: values)</code>; <code>-&gt;without(query, fragment)</code> elimina intere parti",

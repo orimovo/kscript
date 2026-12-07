@@ -757,13 +757,19 @@ namespace KScript.Runtime
             }
         }
 
-        private int RunOnItsThread(Module module)
+        private int RunOnItsThread(Module module) => OnRunThread(() => RunHere(module));
+
+        /// <summary>
+        /// Does <paramref name="work"/> on a script thread: one with a large stack, while this thread runs any work it hands
+        /// back with <see cref="InvokeOnStartingThread"/>. Already on one, it is done here.
+        /// </summary>
+        internal T OnRunThread<T>(Func<T> work)
         {
-            if (onRunThread) return RunHere(module);
+            if (onRunThread) return work();
 
             // Scripts run on a thread with a large stack, so recursion reaches MaxCallDepth on every platform
             // (secondary threads get only 512 KB on macOS).
-            int result = 0;
+            T result = default;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
             // The thread that called Run waits for the script, running any work the script hands it with
             // InvokeOnStartingThread (desktop windows must live on the process's first thread on macOS).
@@ -772,7 +778,7 @@ namespace KScript.Runtime
             {
                 onRunThread = true;
                 startingThread = queue;
-                try { result = RunHere(module); }
+                try { result = work(); }
                 catch (Exception ex) { failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
                 finally
                 {
@@ -782,7 +788,7 @@ namespace KScript.Runtime
                 }
             }, RunStackSize);
             thread.Start();
-            foreach (Action work in queue.GetConsumingEnumerable()) work();
+            foreach (Action handed in queue.GetConsumingEnumerable()) handed();
             thread.Join();
             failure?.Throw();
             return result;
@@ -924,7 +930,7 @@ namespace KScript.Runtime
         /// Runs the scripts a package ships (once per interpreter) and declares what they export in
         /// <paramref name="scope"/>. A package's own script doesn't see its scripts this way, or it would import itself.
         /// </summary>
-        private void DeclarePackageSources(Module module, KScriptPackage package, Scope scope)
+        internal void DeclarePackageSources(Module module, KScriptPackage package, Scope scope)
         {
             if (package.Sources.Count == 0) return;
             if (PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
@@ -1160,7 +1166,7 @@ namespace KScript.Runtime
             {
                 if (nodes[i] is MarkupElement e)
                 {
-                    if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e)))
+                    if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e) || (module.EarlyConsts?.Contains(e) ?? false)))
                     {
                         chain = null;
                         continue;
@@ -1199,10 +1205,10 @@ namespace KScript.Runtime
         internal bool IsFunctionDeclaration(Module module, MarkupElement e) =>
             e.Name == "fn" && module.DefinitionOf(e)?.Package is CorePackage;
 
-        private static bool IsExtension(Module module, MarkupElement e) =>
+        internal static bool IsExtension(Module module, MarkupElement e) =>
             e.Name == "extend" && module.DefinitionOf(e)?.Package is CorePackage;
 
-        private bool IsTypeDeclaration(Module module, MarkupElement e) =>
+        internal bool IsTypeDeclaration(Module module, MarkupElement e) =>
             (e.Name is "type" or "enum" or "error" or "extend" && module.DefinitionOf(e)?.Package is CorePackage)
             || module.DefinitionOf(e)?.Hoisted == true
             || (e.Name is "job" or "event" && module.DefinitionOf(e)?.Package?.Name == "KScript.Queue");

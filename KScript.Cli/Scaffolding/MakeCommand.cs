@@ -13,6 +13,7 @@ namespace KScript.Scaffolding
     /// kscript make                          list the templates
     /// kscript make component Hero --props title,image
     /// kscript make page "people/[id]"
+    /// kscript make type Line,Row,Column     several names: one file each, all or none
     /// kscript make templates [type…]        copy the built-in templates to _templates/ to customise them
     /// kscript make templates project         copy the project template to _templates/project (or ~/.kscript/templates/project with --global)
     /// kscript make project my-app           a new web app (pages, a live page, tests) with a desktop app unless --no-desktop
@@ -155,7 +156,10 @@ namespace KScript.Scaffolding
 
                 if (options.ContainsKey("list") && positional.Count == 0)
                 {
-                    PrintDirectory(root, output);
+                    string how = (options.TryGetValue("output", out string given) ? given : "text").Trim().ToLowerInvariant();
+                    if (how != "text" && how != "json") return Fail(error, $"--output should be text or json, not '{how}'.");
+                    if (how == "json") output.WriteLine(DirectoryJson(root).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                    else PrintDirectory(root, output);
                     return 0;
                 }
                 if (help && positional.Count == 1 && !string.Equals(type, "templates", StringComparison.OrdinalIgnoreCase))
@@ -224,59 +228,83 @@ namespace KScript.Scaffolding
                     return Fail(error, TooManyNames(root, positional, args.Where((_, i) => !positionalAt.Contains(i))));
                 }
 
+                // kscript make type Line,Row,Column: several names make one file each.
+                IReadOnlyList<string> names = SplitNames(positional[1], type);
+
                 if (string.Equals(Scaffolder.FindTemplate(root, type).Type, "route", StringComparison.OrdinalIgnoreCase))
                 {
-                    var route = RouteMaker.Make(new MakeRequest { Type = "route", Name = positional[1], Root = root, Options = options, DryRun = dryRun });
+                    // Plan every route first, so one that can't be added stops them all before any file changes.
+                    if (names.Count > 1 && !dryRun) Plan(names, name => RouteMaker.Make(new MakeRequest { Type = "route", Name = name, Root = root, Options = options, DryRun = true }), _ => Array.Empty<string>());
                     var cli = new CliOutput(output);
-                    foreach (var (action, path) in route.Files)
+                    foreach (string name in names)
                     {
-                        string where = fromProject && root != "." ? Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.Combine(Path.GetFullPath(root), path)).Replace('\\', '/') : path;
-                        cli.Info($"{(dryRun ? "Would " + (action == "Created" ? "create" : "add" + action.Substring("Added".Length)) : action)} {cli.Style.Bold(where)}");
+                        var route = RouteMaker.Make(new MakeRequest { Type = "route", Name = name, Root = root, Options = options, DryRun = dryRun });
+                        foreach (var (action, path) in route.Files)
+                        {
+                            string where = fromProject && root != "." ? Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.Combine(Path.GetFullPath(root), path)).Replace('\\', '/') : path;
+                            cli.Info($"{(dryRun ? "Would " + (action == "Created" ? "create" : "add" + action.Substring("Added".Length)) : action)} {cli.Style.Bold(where)}");
+                        }
+                        cli.NewLine();
+                        cli.Line("  " + cli.Style.Cyan(route.Route.Replace("\n", "\n  ")));
+                        cli.NewLine();
+                        cli.Comment("  " + route.Hint);
                     }
-                    cli.NewLine();
-                    cli.Line("  " + cli.Style.Cyan(route.Route.Replace("\n", "\n  ")));
-                    cli.NewLine();
-                    cli.Comment("  " + route.Hint);
                     return 0;
                 }
 
-                var request = new MakeRequest { Type = type, Name = positional[1], Root = root, Options = options, Force = force, DryRun = dryRun };
-                var results = Scaffolder.MakeAll(request);
-                foreach (var result in results)
-                {
-                    // In a project, files are made from its site root; show them relative to where the command was run.
-                    string shown = !fromProject || root == "." ? result.RelativePath : Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, result.FullPath).Replace('\\', '/');
+                MakeRequest RequestFor(string name, bool planOnly) =>
+                    new MakeRequest { Type = type, Name = name, Root = root, Options = options, Force = force, DryRun = dryRun || planOnly };
 
-                    var file = new CliOutput(output);
-                    if (dryRun)
-                    {
-                        file.Info($"Would create {file.Style.Bold(shown)}{(result.Overwrote ? " (replacing it)" : "")}:");
-                        output.WriteLine();
-                        output.Write(result.Content);
-                        if (!result.Content.EndsWith('\n')) output.WriteLine();
-                    }
-                    else
-                    {
-                        file.Info($"{(result.Overwrote ? "Replaced" : "Created")} {file.Style.Bold(shown)}{(result.Template.BuiltIn ? "" : $" (from {Scaffolder.TemplatesFolder}/{Path.GetFileName(result.Template.FilePath)})")}");
-                    }
-                    // A new page that uses the default _layout.html, in a folder without one, gets one too: otherwise the page
-                    // renders without <html>/<head>, kscript check warns, and editors don't see the folder as a site.
-                    var layout = Scaffolder.MakeDefaultLayoutIfMissing(root, result, options, dryRun);
-                    if (layout != null)
-                    {
-                        file.Info(dryRun ? $"Would also create {file.Style.Bold(layout.RelativePath)}, the layout pages use by default." : $"Created {file.Style.Bold(layout.RelativePath)}, the layout pages use by default");
-                    }
-                    if (!string.IsNullOrEmpty(result.Hint)) file.Comment("  " + result.Hint);
-                }
-                // --migration: kscript db diff writes the migration that makes the new model's table.
-                if (Scaffolder.WantsMigration(request))
+                // Several names: plan every file first. If any of them is already there (without --force), or two names
+                // would make the same file, nothing is written and every problem is listed.
+                if (names.Count > 1 && !dryRun)
                 {
-                    string table = KScript.Data.ModelInfo.TableName(StubNames.Pascal(positional[1].Replace('\\', '/').Split('/').Last()));
-                    var diff = new List<string> { "diff", "create_" + table, "--project", root };
+                    Plan(names, name => Scaffolder.MakeAll(RequestFor(name, planOnly: true)), planned => ((IReadOnlyList<MakeResult>)planned).Select(r => r.FullPath));
+                }
+
+                var requests = new List<MakeRequest>();
+                foreach (string name in names)
+                {
+                    var request = RequestFor(name, planOnly: false);
+                    requests.Add(request);
+                    var results = Scaffolder.MakeAll(request);
+                    foreach (var result in results)
+                    {
+                        // In a project, files are made from its site root; show them relative to where the command was run.
+                        string shown = !fromProject || root == "." ? result.RelativePath : Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, result.FullPath).Replace('\\', '/');
+
+                        var file = new CliOutput(output);
+                        if (dryRun)
+                        {
+                            file.Info($"Would create {file.Style.Bold(shown)}{(result.Overwrote ? " (replacing it)" : "")}:");
+                            output.WriteLine();
+                            output.Write(result.Content);
+                            if (!result.Content.EndsWith('\n')) output.WriteLine();
+                        }
+                        else
+                        {
+                            file.Info($"{(result.Overwrote ? "Replaced" : "Created")} {file.Style.Bold(shown)}{(result.Template.BuiltIn ? "" : $" (from {Scaffolder.TemplatesFolder}/{Path.GetFileName(result.Template.FilePath)})")}");
+                        }
+                        // A new page that uses the default _layout.html, in a folder without one, gets one too: otherwise the page
+                        // renders without <html>/<head>, kscript check warns, and editors don't see the folder as a site.
+                        var layout = Scaffolder.MakeDefaultLayoutIfMissing(root, result, options, dryRun);
+                        if (layout != null)
+                        {
+                            file.Info(dryRun ? $"Would also create {file.Style.Bold(layout.RelativePath)}, the layout pages use by default." : $"Created {file.Style.Bold(layout.RelativePath)}, the layout pages use by default");
+                        }
+                        if (!string.IsNullOrEmpty(result.Hint)) file.Comment("  " + result.Hint);
+                    }
+                }
+                // --migration: kscript db diff writes the migration that makes the new models' tables (one for them all).
+                if (Scaffolder.WantsMigration(requests[0]))
+                {
+                    var tables = names.Select(n => KScript.Data.ModelInfo.TableName(StubNames.Pascal(n.Replace('\\', '/').Split('/').Last()))).ToList();
+                    string migration = "create_" + string.Join("_and_", tables);
+                    var diff = new List<string> { "diff", migration, "--project", root };
                     if (options.TryGetValue(ScriptFormat.Option, out string syntax)) diff.AddRange(new[] { "--" + ScriptFormat.Option, syntax });
                     if (dryRun)
                     {
-                        new CliOutput(output).Info($"Would run kscript db diff create_{table}, to write the migration that makes its table.");
+                        new CliOutput(output).Info($"Would run kscript db diff {migration}, to write the migration that makes {(tables.Count == 1 ? "its table" : "their tables")}.");
                         return 0;
                     }
                     return KScript.Databases.DbCommand.Run(diff.ToArray(), output, error, interactive: false);
@@ -308,6 +336,47 @@ namespace KScript.Scaffolding
                 KScript.Runtime.ErrorReport.Write(error, ex);
                 return 1;
             }
+        }
+
+        /// <summary>
+        /// The names in <c>kscript make type Line,Row,Column</c>: split on commas, each trimmed. An empty name
+        /// (<c>Line,,Row</c>) or the same name twice is an error, so nothing is made by mistake.
+        /// </summary>
+        internal static IReadOnlyList<string> SplitNames(string given, string type)
+        {
+            if (!given.Contains(',')) return new[] { given };
+            var names = given.Split(',').Select(n => n.Trim()).ToList();
+            if (names.Any(n => n.Length == 0))
+                throw new StubException($"'{given}' has an empty name. Separate names with single commas, e.g. kscript make {type} Line,Row,Column.");
+            var twice = names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+            if (twice != null)
+                throw new StubException($"'{twice.Key}' is given twice in '{given}'. Give each name once.");
+            return names;
+        }
+
+        /// <summary>
+        /// Plans every name of a several-name make without writing anything (each <paramref name="plan"/> is a dry run).
+        /// Every problem is collected, and two names that would make the same file are one too; if there are any, they
+        /// are thrown together so no file is made.
+        /// </summary>
+        private static void Plan(IReadOnlyList<string> names, Func<string, object> plan, Func<object, IEnumerable<string>> paths)
+        {
+            var problems = new List<string>();
+            var owners = new Dictionary<string, string>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+            foreach (string name in names)
+            {
+                try
+                {
+                    foreach (string path in paths(plan(name)))
+                    {
+                        if (owners.TryGetValue(path, out string other)) problems.Add($"'{other}' and '{name}' would both make {Path.GetFileName(path)}.");
+                        else owners[path] = name;
+                    }
+                }
+                catch (StubException ex) { problems.Add(ex.Message); }
+            }
+            if (problems.Count == 1) throw new StubException(problems[0].TrimEnd('.') + ". Nothing was made.");
+            if (problems.Count > 1) throw new StubException("Nothing was made:\n" + string.Join("\n", problems.Select(p => "  - " + p)));
         }
 
         /// <summary>
@@ -510,6 +579,7 @@ namespace KScript.Scaffolding
             var o = new CliOutput(output);
             o.Heading("Usage:");
             o.Line("  " + Command(o.Style, "kscript make <type> <name> [--key value …] [--dir <project>] [--force] [--dry-run]"));
+            o.Line("  " + Command(o.Style, "kscript make <type> <name>,<name>,…") + o.Style.Gray("   (one file for each name; nothing is made if any is already there)"));
             o.Line("  " + Command(o.Style, "kscript make <type>") + o.Style.Gray("   (at a terminal: asks for the name and options)"));
             o.NewLine();
             o.Heading("Options:");
@@ -520,6 +590,7 @@ namespace KScript.Scaffolding
                 ("--dry-run", "Show what would be made, without writing anything"),
                 ("-n, --no-interaction", "Ask nothing; a missing name is an error"),
                 ("--list", "Every type's options and examples"),
+                ("--list --output json", "The same, as JSON for editors"),
                 ("-h, --help", "This list, or one type's help with kscript make <type> --help"),
             };
             var projects = new (string, string)[]
@@ -554,6 +625,7 @@ namespace KScript.Scaffolding
                 "kscript make project my-site --no-desktop",
                 "kscript make project my-tool --bare",
                 "kscript make route users --api",
+                "kscript make type Line,Row,Column",
                 "kscript make controller people --resource",
                 "kscript make component Hero --props title,subtitle",
                 "kscript make page about --title \"About us\"",
@@ -577,6 +649,40 @@ namespace KScript.Scaffolding
             }
             var order = Scaffolder.Categories.Select(c => c.Name).ToList();
             return groups.OrderBy(g => order.IndexOf(g.Item1) is int i && i >= 0 ? i : int.MaxValue).ToList();
+        }
+
+        /// <summary>
+        /// kscript make --list --output json: every type, in the order and sections --list shows, for an editor's maker
+        /// (the VS Code extension's Make view): its name, section, description, usage, examples and options, each
+        /// option with whether it is a yes/no flag, as the questions kscript make asks at a terminal decide.
+        /// </summary>
+        public static System.Text.Json.Nodes.JsonArray DirectoryJson(string root)
+        {
+            var types = new System.Text.Json.Nodes.JsonArray();
+            foreach (var (category, group) in Grouped(Scaffolder.ListTemplates(root)))
+            {
+                foreach (StubInfo t in group)
+                {
+                    var options = new System.Text.Json.Nodes.JsonArray();
+                    foreach (StubOption option in t.Options)
+                    {
+                        string key = option.Name.TrimStart('-');
+                        // As a JsonNode, so the trim-safe Add is the one called (Native AOT builds refuse the generic one).
+                        options.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["name"] = key, ["description"] = option.Description, ["flag"] = MakeWizard.IsFlag(t, key) });
+                    }
+                    types.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["type"] = t.Type,
+                        ["section"] = category,
+                        ["description"] = t.Description,
+                        ["usage"] = $"kscript make {t.Type} {t.Usage ?? "<name>"}",
+                        ["builtIn"] = t.BuiltIn,
+                        ["options"] = options,
+                        ["examples"] = new System.Text.Json.Nodes.JsonArray(t.Examples.Select(e => (System.Text.Json.Nodes.JsonNode)e).ToArray()),
+                    });
+                }
+            }
+            return types;
         }
 
         /// <summary>kscript make --list: every type, by section, with its usage, options and examples.</summary>
@@ -613,6 +719,7 @@ namespace KScript.Scaffolding
                 }
                 o.Heading("Usage:");
                 o.Line("  " + Command(o.Style, $"kscript make {t.Type} {t.Usage ?? "<name>"}"));
+                o.Line("  " + Command(o.Style, $"kscript make {t.Type} <name>,<name>,…") + o.Style.Gray("   (one for each name, with the same options)"));
                 o.Line("  " + Command(o.Style, $"kscript make {t.Type}") + o.Style.Gray("   (at a terminal: asks for the name and options)"));
                 o.NewLine();
                 o.Heading("Options:");
