@@ -238,17 +238,16 @@ namespace KScript.Http
 
             foreach (var f in HttpResponse.Fields)
                 p.Field(KType.HttpResponse, f.Name, f.Type, f.Description);
+            p.Command("cookie", "name: string, value?: any, expires?: duration, path?: string, domain?: string, http_only?: bool, secure?: bool, same_site?: lax|strict|none",
+                "A cookie to give to ->with(cookie:): HttpOnly and SameSite=Lax unless told otherwise (not http_only, same_site: strict), Secure on https, and kept for the browser session unless expires: is given (such as 30d).",
+                KType.Map, c => HttpResponse.MakeCookie(c));
             foreach (var m in HttpResponse.Methods)
                 p.Method(KType.HttpResponse, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((HttpResponse)t).TryCallMethod(c, m.Name, out object r) ? r : null);
             p.Examples(
                 ("http_response->header", "<let name=\"response\" value=\"@redirect('/login')\" />\n<echo>{ $response.status } { $response->header('Location') }</echo>"),
-                ("http_response->with_status", "<fn name=\"store\" params=\"request\">\n  <return value=\"@response({ saved: true })->with_status(201)\" />\n</fn>"),
-                ("http_response->with_header", "<fn name=\"secure_headers\" params=\"request, next\">\n  <return value=\"$next($request)->with_header('X-Frame-Options', 'DENY')\" />\n</fn>"),
-                ("http_response->with_cookie", "<fn name=\"remember_theme\" params=\"request\">\n  <return value=\"@redirect('/')->with_cookie('theme', 'dark', expires: 30d)\" />\n</fn>"),
-                ("http_response->without_cookie", "<fn name=\"forget_theme\" params=\"request\">\n  <return value=\"@redirect('/')->without_cookie('theme')\" />\n</fn>"),
-                ("http_response->with_type", "<fn name=\"export\" params=\"request\">\n  <return value=\"@response('name,email')->with_type('text/csv')\" />\n</fn>"),
-                ("http_response->with_etag", "<fn name=\"show\" params=\"request\">\n  <return value=\"@response({ id: 1, title: 'Hello' })->with_etag()\" />\n</fn>"),
-                ("http_response->with_cache", "<fn name=\"index\" params=\"request\">\n  <return value=\"@view('posts/index')->with_cache(300)\" />\n</fn>"),
+                ("http_response->with", "<fn name=\"store\" params=\"request\">\n  <return value=\"@response({ saved: true })->with(status: 201, headers: { 'X-Frame-Options': 'DENY' }, cookie: @cookie('theme', 'dark', expires: 30d), etag)\" />\n</fn>"),
+                ("http_response->without", "<fn name=\"forget_theme\" params=\"request\">\n  <return value=\"@redirect('/')->without(cookie: 'theme')\" />\n</fn>"),
+                ("@cookie", "<fn name=\"remember_theme\" params=\"request\">\n  <return value=\"@redirect('/')->with(cookie: @cookie('theme', 'dark', expires: 30d))\" />\n</fn>"),
                 ("@routes", "<for each=\"route\" in=\"@routes(kind: 'page')\">\n  <echo>{ $route.path }</echo>\n</for>"),
                 ("@route_is", "<if @route_is('posts.show')>\n  <echo>Reading a post</echo>\n</if>"),
                 ("@route_match", "<let name=\"found\" value=\"@route_match('/posts/42')\" />\n<echo>{ $found.status } { $found.route } { $found.parameters }</echo>"),
