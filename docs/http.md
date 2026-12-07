@@ -666,7 +666,11 @@ A form that uploads files is counted another way: its files may be 8 MiB in all 
 - Change it with one `->with()`, which takes what to change by name: `status:`, `type:` (the Content-Type), `headers:` (a map), `cookie:`, `etag` (a hash of the body, or `etag_from: $value` for a hash of a value, and `weak` for a weak tag) and `cache:` (Cache-Control). It returns the response, so it chains:
 
 ```kscript
-return @response($report)->with(status: 201, headers: { 'X-Frame-Options': 'DENY' }, etag, cache: 300)
+import KScript.Http
+
+fn show(report: map) {
+  return @response($report)->with(status: 201, headers: { 'X-Frame-Options': 'DENY' }, etag, cache: 300)
+}
 ```
 
 - `@cookie(name, value)` makes a cookie, and `->with(cookie: ...)` sets it: one cookie, or a list of them. A cookie is `HttpOnly` and `SameSite=Lax` unless you say otherwise, `Secure` on https, and lasts until the browser closes unless `expires:` says how long: `->with(cookie: @cookie('theme', 'dark', expires: 30d, not http_only))`. `path:`, `domain:`, `secure` and `same_site: lax|strict|none` are there too.
