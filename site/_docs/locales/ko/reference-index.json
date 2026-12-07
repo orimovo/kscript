@@ -847,6 +847,7 @@
 "xzzT_o9MNE-DfUJ9IY4HBo":"행을 무작위 순서로 읽으며, 매번 새로 섞입니다: Quote->in_random_order()->first() .",
 "y-ax8QasLpzrx1LedjG583":"읽거나 실행할 수 없는 마이그레이션, 또는 진행할 수 없는 kscript db 명령입니다.",
 "y49NgAEdrPKipWMRc0Z1PN":"ETag를 설정합니다: 값의 해시, 또는 값이 없으면 본문의 해시입니다. etag 미들웨어(또는 etag=&quot;true&quot;)를 추가해…",
+"y4vR7tRAXE_zDHOOaNVDcI":"KScript를 한 줄씩 입력합니다. 각 줄은 Enter를 누르면 실행되고, 앞선 줄의 변수, 함수, …",
 "y8Aio96PeMhSwwQvSAYWy0":"일치하는 모든 행의 한 열을 목록으로 반환합니다: User->pluck(email).",
 "y8wp2hkiznenWie6uDks2s":"그래프의 중심에 있는 노드예요. measure: farthest (기본값)는 가장 먼 노드가 가장 가까운 노드…",
 "y9ONG90w1oYDM1qkZCtRSN":" KScript.Web의 명령이에요.",

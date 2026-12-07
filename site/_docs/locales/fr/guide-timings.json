@@ -20,6 +20,7 @@
 "8EO8AVnhrnuMUpgi8OhThy":"Chaque exécution passe par les mêmes étapes, et le premier tableau les montre une à une :",
 "8HFJqLFqDRwqtbmRfzE8af":"Le chargement de ce que le script importe, y compris la lecture, l'analyse et la vérification de chaque script importé.",
 "9X-3WXi-o3LfPFajYhq8YQ":"<code>kscript serve</code> mesure chaque requête comme un <code>request</code> nommé d'après sa méthode et son chemin, par exemple <code>GET /about</code>. Le résumé s'affiche quand le serveur s'arrête avec Ctrl+C. Les requêtes peuvent se chevaucher : dans un fichier <code>.trace.json</code>, elles sont donc sur une chronologie à part, nommée <code>requests</code>.",
+"9tNbMJoh5oTlABGfQZLqeg":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Précédent</span>Mesurer les tests, les vérifications et les serveurs</a><a class=\"next\" href=\"../../guide/shell.html\"><span>Suivant</span>Le shell et le code en ligne</a>",
 "ALyb8OU5XH4cenfubfiZMH":"<a href=\"#phases\">Phases</a>",
 "B5RBf6n_O2D9uW5KjXXhMj":"Une fonction écrite en KScript, comme <code>fn fib(n: int)</code>, avec le fichier et la ligne où elle est déclarée. Les méthodes d'un type et les méthodes d'extension comptent aussi ici.",
 "BVVcwTPuekf1iK679VaTHY":"Une instruction comme <code>if</code> ou une boucle fait partie de la fonction qui la contient : son temps est le temps propre de cette fonction.",

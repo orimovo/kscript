@@ -365,6 +365,7 @@
 "Qn67Qj5e1Zr60UdRKVXDEW":"指定された形式で書かれたテキストを読み込みます。-> convert(from: type) の省略形です。-> from(type: csv, not header) は、ヘッダーなしの csv を読み込みます。",
 "QrmxfyRzBvuoBsZswm5GdX":"金額を指定した数の部分に分割し、合計が元の金額と正確に一致するようにします。例：GBP 10.00 を 3 分割すると、GBP 3.34、GBP 3.33、GBP 3.33 になります。",
 "QuLpRMueiRzAV9acA7kEVy":"kscript make がスクリプト、テスト、ルート、デスクトップアプリを書き出す形式です。kscript（.kscript ファイル）または xml…",
+"Qxd--b6RJHs078bb03wyAI":"KScript を 1 行ずつ入力します。各行は Enter を押すと実行され、それまでの行の変数、関数、…",
 "R7u5HpL_3lyTArQzs1yCtI":"mapのメソッド",
 "R86GIl9z4gz5FHJyfUxZp9":"項目を追加された順序で結合したテキストです(既定の区切りは ', ')。",
 "RVWUof9Yukk2HWhcGzb1d0":"kscript.json や設定ファイルでデータベースが指定されていない場合に使用するデータベース。例えば…",

@@ -253,6 +253,7 @@
 "HYy1KXzXTA7UgnitB2_q1t":"Une clé de deux colonnes ou plus, pour la table que CreateTable crée : celle d'une table pivot.",
 "H_rOg-mlJ-Vd2BdCP7TQaO":"Vrai lorsque le texte entier est un nombre, comme « 42 », « -3.5 » ou « 1e3 ». Les espaces qui l'entourent sont autorisés.",
 "Hd8P67zfm9Doc12zDbRvmN":"Ajoute created_at et updated_at à un modèle. Les deux sont définis lors du premier enregistrement, et updated_at change…",
+"HgesSv1LJV8uo9r6qU26tD":"Tapez du KScript ligne par ligne. Chaque ligne s'exécute quand vous appuyez sur Entrée et voit les variables, fonctions et…",
 "HnxD0ZTKtImcYH7uK1eU1r":"Affiche une page du dossier views (ou du dossier site) avec sa mise en page, en lui transmettant les valeurs nommées comme…",
 "HxOu-DRaB4CHhgQIDrbUxU":" Lit du JSON et le vérifie avec le type facultatif as, en traitant une liste élément par élément. Un fichier absent renvoie…",
 "I5yU57wc9a7ND4owsWtnM7":"Un montant d'argent selon la locale : @format_currency(9.5, 'EUR') donne €9.50 en en et 9,50 € en fr.",
