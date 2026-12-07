@@ -90,8 +90,15 @@ namespace KScript.Language.Analysis
         /// Writes a record's own fields with a dot inside its methods (<c>$title</c> is <c>.title</c>), and nothing else.
         /// A script converted from XML, where methods read fields as <c>$title</c>, gets the .kscript spelling.
         /// </summary>
+        private static readonly System.Text.RegularExpressions.Regex MethodOrConstruct = new System.Text.RegularExpressions.Regex(
+            @"^[ \t]+(override[ \t]+)?fn[ \t]+[A-Za-z_]|\b" + KScript.Syntax.Markup.CodeParser.ConstructWord + @"\b",
+            System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.Compiled);
+
         public static string OwnFields(string text, string path)
         {
+            // Only a type's methods (a named fn inside its braces, so indented) and construct blocks read own fields, so
+            // text with neither needs no analysis: the docs convert over a thousand examples this way.
+            if (text == null || !MethodOrConstruct.IsMatch(text)) return text;
             for (int pass = 0; pass < 4; pass++)
             {
                 var changes = new List<TextChange>();
