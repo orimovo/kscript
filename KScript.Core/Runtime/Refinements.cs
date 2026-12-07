@@ -610,6 +610,12 @@ namespace KScript.Runtime
         /// </summary>
         internal DecodedText Factory { get; init; }
 
+        /// <summary>
+        /// The methods it declares without a body, <c>fn dest(): string[];</c>: each type its factory makes writes them, so
+        /// every value of the type has them. Only a type with a factory has any.
+        /// </summary>
+        internal IReadOnlyDictionary<string, MethodSignature> Signatures { get; init; } = new Dictionary<string, MethodSignature>();
+
         /// <summary>True for a type made from a type with a factory: its values keep it as their type wherever they go.</summary>
         internal bool IsMadeByFactory => BaseRefinement?.Factory != null;
 
