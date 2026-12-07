@@ -54,7 +54,12 @@ public sealed class LibrarySourcesTests
             {
                 string relative = Path.GetRelativePath(Root, file).Replace('\\', '/');
                 if (relative == LibrarySources.FileName || !textFiles.Contains(Path.GetExtension(file))) continue;
+                // What kscript lib add records about a library it installed (its .kscript-lib.json, and the "source" of
+                // each entry in a project's kscript.json) says where that copy came from: a record, not a name to keep.
+                if (Path.GetFileName(file) == ".kscript-lib.json") continue;
                 string text = File.ReadAllText(file);
+                if (Path.GetFileName(file) == "kscript.json")
+                    text = System.Text.RegularExpressions.Regex.Replace(text, "\"source\"\\s*:\\s*\"[^\"]*\"", "");
                 foreach (string source in sources)
                     if (text.Contains(source, StringComparison.OrdinalIgnoreCase)) offenders.Add($"{relative} names {source}");
             }
