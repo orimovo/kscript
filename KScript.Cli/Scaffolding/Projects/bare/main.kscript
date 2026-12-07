@@ -1,7 +1,7 @@
 // {{ title }}. Run it with: {{#if desktop}}kscript main{{ ext }} Ellie{{else}}kscript run, or kscript . Ellie{{/if}}
 
 /// A friendly hello for someone.
-fn greeting(name: string) => 'Hello, ' + $name->trim()->title() + '!'
+fn greeting(name: string) => "Hello, {$name->trim()->title()}!"
 
 /// Runs by itself when the script runs, with the words typed after its name.
 fn main(args: list) {

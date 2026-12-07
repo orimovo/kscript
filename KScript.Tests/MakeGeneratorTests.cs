@@ -399,9 +399,24 @@ public sealed class MakeGeneratorTests : IDisposable
                 }
             }
             AssertNoErrors(app);
+            AssertNewestSpellings(app);
             var fmt = new StringWriter();
             Assert.True(KScript.LanguageServer.FormatCommand.Run(new[] { "--check", app }, fmt) == 0, fmt.ToString());
         }
+    }
+
+    /// <summary>
+    /// What kscript make writes is what people copy, so it uses the newest spelling of everything: no warning but
+    /// unused code (a new function that nothing calls yet is the point of a generator). A retired form, a flag
+    /// written flag: true or text in needless double quotes fails here.
+    /// </summary>
+    private static void AssertNewestSpellings(string dir)
+    {
+        var check = new StringWriter();
+        KScript.LanguageServer.CheckCommand.Run(new[] { dir }, check);
+        string[] unused = { "KS6002", "KS6003", "KS6004", "KS6005" };
+        var others = check.ToString().Split('\n').Where(l => l.Contains(": warning KS", StringComparison.Ordinal) && !unused.Any(l.Contains)).ToList();
+        Assert.True(others.Count == 0, string.Join("\n", others));
     }
 
     [Fact]
