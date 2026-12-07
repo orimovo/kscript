@@ -66,6 +66,14 @@ namespace KScript.Language.Features
             AdditionalEdits = (AdditionalEdits ?? Array.Empty<TextChange>()).Concat(edits).ToList(), Preselect = Preselect,
         };
 
+        /// <summary>This item writing <paramref name="insert"/> in place of its own text, everything else the same.</summary>
+        public CompletionItem Inserting(string insert) => new CompletionItem
+        {
+            Label = Label, Kind = Kind, Detail = Detail, Documentation = Documentation, InsertText = insert, IsSnippet = IsSnippet,
+            ReplaceSpan = ReplaceSpan, SortText = SortText, FilterText = FilterText ?? Label, Deprecated = Deprecated, SuggestAgain = SuggestAgain,
+            ShowsSignature = ShowsSignature, AdditionalEdits = AdditionalEdits, Preselect = Preselect,
+        };
+
         public override string ToString() => $"{Kind} {Label}";
     }
 

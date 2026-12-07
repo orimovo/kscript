@@ -61,6 +61,31 @@ namespace KScript.Language.Tests
         [InlineData("$here = ./\n", "$here = ./\n")]
         public void FilePathsStayAsWritten(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
+        [Theory]
+        // A type's colon takes one space after it on every line of the body, not only the first (which follows the {).
+        [InlineData("type Point {\n  x: int\n  y:int\n}\n", "type Point {\n  x: int\n  y: int\n}\n")]
+        [InlineData("type Point {\n  x:int\n  y:int\n}\n", "type Point {\n  x: int\n  y: int\n}\n")]
+        [InlineData("type Point {\n  x: int\n  y:   int\n}\n", "type Point {\n  x: int\n  y: int\n}\n")]
+        [InlineData("type Point {\n  x: int\n  y:\tint\n}\n", "type Point {\n  x: int\n  y: int\n}\n")]
+        [InlineData("type Point {\n  x: int\n  y?:int\n}\n", "type Point {\n  x: int\n  y?: int\n}\n")]
+        [InlineData("type Point {\n  x: int = 1\n  y:int = 2\n}\n", "type Point {\n  x: int = 1\n  y: int = 2\n}\n")]
+        [InlineData("type Point {\n  // across\n  y:int\n}\n", "type Point {\n  // across\n  y: int\n}\n")]
+        [InlineData("type Point {\n  /// Down.\n  y:int\n}\n", "type Point {\n  /// Down.\n  y: int\n}\n")]
+        [InlineData("type Point {\n  x: int\n  y:int\n\n  fn sum() => .x + .y\n}\n", "type Point {\n  x: int\n  y: int\n\n  fn sum() => .x + .y\n}\n")]
+        [InlineData("model Note {\n  title: string\n  body:string\n}\n", "model Note {\n  title: string\n  body: string\n}\n")]
+        [InlineData("error Missing {\n  path: string\n  code:int\n}\n", "error Missing {\n  path: string\n  code: int\n}\n")]
+        // Variables, parameters, returns, named arguments and map keys take the same one space.
+        [InlineData("$count:int = 1\n", "$count: int = 1\n")]
+        [InlineData("$count:  int = 1\n", "$count: int = 1\n")]
+        [InlineData("fn add(a:int, b:int):int => $a + $b\n", "fn add(a: int, b: int): int => $a + $b\n")]
+        [InlineData("fn add(a: int,b:int) => $a + $b\n", "fn add(a: int, b: int) => $a + $b\n")]
+        [InlineData("$p = Point(x:1, y:2)\n", "$p = Point(x: 1, y: 2)\n")]
+        [InlineData("$m = {\n  a: 1\n  b:2\n}\n", "$m = {\n  a: 1\n  b: 2\n}\n")]
+        // Text that only looks like a field stays as written: a string, a comment, a :: name.
+        [InlineData("$s = 'y:int'\n", "$s = 'y:int'\n")]
+        [InlineData("// y:int\n", "// y:int\n")]
+        public void ATypeColonTakesOneSpaceOnEveryLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
         [Fact]
         public void RegexFormattingPreservesQuantifiersAndLiteralSpaces()
         {

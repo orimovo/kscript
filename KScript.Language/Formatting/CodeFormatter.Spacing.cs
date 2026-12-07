@@ -21,6 +21,7 @@ namespace KScript.Language.Formatting
         {
             Scan s = Read(text);
             Edits edits = new Edits();
+            HashSet<int> annotationColons = new HashSet<int>();
             foreach (MarkupElement declaration in CodeParser.Parse(text).DescendantElements())
             {
                 if (declaration.Name is "model" or "type" or "error" or "job" or "event" or "fn"
@@ -39,6 +40,7 @@ namespace KScript.Language.Formatting
                 if (declaration.GetAttribute("params")?.Value is DecodedText parameters) SpaceUnions(parameters.SourceSpan, groups: true);
                 if (annotation?.Value is not DecodedText value) continue;
                 TextSpan span = value.SourceSpan;
+                SpaceAfterAnnotationColon(span.Start);
                 SpaceUnions(span, groups: false);
                 for (int end = span.Start; end < span.End; end++)
                 {
@@ -46,6 +48,17 @@ namespace KScript.Language.Formatting
                     int open = JoinOptions(end + 1, span.End);
                     if (open >= 0 && s.Match[open] > open) end = s.Match[open];
                 }
+            }
+
+            // A field's, a variable's or a return's type is written one space after its colon: y: int, $count: int = 0,
+            // fn total(): int. Wherever the field sits in its block, so `y:int` on a type's second line is spaced too.
+            void SpaceAfterAnnotationColon(int typeStart)
+            {
+                int colon = typeStart - 1;
+                while (colon >= 0 && text[colon] is ' ' or '\t') colon--;
+                if (colon < 0 || text[colon] != ':' || Peek(text, colon - 1) == ':' || !Editable(s, colon)) return;
+                if (!annotationColons.Add(colon)) return;
+                if (typeStart - colon - 1 != 1 || text[colon + 1] != ' ') edits.Replace(colon + 1, typeStart - colon - 1, " ");
             }
 
             int JoinOptions(int nameEnd, int limit)
@@ -171,6 +184,7 @@ namespace KScript.Language.Formatting
                     if (next != ' ' && next != '\t' && next != '\n' && next != '\r' && next != ')' && next != ']' && next != '}' && next != ',' && next != '\0') edits.Insert(i + 1, " ");
                     continue;
                 }
+                if (c == ':' && annotationColons.Contains(i)) continue;
                 if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':' && AfterKey(s, i))
                 {
                     char next = Peek(text, i + 1);
@@ -193,6 +207,24 @@ namespace KScript.Language.Formatting
                 }
             }
             return edits.Apply(text);
+        }
+
+        /// <summary>
+        /// True when the formatter writes one space after the <c>:</c> at <paramref name="colon"/>: the colon after a
+        /// name (a field, parameter, variable or named argument), a <c>?</c> (<c>y?: int</c>), a return's <c>)</c>
+        /// or a quoted map key, in code (not a string or a comment). Completion asks this so a value picked straight after
+        /// <c>y:</c> lands as <c>y: int</c>, as Format Document would leave it. The text after the colon may be unfinished.
+        /// </summary>
+        public static bool SpacesAfterColon(string text, int colon)
+        {
+            if (colon <= 0 || colon >= text.Length || text[colon] != ':' || Peek(text, colon - 1) == ':' || Peek(text, colon + 1) == ':') return false;
+            Scan s = Read(text);
+            if (!Editable(s, colon)) return false;
+            int p = colon - 1;
+            while (p >= 0 && text[p] is ' ' or '\t') p--;
+            if (p < 0) return false;
+            if (text[p] is '\'' or '"') return AfterKey(s, colon);
+            return Lexer.IsIdentChar(text[p]) || text[p] is '?' or ')';
         }
 
         /// <summary>
