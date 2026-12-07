@@ -54,7 +54,7 @@ namespace KScript.Language.Features
             var markup = analysis.MarkupAt(offset);
             bool code = markup.Syntax == SourceSyntax.Code;
 
-            foreach (MarkupElement e in markup.DescendantElements())
+            foreach (MarkupElement e in markup.ElementsAround(offset))
             {
                 // A .kscript statement has no closing '>': a value that ends the line (a: |) is still inside it.
                 bool inStart = offset > e.StartTagSpan.Start && (offset < e.StartTagSpan.End || (offset == e.StartTagSpan.End

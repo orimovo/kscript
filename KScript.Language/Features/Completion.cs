@@ -571,7 +571,7 @@ namespace KScript.Language.Features
         {
             if (analysis.Kind != DocumentKind.Script || analysis.MarkupAt(offset) != analysis.Markup) return false;
             // The innermost statement the caret is in or at the end of: @d‸ is still the statement @d.
-            MarkupElement e = analysis.Markup.DescendantElements().Where(x => x.Span.Start < offset && offset <= x.Span.End).OrderBy(x => x.Span.Length).FirstOrDefault();
+            MarkupElement e = analysis.Markup.ElementsAround(offset).Where(x => x.Span.Start < offset && offset <= x.Span.End).OrderBy(x => x.Span.Length).FirstOrDefault();
             return e != null && offset > e.NameSpan.End && StepsHolder(e.Parent) is ElementInfo holder
                 && !ContentRules.Fits(holder, Catalog.GetElement(ElementInfo.BareName(e.Name)));
         }
@@ -613,7 +613,7 @@ namespace KScript.Language.Features
             if (analysis.Markup.Syntax != SourceSyntax.Code) return false;
 
             string text = analysis.Source.Text;
-            foreach (MarkupComment comment in analysis.Markup.DescendantNodes().OfType<MarkupComment>())
+            foreach (MarkupComment comment in analysis.Markup.NodesAround(offset).OfType<MarkupComment>())
             {
                 TextSpan span = comment.Span;
                 if (offset < span.Start + 2 || offset > span.End) continue;

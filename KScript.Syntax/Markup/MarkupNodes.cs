@@ -341,6 +341,31 @@ namespace KScript.Syntax.Markup
 
         public IEnumerable<MarkupElement> DescendantElements() => DescendantNodes().OfType<MarkupElement>();
 
+        /// <summary>
+        /// The nodes whose span holds <paramref name="offset"/> (either end counts), outermost first, in the order
+        /// <see cref="DescendantNodes"/> gives them. An element's children and block functions lie inside its span, so
+        /// only the elements around the offset are looked into: the editor asks this at every caret.
+        /// </summary>
+        public IEnumerable<MarkupNode> NodesAround(int offset)
+        {
+            var pending = new Stack<MarkupNode>();
+            void Push(IEnumerable<MarkupNode> nodes)
+            {
+                foreach (MarkupNode node in nodes.Where(n => n.Span.Start <= offset && offset <= n.Span.End).Reverse())
+                    pending.Push(node);
+            }
+            Push(Children);
+            while (pending.Count > 0)
+            {
+                MarkupNode node = pending.Pop();
+                yield return node;
+                if (node is MarkupElement e) Push(e.FunctionBlocks.Count == 0 ? e.Children : e.Children.Concat(e.FunctionBlocks));
+            }
+        }
+
+        /// <summary>The elements of <see cref="NodesAround"/>.</summary>
+        public IEnumerable<MarkupElement> ElementsAround(int offset) => NodesAround(offset).OfType<MarkupElement>();
+
         /// <summary>The innermost element whose span contains the offset.</summary>
         public MarkupElement FindElementAt(int offset)
         {
