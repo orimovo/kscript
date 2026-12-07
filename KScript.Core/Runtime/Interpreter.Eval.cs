@@ -652,6 +652,8 @@ namespace KScript.Runtime
                 case MethodCallNode method:
                 {
                     object target = Evaluate(method.Target, scope, ctx);
+                    // $user?->name(): null for a null user, without reading the arguments.
+                    if (target == null && method.NullSafe) return null;
                     (List<object> args, Dictionary<string, object> named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
                     return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
                 }

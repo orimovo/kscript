@@ -107,6 +107,7 @@ namespace KScript.Syntax.Grammar
             // The rest.
             new OperatorInfo("??", OperatorKind.Other, "The left value, or the right value if the left is null: `$user.name ?? 'guest'`."),
             new OperatorInfo("?.", OperatorKind.Other, "Field access that gives null instead of an error when the value is null."),
+            new OperatorInfo("?->", OperatorKind.Other, "Method call that gives null instead of an error when the value is null: `$user?->name()`."),
             new OperatorInfo("|>", OperatorKind.Other, "Pipe: `a |> f(b)` calls `f(a, b)`, so steps read left to right."),
             new OperatorInfo("->", OperatorKind.Other, "Method call on a value: `$name->upper()`."),
             new OperatorInfo("=>", OperatorKind.Other, "Separates a lambda's parameters from its body: `fn(x) => $x * 2`."),

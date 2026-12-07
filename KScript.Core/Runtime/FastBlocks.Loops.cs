@@ -1989,7 +1989,7 @@ namespace KScript.Runtime
                 case CommandCallNode { ArgumentList: not null, Name: "min" or "max" or "abs" or "floor" or "ceil" } command:
                     return BuiltIn(command, ctx, lex, run);
 
-                case MethodCallNode { Name: "count", ArgumentList: not null } count when count.Arguments.Count == 0:
+                case MethodCallNode { Name: "count", ArgumentList: not null, NullSafe: false } count when count.Arguments.Count == 0:
                 {
                     FVal of = FastExpr(count.Target, ctx, lex, run);
                     CountIsCore(run);
