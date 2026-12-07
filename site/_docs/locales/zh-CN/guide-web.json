@@ -41,6 +41,7 @@
 "7P8gUaRsdhfVNyx-NmzSkt":"组件脚本",
 "7U3AJrl8xZNIrobMOR_njb":"条件语句",
 "7Xv5hp7aXfnLHNmW_fCcVu":"<a href=\"#blocks-inside-blocks-and-events-between-them\">块中嵌套块，以及它们之间的事件</a>",
+"7YJXTZddkYh5ui0XReYQ66":"名称以 <code>_</code> 或 <code>.</code> 开头的文件和文件夹，以及 KScript 源文件（<code>.kscript</code>、<code>.ks.xml</code> 以及任何其他 <code>.xml</code>），都不会被提供。项目的构建和运行所用的内容同样不会被提供：<code>Dockerfile</code>、<code>Makefile</code>、<code>package.json</code>、<code>package-lock.json</code>、<code>node_modules</code>、<code>README.md</code>、运行环境及其 provider（<code>environments/</code>、<code>providers/</code>）、数据库（<code>.sqlite</code>、<code>.sqlite3</code>、<code>.db</code>）以及 <code>.log</code> 文件。若某个此类文件需要供下载，应放在公共文件夹（<code>serve.public</code>）中，它会按原样提供。含有反斜杠或空部分的地址（<code>/\\example.com</code>、<code>//example.com</code>）不对应任何页面或路由，因为浏览器会将其视为另一站点的地址。符号链接会被跟随到其实际指向的位置：站点文件夹内指向其外部文件或文件夹，或指向上述任一部分的链接不会被提供，页面和路由也无法通过它进行读写。指向站点其他部分的链接则照常工作。<code>_404.html</code> 用于缺失的页面，与其他页面一样，可以使用布局、组件和实时块。",
 "89TSKI_G-AARpF6mQBLheh":"请求进行时的反馈",
 "8VR2ulXhgm1NXFAldlDZ4j":"<a href=\"../../guide/web/introduction.html\" aria-current=\"page\">简介</a>",
 "8aMl1T1TTW5YCE_RTGaDZC":"设置 <a href=\"../reference/environment.html#env-kscript-secret\"><code>KSCRIPT_SECRET</code></a>，以便服务器重启后页面仍能正常工作。",

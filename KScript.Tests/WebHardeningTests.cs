@@ -185,6 +185,9 @@ public sealed class WebHardeningTests : IDisposable
     [InlineData("node_modules/left-pad/index.js")]
     [InlineData("node_modules/left-pad/readme.md")]
     [InlineData("README.md")]
+    [InlineData("providers/server/README.md")]
+    [InlineData("providers/server/notes.html")]
+    [InlineData("environments/notes.md")]
     public void Files_a_project_is_built_and_run_with_are_not_served(string file)
     {
         using var project = new TempSite(("index.html", ""), (file, "private"), ("public/" + file, "meant to be public"), ("notes.txt", "fine"));

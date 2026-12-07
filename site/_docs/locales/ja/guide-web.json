@@ -150,6 +150,7 @@
 "eeiTYOuIyTZWAKqXqgsmgX":"<a href=\"#kscript-in-pages\">ページ内のKScript</a>",
 "f4K-U_t0GRHXgo64YFgW6C":"<a href=\"../../guide/web/routing.html\">ルーティング</a>",
 "fFc-Fr3cgRMOKSMkzwBOjy":"<a href=\"#docs-while-you-work\">作業中のドキュメント</a>",
+"gFdjsnPqhBT4feNS4w-nYF":"名前が<code>_</code>または<code>.</code>で始まるファイルとフォルダー、およびKScriptのソース(<code>.kscript</code>、<code>.ks.xml</code>、その他の<code>.xml</code>)は、決して提供されません。プロジェクトのビルドと実行に使われるものも同様です:<code>Dockerfile</code>、<code>Makefile</code>、<code>package.json</code>、<code>package-lock.json</code>、<code>node_modules</code>、<code>README.md</code>、実行環境とそのプロバイダー（<code>environments/</code>、<code>providers/</code>）、データベース(<code>.sqlite</code>、<code>.sqlite3</code>、<code>.db</code>)、<code>.log</code>ファイル。ダウンロード用に提供したい種類のファイルは公開フォルダー(<code>serve.public</code>)に置いてください。そこにあるファイルはそのまま提供されます。バックスラッシュや空の部分を含むアドレス(<code>/\\example.com</code>、<code>//example.com</code>)は、ブラウザが他のサイトのアドレスとして解釈するため、ページもルートも指しません。<code>_404.html</code>は見つからないページに使われ、どのページとも同様にレイアウト、コンポーネント、ライブブロックを使用できます。",
 "gGyRPVyrLHUca01n5q8h74":"テンプレートのpropsとコンポーネントスクリプト · KScriptドキュメント",
 "gHPc_GtpNjBM6kolcOfbNL":"<a href=\"../../guide/web/the-request.html\" aria-current=\"page\">リクエスト</a>",
 "gIthYITi1Pqodq_IP2y4OA":"<code>note.kscript</code>を<code>_components/note.html</code>の隣に置くと、コンポーネントのテンプレートからスクリプトの関数を呼び出せます。省略可能な<code>load(props: map)</code>関数はpropsを受け取り、テンプレートに<code>$data</code>を渡します。テンプレートは<code>$props</code>を読み取ることもでき、各propは個別の変数として使えます:",
