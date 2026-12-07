@@ -275,4 +275,111 @@ public sealed class RunEnvironmentTests : IDisposable
         Assert.True(code == 0, output + error);
         Assert.DoesNotContain("KS5010", output);
     }
+
+    /// <summary>A deploy target that writes what it was asked to do into deployed.txt, beside the project.</summary>
+    private void Target()
+    {
+        Write("providers/target.kscript", """
+            import KScript.Run
+            import KScript.IO
+
+            /// Somewhere to deploy to, for the tests.
+            type Target extends Provider {
+              folder: string = '/srv'
+
+              fn provide(setup: Setup) {
+              }
+
+              fn deploy(setup: Setup): int {
+                @write(@join_path($setup.root, 'deployed.txt'), "deploy {$setup.name} to {.folder}")
+                return 0
+              }
+
+              fn rollback(setup: Setup): int {
+                @write(@join_path($setup.root, 'deployed.txt'), "rollback {$setup.name}")
+                return 4
+              }
+
+              fn upload(setup: Setup, from: string, to: string): int {
+                @write(@join_path($setup.root, 'deployed.txt'), "upload {@file($from).name} to {.folder}/{$to}")
+                return 0
+              }
+
+              fn plan(setup: Setup): list => ["copy to {.folder}", 'start it']
+            }
+            """);
+    }
+
+    [Fact]
+    public void Kscript_deploy_deploys_the_one_environment_that_says_where_it_goes()
+    {
+        Shop();
+        Target();
+        Write("environments/production.kscript", """
+            import KScript.Run
+
+            /// The live shop.
+            environment production {
+              fn build(setup: Setup) => $setup
+                ->run(as: service, name: 'shop')
+                ->deploy(to: Target(folder: '/opt/shop'))
+            }
+            """);
+        string stageFile = Path.Combine(dir, "environments/stage.kscript");
+        string stageText = File.ReadAllText(stageFile);
+        File.Delete(stageFile);
+
+        var deployed = Kscript("deploy");
+        Assert.True(deployed.Code == 0, deployed.Out + deployed.Err);
+        Assert.Contains("ENV  production · the only environment with a deploy provider → Target", deployed.Err);
+        Assert.Equal("deploy production to /opt/shop", File.ReadAllText(Path.Combine(dir, "deployed.txt")));
+
+        // stage extends production, so it deploys too: now one has to be named.
+        File.WriteAllText(stageFile, stageText);
+        var two = Kscript("deploy");
+        Assert.Equal(ExitCodes.Usage, two.Code);
+        Assert.Contains("production and stage each have a deploy provider. Name the one to deploy: kscript deploy production.", two.Err);
+
+        var stage = Kscript("deploy", "stage");
+        Assert.Equal(0, stage.Code);
+        Assert.Contains("ENV  stage · named on the command line → Target", stage.Err);
+        Assert.Equal("deploy stage to /opt/shop", File.ReadAllText(Path.Combine(dir, "deployed.txt")));
+
+        var plan = Kscript("--env", "production", "deploy", "--plan");
+        Assert.Equal(0, plan.Code);
+        Assert.Contains("Deploy     copy to /opt/shop", plan.Out);
+        Assert.Contains("Deploy     start it", plan.Out);
+        Assert.Contains("Deploy it with kscript deploy production.", plan.Out);
+
+        var rollback = Kscript("deploy", "production", "--rollback");
+        Assert.Equal(4, rollback.Code);
+        Assert.Equal("rollback production", File.ReadAllText(Path.Combine(dir, "deployed.txt")));
+
+        Directory.CreateDirectory(Path.Combine(dir, "dist"));
+        var upload = Kscript("deploy", "production", "--upload", "dist", "--to", "/v/1.0.0/");
+        Assert.Equal(0, upload.Code);
+        Assert.Equal("upload dist to /opt/shop/v/1.0.0", File.ReadAllText(Path.Combine(dir, "deployed.txt")));
+    }
+
+    [Fact]
+    public void Kscript_deploy_says_what_is_missing()
+    {
+        Shop();
+        Target();
+        Assert.Contains("No environment says where the project goes. Add ->deploy(to: Server(host: 'example.com', folder: '/opt/shop'))", Kscript("deploy").Err);
+        Assert.Contains("local doesn't say where it goes. Add ->deploy(to: Server(", Kscript("deploy", "local").Err);
+        Assert.Contains("There is no qa environment in environments/.", Kscript("deploy", "qa").Err);
+        Assert.Contains("--upload needs --to", Kscript("deploy", "--upload", "dist").Err);
+        Assert.Contains("Give one of --plan, --rollback and --upload.", Kscript("deploy", "--plan", "--rollback").Err);
+        Assert.Contains("kscript deploy takes one environment, not local and stage.", Kscript("deploy", "local", "stage").Err);
+
+        Write("environments/production.kscript", "import KScript.Run\n\n/// Live.\nenvironment production {\n  fn build(setup: Setup) => $setup->deploy(to: Target)\n}\n");
+        Assert.Contains("There is no folder at 'nope' to upload.", Kscript("deploy", "production", "--upload", "nope", "--to", "v").Err);
+
+        Write("providers/target.kscript", "import KScript.Run\n\n/// Can only be provided.\ntype Target extends Provider {\n  fn provide(setup: Setup) {\n  }\n}\n");
+        var cant = Kscript("deploy", "production");
+        Assert.Equal(ExitCodes.Usage, cant.Code);
+        Assert.Contains("Target can't deploy: it has no fn deploy(setup: Setup): int.", cant.Err);
+    }
 }
+

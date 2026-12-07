@@ -76,6 +76,16 @@ namespace KScript
                 "List the project's environments (KScript.Run): each one's file, whether it is the default, what it extends and whether its .env.<name> file is here, with the one kscript run would use marked and why it was picked.",
                 Array.Empty<CliOption>(),
                 Ex(("kscript env", "Lists the environments in environments/ and says which one kscript run uses."), ("kscript env --env stage", "The same, as kscript --env stage would pick.")), "environments") { Group = "run" },
+            new CliCommand("deploy", "kscript deploy [environment] [--plan | --rollback | --upload folder --to path]",
+                "Put the project where its environment's deploy provider says (->deploy(to: Server(...)) in environments/): build it, ship it, start it, wait for its ->check() and put the previous version back if the check fails. With no environment named, it deploys the one environment that has a deploy provider, or the one --env picks.",
+                new[]
+                {
+                    O("--plan", "Show what deploying would do, step by step, without doing any of it."),
+                    O("--rollback", "Start the version that ran before the last deploy again."),
+                    O("--upload folder", "Copy a folder's files to the deploy target instead of deploying, into the path --to names below its deploy folder, replacing what is there in one step. The provider's upload steps run after it."),
+                    O("--to path", "Where --upload puts the files, below the deploy folder: v/0.63.0."),
+                },
+                Ex(("kscript deploy", "Deploys the environment that has a deploy provider, such as production."), ("kscript deploy stage", "Deploys the stage environment."), ("kscript deploy --plan", "Lists the steps a deploy would take: the image it builds, where it goes and the check it waits for."), ("kscript deploy --rollback", "Starts the version that ran before the last deploy again."), ("kscript deploy --upload dist --to v/0.63.0", "Copies dist/ to v/0.63.0 in the deploy folder, then runs the provider's upload steps.")), "environments") { Group = "run" },
             new CliCommand("shell", "kscript shell [--env name]",
                 "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
                 Array.Empty<CliOption>(),
@@ -376,7 +386,7 @@ namespace KScript
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>
         public static readonly IReadOnlyList<(string Group, string[] Commands)> Groups = new[]
         {
-            ("run", new[] { "run", "env", "shell", "test", "watch" }),
+            ("run", new[] { "run", "env", "deploy", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),

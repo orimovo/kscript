@@ -55,11 +55,11 @@ public static class RunEnvironments
 
     /// <summary>
     /// The methods KScript.Run calls on a provider: provide (every provider), the ones a setup runs in (start,
-    /// run_script, stop, status, logs) and the ones that deploy (deploy, rollback, upload).
+    /// run_script, stop, status, logs) and the ones that deploy (deploy, rollback, upload, plan).
     /// </summary>
     public static readonly IReadOnlySet<string> ProviderMethods = new HashSet<string>(StringComparer.Ordinal)
     {
-        "provide", "start", "run_script", "stop", "status", "logs", "deploy", "rollback", "upload",
+        "provide", "start", "run_script", "stop", "status", "logs", "deploy", "rollback", "upload", "plan",
     };
 
     /// <summary>True when this KScript was started by an environment, which has already done its work.</summary>

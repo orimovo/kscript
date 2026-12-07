@@ -1,6 +1,7 @@
 {
 "04WWW0aWS02OK5m-2tih2O":"<a class=\"prev\" href=\"../reference/variables.html\"><span>Précédent</span>Variables intégrées</a><a class=\"next\" href=\"../reference/directives.html\"><span>Suivant</span>Directives et gestionnaires de page</a>",
 "0C2tQo-b9j5EMDZ5S8dQKP":"Les clés des tâches uniques, avec le pilote de file d'attente en base de données. <a href=\"../guide/queues.html\">Plus</a>.",
+"0iBN8GHaYRy9mYJ4V-z3j0":"Un fournisseur peut faire plus en ayant plus de méthodes. Un fournisseur dans lequel tourne un environnement (-&gt;run(in: Docker)) a start(setup), run_script(setup, script, args), stop(setup), status(setup) et logs(setup, service, follow). Un fournisseur qui déploie (-&gt;deploy(to: Server(...))) a deploy(setup), rollback(setup), upload(setup, from, to) et plan(setup), les étapes que liste kscript deploy --plan.",
 "1k_jcUZ4EIaVHnfERJclKd":"KScript.Auth conserve ses utilisateurs, sessions et jetons sous forme de fichiers dans les dossiers de l'application, et les clés d'accès dans un fichier de base de données propre, situé dans le dossier <code>_passkeys</code>. Rien de tout cela ne se trouve donc dans votre base de données, sauf si vous nommez un modèle à vous pour les utilisateurs : voir <a href=\"../guide/auth.html#users-in-a-model\">Utilisateurs dans un modèle</a>.",
 "2GyJpkEUT18adyC8oF3SPI":"Tables gérées par KScript",
 "2j4OWdR5VKCSuMQrI_BKwk":"<code>Setup</code> <span class=\"muted\">type dans <a href=\"../reference/run.html\">KScript.Run</a></span>",

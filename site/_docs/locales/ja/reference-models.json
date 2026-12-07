@@ -41,6 +41,7 @@
 "Y0CDH5JLmjBnnAJTTwOnBo":"リクエストを行っている者が所有するレコードの場合に true。",
 "Y6XYrxPfNdMX9iY8TXW-aO":"<a href=\"#decl-ownable\">所有可能な</a>",
 "Z8ZAR9YJ32AqDj1peKZs54":"<a href=\"#decl-guest\">ゲスト</a>",
+"ZDgRtg8yme5fpgnbSfsARL":"プロバイダーは、メソッドを増やすことでさらに多くのことができます。環境の実行先になるプロバイダー（-&gt;run(in: Docker)）は start(setup)、run_script(setup, script, args)、stop(setup)、status(setup)、logs(setup, service, follow) を持ちます。デプロイするプロバイダー（-&gt;deploy(to: Server(...))）は deploy(setup)、rollback(setup)、upload(setup, from, to)、そして kscript deploy --plan が一覧にする手順である plan(setup) を持ちます。",
 "Zhyd6iwrGx0SP0k01g9aj7":"<code>Timestamps</code>、<code>SoftDeletes</code>、<code>Ownable</code>などのパッケージに付属するすべてのミックスイン、<code>model</code>が受け取る各オプション、そしてKScriptが保持するテーブルです。モデルの仕組みは<a href=\"../guide/data.html\">データベース: KScript.Data</a>にあります。",
 "ZpnVcETZ0XLP4z4c2ANBQF":"モデルに created_at と updated_at を追加します。どちらもレコードが初めて保存されたときに設定され、updated_at はレコードが再び保存されるたびに変更されます。",
 "_5d1AgVffQXQVUa_djKh67":"アカウントを持つ人です。kscript.jsonに&quot;http&quot;: { &quot;auth&quot;: { &quot;users&quot;: &quot;User&quot; } }と書かれていると、KScript.Authはユーザーをこのモデルに保持します。@registerがユーザーを作成し、@user()はサインイン中のユーザーを返します。KScript.Authに付属しており、kscript publish Userを実行するとプロジェクトのmodelsフォルダにコピーされ、そのフィールドやキーを変更できます。",

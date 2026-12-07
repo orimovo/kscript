@@ -58,6 +58,7 @@
 "hqgHF2Uk-KA7KuRLnnQpuv":"Ein Provider kann mehr, indem er mehr Methoden hat. Einer, in dem ein Setup läuft\n(-&gt;run(in: Docker)), hat start(setup), run_script(setup, script, args),\nstop(setup), status(setup) und logs(setup, service, follow). Einer, der\ndeployt, hat deploy(setup), rollback(setup) und upload(setup, from, to).",
 "iClk9DY9iHnAnEi84YNrnm":"<a href=\"../reference/models.html\" aria-current=\"page\">Modelle und Mixins</a>",
 "isDu0LKh_t6HGZ15_23998":"<a href=\"#decl-softdeletes\">SoftDeletes</a>",
+"iuw9GEK67ytN3fuR8Q65E8":"Ein Provider kann mehr, wenn er mehr Methoden hat. Einer, in dem eine Umgebung läuft (-&gt;run(in: Docker)), hat start(setup), run_script(setup, script, args), stop(setup), status(setup) und logs(setup, service, follow). Einer, der deployt (-&gt;deploy(to: Server(...))), hat deploy(setup), rollback(setup), upload(setup, from, to) und plan(setup), die Schritte, die kscript deploy --plan auflistet.",
 "lgPvKAKLov-foEv1i8m6r5":"Modelle: Optionen und eingebaute Mixins · KScript-Doku",
 "nFV5zL-fqLklBmklFpGVC6":"Fügt einem Modell created_at und updated_at hinzu. Beide werden gesetzt, wenn ein Datensatz zum ersten Mal gespeichert wird, und updated_at ändert sich bei jedem erneuten Speichern.",
 "nJFxUAq8qmgSrxrXoKDatW":"Die ID des Gastes, die erstellt wird, wenn der Browser zum ersten Mal einen erhält.",

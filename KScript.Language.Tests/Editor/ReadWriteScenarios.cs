@@ -61,6 +61,13 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"write-append-flag-{spacing}", $"@write{open}'log.txt', 'a', append{colon}true‸{close}",
                     Expect.Reports("KS6024", DiagnosticSeverity.Warning, "write it as a flag: append."));
             }
+            // @link(to, at:) makes a link; at: is named, and the link is a file value.
+            yield return Script("link-command-after-at", "@lin‸", Expect.ShowsAfterTyping("n", "link"));
+            foreach ((string spacing, string colon, string open, string close) in Spacings)
+            {
+                yield return Script($"link-at-offered-{spacing}", $"@link{open}'0.62.0', ‸{close}", Expect.Completes("at:"));
+                yield return Script($"link-clean-{spacing}", $"$latest = @link{open}'0.62.0', at{colon}'releases/latest'{close}\necho $latest.name‸", Expect.ReportsNothing());
+            }
             // What a read gives, from the extension or as:.
             yield return Script("read-lines-is-a-list", "$lines = @read('todo.txt', as: lines)\necho $lines->firs‸", Expect.ShowsFirst("s", "first"));
             // A csv read as a type is a list of that type, so list methods are offered. With a path only known at run time, Person[] says it is a list.

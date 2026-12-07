@@ -61,6 +61,7 @@
 "tPfe3Vwdx0BfxdkZu1JyZY":"KScript 保存的表格",
 "u-IvJuKKieH8ZecCJvCREb":"<code>User</code> <span class=\"muted\">KScript.Auth 中的<a href=\"../reference/auth.html\">模型</a></span>",
 "urTnQn-8-m9Wmn1bGxPXLX":"访客的 ID，在浏览器首次获得时生成。",
+"uz2FxpoZymsX_J2v-8oVBl":"provider 拥有更多方法就能做更多事。环境在其中运行的 provider（-&gt;run(in: Docker)）有 start(setup)、run_script(setup, script, args)、stop(setup)、status(setup) 和 logs(setup, service, follow)。负责部署的 provider（-&gt;deploy(to: Server(...))）有 deploy(setup)、rollback(setup)、upload(setup, from, to) 和 plan(setup)，即 kscript deploy --plan 列出的步骤。",
 "w2BWYUetkJ7Z7U0-of3Nh7":"这些 mixin 随软件包提供，由 KScript 编写，你需要扩展而不是声明它们。导入软件包，然后扩展某个 mixin 即可为模型添加字段和方法：<code>model Note extends Ownable { ... }</code>。每个模型都会获得的内容，例如 <code>-&gt;where()</code> 和 <code>-&gt;save()</code>，列在 <a href=\"../reference/methods/model.html\">model 方法</a> 和 <a href=\"../reference/methods/record.html\">record 方法</a> 下。",
 "wVQTdhNLyv7FpzQbwyXylr":"<a href=\"#option-index\">index</a>",
 "xB1-lcWZHyOKnaqLcM-IOJ":"模型：选项与内置 mixin",

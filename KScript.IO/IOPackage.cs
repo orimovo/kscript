@@ -251,6 +251,8 @@ namespace KScript.IO
                 Directory.CreateDirectory(path);
                 return new FileValue(path);
             });
+            p.Command("link", "to: string, at: file_path", "Makes a link at at: that points to another file or folder, and returns it as a file value. to is kept as written, so a relative one is from the link's own folder ('0.62.0' beside latest). A link already at at: is replaced in one step, so a reader never finds it missing; a file or folder there is left alone and is an error.", KType.File,
+                c => Link(c, c.Str(0), PathOf(c.Need(1), c)));
             FileFormats.Register(p);
             RegisterExamples(p);
             p.AgentNotes(
@@ -275,6 +277,7 @@ namespace KScript.IO
                 ("@copy", "<do>@write('a.txt', 'a')</do>\n<echo>{ @copy('a.txt', 'b.txt').name }</echo>"),
                 ("@delete", "<do>@write('old.txt', 'x')</do>\n<do>@delete('old.txt')</do>\n<echo>{ @exists('old.txt') }</echo>"),
                 ("@create_folder", "<echo>{ @create_folder('out/reports').name }</echo>"),
+                ("@link", "<!-- latest points at the newest release's folder: its notes read through it -->\n<do>@write('releases/0.62.0/notes.txt', 'Faster serve')</do>\n<do>@link('0.62.0', at: 'releases/latest')</do>\n<echo>{ @read('releases/latest/notes.txt') }</echo>"),
                 ("@join_path", "@join_path('reports', '2026', 'november.pdf')"),
                 ("@full_path", "@full_path('notes.txt')->ends_with('notes.txt')"),
                 ("@cwd", "@cwd()->count() > 0"),
@@ -349,6 +352,44 @@ namespace KScript.IO
             }
             return new FileValue(to);
         }
+
+        /// <summary>@link(to, at:): a symbolic link at <paramref name="at"/> to <paramref name="target"/>, replacing a link already there in one rename.</summary>
+        private static object Link(CallContext c, string target, string at)
+        {
+            c.Host.CheckWrite("@link()");
+            if (string.IsNullOrWhiteSpace(target)) throw c.Error("@link() needs to: what the link points to, such as @link('0.62.0', at: 'releases/latest').", ErrorTypes.Argument);
+            var existing = new FileInfo(at);
+            if (existing.Exists || Directory.Exists(at))
+            {
+                if (existing.LinkTarget == null && new DirectoryInfo(at).LinkTarget == null)
+                    throw new KScriptException($"'{at}' is a {(Directory.Exists(at) ? "folder" : "file")}, not a link, so @link() won't replace it. Delete it first if it should go.", ErrorTypes.IO);
+            }
+            EnsureFolder(at);
+            string temporary = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(at)!, "." + System.IO.Path.GetFileName(at) + ".link-" + Guid.NewGuid().ToString("N")[..8]);
+            File.CreateSymbolicLink(temporary, target);
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    if (File.Exists(at) || Directory.Exists(at)) { if (Directory.Exists(at)) Directory.Delete(at); else File.Delete(at); }
+                    File.Move(temporary, at);
+                }
+                else if (rename(temporary, at) != 0)
+                {
+                    throw new KScriptException($"Couldn't make the link at '{at}' (error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}).", ErrorTypes.IO);
+                }
+            }
+            catch
+            {
+                File.Delete(temporary);
+                throw;
+            }
+            return new FileValue(at);
+        }
+
+        /// <summary>rename(2): replaces a link in one step, which File.Move won't do when the old link points at a folder.</summary>
+        [System.Runtime.InteropServices.DllImport("libc", SetLastError = true)]
+        private static extern int rename(string from, string to);
 
         private static void CopyFolder(string from, string to, bool overwrite)
         {

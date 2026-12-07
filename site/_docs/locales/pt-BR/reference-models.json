@@ -8,6 +8,7 @@
 "4SD6wMjrxvGUsWpMWfh2WI":"<code>Timestamps</code> <span class=\"muted\">mixin em <a href=\"../reference/data.html\">KScript.Data</a></span>",
 "4SqQouUen3ZS_0e7MAmdpH":"<a href=\"../reference/models.html\" aria-current=\"page\">Modelos e mixins</a>",
 "4ZPJWsErGaaOv9cn5u8ABd":"<a class=\"prev\" href=\"../reference/variables.html\"><span>Anterior</span>Variáveis integradas</a><a class=\"next\" href=\"../reference/directives.html\"><span>Próximo</span>Diretivas e handlers de página</a>",
+"4bkX-5if091pw91MxcQimD":"Um provedor pode fazer mais tendo mais métodos. Um em que um ambiente roda (-&gt;run(in: Docker)) tem start(setup), run_script(setup, script, args), stop(setup), status(setup) e logs(setup, service, follow). Um que faz deploy (-&gt;deploy(to: Server(...))) tem deploy(setup), rollback(setup), upload(setup, from, to) e plan(setup), as etapas que kscript deploy --plan lista.",
 "5d8RTWqqVwlPjiweoTDzOR":"<a href=\"#option-guarded\">guarded</a>",
 "65Mn4iDBJQ_GoCWkUyQZzZ":"<a href=\"#option-mixin\">mixin</a>",
 "8EujUiergO73Nq0CUU1k9A":"O convidado ao qual o registro pertence, ou null quando foi criado por um usuário autenticado.",

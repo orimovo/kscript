@@ -43,6 +43,7 @@
 "ePwiIleBEduFL2jEdkFjnf":"<a href=\"#option-guarded\">guarded</a>",
 "eqGMqu75VcFBJ4337cdKHh":"Таблицы, которые ведёт KScript",
 "fbX08eGMcg2dGq-TR0A_YK":"Добавляет в модель created_at и updated_at. Оба заполняются при первом сохранении записи, а updated_at меняется при каждом последующем сохранении.",
+"gFx7NlvAoiUYdlYFbNCy6D":"Провайдер может делать больше, если у него больше методов. Провайдер, в котором работает окружение (-&gt;run(in: Docker)), имеет start(setup), run_script(setup, script, args), stop(setup), status(setup) и logs(setup, service, follow). Провайдер развёртывания (-&gt;deploy(to: Server(...))) имеет deploy(setup), rollback(setup), upload(setup, from, to) и plan(setup) — шаги, которые перечисляет kscript deploy --plan.",
 "gpWcVhRRCDZ8dLYQj2_E56":"True, если запись принадлежит тому, кто делает запрос.",
 "hfmjoFk_HZATMt-Sn-9WX-":"Эта машина: проект запускается здесь, как сам kscript, это то, что делает\nокружение, когда не сказано иное. Службы, которые описывают провайдеры,\nдолжны быть уже запущены здесь из пакетов, которые они называют.",
 "jfV8c6A3YSDdAzmNlgj7aX":"<a href=\"#option-table\">table</a>",
