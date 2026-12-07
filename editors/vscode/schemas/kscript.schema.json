@@ -73,7 +73,7 @@
             { "pattern": "[\\\\<>:\"|?*\\u0000-\\u001f\\u007f-\\u009f]" },
             { "pattern": "(?:^|/)(?:\\.[Gg][Ii][Tt](?:/|$)|(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|(?:[Cc][Oo][Mm]|[Ll][Pp][Tt])[1-9¹²³])(?:\\.|/|$))" }
           ] },
-          "examples": ["libraries/isolink-connect"]
+          "examples": ["libraries/slugs"]
         }
       ]
     },

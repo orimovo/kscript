@@ -37,7 +37,7 @@ dotnet publish KScriptApp -c Release -r osx-arm64 --self-contained \
 | `KScriptApp/` | The `kscript` command line app. |
 | `KScript.Language/`, `KScript.LanguageServer/` | The analyzer and editor features, and the LSP server behind `kscript lsp` and `kscript check`. They read what each package registers, so the editor always matches the interpreter. |
 | `KScript.Tests/`, `KScript.Language.Tests/` | xUnit tests for the interpreter and packages, and for the language tools (including contract tests that keep them in step with the packages). |
-| `libraries/` | KScript source libraries published by `orimovo/kscript`. The Isolink SDK lives in a separate repository under the trusted publisher `waggr-gb`. See [orimovo/isolink-connect](https://github.com/orimovo/isolink-connect). |
+| `libraries/` | KScript source libraries published by `orimovo/kscript`. Public libraries and providers kept outside this repository, such as the Isolink SDK, live in [orimovo/kscript-libs](https://github.com/orimovo/kscript-libs). |
 | `editors/vscode/` | The VS Code extension. |
 | `samples/scripts/` | Sample scripts. Every sample is a `.kscript` file. |
 | `samples/xml/` | The scripts of `samples/scripts/` in the XML form: the one set of samples kept in XML. |

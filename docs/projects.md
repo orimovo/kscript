@@ -250,7 +250,7 @@ A single match installs immediately. If several distinct packages share the name
 | [`integer-math`](../libraries/integer-math/README.md) | Greatest common divisor, least common multiple and factorial | Core only |
 | [`app-cache`](../libraries/app-cache/README.md) | Caches computed values using the project's cache store and expiry settings | `KScript.Cache` |
 | [`request-id`](../libraries/request-id/README.md) | HTTP middleware that passes through a caller's request ID or generates one for the response | `KScript.Http` |
-| [`isolink-connect`](https://github.com/orimovo/isolink-connect/blob/HEAD/libraries/isolink-connect/README.md) | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
+| [`isolink-connect`](https://github.com/orimovo/kscript-libs/blob/HEAD/libraries/isolink-connect/README.md) | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
 
 Core is available in every script. The other runtime packages in the table ship with KScript, and each library imports the one it uses. For example, install Isolink Connect by name.
 
@@ -258,10 +258,10 @@ Core is available in every script. The other runtime packages in the table ship 
 kscript lib add isolink-connect
 ```
 
-You can select a public repository under either trusted owner explicitly in a fresh project. For example, the Isolink SDK lives in `orimovo/isolink-connect`.
+You can select a public repository under either trusted owner explicitly in a fresh project. For example, the Isolink SDK lives in `orimovo/kscript-libs`, the public repository for KScript libraries and providers.
 
 ```sh
-kscript lib add orimovo/isolink-connect@isolink-connect
+kscript lib add orimovo/kscript-libs@isolink-connect
 ```
 
 A qualified install skips discovery across other publishers. Use it if discovery cannot finish or you are close to GitHub’s API limit. It still needs API quota to resolve the selected revision. If GitHub has exhausted the quota, retry after it resets.
@@ -299,7 +299,7 @@ A named Isolink install records the selected publisher folder and commit. For ex
 {
   "libraries": {
     "isolink-connect": {
-      "source": "https://github.com/orimovo/isolink-connect/tree/HEAD/libraries/isolink-connect",
+      "source": "https://github.com/orimovo/kscript-libs/tree/HEAD/libraries/isolink-connect",
       "commit": "d12745f9989a9523fcb33922f75625f0c1a96766"
     }
   }
@@ -312,7 +312,7 @@ On a fresh checkout, run the following command from the project or one of its su
 kscript lib restore
 ```
 
-Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/isolink-connect/` from `orimovo/isolink-connect`. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
+Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/isolink-connect/` from `orimovo/kscript-libs`. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
 
 ### Publishing a named library
 
@@ -340,16 +340,16 @@ Put the manifest beside the public source. For example, `libraries/slugs/kscript
 
 A repository that publishes a single library can place the same manifest and entry script at its root. Set `name` to the library name users should install. For example, a root manifest named `slugs` in the registered repository `acme/slug-tools` can be installed as `kscript lib add acme/slug-tools@slugs`.
 
-A repository with tests or examples alongside the SDK can point its root `kscript.json` to the package folder. For example, Connect can keep its test settings in the following root manifest.
+A repository with tests or examples alongside the library can point its root `kscript.json` to the package folder. For example, `acme/slug-tools` can keep its test settings in the following root manifest.
 
 ```json
 {
-  "library": "libraries/isolink-connect",
+  "library": "libraries/slugs",
   "test": { "include": ["tests/**/*.test.kscript"] }
 }
 ```
 
-The path is relative to this manifest. The target folder must contain its own `kscript.json` declaring a library name, `library.version` and `library.entry`. Declare any runtime packages there, too. Both `kscript lib add orimovo/isolink-connect` and `kscript lib add orimovo/isolink-connect@isolink-connect` then install that folder and print the same import. The repository's tests and examples stay in the checkout.
+The path is relative to this manifest. The target folder must contain its own `kscript.json` declaring a library name, `library.version` and `library.entry`. Declare any runtime packages there, too. Both `kscript lib add acme/slug-tools` and `kscript lib add acme/slug-tools@slugs` then install that folder and print the same import. The repository's tests and examples stay in the checkout.
 
 To publish `slugs` from a separate repository, run this in your library catalog and commit both `.gitmodules` and `libraries/slugs`.
 

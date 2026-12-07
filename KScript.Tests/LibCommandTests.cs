@@ -360,7 +360,7 @@ public sealed class LibCommandTests : IDisposable
 
     [Theory]
     [InlineData("orimovo/another-sdk")]
-    [InlineData("orimovo/isolink-connect")]
+    [InlineData("orimovo/kscript-libs")]
     [InlineData("waggr-gb/.github")]
     [InlineData("orimovo/_tools")]
     [InlineData("orimovo/-tools")]

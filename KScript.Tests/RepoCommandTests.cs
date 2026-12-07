@@ -12,7 +12,7 @@ public sealed class RepoCommandTests : IDisposable
 
     [Theory]
     [InlineData("orimovo/kscript")]
-    [InlineData("orimovo/isolink-connect")]
+    [InlineData("orimovo/kscript-libs")]
     [InlineData("waggr-gb/new-library")]
     [InlineData("orimovo/another-repository")]
     public void OfficialRepositoriesAreAvailableWithoutWritingARegistry(string repository)
