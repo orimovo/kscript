@@ -7,11 +7,11 @@ import KScript.Net
 
 describe(name: 'accounts') {
   test(name: 'signing up gives a token that signs in as the new user') {
-    $email = 'test-' + @uuid() + '@example.com'
+    $email = "test-{@uuid()}@example.com"
     $body = { name: 'Ada', email: $email, password: 'correct horse battery staple' }
     $made = @api(/api/register, post: $body)
     expect($made.status, equals: 201)
-    $me = { Authorization: 'Bearer ' + $made->convert(from: json).token }
+    $me = { Authorization: "Bearer {$made->convert(from: json).token}" }
     expect(@api(/api/me, options: { headers: $me })->convert(from: json).email, equals: $email)
 
     // The email and password trade for another token.

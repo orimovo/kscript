@@ -159,6 +159,7 @@
 "ev5vkUruYZ37Uuz-nFlBXG":"<a href=\"#letters-and-invoices\">信件与发票</a>",
 "fE-gED0SfGX9ZB7LCvVa57":"行内数学公式。<code>\\[ ... \\]</code> 同样有效。",
 "fHTR7XV4-aaiJSeruqJjAr":"Latex 会将 LaTeX 作为文档内容添加，并按文档部分的读取方式进行读取。其文本按原样使用，因此花括号和反斜杠都是 LaTeX 的语法。它还接受一个 latex 值，其 value……",
+"g2cOFELhAQU6z_8-FhjNuI":"<code>Paragraph(lines)</code> 保留换行,就像地址或诗歌那样。<code>align:</code>(left、center、right、justify)会覆盖文档的对齐方式。",
 "gN8nnshFAbIiD41HHXtNtq":"默认：衬线字体正文、编号章节、标题位于顶部。",
 "gOU8kvIA4yCPRkZAT0qdX6":"标题页、目录、彩色无衬线标题、每个顶级章节另起一页，以及包含标题和页码的页脚。",
 "gR6d0_DB1GrLiMI0Tplpdk":"<a href=\"../../guide/documents/saving-documents.html\" aria-current=\"page\">保存文档</a>",
