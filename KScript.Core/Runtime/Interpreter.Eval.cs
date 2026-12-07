@@ -1925,8 +1925,10 @@ namespace KScript.Runtime
             string listItem = target is List<object> items ? ListFilters.ElementTypeOf(items)?.Name : null;
             bool mayBeNumber = target is string s && Values.TryNumber(s, out _);
             string type = Values.TypeOf(target);
-            // A plain value (a number, a map, a list of plain items) finds the same method every time, so it asks once.
-            bool plain = !isError && recordKind == null && listItem == null && !mayBeNumber;
+            // A plain value (a number, a map, a list of plain items, text) finds the same method every time, so it asks
+            // once; text that reads as a number may find a number's method, so it is asked about apart from other text.
+            bool plain = !isError && recordKind == null && listItem == null;
+            string key = mayBeNumber ? "string?number" : type;
             if (plain)
             {
                 // Read without a lock; only starting the lookup again takes one.
@@ -1941,7 +1943,7 @@ namespace KScript.Runtime
                         }
                     }
                 }
-                if (module.MethodLookup.TryGetValue((type, name), out method)) return method != null;
+                if (module.MethodLookup.TryGetValue((key, name), out method)) return method != null;
             }
             MethodDefinition found = null;
             var facts = new ReceiverFacts { IsError = isError, RecordKind = recordKind, ListItem = listItem, MayBeNumber = mayBeNumber };
@@ -1949,7 +1951,7 @@ namespace KScript.Runtime
                 if (module.Methods.TryGetValue(receiver + ":" + name, out found)) break;
             if (plain)
             {
-                lock (module.MethodLookup) module.MethodLookup[(type, name)] = found;
+                lock (module.MethodLookup) module.MethodLookup[(key, name)] = found;
             }
             method = found;
             return found != null;
@@ -2057,6 +2059,30 @@ namespace KScript.Runtime
             if (SemanticTypes.TryConvert(type, text, out object value, out string reason)) return value;
             throw Fail(lit, ctx, $"{text} isn't {KScript.Metadata.NativeTypes.Get(type).WithArticle}: {reason}.", ErrorTypes.Syntax);
         }
+
+        /// <summary>
+        /// For a call site to keep: the method <c>value->name()</c> finds on a plain value (text, a number, a bool, a
+        /// map, a list of plain items) when no extension method could come before it, which <see cref="InvokeMethod"/>
+        /// would then call with <see cref="InvokeFound"/>. Null for anything else, which takes InvokeMethod.
+        /// </summary>
+        internal MethodDefinition PlainMethod(object target, string name, Module module) =>
+            PlainReceiver(target) && !HasExtensions(module) && TryFindMethod(target, name, module, out MethodDefinition method) ? method : null;
+
+        /// <summary>A value whose methods are found by its kind alone (see <see cref="TryFindMethod"/>), with nothing of its own.</summary>
+        internal static bool PlainReceiver(object target) => target switch
+        {
+            string or double or bool => true,
+            Dictionary<string, object> map => map.GetType() == typeof(Dictionary<string, object>),
+            List<object> list => list.GetType() == typeof(List<object>) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
+            _ => false,
+        };
+
+        internal static bool HasExtensions(Module module) =>
+            module == null || module.Extensions.Count > 0 || module.ProjectExtensions is { Modules.Count: > 0 };
+
+        /// <summary>The call <see cref="InvokeMethod"/> makes for a method <see cref="PlainMethod"/> found.</summary>
+        internal object InvokeFound(MethodDefinition method, object target, List<object> args, Scope scope, EvalContext ctx) =>
+            InvokeMethodDefinition(method, target, args, null, scope, ctx);
 
         /// <summary>Calls <c>value->name(args)</c>.</summary>
         public object InvokeMethod(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node)
