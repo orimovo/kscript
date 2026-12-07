@@ -32,8 +32,11 @@ namespace KScript.Language.Tests
             List<CompletionItem> items = Complete("$tz: timezone = Eu‸");
             CompletionItem london = Assert.Single(items, i => i.Label == "Europe/London");
             Assert.Equal(CompletionKind.Value, london.Kind);
-            Assert.True(items.IndexOf(london) < items.FindIndex(i => i.Kind != CompletionKind.Value), "values come before variables and commands");
-            Assert.Contains(items, i => i.Label == "@env");
+            int firstOther = items.FindIndex(i => i.Kind != CompletionKind.Value);
+            Assert.True(firstOther < 0 || items.IndexOf(london) < firstOther, "values come before variables and commands");
+            // Only what is a timezone: no command gives one, so none is offered (a text variable could hold one, so it is).
+            Assert.DoesNotContain(items, i => i.Label == "@env");
+            Assert.Contains(Complete("$zone_name = 'UTC'\n$tz: timezone = ‸\necho $tz $zone_name"), i => i.Label == "$zone_name");
 
             // The whole value is replaced, not only the word after the slash.
             (DocumentAnalysis a, int offset) = At("$tz: timezone = Europe/Lo‸");
@@ -224,10 +227,12 @@ namespace KScript.Language.Tests
         [Fact]
         public void After_at_only_commands_and_after_dollar_only_variables()
         {
-            List<CompletionItem> commands = Complete("$tz: timezone = @‸");
+            List<CompletionItem> commands = Complete("$when: date = @‸");
             Assert.NotEmpty(commands);
             Assert.All(commands, i => Assert.True(i.Kind is CompletionKind.Command or CompletionKind.Function, i.Label));
-            Assert.Contains(commands, i => i.Label == "env");
+            Assert.Contains(commands, i => i.Label == "today");
+            // Only commands that give the type: @env gives text, not a date.
+            Assert.DoesNotContain(commands, i => i.Label == "env");
 
             Assert.All(Complete("import KScript.Http\nRoutes {\n  $timezone: timezone = @‸\n}"), i => Assert.True(i.Kind is CompletionKind.Command or CompletionKind.Function, i.Label));
 

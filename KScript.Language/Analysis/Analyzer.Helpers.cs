@@ -497,7 +497,7 @@ namespace KScript.Language.Analysis
                     // fn mark(status: Status = drat): a default is a value of the parameter's type, checked as a let's is.
                     int from = entry.DefaultStart;
                     var written = new DecodedText(def, Enumerable.Range(0, def.Length + 1).Select(i => value.ToSource(from + i)).ToArray());
-                    CheckTypedValue(written, type, null, span.Start);
+                    CheckTypedValue(written, type, null, span.Start, kinds: true);
                 }
             }
 
