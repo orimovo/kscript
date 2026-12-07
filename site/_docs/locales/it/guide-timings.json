@@ -79,6 +79,7 @@
 "iRiP4JLYSV2inVFWdBPiii":"Ogni esecuzione passa per gli stessi passi, e la prima tabella li mostra uno per uno:",
 "k9A_ft0eYpJmfFPiXe6bfP":"<a href=\"../../guide/timings/introduction.html\">Introduzione</a>",
 "lGIes-WQOQdoWWPCaygYyc":"<code>Times</code> indica quante volte è avvenuto il passo: uno script che ne importa altri due legge tre file. <code>Share</code> è la parte del passo sul tempo totale. Poiché <code>imports</code> comprende la lettura, l'analisi e il controllo degli script che importa, le quote possono sommare più del 100%.",
+"mf9RVVc3pD41k0JAQ5DFCZ":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Precedente</span>Misurare test, controlli e server</a><a class=\"next\" href=\"../../guide/shell.html\"><span>Successivo</span>La shell e il codice in linea</a>",
 "nkrD2XzA-QwU9eDmYJDplJ":"Una funzione breve come <code>fn(word) =&gt; $word-&gt;count() &gt; 3</code>, con il punto in cui è stata scritta.",
 "o5Ymb_5RfnwzkjkJkPRWRx":"<code>--timings</code> funziona con i comandi di kscript così come con gli script. Dopo un comando può stare ovunque:",
 "o9DUjHfE1m9OCcG1SN8GZf":"Un'istruzione come <code>if</code> o un ciclo fa parte della funzione in cui si trova: il suo tempo è tempo proprio di quella funzione.",

@@ -61,6 +61,7 @@
 "Xy1clydkBjMQSUIwI5srtr":"<a href=\"../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> é a pasta para os caminhos relativos de autenticação e SQLite em <code>kscript.json</code>, em vez da pasta do projeto. Um caminho que sai dela é um erro.",
 "YEwgw_QzYvXEl6jjhgVS2P":"<a href=\"#reading-files\">Lendo arquivos</a>",
 "Ydv_9pkQVnV1Y52vk5IGai":"Arquivos que podem ser gerados novamente",
+"ZMmS_M5ULaI8tX3vDGsiJ3":"A instrução <code>config</code> faz o mesmo para um único script: <code>config(user)</code>.",
 "ZbX1Jgap57s6cY8WYTKwXs":"<a href=\"#reading-typed-settings\">Lendo configurações tipadas</a>",
 "aLsm_AQnpSJX7HYpAZg7X-":"Uma pasta tem métodos para os arquivos dentro dela. O nome de um arquivo é o seu caminho dentro da pasta, com <code>/</code> entre as pastas em todas as plataformas. Um nome que sairia da pasta, como <code>../other</code> ou um caminho absoluto, é recusado.",
 "ae_uefdhIkMRHC_mT57f5D":"Histórico, arquivos recentes, posições das janelas",

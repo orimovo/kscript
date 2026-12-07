@@ -277,7 +277,10 @@ namespace KScript.Language.Tests
             Assert.StartsWith(AgentDocs.Begin, section);
             Assert.Contains("Start with the [function and type index](.kscript/agents/index.md) and [package references](.kscript/agents/packages/).\n\nUse `search_docs`", section);
             Assert.Contains("this project's `.mcp.json` for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents", section);
-            Assert.Contains("Other MCP clients can run `kscript mcp`.\n\n## Syntax", section);
+            Assert.Contains("Other MCP clients can run `kscript mcp`.\n\nTo try code before putting it in a file, run `kscript -r '", section);
+            // Agents learn they can try a snippet in the project without writing a file.
+            Assert.Contains("pipe a file to `kscript -`, or pipe lines to `kscript shell`", section);
+            Assert.Contains("with its packages and `$config`.\n\n## Syntax", section);
             Assert.EndsWith(AgentDocs.End + "\n", section);
             Assert.Contains("```kscript\nimport KScript.IO", section);
             Assert.Contains("kscript check --output json", section);

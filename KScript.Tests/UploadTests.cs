@@ -105,10 +105,10 @@ public class UploadTests
 
             Routes {
               Get(path: "/theme") {
-                return @response('ok')->with_cookie('theme', 'dark mode', expires: 30d)->with_cookie('seen', '1', not http_only, same_site: strict)
+                return @response('ok')->with(cookie: [@cookie('theme', 'dark mode', expires: 30d), @cookie('seen', '1', not http_only, same_site: strict)])
               }
               Get(path: "/forget") {
-                return @response('ok')->without_cookie('theme')
+                return @response('ok')->without(cookie: 'theme')
               }
               Post(path: "/save") {
                 return @redirect_back('/form')

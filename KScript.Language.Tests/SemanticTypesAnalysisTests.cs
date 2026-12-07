@@ -181,7 +181,8 @@ namespace KScript.Language.Tests
             Assert.Contains(tokens, t => a.Source[t.Span] == "uuid" && t.Type == SemanticTokenType.Type);
             Assert.Contains(tokens, t => a.Source[t.Span] == "int" && t.Type == SemanticTokenType.Type);
             Assert.DoesNotContain(tokens, t => a.Source[t.Span] == "v" && t.Type == SemanticTokenType.Type);
-            Assert.Contains(tokens, t => a.Source[t.Span] == "/a+/i" && t.Type == SemanticTokenType.Regexp);
+            // A regex has no token, so the grammar's colours for its parts show (editors/vscode/test/unit/grammar-code.test.js).
+            Assert.DoesNotContain(tokens, t => a.Source[t.Span].Contains("a+"));
             Assert.Contains(tokens, t => a.Source[t.Span] == "joan@example.com" && t.Type == SemanticTokenType.String);
         }
 
@@ -507,7 +508,9 @@ namespace KScript.Language.Tests
         [InlineData("<kscript><let name=\"r\" type=\"regex\" value=\"/a/\" /><echo>{ $r->test('a') }</echo></kscript>", null)]
         [InlineData("<kscript><let name=\"e\" type=\"email\" value=\"4\" /><echo>$e</echo></kscript>", null)]
         [InlineData("<kscript><let name=\"x\" type=\"string(min: )\" value=\"'a'\" /><echo>$x</echo></kscript>", "*")]
-        [InlineData("<kscript><let name=\"n\" value=\"2\" /><let name=\"x\" type=\"string(min: $n)\" value=\"'a'\" /><echo>$x</echo></kscript>", null)]
+        [InlineData("<kscript><const name=\"n\" value=\"2\" /><let name=\"x\" type=\"string(min: $n)\" value=\"'ab'\" /><echo>$x</echo></kscript>", null)]
+        [InlineData("<kscript><let name=\"n\" value=\"2\" /><let name=\"x\" type=\"string(min: $n)\" value=\"'a'\" /><echo>$x</echo></kscript>", "min: takes a written value or a const, and $n is a variable that can change.")]
+        [InlineData("<kscript><const name=\"n\" value=\"2\" /><let name=\"x\" type=\"string(min: $n)\" value=\"'a'\" /><echo>$x</echo></kscript>", "it must be at least 2 characters.")]
         [InlineData("<kscript><type name=\"N\" with=\"handle\" not=\"[3]\" /><let name=\"n\" type=\"N\" value=\"@a\" /><echo>$n</echo></kscript>", "not on N lists 3, which isn't a handle.")]
         [InlineData("<kscript><let name=\"x\" value=\"@me\" /><type name=\"N\" with=\"handle\" one_of=\"[$x]\" /><let name=\"n\" type=\"N\" value=\"@a\" /><echo>$n</echo></kscript>", "not variables or calls")]
         [InlineData("<kscript><type name=\"S\" fields=\"a: string\" pattern=\"/^(a+)+$/\" /><let name=\"s\" type=\"S\" value=\"'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!'\" /><echo>$s</echo></kscript>", null)]

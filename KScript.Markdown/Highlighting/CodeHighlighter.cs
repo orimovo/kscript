@@ -157,6 +157,8 @@ namespace KScript.Markdown.Highlighting
         /// <summary>The class a token with these scopes (outermost first) gets, or null for plain text.</summary>
         internal static string ClassOf(IList<string> scopes)
         {
+            // A regex is one colour on a page, though the editor colours its parts: anchors and groups inside it aren't keywords.
+            if (scopes.Any(s => s == "string.regexp" || s.StartsWith("string.regexp.", StringComparison.Ordinal))) return "re";
             for (int i = scopes.Count - 1; i >= 0; i--)
             {
                 string scope = scopes[i];

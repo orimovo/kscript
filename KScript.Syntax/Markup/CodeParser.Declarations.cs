@@ -690,7 +690,11 @@ namespace KScript.Syntax.Markup
             while (args < text.Length && text[args] is ' ' or '\t') args++;
             bool normalizer = word is "normalize" or "value" && text.AsSpan(p).StartsWith("fn") && args < text.Length
                 && text[args] == '(' && Lookahead("=>");
-            bool field = !normalizer && (AtStatementEnd() || Peek(0) == '=' || TryWord("from"));
+            // pattern: words.name_line names an imported const (see RuleConstants): a type never ends in a lowercase word
+            // after a dot (words.Visibility does).
+            bool constant = Lexicon.TypeRuleAttributes.Contains(word) && text.LastIndexOf('.', end - 1, end - p) is int dot && dot > p
+                && dot + 1 < end && char.IsLower(text[dot + 1]);
+            bool field = !normalizer && !constant && (AtStatementEnd() || Peek(0) == '=' || TryWord("from"));
             pos = saved;
             return field ? null : word;
         }

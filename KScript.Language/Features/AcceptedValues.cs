@@ -79,7 +79,7 @@ namespace KScript.Language.Features
             if (parsed == null || parsed.ListDepth != 0 || parsed.ArgBase?.ListDepth > 0) return null;
             var rules = new List<TypeRules>();
             for (TypeRef level = parsed; level?.Args != null; level = level.ArgBase)
-                rules.Add(TypeRules.FromOptions(level.Args, out _));
+                rules.Add(TypeRules.FromOptions(level.Args.Where(kv => kv.Value is not ConstArgument), out _));
             TypeRules finite = rules.FirstOrDefault(rule => rule?.OneOf != null);
             if (finite == null) return named;
             var choices = Analyzer.ChoicesFromRules(finite, rules.Concat(shape?.LiteralRules ?? Array.Empty<TypeRules>()), shape?.Instance?.Type ?? name);

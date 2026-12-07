@@ -306,7 +306,7 @@ An app proves itself at `/token` with a secret (`client_secret_env` names the en
 
 ### The pages
 
-`/auth` sends the browser to `{interaction}/{uid}` (`/interaction/{uid}` by default): your page for that sign-in step. `@oidc_interaction($uid)` gives the step, or null when this browser didn't start it or it ran out. Its `prompt` says what to show: `login` (sign in or create an account) or `consent` (may this app know who they are). Once someone has signed in, send the browser to the step's `resume`. For consent, post a form to your own route and answer it with `@oidc_consent($uid, allow: true)`, which gives the address to go to next. `@oidc_abort($uid)` cancels.
+`/auth` sends the browser to `{interaction}/{uid}` (`/interaction/{uid}` by default): your page for that sign-in step. `@oidc_interaction($uid)` gives the step, or null when this browser didn't start it or it ran out. Its `prompt` says what to show: `login` (sign in or create an account) or `consent` (may this app know who they are). Once someone has signed in, send the browser to the step's `resume`. For consent, post a form to your own route and answer it with `@oidc_consent($uid, allow)`, which gives the address to go to next. `@oidc_abort($uid)` cancels.
 
 ```kscript
 // routes.kscript
@@ -343,7 +343,7 @@ fn download() {
   return @response({
     apps: $apps->filter(fn(a) => $a.included)->map(fn(a) => { app: $a.client_name, data: $a.data }),
     not_included: $apps->filter(fn(a) => not $a.included)->map(.client_name),
-  })->with_header('Content-Disposition', 'attachment; filename="my-data.json"')
+  })->with(headers: { 'Content-Disposition': 'attachment; filename="my-data.json"' })
 }
 ```
 

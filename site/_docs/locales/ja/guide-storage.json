@@ -26,6 +26,7 @@
 "HAdhKiNmCnQQIXOjKZN-Bm":"フォルダーの中のフォルダー",
 "HZBnyYz5boCEJMik1c6r29":"ドキュメントの「試してみる」ボックスでは KScript.Storage は実行されません。これは、例のフォルダの外に書き込むためです。",
 "I5iE5MgVgFry2Zlv-vtPyi":"これは、ルートが<a href=\"../guide/http.html#uploaded-files\">アップロードされたファイル</a>を保持する方法です。",
+"J2ooT_Ja48bujDZbMbVyKx":"<code>config</code> 文は 1 つのスクリプトに対して同じことをします: <code>config(user)</code>。",
 "JBSJSf7LWLwJJL3IBaQMOI":"これにより、ユーザーはプロジェクトを編集せずに自分用の設定を変更でき、スクリプトはユーザーの設定を保存できます:",
 "LqyFgGt5Rl56ZgxH4zZHMm":"<a href=\"#reading-typed-settings\">型付き設定の読み込み</a>",
 "MTYe0lUnIZ0itpD85gZ7uL":"<a class=\"prev\" href=\"../../guide/storage.html\"><span>前へ</span>アプリのフォルダー: KScript.Storage</a><a class=\"next\" href=\"../../guide/storage/the-folders.html\"><span>次へ</span>フォルダー</a>",

@@ -3,6 +3,7 @@
 "19gG8ASWjfvFiuokLxau2t":"<a href=\"../guide/timings/saving-the-timings-to-a-file.html\">Guardar los tiempos en un archivo</a>",
 "1YQYlNF8R7wDJ594nEf_ux":"Comprobar si el script tiene errores antes de que se ejecute nada.",
 "2OiJXLmHD1wx-ofU12fgH6":"En un script, <code>--timings</code> va antes del nombre del script. Después de él, <code>--timings</code> es uno de los argumentos propios del script (<code>$args</code>).",
+"2q_sKC4lu1BcokE2lDbDG5":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Anterior</span>Medir pruebas, comprobaciones y servidores</a><a class=\"next\" href=\"../../guide/shell.html\"><span>Siguiente</span>La shell y el código en línea</a>",
 "37nwAaWU81o9fBC7U389un":"Una sentencia integrada, como <code>echo</code> o <code>expect</code>. <code>statements</code> son las líneas simples de asignaciones y llamadas de un archivo .kscript.",
 "4UOu4qR3GJdGKZPkgpdFhl":"<a href=\"#saving-the-timings-to-a-file\">Guardar los tiempos en un archivo</a>",
 "4iPokicd0VSkoHQlPJzQXF":"Las llamadas individuales más lentas",

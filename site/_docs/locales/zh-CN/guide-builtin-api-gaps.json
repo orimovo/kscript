@@ -81,6 +81,7 @@
 "SX7kCJfiFDdzw_I3rsubgg":"往返保留带引号的分隔符、转义引号和嵌入的换行符。设置标头和类型约定。",
 "SjdZh-vrGQ-pAbJ0L4HEsy":"<a href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\" aria-current=\"page\">文件、数据、缓存与测试</a>",
 "TIUFb9oXbw31ki9nk0WkF9":"<a href=\"../../guide/builtin-api-gaps/collections-and-text.html\">集合与文本</a>",
+"TS-Ncu3xmOB-cpQux1G3pc":"用 <code>@files(folder, pattern: ..., recursive)</code> 按通配符递归列出文件。将来的 glob API 需要支持更多功能。",
 "T_KtIu-POngiEEjH5-V--v":"将记录路由自 <code>@routes()</code>",
 "UEhzJiB_94uWDyiPWZa6ER":"无需调用处理器即可检查匹配结果。返回参数，并区分无匹配与方法不匹配。",
 "UQnQDkxQMEulNaSVScvbbU":"推广从<code>-&gt;convert(from: json, as: Repo)</code>等调用中已有的“类型即值”模式。方法应当能够要求一个类型参数、约束其接受的类型，并利用该参数检查配套的值或描述其结果。要求路由数据为已声明的记录，只是这一设计的一种用法。",

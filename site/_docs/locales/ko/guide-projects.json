@@ -49,6 +49,7 @@
 "94XL-PbOhOhMkhpsxHaBWZ":"<code>strict: true</code>는 프로젝트의 모든 스크립트를 각각 <code>strict</code>로 시작하는 것처럼 <a href=\"../../guide/language.html#strict-types\">strict</a>로 만듭니다. 모든 값에는 검사기가 증명할 수 있는 타입이 필요하고, 타입 오류는 실행 전에 스크립트를 멈춥니다. lint 심각도만 바꾸는 <code>kscript:strict</code> 표준과는 다릅니다.",
 "9RnJ3lSFtR_HF4f0ysxMZC":"<code>app.name</code> (또는 <code>name</code>)은 앱 자체의 설정, 데이터, 캐시 폴더 이름이기도 해요 (<a href=\"../../guide/storage.html\">앱 폴더</a> 참고).",
 "9Z6fKiDkrWxwL-9FPZRSNy":"Models/post.kscript, models/tag.kscript, 그리고 두 테이블을 만드는 마이그레이션 하나.",
+"9aVWDkAF4DUz5HwtMpfnMt":"<a class=\"prev\" href=\"../guide/shell/the-shell.html\"><span>이전</span>셸</a><a class=\"next\" href=\"../guide/projects/introduction.html\"><span>다음</span>소개</a>",
 "9dM800ILATF9UsOoMIC6HX":"모든 <code>kscript</code> 명령은 아래 값 중 하나로 끝나요. 그래서 CI 작업에서 &quot;검사가 실패했다&quot;와 &quot;명령이 잘못되었다&quot;를 구분할 수 있어요:",
 "9v-RSnD6O-_j8RQHnpP5gu":"_components/post-card.kscript, 라우트의 post를 @inject(can: read)로 받아요.",
 "AANkX1ky9obwBkFRhfuwED":"모든 kscript 명령은 아래 값 중 하나로 끝나요. 그래서 CI 작업에서 \"검사가 실패했다\"와 \"명령이 잘못되었다\"를 구분할 수 있어요:",
