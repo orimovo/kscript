@@ -2854,6 +2854,7 @@
 "v3Gkkmxfrky7o0RKsXRZfc":"<a class=\"anchor\" href=\"#m-wrap\">#</a><code><span class=\"recv\">string</span>-&gt;<span class=\"name\">wrap</span>(<span class=\"param\">width: number</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/string.html\">string</a></span>",
 "v4ED0rGpbsZofTaeDxaFif":"<a class=\"anchor\" href=\"#m-replace\">#</a><code><span class=\"recv\">markdown</span>-&gt;<span class=\"name\">replace</span>(<span class=\"param\">search: string</span>, <span class=\"param\">replacement: string</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/markdown.html\">markdown</a></span> <a class=\"badge\" href=\"../../reference/document.html\">KScript.Document</a>",
 "v5mSk_Uw_bGrmJc7yfLDB9":"고유하고 null이 아닌 키(기본값은 모델 키)를 사용해 한 페이지를 읽어요. { items, has_more, next }를 반환해요. 계속하려면 next를 after로 전달해요.",
+"v5oH5EU9KKeD_bR6finIwO":"<code>as</code>에도 같은 타입을 쓸 수 있어서, 쌍의 리스트가 한 번에 단방향 그래프가 됩니다:",
 "v73sIt-1lazotkf07SYM_A":"@queue()-&gt;retry(id)에 사용하는, 실패한 작업들의 id입니다.",
 "v8LjMYphUMZ9YFyQRWYH4w":"<code>-&gt;set_if_absent(key, value, ttl?)</code> 은 키가 없거나 유효 기간이 지났을 때만 값을 보관하며, 이번 호출이 보관했다면 참입니다. 한 호출자만 이길 수 있으므로, &quot;먼저 들어온 사람&quot; 검사를 간단히 만들 수 있습니다. 예를 들어 환영 이메일이 한 번만 발송되도록 보장하는 경우입니다:",
 "vAjq0s-IqdqOvtyO5PsWwM":"<a href=\"../../reference/methods/date_format.html\" aria-current=\"page\">date_format</a>",

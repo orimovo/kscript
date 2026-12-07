@@ -1217,6 +1217,7 @@
 "O5bwUWhhRGL4oTUgpdSxFk":"El importe repartido según estas proporciones, en partes que suman exactamente el total: GBP 10.00 entre [1, 1, 2] da GBP 2.50, GBP 2.50 y GBP 5.00.",
 "OAU1LdXanNmXW-QIZxpPMf":"<code>-&gt;reverse()</code> devuelve los caracteres en orden inverso, manteniendo cada carácter entero, de modo que un emoji o una letra acentuada no se parte. Así se comprueba si un texto es un palíndromo:",
 "OBUcS4tPyX0saMIk_akKIz":"<code>-&gt;call(arguments...)</code> llama a la función con estos argumentos y devuelve lo que devuelve. Úsalo para una función guardada en una variable o en un mapa, como un manejador elegido por nombre:",
+"OC0ssE3CtbE9FQDzRGmdS1":"<code>as</code> acepta el mismo tipo, así que una lista de pares se convierte en un grafo dirigido en un solo paso:",
 "OCAk25UorQGEhHlZko2vZ7":"Métodos de los valores ip.",
 "OCWiXAS7scivkdBGcP1vNj":"<code>-&gt;chain()</code> devuelve el tipo del error y todos los tipos que extiende, del más cercano al más lejano. Úsalo en los registros, o para ver por qué un <code>catch</code> para un tipo más general lo capturó:",
 "OFdLkYCm9OotvzdEUGzGoP":"Los argumentos pueden tener nombre: <code>-&gt;mask(…, keep_end: …)</code>.",

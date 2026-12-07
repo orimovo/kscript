@@ -15,6 +15,17 @@ fn make_counter(start: int) {
 }
 
 describe(name: 'Functions and closures') {
+  test(name: 'a word that is an operator between values can name a parameter') {
+    // step is a keyword in for ... step, but fn(step) can't mean anything else.
+    $jobs = [['tea', ['boil', 'warm']], ['pour', ['tea']]]
+    $pairs = $jobs->flat_map(fn(step) => $step[1]->map(fn(need) => [
+      $need,
+      $step[0]
+    ]))
+    expect($pairs, same: [['boil', 'tea'], ['warm', 'tea'], ['tea', 'pour']])
+    expect([1, 2]->map(fn(in, at) => $in + $at), same: [1, 3])
+  }
+
   test(name: 'callbacks returned by a factory retain their own arguments') {
     $add_three = @make_adder(3)
     $add_ten = @make_adder(10)

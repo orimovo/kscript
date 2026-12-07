@@ -3009,6 +3009,7 @@
 "xuBCdsZJyS3DEYdCWJRjKe":"méthodes jwt · Documentation KScript",
 "xxb2DDyspKAHsz2OMe-hA5":"<code>node</code> <span class=\"req\">obligatoire</span>",
 "xysYJW_6d4gADj67tT0FEH":"Depuis KScript.Data",
+"xzEOOvRoife5FrQV1Z5iDI":"<code>as</code> accepte le même type, donc une liste de paires devient un graphe orienté en une seule étape :",
 "y0CWW2s9erQ48IKzKnaRZA":"<a class=\"anchor\" href=\"#m-insert\">#</a><code><span class=\"recv\">markdown</span>-&gt;<span class=\"name\">insert</span>(<span class=\"param\">content</span>, <span class=\"param\">at?: int</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/markdown.html\">markdown</a></span> <a class=\"badge\" href=\"../../reference/document.html\">KScript.Document</a>",
 "y0Eogiw2R9rWSGsY4O0lR7":"<a href=\"#m-sqrt\">-&gt;sqrt</a>",
 "y1GcpeqPAlaHDJQyvRB7oN":"<a class=\"anchor\" href=\"#m-delete\">#</a><code><span class=\"recv\">file</span>-&gt;<span class=\"name\">delete</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/bool.html\">bool</a></span> <a class=\"badge\" href=\"../../reference/io.html\">KScript.IO</a>",

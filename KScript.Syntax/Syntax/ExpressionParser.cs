@@ -793,7 +793,9 @@ namespace KScript.Syntax
                 }
                 else if (Peek().Is("("))
                 {
-                    ParseMap(")");
+                    // The type's arguments, as a declaration writes them: string(pattern: $re), graph(directed). Bare
+                    // flags are type arguments here, so they are kept as text for the type to read, as TypeRef does.
+                    SkipTypeArguments();
                 }
                 else break;
             }
@@ -802,6 +804,24 @@ namespace KScript.Syntax
             cast.TypeName = lexer.Text.Substring(cast.TypeSpan.Start, cast.TypeSpan.Length);
             cast.Span = TextSpan.FromBounds(value.Span.Start, lastEnd);
             return cast;
+        }
+
+        /// <summary>Steps over a type's bracketed arguments, nested brackets included, reporting an unclosed one.</summary>
+        private void SkipTypeArguments()
+        {
+            Token open = Advance();
+            int depth = 1;
+            while (depth > 0)
+            {
+                Token token = Peek();
+                if (token.Kind == TokenKind.EndOfInput)
+                {
+                    Expect(")", "to close the type arguments");
+                    return;
+                }
+                depth += BracketDelta(token);
+                Advance();
+            }
         }
 
         // T? allows null. The same '?' in value as bool?yes:no starts a conditional.
@@ -1127,6 +1147,28 @@ namespace KScript.Syntax
             _ => node,
         };
 
+        /// <summary>
+        /// True when the token <paramref name="offset"/> ahead starts a statement rather than a map key: return, if, for,
+        /// while, echo, break or continue not followed by a colon, or $name = ....
+        /// </summary>
+        private bool OpensStatements(int offset)
+        {
+            Token first = Peek(offset);
+            Token next = Peek(offset + 1);
+            if (first.Kind == TokenKind.Identifier && first.Text is "return" or "if" or "for" or "while" or "echo" or "break" or "continue")
+                return !next.Is(":");
+            return first.Kind == TokenKind.Variable && next.Is("=");
+        }
+
+        /// <summary>
+        /// A word that is an operator only between values (step, in, and...) names a parameter when the list goes straight on:
+        /// fn(step) or fn(in, out) can't mean anything else, and the body reads it as $step. Values (true, null) and the
+        /// words that start an expression (fn, match, not) stay keywords.
+        /// </summary>
+        private bool OperatorWordAsName(Token word) =>
+            word.Text is "step" or "in" or "and" or "or" or "eq" or "ne" or "lt" or "le" or "gt" or "ge" or "catch"
+            && (Peek(1).Is(",") || Peek(1).Is(")") || Peek(1).Is(":"));
+
         private ExprNode ParseLambda()
         {
             Token fn = Advance();
@@ -1135,7 +1177,7 @@ namespace KScript.Syntax
             while (!Peek().Is(")") && Peek().Kind != TokenKind.EndOfInput)
             {
                 Token p = Peek();
-                if (p.Kind == TokenKind.Variable || (p.Kind == TokenKind.Identifier && !Lexer.Keywords.Contains(p.Text)))
+                if (p.Kind == TokenKind.Variable || (p.Kind == TokenKind.Identifier && (!Lexer.Keywords.Contains(p.Text) || OperatorWordAsName(p))))
                 {
                     Advance();
                     ParameterNode parameter = new ParameterNode { Name = p.Text, Span = p.Span };
@@ -1163,7 +1205,17 @@ namespace KScript.Syntax
                 lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
                 return lambda;
             }
+            Token arrow = Peek();
             Expect("=>", "after fn(...), or { to start a block");
+            if (Peek().Is("{") && OpensStatements(1))
+            {
+                // fn(item) => { return ... }: the braces after => are a map, so the statements read as its keys. Say what to
+                // write, and step over the braces so their statements aren't reported again as keys.
+                Error(arrow.Span, "fn(...) => { ... } makes a map. For statements, write the block without =>: fn(item) { return ... }.");
+                lambda.Body = new ErrorNode { Span = SkipFunctionBlock().Span };
+                lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
+                return lambda;
+            }
             lambda.Body = ParseExpr();
             lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
             return lambda;

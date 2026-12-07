@@ -2320,6 +2320,7 @@
 "jOm3Gth2-sU5OxRONScuYo":"<a href=\"#m-reduce\">-&gt;reduce</a>",
 "jOnj_bSsAg6TBzFgRtonPi":"Locale-Methoden · KScript-Dokumentation",
 "jQy2Fv2aCkzfClSH5Wy79L":"<a class=\"anchor\" href=\"#m-paginate\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">paginate</span>(<span class=\"param\">per_page?: number</span>, <span class=\"param\">page?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
+"jRx6X2Hb_bwefZiDuzN5Zl":"<code>as</code> nimmt denselben Typ, so wird aus einer Liste von Paaren in einem Schritt ein gerichteter Graph:",
 "jaJP88q4T7Tn7uef-I8ZHp":"Liest die Zahl als Unix-Zeitstempel, Sekunden seit 1970-01-01 UTC: 1795996800->to_date() ist der 30. November 2026. ->timestamp() wandelt ein Datum zurück in einen solchen Wert um.",
 "jcp9T9iAstQGkiHy34BaXI":"<code>-&gt;path_of(name)</code> liefert den vollständigen Pfad einer Datei im Ordner, um ihn an etwas außerhalb von KScript.Storage zu übergeben, etwa einen Befehl oder eine Bibliothek, die einen Pfad verlangt. Der Pfad des Ordners selbst steht im Feld <code>.path</code>:",
 "jdbaDtZewxiNNtNRnkQnw6":"Batch-Methoden · KScript-Dokumentation",
