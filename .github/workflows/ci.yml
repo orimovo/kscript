@@ -313,16 +313,34 @@ jobs:
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
     needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
+    # actions: read, to name the step that failed (below).
+    permissions:
+      actions: read
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
+      # A job that fails stops the rest of the run (.github/scripts/stop-run.sh), and GitHub then marks that job
+      # "cancelled" too, as the cancel lands while it is still finishing. So every job of a failed run can read
+      # "cancelled". The steps keep their real result: name each step that failed, so the reason is on this check.
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "Job results: $RESULTS"
+          passed=true
           for r in $RESULTS; do
-            case "$r" in success|skipped) ;; *) echo "::error::A job didn't pass ($r)"; exit 1 ;; esac
+            case "$r" in success|skipped) ;; *) passed=false ;; esac
           done
+          if $passed; then exit 0; fi
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | .name as $job | .steps[]? | select(.conclusion == "failure")
+              | "\($job): \(.name)"' || true)
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do echo "::error title=Failed::$line"; done <<< "$failed"
+          else
+            echo "::error title=Cancelled::No step failed: the run was cancelled from outside before it finished."
+          fi
+          exit 1
 
   # The same verdict under the one name the organization's "Merge queue" ruleset requires (orimovo/mergify-config).
   # On a pull request it is the quick gate, on a batch the full CI. .mergify.yml asks for "PR check" and
