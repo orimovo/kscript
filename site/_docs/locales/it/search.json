@@ -3920,6 +3920,7 @@
 "z2cqRX3AQrfG2KMJL4kVoX":"model->upsert()",
 "z3Kp0q4KQfs74Z5SCnpTeP":"@sql()",
 "z5Pw90P2wa_kzCYZ4AcHcW":"Modelli",
+"z5aL5D7BCUjozLSeTa0bDU":"Regole da una costante",
 "z6XfEbDBKmdvO8wx13Afg0":"Tag di controllo",
 "z6aVlqDcIF9WyAmyOEG57l":"test.include",
 "z7Cdu3FLEMJ88EnWaLobU9":"Una rotta per richieste di qualsiasi metodo verso un percorso. Risponde un controller (to), una vista, un reindirizzamento o le istruzioni al suo interno (<return value=\"...\" />).",

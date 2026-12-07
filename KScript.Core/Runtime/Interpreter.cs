@@ -1160,7 +1160,7 @@ namespace KScript.Runtime
             {
                 if (nodes[i] is MarkupElement e)
                 {
-                    if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e)))
+                    if (declares && (IsFunctionDeclaration(module, e) || IsTypeDeclaration(module, e) || (module.EarlyConsts?.Contains(e) ?? false)))
                     {
                         chain = null;
                         continue;

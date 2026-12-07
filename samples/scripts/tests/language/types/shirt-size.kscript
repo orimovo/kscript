@@ -1,0 +1,7 @@
+/// The sizes the shop stocks, smallest first.
+const $shirt_sizes = ['s', 'm', 'l']
+
+// A shirt size: one of the sizes the const lists.
+type ShirtSize with [string] {
+  one_of: $shirt_sizes
+}
