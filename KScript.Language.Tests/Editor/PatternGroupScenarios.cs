@@ -56,6 +56,29 @@ namespace KScript.Language.Tests.Editor
                     Reports("KS5009", DiagnosticSeverity.Error, ".group(-1) needs a whole number from 0 up. " + Groups));
             }
 
+            foreach ((string spacing, string open, string close) in Spacings)
+            {
+                // .group() handed to a call: the type's own method, whatever the callee is (a fn value, a record made
+                // in another file, a command), never another package's ->group().
+                yield return Script($"groups-argument-of-fn-value-{spacing}",
+                    "type Measure with [string] {\n  pattern: /^(?<amount>[0-9]+) cm$/\n\n  fn read(convert: fn): int => $convert" + open + ".group('amount')" + close + "\n}\necho Measure('12 cm')->read(fn(text) => $text->to_int())\n",
+                    ReportsNothing());
+                yield return Script($"groups-argument-chained-{spacing}",
+                    "type Measure with [string] {\n  pattern: /^(?<amount>[0-9]+) cm$/\n\n  fn read(convert: fn): int => $convert" + open + ".group('amount')->trim()" + close + " + .group" + open + "'amount'" + close + "->to_int()\n}\necho Measure('12 cm')->read(fn(text) => $text->to_int())\n",
+                    ReportsNothing());
+                yield return Script($"groups-argument-of-record-{spacing}",
+                    "type Size { amount: int, unit: string }\n\ntype Measure with [string] {\n  pattern: /^(?<amount>[0-9]+) (?<unit>cm|mm)$/\n\n  fn size(): Size => Size" + open + "amount: .group('amount')->to_int(), unit: .group('unit')" + close + "\n}\necho Measure('12 cm')->size()\n",
+                    Expect.All(DoesNotReport("KS3009"), DoesNotReport("KS5005"), DoesNotReport("KS5009")));
+                yield return Script($"groups-argument-misspelt-{spacing}",
+                    "type Measure with [string] {\n  pattern: /^(?<amount>[0-9]+) cm$/\n\n  fn read(convert: fn): int => $convert" + open + ".group('amounts')" + close + "\n}\necho Measure('12 cm')->read(fn(text) => $text->to_int())\n",
+                    Expect.All(Reports("KS5009", DiagnosticSeverity.Error, "There is no group named 'amounts'. Did you mean 'amount'?"), DoesNotReport("KS3009")));
+            }
+
+            // A child type's method takes what its parent's callers pass, so a parameter it doesn't read isn't reported.
+            yield return Script("groups-child-method-parameter",
+                "type Reading with [string] {\n  pattern: /^[0-9]+ (cm|mm)$/\n\n  fn scaled(by: int): int => $by\n}\n\ntype Metric with [Reading] {\n  pattern: /^[0-9]+ cm$/\n\n  fn scaled(by: int): int => 1\n}\necho Metric('12 cm')->scaled(2)\n",
+                DoesNotReport("KS6004"));
+
             yield return Script("groups-misspelt-fix", Measure(".group('amo‸unts')"), FixWrites("Change to 'amount'", "  fn read(): string? => .group('amount')"));
 
             // The method itself: after the dot in the type, after -> on a value, with its own help.

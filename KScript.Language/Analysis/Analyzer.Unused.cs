@@ -163,7 +163,12 @@ namespace KScript.Language.Analysis
 
         private bool ImplementsContract(MarkupElement fn, string name)
         {
-            if (fn?.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract || name == null) return false;
+            if (fn?.Parent is not { Name: "type" } type || name == null) return false;
+            // type AtLine with [Line]: its point() is the one Line's callers reach, whatever it reads of what they pass.
+            if (WithNames(type) is [string parent] && result.RootScope.Lookup(TypeInference.WithoutTypeArguments(parent), type.Span.Start)?.Shape is TypeShape made
+                && (made.Instance ?? made) is TypeShape parentShape && (parentShape.Methods.ContainsKey(name) || result.DeclaredMethod(parentShape, name) != null))
+                return true;
+            if (type.GetAttributeValue("extends")?.Trim() is not string contract) return false;
             // A provider is a library other providers and environments call into ($docker->build_image() from a deploy
             // provider), and a project adds it whole: none of its methods is dead because this project doesn't call it.
             if (contract == KScript.Projects.RunEnvironments.ProviderContract) return true;
