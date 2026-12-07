@@ -46,10 +46,24 @@ public sealed class ProjectLibrariesTests : IDisposable
         byte[] bytes = File.ReadAllBytes(Manifest);
         Assert.True(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble));
         string actual = File.ReadAllText(Manifest);
-        int insert = original.IndexOf("\"libraries\": {", StringComparison.Ordinal) + "\"libraries\": {".Length;
+        // The new library goes after the last one, on its own line; the trailing comma there serves.
+        string last = $"\"commit\":\"{Sha}\"}},";
+        int insert = original.IndexOf(last, StringComparison.Ordinal) + last.Length;
         Assert.StartsWith(original[..insert] + "\r\n    \"hello\":", actual);
         Assert.EndsWith(original[insert..], actual);
         Assert.False(File.Exists(Path.Combine(nested, ProjectConfig.FileName)));
+    }
+
+    [Fact]
+    public void EachLibraryGoesOnALineOfItsOwnAfterTheOthers()
+    {
+        File.WriteAllText(Manifest, "{\n  \"name\": \"site\",\n  \"kscript\": \"0.64.0\"\n}\n");
+        foreach (string name in new[] { "docker", "nginx", "server" }) ProjectLibraries.Record(root, Dependency(name));
+        string entry(string name) => $"    \"{name}\": {{ \"source\": \"https://github.com/acme/libs\", \"commit\": \"{Sha}\" }}";
+        Assert.Equal(
+            "{\n  \"name\": \"site\",\n  \"kscript\": \"0.64.0\",\n  \"libraries\": {\n" +
+            entry("docker") + ",\n" + entry("nginx") + ",\n" + entry("server") + "\n  }\n}\n",
+            File.ReadAllText(Manifest));
     }
 
     [Fact]
