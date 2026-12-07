@@ -166,6 +166,7 @@
 "p3XAiwuXaCawiaeh_Oo9hH":"<code>expect</code>では、ステータス、ヘッダー、JSONを個別の値として検査できます。",
 "p576uL6rcm4GKBtU7fDESE":"CSVの読み書き",
 "pU0Dg68iva6x4ZTcccAYdy":"<a href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\" aria-current=\"page\">ファイル、データ、キャッシュ、テスト</a>",
+"r0sN1A52LAGInp8ux7bjmx":"ワイルドカードでファイルを再帰的に一覧するには <code>@files(folder, pattern: ..., recursive)</code> を使います。将来の glob API はこれ以上のことに対応する必要があります。",
 "rVgSeYfR_GEjHKQeRBjh_a":"引用符で囲まれた区切り文字、エスケープされた引用符、埋め込まれた改行を往復処理できます。ヘッダーと型の契約を設定できます。",
 "rrqpVCp54fCKmpbz_Iq998":"<code>-&gt;filter(fn)</code>と<code>-&gt;reject(fn)</code>",
 "sW3Wx_YVBI9iZiGTKsphNm":"バイナリファイルの読み書き",

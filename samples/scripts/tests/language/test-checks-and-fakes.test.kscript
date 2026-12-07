@@ -16,7 +16,7 @@ fn pick_toppings() {
   menu(
     into: picks,
     options: ['Cheese', 'Ham', 'Olives'],
-    multiple: true,
+    multiple,
     at: where
   ) "Toppings?"
   return { picks: $picks, where: $where }

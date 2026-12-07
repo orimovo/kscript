@@ -61,5 +61,5 @@ fn destroy(id: int) {
 {{#if cache}}
 
 /// The cache key of this request's list of notes.
-fn list_key() => {{#if auth}}'notes:' + @user().id{{else}}'notes'{{/if}}
+fn list_key() => {{#if auth}}"notes:{@user().id}"{{else}}'notes'{{/if}}
 {{/if}}

@@ -23,6 +23,7 @@ namespace KScript.Language.Analysis
             DiagnosticCodes.DurationUnit,
             DiagnosticCodes.BareStringInterpolation,
             DiagnosticCodes.PlainTextQuotes,
+            DiagnosticCodes.FlagValue,
         };
 
         /// <summary>
