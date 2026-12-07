@@ -636,7 +636,7 @@
           var ks = preferredFormat() === 'kscript';
           var text = ks && e.c ? e.c : e.t;
           var kind = ks && e.k === 'element' ? 'statement' : e.k === 'project' ? 'yours' : e.k;
-          var title = code ? '<code>' + mark(text, q) + '</code>' : mark(text, q);
+          var title = code ? '<code>' + mark(text, q) + '</code>' : '<span class="result-name">' + mark(text, q) + '</span>';
           return '<a class="result' + (i === active ? ' active' : '') + '" role="option" href="' + esc(siteUrl(e.u)) + '">' +
             '<div class="result-title"><span class="result-kind">' + esc(kind) + '</span>' + title + '<span class="result-section">' + esc(e.s || '') + '</span></div>' +
             (e.d ? '<div class="result-text">' + esc(e.d) + '</div>' : '') + '</a>';

@@ -124,7 +124,8 @@ code, kbd, pre, textarea.code-input { font-family: var(--mono); }
 .result-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; }
 .result-title code { font-size: 13.5px; }
 .result-kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-soft); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
-.result-section { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--fg-faint); white-space: nowrap; }
+.result-title > code, .result-name { min-width: 0; overflow-wrap: anywhere; }
+.result-section { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 400; color: var(--fg-faint); white-space: nowrap; }
 .result-text { font-size: 13px; color: var(--fg-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .results-empty { padding: 14px; color: var(--fg-soft); font-size: 14px; }
 mark { background: none; color: var(--accent); font-weight: 700; }
@@ -366,4 +367,16 @@ td .deprecation { margin: 0 0 4px; }
 @media (max-width: 900px) {
   .version.version-pick { display: inline-flex; }
   .top:has(.version-pick) .brand > span { display: none; }
+}
+/* Phones: every example has its own .kscript/XML switch, so the bar drops its
+   copy, and the results span the screen instead of hanging off the search box. */
+@media (max-width: 600px) {
+  .top { gap: 6px; padding: 0 10px; }
+  .top > .fmt-switch { display: none; }
+  .search { min-width: 0; }
+  .search input { padding: 0 30px 0 10px; }
+  .results { position: fixed; top: 64px; left: 10px; right: 10px; width: auto; max-height: calc(100vh - 80px); }
+}
+@media (max-width: 380px) {
+  .version.version-pick { display: none; }
 }
