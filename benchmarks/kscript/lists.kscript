@@ -1,0 +1,7 @@
+// Lists: append a million numbers, then map, filter and sum them.
+$numbers: int[] = []
+for i in 0..1000000 {
+  $numbers += [$i]
+}
+$evens = $numbers->filter(fn(n) => $n % 2 == 0)->map(fn(n) => $n * 3)
+echo "{ $numbers->count() } { $evens->sum() } { $numbers->max() }"

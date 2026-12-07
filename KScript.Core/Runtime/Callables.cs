@@ -185,7 +185,8 @@ namespace KScript.Runtime
                 {
                     return RunBlock(call.Interpreter, block, scope);
                 }
-                return call.Interpreter.Evaluate(Node.Body, scope, Context);
+                return call.Interpreter.CompiledLambda(Node, Context) is FastBlocks.LambdaBody compiled
+                    ? compiled.Run(scope) : call.Interpreter.Evaluate(Node.Body, scope, Context);
             }
             finally
             {
@@ -298,7 +299,7 @@ namespace KScript.Runtime
         {
             // Once a call has read the function's return type and compiled its body, a function with nothing but its
             // parameters and that body skips the layers between.
-            if (catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null && returnsRead && returns == null
+            if (catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null && returnsRead && (returns == null || returnKind != PlainKind.None)
                 && parameterPlan is { Names: string[] names } plan && args.Length == names.Length && plan.TypesVersion == KScript.Metadata.NativeTypes.Version
                 && interpreter.CompiledBody(body, Module, compiledBody) is FastBlocks.Block block)
                 return CallCompiled(interpreter, args, plan, block);
@@ -319,11 +320,11 @@ namespace KScript.Runtime
                 CheckPlain(interpreter, values, plan);
                 // The scope is the closure's child with the parameters declared, made when something could see it.
                 ControlSignal signal = block.RunCall(Closure, plan.Names, values, out object returned);
-                if (signal == null) return returned;
-                if (signal is ReturnSignal result) return result.Value;
+                if (signal == null) return Returned(returned);
+                if (signal is ReturnSignal result) return Returned(result.Value);
                 throw signal;
             }
-            catch (ReturnSignal r) { return r.Value; }
+            catch (ReturnSignal r) { return Returned(r.Value); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
             finally { timing?.Leave(); }
@@ -360,6 +361,11 @@ namespace KScript.Runtime
         private IReadOnlyList<string> generics;
         private string returnsParameter;
         private bool returnsRead;
+        // For a return type Values.ConvertTo handles alone (int, string, ...), the values it gives back unchanged.
+        private PlainKind returnKind;
+
+        // The result of a call CallCompiled ran, which has a return type only when it is one of returnKind's.
+        private object Returned(object value) => returns == null ? value : CheckReturn(value, null);
 
         /// <summary>The type a call gave a type parameter: that of the first argument declared with it, and that argument's name.</summary>
         private (string Type, string From)? BoundType(string typeParameter, Scope scope)
@@ -381,10 +387,15 @@ namespace KScript.Runtime
                 generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
                 returnsParameter = Generics.Bare(returns, generics);
                 returns = Generics.Erase(returns, generics);
+                TypeRef parsed = returns != null && returnsParameter == null ? TypeRef.Parse(returns) : null;
+                returnKind = parsed is { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } ? PlainKinds.Of(parsed.Name) : PlainKind.None;
                 returnsRead = true;
             }
             string type = returns;
             if (type == null) return value;
+            // Already of its built-in type, with no project default for it: every check below would give it back as it is.
+            if (returnKind != PlainKind.None && value is not DotMember && returnKind.Holds(value)
+                && (TypeDefaults.NoneNow(Module) || TypeDefaults.For(Module, returns) == null)) return value;
             if (returnsParameter != null && value != null && BoundType(returnsParameter, scope) is (string bound, string from) && Values.TypeOf(value) != bound)
                 throw new KScriptException($"@{Name}() returns {returnsParameter}, and this call made {returnsParameter} {Article(bound)} ('{from}' is one), but it returned {Values.Describe(value)}.", ErrorTypes.Type);
             if (type == ComponentScript.Contract)
@@ -676,7 +687,7 @@ namespace KScript.Runtime
     }
 
     /// <summary>The values <see cref="Values.ConvertTo"/> hands back as they are, for a type's name.</summary>
-    internal enum PlainKind { None, Number, String, Bool, Map, List, Any }
+    internal enum PlainKind { None, Number, String, Bool, Map, List, Any, Int }
 
     internal static class PlainKinds
     {
@@ -684,6 +695,7 @@ namespace KScript.Runtime
         public static PlainKind Of(string type) => type switch
         {
             "number" or "float" => PlainKind.Number,
+            "int" => PlainKind.Int,
             "string" => PlainKind.String,
             "bool" => PlainKind.Bool,
             "map" => PlainKind.Map,
@@ -695,6 +707,8 @@ namespace KScript.Runtime
         public static bool Holds(this PlainKind kind, object value) => kind switch
         {
             PlainKind.Number => value is double,
+            // A whole number, which Values.ConvertTo gives back as the same number.
+            PlainKind.Int => value is double d && Math.Truncate(d) == d,
             PlainKind.String => value is string,
             PlainKind.Bool => value is bool,
             PlainKind.Map => value is Dictionary<string, object>,

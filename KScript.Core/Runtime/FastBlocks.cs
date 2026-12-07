@@ -96,6 +96,43 @@ namespace KScript.Runtime
             blocks = new BlockTable(shared);
             regions = new BlockTable(shared);
             functions = new BlockTable(shared);
+            if (shared) ownedLambdas = new Dictionary<LambdaNode, LambdaBody>(ReferenceEqualityComparer.Instance);
+            else weakLambdas = new ConditionalWeakTable<LambdaNode, LambdaBody>();
+        }
+
+        /// <summary>A lambda's <c>=&gt; value</c>, compiled for the place it was written (see <see cref="Lambda"/>).</summary>
+        internal sealed record LambdaBody(DecodedText Origin, Expr Body)
+        {
+            public object Run(Scope scope) => Body(new Env(scope, null));
+        }
+
+        // Kept as the blocks are (see BlockTable): weakly, unless the parsed scripts outlive this interpreter.
+        private readonly ConditionalWeakTable<LambdaNode, LambdaBody> weakLambdas;
+        private readonly Dictionary<LambdaNode, LambdaBody> ownedLambdas;
+
+        /// <summary>
+        /// The body of <c>fn(...) =&gt; value</c>, compiled once for every lambda made from that node, to run in the
+        /// scope a call makes (its parameters declared in a child of the closure). It does what the interpreter's
+        /// Evaluate of the body does; the parts the compiler doesn't know still go to the interpreter.
+        /// </summary>
+        internal LambdaBody Lambda(LambdaNode node, EvalContext ctx)
+        {
+            LambdaBody known;
+            if (weakLambdas != null)
+            {
+                if (weakLambdas.TryGetValue(node, out known) && ReferenceEquals(known.Origin, ctx.Origin)) return known;
+            }
+            else
+            {
+                lock (ownedLambdas)
+                {
+                    if (ownedLambdas.TryGetValue(node, out known) && ReferenceEquals(known.Origin, ctx.Origin)) return known;
+                }
+            }
+            var made = new LambdaBody(ctx.Origin, Compile(node.Body, ctx, null));
+            if (weakLambdas != null) weakLambdas.AddOrUpdate(node, made);
+            else lock (ownedLambdas) ownedLambdas[node] = made;
+            return made;
         }
 
         /// <summary>
@@ -260,11 +297,44 @@ namespace KScript.Runtime
         {
             if (!Plain(nodes)) return null;
             var statements = new List<Statement>();
-            foreach (MarkupNode node in nodes)
+            MarkupElement[] elements = nodes.OfType<MarkupElement>().ToArray();
+            for (int i = 0; i < elements.Length; i++)
             {
-                if (node is MarkupElement e) statements.Add(CompileStatement(e, null));
+                MarkupElement e = elements[i];
+                // An <else> after a <for> reads whether it looped, which a loop region doesn't hand back.
+                bool chained = i + 1 < elements.Length && elements[i + 1].Name is "else" or "elif";
+                statements.Add((chained ? null : LoopRegion(e)) ?? CompileStatement(e, null));
             }
             return new ScopeBlock(statements.ToArray());
+        }
+
+        /// <summary>
+        /// A loop among statements whose variables live in scopes (a script's own top level, a page): the loop on its
+        /// own is a region, since its scope, and every scope inside it, goes when it ends. Its variables then live in
+        /// slots and the method tier can compile it, as it would in a function. Null when the loop can't be one.
+        /// </summary>
+        private Statement LoopRegion(MarkupElement e)
+        {
+            if (e.Name is not ("for" or "while") || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return null;
+            var nodes = new MarkupNode[] { e };
+            Block region;
+            try
+            {
+                region = regions.GetValue(nodes, CompileRegion);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            if (region is NotCompiled) return null;
+            // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
+            return (env, _) =>
+            {
+                GC.KeepAlive(nodes);
+                ControlSignal signal = region.Run(env.Scope);
+                if (signal != null) Interpreter.Pending = signal;
+                return null;
+            };
         }
 
         private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
@@ -785,6 +855,7 @@ namespace KScript.Runtime
                         if (!scope.TryAssignPlain(name, v)) interpreter.AssignValue(node, v, scope, ctx, false);
                         return;
                     }
+                    if (op == "+=" && scope.TryAppend(name, v, interpreter, ctx.Module)) return;
                     if (scope.TryGet(name, out object current))
                     {
                         object combined = binary != null && current is double x && v is double y
@@ -900,6 +971,7 @@ namespace KScript.Runtime
                 if (!scope.TryAssignPlain(name, v)) it.AssignValue(node, v, Materialize(env, lex), ctx, false);
                 return;
             }
+            if (node.Operator == "+=" && scope.TryAppend(name, v, it, ctx.Module)) return;
             if (scope.TryGet(name, out object outer))
             {
                 object combined = Combined(outer, v, binary, node, ctx);
@@ -1341,6 +1413,25 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>"Text with { $values }", as the interpreter's FillIn: each part, made text, in turn.</summary>
+        private Expr FillIn(Template template, EvalContext ctx, Lex lex)
+        {
+            if (template.Segments.Any(s => s.Kind != TemplateSegmentKind.Text && s.Node == null)) return null;
+            string[] texts = template.Segments.Select(s => s.Kind == TemplateSegmentKind.Text ? s.Text : null).ToArray();
+            Expr[] parts = template.Segments.Select(s => s.Kind == TemplateSegmentKind.Text ? null : Compile(s.Node, ctx, lex)).ToArray();
+            if (parts.Length == 2)
+            {
+                // The usual shapes, "text { $x }" and "{ $x } text", without a builder.
+                return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)));
+            }
+            return env =>
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < parts.Length; i++) sb.Append(texts[i] ?? Values.ToStr(parts[i](env)));
+                return sb.ToString();
+            };
+        }
+
         private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -1364,6 +1455,8 @@ namespace KScript.Runtime
                             string s = lit.Value;
                             return _ => s;
                         }
+                        case LiteralKind.String:
+                            return FillIn(lit.Template, ctx, lex);
                         case LiteralKind.Bool:
                         {
                             object b = Boxes.Of(lit.Value == "true");
@@ -1640,6 +1733,12 @@ namespace KScript.Runtime
                 {
                     Expr l = Compile(bin.Left, ctx, lex), r = Compile(bin.Right, ctx, lex);
                     return env => Boxes.Of(Values.Truthy(l(env)) || Values.Truthy(r(env)));
+                }
+                // As the interpreter: a variable or field on the left that isn't there is null, which the interpreter works out.
+                case "??" when bin.Left is not (VariableNode or MemberNode):
+                {
+                    Expr l = Compile(bin.Left, ctx, lex), r = Compile(bin.Right, ctx, lex);
+                    return env => l(env) ?? r(env);
                 }
                 case "??" or ".":
                     return null;

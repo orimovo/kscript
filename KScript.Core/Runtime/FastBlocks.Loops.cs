@@ -31,6 +31,9 @@ namespace KScript.Runtime
         private static readonly FieldInfo StepLimitField = typeof(Interpreter).GetField(nameof(Interpreter.stepLimit), Any);
         private static readonly MethodInfo ImportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ImportNumber), Any);
         private static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
+        private static readonly MethodInfo WritableMethod = typeof(FastBlocks).GetMethod(nameof(Writable), Any);
+        private static readonly MethodInfo ExportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ExportNumber), Any);
+        private static readonly MethodInfo ExportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ExportObject), Any);
         private static readonly MethodInfo BuiltInsMethod = typeof(FastBlocks).GetMethod(nameof(BuiltIns), Any);
         private static readonly MethodInfo PowMethod = typeof(Math).GetMethod(nameof(Math.Pow), new[] { typeof(double), typeof(double) });
         private static readonly MethodInfo CeilingMethod = typeof(Math).GetMethod(nameof(Math.Ceiling), new[] { typeof(double) });
@@ -441,6 +444,16 @@ namespace KScript.Runtime
             return Number;
         }
 
+        private static bool Writable(Env env, string name) => env.Scope.CanAssignPlain(name);
+
+        private static void ExportNumber(Env env, string name, double number) => ExportObject(env, name, Boxes.Of(number));
+
+        // Checked as the copy was entered, and nothing could change it since.
+        private static void ExportObject(Env env, string name, object value)
+        {
+            if (!env.Scope.TryAssignPlain(name, value)) throw new InvalidOperationException($"${name} could not be written back from a compiled loop.");
+        }
+
         private static object ImportObject(Env env, string name) =>
             env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : Unset;
 
@@ -700,6 +713,8 @@ namespace KScript.Runtime
             foreach (FVar v in nest.Imports.Values.OrderBy(v => v.Name, StringComparer.Ordinal))
             {
                 Expression name = Expression.Constant(v.Name);
+                // One the copy sets must be a plain variable it can write back: not const, typed or a record's field.
+                if (v.Assigned) code.Add(Expression.IfThen(Expression.Not(Expression.Call(WritableMethod, nest.Env, name)), failed));
                 if (v.Kind is FKind.Num or FKind.Int)
                 {
                     code.Add(Expression.IfThen(Expression.Not(Expression.Call(ImportNumberMethod, nest.Env, name, outside)), failed));
@@ -1086,7 +1101,9 @@ namespace KScript.Runtime
             if (target is VariableNode or IdentifierNode)
             {
                 FVar v = Resolve(node.Name, lex, run);
-                if (v.Slot < 0) throw NotFast.Instance;
+                // A variable of the scope outside is set in the copy's local and written back as the copy hands back
+                // (see WriteCells): nothing the copy runs can read the scope in between.
+                if (v.Slot < 0 && declare) throw NotFast.Instance;
                 if (declare && !(lex.Slots.TryGetValue(node.Name, out int own) && own == v.Slot)) throw NotFast.Instance;
                 if (!v.Assigned)
                 {
@@ -1237,6 +1254,13 @@ namespace KScript.Runtime
         // Every variable the second copy sets, written to its cell.
         private static IEnumerable<Expression> WriteCells(Nest nest)
         {
+            foreach (FVar v in nest.Imports.Values.Where(v => v.Assigned).OrderBy(v => v.Name, StringComparer.Ordinal))
+            {
+                Expression name = Expression.Constant(v.Name);
+                yield return v.Kind is FKind.Num or FKind.Int
+                    ? Expression.Call(ExportNumberMethod, nest.Env, name, v.Kind == FKind.Int ? Expression.Convert(v.Local(nest), typeof(double)) : v.Local(nest))
+                    : Expression.Call(ExportObjectMethod, nest.Env, name, v.Local(nest));
+            }
             foreach (FVar v in nest.Slots.Values.Where(v => v.Assigned).OrderBy(v => v.Slot))
             {
                 if (v.Kind is FKind.Num or FKind.Int)

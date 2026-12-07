@@ -1057,6 +1057,17 @@ namespace KScript.Runtime
         }
 
         /// <summary>
+        /// A lambda's <c>=&gt; value</c> body compiled (see <see cref="FastBlocks.Lambda"/>), under the conditions
+        /// <see cref="ExecuteBody"/> compiles a function's body in; null when it runs in the interpreter.
+        /// </summary>
+        internal FastBlocks.LambdaBody CompiledLambda(LambdaNode node, EvalContext ctx)
+        {
+            Module module = ctx.Module;
+            if (module == null || Options.Compile == Compilation.Off || Options.Debugger != null || !ReferenceEquals(module.Interpreter, this)) return null;
+            return (module.Fast ??= new FastBlocks(this, module)).Lambda(node, ctx);
+        }
+
+        /// <summary>
         /// The block <see cref="ExecuteBody"/> would run for a body whose <paramref name="compiled"/> it already made,
         /// with nothing to make now; null when it would do anything else.
         /// </summary>
