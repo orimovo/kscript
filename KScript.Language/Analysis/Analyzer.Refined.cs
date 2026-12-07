@@ -829,11 +829,22 @@ namespace KScript.Language.Analysis
             return item;
         }
 
+        /// <summary>
+        /// How long the editor tries a pattern on a written value before taking it as matching. A run gives a pattern a
+        /// second (<see cref="RegexValue.MatchTimeout"/>), but analysis runs on every key, and a pattern that backtracks
+        /// without end (<c>/^(a+)+$/</c>) would stop the editor for that second each time.
+        /// </summary>
+        internal static readonly TimeSpan EditorMatchTimeout = TimeSpan.FromMilliseconds(50);
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Text.RegularExpressions.Regex, System.Text.RegularExpressions.Regex> EditorRegexes = new();
+
         private static bool SafeMatch(RegexValue regex, string text)
         {
             try
             {
-                return regex.Regex.IsMatch(text);
+                System.Text.RegularExpressions.Regex quick = EditorRegexes.GetValue(regex.Regex, r =>
+                    r.MatchTimeout <= EditorMatchTimeout ? r : new System.Text.RegularExpressions.Regex(r.ToString(), r.Options, EditorMatchTimeout));
+                return quick.IsMatch(text);
             }
             catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
             {

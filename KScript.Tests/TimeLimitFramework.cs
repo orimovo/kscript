@@ -11,6 +11,11 @@ namespace KScript.Tests;
 /// milliseconds: a test that passes but took longer fails, and says its time and the limit. With the variable unset
 /// tests run exactly as they do without this class. A test that has to be slow says so with
 /// <c>[Trait("Speed", "Slow")]</c> on it or on its class, and the limit leaves it alone.
+/// <para>
+/// With a limit, every <see cref="ITestWarmUp"/> in the test assembly runs first, untimed: the first test to reach code
+/// the process hasn't run yet pays for compiling it (the JIT, the catalog), which is a second for whichever test
+/// happens to come first, and isn't that test's time.
+/// </para>
 /// </summary>
 public sealed class TimeLimitFramework : XunitTestFramework
 {
@@ -40,8 +45,33 @@ public sealed class TimeLimitFramework : XunitTestFramework
         {
         }
 
-        protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions) =>
-            base.RunTestCases(testCases, Limit(Environment.GetEnvironmentVariable(Variable)) is decimal limit ? new LimitSink(executionMessageSink, limit) : executionMessageSink, executionOptions);
+        protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions)
+        {
+            if (Limit(Environment.GetEnvironmentVariable(Variable)) is not decimal limit)
+            {
+                base.RunTestCases(testCases, executionMessageSink, executionOptions);
+                return;
+            }
+            WarmUp(((IReflectionAssemblyInfo)AssemblyInfo).Assembly);
+            base.RunTestCases(testCases, new LimitSink(executionMessageSink, limit), executionOptions);
+        }
+
+        /// <summary>Runs every warm-up of the assembly side by side. One that fails leaves its tests to find out why.</summary>
+        private void WarmUp(Assembly assembly)
+        {
+            Type[] warmUps = assembly.GetTypes().Where(t => typeof(ITestWarmUp).IsAssignableFrom(t) && !t.IsAbstract && t.GetConstructor(Type.EmptyTypes) != null).ToArray();
+            Parallel.ForEach(warmUps, type =>
+            {
+                try
+                {
+                    ((ITestWarmUp)Activator.CreateInstance(type)).Run();
+                }
+                catch (Exception e)
+                {
+                    DiagnosticMessageSink.OnMessage(new DiagnosticMessage($"Warm-up {type.Name} failed: {e.Message}"));
+                }
+            });
+        }
     }
 
     /// <summary>Passes every message on, with a pass that broke the limit turned into a failure.</summary>
@@ -67,4 +97,13 @@ public sealed class TimeLimitFramework : XunitTestFramework
             return inner.OnMessage(message);
         }
     }
+}
+
+/// <summary>
+/// Code the tests of an assembly share, run once before them when <see cref="TimeLimitFramework"/> times them, so that
+/// compiling it the first time is no one test's time.
+/// </summary>
+public interface ITestWarmUp
+{
+    void Run();
 }
