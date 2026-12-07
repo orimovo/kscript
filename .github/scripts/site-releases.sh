@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Writes site/assets/releases.json: every published release (not drafts),
 # newest first, with its notes and files, for the website's /releases page.
+# Only the latest release is kept on GitHub; older ones are listed from
+# .github/release-notes/history.json (their notes, no files), so the page keeps
+# the whole history.
 # site.yml runs it before building the website's image, so the page is built
 # from GitHub's releases at deploy time and visitors never wait on (or visit)
 # GitHub.
@@ -39,7 +42,11 @@ fetch() {
     [ "$(jq length <<< "$got")" -lt 100 ] && break
     page=$((page + 1))
   done
-  jq -s "add | $slim" "$tmp/pages" > "$tmp/releases.json"
+  jq -s "add | $slim" "$tmp/pages" > "$tmp/published.json"
+  jq -s '.[0] as $published | ($published | map(.tag)) as $tags
+    | $published + [.[1][] | select(.tag as $t | $tags | index($t) | not) | . + {files: []}]
+    | sort_by(.published_at) | reverse' \
+    "$tmp/published.json" "$(dirname "$0")/../release-notes/history.json" > "$tmp/releases.json"
 }
 
 for attempt in 1 2 3 4; do
