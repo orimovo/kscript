@@ -8,8 +8,8 @@
     Left as warnings on purpose:
     - NU1901-NU1904: a new security advisory for a package. It can appear on any day without a
       change here, so it is reported but doesn't stop every build until the package is updated.
-    - Trim and Native AOT warnings (ILLink/ILC): the Native AOT job in ci.yml keeps its own list
-      of the few that are allowed and fails on any other.
+    - Trim and Native AOT warnings (ILLink/ILC): only the Native AOT publish reports them, and the
+      Native AOT job (ci-train-own-build.yml) fails on any of them.
   -->
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
