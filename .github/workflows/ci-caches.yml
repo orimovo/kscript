@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The key ci.yml's jobs restore. With an exact hit there is nothing new to save, and the job ends here.
       - uses: actions/cache@v5

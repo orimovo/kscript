@@ -8,7 +8,7 @@ const os = require('os');
 const { runTests } = require('@vscode/test-electron');
 
 (async () => {
-  const server = path.resolve(process.argv[2] || path.join(__dirname, '../../../../KScriptApp/bin/Release/net8.0/KScript.dll'));
+  const server = path.resolve(process.argv[2] || path.join(__dirname, '../../../../KScriptApp/bin/Release/net10.0/KScript.dll'));
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'kscript-vscode-'));
   fs.mkdirSync(path.join(workspace, '.vscode'));
   fs.writeFileSync(path.join(workspace, '.vscode', 'settings.json'), JSON.stringify({ 'kscript.server.path': server }));
