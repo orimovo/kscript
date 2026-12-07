@@ -577,18 +577,25 @@ namespace KScript.Syntax.Markup
                             {
                                 WriteDoc(e, indent);
                             }
-                            string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")).Select(a => FormatAttribute(e, a)));
+                            // fields="id: int" becomes the block's lines, as a type's do.
+                            List<string> fieldLines = FieldsAsLines(Attr("fields"));
+                            string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")
+                                && !(a.Name == "fields" && fieldLines != null)).Select(a => FormatAttribute(e, a)));
                             sb.Append(pad).Append("error ").Append(errorName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
                             if (Attr("extends") is string extends)
                             {
                                 sb.Append(" extends ").Append(extends.Trim());
                             }
-                            if (!e.ChildElements.Any())
+                            if (!e.ChildElements.Any() && fieldLines == null)
                             {
                                 sb.Append('\n');
                                 return;
                             }
                             sb.Append(" {\n");
+                            foreach (string fieldLine in fieldLines ?? new List<string>())
+                            {
+                                Line(indent + 1, fieldLine);
+                            }
                             foreach (MarkupNode node in e.Children)
                             {
                                 if (node is MarkupComment c)

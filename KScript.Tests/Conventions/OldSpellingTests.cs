@@ -23,7 +23,11 @@ public class OldSpellingTests
         // A list written as one string
         { "import KScript.Http\nRoutes {\n  Middleware(use: \"log, cors\")\n}\n", "use: [log, cors]", "import KScript.Http\nRoutes {\n  Middleware(use: [log, cors])\n}\n", null },
         { "import KScript.Document\nDocument(title: 'T', to: \"out/a.md, out/b.tex\") {\n  Paragraph \"p\"\n}\n", "to: ['out/a.md', 'out/b.tex']", "import KScript.Document\nDocument(title: 'T', to: ['out/a.md', 'out/b.tex']) {\n  Paragraph \"p\"\n}\n", null },
-        { "type Point(fields: \"x: int, y: int\")\necho Point(x: 1, y: 2).x\n", "fields: [x: int, y: int]", "type Point(fields: [x: int, y: int])\necho Point(x: 1, y: 2).x\n", "1\n" },
+        // Fields go in the block, which may be one line
+        { "type Point(fields: \"x: int, y: int\")\necho Point(x: 1, y: 2).x\n", "Write the fields in the block: type Point { x: int, y: int }", "type Point { x: int, y: int }\necho Point(x: 1, y: 2).x\n", "1\n" },
+        { "type Point(fields: [x: int, y?: int = 2])\necho Point(x: 1).y\n", "Write the fields in the block: type Point { x: int, y?: int = 2 }", "type Point { x: int, y?: int = 2 }\necho Point(x: 1).y\n", "2\n" },
+        { "type Point(extra: keep, fields: [x: int])\necho Point(x: 1).x\n", "Write the fields in the block", "type Point(extra: keep) { x: int }\necho Point(x: 1).x\n", "1\n" },
+        { "error Oops(fields: [code: int])\necho 1\n", "Write the fields in the block: error Oops { code: int }", "error Oops { code: int }\necho 1\n", "1\n" },
         // Variables keep their $ where they are set; parameters are declared bare
         { "x = 1\n$x += 1\necho $x\n", "Write $x =", "$x = 1\n$x += 1\necho $x\n", "2\n" },
         { "$x = 1\nx += 1\necho $x\n", "Write $x +=", "$x = 1\n$x += 1\necho $x\n", "2\n" },

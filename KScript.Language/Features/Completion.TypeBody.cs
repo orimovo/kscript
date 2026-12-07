@@ -89,6 +89,12 @@ namespace KScript.Language.Features
                 return FactoryItemCompletions(analysis, owner, variantSpan, listed);
             }
 
+            // After a comma between fields (type Rule { name, ‸ }) comes another field's name, a new word: nothing to suggest.
+            if (owner.Name != "enum" && FieldCommaBefore(owner, text, offset))
+            {
+                return new List<CompletionItem>();
+            }
+
             // On the line of the { (type X {‸), what counts is what follows it.
             int brace = owner.ContentSpan.Start - 1;
             string before = text.Substring(Math.Max(lineStart, brace + 1), offset - Math.Max(lineStart, brace + 1));
@@ -132,6 +138,13 @@ namespace KScript.Language.Features
             TextSpan named = TextSpan.FromBounds(offset - constant.Groups[1].Length, offset);
             return VariableCompletions(analysis, offset, named, withSigil: false).Where(i => i.Kind == CompletionKind.Constant).ToList();
         }
+
+        private static readonly Regex AfterFieldComma = new Regex(@"^[ \t]*,[ \t]*\w*\??$", RestrictOptions);
+
+        /// <summary>True when the caret follows a comma after one of the block's fields, on the same line: <c>type Rule { name, ki‸ }</c>.</summary>
+        private static bool FieldCommaBefore(MarkupElement owner, string text, int offset) =>
+            owner.ChildElements.Any(field => field.Name == "field" && field.Span.End <= offset
+                && AfterFieldComma.IsMatch(text.AsSpan(field.Span.End, offset - field.Span.End)));
 
         /// <summary>A new line in a job: the functions it may declare and doesn't have yet (handle, failed, middleware).</summary>
         private static List<CompletionItem> JobLineCompletions(MarkupElement job, TextSpan replace)

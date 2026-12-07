@@ -142,7 +142,16 @@ namespace KScript.Metadata
         /// A parameter whose bare words are values (home|desktop) or which is in a one-of group. Not kept: an enum
         /// declared later gives a parameter of its type words it didn't have.
         /// </summary>
-        public bool HasWordsOrGroups => Parameters.Any(p => p.Values.Count > 0 || p.InGroup);
+        public bool HasWordsOrGroups
+        {
+            get
+            {
+                // A loop, not Any: every call of a built-in method asks.
+                for (int i = 0; i < Parameters.Count; i++)
+                    if (Parameters[i].Values.Count > 0 || Parameters[i].InGroup) return true;
+                return false;
+            }
+        }
 
         public int MinArgs => minArgs >= 0 ? minArgs : minArgs = Parameters.Count(p => !p.Optional && !p.Variadic);
 
