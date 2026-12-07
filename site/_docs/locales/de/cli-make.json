@@ -76,6 +76,7 @@
 "M6MIieK1uHncFLtDZL0-20":"<a href=\"#make-seeder\">Seeder</a>",
 "MV7_GlJ4BMCXNgppSG6_D6":"<a class=\"anchor\" href=\"#make-storage\">#</a>kscript make storage",
 "MhwC7-t93P1pi49hcGjh4e":"Eine Policy in policies/: legt fest, wer Datensätze eines Modells erstellen, lesen, aktualisieren und löschen darf, abgefragt mit @can und @authorize",
+"MnCw_-Bj1etEFXqZOOWmuK":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> legt eine Datei dort an, wo das Projekt diese Art von Datei aufbewahrt, und erstellt jeden Ordner, den es dafür braucht. Skripte werden im Format des Projekts geschrieben (<code>.kscript</code>, außer <code>make.syntax</code> in kscript.json sagt <code>xml</code>). Trenne Namen mit Kommas, um mehrere auf einmal anzulegen (<code>kscript make type Line,Row,Column</code>); es wird nichts angelegt, wenn eine der Dateien schon existiert. <code>kscript make --list</code> gibt diese Liste aus, und <code>kscript make &lt;type&gt; --help</code> einen Eintrag.",
 "MooGJ3P8FPZawpQgG4gRgg":"Fügt diesen Header zu jeder Antwort hinzu (Standard: X-Handled-By)",
 "NS9xJmHPMbh6nyq2hAdl9p":"Die HTTP-Methode: get (der Standard), post, put, patch, delete, options oder any",
 "NYWgLKp_XMvOBDhpicYd6C":"Ein Stylesheet in KScript (.ks.css) in styles/, das zu .css kompiliert wird; kscript serve kompiliert es bei jeder Anfrage",

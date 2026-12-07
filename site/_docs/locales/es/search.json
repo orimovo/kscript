@@ -2789,6 +2789,7 @@
 "gqmHPE8Cwx29lNH1bJb7G6":"La duración de la ventana.",
 "gry7kvcxjAeE3A3Kfopxi2":"Lee un archivo .env (líneas NAME=value) en un mapa. ${NAME} usa las líneas anteriores o las variables de entorno.",
 "gs0t5BJQkJD3YSw0SampxK":"number->max()",
+"guSlK9fsnlssQ04Mkcp-6E":"Varios a la vez",
 "gwFq6a59-SvSoScCoBD6LJ":"El texto codificado en base64. Con url: true, es base64 seguro para URL y sin relleno.",
 "gxXm-_VI4_B9IFi3PB6Dm_":"Para modelos que extienden SoftDeletes: incluye los registros eliminados, que las consultas excluyen por defecto.",
 "gyR3SmQ0msx7zUyXhlk6rz":"Métodos",

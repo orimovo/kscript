@@ -55,6 +55,7 @@
 "HunncVwZM3V4zL2RW8IOe4":"kscript make 生成的每个文件（路由、控制器、请求、视图、样式表、类型等）及其选项和示例。",
 "ICJenr91TY4DCAYvTjuNvh":"<a href=\"#make-window\">窗口</a>",
 "IIXxRTpLgFkOvArb3_G_vx":"<a class=\"anchor\" href=\"#make-module\">#</a>kscript make module",
+"IYjkyFasezGrEvTW1ezfYe":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> 会在项目存放这类文件的位置创建文件，并创建所需的文件夹。脚本以项目的格式编写（除非 kscript.json 中的 <code>make.syntax</code> 为 <code>xml</code>，否则为 <code>.kscript</code>）。用逗号分隔名称，即可一次创建多个（<code>kscript make type Line,Row,Column</code>）；只要其中任何一个文件已存在，就什么都不会创建。<code>kscript make --list</code> 打印此列表，<code>kscript make &lt;type&gt; --help</code> 打印其中一项。",
 "J-hYm33d4nnKnrMtLMqycj":"<a href=\"#make-const\">常量</a>",
 "J288zS32c_X71t9mX8F-qZ":"<a class=\"anchor\" href=\"#make-env\">#</a>kscript make env",
 "J3Pq1y_v1VxvJhCWZfzPBh":"<a href=\"#make-event\">事件</a>",
