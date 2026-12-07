@@ -40,6 +40,7 @@
 "3YBDcoLCByPHR1ukmsBwxe":"<a href=\"#sets\">集合</a>",
 "3g_q5rmmuTBXPM21xZy5x5":"<a href=\"../guide/sets.html\">集合</a>：各項目が 1 回だけ現れるグループ。",
 "3klc4cHmWBmYWgN_707DGl":"<a href=\"#flags\">フラグ</a>",
+"3r0kGPbIgooCuocOCXaLVu":"<a class=\"prev\" href=\"../guide/editor/other-editors.html\"><span>前へ</span>他のエディター</a><a class=\"next\" href=\"../guide/language/introduction.html\"><span>次へ</span>はじめに</a>",
 "3uw-7h-_4Bh7vzjZSqkgwL":"<code>into:</code> は結果を受け取る変数です。",
 "3ztJvynnf9nI7GfKRx0rEt":"二重引用符の <code>{ }</code> には、何で始まっていても常に式が入ります。変数、コマンド、型(<code>{ Order-&gt;count() }</code>)、数値、括弧で囲んだ和などです。経路(<code>'/users/{id}'</code>)、パターン(<code>'\\d{3}'</code>)、CSS や翻訳テキスト(<code>'Hello {name}'</code>)のように、それ自体に波括弧を含むテキストは、一重引用符で囲むか、波括弧を二重にしてください: <code>&quot;/users/{{id}}&quot;</code>。<code>@sql</code> に渡すテキストは例外で、その <code>{ }</code> はパラメータとして送られ、そのまま埋め込まれることはありません(<a href=\"../guide/data.html\">データ</a>を参照)。",
 "4EJlx9K2ciCm-Hkdggz2Xx":"一部の失敗は時間とともに解消します。データベースの混雑、ネットワークの一時的な不調、レート制限をかけてくるAPIなどです。<code>@retry(times, work)</code>は<code>work</code>を呼び出し、投げられるたびに再度呼び出します。合計で最大<code>times</code>回までです。<code>work</code>が返すものを返すか、最後のエラーを投げます。<code>work</code>には試行回数が渡されます。最初の試行は<code>1</code>です。",

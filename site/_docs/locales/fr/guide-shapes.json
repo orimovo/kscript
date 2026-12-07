@@ -53,6 +53,7 @@
 "Q_-u5smEEzaH5lNamNK2XC":"Les symboles d'un masque peuvent être modifiés à l'endroit où il est utilisé, comme n'importe quel champ : <code>Fork(symbols: { t: fn(cell) =&gt; $cell != '.', '~': any })</code> désigne le même V que n'importe quoi, sauf <code>.</code>.",
 "QcKJRgtwECOzgpz_UutGq7":"<a href=\"#shapes-of-any-length-regex-layouts\">Formes de toute longueur : regex layouts</a>",
 "Qn3ICWIq2QVrb2qqEtv_IV":"Un masque est une forme que vous dessinez. Les formes intégrées savent seulement où se trouvent les points ; un masque dit exactement ce que chaque cellule doit contenir, trous compris. Déclarez-le comme un type qui étend Mask …",
+"Qnc9JT7WDlU3EjjaJ57RQS":"<a class=\"prev\" href=\"../guide/grids/routes-through-a-grid.html\"><span>Précédent</span>Chemins dans une grille</a><a class=\"next\" href=\"../guide/shapes/introduction.html\"><span>Suivant</span>Introduction</a>",
 "SN284qQ1ES25qgB7CSwZLI":"<a href=\"../guide/shapes/masks-in-the-editor.html\">Masques dans l'éditeur</a>",
 "VfBfpPS0E0UBFCOtpNrvX5":"Avec repeated , un masque fonctionne comme un emporte-pièce : il est appliqué depuis le coin supérieur gauche, encore et encore, jusqu'à couvrir toute l'entrée, et les copies coupées sur les bords droit et bas…",
 "XQEuvkhCXhmcWG3k9voVYZ":"<a href=\"../../guide/shapes/stamping-a-mask-repeated.html\">Appliquer un masque : repeated</a>",

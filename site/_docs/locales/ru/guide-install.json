@@ -2,6 +2,7 @@
 "-2GfRAq5q1cQXiBqJ-SDJ2":"Запустите скрипт командой <code>kscript</code> с указанием имени файла. Всё, что идёт после имени, передаётся в <code>$args</code> в виде списка:",
 "-OuxfOpy6smw6J8oiEvPPo":"Документация для вашего сайта",
 "-jKve8GX8Jfjb8WljL-RTe":"Код выхода равен 0, коду, переданному в <code>exit</code>, или 3, если скрипт завершился с ошибкой, которая выводится как <code>file:line:column: Type: message</code>. Значение 2 означает, что сама командная строка была неверной (см. <a href=\"../../guide/projects.html#exit-codes\">коды выхода</a>). Ctrl+C останавливает скрипт, но его блоки <code>finally</code> всё равно выполняются.",
+"-wQl_xmezFxhXCR_KSuQkV":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>Назад</span>Чтение документации</a><a class=\"next\" href=\"../../guide/editor.html\"><span>Далее</span>Редактор</a>",
 "02hWw43Ii4h3yEbU3KVQLZ":"<a href=\"#docs-without-kscript-running\">Документация без запущенного kscript</a>",
 "06hJYi8tshMSGCxl3nFzHh":"Установка",
 "0Ktvlc2DC58hEG9c6cZ7ZE":"Затем проверьте, что всё сработало:",

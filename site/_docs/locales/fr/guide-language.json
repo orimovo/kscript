@@ -380,6 +380,7 @@
 "hsxFGDiHet77pKll8HZFht":"<a class=\"prev\" href=\"../../guide/language/language-models-kscriptai.html\"><span>Précédent</span>Modèles de langage : KScript.AI</a><a class=\"next\" href=\"../../guide/language/writing-portable-scripts.html\"><span>Suivant</span>Écrire des scripts portables</a>",
 "i9d1dC2oTTOX8yNNvBjept":"<a href=\"#converting-between-formats-convert\">Convertir entre formats : convert</a>",
 "iHtL23R9y2D_Q0cfveHzjy":"<a href=\"#graphs\">Graphes</a>",
+"iXje7MhUyQH0JS8hkAS1Y_":"<a class=\"prev\" href=\"../guide/editor/other-editors.html\"><span>Précédent</span>Autres éditeurs</a><a class=\"next\" href=\"../guide/language/introduction.html\"><span>Suivant</span>Introduction</a>",
 "idzlmZOkJh7dMoL8klIwbX":"Un <code>{ }</code> est toujours une table, même lorsqu'il est écrit sur deux lignes après le nom d'un argument, donc <code>least: {</code> et <code>}</code> à la ligne suivante forment une table et non un bloc. L'éditeur propose de remplacer <code>least: { }</code> par <code>least</code>.",
 "ikZ1aV-aQLz-WFXQnUdIft":"Valeurs et méthodes",
 "ixrMINmYYoecyBvF5BanXv":"<code>elif</code> et <code>else</code> ont la même forme, une branche par ligne :",

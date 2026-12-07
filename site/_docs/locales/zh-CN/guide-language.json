@@ -376,6 +376,7 @@
 "iXnaWFA01zNy6eV8-lRBWv":"将翻译放在脚本旁边的 <code>locales</code> 文件夹中(或放在站点文件夹中):<code>locales/en.json</code>、<code>locales/fr.yaml</code>,或者每个语言区域一个文件夹,例如 <code>locales/de/shop.json</code>,其键以 <code>shop.</code> 开头。",
 "ibOmTpzoxfOS5XfV27tmgl":"双引号中的 <code>{ }</code> 始终包含一个表达式,无论它以什么开头:可以是变量、命令、类型(<code>{ Order-&gt;count() }</code>)、数字或带括号的求和。包含自身花括号的文本,例如路由(<code>'/users/{id}'</code>)、模式(<code>'\\d{3}'</code>)、CSS 或翻译文本(<code>'Hello {name}'</code>),应放在单引号中,或将花括号加倍:<code>&quot;/users/{{id}}&quot;</code>。<code>@sql</code> 接收的文本是唯一的例外:其中的 <code>{ }</code> 会作为参数发送,而绝不会直接粘贴进去(参见 <a href=\"../../guide/data.html\">数据</a>)。",
 "ifK1v8M8DxO_07-WhY4ASG":"方法签名",
+"iitbDW0WGIww0YwCXb0EEs":"<a class=\"prev\" href=\"../guide/editor/other-editors.html\"><span>上一页</span>其他编辑器</a><a class=\"next\" href=\"../guide/language/introduction.html\"><span>下一页</span>简介</a>",
 "ipGZG5Ox_SpamqkIH2u0M9":"<a href=\"#trying-each-in-turn\">依次尝试</a>",
 "j0tbcFdWA3SyasDEGAp7je":"抛出第一个错误时省略 <code>cause:</code>。添加到内置错误上的字段（如这里的 <code>value:</code>），在同一文件中捕获该类型或其父类型的任何 catch 里都可以用点语法（<code>$err.value</code>）读取，编辑器也会补全它。如果错误是在另一个文件中抛出的，请用方括号读取：<code>$err['value']</code>。若希望每个调用方都能发现并检查这些字段，请<a href=\"#error-types\">声明一个错误类型</a>并捕获该类型。",
 "jB-IHnqGtGiuo32UjBeoEz":"严格类型",

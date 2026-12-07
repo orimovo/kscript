@@ -29,6 +29,7 @@
 "6wODUnn7D4TT1NyBXxTm8j":"<a href=\"../../guide/install/introduction.html\" aria-current=\"page\">简介</a>",
 "7YublMh7sFdIk8TuzCXw1L":"使用另一个版本运行一条命令",
 "7wTdrKwbVTnb0cTwgiDps_":"该页面及其主题页面",
+"8p4CIW4avAmJQSD6pV7nMz":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>上一页</span>阅读文档</a><a class=\"next\" href=\"../../guide/editor.html\"><span>下一页</span>编辑器</a>",
 "94jMTeBy9RqXI9_T19CUL-":"项目可以声明其所编写的版本，以便所有参与开发的人员及其 CI 使用同一版本。<code>kscript version pin</code> 会将该版本写入项目的 <code>kscript.json</code> 中，并准备好该版本：",
 "9Cjw5qIwwINqHOt0doWMGW":"你安装的 kscript 是预先编译的，因此启动只需几毫秒，也不需要 .NET。该构建无法做到的是在运行时把脚本的繁忙循环和函数编译为机器码，这会让循环和数值计算快上几倍，紧凑的数值循环则快上许多倍。每个发布版还附带一个同样 kscript 的 .NET 程序，它能够做到这一点：即 JIT 运行时（即 <code>kscript-runtime-&lt;platform&gt;</code> 归档文件，<a href=\"../guide/compile.html\"><code>kscript compile</code></a> 也用它来构建程序）。",
 "9KJC4o6zsiGKGoLpD7wWBq":"若要运行旧版本，或某个项目自身指定的版本，请改用<a href=\"#switching-versions\"><code>kscript version</code></a>：它会把每个版本保存在你现有版本旁边，因此你可以切换回去。",

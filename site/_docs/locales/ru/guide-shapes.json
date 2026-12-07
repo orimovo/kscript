@@ -31,6 +31,7 @@
 "HJMsPClrjQworQAuu1S5nn":"<a href=\"../guide/shapes/mistakes-the-checker-catches.html\">Ошибки, которые ловит проверка</a>",
 "IPhgD4zQbnBwLVyMJNTkSh":"Пустая строка в раскладке начинает следующий слой, верхний слой идёт первым, как и пустая строка в тексте, по которому ищет маска. У каждого слоя одинаковое число строк, и каждая точка совпадения в трёхмерном пространстве также имеет <code>layer</code>. Трёхмерный список (<code>$cube[layer][row][column]</code>) читается так же:",
 "IXN7RKLoFoOE8nkw_tmsaz":"<code>-&gt;shapes()</code> также работает со списком точек, например с тем, что возвращает <code>-&gt;positions_of()</code>, или со строками, прочитанными из csv. Тогда учитывается каждая точка, поэтому <code>of:</code> не нужен: <code>$trees-&gt;shapes(square, rotated)</code>.",
+"J5ng3aPuNrNx-welnIOSoM":"<a class=\"prev\" href=\"../guide/grids/routes-through-a-grid.html\"><span>Назад</span>Маршруты по сетке</a><a class=\"next\" href=\"../guide/shapes/introduction.html\"><span>Далее</span>Введение</a>",
 "JoihX59J6jUnhLE706EuTd":"Маска содержит layout , symbols и собственные методы, которые записываются через : . Редактор и kscript сообщают о неверно записанной маске, и большинство ошибок сопровождаются исправлением: отсутствующий или пустой layout, layout…",
 "KXNhibTfi_QW2nDAA62kIz":"<a href=\"../guide/shapes/stamping-a-mask-repeated.html\">Нанесение маски: repeated</a>",
 "LMMtEfqGuEsGnQIagBh74Y":"Маски в редакторе · Документация KScript",

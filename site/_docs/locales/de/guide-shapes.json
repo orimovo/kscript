@@ -76,6 +76,7 @@
 "eep7IzRJBSJvGUqh_en8OR":"->shapes() findet Formen in Text, einer Liste, einem Raster oder einer 3D-Liste: Quadrate, Rechtecke, Linien und Kreise, die eingebaut sind, und Masken, also Formen, die du selbst zeichnest. Text wird als…",
 "fD3-dsCyCfkazV_-mrxiIl":"Mit repeated ist eine Maske wie ein Ausstecher: Sie wird von oben links immer wieder eingesetzt, bis sie die ganze Eingabe bedeckt, und die Kopien an den rechten und unteren Rändern werden…",
 "fbbPShii1ne9oh4ZOuHzF0":"Zellen, die auf alles passen: blank · KScript-Dokumentation",
+"gOW7LsWr09598XSl2PN_0y":"<a class=\"prev\" href=\"../guide/grids/routes-through-a-grid.html\"><span>Zurück</span>Routen durch ein Gitter</a><a class=\"next\" href=\"../guide/shapes/introduction.html\"><span>Weiter</span>Einführung</a>",
 "gaLUxdrzm9MyYB4GTHUuD4":"Um einen massiven Block aus zwei mal zwei <code>#</code>s zu finden, zeichne ihn und übergib die Maske namentlich an <code>-&gt;shapes()</code>:",
 "gzEUrubre_PUPvti2K4YLI":"<a href=\"#masks-in-the-editor\">Masken im Editor</a>",
 "hIiLN_fPVq-xxY-cFjQOLs":"Formen finden: shapes",

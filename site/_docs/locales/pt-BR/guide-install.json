@@ -42,6 +42,7 @@
 "BayGU62FvjKboUSoX7F9pP":"Também helix, sublime ou emacs.",
 "CD8LJcU43Z5Q7G8acZB8B3":"kscript docs abre esta documentação no seu navegador. Ela está embutida no kscript , então funciona offline e corresponde à versão que você tem:",
 "CE2Ll8JaPf6MppeGN3sOrt":"Para verificar um download que você fez manualmente, coloque <code>SHA256SUMS</code> ao lado dele e execute:",
+"CFHbENsO4kDN_V0AG8w9Ws":"<a class=\"prev\" href=\"../../guide/install/reading-the-docs.html\"><span>Anterior</span>Lendo a documentação</a><a class=\"next\" href=\"../../guide/editor.html\"><span>Próximo</span>O editor</a>",
 "CTggo2SHuw3e5BpSW4ogIi":"Cada arquivo <code>kscript-&lt;platform&gt;</code> contém <code>kscript</code> e as duas bibliotecas com as quais as janelas de desktop são desenhadas (<code>libSkiaSharp</code> e <code>libHarfBuzzSharp</code>). Mantenha os três arquivos na mesma pasta. Tudo, exceto as janelas, funciona sem as bibliotecas:",
 "DkbAsmx7EKzz35GVh8tCAA":"Compilando a partir do código-fonte",
 "DtkO5naCEa9W6N9T03_Z8o":"Como listar e remover versões",

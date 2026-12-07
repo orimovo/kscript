@@ -510,6 +510,7 @@
 "wCe1DsRJtyUqmGSQ_NvUri":"<a href=\"../../guide/language/variables-and-output.html\">Variablen und Ausgabe</a>",
 "wEvGaQLmdE9WYfK8JCAMkp":"<strong><code>config</code></strong> liest die Einstellungen erneut mit anderen Optionen oder liest einen anderen Satz Einstellungen in eine Variable. Ohne <code>into</code> ändert es <code>$config</code>:",
 "wH2sRmaJiWbn_tkncDgRrx":"<a href=\"../guide/lists.html\">Listen und Maps</a>: Felder lesen, Listen vergleichen, die häufigsten Elemente.",
+"wIgGmnH2B63KiCGT5JGmsP":"<a class=\"prev\" href=\"../guide/editor/other-editors.html\"><span>Zurück</span>Andere Editoren</a><a class=\"next\" href=\"../guide/language/introduction.html\"><span>Weiter</span>Einführung</a>",
 "weB5QBP2YOQnnNQg9OGeYH":"<code>Document(template: paper, to: 'paper.pdf') { }</code> mit <code>Section</code>, <code>Paragraph</code>, <code>List</code>, <code>Table</code>, <code>Figure</code>, <code>Math</code>, <code>Bibliography</code> und mehr; <code>Letter</code> und <code>Invoice</code>; <code>-&gt;save</code> <code>-&gt;pages</code> <code>-&gt;words</code> <code>-&gt;markdown</code> <code>-&gt;latex</code> <code>-&gt;html</code>. Siehe <a href=\"../../guide/documents.html\">Dokumente</a>.",
 "wtRaF1wxT1FMhYg4H8-lrV":"Wenn die Daten nicht passen, schlägt das Mapping mit einem einzigen <code>Shape</code>-Fehler fehl, der jedes Problem mit seinem JSON-Pfad auflistet:",
 "wveaZCdAWY34qrBU6HeBCW":"<a href=\"#type-parameters\">Typparameter</a>",

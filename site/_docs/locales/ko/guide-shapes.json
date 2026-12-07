@@ -46,6 +46,7 @@
 "OlHLZxAISKn_t0Agz5ETAC":"<a class=\"prev\" href=\"../../guide/shapes/cells-that-fit-anything-blank.html\"><span>이전</span>무엇에든 맞는 셀: blank</a><a class=\"next\" href=\"../../guide/shapes/masks-in-the-editor.html\"><span>다음</span>편집기의 마스크</a>",
 "PJ22Lb7jLrixfXnNGV1Wgt":"repeated 와 함께 쓰면 마스크는 쿠키 커터와 같습니다. 왼쪽 위에서부터 입력 전체를 덮을 때까지 계속 찍히며, 오른쪽과 아래 가장자리의 복사본은 잘려 나가…",
 "Q_YDNAH-mmCfiaBfUe3N1Z":"반복해서 찍기: repeated",
+"QkWtWJjEHUT-sELJCimsMs":"<a class=\"prev\" href=\"../guide/grids/routes-through-a-grid.html\"><span>이전</span>격자에서 경로 찾기</a><a class=\"next\" href=\"../guide/shapes/introduction.html\"><span>다음</span>소개</a>",
 "Qvo-Mr4RG2wm1AhRBA2CWE":"마스크는 직접 그리는 도형입니다. 내장 도형은 점이 어디 있는지만 알지만, 마스크는 빈칸을 포함해 모든 셀이 무엇을 가져야 하는지 정확히 말합니다. 타입을 <code>extends Mask</code> 형태로 선언하고, 그 안에 <code>layout</code>로 그립니다. 그림은 도형을 그린 텍스트 블록으로, 셀 하나당 문자 하나를 씁니다(또는 한 행을 따라 길이에 상관없는 도형을 위해 정규식을 쓸 수 있습니다: <a href=\"../../guide/shapes.html#shapes-of-any-length-regex-layouts\">길이에 상관없는 도형: regex layouts</a>). 모든 문자는 같은 문자를 가진 셀과 맞습니다. 모든 줄이 공유하는 들여쓰기는 그림의 일부가 아니므로, 주변 코드에 맞춰 들여쓰세요.",
 "TDjA2MvcHDJTFkiXWkRT64":"<a href=\"../../guide/shapes/cells-that-fit-anything-blank.html\" aria-current=\"page\">무엇에든 맞는 셀: blank</a>",
 "TVQWdoqOO3k60pn2AwzOTb":"어떤 것과도 맞는 셀: blank",
