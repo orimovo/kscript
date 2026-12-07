@@ -30,6 +30,7 @@
 "Iv5VlOkACkSa3VFGMub3xj":"Abkürzungen: from und to",
 "IwQkG4tNctE0yGnHuM0jHz":"<a href=\"../../guide/convert/introduction.html\" aria-current=\"page\">Einführung</a>",
 "KIIU08KmwHgcZYy2Ilf90v":"Gegen einen Typ prüfen: as",
+"LWU9DLaYhb4rCUf6daCFNX":"<code>@read</code> liest eine Datei, also nimmt es einen <code>file_path</code>. Übergibst du ihm CSV-Text, wie in <code>@read($prices, as: csv)</code>, ist das ein Fehler: &quot;The 'path' argument needs a file_path, but this is csv text, not a file.&quot; Die Schnellkorrektur liest stattdessen den CSV-Text selbst:",
 "MU4xpGJkqEEcM4Ly4Rp6Ov":"<code>from:</code> liest Text in einem Format und gibt dir die darin enthaltenen Werte. <code>to:</code> schreibt einen Wert in ein Format. Übergib beides, um ein Format direkt in ein anderes zu verwandeln.",
 "Mkf1KETdJuSpyPYdyRW_U6":"<a href=\"../../guide/convert/reading-text-from.html\">Text lesen: from</a>",
 "MqyzoohZ-lqz0_5cQVuLno":"CSV-Werte",
@@ -90,5 +91,6 @@
 "w1F97wmy59hEnkFZlSYNz6":"<a href=\"../../guide/convert/writing-a-format-to.html\" aria-current=\"page\">Ein Format schreiben: to</a>",
 "wHzbAvBtZfpo48r9_A0SDU":"Daten wechseln ständig zwischen Formaten: eine API antwortet in JSON, eine Einstellungsdatei ist YAML, eine Tabelle wird als CSV gespeichert. Jeder Wert hat dafür eine Methode, <code>-&gt;convert()</code>, und sie liest sich wie ein Satz: convert <em>from</em> diesem Format, <em>to</em> jenem.",
 "wh8OypxQAbtSYKDJ7iDeTU":"<a class=\"prev\" href=\"../../guide/convert/reading-text-from.html\"><span>Zurück</span>Text lesen: from</a><a class=\"next\" href=\"../../guide/convert/writing-a-format-to.html\"><span>Weiter</span>Ein Format schreiben: to</a>",
+"xkEs9FJHK7O71nma_tohXd":"<code>-&gt;save()</code> schreibt es in eine Datei und ergänzt <code>.csv</code>, wenn der Name keine Endung hat, und <code>@read</code> liest diese Datei wieder ein:",
 "z4WbYUqzF4Cq8FIf4XWCux":"<a class=\"prev\" href=\"../../guide/convert/both-at-once.html\"><span>Zurück</span>Beides auf einmal</a><a class=\"next\" href=\"../../guide/convert/csv-values.html\"><span>Weiter</span>CSV-Werte</a>"
 }

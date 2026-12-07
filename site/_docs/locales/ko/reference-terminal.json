@@ -44,6 +44,7 @@
 "cXOf2KGOnSI3cWc7uYorZr":"<a href=\"#el-table\"><span class=\"f-xml\">&lt;table&gt;</span><span class=\"f-ks\">table</span></a>",
 "fDo338o6qKZ5q35PmkiOl6":"<a href=\"#el-menu\"><span class=\"f-xml\">&lt;menu&gt;</span><span class=\"f-ks\">menu</span></a>",
 "gPdqIUbEIN12yrWRLyHjaU":"경로가 존재하지 않을 때 보여줄 메시지예요.",
+"hHT3Jn4r1FmO1EZbdq-RaU":"<code>rows</code> <span class=\"req\">필수</span>",
 "j8vJXEsXZ1VL3LG3n8D1jX":"true로 설정하면 1, 3처럼 여러 항목을 고를 수 있어요. 이때 변수는 메뉴 순서대로 선택한 항목의 목록이 돼요.",
 "jsdbxurJwSS0ufa6aqTpvo":"<a class=\"prev\" href=\"../reference/core.html\"><span>이전</span>KScript.Core</a><a class=\"next\" href=\"../reference/math.html\"><span>다음</span>KScript.Math</a>",
 "kBZPddYxiNE9E6WDWPGMAa":"<a class=\"anchor\" href=\"#cmd-underline\">#</a><code>@<span class=\"name\">underline</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",

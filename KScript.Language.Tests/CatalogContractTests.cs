@@ -211,7 +211,7 @@ namespace KScript.Language.Tests
             Assert.False(Catalog.GetElement("echo").Planned);
             Assert.Equal("KScript.Core", Catalog.GetElement("echo").Package);
             Assert.Equal("KScript.Terminal", Catalog.GetElement("input").Package);
-            Assert.Equal("KScript.IO", Catalog.GetCommand("read_text").Package);
+            Assert.Equal("KScript.IO", Catalog.GetCommand("read").Package);
             Assert.Equal("KScript.Math", Catalog.GetCommand("sqrt").Package);
         }
 

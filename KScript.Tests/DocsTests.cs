@@ -999,13 +999,13 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
     [Fact]
     public void Playground_keeps_files_in_their_own_folder_and_removes_it()
     {
-        PlaygroundResult result = Playground.Run("<import package=\"KScript.IO\" />\n<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @read_text('a.txt') } { @cwd() }</echo>");
+        PlaygroundResult result = Playground.Run("<import package=\"KScript.IO\" />\n<do>@write('a.txt', 'hello')</do>\n<echo>{ @read('a.txt') } { @cwd() }</echo>");
         Assert.Null(result.Error);
         string folder = result.Output.Trim().Split(' ', 2)[1];
         Assert.Contains("kscript-try-", folder);
         Assert.False(Directory.Exists(folder));
 
-        PlaygroundResult escape = Playground.Run("<import package=\"KScript.IO\" />\n<echo>{ @read_text('../../outside.txt') }</echo>");
+        PlaygroundResult escape = Playground.Run("<import package=\"KScript.IO\" />\n<echo>{ @read('../../outside.txt') }</echo>");
         Assert.Contains("Permission", escape.Error);
         Assert.Contains("the example's folder", escape.Error);
     }
@@ -1527,7 +1527,7 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         Directory.CreateDirectory(folder);
         try
         {
-            string sheet = "<let name=\"theme\" value=\"@read_json('theme.json')\" />\n"
+            string sheet = "<let name=\"theme\" value=\"@read('theme.json')\" />\n"
                 + "/* a comment */\n.p-{$name} { padding: {@rem($px)}; }\n"
                 + "@media {@up('md')} { .grid { display: grid; } }\n<if $vars.dark>\n:root { --surface: #111; }\n</if>\n";
             File.WriteAllText(Path.Combine(folder, "hl.js"), highlighter
@@ -1542,7 +1542,7 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
             Assert.Equal(0, process.ExitCode);
 
             Assert.Contains("<span class=\"hl-tag\">&lt;let</span>", html);
-            Assert.Contains("<span class=\"hl-cmd\">@read_json</span>", html);
+            Assert.Contains("<span class=\"hl-cmd\">@read</span>", html);
             Assert.Contains("<span class=\"hl-com\">/* a comment */</span>", html);
             Assert.Contains("<span class=\"hl-tag\">.p-</span><span class=\"hl-br\">{</span><span class=\"hl-var\">$name</span><span class=\"hl-br\">}</span>", html);
             Assert.Contains("<span class=\"hl-attr\">padding</span>", html);
@@ -1622,7 +1622,7 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         }
 
         // A missing file or folder is said in KScript's words, not .NET's.
-        PlaygroundResult missing = Playground.Run("import KScript.IO\necho @read_text('no/such/file.txt')", "kscript");
+        PlaygroundResult missing = Playground.Run("import KScript.IO\necho @read('no/such/file.txt')", "kscript");
         // The path in the message is the computer's own spelling of it (Windows gives the whole path).
         Assert.Contains("FileNotFound: There is no file at '", missing.Error);
         Assert.Contains("file.txt'", missing.Error);

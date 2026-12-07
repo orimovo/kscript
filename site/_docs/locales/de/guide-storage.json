@@ -11,6 +11,7 @@
 "3znTLjgELH1vQc8t0u87eM":"<a href=\"../guide/storage.html\" aria-current=\"page\">App-Ordner: KScript.Storage</a>",
 "4ltRh06mmeSV2j5nKXuUuo":"Binärdateien, Verschieben und Kopieren",
 "4nmvTVDUuDCQn4h1NPjSnO":"<code>@app_folders()</code> gibt alle Ordner als Map zurück, was für einen Befehl „Zeig mir, wo meine Dateien liegen“ praktisch ist:",
+"4vnXVraYpFvs6UWJX8JeBL":"<code>recent.json</code> wird als JSON gelesen, daher ist der Standardwert ebenfalls eine Liste. <code>-&gt;exists()</code> sagt dir, ob eine Datei oder ein Ordner vorhanden ist, und ohne Namen, ob der Ordner selbst schon existiert:",
 "5sWONiRDW1I-Eef3K1VnfS":"<a href=\"#moving-the-folders\">Die Ordner verschieben</a>",
 "5sWYcg5_xJQ7DHp29vtPn7":"<code>app.name</code> im nächstgelegenen <code>kscript.json</code>, dann in dessen <code>name</code> (siehe <a href=\"../../guide/projects.html\">Projekte</a>).",
 "6kodwuNGDqs5zifmAILdaE":"<a href=\"#reading-and-writing-files\">Dateien lesen und schreiben</a>",
@@ -18,6 +19,7 @@
 "7yqxhQGcD3SyY5Qtj8-rlE":"<a href=\"../../guide/storage/introduction.html\" aria-current=\"page\">Einführung</a>",
 "8A8uNxCIyazD14Ha-w244S":"<a href=\"#folders-inside-folders\">Ordner in Ordnern</a>",
 "9cowxCqa1GoDA0P7uyFIPp":"Dateien lesen",
+"A60ZbZByoCNiTcQ2boCPFk":"Ein Bild, eine pdf- oder zip-Datei wird als <code>base64</code>-Wert ihrer bytes gelesen, und <code>as: bytes</code> liest jede andere Datei auf diese Weise. <code>-&gt;write()</code> schreibt einen <code>base64</code>-Wert als seine bytes. <code>-&gt;file()</code> gibt eine Datei im Ordner als <a href=\"../../guide/language.html\">file-Wert</a> zurück, mit <code>.size</code>, <code>.modified</code>, <code>.mime</code> und den Dateimethoden. <code>-&gt;move()</code> und <code>-&gt;copy()</code> halten eine Datei im Ordner, und <code>overwrite</code> ersetzt das, was schon da ist:",
 "AURgkaBn1vDwHx-k3jzayv":"$config enthält die Einstellungen des Projekts aus dem Abschnitt config von kscript.json (siehe Einstellungen). Mit \"user_config\": true im Abschnitt app liest es zusätzlich config.json aus dem Konfigurationsordner der App, nach den eigenen Einstellungen des Projekts…",
 "Be0JOGuwM70THuzhHYgA_V":"<a href=\"../guide/storage/the-persons-own-settings.html\">Die eigenen Einstellungen der Person</a>",
 "BiwH5v1Gc2TAoyjEGx9aB9":"Ein Ordner hat außerdem die Felder <code>.app</code>, <code>.kind</code> und <code>.path</code> (den eigenen vollständigen Pfad), und er wird als sein Pfad ausgegeben. Wenn du mehr als diese Methoden brauchst, liefert <code>-&gt;path_of()</code> den vollständigen Pfad einer Datei, den du an KScript.IO übergeben kannst.",
@@ -26,6 +28,7 @@
 "DkZObqzcX1SSZeaxNjJmNs":"<a href=\"../../guide/storage/introduction.html\">Einführung</a>",
 "E3-jqR6wxOBzldF08GPWKE":"Ein Ordner enthält Methoden für die Dateien darin. Der Name einer Datei ist ihr Pfad innerhalb des Ordners, wobei auf allen Plattformen / zwischen Ordnern steht. Ein Name, der den Ordner verlassen würde, etwa …",
 "EBKbzucH-UtMMvfPEfO6qA":"<a href=\"../../reference/environment.html#env-kscript-project-data-root\"><code>KSCRIPT_PROJECT_DATA_ROOT</code></a> ist der Ordner für relative Pfade von Auth und SQLite in <code>kscript.json</code>, statt des Projektordners. Ein Pfad, der ihn verlässt, ist ein Fehler.",
+"FbqGZ0J-z7ka7lIlRe3cJx":"<code>-&gt;read()</code> liest eine Datei in dem Format, das ihre Endung angibt: <code>notes.txt</code> als text, <code>settings.json</code> als JSON, eine <code>.yaml</code>- oder <code>.csv</code>-Datei als Daten, und ein Bild als seine bytes. Wenn die Datei nicht da ist, bekommst du <code>null</code> oder den Standardwert, den du angibst:",
 "FmD58yDuBfFUMnOxsl1FX7":"<a href=\"#where-storage-works\">Wo Speicherung funktioniert</a>",
 "Fng4ZTGglInGDVCARK7GPj":"App-Ordner: KScript.Storage · KScript-Doku",
 "GABoXfDuyjc-LU9kVejSkh":"Die Probierkästen „try it“ in der Doku führen KScript.Storage nicht aus, weil es außerhalb des eigenen Ordners des Beispiels schreibt.",
@@ -37,6 +40,7 @@
 "J81X4F8jwxWlUo_-rCUjP4":"Verlauf, zuletzt verwendete Dateien, Fensterpositionen",
 "LFKCiA21lkkgsoIbntq1fW":"<a href=\"../../guide/storage/reading-and-writing-files.html\">Dateien lesen und schreiben</a>",
 "MayNXTcuYQc_-o5YLRNPDa":"Du darfst KScript.Storage in Skripten, Desktop-Apps und den Controllern von kscript serve verwenden. In einem Controller sind die Ordner der App der einzige Ort außerhalb des Site-Ordners, in den er schreiben kann. Seiten sind nur lesbar, sie können also aus dem Speicher lesen, aber nicht schreiben.",
+"NY6jxq8xPOM55Wg9g_7G24":"Ein Bild, eine pdf- oder zip-Datei wird als <code>base64</code>-Wert ihrer bytes gelesen, und <code>as: bytes</code> liest jede andere Datei auf diese Weise. <code>-&gt;write()</code> schreibt einen <code>base64</code>-Wert als seine bytes. <code>-&gt;file()</code> gibt eine Datei im Ordner als <a href=\"../guide/language.html\">file-Wert</a> zurück, mit <code>.size</code>, <code>.modified</code>, <code>.mime</code> und den Dateimethoden. <code>-&gt;move()</code> und <code>-&gt;copy()</code> halten eine Datei im Ordner, und <code>overwrite</code> ersetzt das, was schon da ist:",
 "Nkeg2dJ28x7weZe4rWfx1H":"<a class=\"prev\" href=\"../../guide/storage/reading-and-writing-files.html\"><span>Zurück</span>Dateien lesen und schreiben</a><a class=\"next\" href=\"../../guide/storage/where-storage-works.html\"><span>Weiter</span>Wo Speicherung funktioniert</a>",
 "O88VMBUskZJxXUe34h7Pdx":"<code>-&gt;folder()</code> liefert einen Ordner innerhalb dieses Ordners, mit denselben Methoden:",
 "OtqdOpnyZAcOyJendgUAF2":"Dateien lesen und schreiben",
@@ -84,6 +88,7 @@
 "qlnFPWdKEgFQQz_5ZO7MPM":"<code>-&gt;list()</code> liefert die Namen der Dateien, sortiert, etwa <code>['notes/a.txt', 'settings.json']</code>. Mit einem Platzhalter wie <code>'*.json'</code> listest du nur einige auf, und mit <code>recursive</code> schaust du auch in Unterordner. <code>-&gt;delete()</code> löscht eine Datei oder einen Ordner samt Inhalt und gibt true zurück, wenn etwas gelöscht wurde. <code>-&gt;clear()</code> löscht alles im Ordner und gibt zurück, wie viele Dateien es waren:",
 "r5CRhVyezkN4EPuuPEcqni":"Die eigenen Einstellungen der Person",
 "rTycI2uL1jwtGhjDj8Ud9D":"Die meisten Apps legen einige eigene Dateien an: Einstellungen, gespeicherte Daten, einen Cache, zuletzt geöffnete Dateien und Protokolle. Jedes Betriebssystem hat dafür einen eigenen Ort, und die Orte unterscheiden sich zwischen macOS, Windows und Linux…",
+"rYa5yir6CDCtpKcWBTf-la":"<code>-&gt;write()</code> schreibt text unverändert, und eine Liste oder Map im Format, das die Endung angibt (eingerücktes JSON für <code>counter.json</code>). Es schreibt neben die alte Datei und verschiebt dann die neue an ihren Platz, sodass ein Absturz nie eine halbe Datei hinterlässt. <code>append</code> hängt stattdessen text ans Ende einer Datei an:",
 "s5BoXP_fIa5I-NaE_Dqr10":"Zum Einstieg importierst du das Paket und fragst mit <code>@storage()</code> nach einem Ordner:",
 "uY6U6QS5lWjRxmVL6l-3rx":"Die meisten Apps legen einige eigene Dateien an: Einstellungen, gespeicherte Daten, einen Cache, zuletzt geöffnete Dateien und Protokolle. Jedes Betriebssystem hat dafür einen eigenen Ort, und die Orte unterscheiden sich zwischen macOS, Windows und Linux. KScript.Storage findet den richtigen für dich. Du nennst die Art des Ordners, und dein Skript liest und schreibt Dateien darin, ohne Pfade selbst zu bauen.",
 "ucvYzdjcxowtTw35Cd2nIr":"Zu welcher App die Ordner gehören",
@@ -104,5 +109,6 @@
 "yigcA7yqtZTYnasJVhzO_D":"Unter Windows gehören Einstellungen in den Roaming-Ordner <code>AppData</code>, damit sie dem Benutzer auf einen anderen Computer folgen, alles andere bleibt in <code>LocalAppData</code>. macOS hält Einstellungen, Daten und Status zusammen in Application Support, wie es Mac-Apps tun. Unter Linux wird der Ordnername klein geschrieben und mit Bindestrichen getrennt, sodass <code>Life Lab</code> zu <code>life-lab</code> wird, und die Variablen <code>XDG_*</code> werden verwendet, wenn sie einen absoluten Pfad enthalten.",
 "z5Si_6tV2aVcnNvsSOXrSV":"<a href=\"../../guide/storage/where-storage-works.html\" aria-current=\"page\">Wo Speicherung funktioniert</a>",
 "z6nOUDiMDno2P2vhE_1wJJ":"Auflisten, Löschen und Leeren",
-"zJZ16iQZrfLJuOMPoc7hds":"<a class=\"prev\" href=\"../../guide/storage/introduction.html\"><span>Zurück</span>Einführung</a><a class=\"next\" href=\"../../guide/storage/reading-and-writing-files.html\"><span>Weiter</span>Dateien lesen und schreiben</a>"
+"zJZ16iQZrfLJuOMPoc7hds":"<a class=\"prev\" href=\"../../guide/storage/introduction.html\"><span>Zurück</span>Einführung</a><a class=\"next\" href=\"../../guide/storage/reading-and-writing-files.html\"><span>Weiter</span>Dateien lesen und schreiben</a>",
+"zPi-wHf3DfakF4YQ7BEBKi":"Gib <code>-&gt;read()</code> mit <code>as:</code> einen Typ, dann prüft es die Form der Datei und macht ihre Objekte zu Datensätzen dieses Typs. Eine fehlende Datei gibt dir genau den Standardwert zurück, wie du ihn geschrieben hast, also mach den Standardwert zu einem Datensatz desselben Typs:"
 }

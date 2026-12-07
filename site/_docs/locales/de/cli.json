@@ -38,6 +38,7 @@
 "9L-AiCrhGurE6dgGf4X1n3":"Führt die fälligen Aufgaben zu Beginn jeder Minute aus, bis du mit Strg+C beendest. Laufende Aufgaben können dabei fertig laufen.",
 "9LG2GEFFxeT7JRU_kVcL2f":"<a href=\"#cli-agents\">kscript agents</a>",
 "9thzWcsCHuEeGrnhh2WipW":"Mehr unter <a href=\"guide/mcp.html\">KI-Assistenten (MCP)</a>.",
+"9xRaxroZ1ZmkwKtTDld0Mj":"Die Doku als Markdown ausgeben, statt einen Browser zu öffnen: eine Seite (http, KScript.IO, /guide/types), alles zu einem Namen (-&gt;map, @read, &lt;for&gt;) oder sonst die besten Treffer für die Wörter. Ohne Wörter alle Seiten. Automatisch an, wenn die Ausgabe von kscript an ein anderes Programm geht, etwa die Shell eines Coding-Agenten; --no-print startet trotzdem die Website.",
 "ABLeDpV1hmbpoqy9q_rDDk":"Befehlszeile",
 "AdkepRHTNbPSIsRKfxH5Sp":"Schreibt eine Migration nach database/migrations mit den Änderungen, die die Modelle verlangen und die die Migrationen noch nicht durchführen.",
 "Ais4zZIkD5MDZqUu6RmmU5":"Erstellt das Projekt für macOS, Windows und Linux.",

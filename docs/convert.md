@@ -175,13 +175,13 @@ echo $cheapest.fruit // 'apple': 3 is the lowest price
 
 ### It isn't a file
 
-`@read_csv` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read_csv($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
+`@read` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read($prices, as: csv)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
 
 ```kscript
 echo $prices->cells() // the rows, read from the text itself
 ```
 
-`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read_csv` reads that file back:
+`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read` reads that file back:
 
 ```kscript
 $prices->save('prices') // writes prices.csv

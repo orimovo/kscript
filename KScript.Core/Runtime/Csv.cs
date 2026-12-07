@@ -5,7 +5,7 @@ using Microsoft.VisualBasic.FileIO;
 namespace KScript.Runtime
 {
     /// <summary>
-    /// The one CSV reader and writer: @read_csv and @write_csv (KScript.IO) read and write files with it, and
+    /// The one CSV reader and writer: @read and @write (KScript.IO) read and write files with it, and
     /// <c>$text->convert(from: csv)</c> and <c>$rows->convert(to: csv)</c> work on text in memory.
     /// </summary>
     public static class Csv

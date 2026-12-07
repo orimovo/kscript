@@ -4,7 +4,7 @@ namespace KScript.Runtime
 {
     /// <summary>
     /// <c>csv</c>: text that holds valid CSV, such as a <c>```csv</c> block or <c>data: csv = 'name,age'</c>. It isn't
-    /// a file: <c>@read_csv</c> takes a path, and a csv value reads itself with <c>->cells()</c>.
+    /// a file: <c>@read</c> takes a path, and a csv value reads itself with <c>->cells()</c>.
     /// Two values are == when they hold the same cells, however they are quoted or end their lines.
     /// </summary>
     public sealed class CsvType : NativeType

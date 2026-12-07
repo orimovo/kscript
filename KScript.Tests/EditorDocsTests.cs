@@ -27,7 +27,7 @@ public sealed class EditorDocsTests
 
         fn load(path: string): Repo {
           try {
-            return @read_json($path, as: Repo)
+            return @read($path, as: Repo)
           } catch Shape {
             throw Validation(message: "{ $path } doesn't fit Repo")
           }
@@ -113,7 +113,7 @@ public sealed class EditorDocsTests
     public void Built_ins_have_docs_where_they_are_written_and_the_scripts_own_names_do_not()
     {
         // What a Cmd-click shows docs for, and what the KScript Docs pane follows the caret onto.
-        string[] builtIns = { "Shape", "Validation", "echo", "@read_json", "upper", "try", "catch", "throw", "string" };
+        string[] builtIns = { "Shape", "Validation", "echo", "@read", "upper", "try", "catch", "throw", "string" };
         string[] own = { "Repo", "load", "@load", "path", "repo", "name", "message", "err" };
         JsonObject At(string word)
         {
@@ -211,7 +211,7 @@ public sealed class EditorDocsTests
         var answers = Ask(Source(),
             Req(2, "kscript/docsForSuggestion", Suggest("upper()", "lower()")),
             Req(3, "kscript/docsForSuggestion", Suggest("load", "load", 1)),
-            Req(4, "kscript/docsForSuggestion", Suggest("@read_json", "@now")),
+            Req(4, "kscript/docsForSuggestion", Suggest("@read", "@now")),
             Req(5, "kscript/docsForSuggestion", Suggest("upper()", "")));
         Assert.Equal("string->lower", answers[2]["name"].GetValue<string>());
         // The script's own function: where it is declared, for the pane to show its doc comment and first lines.
@@ -242,7 +242,7 @@ public sealed class EditorDocsTests
 
     [Theory]
     [InlineData("echo", "echo", "statement", null)]
-    [InlineData("@read_json", "@read_json()", "function", "@read_json(")]
+    [InlineData("@read", "@read()", "function", "@read(")]
     [InlineData("string->upper", "->upper()", "method", "->upper(")]
     [InlineData("string", "string", "type", null)]
     [InlineData("email", "email", "type", null)]

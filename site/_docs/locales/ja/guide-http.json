@@ -85,6 +85,7 @@
 "9wWV_JCfJKBSbXLhI229bH":"<code>routes/api.kscript</code>、または先頭の<code>api.kscript</code>（もしくは<code>.ks.xml</code>）",
 "A27xB7s4gw6btbwSss7LO7":"<a href=\"#errors-and-status-codes\">エラーとステータスコード</a>",
 "A38JQmWILg38lYFUWitZV8":"ルーティング表を表示します。",
+"A6JY0EKPy1IE4Cf4qSc_Xr":"<code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code> などの <code>base64</code> 本文は、元のバイト列をそのまま送信します。コンテンツタイプは、指定しない限り <code>application/octet-stream</code> になります。",
 "AKpTsdyjkvcSzMKX_Nv1e0":"すべてのレスポンスのヘッダー",
 "AW-A1S4ihzZurqHWlfcKVJ":"<a href=\"#uploaded-files\">アップロードされたファイル</a>",
 "AgJg2wnMD91sCosxgZDjcJ":"<a href=\"#typed-input\">入力された文字</a>",

@@ -15,7 +15,7 @@ namespace KScript.Metadata
         /// <summary>Why it is deprecated, as a sentence, or empty.</summary>
         public string Message { get; }
 
-        /// <summary>What to use instead, as written in a script (<c>@read_text</c>, <c>-&gt;trim</c>, <c>path</c>), or null.</summary>
+        /// <summary>What to use instead, as written in a script (<c>@read</c>, <c>-&gt;trim</c>, <c>path</c>), or null.</summary>
         public string Replacement { get; }
 
         /// <summary>The replacement as a bare name (@, -&gt; and &lt; &gt; taken off), offered as a rename, or null.</summary>

@@ -101,7 +101,7 @@ namespace KScript.Language.Tests
         {
             string text = "$x = @";
             string path = Write("main.kscript", text);
-            CompletionItem read = Assert.Single(service.GetCompletions(service.Analyze(text, path), text.Length), i => i.Label == "read_text");
+            CompletionItem read = Assert.Single(service.GetCompletions(service.Analyze(text, path), text.Length), i => i.Label == "read");
             Assert.Equal("import KScript.IO\n", Assert.Single(read.AdditionalEdits).NewText);
         }
 

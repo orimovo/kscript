@@ -3,22 +3,25 @@ import KScript.Test
 
 describe(name: 'File paths') {
   test(name: 'a path is read from the script folder') {
-    $lines = @read_lines(./data/input.txt)
+    $lines = @read(./data/input.txt, as: lines)
     expect($lines, same: ['3', '7'])
-    expect(@read_lines( ./data/input.txt )->map(.to_number())->sum(), same: 10)
     expect(
-      @read_text(path: ./data/input.txt)->trim()->lines(),
+      @read( ./data/input.txt, as: lines )->map(.to_number())->sum(),
+      same: 10
+    )
+    expect(
+      @read(path: ./data/input.txt)->trim()->lines(),
       same: ['3', '7']
     )
   }
 
   test(name: 'two dots go up a folder') {
-    expect(@read_json(../rates.json).gbp, same: 1.25)
+    expect(@read(../rates.json).gbp, same: 1.25)
   }
 
   test(name: 'a path fills in values') {
     $day = 2
-    expect(@read_text(./data/days/day{ $day }.txt)->trim(), same: 'two')
+    expect(@read(./data/days/day{ $day }.txt)->trim(), same: 'two')
   }
 
   test(name: 'quoted and relative text still work') {

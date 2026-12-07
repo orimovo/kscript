@@ -145,9 +145,9 @@ namespace KScript.Language.Tests
         public void ResponsesAndFilesMapToTypes()
         {
             Assert.Equal("User", Show(Open("<import package=\"KScript.Net\" />\n" + Types + "<let name=\"r\" value=\"@api('https://x')->convert(from: json, as: User)\" />"), "r"));
-            Assert.Equal("User[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json', as: User)\" />"), "r"));
-            Assert.Equal("User", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json($path, as: User)\" />"), "r"));
-            Assert.Equal("{ login: string, id: number }[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read_json('users.json')\" />"), "r"));
+            Assert.Equal("User[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read('users.json', as: User)\" />"), "r"));
+            Assert.Equal("User", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read($path, as: User)\" />"), "r"));
+            Assert.Equal("{ login: string, id: number }[]", Show(Open("<import package=\"KScript.IO\" />\n" + Types + "<let name=\"r\" value=\"@read('users.json')\" />"), "r"));
             Assert.Equal("User", Show(Open(Types + "<let name=\"r\" value=\"'{}' |> convert(from: json, as: User)\" />"), "r"));
         }
 
@@ -155,10 +155,10 @@ namespace KScript.Language.Tests
         public void StorageJsonReturnsTheRequestedShape()
         {
             const string storage = "<import package=\"KScript.Storage\" />\n" + Types;
-            Assert.Equal("User", Show(Open(storage + "<let name=\"r\" value=\"@storage()->read_json('user.json', as: User)\" />"), "r"));
-            Assert.Equal("User[]", Show(Open(storage + "<let name=\"r\" value=\"@storage() |> read_json('users.json', [], 'User[]')\" />"), "r"));
-            Assert.Contains("User", Labels(storage + "<echo>{ @storage()->read_json('user.json', as: ‸) }</echo>"));
-            AssertClean(Open(storage + "<echo>{ @storage()->read_json('user.json', default: null, as: User).login }</echo>"));
+            Assert.Equal("User", Show(Open(storage + "<let name=\"r\" value=\"@storage()->read('user.json', as: User)\" />"), "r"));
+            Assert.Equal("User[]", Show(Open(storage + "<let name=\"r\" value=\"@storage() |> read('users.json', [], 'User[]')\" />"), "r"));
+            Assert.Contains("User", Labels(storage + "<echo>{ @storage()->read('user.json', as: ‸) }</echo>"));
+            AssertClean(Open(storage + "<echo>{ @storage()->read('user.json', default: null, as: User).login }</echo>"));
         }
 
         [Fact]

@@ -30,7 +30,7 @@ kscript-vscode.vsix` installs a local build.
 ### Docs for built-ins
 
 Built-ins have no source to go to, so the server tells a client which built-in is at a spot (`Shape`, `Validation`,
-`echo`, `@read_json`, `->count`, `string`) through `kscript/docsAt`. `LanguageService.GetDocsTarget` finds it: the word
+`echo`, `@read`, `->count`, `string`) through `kscript/docsAt`. `LanguageService.GetDocsTarget` finds it: the word
 whose hover links to the docs, never a name the script declares itself, which keeps its usual go to definition. The server answers the
 editor's docs requests from the same docs as `kscript docs` and `kscript mcp`, built in the background a few seconds
 after it starts (`EditorDocs` in KScript.Docs, handed to the server by `kscript lsp`, so compiled programs never load it):
@@ -63,7 +63,7 @@ editor underlines them all the time.
 ### Types
 
 `TypeInference` gives every expression a `TypeShape`: a type, the fields of a map and the item shape of a list.
-Shapes come from literals, the catalog's return types, `@read_json` files, loop and lambda items, parameter
+Shapes come from literals, the catalog's return types, `@read` JSON files, loop and lambda items, parameter
 types and defaults, and what functions return (`Analyzer.Types.cs`). A function's return type comes from its
 `value` or its `<return>`s; because a call can come before the function, `Analyzer.Analyze` repeats the analysis
 (at most five passes) until the return types stop changing. Imported files are analysed for their functions'

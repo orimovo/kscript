@@ -337,6 +337,7 @@
 "m2L5ozO82my2sAfOOFk5N3":"마이그레이션을 직접 작성하려면 <code>kscript make migration add_bio_to_users</code>가 빈 마이그레이션을 만들어 줍니다.",
 "m6jPpBE9HsUAlCk0dJEsmZ":"<code>label =&gt; $first + ' ' + $last</code>처럼 계산되는 필드는 저장되지 않습니다. 레코드를 읽을 때마다 그때그때 계산됩니다.",
 "mH4zOchUXdwiNkhcfFXRVO":"<a href=\"../../guide/data/raw-sql.html\" aria-current=\"page\">원시 SQL</a>",
+"mQOGa8ufxnECX7D5wBxx_R":"<code>Run</code> 블록에서는 스크립트가 할 수 있는 것은 무엇이든 쓸 수 있어요. 예를 들어 파일에서 행을 읽는 <code>@read()</code>나 모델의 <code>-&gt;create()</code>를 쓸 수 있어요. 블록의 쿼리는 마이그레이션 트랜잭션 안에서 실행되므로, 실패하면 마이그레이션의 다른 단계도 함께 되돌려져요.",
 "mWQ1kqK14G31dU1HqTxJ9Q":"많은 테이블이 필요로 하는 두 가지는 KScript.Data가 제공하는 믹스인으로 쓸 수 있어요. 모델은 다른 <a href=\"#extending-models\">base</a>와 마찬가지로 이들을 확장해요.",
 "mkMJqsNr-sKK_sfOFPsNZm":"KScript.Auth는 두 개의 모델도 제공합니다. 사용자를 저장할 수 있는 <code>User</code>와 계정이 없는 사람을 위한 <code>Guest</code>입니다.",
 "mmEBwY3BGjUF5DPSj1NXKU":"조건에서 관계 사용하기",

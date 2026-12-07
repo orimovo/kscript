@@ -152,12 +152,12 @@ An action is a command, so its result can be used in an expression.
 
 | Before | Now |
 | --- | --- |
-| the `write` statement | `@write_text(path, text)`, `@append_text(path, text)` or `@write_json(path, value)` (KScript.IO) |
+| the `write` statement | `@write(path, value)`, or `@write(path, text, append)` to add to the end (KScript.IO) |
 | the `move` and `copy` statements | `@move(from, to)`, `@copy(from, to)` (KScript.IO) |
 | the `delete` statement | `@delete(path)` (KScript.IO) |
 | the `mkdir` statement | `@create_folder(path)` (KScript.IO) |
 | the `assert` statement | `@assert(condition, message?)` (KScript.Test) |
-| the `stylesheet` statement | `@stylesheet(path, vars?)`, which returns the CSS: `@write_text('site.css', @stylesheet('theme.ks.css'))` (KScript.Style) |
+| the `stylesheet` statement | `@stylesheet(path, vars?)`, which returns the CSS: `@write('site.css', @stylesheet('theme.ks.css'))` (KScript.Style) |
 | the `dispatch` statement | the job's own method: `SendWelcome(user_id: 7)->dispatch()`, with `delay:`, `at:`, `queue:` or `connection:` (KScript.Queue) |
 | the `download` statement | `@download(url, to)`, which returns the path of the file it saved (KScript.Net) |
 | the `redirect` statement | `return @redirect(/thanks)` in a controller (KScript.Http); `<respond redirect="/thanks" />` in a page |
@@ -193,6 +193,10 @@ Argument names are `snake_case`. A hyphenated name is an error that says the new
 | `@config('database.port', 5432)` | `$config.database.port`, or `$config->get('database.port', 5432)` |
 | `@exit(1)`, `@error('Too short')` | `exit 1`, `throw Validation "Too short"` |
 | `@transaction(...)` | the `transaction` statement, or `$db->transaction(fn)` |
+| `@read_text(p)`, `@read_json(p)`, `@read_yaml(p)`, `@read_env(p)`, `@read_csv(p)`, `@read_bytes(p)` | `@read(p)`: the format comes from the extension (JSON, YAML, CSV, .env, bytes for images, pdf and zip, else text), and `as:` names it for any other file: `@read(p, as: json)`. `@read(p, as: Repo[])` checks the data against a type, and `@read(p, not header)` reads a csv with no header line |
+| `@read_lines(p)`, `@read_markdown(p)` | `@read(p, as: lines)`, `@markdown(@read(p))` |
+| `@write_text(p, t)`, `@write_json(p, v)`, `@write_yaml(p, v)`, `@write_csv(p, rows, headers)`, `@write_bytes(p, b)` | `@write(p, value)`: text is written as it is, a base64 value as its bytes, and lists and maps in the format the extension names; `as:` names it, and `headers:` picks a csv's columns |
+| `@append_text(p, t)`, `@write_atomic(p, v)` | `@write(p, t, append)`, `@write(p, v, atomic)` |
 
 ## Methods and fields
 
@@ -241,6 +245,8 @@ A plain fact about a value is a field, read with a dot and no brackets: `$file.n
 | a list | `->most_common(count?)` | `->common(count?)`, or `->common(count?, least)` for the rarest first |
 | a number | `-5->abs()` read as `-(5->abs())`, which is `-5` | a minus written straight onto a number is part of it, so `-5->abs()` is `5`; `-$x->abs()` still negates what `->abs()` gives |
 | json | `->parse()` | `->convert(from: json)` |
+| a file | `->read_text()`, `->read_lines()`, `->read_json(as?)`, `->read_bytes()`, `->write_text(t)` | `->read()`, `->read(as: lines)`, `->read(as?)`, `->read(as: bytes)`, `->write(value)`: the format comes from the extension, as for `@read()` |
+| an app folder | `->read_json(name, default?, as?)`, `->read_bytes(name)`, `->write_json(name, v)`, `->write_bytes(name, b)`, `->append(name, t)` | `->read(name, default?, as?)`, `->read(name, as: bytes)`, `->write(name, v)`, `->write(name, b)`, `->write(name, t, append)`. `->read()` reads `settings.json` as JSON now, so `->read(name, as: text)` gives its text |
 | text, a response | `->json(as?)`, `->yaml()`, `->csv(header?, as?)`, `->markdown()` | `->convert(from: json, as?)`, `->convert(from: yaml)`, `->convert(from: csv, not header, as?)`, `->convert(from: markdown, to: html)`; `->from(type: json)` is the short form |
 | any value | `->to_json(indented?)`, `->to_yaml()`, a list's `->to_csv(headers?)` | `->convert(to: json, indented)`, `->convert(to: yaml)`, `->convert(to: csv, headers: [...])`; `->to(type: json)` is the short form |
 | a document, markdown, latex | `->html()`, `->latex()`, `->markdown()` | `->convert(to: html)`, `->convert(to: latex)`, `->convert(to: markdown)` |

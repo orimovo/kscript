@@ -51,7 +51,7 @@ Inside a CSS string, a `<` is plain text, so `content: "<b>"` and an inline SVG 
 A stylesheet may read its values from anywhere a script can:
 
 - A variable: `{$name}`.
-- A JSON file: `<let name="theme" value="@read_json(./theme.json)" />`.
+- A JSON file: `<let name="theme" value="@read(./theme.json)" />`.
 - Project configuration: `{$config.theme.accent}`.
 - Build arguments: `{$vars.dark}`, set by `kscript css --var dark=true`.
 
@@ -62,7 +62,7 @@ Here a theme file drives the whole stylesheet:
 ```
 
 ```css
-<let name="theme" value="@read_json(./theme.json)" />
+<let name="theme" value="@read(./theme.json)" />
 :root {
   { @css_vars($theme.colors, 'color') }        /* --color-primary: #3355ff; --color-surface: #ffffff; */
 }
@@ -178,7 +178,7 @@ A script may compile a stylesheet too. `@stylesheet()` returns the CSS as text, 
 import KScript.IO
 import KScript.Style
 
-@write_text(./public/theme.css, @stylesheet('theme.ks.css', { dark: true }))
+@write(./public/theme.css, @stylesheet('theme.ks.css', { dark: true }))
 ```
 
 ### Serving stylesheets

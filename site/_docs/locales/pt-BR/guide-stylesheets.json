@@ -88,6 +88,7 @@
 "qaaQUp87awgdiXsxZodO9U":"<code>&lt;let&gt;</code>, <code>&lt;if&gt;</code> e <code>&lt;for&gt;</code> funcionam como num script. Mantenha cada uma em sua própria linha entre regras CSS. Uma tag sozinha na linha não deixa linha em branco para trás:",
 "rArM2kkOVVJpe5UUovKX5-":"<a href=\"../guide/stylesheets/introduction.html\">Introdução</a>",
 "rZENfXUbcZNVuCsS2PMZXN":"<a href=\"../guide/stylesheets/breakpoints.html\">Pontos de quebra</a>",
+"rhHumiIDqjLajHdAzsCf9F":"Um arquivo JSON: <code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>.",
 "sFswVFilgwXk0MMYhy979T":"Cores · Documentação do KScript",
 "sH4nDiqKu-CzcCFgK3_jVw":"@up() inicia uma media query em um breakpoint, @down() encerra uma logo abaixo dele, e @between() cobre um intervalo cujo limite superior não é informado:",
 "sqob9vDdLGrGngjt30XzDT":"<a href=\"#colours\">Cores</a>",

@@ -43,6 +43,7 @@
 "ccltocO2Un8e4kSVBg-D7H":"Converte la risposta: string (predefinito), int, number, bool, email, handle, uuid o password. Una password non viene mai mostrata di nuovo.",
 "dJZLoU9RK1UbKAgZSqCNWb":"<a class=\"anchor\" href=\"#cmd-color\">#</a><code>@<span class=\"name\">color</span>(<span class=\"param\">text</span>, <span class=\"param\">color</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "dZzV2xlmKKoI68hnaF5-Ry":"<a href=\"#el-task\"><span class=\"f-xml\">&lt;task&gt;</span><span class=\"f-ks\">task</span></a>",
+"e3WLcNka6AuTnEXY5oPA4X":"<code>rows</code> <span class=\"req\">obbligatorio</span>",
 "e5OEiMDV8-uGAQRMM-n8uF":"<a href=\"#cmd-dim\">@dim</a>",
 "emDw5pdoVHj6HY3ZbfyFta":"<a href=\"#elements\">16 <span class=\"f-xml\">elementi</span><span class=\"f-ks\">istruzioni</span></a><a href=\"#commands\">7 comandi</a><a href=\"#methods\">1 metodo</a>",
 "gvNomP3_89D7zNqNvbu0or":"Cosa fa l'attività, ad esempio Copia dei file.",

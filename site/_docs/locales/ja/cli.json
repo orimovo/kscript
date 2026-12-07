@@ -27,6 +27,7 @@
 "3pjNc9o_EWbtbTUxd8-c4P":"このバージョンが最新でも、インストールします。",
 "4EdkyTU065ItQpZtOB2Aop":"<a href=\"#cli-routes\">kscript routes</a>",
 "4FlP45_IyEBGO5LMH1m03w":"キュー(またはすべてのキュー)の待機中のジョブを削除します。",
+"4TzmDFS1pKKy_2olJxXtA9":"ブラウザーを開く代わりに、ドキュメントを Markdown で出力します。ページ（http、KScript.IO、/guide/types）、名前に関するすべて（-&gt;map、@read、&lt;for&gt;）、それ以外は単語に最も合う結果です。単語がなければ全ページの一覧です。kscript の出力がコーディングエージェントのシェルなど別のプログラムに渡るときは自動で有効になります。--no-print を付けるとそれでも Web サイトを起動します。",
 "4XvgWz9kppEDh1_fMrn_fd":"queue と併用: 書き込み先となるデータベースキューの接続(既定値: database)。",
 "4c961uD7zU2GJXYN9Xa0W8":"クォート内のコードを実行し、3 を表示します。",
 "4obYco5NHPciUb2hv0MAr_":"rollback と併用: 最後の n 件の migration を取り消します。",

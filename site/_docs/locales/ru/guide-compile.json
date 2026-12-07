@@ -7,6 +7,7 @@
 "1a_DQuChmtcHXKLPv-KKch":"Сайт <code>kscript serve</code> становится программой, которая его обслуживает.",
 "2kytth3WVxuraH26RnPcr3":"<a href=\"../../guide/compile/targets.html\">Цели</a>",
 "2xcbD3fonTBOI1s9KeFGCG":"Что хранит программа · Документация KScript",
+"30ooetKZ4_OxTkWlMTo5uX":"Каждая программа — это один файл, за исключением приложения для Mac, которое представляет собой <code>.app</code>-папку вокруг одного файла. Программа содержит скрипт, импортируемые им скрипты и все остальные файлы в её папке или проекте, например данные, страницы и изображения, поэтому <code>import</code>, <code>@read</code> и страницы работают так же, как с <code>kscript</code>. Аргументы, с которыми запускается программа, — это <code>$args</code> скрипта.",
 "3VnSh0nLaHwlTlJsPNr6kC":"Что хранит программа",
 "3hR6OoUu2vHDIa5_rA0lXM":"Убедитесь, что программа является исполняемой после копирования (<code>chmod +x</code>). Чтобы добавить настольное приложение в ваш лаунчер, скопируйте <code>Name.desktop</code> в <code>~/.local/share/applications</code>, <code>Name.png</code> в <code>~/.local/share/icons</code>, а саму программу в папку на вашем <code>PATH</code>, например <code>~/.local/bin</code>.",
 "3sg8vhd8mdfEnvE_bwWcVz":"В проекте раздел app в kscript.json описывает программу:",

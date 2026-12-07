@@ -49,6 +49,7 @@
 "jWG7fBLIDGJyBWEk8mDioq":"<a href=\"#el-progress\"><span class=\"f-xml\">&lt;progress&gt;</span><span class=\"f-ks\">progress</span></a>",
 "lKw3lsE3kEwEQeSSNXV0hJ":"<a href=\"#el-bullets\"><span class=\"f-xml\">&lt;bullets&gt;</span><span class=\"f-ks\">bullets</span></a>",
 "lSQyOggKHlwB7GIQmons3i":"<a href=\"#cmd-color\">@color</a>",
+"mwMdry_qFN8_vjvp7ZILg_":"<code>rows</code> <span class=\"req\">obligatoire</span>",
 "n9u-_IF19wUq7c4Te9unrn":"Affiche une liste de tables (ou de listes) sous forme de tableau avec bordures, comme kscript queue status. Il accepte les mêmes lignes, colonnes, align et header que le Table d'un document.",
 "o8UMx9EvTtcGaM-kahoObZ":"Demande une ligne de saisie et la stocke. Le texte de l'élément est l'invite. Avec <code>type</code>, la réponse est convertie et redemandée tant qu'elle n'est pas valide.",
 "pJyevxar_5mpXp1heuZTpE":"La variable qui reçoit le chemin.",
