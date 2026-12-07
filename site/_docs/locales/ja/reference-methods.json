@@ -2891,6 +2891,7 @@
 "vioLQaDPMbDlnWLX6hZa9g":"stock",
 "vjaxwvNlWcAUU9OIk4V6LX":"<a class=\"anchor\" href=\"#m-latest\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">latest</span>(<span class=\"param\">column?: Self.fields</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/query.html\">query</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
 "vkR99N0OueFhZfN8oCb_PA":"<a href=\"#m-edge\">-&gt;edge</a>",
+"vl26I2URc6PElVAqNumTr1":"<code>as</code> にも同じ型を書けるので、ペアのリストを一度に一方向のグラフにできます:",
 "vmsNb0JkkOY8TfslhD8M-o":"値の保存先です。memory、file、database のいずれかになります。",
 "vrSPO5lJegqzgnp2e6ee58":"<a href=\"../../reference/methods/hex.html\" aria-current=\"page\">hex</a>",
 "vu7iudsB1LkevJK9jbOiGz":"<a class=\"anchor\" href=\"#m-select\">#</a><code><span class=\"recv\">query</span>-&gt;<span class=\"name\">select</span>(<span class=\"param\">columns...: Self.fields</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/query.html\">query</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",

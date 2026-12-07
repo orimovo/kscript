@@ -2400,6 +2400,7 @@
 "lQHxOJQmM1BSan6Qg7tkm5":"<a href=\"../../reference/methods/list.html\" aria-current=\"page\">list</a>",
 "lQXWkNK0TPx2VAjK-3zyXk":"<code>-&gt;clear()</code> забывает перехваченную до сих пор почту и возвращает, сколько было сообщений. Используйте его между двумя шагами теста, чтобы проверки второго шага видели только почту второго шага:",
 "lRGH54KC9poEzuqOxvDyvN":"<a class=\"anchor\" href=\"#m-is-saved\">#</a><code><span class=\"recv\">record</span>-&gt;<span class=\"name\">is_saved</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/bool.html\">bool</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
+"lTY5B6UQLxKRyu5Zw2KvhV":"<code>as</code> принимает тот же тип, поэтому список пар за один шаг становится однонаправленным графом:",
 "lUSQITx5IBU1qfhnNFT-0c":"<a href=\"#m-with-type\">-&gt;with_type</a>",
 "lWNlhWrXcdKolFPLQz6CH_":"<a href=\"../../reference/methods/password.html\" aria-current=\"page\">password</a>",
 "lYD-YKzoqpSQzk1ii3qELU":"<a class=\"anchor\" href=\"#m-oldest\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">oldest</span>(<span class=\"param\">column?: Self.fields</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/query.html\">query</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",

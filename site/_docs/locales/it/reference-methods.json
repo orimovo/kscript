@@ -984,6 +984,7 @@
 "JEAUuk67nYl_amhq1QY7_u":"<a class=\"anchor\" href=\"#m-to-map\">#</a><code><span class=\"recv\">list</span>-&gt;<span class=\"name\">to_map</span>(<span class=\"param\">fn(item)</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span>",
 "JIyMbB1mloLFC6FElUGnTa":"<code>-&gt;count()</code> restituisce quante righe ha ogni gruppo. Le condizioni prima di <code>-&gt;group_by()</code> contano solo le righe che corrispondono, come i libri disponibili in magazzino in ogni genere:",
 "JKSCUYWOvRR5gAB3cpEM0_":"<a class=\"type\" href=\"../../reference/methods/regex.html\">regex</a>",
+"JLgaFo2RJRkDtB_eeINy1t":"<code>as</code> accetta lo stesso tipo, quindi una lista di coppie diventa un grafo orientato in un solo passo:",
 "JN4F20HKd0CFFJIIC5ayyl":"<a href=\"#m-contrast-ratio\">-&gt;contrast_ratio</a>",
 "JNOMcwBpgOlL6YvyhCEivu":"Gli argomenti possono essere con nome: <code>-&gt;first_or_new(…, values: …)</code>.",
 "JOqbPcYck_tCJm8P1yE0ut":"<code>page</code> <span class=\"opt\">facoltativo</span>",
