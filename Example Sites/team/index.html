@@ -1,4 +1,4 @@
-<let name="people" value="@read_json('data/people.json')" />
+<let name="people" value="@read('data/people.json')" />
 <let name="oldest" value="$people->max(by: .age)" />
 
 <layout path="_layout.html" title="Home">

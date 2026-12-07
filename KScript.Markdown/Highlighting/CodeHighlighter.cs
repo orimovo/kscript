@@ -29,7 +29,7 @@ namespace KScript.Markdown.Highlighting
             ("hl-num", "a number, true, false or null"),
             ("hl-kw", "a keyword: fn, if, return, import"),
             ("hl-op", "an operator: =, +, =>, ->"),
-            ("hl-fn", "a function or command: @read_json, ->map, echo"),
+            ("hl-fn", "a function or command: @read, ->map, echo"),
             ("hl-type", "a type: string, int, Note"),
             ("hl-var", "a variable: $name"),
             ("hl-tag", "an HTML or XML tag"),

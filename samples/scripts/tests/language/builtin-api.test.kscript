@@ -9,22 +9,22 @@ type TicketRow {
 
 fn round_trip(folder: any) {
   $table = $folder->join('tickets.csv')
-  @write_csv($table, [{ title: "A, { @char_of(10) }B", number: 7 }])
-  $rows = @read_csv($table, as: TicketRow)
+  @write($table, [{ title: "A, { @char_of(10) }B", number: 7 }])
+  $rows = @read($table, as: TicketRow)
   expect($rows->first().number, same: 7)
   expect($rows->first().title, same: "A, { @char_of(10) }B")
 
   $payload: base64 = 'AAH/AA=='
   $binary = $folder->join('payload.bin')
-  @write_bytes($binary, $payload)
-  expect(@read_bytes($binary)->to_string(), same: 'AAH/AA==')
-  @write_atomic($binary, 'done')
-  expect(@read_text($binary), same: 'done')
+  @write($binary, $payload)
+  expect(@read($binary, as: bytes)->to_string(), same: 'AAH/AA==')
+  @write($binary, 'done', atomic)
+  expect(@read($binary, as: text), same: 'done')
   return $folder
 }
 
 fn fail_in_temp(file: any) {
-  @write_text($file, 'temporary')
+  @write($file, 'temporary')
   throw Validation "{ $file.path }"
 }
 

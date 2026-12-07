@@ -368,7 +368,7 @@ namespace KScript.Runtime
 
             /// <summary>
             /// Adds notes for coding agents to commands, methods and elements registered above, keyed like
-            /// <see cref="Examples"/> (<c>"@read_json"</c>, <c>"list->map"</c>) or <c>"&lt;each&gt;"</c> for an element.
+            /// <see cref="Examples"/> (<c>"@read"</c>, <c>"list->map"</c>) or <c>"&lt;each&gt;"</c> for an element.
             /// <c>kscript agents</c> writes them into AGENTS.md and .kscript/agents. Keep each note to one short line:
             /// agents read every one, so they cost tokens. A key that names nothing is an error here.
             /// </summary>
@@ -409,7 +409,7 @@ namespace KScript.Runtime
             /// warn where it is used, completion shows it struck through, and the reference labels it. <paramref name="key"/>
             /// names a command (<c>@name</c>), a method (<c>string->name</c>), an element (<c>&lt;name&gt;</c>), or one of
             /// their parameters or attributes: <c>@name(param)</c>, <c>string->name(param)</c>, <c>&lt;name attr&gt;</c>.
-            /// <paramref name="replacement"/> is what to use instead, as written in a script (<c>@read_text</c>, <c>path</c>).
+            /// <paramref name="replacement"/> is what to use instead, as written in a script (<c>@read</c>, <c>path</c>).
             /// A key that names nothing is an error here, so a removed parameter can't leave a stale deprecation behind.
             /// </summary>
             public void Deprecate(string key, string message, string replacement = null)

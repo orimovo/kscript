@@ -20,7 +20,7 @@ namespace KScript.Language.Tests
         {
             List<string> methods = Complete("import KScript.IO\n$f = @file('a.txt')\n$x = $f->‸");
             Assert.Contains("sha256", methods);
-            Assert.Contains("read_bytes", methods);
+            Assert.Contains("read", methods);
             Assert.Contains("move_to", methods);
             Assert.Contains("delete", methods);
             Assert.DoesNotContain("mime", methods);
@@ -32,8 +32,9 @@ namespace KScript.Language.Tests
         public void Storage_offers_bytes_file_move_and_copy()
         {
             List<string> methods = Complete("import KScript.Storage\n$d = @storage(data)\n$x = $d->‸");
-            Assert.Contains("write_bytes", methods);
-            Assert.Contains("read_bytes", methods);
+            Assert.Contains("write", methods);
+            Assert.Contains("read", methods);
+            Assert.DoesNotContain("write_bytes", methods);
             Assert.Contains("file", methods);
             Assert.Contains("copy", methods);
             Assert.Contains("move", methods);

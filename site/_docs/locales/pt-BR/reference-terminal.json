@@ -6,6 +6,7 @@
 "5s7A6QwprvHCZQkItBBqRi":"Exibe uma lista de mapas (ou de listas) como tabela com bordas, como kscript queue status. Aceita as mesmas linhas, colunas, align e header da Table de um documento.",
 "5x0BY3THMtZcRY8Y2BVKA1":"<a href=\"#el-success\"><span class=\"f-xml\">&lt;success&gt;</span><span class=\"f-ks\">success</span></a>",
 "6Mpb6CWUmc2jKvF60TsA2B":"<code>total</code> <span class=\"req\">obrigatório</span>",
+"6m81s1Mrmq-_YTxgyTEEXI":"<code>rows</code> <span class=\"req\">obrigatório</span>",
 "8FbgOpQmmvVwB1TgGKyv1y":"<a href=\"#cmd-terminal-width\">@terminal_width</a>",
 "8jPJb7DXTW9rp79Q14YvRf":"<a class=\"anchor\" href=\"#cmd-italic\">#</a><code>@<span class=\"name\">italic</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "9nsODOaxYghwxwndkp8EZf":"<a class=\"anchor\" href=\"#cmd-underline\">#</a><code>@<span class=\"name\">underline</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",

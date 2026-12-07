@@ -60,6 +60,7 @@
 "mqEoiClLfvHFlp5Emruldc":"Аргументы можно передавать по имени: <code>@color(…, color: …)</code>.",
 "ojvXaJ47Dez0XPnb5lVcrO":"<a href=\"#elements\">16 <span class=\"f-xml\">элементов</span><span class=\"f-ks\">инструкций</span></a><a href=\"#commands\">7 команд</a><a href=\"#methods\">1 метод</a>",
 "pAqEj-3ppUXY099rePx30d":"<a href=\"#el-pause\"><span class=\"f-xml\">&lt;pause&gt;</span><span class=\"f-ks\">pause</span></a>",
+"pDetSD0vauwEP8CPkZTFSH":"<code>rows</code> <span class=\"req\">обязательный</span>",
 "sfuXhHl3sKU1DRxP8dxkB0":"<a class=\"anchor\" href=\"#cmd-color\">#</a><code>@<span class=\"name\">color</span>(<span class=\"param\">text</span>, <span class=\"param\">color</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">строка</a></span>",
 "t7LCHJFw-scU5Jezg_fitU":"Что сказать, если ответ не подходит под тип.",
 "v4jvtZNadZYiPusuSrq6F_":"Варианты: список или словарь (ключ показывается, значение сохраняется).",

@@ -77,6 +77,7 @@
 "m_k17ruwQ3gY2bh6CXPxI5":"<code>.ks.scss</code> または <code>.ks.sass</code> のスタイルシートは通常の Sass にコンパイルされ、その後プロジェクト自身の Sass コンパイラーで処理されます。プロジェクトの Sass コンパイラーが実行される前に、KScript のソースに対して <code>kscript css</code> を実行してください。",
 "meMEL1iC0Yrbscl82863bv":"色のヘルパーは、色名、#rgb、#rrggbb、#rrggbbaa、rgb()、hsl() を受け取ります。",
 "niRxBhKKTRA200QKotNL5N":"<a href=\"../../guide/stylesheets/custom-properties.html\">カスタムプロパティ</a>",
+"nmW8KmPgGiZ_1Nc1yYI_WG":"JSONファイルの場合：<code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>。",
 "oTEP6IXdzkbgAhevhf5Pct":"<a href=\"../guide/stylesheets/custom-properties.html\">カスタムプロパティ</a>",
 "pCyA1qvdoWkZ73MOGPOnlp":"スタイルシートは、スクリプトが参照できる場所であればどこからでも値を読み込むことができます:",
 "qeh2MzzuzsNryKcSwtv5Wo":"ブレークポイントを変更したり独自のものを追加したりするには、スタイルシートの冒頭近くで <code>breakpoints</code> を設定します。名前を指定しなかったものはそのままのままです:",

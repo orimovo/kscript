@@ -28,7 +28,7 @@ public sealed class EditorDocsTests
 
         fn load(path: string): Repo {
           try {
-            return @read_json($path, as: Repo)
+            return @read($path, as: Repo)
           } catch Shape {
             throw Validation(message: "{ $path } doesn't fit Repo")
           }
@@ -121,7 +121,7 @@ public sealed class EditorDocsTests
         var docsLinks = links.Where(l => l["target"].GetValue<string>().StartsWith("command:" + Popup + "?", StringComparison.Ordinal)).ToList();
         var words = docsLinks.Select(l => WordAt(l["range"])).ToList();
 
-        foreach (string word in new[] { "Shape", "Validation", "echo", "@read_json", "upper", "try", "catch", "throw", "string" })
+        foreach (string word in new[] { "Shape", "Validation", "echo", "@read", "upper", "try", "catch", "throw", "string" })
             Assert.True(words.Contains(word), word + " is not a link: " + string.Join(", ", words));
         Assert.Equal(2, words.Count(w => w == "Validation"));
         // The script's own type and function go to their definitions, as before; variables and fields aren't built-ins.
@@ -216,7 +216,7 @@ public sealed class EditorDocsTests
 
     [Theory]
     [InlineData("echo", "echo", "statement", null)]
-    [InlineData("@read_json", "@read_json()", "function", "@read_json(")]
+    [InlineData("@read", "@read()", "function", "@read(")]
     [InlineData("string->upper", "->upper()", "method", "->upper(")]
     [InlineData("string", "string", "type", null)]
     [InlineData("email", "email", "type", null)]

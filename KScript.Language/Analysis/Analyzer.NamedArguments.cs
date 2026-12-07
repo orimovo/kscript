@@ -19,7 +19,7 @@ namespace KScript.Language.Analysis
         internal readonly record struct ParameterSlot(string Name, bool Required, bool Variadic, bool Flag = false, IReadOnlyList<string> Values = null, string TypeName = null,
             IReadOnlyList<string> ItemValues = null, string RawText = null, string Type = null, bool AcceptsModel = false, bool OptionalNativeCallback = false,
             bool ScriptParameter = false, TypeArgumentConstraint TypeConstraint = TypeArgumentConstraint.None, Signature FunctionSignature = null, bool NonEmptyText = false,
-            int Group = -1, bool GroupOptional = false, bool PositionalOnly = false, bool UsesResult = false)
+            int Group = -1, bool GroupOptional = false, bool PositionalOnly = false, bool UsesResult = false, IReadOnlyList<string> TypeWords = null)
         {
             /// <summary>The parameter as <see cref="BindingPlan"/> sees it, as the runtime binds it.</summary>
             public BindingSlot Plan => new BindingSlot(Name, Required, Variadic, IsEnum ? Values : null, RawText) { NamedOnly = InGroup, PositionalOnly = PositionalOnly };
@@ -60,7 +60,7 @@ namespace KScript.Language.Analysis
                     Type: p.Type, AcceptsModel: knownReceiver && p.AcceptsModel, OptionalNativeCallback: p.Optional && p.Type == KType.Fn,
                     TypeConstraint: p.TypeConstraint, FunctionSignature: p.FunctionSignature,
                     NonEmptyText: p.IsNonEmptyText, Group: p.Group, GroupOptional: p.GroupOptional, PositionalOnly: p.PositionalOnly,
-                    UsesResult: c.Kind == CallableKind.Method && !c.IgnoresCallbackResult)).ToList()))
+                    UsesResult: c.Kind == CallableKind.Method && !c.IgnoresCallbackResult, TypeWords: p.TypeWords)).ToList()))
                 .ToList();
 
         private List<List<ParameterSlot>> SlotsOf(Symbol fn, Scope scope) =>
@@ -159,8 +159,8 @@ namespace KScript.Language.Analysis
             // least: { } for a flag: the flag on its own says true.
             if (slot.Flag && a.Name != null)
                 fixes = new[] { new QuickFix($"Write {a.Name} on its own", new TextChange(region.Source.ToSource(a.Span), a.Name)) };
-            // @read_csv($data) with csv in $data: the csv reads itself.
-            if (shape.Type == KType.Csv && argumentCall is ("@read_csv()", TextSpan name, 1) && CallEnd(at.End) is int end)
+            // @read($data) with csv in $data: the csv reads itself.
+            if (shape.Type == KType.Csv && argumentCall is ("@read()", TextSpan name, 1) && CallEnd(at.End) is int end)
                 fixes = new[] { new QuickFix("Read the csv with ->cells()", new TextChange(TextSpan.FromBounds(name.Start, end), source.Text.Substring(at.Start, at.Length) + "->cells()")) };
             Report(at, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch, ArgumentKinds.Message(slot.Name, problem, slot.Type), fixes);
             return true;
@@ -679,6 +679,8 @@ namespace KScript.Language.Analysis
                     written == null ? null : new[] { new QuickFix($"Change to {written}", new TextChange(at, written)) });
                 return true;
             }
+            // as: lines, where the parameter takes a word as well as a type.
+            if (a.Value is IdentifierNode named && slot.TypeWords?.Contains(named.Name) == true) return true;
             if (a.Value is IdentifierNode word && Infer(word, region) is not { Type: KType.Type }
                 && (types ??= new TypeInference(catalog, result)).TypeNamed(word.Name, offset) == null)
             {

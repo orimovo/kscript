@@ -98,6 +98,7 @@
 "AOfBy1G6kgIdRtdOVZLZ_q":"上传的文件",
 "AP2lkq88hZvoqecbPtORWj":"<a class=\"prev\" href=\"../../guide/http/route-groups.html\"><span>上一页</span>路由分组</a><a class=\"next\" href=\"../../guide/http/views.html\"><span>下一页</span>视图</a>",
 "AYRMVjiCo6pelNjSI_Lt1g":"如果有 JSON 则为该 JSON,否则为原始文本。",
+"AfcAYJ0EmoPI3EwYy90bS2":"<code>base64</code> 的正文(例如 <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>)会原样发送原始字节。除非你另行指定,其内容类型为 <code>application/octet-stream</code>。",
 "AjghKjy21MI8ANdjxjUkO4":"<code>kscript make controller</code>、<code>request</code>、<code>middleware</code> 和 <code>view</code> 负责其余部分。",
 "BKxPSDnsL8HxNXlZc61kUV":"<a class=\"prev\" href=\"../../guide/http/basic-routing.html\"><span>上一页</span>基础路由</a><a class=\"next\" href=\"../../guide/http/named-routes.html\"><span>下一页</span>命名路由</a>",
 "BTmKLgpceepi2SJobdsgP7":"每个设置也都列在<a href=\"../../reference/settings.html\">kscript.json 参考</a>中。",

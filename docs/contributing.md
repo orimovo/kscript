@@ -130,7 +130,7 @@ p.Command("sql", "text, as?, connection?", "...", KType.Any, RunSql).Info.Role =
 To retire something, deprecate it first, so scripts keep working while they move off it:
 
 ```csharp
-p.Deprecate("@read_file", "Reading text has a clearer name", "@read_text");   // a command
+p.Deprecate("@read_file", "Reading text has a clearer name", "@read");   // a command
 p.Deprecate("@api(retries)", "Requests are retried for you");                // one of its parameters
 p.Deprecate("string->shout", "", "->upper");                                   // a method
 p.Deprecate("<beep>", "", "<sound>");                                          // an element
@@ -206,7 +206,7 @@ Every package follows the same rules, so what you learn in one works in the next
 
 **A name that answers true or false starts with `is_` or `has_`.** `$ip.is_private`, `$response.is_ok`, `$password->is_strong()`, `@is_signed_in()`, `$cache->has(key)`. The only other names allowed are verbs that ask a question about an argument, such as `->contains(x)`, `->starts_with(x)`, `->matches(x)` and `@exists(path)`, and actions that report whether they worked, such as `->remove(key)`. Both lists are short and are written out in `Conventions`. Descriptions say "True when ...".
 
-**A plain fact is a field; a method takes arguments or does work.** A field is read with a dot and no brackets: `$response.status`, `$file.name`, `$file.size`, `$date.year`, `$e.status`. A method is called with `->`: `$response->convert(from: json)`, `$file->read_text()`, `$date->format('yyyy')`. A package adds a field with `p.Field(receiver, name, type, description)`. Calling a field (`$response->status()`) is an error that says to drop the brackets. A value whose fields are the user's own (a record's columns, a map's keys, `$config`'s settings) keeps its own facts as methods, so they can't clash with a column or setting of the same name.
+**A plain fact is a field; a method takes arguments or does work.** A field is read with a dot and no brackets: `$response.status`, `$file.name`, `$file.size`, `$date.year`, `$e.status`. A method is called with `->`: `$response->convert(from: json)`, `$file->read()`, `$date->format('yyyy')`. A package adds a field with `p.Field(receiver, name, type, description)`. Calling a field (`$response->status()`) is an error that says to drop the brackets. A value whose fields are the user's own (a record's columns, a map's keys, `$config`'s settings) keeps its own facts as methods, so they can't clash with a column or setting of the same name.
 
 **Counting is `->count()` everywhere.** A list, a text and a map have no fields of their own (a map's are the user's keys), so "how many" is the method on all three, and on a query, a range and a fake queue too: `$list->count()`, `$name->count()`, `$map->count()`. It takes no arguments. "How many match" is `->count_of(match)`. There is no `->length()` and no `.count` or `.length` field.
 

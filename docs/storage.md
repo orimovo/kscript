@@ -9,9 +9,9 @@ To get started, import the package and ask for a folder with `@storage()`:
 ```kscript
 import KScript.Storage
 
-$settings = @storage(config)->read_json('settings.json', default: { theme: 'light' })
+$settings = @storage(config)->read('settings.json', default: { theme: 'light' })
 $settings.theme = 'dark'
-@storage(config)->write_json('settings.json', $settings)
+@storage(config)->write('settings.json', $settings)
 ```
 
 [`samples/storage`](../samples/storage) is a small notes app that keeps its notes, a counter and the person's own settings this way.
@@ -58,7 +58,7 @@ A folder has methods for the files in it. A file's name is its path inside the f
 
 ### Reading files
 
-`->read()` gives a file's text. When the file isn't there, you get `null`, or the default you give:
+`->read()` reads a file in the format its extension names: `notes.txt` as text, `settings.json` as JSON, a `.yaml` or `.csv` file as data, and an image as its bytes. When the file isn't there, you get `null`, or the default you give:
 
 ```kscript
 import KScript.Storage
@@ -67,19 +67,19 @@ $notes = @storage(data)->read('notes.txt', default: '')
 echo $notes
 ```
 
-`->read_json()` reads a file as JSON. `->exists()` tells you whether a file or folder is there, and with no name, whether the folder itself exists yet:
+`recent.json` is read as JSON, so the default is a list too. `->exists()` tells you whether a file or folder is there, and with no name, whether the folder itself exists yet:
 
 ```kscript
 import KScript.Storage
 
-$recent = @storage(state)->read_json('recent.json', default: [])
+$recent = @storage(state)->read('recent.json', default: [])
 if not @storage(state)->exists('recent.json') => echo 'Nothing opened yet'
 echo $recent
 ```
 
 ### Reading typed settings
 
-Give `->read_json()` a type with `as:`, and it checks the file's shape and turns its objects into records of that type. A missing file gives you the default exactly as you wrote it, so make the default a record of the same type:
+Give `->read()` a type with `as:`, and it checks the file's shape and turns its objects into records of that type. A missing file gives you the default exactly as you wrote it, so make the default a record of the same type:
 
 ```kscript
 import KScript.Storage
@@ -88,31 +88,31 @@ type Settings {
   theme: string
 }
 
-$settings = @storage(config)->read_json('settings.json', default: Settings({ theme: 'light' }), as: Settings)
+$settings = @storage(config)->read('settings.json', default: Settings({ theme: 'light' }), as: Settings)
 echo $settings.theme
 ```
 
 ### Writing files
 
-`->write()` writes text to a file, and `->write_json()` writes a value as indented JSON. Both write beside the old file and then move the new one into place, so a crash never leaves half a file. `->append()` adds text to the end of a file:
+`->write()` writes text as it is, and a list or map in the format the extension names: indented JSON for `counter.json`. It writes beside the old file and then moves the new one into place, so a crash never leaves half a file. `append` adds text to the end of a file instead:
 
 ```kscript
 import KScript.Storage
 
 @storage(data)->write('notes/today.txt', 'Buy milk')
-@storage(data)->write_json('counter.json', { count: 1 })
-@storage(logs)->append('app.log', 'Started\n')
+@storage(data)->write('counter.json', { count: 1 })
+@storage(logs)->write('app.log', 'Started\n', append)
 ```
 
 ### Binary files, moving and copying
 
-`->read_bytes()` and `->write_bytes()` read and write any file, an image say, as a `base64` value. `->file()` gives a file in the folder as a [file value](language.md), with `.size`, `.modified`, `.mime` and the file methods. `->move()` and `->copy()` keep a file inside the folder, and `overwrite` replaces what is already there:
+An image, a pdf or a zip file is read as a `base64` value of its bytes, and `as: bytes` reads any other file that way. `->write()` writes a `base64` value as its bytes. `->file()` gives a file in the folder as a [file value](language.md), with `.size`, `.modified`, `.mime` and the file methods. `->move()` and `->copy()` keep a file inside the folder, and `overwrite` replaces what is already there:
 
 ```kscript
 import KScript.Storage
 
 $data = @storage(data)
-$data->write_bytes('avatars/ann.png', $upload.bytes)
+$data->write('avatars/ann.png', $upload.bytes)
 echo "{ $data->file('avatars/ann.png').size } bytes"
 $data->copy('avatars/ann.png', 'avatars/ann-original.png')
 $data->move('avatars/ann.png', 'avatars/1.png', overwrite)
@@ -167,7 +167,7 @@ A person can then change a setting for themselves without editing the project, a
 import KScript.Storage
 
 echo $config.greeting
-@storage(config)->write_json('config.json', { greeting: 'Hi there' })
+@storage(config)->write('config.json', { greeting: 'Hi there' })
 echo $config->reload().greeting
 ```
 

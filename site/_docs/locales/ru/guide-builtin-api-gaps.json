@@ -63,6 +63,8 @@
 "KGQmip_OEMBOSm2cr7Jv_K":"Для отсутствующего перевода используйте настроенную локаль запасного варианта. Возвращайте <code>null</code> как отображаемую подпись, если у маршрута нет ключа или перевода в цепочке запасных локалей. Сохраняйте ключ доступным для диагностики.",
 "KTQCt0ud8D6wTOfwNlLJu8":"Заглушки исходящего HTTP для тестов",
 "KX1l3WcGFRJcmaCO3X3O4G":"<a href=\"#type-arguments-and-constraints\">Аргументы типа и ограничения</a>",
+"L3zrTxcWlPrrShi2BqCMCz":"<code>@read</code> и <code>@write</code> для bytes и csv, <code>@write(path, value, atomic)</code>, <code>@with_temp_file</code> и <code>@with_temp_folder</code>",
+"LDIWgS_d-ZP6lR1NO4l11g":"<code>@read()</code>, <code>@write()</code> и вспомогательные функции для текста в Base64. <code>@download()</code> может сохранить удалённый файл.",
 "LLNr6Zx2Gf3H2EPnFxLeQk":"Файлы, данные, кэш и тесты",
 "Le27MBeepagTfltdn1mlZ5":"<a href=\"../guide/builtin-api-gaps/existing-apis-to-surface-in-the-reference.html\">Существующие API, которые нужно отразить в справочнике</a>",
 "Lpcj_gI6JcBn9jwnn6J2aF":"<code>@read_bytes</code>, <code>@write_bytes</code>, <code>@read_csv</code>, <code>@write_csv</code>, <code>@write_atomic</code>, <code>@with_temp_file</code> и <code>@with_temp_folder</code>",

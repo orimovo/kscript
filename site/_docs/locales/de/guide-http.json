@@ -31,6 +31,7 @@
 "4Gg4GGnGLvVlhGvgmdMv80":"Während du an einer Website arbeitest, zeigt ein <code>500</code> die Fehlermeldung, Datei und Zeile an, auf API-Routen als JSON, und auch das Server-Log zeigt sie. In der Produktion (<code>kscript serve --env production</code> oder <code>KSCRIPT_ENV=production</code>) lautet die Antwort nur <code>Something went wrong on our side. Please try again later.</code>, und die Details gehen ins Log des Servers. Fehler mit einem eigenen Statuscode sowie <code>@abort()</code> verhalten sich in beiden Fällen gleich.",
 "4Jsuvwf7cS4OYjSYAJ2PDA":"name: gibt einer Route einen Namen, sodass du ihre Adresse mit @route() erzeugen kannst, statt den Pfad auszuschreiben. Namen müssen eindeutig sein:",
 "4N3RcdnSxoT1SMqfVKgp1m":"summary, description",
+"4O9QsQbUPJEQgr4lGxjy7c":"Ein <code>base64</code>-Body, etwa <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>, sendet die ursprünglichen bytes. Sein Inhaltstyp ist <code>application/octet-stream</code>, sofern du keinen angibst.",
 "4PnsiaNVR1RbadoyWu1Iwl":"<a href=\"#named-routes\">Benannte Routen</a>",
 "4s4-_cuhR2Auz-DNhuTeMM":"<code>Group(middleware: …)</code>, für die Routen innerhalb der Gruppe.",
 "5-uQg-wVDYPM8ktDTj6WzN":"Einen Controller schreiben",

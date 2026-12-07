@@ -406,18 +406,18 @@ Every command that reads or writes files takes one, so a script that reads its p
 ```kscript
 import KScript.IO
 
-$lines = @read_lines(./data/input.txt)
+$lines = @read(./data/input.txt, as: lines)
 echo $lines->map(.to_number())->sum()
 
 $day = 3
-$notes = @read_text(./days/day{ $day }.txt)
-$settings = @read_json(../shared/settings.json)
-@write_text(./out/report.txt, $notes)
+$notes = @read(./days/day{ $day }.txt)
+$settings = @read(../shared/settings.json)
+@write(./out/report.txt, $notes)
 ```
 
 As you type a path, the editor lists the files and folders that are there: after `./` it shows what is next to the script, folders first, and picking a folder such as `./data/` shows what is inside it. Names that start with a dot, such as `.env`, show once you type the dot.
 
-Quote a path that is absolute or has spaces in it: `@read_text('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
+Quote a path that is absolute or has spaces in it: `@read('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
 
 A file path is kept as written, so it prints the way you wrote it. Its fields read its parts without touching the disk:
 
@@ -520,13 +520,13 @@ echo $cheapest.fruit // 'apple': 3 is the lowest price
 
 ### It isn't a file
 
-`@read_csv` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read_csv($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
+`@read` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
 
 ```kscript
 echo $prices->cells() // the rows, read from the text itself
 ```
 
-`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read_csv` reads that file back:
+`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read` reads that file back:
 
 ```kscript
 $prices->save('prices') // writes prices.csv

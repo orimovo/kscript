@@ -13,6 +13,8 @@
 "6Kt40qR8o89s2ATgsnET9g":"<code>format_code</code> 使用项目的格式化设置格式化代码或文件,类似 <code>kscript fmt</code>,并返回结果。",
 "6pQzilUeiKJXz5jmEpB1Vb":"<span class=\"code-lang\">toml</span>",
 "6wzyJNx8FbV4TfOD1k2a8w":"<code>check_code</code> 在不运行代码的情况下,使用项目的检查规则检查代码或文件,类似 <code>kscript check</code>。",
+"70OY73DOnkVoZ7V6r0g7fY":"<code>lookup</code> 提供关于某个名称的全部信息,例如 <code>&lt;for&gt;</code>、<code>@read</code>、<code>list-&gt;map</code>、<code>$args</code> 或 <code>KScript.Math</code>:其参数及参数类型、返回类型、已退役的 v1 名称以及示例。",
+"7_pyekCOvgmW-sPzGb0Zp5":"向助手询问只有这些文档才有答案的问题,例如 <em>&quot;哪个 KScript 命令读取 JSON 文件,它返回什么?&quot;</em>。它应调用 <code>lookup</code> 或 <code>search_docs</code>,并用 <code>@read</code> 作答。大多数助手还会列出其服务器:<code>claude mcp list</code>、Cursor 设置中的 <strong>MCP</strong>,或 VS Code 中的 <strong>MCP: List Servers</strong>。",
 "8U1tiYKRdaU80FczB6J2DS":"将其添加到 <code>~/.codeium/windsurf/mcp_config.json</code>:",
 "9i-af4BrhZRq2l25kLpSPO":"Codex",
 "A5h0V9Hz4QuI_tgTZR_AjJ":"<a href=\"#claude-code\">Claude Code</a>",

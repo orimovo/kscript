@@ -75,9 +75,9 @@ public class UploadTests
                 fn store(form, files) {
                   $avatar = $files.avatar->first()
                   $folder = @storage(data, app: 'uploads')
-                  $folder->write_bytes("avatars/{ $avatar.name }", $avatar.bytes)
+                  $folder->write("avatars/{ $avatar.name }", $avatar.bytes)
                   $saved = $folder->file("avatars/{ $avatar.name }")
-                  return { name: $form.name, size: $saved.size, mime: "{ $saved.mime }", text: $folder->read_bytes("avatars/{ $avatar.name }")->decode() }
+                  return { name: $form.name, size: $saved.size, mime: "{ $saved.mime }", text: $folder->read("avatars/{ $avatar.name }", as: bytes)->decode() }
                 }
 
                 Routes {
@@ -142,8 +142,8 @@ public class StorageFileTests : StorageFixture
     {
         string output = Run("""
             <let name="data" value="@storage(data, app: 'Notes')" />
-            <do>$data->write_bytes('a.bin', 'hi'->to_base64())</do>
-            <echo>{ $data->read_bytes('a.bin')->decode() } { $data->read_bytes('missing.bin') ?? 'none' }</echo>
+            <do>$data->write('a.bin', 'hi'->to_base64())</do>
+            <echo>{ $data->read('a.bin')->decode() } { $data->read('missing.bin') ?? 'none' }</echo>
             <do>$data->copy('a.bin', 'b.bin'); $data->move('a.bin', 'sub/c.bin')</do>
             <echo>{ $data->list(recursive: true) }</echo>
             <let name="file" value="$data->file('sub/c.bin')" />
@@ -160,8 +160,8 @@ public class StorageFileTests : StorageFixture
     {
         string output = Run("""
             <import package="KScript.IO" />
-            <let name="file" value="@file('out/settings.json')->write_text('{ &quot;theme&quot;: &quot;dark&quot; }')" />
-            <echo>{ $file.mime } { $file->read_json().theme } { $file->read_bytes().bytes } { $file->sha256()->count() }</echo>
+            <let name="file" value="@file('out/settings.json')->write('{ &quot;theme&quot;: &quot;dark&quot; }')" />
+            <echo>{ $file.mime } { $file->read().theme } { $file->read(as: bytes).bytes } { $file->sha256()->count() }</echo>
             <let name="copy" value="$file->copy_to('out/copy.json')" />
             <let name="moved" value="$copy->move_to('out/moved.json')" />
             <echo>{ $moved.name } { $copy.exists } { $moved->delete() } { $moved->delete() } { $moved.exists }</echo>

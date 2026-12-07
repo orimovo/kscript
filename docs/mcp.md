@@ -32,7 +32,7 @@ The server gives the assistant these tools to call:
 
 - `search_docs` searches the guides and the reference: packages, elements, commands, methods, built-in variables and `kscript` commands.
 - `read_doc` reads a whole page as Markdown: a guide (`language`, `code-format`, `web`...), a package (`KScript.IO`), a type's methods (`string methods`), `variables` or `cli`.
-- `lookup` gives everything about one name, such as `<for>`, `@read_text`, `list->map`, `$args` or `KScript.Math`: its parameters and their types, the return type, retired v1 names and an example.
+- `lookup` gives everything about one name, such as `<for>`, `@read`, `list->map`, `$args` or `KScript.Math`: its parameters and their types, the return type, retired v1 names and an example.
 - `list_make_commands` lists the `kscript make` templates of your project (built in and `_templates/`) and the project templates.
 - `check_code` checks code or a file without running it, like `kscript check`, with your project's lint rules.
 - `format_code` formats code or a file like `kscript fmt`, with your project's format settings, and returns the result.
@@ -153,7 +153,7 @@ Most assistants take the same thing: a command, `kscript`, with the argument `mc
 
 ## Checking that it works
 
-Ask the assistant something only these docs know, such as *"Which KScript command reads a JSON file, and what does it return?"*. It should call `lookup` or `search_docs` and answer with `@read_json`. Most assistants also list their servers: `claude mcp list`, **MCP** in Cursor's settings, or **MCP: List Servers** in VS Code.
+Ask the assistant something only these docs know, such as *"Which KScript command reads a JSON file, and what does it return?"*. It should call `lookup` or `search_docs` and answer with `@read`. Most assistants also list their servers: `claude mcp list`, **MCP** in Cursor's settings, or **MCP: List Servers** in VS Code.
 
 To see what the server says without an assistant, send it a message yourself:
 

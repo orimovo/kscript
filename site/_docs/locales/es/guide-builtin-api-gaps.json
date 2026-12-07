@@ -1,6 +1,7 @@
 {
 "-8ixe12SkWRDmoXKIdJelu":"<a href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\" aria-current=\"page\">Archivos, datos, caché y pruebas</a>",
 "-apPN2zBqjhAqFGfdGQ-oV":"<code>kscript routes -v</code> muestra las rutas HTTP declaradas y sus ubicaciones en el código. <code>@route(name, ...)</code> construye una ruta a partir de un nombre de ruta conocido. La exportación de OpenAPI describe las rutas de la API seleccionadas por su configuración. Antes de <code>@routes()</code>, los scripts tenían que reunir esas fuentes por separado. Esto dificulta construir un mapa del sitio, generar la navegación, comprobar enlaces o probar la forma de la tabla de rutas de un proyecto. Consulta la <a href=\"../../guide/http.html\">guía de HTTP</a>, la <a href=\"../../guide/web.html\">guía web</a> y la <a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Http/HttpServer.cs\">implementación del listado de rutas</a>.",
+"-gVwiPPbzWkmgmXZ0jneHj":"<code>@read()</code>, <code>@write()</code> y los ayudantes de texto en Base64. <code>@download()</code> puede guardar un archivo remoto.",
 "-vSW8TJrW1ksd6b7NYZz9g":"El middleware HTTP usa el contrato compartido <code>fn(request: map, next: fn)</code> para la carga de rutas y las comprobaciones del editor.",
 "0lLTGiOL80Dd3mDOtZHG-o":"<a href=\"../../guide/builtin-api-gaps/web-and-http.html\">Web y HTTP</a>",
 "1LTgVq57Bk9JafE8cgzy-M":"<a class=\"prev\" href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\"><span>Anterior</span>Archivos, datos, caché y pruebas</a><a class=\"next\" href=\"../../guide/builtin-api-gaps/behavior-to-verify.html\"><span>Siguiente</span>Comportamiento que verificar</a>",
@@ -132,6 +133,7 @@
 "ctUhO7JGAZgUnHiTkGvZCa":"<code>expect</code> puede inspeccionar el estado, las cabeceras y el JSON como valores individuales.",
 "dAV4QruxUKWCfGNfj5wQ53":"Colecciones y texto · Documentación de KScript",
 "dVLOuRdes36_6JqfG93-gH":"Los puntos de partida de la implementación son <a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Http/Routing.cs\">RouteTable</a>, la <a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Http/HttpApp.cs\">tabla de HttpApp</a> en caché y <a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Web/Pages/PageServer.cs\">PageSite.Resolve</a>.",
+"dz3LvNtjeHytalAcOoMHfH":"<code>@read</code> y <code>@write</code> para bytes y csv, <code>@write(path, value, atomic)</code>, <code>@with_temp_file</code> y <code>@with_temp_folder</code>",
 "ecbzTut_yW1YsyH7969v-e":"<a class=\"prev\" href=\"../../guide/builtin-api-gaps/existing-apis-to-surface-in-the-reference.html\"><span>Anterior</span>APIs existentes que mostrar en la referencia</a>",
 "ejR6G91ygx6al1Je5O9w8o":"Web",
 "erU2OjymfOhrskpDSNxcz3":"<code>cursor_paginate</code>, <code>upsert</code>, <code>insert</code> masivo transaccional y <code>database-&gt;describe_table(table)</code>",

@@ -97,6 +97,7 @@
 "p8AZJBOM3i2bV5jyJucx5F":"Un'app desktop (uno script con un blocco <code>Window { }</code>) diventa un <code>.app</code> per Mac, un <code>.exe</code> per Windows con la sua icona, oppure un programma Linux con una voce nel launcher.",
 "pXGYIPaMVNl3JwHGl9HcMD":"I programmi vengono firmati ad hoc, cosa che Apple Silicon richiede prima di eseguirli, anche quando sono compilati su Linux o Windows. Su un Mac, kscript compile sigilla anche il .app con…",
 "p_G8yoysXSIruR-iV7VARp":"<a href=\"#targets\">Destinazioni</a>",
+"pmtdILKu9zwPbFpbV8IM5W":"Ogni programma è un unico file, tranne un'app desktop per Mac, che è una cartella <code>.app</code> attorno a un file. Il programma contiene lo script, gli script che importa e ogni altro file nella sua cartella o nel suo progetto, come dati, pagine e immagini, quindi <code>import</code>, <code>@read</code> e le pagine funzionano come con <code>kscript</code>. Gli argomenti con cui viene avviato un programma sono i <code>$args</code> dello script.",
 "qAgPLcmAN8gB90BshXwpiL":"Destinazioni",
 "qJSqX0Gjan9ydgRdPolYAG":"<a href=\"#linux\">Linux</a>",
 "qfDinNWuNEwEp-_KVOOgUV":"Quando <code>app.main</code> indica uno script che non esiste, si tratta di un errore: <code>kscript compile</code> non ricade su <code>main.kscript</code>, quindi un refuso non può produrre il programma sbagliato.",

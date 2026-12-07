@@ -156,7 +156,7 @@ Since it is JSON, a KScript script can read it. This one lists the five names th
 // slowest.kscript: kscript slowest.kscript timings.json
 import KScript.IO
 
-$timings = @read_json($args[0])
+$timings = @read($args[0])
 for call in $timings.calls->take(5) {
   echo "{$call.name}: {$call.self_ms} ms in {$call.count} calls"
 }

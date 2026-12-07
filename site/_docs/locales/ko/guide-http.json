@@ -76,6 +76,7 @@
 "8MivyitlMsNNQAuER95qoo":"미들웨어 · KScript 문서",
 "8TcF-PQDkbub7AZPFY1fG4":"컨트롤러 작성하기",
 "8rkH4wq19CagTOau2slZj2":"Resource는 컨트롤러에 대한 일반적인 JSON 라우트를 한 줄로 추가해요. Resource(path: /people, to: people)는 people로 가져온 컨트롤러에 대해 다음 라우트를 추가해요:",
+"9AshHvacwubPdTC9ce6PFM":"<code>base64</code> 본문(예: <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>)은 원래의 bytes를 그대로 보내요. 따로 지정하지 않으면 콘텐츠 타입은 <code>application/octet-stream</code>예요.",
 "9B0GeqgFA49y1SuBS_LeAp":"<a href=\"#cache-control\">Cache-Control</a>",
 "9DwT-5vOjyZOH349GJMcni":"<code>query</code>나 <code>form</code>의 값은 텍스트입니다. 두 번 이상 보내진 이름(<code>?tag=a&amp;tag=b</code>)은 텍스트의 목록이므로 어떤 값도 잃지 않습니다. 타입이 지정된 필드는 원하는 형태를 알려줍니다. <code>tags: string[]</code>는 이름이 한 번 또는 여러 번 보내졌는지와 관계없이 항상 목록으로 받고, <code>tag: string</code>는 두 번 보내지면 <code>422</code>로 응답합니다.",
 "9Fh9Aa867dG3upIwNjZWwu":"<a class=\"prev\" href=\"../../guide/http/calling-your-own-api.html\"><span>이전</span>내 API 호출하기</a><a class=\"next\" href=\"../../guide/http/api-docs-openapi.html\"><span>다음</span>API 문서: OpenAPI</a>",

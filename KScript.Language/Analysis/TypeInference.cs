@@ -41,9 +41,20 @@ namespace KScript.Language.Analysis
             }
             if (reference) return new TypeShape(KType.Fn);
             TypeShape json = null;
-            if (command.Name == "read_json" && c.Arguments.Count > 0 && c.Arguments[0].Value is LiteralNode { Kind: LiteralKind.String } file)
+            if (command.Name == "read" && ReadFormat(c) is string format)
             {
-                json = result.JsonFileShape(file.Value);
+                // @read('people.json') is JSON, @read('notes.txt') text and @read('todo.txt', as: lines) a list.
+                if (format == "json" && c.Arguments.Count > 0 && c.Arguments[0].Value is LiteralNode { Kind: LiteralKind.String } file) json = result.JsonFileShape(file.Value);
+                TypeShape read = format switch
+                {
+                    "text" => new TypeShape(KType.String),
+                    "lines" => new TypeShape(KType.List) { Element = new TypeShape(KType.String) },
+                    "csv" => new TypeShape(KType.List),
+                    "env" => new TypeShape(KType.Map),
+                    "bytes" => new TypeShape("base64"),
+                    _ => null,
+                };
+                if (read != null) return read;
             }
             if (MappedShape(command, c.Arguments, 0, json, region) is TypeShape mapped)
             {
@@ -522,6 +533,18 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// The format <c>@read()</c> reads a file in: the word given as <c>as:</c>, else the one the literal path's extension
+        /// names. Null when as: is a type and the path isn't literal, or when neither is known.
+        /// </summary>
+        private static string ReadFormat(CommandCallNode c)
+        {
+            ArgumentNode given = c.Arguments.FirstOrDefault(a => a.Name == "as") ?? (c.Arguments.Count > 1 && c.Arguments[1].Name == null ? c.Arguments[1] : null);
+            if (given?.Value is IdentifierNode { Name: var word } && KScript.IO.FileData.ReadFormats.Contains(word)) return word;
+            ArgumentNode path = c.Arguments.FirstOrDefault(a => a.Name == "path") ?? (c.Arguments.Count > 0 && c.Arguments[0].Name == null ? c.Arguments[0] : null);
+            return path?.Value is LiteralNode { Kind: LiteralKind.String, Template: null } literal ? KScript.IO.FileData.FormatOf(literal.Value) : null;
+        }
+
+        /// <summary>
         /// The result of a call with an <c>as:</c> argument (<c>->convert(from: json, as: Repo)</c>): records of that type, or a list
         /// of them when the type says so or the data is known to be a list. Null when the call has no type to map to.
         /// </summary>
@@ -533,7 +556,7 @@ namespace KScript.Language.Analysis
                 return null;
             }
             ArgumentNode arg = args.FirstOrDefault(a => a.Name == "as") ?? (args.Count > index - piped && index - piped >= 0 && args[index - piped].Name == null ? args[index - piped] : null);
-            if (arg == null)
+            if (arg == null || arg.Value is IdentifierNode { Name: var word } && callable.Signatures[0].Parameters[index].TypeWords?.Contains(word) == true)
             {
                 return null;
             }

@@ -39,6 +39,7 @@
 "5EGvEeij5Qe5O9Z2nOsvk1":"Du kannst einen Datensatz mit <code>-&gt;is_dirty()</code> fragen, ob er ungespeicherte Änderungen hat, optional für ein Feld, und <code>-&gt;dirty()</code> nennt die geänderten Felder. <code>-&gt;fresh()</code> liest den Datensatz neu, so wie die Datenbank ihn jetzt hat.",
 "5RAAoVa1DMuS6vKPWwkFxy":"nach dem Einfügen eines neuen Datensatzes",
 "5mIfGOb9DKhYVOLRNzb3Ii":"Migrationen · KScript-Dokumentation",
+"5wxPiWsjbtAhFW8qcp5Fer":"Ein <code>Run</code>-Block darf alles verwenden, was ein Skript kann, etwa <code>@read()</code>, um Zeilen aus Dateien zu lesen, oder die <code>-&gt;create()</code> eines Modells. Seine Abfragen laufen in der Transaktion der Migration, daher werden bei einem Fehler auch die übrigen Schritte der Migration mit rückgängig gemacht.",
 "5yIoAjyPhZI_RRrsY4hS-y":"Bei SQLite und Postgres läuft jede Migration in einer Transaktion, sodass eine fehlgeschlagene Migration nichts verändert. MySQL und MariaDB übernehmen jede Änderung an einer Tabelle, sobald sie vorgenommen wird. Eine Migration, die dort fehlschlägt, bleibt an der Stelle des Fehlers stehen. Die Fehlermeldung sagt, wie viele ihrer Schritte gelaufen sind, und die Migration wird nicht als ausgeführt markiert.",
 "5zMKlJ5t6U_MzkMd7A5WJQ":"<a href=\"../guide/data/raw-sql.html\">Raw SQL</a>",
 "5z_qrAP25EEhOevsaOaWUI":"<a href=\"../guide/data/with-the-rest-of-kscript.html\">Mit dem restlichen KScript</a>",

@@ -796,7 +796,7 @@ In a strict file:
 
 ```kscript
 $repo = @api($url, as: Repo) // KScript.Net: ->check()->convert(from: json, as: Repo)
-$repos = @read_json(./repos.json, as: Repo) // KScript.IO; a list maps item by item
+$repos = @read(./repos.json, as: Repo) // KScript.IO; a list maps item by item
 $user = $text->convert(from: json, as: User)
 $user = User($data) // a map, a list or JSON text
 $repo: Repo = $data // also on const and plain assignment
@@ -920,7 +920,7 @@ $file = @file(./notes.txt)
 echo "{ $day.year } { $day.weekday } { $file.name } { $file.size }"
 ```
 
-So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and anything that takes arguments or does work is a method: `$response->convert(from: json)`, `$file->read_text()`, `$day->format('yyyy')`. A name that answers true or false starts with `is_` or `has_`: `$response.is_ok`, `$ip.is_private`, `$list->is_empty()`, `$map->has(key)`.
+So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and anything that takes arguments or does work is a method: `$response->convert(from: json)`, `$file->read()`, `$day->format('yyyy')`. A name that answers true or false starts with `is_` or `has_`: `$response.is_ok`, `$ip.is_private`, `$list->is_empty()`, `$map->has(key)`.
 
 A length of time is a duration: a number and a unit with no quotes, such as `500ms`, `30s`, `10m`, `2h`, `1d` or `1w`, joined for more (`1h30m`). Everything that takes a length of time takes one: `wait(500ms)`, `@api($url, options: { timeout: 30s })`, `$cache->set(key, value, ttl: 10m)`. A plain number is always seconds.
 
@@ -1912,7 +1912,7 @@ try {
 
 ```kscript
 try {
-  $data = @read_json($path)
+  $data = @read($path)
 } catch FileNotFound {
   echo "No file at {$path}, using defaults."
 } catch err {
@@ -2241,7 +2241,7 @@ config(files: ['settings.json', 'secrets.kscript?', '.env?'], prefix: 'SHOP_', d
 
 `files` lists other files to read instead of the project's: JSON files of settings, config scripts and `.env` files, in order, each followed by its version for the environment (`settings.staging.json`). A name without an extension means its `.json` file, and a name ending in `?` may be missing. With `prefix`, environment variables override the files and `__` nests: `SHOP_DATABASE__HOST=db.internal` sets `database.host`, and values such as `true`, `false` and `8080` become booleans and numbers. `root` is the folder the files are in, `defaults` fills in settings no file sets, `require` lists settings that must be set, and `user: true` also reads the person's own settings.
 
-`$config->sources()` lists the files that were read, `$config->all()` gives every setting as a map, and `$config->reload()` reads them again. `@parse_env(text)` parses .env text, and KScript.IO adds `@read_env(path)`.
+`$config->sources()` lists the files that were read, `$config->all()` gives every setting as a map, and `$config->reload()` reads them again. `@parse_env(text)` parses .env text, and KScript.IO adds `@read(path, as: env)`.
 
 `kscript serve` never serves `kscript.json`, `kscript.<env>.json`, scripts, `.env` files, or `config.*` JSON files. Pages read the project's settings and can use `@env()` for values in its `.env` files, but they leave the process environment alone.
 
@@ -2259,7 +2259,7 @@ $db->debug('Connected') // category db, with a host field
 if $log->is_enabled(debug) => $log->debug($everything->convert(to: json))
 
 try {
-  @read_json(./missing.json)
+  @read(./missing.json)
 } catch err {
   $log->error('Could not read the file', $err) // error, error_type and error_line fields
 }
@@ -2352,14 +2352,14 @@ Only `.kscript` and `.ks.xml` files can be imported. A function the script decla
 | --- | --- |
 | `KScript.Terminal` | `input(into, type, default, secret)` (type can be `email`, `handle`, `uuid` or `password`), `picker` (a file or folder path), `menu(options, multiple)`, `progress(into, total)` with `->advance()`, `confirm`, `pause`, `clear`, `@color(text, color: 'green')`, `@bold`, `@dim`, `@underline`, `@terminal_width()`, `@is_terminal()` (no when output is piped), `echo(format: markdown)`, and the kscript command line's own look: `info`, `success`, `warn`, `alert(type: error)`, `heading`, `detail(name)`, `bullets(items)`, `task(name) { }`, `table(rows, columns, header, align)` (see [Terminal output](#terminal-output)) |
 | `KScript.Math` | `@sqrt` `@round(x, digits: 2)` `@clamp(x, min: 0, max: 10)` `@logarithm` `@sin` `@cos` `@atan2` `@hypot` `@gcd` `@factorial` `@random(low: 1, high: 6)` `@random_bytes(16, format: hex)` `@random_generator(seed)` `@pick` `@shuffle` `@sum` `@average` `@median` `@stdev` `@variance` `@mode` `@percentile(values, 95)`, `$pi` `$e` |
-| `KScript.IO` | `@read_text` `@read_lines` `@read_json` `@write_text` `@append_text` `@write_json` `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.mime` `.size` `.modified`… and the methods `->read_text()` `->read_bytes()` `->read_json(as:)` `->sha256()` `->write_text(text)` `->copy_to(path)` `->move_to(path)` `->delete()`. |
+| `KScript.IO` | `@read(path, as: lines)` `@write(path, value, append)` (the format comes from the extension: JSON, YAML, CSV, .env, bytes for images, else text) `@files(folder, pattern: '*.txt', recursive)` `@folders` `@file(path)` `@exists` `@join_path(base: $dir, ['a', 'b.txt'])` `@known_folder(downloads)`, `@move(from, to)` `@copy(from, to)` `@delete(path)` `@create_folder(path)`. File values have the fields `.name` `.extension` `.mime` `.size` `.modified`… and the methods `->read()` `->read(as: bytes)` `->sha256()` `->write(value)` `->copy_to(path)` `->move_to(path)` `->delete()`. |
 | `KScript.Net` | Sends HTTP requests with `@api(url, options: { method, headers, body, timeout })`, or the shorthands `post:`, `put:`, `patch:`, `delete:`, `bearer:`, `timeout:`, `retries:`, `as:`, `encoding:` (json, form or multipart) and `query:`. The response has `.status`, `.is_ok`, `.text`, `->convert(from: json)` and `->check()`. Also provides `@download(url, to)` and `@query_string`. A path such as `'/api/notes'` asks the project's own routes. See [Calling your own API](http.md#calling-your-own-api). |
-| `KScript.Markdown` | `@markdown(text)` and `@read_markdown(path)` (`html`, `title`, `meta` from front matter), `->convert(from: markdown, to: html)` |
+| `KScript.Markdown` | `@markdown(text)` and `@markdown(@read(path))` (`html`, `title`, `meta` from front matter), `->convert(from: markdown, to: html)` |
 | `KScript.Web` | Renders pages with layouts, components and live blocks for `kscript serve`. Pages have KScript.IO, KScript.Markdown and KScript.Web without importing them. |
 | `KScript.AI` | `@llm(prompt, system, schema, tools, model, max_tokens)`, `llm(into, system, schema, tools, model, max_tokens)`, `@chat(system)` with `->ask()` `.history` `->reset()`, and `@fake_llm(replies)` for tests. Claude, with the key from `ANTHROPIC_API_KEY` (see [Language models](#language-models-kscriptai)). |
 | `KScript.Style` | Stylesheets written in KScript (`.ks.css`, `.ks.scss`, `.ks.sass`); `@up`, `@down`, `@between`, `@rem`, `@fluid`, `@adjust_lightness`, `@lighten`, `@darken`, `@mix`, `@alpha`, `@contrast_color`, `@css_var`, `@css_vars`; `@stylesheet(path, vars)` (see [Stylesheets](stylesheets.md)). |
 | `KScript.Http` | Routes, controllers and middleware for `kscript serve`: a `Routes { }` file holds `Get` `Post` `Put` `Patch` `Delete` `Any` `Route` `Resource` `Group` `Middleware`. Controllers use `@view`, `@response`, `@redirect`, `@abort` and `@route`. See [Routes, controllers and middleware](http.md). |
-| `KScript.Storage` | The app's own folders, in the right place on each platform: `@storage(config)` (also `data`, `cache`, `state`, `logs`) with `->read` `->read_json` `->write` `->write_json` `->read_bytes` `->write_bytes` `->file` `->move` `->copy` `->append` `->list` `->delete` `->folder` `->path_of`, plus `@app_name()` and `@app_folders()`. See [App folders](storage.md). |
+| `KScript.Storage` | The app's own folders, in the right place on each platform: `@storage(config)` (also `data`, `cache`, `state`, `logs`) with `->read(name, default:)` `->write(name, value, append)` `->file` `->move` `->copy` `->list` `->delete` `->folder` `->path_of`, plus `@app_name()` and `@app_folders()`. See [App folders](storage.md). |
 | `KScript.Cache` | `$cache` (in memory) and `@cache(file)` with `->get` `->set` `->remember(key, fn, ttl: 10m)` `->has` `->remove` `->increment` `->ttl` `->keys` `->clear`. See [Caching](cache.md). |
 | `KScript.Data` | Stores records with `model`, queries them with a query builder, and manages schema changes with `Migration` and `kscript db migrate`. See [Databases](data.md). |
 | `KScript.Queue` | Declares background work with `job`, queues it with `->dispatch()` and runs it with `kscript worker`. Its `Schedule` runs tasks at set times. See [Queues and jobs](queues.md) and [Scheduling tasks](scheduling.md). |

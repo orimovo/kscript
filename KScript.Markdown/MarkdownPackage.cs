@@ -139,7 +139,7 @@ namespace KScript.Markdown
         }
     }
 
-    /// <summary>KScript.Markdown: <c>@markdown(text)</c>, <c>@read_markdown(path)</c> and <c>->convert(from: markdown, to: html)</c>.</summary>
+    /// <summary>KScript.Markdown: <c>@markdown(text)</c>, <c>@markdown(@read(path))</c> and <c>->convert(from: markdown, to: html)</c>.</summary>
     public sealed class MarkdownPackage : KScriptPackage
     {
         public override string Name => "KScript.Markdown";
@@ -150,9 +150,6 @@ namespace KScript.Markdown
         {
             p.Command("markdown", "text, html?: bool", "Renders Markdown: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Raw HTML in the text is shown as text and javascript: links go nowhere, so a visitor's comment can't add a script; html keeps raw HTML, for text you wrote yourself.", KType.Map,
                 c => MarkdownText.Document(c.Str(0), html: c.Bool(1)), "<let name=\"post\" value=\"@markdown('# Hello *world*')\" />\n<echo>{ $post.title }: { $post.html }</echo>");
-            p.Command("read_markdown", "path", "Reads a Markdown file: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Relative paths are from the script's folder.", KType.Map,
-                c => MarkdownText.Document(KScript.Runtime.Dependencies.DependencyTrace.ReadText(c.Host.ResolvePath(c.Str(0), c.Module?.Directory ?? c.Host.WorkingDirectory))),
-                "<let name=\"post\" value=\"@read_markdown('posts/hello.md')\" />");
             // ->convert(from: markdown, to: html). KScript.Document writes it too, with maths, and comes first when loaded.
             KScript.Runtime.Conversions.AddWriter(Name, "html", (c, value) => KScript.Runtime.Values.Unwrap(value) is KScript.Runtime.FencedFile { TypeName: KType.Markdown } doc ? MarkdownText.ToHtml(doc.ToText()) : null);
             p.Method(KType.String, "highlight", "lang?: string",

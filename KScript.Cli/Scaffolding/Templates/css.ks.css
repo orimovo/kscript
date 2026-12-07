@@ -11,7 +11,7 @@ to: {{ paths.styles }}/{{ dir }}{{ kebab }}.ks.css
 hint: Link it from a page as /{{ paths.styles }}/{{ dir }}{{ kebab }}.css, or build it with: kscript css {{ paths.styles }}/{{ dir }}{{ kebab }}.ks.css
 ---
 {{#if theme}}
-<let name="theme" value="@read_json('{{ theme }}')" />
+<let name="theme" value="@read('{{ theme }}', as: json)" />
 <let name="primary" value="$theme.colors.primary" />
 {{else}}
 <let name="primary" value="'{{ primary ?? #3355ff }}'" />

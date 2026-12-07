@@ -278,7 +278,7 @@ namespace KScript.Language.Tests
             Open("<kscript>\n<echo>{ @ }</echo>\n</kscript>");
             JsonArray items = Request("textDocument/completion", At(1, 9))["result"]["items"].AsArray();
             // A command from a package the script doesn't import comes with the import.
-            Assert.Equal("\n<import package=\"KScript.IO\" />", items.Single(i => i["label"].GetValue<string>() == "read_text")["additionalTextEdits"][0]["newText"].GetValue<string>().Replace("\n  ", "\n"));
+            Assert.Equal("\n<import package=\"KScript.IO\" />", items.Single(i => i["label"].GetValue<string>() == "read")["additionalTextEdits"][0]["newText"].GetValue<string>().Replace("\n  ", "\n"));
             Assert.Null(items.Single(i => i["label"].GetValue<string>() == "now")["additionalTextEdits"]);
         }
 

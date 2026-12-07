@@ -76,6 +76,7 @@
 "iOvxwijmeK0dRWmBNi7C3h":"All'interno di una stringa CSS, una <code>&lt;</code> è solo testo, quindi <code>content: &quot;&lt;b&gt;&quot;</code> e un SVG inline in <code>url(&quot;data:image/svg+xml,&lt;svg …&gt;&quot;)</code> restano come scritti.",
 "ifDSZmgIAC6jPhk4aghkWM":"<a href=\"#building-stylesheets\">Costruire fogli di stile</a>",
 "k3odchCJwjSr6DA-gURfQa":"<a href=\"../../guide/stylesheets/building-stylesheets.html\" aria-current=\"page\">Costruire i fogli di stile</a>",
+"kC957eY9Bl6fj6om1Hf0e9":"Un file JSON: <code>&lt;let name=&quot;theme&quot; value=&quot;@read(./theme.json)&quot; /&gt;</code>.",
 "m4kUhNJhMY9X_Vsw3JfXbo":"Imposta $vars.dark.",
 "n9uLIq2vzv6IA54EL9SBRl":"<a href=\"../../guide/stylesheets/colours.html\" aria-current=\"page\">Colori</a>",
 "o1rMAPZtLqlOLCS8hdmsSj":"Configurazione del progetto: <code>{$config.theme.accent}</code>.",
