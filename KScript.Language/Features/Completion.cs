@@ -1509,7 +1509,9 @@ namespace KScript.Language.Features
                 // to the current arrow instead of relying on the recovered method name's position.
                 target = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
                     .FirstOrDefault(m => m.NameSpan.Start >= operatorIndex + 2 && m.Target.Span.End <= operatorIndex
-                        && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim().IsEmpty)?.Target;
+                        && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim() is var gap
+                        // $user?->‸: the ? of the null-safe arrow sits between the value and the -> found.
+                        && (gap.IsEmpty || m.NullSafe && gap.SequenceEqual("?")))?.Target;
                 // $x -> ‸ past the region's end: nothing of the name is written yet, so the replace span stays as it is.
                 if (replace.End <= region.SourceSpan.End)
                 {

@@ -98,6 +98,10 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            // A library added with kscript lib add is someone else's code: what it exports is for whoever uses it, so
+            // its functions and constants aren't reported as unused in the project that installed it.
+            projectWide &= !InInstalledLibrary();
+
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
 
@@ -106,6 +110,21 @@ namespace KScript.Language.Analysis
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
             CheckUnusedImports();
+        }
+
+        /// <summary>
+        /// True for a script inside a folder kscript lib add installed (it holds a .kscript-lib.json receipt), up to the
+        /// project's kscript.json.
+        /// </summary>
+        private bool InInstalledLibrary()
+        {
+            if (result.Path == null) return false;
+            for (string dir = Path.GetDirectoryName(Path.GetFullPath(result.Path)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                if (files.FileExists(Path.Combine(dir, LibraryDependency.ReceiptFileName))) return true;
+                if (files.FileExists(Path.Combine(dir, "kscript.json"))) return false;
+            }
+            return false;
         }
 
         /// <summary>True if anything reads the symbol (or a symbol declared at the same place). A function calling itself doesn't count.</summary>
@@ -145,7 +164,9 @@ namespace KScript.Language.Analysis
         private bool ImplementsContract(MarkupElement fn, string name)
         {
             if (fn?.Parent is not { Name: "type" } type || type.GetAttributeValue("extends")?.Trim() is not string contract || name == null) return false;
-            if (contract == KScript.Projects.RunEnvironments.ProviderContract && KScript.Projects.RunEnvironments.ProviderMethods.Contains(name)) return true;
+            // A provider is a library other providers and environments call into ($docker->build_image() from a deploy
+            // provider), and a project adds it whole: none of its methods is dead because this project doesn't call it.
+            if (contract == KScript.Projects.RunEnvironments.ProviderContract) return true;
             return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(name) == true;
         }
 
@@ -163,6 +184,8 @@ namespace KScript.Language.Analysis
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
                     // The entry function (fn main) runs by itself when the script runs.
                     && !IsEntryFunction(s)
+                    // fn area(): int; has no body to run: the types that write it are what a call runs.
+                    && s.DeclaringElement.GetAttribute("signature") == null
                     // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
                     && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))

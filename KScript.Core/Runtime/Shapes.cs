@@ -305,11 +305,31 @@ namespace KScript.Runtime
                 string element = ItemType(items[0]);
                 for (int i = 1; element != null && i < items.Count; i++)
                     if (ItemType(items[i]) != element) element = null;
-                return elements[items] = element ?? "any";
+                return elements[items] = element ?? SharedRefinement(items) ?? "any";
 
-                string ItemType(object item) => Values.Unwrap(item) is List<object> nested
+                string ItemType(object item) => item is RefinedValue refined ? refined.Type.Name
+                    : Values.Unwrap(item) is List<object> nested
                     ? Inspect(nested, depth + 1) is string type ? type + "[]" : null
                     : TypeName(item);
+            }
+        }
+
+        /// <summary>
+        /// The nearest type every item is made from, when each item is a value of a declared type: a list of AtLine and
+        /// BetweenLine values, both made from Line, is a Line[]. Null when an item has no such type or they share none.
+        /// </summary>
+        private static string SharedRefinement(List<object> items)
+        {
+            if (items[0] is not RefinedValue first) return null;
+            for (RefinedType shared = first.Type; shared != null; shared = shared.BaseRefinement)
+                if (items.All(item => item is RefinedValue refined && MadeFrom(refined.Type, shared))) return shared.Name;
+            return null;
+
+            static bool MadeFrom(RefinedType type, RefinedType ancestor)
+            {
+                for (RefinedType at = type; at != null; at = at.BaseRefinement)
+                    if (ReferenceEquals(at, ancestor)) return true;
+                return false;
             }
         }
 

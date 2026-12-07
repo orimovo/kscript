@@ -174,7 +174,9 @@ namespace KScript.Language.Analysis
                 var method = KScript.Runtime.MethodSignature.From(signature);
                 if (!string.IsNullOrEmpty(method.Name)) shape.Signatures.TryAdd(method.Name, method);
             }
-            foreach (MarkupElement fn in e.ChildElements.Where(c => IsKScriptElementName(c, "fn") && c.GetAttribute("signature") == null))
+            // A type made from one other type gives its values the methods it declares without a body too (fn dest(): string[];):
+            // the types its factory makes write them, so $line->dest() is there on every Line.
+            foreach (MarkupElement fn in e.ChildElements.Where(c => IsKScriptElementName(c, "fn") && (refined || c.GetAttribute("signature") == null)))
             {
                 MarkupAttribute nameAttr = fn.GetAttribute("name");
                 string fnName = nameAttr?.ValueText?.Trim();

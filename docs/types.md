@@ -960,6 +960,34 @@ A rule that fails only means "not this type", so the next one is tried. An error
 
 You may also call a type the factory makes. `MultiplierEntry('[*3]')` checks the parent's rules and then `MultiplierEntry`'s, and nothing else: the factory doesn't run, so `MultiplierEntry('12')` is a `Shape` error even though `12` is a fine `NumberEntry`.
 
+#### Methods each type writes
+
+When every type the factory makes needs a method but each works it out its own way, declare the method in the parent without a body: end the `fn` line with `;` where the `=>` would go. Every value of the parent then has the method, and each type the factory makes must write it, with the same parameters and return type:
+
+```kscript
+type Tile with [string] {
+  factory(label) => try each $label |> SquareTile, LongTile
+
+  /// How much floor the tile covers.
+  fn area(): int;
+}
+
+type SquareTile with [Tile] {
+  pattern: /^square (?<side>[0-9]+)$/
+  fn area(): int => .group('side')->to_int() ** 2
+}
+
+type LongTile with [Tile] {
+  pattern: /^long (?<width>[0-9]+)x(?<length>[0-9]+)$/
+  fn area(): int => .group('width')->to_int() * .group('length')->to_int()
+}
+
+$tiles = ['square 4', 'long 2x3'] as Tile[]
+echo $tiles->map(fn(tile) => $tile->area())  // [16, 6] because each tile's own area runs
+```
+
+A type that leaves the method out, or writes it with another return type, is an error where it is declared, at run time and in the editor: `SquareTile must implement fn area(): int, which Tile declares without a body.` Only a type with a factory may declare a method without a body, as a value of any other type would have no body to run. A type the factory makes that has a factory of its own may leave the method to the types it makes. `->type()` gives the type the factory picked, such as `SquareTile`.
+
 #### Types in separate files
 
 Each type may live in its own file. Put the parent and the types made from it in the project's `natives/` folder: every script sees them without an import, so the parent may come before or after them. The project's `kscript check` and the editor check the factory the same way:

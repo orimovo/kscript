@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   popupMarkdown, pageHtml, paneHtml, builtInHtml, ownHtml, groupResults, commandLink, escapeHtml, matchSuggestion,
-  declarationPreview, ownKind, OPEN_COMMAND,
+  declarationPreview, ownKind, methodOfLink, OPEN_COMMAND,
 } = require('../../src/docs');
 
 const shape = {
@@ -135,4 +135,22 @@ test('declarations are named for what they are, and other lines are not declarat
   assert.equal(ownKind('type Graph {'), 'Your type');
   assert.equal(ownKind('model Post {'), 'Your model');
   assert.equal(ownKind('  $graph: Graph = Graph()'), undefined);
+});
+
+test('a reference link to a method names the method, so the pane shows it instead of the whole reference page', () => {
+  assert.equal(methodOfLink('/reference/methods/any#m-is-a'), 'any->is_a');
+  assert.equal(methodOfLink('/reference/methods/number-list#m-sum'), 'number[]->sum');
+  assert.equal(methodOfLink('/reference/methods/string'), undefined);
+  assert.equal(methodOfLink('/guide/convert'), undefined);
+  assert.equal(methodOfLink(undefined), undefined);
+});
+
+test('the pane draws tooltips inside itself and never scrolls sideways', () => {
+  const html = paneHtml({ nonce: 'n', cspSource: 'csp', shown: { status: 'Following the caret', body: builtInHtml(shape), assets: {} } });
+  // A narrow pane cut the browser's own tooltip off at its edge: titles become a tooltip kept within the view.
+  assert.match(html, /ks-tip/);
+  assert.match(html, /window\.innerWidth - width - 4/);
+  assert.match(html, /html, body \{ overflow-x: hidden; \}/);
+  // Examples wrap in the pane, so the comment saying why each value comes out is never cut off.
+  assert.match(html, /\.editor textarea \{[^}]*white-space: pre-wrap/);
 });

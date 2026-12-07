@@ -136,6 +136,7 @@
 "UIqpYI9LCRvF2e_eXpOQM8":"<a href=\"#live-reload\">实时重载</a>",
 "UJsSOkBs9rhlalIve7QX6e":"具名的 <code>&lt;input type=&quot;file&quot; name=&quot;attachment&quot; live-upload&gt;</code> 会将所选内容通过其 <code>on-change</code> 处理程序发送，或通过其表单的 <code>on-submit</code> 发送。处理程序接收 <code>$event.files.attachment</code>，这是一个列表，其中包含每个文件的 <code>name</code>、<code>type</code>、<code>size</code> 以及 base64 格式的 <code>bytes</code>。每次请求的上传上限为 8 MiB。文件名和文件类型以浏览器提供的为准，保存前请检查其内容。输入框上的 <code>live-replace</code> 会在操作完成后清除所选内容。",
 "UXGqe9kWy9z91Ob85Po4rG":"<a href=\"#keeping-elements\">保留元素</a>",
+"Uzof8q4KCrk_ggU_swZR6n":"KScript 的表达式包括:<code>+ - * / %</code>、<code>==</code> 和 <code>!=</code>(宽松比较,即 <code>'3' == 3</code>)、<code>===</code> 和 <code>!==</code>(严格比较:类型和值)、<code>??</code>、<code>?.</code>、<code>?-&gt;</code>、<code>a ? b : c</code>、<code>in</code>、列表、映射、<code>$p.name</code>、<code>$list[0]</code>、<code>-&gt;method()</code>、<code>|&gt;</code> 和 <code>fn(x) =&gt; …</code>。在属性中,由于 XML 不能直接包含原始的 <code>&lt;</code> 或 <code>&amp;&amp;</code>,请改用单词 <code>lt</code>、<code>le</code>、<code>gt</code>、<code>ge</code>、<code>and</code>、<code>or</code> 和 <code>not</code>。",
 "V4w2ZPGBpI7PidYWViBcWF":"已安装的 kscript 会把服务交给 <a href=\"../guide/install.html#the-jit-runtime\">JIT 运行时</a>，它能让繁忙的路由快上几倍，首次使用时会下载它。<code>kscript serve --no-jit</code> 则改为由已安装的 kscript 提供服务。",
 "VPKiNS4U9rWAmtmyK1X1l8":"kscript serve 将一个文件夹作为网站运行。其中每个 .html 和 .md 页面都是模板:KScript 元素直接写在 HTML 中,{ 表达式 } 可用于文本和属性中,……",
 "VRp2mJ8NgBGNhrhu6uOhIc":"组件见 <a href=\"../../guide/components.html\">组件指南</a>。",

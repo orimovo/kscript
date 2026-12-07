@@ -503,14 +503,51 @@ namespace KScript.Syntax
         private ExprNode ParsePipe()
         {
             ExprNode left = ParseRange();
+            if (Peek().Is("|>") && left is LambdaNode { ItemShorthand: true } shortFn && !grouped.Contains(left))
+            {
+                // .name |> upper() carries on the short function, as a -> chain does: fn(item) => $item.name |> upper().
+                shortFn.Body = ParsePipeSteps(shortFn.Body);
+                shortFn.Span = TextSpan.FromBounds(shortFn.Span.Start, shortFn.Body.Span.End);
+                return shortFn;
+            }
+            return ParsePipeSteps(left);
+        }
+
+        /// <summary>The <c>|&gt; step</c>s after <paramref name="left"/>, each given the value so far.</summary>
+        private ExprNode ParsePipeSteps(ExprNode left)
+        {
             while (Peek().Is("|>"))
             {
                 Advance();
                 ExprNode right = ParsePostfix(ParsePrimary(), allowCast: false);
-                left = new PipeNode { Left = left, Right = right, Span = TextSpan.FromBounds(left.Span.Start, right.Span.End) };
+                if (right is LambdaNode { ItemShorthand: true } step && !grouped.Contains(right))
+                {
+                    // $text |> .trim() calls the piped value's method, the same as $text->trim().
+                    left = OnValue(step.Body, left);
+                }
+                else
+                {
+                    left = new PipeNode { Left = left, Right = right, Span = TextSpan.FromBounds(left.Span.Start, right.Span.End) };
+                }
                 if (Peek().IsWord("as")) left = ParsePostfix(left);
             }
             return left;
+        }
+
+        /// <summary>A short function's chain with <paramref name="value"/> in place of its item: <c>.trim()</c> on <c>$text</c> is <c>$text->trim()</c>.</summary>
+        private static ExprNode OnValue(ExprNode node, ExprNode value)
+        {
+            int start = Math.Min(value.Span.Start, node.Span.Start);
+            return node switch
+            {
+                VariableNode { Name: ItemParameter } => value,
+                MemberNode m => new MemberNode { Target = OnValue(m.Target, value), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = TextSpan.FromBounds(start, m.Span.End) },
+                IndexNode i => new IndexNode { Target = OnValue(i.Target, value), Index = i.Index, Span = TextSpan.FromBounds(start, i.Span.End) },
+                MethodCallNode c => new MethodCallNode { Target = OnValue(c.Target, value), Name = c.Name, NameSpan = c.NameSpan, NullSafe = c.NullSafe, ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
+                CallNode c => new CallNode { Callee = OnValue(c.Callee, value), ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
+                PipeNode p => new PipeNode { Left = OnValue(p.Left, value), Right = p.Right, Span = TextSpan.FromBounds(start, p.Span.End) },
+                _ => node,
+            };
         }
 
         private ExprNode ParseRange()
@@ -624,8 +661,9 @@ namespace KScript.Syntax
                     continue;
                 }
 
-                if (t.Is("->"))
+                if (t.Is("->") || t.Is("?->"))
                 {
+                    bool nullSafe = t.Is("?->");
                     Token bang = Peek(1);
                     bool negate = bang.Is("!") && bang.Span.Start == t.Span.End;
                     Token name = Peek(negate ? 2 : 1);
@@ -638,8 +676,8 @@ namespace KScript.Syntax
                     if (negate) Advance();
                     if (name.Kind != TokenKind.Identifier)
                     {
-                        Error(name.Span.Length > 0 ? name.Span : t.Span, "Expected a method name after '->'.");
-                        return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
+                        Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a method name after '{t.Text}'.");
+                        return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
                     }
                     Advance();
                     ArgumentList args = null;
@@ -649,13 +687,14 @@ namespace KScript.Syntax
                     }
                     else
                     {
-                        Error(name.Span, $"Expected '(' after ->{name.Text}. Methods are always called with parentheses: ->{name.Text}().");
+                        Error(name.Span, $"Expected '(' after {t.Text}{name.Text}. Methods are always called with parentheses: {t.Text}{name.Text}().");
                     }
                     node = new MethodCallNode
                     {
                         Target = node,
                         Name = name.Text,
                         NameSpan = name.Span,
+                        NullSafe = nullSafe,
                         ArgumentList = args,
                         Span = TextSpan.FromBounds(node.Span.Start, args?.Span.End ?? name.Span.End),
                     };
@@ -756,7 +795,9 @@ namespace KScript.Syntax
                 }
                 else if (Peek().Is("("))
                 {
-                    ParseMap(")");
+                    // The type's arguments, as a declaration writes them: string(pattern: $re), graph(directed). Bare
+                    // flags are type arguments here, so they are kept as text for the type to read, as TypeRef does.
+                    SkipTypeArguments();
                 }
                 else break;
             }
@@ -765,6 +806,24 @@ namespace KScript.Syntax
             cast.TypeName = lexer.Text.Substring(cast.TypeSpan.Start, cast.TypeSpan.Length);
             cast.Span = TextSpan.FromBounds(value.Span.Start, lastEnd);
             return cast;
+        }
+
+        /// <summary>Steps over a type's bracketed arguments, nested brackets included, reporting an unclosed one.</summary>
+        private void SkipTypeArguments()
+        {
+            Token open = Advance();
+            int depth = 1;
+            while (depth > 0)
+            {
+                Token token = Peek();
+                if (token.Kind == TokenKind.EndOfInput)
+                {
+                    Expect(")", "to close the type arguments");
+                    return;
+                }
+                depth += BracketDelta(token);
+                Advance();
+            }
         }
 
         // T? allows null. The same '?' in value as bool?yes:no starts a conditional.
@@ -918,6 +977,10 @@ namespace KScript.Syntax
                     {
                         return ParseItemFunction(t);
                     }
+                    if (t.Is("|>"))
+                    {
+                        return ParsePipedItemFunction(t);
+                    }
                     break;
 
                 case TokenKind.Error:
@@ -1023,6 +1086,19 @@ namespace KScript.Syntax
             return lambda;
         }
 
+        /// <summary>
+        /// <c>|&gt; trim() |&gt; upper()</c> where a value goes: a function of one item that pipes it through those steps,
+        /// the pipe form of <c>->trim()->upper()</c>. Same as <c>fn(item) => $item |&gt; trim() |&gt; upper()</c>.
+        /// </summary>
+        private ExprNode ParsePipedItemFunction(Token start)
+        {
+            var item = new VariableNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) };
+            ExprNode body = ParsePipeSteps(item);
+            var lambda = new LambdaNode { Body = body, Span = TextSpan.FromBounds(start.Span.Start, Math.Max(start.Span.End, body.Span.End)), ItemShorthand = true };
+            lambda.Parameters.Add(new ParameterNode { Name = ItemParameter, Span = new TextSpan(start.Span.Start, 0) });
+            return lambda;
+        }
+
         /// <summary><c>.save()</c> calls the record's method: the call on the item's member becomes <c>->save()</c>.</summary>
         internal static ExprNode DotMethodCalls(ExprNode body)
         {
@@ -1032,10 +1108,10 @@ namespace KScript.Syntax
             ExprNode Rebuild(ExprNode node) => node switch
             {
                 CallNode { Callee: MemberNode m } call when ReferenceEquals(m, first) =>
-                    new MethodCallNode { Target = m.Target, Name = m.Name, NameSpan = m.NameSpan, ArgumentList = call.ArgumentList, Span = call.Span },
+                    new MethodCallNode { Target = m.Target, Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, ArgumentList = call.ArgumentList, Span = call.Span },
                 MemberNode m when !ReferenceEquals(m, first) => new MemberNode { Target = Rebuild(m.Target), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = m.Span },
                 IndexNode i => new IndexNode { Target = Rebuild(i.Target), Index = i.Index, Span = i.Span },
-                MethodCallNode c => new MethodCallNode { Target = Rebuild(c.Target), Name = c.Name, NameSpan = c.NameSpan, ArgumentList = c.ArgumentList, Span = c.Span },
+                MethodCallNode c => new MethodCallNode { Target = Rebuild(c.Target), Name = c.Name, NameSpan = c.NameSpan, NullSafe = c.NullSafe, ArgumentList = c.ArgumentList, Span = c.Span },
                 CallNode c => new CallNode { Callee = Rebuild(c.Callee), ArgumentList = c.ArgumentList, Span = c.Span },
                 _ => node,
             };
@@ -1073,6 +1149,28 @@ namespace KScript.Syntax
             _ => node,
         };
 
+        /// <summary>
+        /// True when the token <paramref name="offset"/> ahead starts a statement rather than a map key: return, if, for,
+        /// while, echo, break or continue not followed by a colon, or $name = ....
+        /// </summary>
+        private bool OpensStatements(int offset)
+        {
+            Token first = Peek(offset);
+            Token next = Peek(offset + 1);
+            if (first.Kind == TokenKind.Identifier && first.Text is "return" or "if" or "for" or "while" or "echo" or "break" or "continue")
+                return !next.Is(":");
+            return first.Kind == TokenKind.Variable && next.Is("=");
+        }
+
+        /// <summary>
+        /// A word that is an operator only between values (step, in, and...) names a parameter when the list goes straight on:
+        /// fn(step) or fn(in, out) can't mean anything else, and the body reads it as $step. Values (true, null) and the
+        /// words that start an expression (fn, match, not) stay keywords.
+        /// </summary>
+        private bool OperatorWordAsName(Token word) =>
+            word.Text is "step" or "in" or "and" or "or" or "eq" or "ne" or "lt" or "le" or "gt" or "ge" or "catch"
+            && (Peek(1).Is(",") || Peek(1).Is(")") || Peek(1).Is(":"));
+
         private ExprNode ParseLambda()
         {
             Token fn = Advance();
@@ -1081,7 +1179,7 @@ namespace KScript.Syntax
             while (!Peek().Is(")") && Peek().Kind != TokenKind.EndOfInput)
             {
                 Token p = Peek();
-                if (p.Kind == TokenKind.Variable || (p.Kind == TokenKind.Identifier && !Lexer.Keywords.Contains(p.Text)))
+                if (p.Kind == TokenKind.Variable || (p.Kind == TokenKind.Identifier && (!Lexer.Keywords.Contains(p.Text) || OperatorWordAsName(p))))
                 {
                     Advance();
                     ParameterNode parameter = new ParameterNode { Name = p.Text, Span = p.Span };
@@ -1109,7 +1207,17 @@ namespace KScript.Syntax
                 lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
                 return lambda;
             }
+            Token arrow = Peek();
             Expect("=>", "after fn(...), or { to start a block");
+            if (Peek().Is("{") && OpensStatements(1))
+            {
+                // fn(item) => { return ... }: the braces after => are a map, so the statements read as its keys. Say what to
+                // write, and step over the braces so their statements aren't reported again as keys.
+                Error(arrow.Span, "fn(...) => { ... } makes a map. For statements, write the block without =>: fn(item) { return ... }.");
+                lambda.Body = new ErrorNode { Span = SkipFunctionBlock().Span };
+                lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
+                return lambda;
+            }
             lambda.Body = ParseExpr();
             lambda.Span = TextSpan.FromBounds(fn.Span.Start, lambda.Body.Span.End);
             return lambda;

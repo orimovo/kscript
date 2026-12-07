@@ -89,6 +89,9 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case VariableNode v when pipedItemNames.Contains(v):
+                    return;
+
                 case VariableNode v:
                 {
                     TextSpan span = VariableNameSpan(v, region);
@@ -120,8 +123,12 @@ namespace KScript.Language.Analysis
                     }
                     TypeShape outerReceiver = methodReceiver;
                     methodReceiver = receiver;
-                    CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
-                    if (!TakesNull(m.Name)) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
+                    // ?-> on a value that is always null never calls the method, so there is nothing to check it against.
+                    if (!(m.NullSafe && receiver.Type == KType.Null))
+                    {
+                        CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
+                    }
+                    if (!TakesNull(m.Name) && !m.NullSafe) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
                     CheckMadeAlone(m, receiver, region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
@@ -565,6 +572,7 @@ namespace KScript.Language.Analysis
                     AnalyzeLambda(lambda, region, scope, lambdaParameters);
                     continue;
                 }
+                if (lambdaParameters != null) ReportPipedItemName(arg.Value, region, scope);
                 AnalyzeExpr(arg.Value, region, scope, ExprContext.Argument);
             }
         }

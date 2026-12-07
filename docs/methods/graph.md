@@ -55,6 +55,13 @@ echo $typed->nodes()                         // [1, 2] because each node was con
 echo $typed->type()                          // 'graph(of: int, edge: int, directed)'
 ```
 
+`as` takes the same type, so a list of pairs becomes a one-way graph in one step:
+
+```kscript
+$recipe = [['boil', 'tea'], ['tea', 'pour']] as graph(directed)
+echo $recipe->order()    // ['boil', 'tea', 'pour'] because each edge says what comes first
+```
+
 **Operators.** `in` asks whether a node is in the graph. `+` joins two graphs or adds a list of nodes, and `-` takes a list of nodes away with their edges. `+=` adds one node and `-=` takes one away. `==` is true when two graphs have the same nodes and edges. A `for` loop walks the nodes in the order they were added:
 
 ````kscript
