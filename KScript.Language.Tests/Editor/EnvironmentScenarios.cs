@@ -43,6 +43,9 @@ namespace KScript.Language.Tests.Editor
                 // Arguments that take words offer them.
                 yield return Script($"environment-run-as-words-{spacing}", Environment($"$setup->run(as:{s}‸)", s), Completes("script", "site", "service"));
                 yield return Script($"environment-run-restart-words-{spacing}", Environment($"$setup->run(restart:{s}‸)", s), Completes("no", "on_failure", "always", "unless_stopped"));
+                yield return Script($"environment-service-arguments-{spacing}", Environment($"$setup->service(name: 'mysql',{s}‸)", s), Completes("image:", "ports:", "variables:", "data:", "ready:"));
+                yield return Script($"environment-service-data-ready-{spacing}",
+                    Environment($"$setup->service(name: 'mysql', image: 'mysql:8.4', data:{s}'/var/lib/mysql', ready:{s}'mysqladmin ping'‸)", s), ReportsNothing());
                 yield return Script($"environment-run-arguments-{spacing}", Environment($"$setup->run({s}‸)", s), Completes("in:", "as:", "port:", "name:", "restart:", "entry:", "args:", "reload:"));
 
                 // A word that isn't one of them is an error.
