@@ -9,7 +9,7 @@ import "../lib/releases.kscript"
 type ReleaseHistory extends Component {
   fn render() {
     $releases = @release_history()
-    $builds = @read_json('_data/site.json').builds
+    $builds = @read('_data/site.json').builds
     $cards = $releases->map(fn(release) => @release_card($release, $builds))
     return ```html
     <div class="rel-list">

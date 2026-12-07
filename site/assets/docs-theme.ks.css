@@ -2,7 +2,7 @@
    kscript docs --export-to --stylesheet, which links this after its own stylesheet, so the
    docs keep their layout and search and wear the site's colours and fonts.
    The palette is the site's own, _data/palette.json. */
-<let name="palette" value="@read_json('_data/palette.json')" />
+<let name="palette" value="@read('_data/palette.json')" />
 @font-face { font-family: 'Nunito Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 1000; src: url(/assets/fonts/nunito-sans-latin-wght-normal.woff2) format('woff2-variations'); }
 @font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations'); }
 
