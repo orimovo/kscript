@@ -1,0 +1,84 @@
+// Functions whose bodies only work out a number run with numbers only, and give
+// the call back to the usual way for anything the numbers can't answer: each
+// must answer as the usual way does.
+
+fn fib(n: int): int {
+  if $n < 2 => return $n
+  return @fib($n - 1) + @fib($n - 2)
+}
+
+fn grow(n: int): int {
+  if $n == 0 => return 1
+  return @grow($n - 1) * 1000
+}
+
+fn halve(n: int): int {
+  if $n < 1 => return 0
+  return @halve($n / 2) + 1
+}
+
+fn deeper(n: int): int {
+  return @deeper($n + 1)
+}
+
+fn is_even(n: int): int {
+  if $n == 0 => return 1
+  return @is_odd($n - 1)
+}
+
+fn is_odd(n: int): int {
+  if $n == 0 => return 0
+  return @is_even($n - 1)
+}
+
+fn ratio(n: number) {
+  if $n <= 0 or $n > 100 => return 0
+  return $n / 4 + @ratio($n - 1)
+}
+
+fn no_answer(n: int) {
+  if $n > 1 => return $n
+}
+
+describe(name: 'Function bodies that only work out a number') {
+  test(name: 'recursive calls with whole numbers') {
+    expect(@fib(20), equals: 6765)
+  }
+
+  test(name: 'a result past the safe whole numbers stays exact') {
+    expect(@grow(7), equals: 1000000000000000000000)
+    expect(@grow(2), equals: 1000000)
+  }
+
+  test(name: 'a value an int parameter would make whole goes the usual way') {
+    // 9, 4.5 made 4, 2, 1, 0.5 made 0.
+    expect(@halve(9), equals: 4)
+    $total = 0
+    for i in 0..50 {
+      $total += @halve(9 + $i % 1) + @grow(6) / 1000000000000000000
+    }
+    expect($total, equals: 250)
+  }
+
+  test(name: 'too much recursion is still an error') {
+    expect_error(type: Limit, as: err) {
+      @deeper(1)
+    }
+    expect($err.message, contains: 'Too much recursion')
+  }
+
+  test(name: 'functions that call each other') {
+    expect(@is_even(10), equals: 1)
+    expect(@is_odd(7), equals: 1)
+  }
+
+  test(name: 'conditions joined with or, and fractions') {
+    expect(@ratio(4), equals: 2.5)
+    expect(@ratio(200), equals: 0)
+  }
+
+  test(name: 'a body that ends without a return gives null') {
+    expect(@no_answer(0), equals: null)
+    expect(@no_answer(5), equals: 5)
+  }
+}

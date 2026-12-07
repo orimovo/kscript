@@ -1,0 +1,29 @@
+// An if, elif and else chain in a function body that only works out a number:
+// one branch runs, and every statement of the chain counts a step. Written with
+// elif and else on purpose, which lint would rather see as early returns, so
+// kscript.json leaves this file out of lint.
+
+fn sign(n: number): int {
+  if $n < 0 {
+    if $n < -10 => return -2
+  } elif $n == 0 {
+    return 0
+  } else {
+    return 1
+  }
+  return -1
+}
+
+fn signs(n: int): int {
+  if $n == 0 => return 0
+  return @sign($n - 3) + @signs($n - 1)
+}
+
+describe(name: 'Number-only function bodies with elif and else') {
+  test(name: 'an if, elif and else chain picks one branch') {
+    // -1 + -1 + 0 + 1 + 1 for 1 to 5, less three.
+    expect(@signs(5), equals: 0)
+    expect(@sign(-2.5), equals: -1)
+    expect(@sign(-20), equals: -2)
+  }
+}
