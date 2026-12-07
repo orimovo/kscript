@@ -1938,6 +1938,11 @@ namespace KScript.Runtime
         private sealed class CallCache
         {
             public Scope.FunctionSeen Seen;
+            // The function the site last called straight into its body, the way it did, and how many times working
+            // that out has failed (it can't until the function's first call has read its types).
+            public UserFunction DirectFor;
+            public UserFunction.DirectCall Direct;
+            public int DirectMisses;
         }
 
         /// <summary>A call TreeCommand made; the site's cache is null for a dotted name.</summary>

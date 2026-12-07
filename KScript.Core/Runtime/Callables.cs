@@ -369,6 +369,76 @@ namespace KScript.Runtime
             finally { timing?.Leave(); }
         }
 
+        /// <summary>
+        /// What a call site needs to call this function straight into its compiled body: the body, how many slots it
+        /// keeps, and what each parameter takes as it is. Made by <see cref="Direct"/>, and good while
+        /// <see cref="StillDirect"/> says so.
+        /// </summary>
+        internal sealed class DirectCall
+        {
+            public UserFunction Function;
+            public FastBlocks.Compiled Compiled;
+            public int Slots;
+            // For each parameter, the values it takes unchanged: Any for one with no type.
+            public PlainKind[] Kinds;
+            public int TypesVersion;
+            // Whether a project default for a type could change what a parameter or the result takes.
+            public bool Typed;
+        }
+
+        /// <summary>
+        /// A way for a call that gives <paramref name="count"/> values in their places, and nothing else, to skip the
+        /// layers of <see cref="CallPlain"/>: the same checks, worked out once. Null when the function needs more than
+        /// its parameters and body (catches, a value expression, a type Shapes converts) or hasn't been called yet.
+        /// </summary>
+        internal DirectCall Direct(Interpreter interpreter, int count)
+        {
+            if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return null;
+            // A recursive function is called many times over before its first call has returned and read the type.
+            ReadReturns();
+            if (catches.Length != 0 || TypeCatches is { Count: > 0 } || ValueExpression != null || (returns != null && returnKind == PlainKind.None)) return null;
+            if (parameterPlan is not { Plain: true, Names: string[] names } plan || names.Length != count || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) return null;
+            var kinds = new PlainKind[count];
+            bool typed = returns != null;
+            for (int i = 0; i < count; i++)
+            {
+                if (Parameters[i].Type == null) kinds[i] = PlainKind.Any;
+                else if (plan.BuiltIn[i] != null && plan.Kinds[i] != PlainKind.None)
+                {
+                    kinds[i] = plan.Kinds[i];
+                    typed = true;
+                }
+                else return null;
+            }
+            FastBlocks.Compiled compiled = compiledBody;
+            if (compiled == null || interpreter.CompiledBody(body, Module, compiled) is not FastBlocks.Block block || !FastBlocks.TakesFrame(block, names, out int slots)) return null;
+            return new DirectCall { Function = this, Compiled = compiled, Slots = slots, Kinds = kinds, TypesVersion = plan.TypesVersion, Typed = typed };
+        }
+
+        /// <summary>Whether <paramref name="direct"/> still calls this function as <see cref="CallPlain"/> would.</summary>
+        internal bool StillDirect(DirectCall direct) =>
+            ReferenceEquals(compiledBody, direct.Compiled) && direct.TypesVersion == KScript.Metadata.NativeTypes.Version
+            && Timing.Timings.Recorder == null && (!direct.Typed || TypeDefaults.NoneNow(Module));
+
+        /// <summary>
+        /// A call <see cref="StillDirect"/> allowed, with the parameters' values already checked into the body's
+        /// <paramref name="frame"/>: as <see cref="CallCompiled"/>.
+        /// </summary>
+        internal object RunDirect(DirectCall direct, FastBlocks.Cell[] frame)
+        {
+            Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            try
+            {
+                ControlSignal signal = FastBlocks.RunFrame(direct.Compiled.Block, Closure, frame, out object returned);
+                if (signal == null) return Returned(returned);
+                if (signal is ReturnSignal result) return Returned(result.Value);
+                throw signal;
+            }
+            catch (ReturnSignal r) { return Returned(r.Value); }
+            // A break or continue acts on a loop in this function, never on the caller's.
+            catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+        }
+
         private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
@@ -418,18 +488,22 @@ namespace KScript.Runtime
         private static string Article(string type) => (type.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(type[0])) ? "an " : "a ") + type;
         private bool plainValue;
 
+        /// <summary>Reads the return type, once.</summary>
+        private void ReadReturns()
+        {
+            if (returnsRead) return;
+            returns = Element.GetAttributeValue("returns")?.Trim();
+            generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
+            returnsParameter = Generics.Bare(returns, generics);
+            returns = Generics.Erase(returns, generics);
+            TypeRef parsed = returns != null && returnsParameter == null ? TypeRef.Parse(returns) : null;
+            returnKind = parsed is { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } ? PlainKinds.Of(parsed.Name) : PlainKind.None;
+            returnsRead = true;
+        }
+
         private object CheckReturn(object value, Scope scope)
         {
-            if (!returnsRead)
-            {
-                returns = Element.GetAttributeValue("returns")?.Trim();
-                generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
-                returnsParameter = Generics.Bare(returns, generics);
-                returns = Generics.Erase(returns, generics);
-                TypeRef parsed = returns != null && returnsParameter == null ? TypeRef.Parse(returns) : null;
-                returnKind = parsed is { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } ? PlainKinds.Of(parsed.Name) : PlainKind.None;
-                returnsRead = true;
-            }
+            ReadReturns();
             string type = returns;
             if (type == null) return value;
             // Already of its built-in type, with no project default for it: every check below would give it back as it is.
