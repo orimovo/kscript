@@ -3358,6 +3358,7 @@
 "qEygpkM2PvReekH-BJKvHZ":"record->touch()",
 "qFOEn7cHu572xK8y7N4qGk":"AI 助手（MCP）",
 "qFmKIArw1ZMFYxGfqHLuOI":"phone.country_code",
+"qIdDLpYGXoOPPzy6-S0YHE":"从常量读取规则",
 "qKqrWpxHGNyuptnNXukIgv":"把耗时保存到文件",
 "qMDW9sdj2NsKK_unqjCu94":"为脚本开启严格类型：每个值都需要检查器能够证明的类型，类型错误会在脚本运行前将其停止。放在脚本顶部…",
 "qN9JoblSOxD2FJ0VdVeb6r":"model->value()",
