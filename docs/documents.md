@@ -295,6 +295,21 @@ A citation or cross-reference to an id that doesn't exist is an error, as is the
 
 `^[text]` puts a numbered footnote at the foot of the page (in Word, a real footnote; in HTML and Markdown, notes at the end). `[#id]` is replaced by the number of the section, table, figure or equation with that id, so you write the word yourself: `Section [#methods]` reads "Section 2", and `Equation [#eq-speed]` reads "Equation (3)". In the PDF and Word, the number is a link.
 
+```kscript
+import KScript.Document
+
+Document(title: 'Harbour Survey', to: 'survey.md') {
+  Section(title: 'Methods', id: 'methods') {
+    Paragraph "We counted boats at dawn and dusk.^[Counts were taken on 3 March and 4 March.]"
+  }
+  Section(title: 'Results') {
+    Paragraph "Section [#methods] explains how the boats were counted."
+  }
+}
+```
+
+In `survey.md`, the note becomes footnote 1 at the end, and `Section [#methods]` reads `Section 1`, linked to the Methods heading.
+
 ## Markdown
 
 `Markdown` adds Markdown as document content: `#` headings become sections (nested by level), with paragraphs, lists, tables, code blocks, quotes, `---` rules and `![caption](image.png){#id}` figures. Headings and maths can take ids: `## Results {#results}`, `\[ E = mc^2 \] {#eq-energy}`.
