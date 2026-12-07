@@ -11,7 +11,8 @@ namespace KScript.Runtime
     public static class NativeTypeRegistry
     {
         private static readonly object Gate = new object();
-        private static readonly Dictionary<string, NativeType> Types = new Dictionary<string, NativeType>(StringComparer.Ordinal);
+        // Replaced whole when a type is added, so reading takes no lock: a value's type is asked for on every operator.
+        private static volatile Dictionary<string, NativeType> Types = new Dictionary<string, NativeType>(StringComparer.Ordinal);
 
         /// <summary>The language's own native types. A new one is a class in this folder, added here.</summary>
         public static IReadOnlyList<NativeType> BuiltIn { get; } = new NativeType[]
@@ -80,7 +81,7 @@ namespace KScript.Runtime
                         throw new ConventionException($"Native type {type.Name} declares {op.Display}, which {clash.DeclaredBy} already declares: each operator has one meaning.");
                 }
                 NativeTypes.Register(info);
-                Types[type.Name] = type;
+                Types = new Dictionary<string, NativeType>(Types, StringComparer.Ordinal) { [type.Name] = type };
             }
         }
 
@@ -88,12 +89,12 @@ namespace KScript.Runtime
         public static NativeType Get(string name)
         {
             if (name == null) return null;
-            lock (Gate) return Types.TryGetValue(name, out NativeType t) ? t : null;
+            return Types.TryGetValue(name, out NativeType t) ? t : null;
         }
 
         public static IReadOnlyList<NativeType> All
         {
-            get { lock (Gate) return Types.Values.ToList(); }
+            get { return Types.Values.ToList(); }
         }
 
         /// <summary>The native type of a value, or null for a value that isn't one.</summary>

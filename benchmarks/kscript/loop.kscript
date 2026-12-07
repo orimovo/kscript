@@ -1,0 +1,6 @@
+// Number crunching in a loop: 10 million steps of integer maths.
+$total = 0
+for i in 0..10000000 {
+  $total += ($i * $i) % 7
+}
+echo $total

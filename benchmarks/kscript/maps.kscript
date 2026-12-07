@@ -1,0 +1,11 @@
+// Maps: count 500,000 keys into a map, then look every one up.
+$counts = {}
+for i in 0..500000 {
+  $key = "k{ $i % 50000 }"
+  $counts[$key] = ($counts[$key] ?? 0) + 1
+}
+$found = 0
+for i in 0..500000 {
+  $found += $counts["k{ $i % 50000 }"]
+}
+echo "{ $counts->count() } { $found }"

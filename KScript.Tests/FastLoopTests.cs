@@ -784,6 +784,139 @@ public class FastLoopTests
     }
 
     /// <summary>
+    /// A loop at a script's top level is compiled as a region of its own, and its second copy keeps the script's
+    /// variables it sets in locals, writing them back as it hands back. <c>+=</c> adds to a list or text in place
+    /// while nothing else holds it. None of that may show: every way prints the same and stops with the same error.
+    /// </summary>
+    [Theory]
+    // The script's variables, set in a loop and read after it.
+    [InlineData("""
+        $total = 0
+        $count = 0
+        for i in 0..1000 {
+          $total += $i * 2
+          if $i % 3 == 0 => $count += 1
+        }
+        echo "{ $total } { $count }"
+        """, "999000 334\n", null)]
+    // A function reads the script's variable while the loop sets it.
+    [InlineData("""
+        $seen = 0
+        fn peek() => $seen
+        $log = []
+        for i in 0..5 {
+          $seen += 1
+          $log += [@peek()]
+        }
+        echo $log
+        """, "1, 2, 3, 4, 5\n", null)]
+    // A while loop at the top level, and a variable that stops being a number.
+    [InlineData("""
+        $n = 0
+        $last = 0
+        while $n < 10 {
+          $n += 1
+          $last = $n == 7 ? 'seven' : $last
+        }
+        echo "{ $n } { $last }"
+        """, "10 seven\n", null)]
+    // A typed variable keeps its type when a loop sets it.
+    [InlineData("""
+        $total: int = 0
+        for i in 0..4 {
+          $total += 1.5
+        }
+        echo $total
+        """, null, null)]
+    // A const can't be set from a loop.
+    [InlineData("""
+        const $limit = 3
+        for i in 0..2 {
+          $limit = 4
+        }
+        """, null, null)]
+    // A list another variable holds is copied by +=, never changed under it, before, during or after a loop.
+    [InlineData("""
+        $a = [1]
+        $b = $a
+        for i in 0..3 {
+          $a += [$i]
+        }
+        $c = $a
+        $a += [9]
+        $a += 10
+        echo "{ $a } / { $b } / { $c }"
+        """, "1, 0, 1, 2, 9, 10 / 1 / 1, 0, 1, 2\n", null)]
+    // Text built with += in a loop, read on the way.
+    [InlineData("""
+        $t = 'x'
+        $u = $t
+        $lengths = []
+        for i in 0..4 {
+          $t += "{ $i }"
+          $lengths += [$t->count()]
+          $t += 5
+        }
+        echo "{ $t } { $u } { $lengths }"
+        """, "x05152535 x 2, 4, 6, 8\n", null)]
+    // A list read in the loop that adds to it.
+    [InlineData("""
+        $a = []
+        $sizes = []
+        $held = []
+        for i in 0..4 {
+          $a += [$i, $i]
+          $sizes += [$a->count()]
+          $held = $a
+        }
+        $held += ['more']
+        echo "{ $sizes } { $a->count() } { $held->count() }"
+        """, "2, 4, 6, 8 8 9\n", null)]
+    // A typed list converts what += adds, and stops on an item that isn't one.
+    [InlineData("""
+        $numbers: int[] = []
+        for i in 0..3 {
+          $numbers += [$i]
+        }
+        $numbers += '7'
+        echo $numbers
+        $numbers += ['x']
+        """, null, null)]
+    // Text, a map key filled in from a number, and ?? on a missing key.
+    [InlineData("""
+        $counts = {}
+        for i in 0..7 {
+          $key = "k{ $i % 3 }"
+          $counts[$key] = ($counts[$key] ?? 0) + 1
+        }
+        echo "{ $counts['k0'] } { $counts['k1'] } { $counts['k2'] } { $counts['k9'] ?? 'none' }"
+        """, "3 2 2 none\n", null)]
+    // Functions with a return type, and lambdas given to list methods.
+    [InlineData("""
+        fn half(n: int): number => $n / 2
+        fn label(x: int): string => "n{ $x }"
+        fn whole(n: number): int => $n
+        fn fib(n: int): int {
+          if $n < 2 => return $n
+          return @fib($n - 1) + @fib($n - 2)
+        }
+        $doubled = [1, 2, 3]->map(fn(n) => $n * 2)->filter(fn(n) => $n > 2)
+        echo "{ @half(3) } { @label(4) } { @whole(2.7) } { @fib(15) } { $doubled }"
+        """, "1.5 n4 2 610 4, 6\n", null)]
+    // A return type the value doesn't fit.
+    [InlineData("""
+        fn wrong(n: int): string => $n
+        echo @wrong(3)
+        """, null, null)]
+    public void TopLevelLoopsAndAppendsAgree(string code, string expected, string error)
+    {
+        var result = Same(code);
+        if (expected != null) Assert.Equal(expected, result.Output);
+        if (error != null) Assert.Equal(error, result.Error);
+        Assert.False(result.Error?.StartsWith("Syntax", StringComparison.Ordinal) == true, result.Error);
+    }
+
+    /// <summary>
     /// More steps than one stretch of the second copy may count (<see cref="Interpreter.StepBatch"/>). Only the
     /// compiled ways have second copies; the interpreter, which takes seconds over this many steps, is checked on the
     /// same loops by the cases above.

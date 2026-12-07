@@ -1,0 +1,12 @@
+// JSON: write 100,000 records out as JSON text and read them back.
+$people = []
+for i in 0..100000 {
+  $people += [{ id: $i, name: "person { $i }", tags: ['a', 'b'], score: $i * 3 }]
+}
+$text = $people->convert(to: json)
+$back = $text->convert(from: json)
+$total = 0
+for person in $back {
+  $total += $person.score
+}
+echo "{ $text->count() } { $back->count() } { $total }"
