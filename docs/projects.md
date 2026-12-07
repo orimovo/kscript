@@ -126,8 +126,8 @@ The environment it writes for that project:
 import KScript.Run
 
 /// Shop in Docker, beside PostgreSQL.
-/// Run it with kscript run --env docker. The project folder is mounted, so a saved
-/// change shows at once.
+/// Run it with kscript run --env docker.
+/// The project folder is mounted, so a saved change shows at once.
 environment docker {
   fn build(setup: Setup) => $setup
     ->run(in: Docker(mount), as: site, port: 8080, reload)
