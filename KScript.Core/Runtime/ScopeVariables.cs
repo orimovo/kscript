@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Collections;
 using System.Text;
 
@@ -89,8 +91,72 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// The items <c>list += value</c> adds: a plain list's own items, or the value alone. Null for a list of
+        /// another kind, which the long way joins.
+        /// </summary>
+        internal static List<object> ItemsOf(object value)
+        {
+            if (value is List<object> list && list.GetType() == typeof(List<object>)) return list;
+            if (Values.Unwrap(value) is List<object>) return null;
+            return new List<object>(1) { value };
+        }
+
+        /// <summary>The text <c>text += value</c> adds, for text or a number; null for anything else.</summary>
+        internal static string TextOf(object value) => value switch
+        {
+            string text => text,
+            double number => Values.ToStr(number),
+            _ => null,
+        };
+
+        /// <summary>
+        /// What a variable holding <paramref name="stored"/> holds after <c>+= items</c>, as <c>$x = $x + items</c> would
+        /// leave it: an owned list the items were added to in place, or a copy it now owns. Null when the long way must
+        /// do it: a list of another kind, or past the limits <c>+</c> has.
+        /// </summary>
+        internal static object Appended(object stored, List<object> items)
+        {
+            if (stored is OwnedList owned && !owned.Shared)
+            {
+                if ((long)owned.List.Count + items.Count > Interpreter.MaxJoinedItems) return null;
+                owned.List.AddRange(items);
+                return owned;
+            }
+            List<object> current = stored is OwnedList shared ? shared.List : stored as List<object>;
+            if (current == null || current.GetType() != typeof(List<object>) || (long)current.Count + items.Count > Interpreter.MaxJoinedItems) return null;
+            var grown = new List<object>(Math.Max(4, (current.Count + items.Count) * 2));
+            grown.AddRange(current);
+            grown.AddRange(items);
+            return new OwnedList(grown);
+        }
+
+        /// <summary>As <see cref="Appended"/> for text: the text built up in place, or a new one; null past the limit.</summary>
+        internal static object AppendedText(object stored, string more)
+        {
+            if (stored is OwnedText built)
+            {
+                if ((long)built.Length + more.Length > Interpreter.MaxRepeatedLength) return null;
+                built.Append(more);
+                return built;
+            }
+            if (stored is not string start || (long)start.Length + more.Length > Interpreter.MaxRepeatedLength) return null;
+            return new OwnedText(start, more);
+        }
+
+        /// <summary>
+        /// <c>stored += value</c> done in place where it can be, for a variable with no declared type: the value to keep,
+        /// or null when the long way must do it.
+        /// </summary>
+        internal static object Appended(object stored, object value) => stored switch
+        {
+            OwnedList or List<object> => ItemsOf(value) is { } items ? Appended(stored, items) : null,
+            OwnedText or string => TextOf(value) is { } more ? AppendedText(stored, more) : null,
+            _ => null,
+        };
+
         /// <summary>What a stored value reads as: an owned list or text is handed out as a plain one.</summary>
-        private static object Read(object stored) => stored switch
+        internal static object Read(object stored) => stored switch
         {
             OwnedList list => list.HandOut(),
             OwnedText text => text.Value,
@@ -143,6 +209,23 @@ namespace KScript.Runtime
         }
 
         public bool ContainsKey(string name) => TryGetRaw(name, out _);
+
+        /// <summary>
+        /// Where a name already here keeps its value, to read and set with one look; a null reference when it isn't
+        /// here (see <see cref="Unsafe.IsNullRef"/>). The caller holds the lock, and sets only a plain value through it.
+        /// </summary>
+        internal ref object Place(string name)
+        {
+            Table t = table;
+            if (t.Map != null) return ref CollectionsMarshal.GetValueRefOrNullRef(t.Map, name);
+            string[] names = t.Names;
+            for (int i = 0; i < t.Count; i++)
+            {
+                string n = names[i];
+                if (ReferenceEquals(n, name) || n.Length == name.Length && string.Equals(n, name, StringComparison.Ordinal)) return ref t.Values[i];
+            }
+            return ref Unsafe.NullRef<object>();
+        }
 
         /// <summary>
         /// <see cref="TryGetValue"/> for a name kept by reference (interned), asking first at <paramref name="hint"/>,

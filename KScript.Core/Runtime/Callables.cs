@@ -159,23 +159,29 @@ namespace KScript.Runtime
 
         public object Call(CallContext call)
         {
-            Scope scope = Closure.Child();
-            IReadOnlyList<object> args = call.Named.Count == 0 && !call.Args.Any(a => a is BareWord or BareList or LatePositional) ? call.Args : ArgumentBinder.BindByName(call, Parameters, out _, lenient: true);
+            IReadOnlyList<object> args = call.Named.Count == 0 && !Unbound(call.Args) ? call.Args : ArgumentBinder.BindByName(call, Parameters, out _, lenient: true);
             int count = Node.Parameters.Count;
             names ??= Node.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == count && count <= 8
                 ? Node.Parameters.Select(p => p.Name).ToArray() : Array.Empty<string>();
             types ??= Node.Parameters.Any(p => p.Type != null) ? Node.Parameters.Select(p => p.Type == null ? null : TypeRef.Parse(p.Type)).ToArray() : Array.Empty<TypeRef>();
+            object[] values = null;
             if (count > 0 && names.Length == count)
             {
-                var values = new object[count];
+                values = new object[count];
                 for (int i = 0; i < count; i++) values[i] = Typed(call.Interpreter, i, i < args.Count ? args[i] : null);
-                scope.DeclareFresh(names, values);
             }
-            else
+            FastBlocks.LambdaBody compiled = Node.Body is FunctionBlockNode ? null : call.Interpreter.CompiledLambda(Node, Context);
+            Scope scope = null;
+            if (compiled is not { Slotted: true } || values == null)
             {
-                for (int i = 0; i < count; i++)
+                scope = Closure.Child();
+                if (values != null) scope.DeclareFresh(names, values);
+                else
                 {
-                    scope.Declare(Node.Parameters[i].Name, Typed(call.Interpreter, i, i < args.Count ? args[i] : null));
+                    for (int i = 0; i < count; i++)
+                    {
+                        scope.Declare(Node.Parameters[i].Name, Typed(call.Interpreter, i, i < args.Count ? args[i] : null));
+                    }
                 }
             }
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Lambda, this, Timing.TimingNames.Lambda, Node);
@@ -185,13 +191,20 @@ namespace KScript.Runtime
                 {
                     return RunBlock(call.Interpreter, block, scope);
                 }
-                return call.Interpreter.CompiledLambda(Node, Context) is FastBlocks.LambdaBody compiled
-                    ? compiled.Run(scope) : call.Interpreter.Evaluate(Node.Body, scope, Context);
+                if (scope == null) return compiled.RunWith(Closure, values);
+                return compiled != null ? compiled.Run(scope) : call.Interpreter.Evaluate(Node.Body, scope, Context);
             }
             finally
             {
                 timing?.Leave();
             }
+        }
+
+        private static bool Unbound(IReadOnlyList<object> args)
+        {
+            for (int i = 0; i < args.Count; i++)
+                if (args[i] is BareWord or BareList or LatePositional) return true;
+            return false;
         }
 
         /// <summary>
@@ -790,14 +803,15 @@ namespace KScript.Runtime
         public KScriptHost Host => Interpreter.Host;
 
         /// <summary>How the call is shown in errors: @name() or ->name().</summary>
-        public string Display => IsMethod ? $"->{Name}()" : $"@{Name}()";
+        public string Display => display ??= IsMethod ? $"->{Name}()" : $"@{Name}()";
+        private string display;
 
         public object Arg(int i) => i < Args.Count ? Args[i] : null;
 
         /// <summary>A positional argument, or the named argument of that name.</summary>
         public object Arg(int i, string name) => Has(i) ? Args[i] : Named.TryGetValue(name, out object v) ? v : null;
 
-        public bool Has(int i) => i < Args.Count && !Skipped.Contains(i);
+        public bool Has(int i) => i < Args.Count && (Skipped.Count == 0 || !Skipped.Contains(i));
 
         public bool Has(int i, string name) => Has(i) || Named.ContainsKey(name);
 

@@ -47,14 +47,27 @@ namespace KScript.Runtime
         /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
         private static object Fold(List<object> items, CallContext c, string op, double seed)
         {
-            object total = seed;
+            ICallable fn = c.Has(0) ? c.Fn(0) : null;
+            // Kept as a plain number while every step is one that WholeNumbers.Apply would also give as a plain number.
+            double plain = seed;
+            object total = null;
             foreach (object item in items)
             {
-                object value = Values.Unwrap(c.Has(0) ? c.Call(c.Fn(0), item) : item);
+                object value = Values.Unwrap(fn != null ? c.Call(fn, item) : item);
+                if (total == null && value is double y)
+                {
+                    double next = op == "*" ? plain * y : plain + y;
+                    if (Math.Abs(next) < WholeNumbers.SafeLimit)
+                    {
+                        plain = next;
+                        continue;
+                    }
+                }
+                total ??= plain;
                 if (value is not System.Numerics.BigInteger) value = Values.ToNumber(value, c.Display);
                 total = WholeNumbers.Apply(op, total, value, c.Display);
             }
-            return total;
+            return total ?? plain;
         }
 
         private static double N(object target) => target is System.Numerics.BigInteger big ? (double)big : (double)target;

@@ -917,6 +917,183 @@ public class FastLoopTests
     }
 
     /// <summary>
+    /// Calls whose parameters are kept in a function body's own slots, with no scope made for the call, and returns
+    /// that leave their value aside rather than making a signal: every way of running gives the same answers.
+    /// </summary>
+    [Theory]
+    // A parameter that holds a function, under the name of another function.
+    [InlineData("""
+        fn twice(n) => $n * 2
+        fn apply(twice, n) {
+          return @twice($n)
+        }
+        echo @apply(fn(x) => $x + 1, 5)
+        """, "6\n", null)]
+    // Lambdas that read a parameter, made in a loop and kept.
+    [InlineData("""
+        fn adders(base: int) {
+          $made = []
+          for i in 0..3 {
+            $made += [fn(x) => $x + $base + $i]
+          }
+          return $made
+        }
+        $all = @adders(10)
+        $first = $all[0]
+        $last = $all[2]
+        echo "{ @first(1) } { @last(1) }"
+        """, "11 13\n", null)]
+    // A parameter set again in the body, and one set in a nested block.
+    [InlineData("""
+        fn clamp(n: int, top: int) {
+          if $n > $top {
+            $n = $top
+          }
+          $n += 1
+          return $n
+        }
+        echo "{ @clamp(5, 3) } { @clamp(1, 3) }"
+        """, "4 2\n", null)]
+    // Returns from inside loops, nested loops and a while, and a function that ends without one.
+    [InlineData("""
+        fn find(items, wanted) {
+          for i, item in $items {
+            for j in 0..2 {
+              if $item == $wanted and $j == 1 => return $i
+            }
+          }
+          return -1
+        }
+        fn countdown(n) {
+          while $n > 0 {
+            if $n == 3 => return 'three'
+            $n -= 1
+          }
+        }
+        fn nothing(n) {
+          $x = $n
+        }
+        echo "{ @find(['a', 'b', 'c'], 'c') } { @find(['a'], 'z') } { @countdown(5) } { @countdown(2) ?? 'none' } { @nothing(1) ?? 'none' }"
+        """, "2 -1 three none none\n", null)]
+    // Built-in functions and methods called from a body that has no scope of its own, and recursion through them.
+    [InlineData("""
+        fn total(items, depth) {
+          if $depth == 0 => return $items->count()
+          $inner = $items->map(fn(x) => $x * $depth)
+          return @max(@total($inner, $depth - 1), $inner->sum())
+        }
+        echo @total([1, 2, 3], 3)
+        """, "36\n", null)]
+    // A top-level loop that returns nothing, and a return in a function a loop calls.
+    [InlineData("""
+        fn first_even(limit) {
+          for i in 1..$limit {
+            if $i % 2 == 0 => return $i
+          }
+          return 0
+        }
+        $sum = 0
+        for k in 0..5 {
+          $sum += @first_even($k)
+        }
+        echo $sum
+        """, "4\n", null)]
+    // An error in a function whose body has no scope: the error points at the line.
+    [InlineData("""
+        fn broken(n: int) {
+          $x = $n + 1
+          return $missing + $x
+        }
+        echo @broken(1)
+        """, null, null)]
+    public void SlottedCallsAgree(string code, string expected, string error)
+    {
+        var result = Same(code);
+        if (expected != null) Assert.Equal(expected, result.Output);
+        if (error != null) Assert.Equal(error, result.Error);
+        Assert.False(result.Error?.StartsWith("Syntax", StringComparison.Ordinal) == true, result.Error);
+    }
+
+    /// <summary>
+    /// <c>+=</c> on a list or text a function's variable keeps to itself adds in place, and every value read from
+    /// it before stays as it was, as <c>$x = $x + ...</c> would leave it.
+    /// </summary>
+    [Theory]
+    // A copy taken part way, and the list given to a function that keeps it.
+    [InlineData("""
+        $kept = []
+        fn keep(items) {
+          $kept += [$items]
+        }
+        fn build(n) {
+          $list = []
+          $early = []
+          for i in 0..$n {
+            $list += [$i]
+            if $i == 1 {
+              $early = $list
+              @keep($list)
+            }
+          }
+          $list += [99]
+          return "{ $early } / { $list } / { $kept[0] }"
+        }
+        echo @build(4)
+        """, "0, 1 / 0, 1, 2, 3, 99 / 0, 1\n", null)]
+    // Items and the count read while the list grows, and a list added to itself.
+    [InlineData("""
+        fn sums(n) {
+          $list = []
+          $total = 0
+          for i in 0..$n {
+            $list += [$i * 2]
+            $total += $list[$i] + $list->count()
+          }
+          $list += $list
+          return "{ $total } { $list->count() } { $list[7] }"
+        }
+        echo @sums(5)
+        """, "35 10 4\n", null)]
+    // Text built up, read part way, and numbers added to it.
+    [InlineData("""
+        fn words(n) {
+          $text = ''
+          $first = ''
+          for i in 0..$n {
+            $text += 'w'
+            $text += $i
+            if $i == 0 => $first = $text
+          }
+          return "{ $first } { $text } { $text->count() }"
+        }
+        echo @words(3)
+        """, "w0 w0w1w2 6\n", null)]
+    // A list returned, then added to by the caller; the top-level list the same way.
+    [InlineData("""
+        fn make() {
+          $list = [1]
+          $list += [2]
+          return $list
+        }
+        $a = @make()
+        $b = $a
+        $a += [3]
+        $all = []
+        for i in 0..3 {
+          $all += [$i]
+          $all[0] = $all->count()
+        }
+        echo "{ $a } { $b } { $all }"
+        """, "1, 2, 3 1, 2 3, 1, 2\n", null)]
+    public void AppendsInPlaceAgree(string code, string expected, string error)
+    {
+        var result = Same(code);
+        if (expected != null) Assert.Equal(expected, result.Output);
+        if (error != null) Assert.Equal(error, result.Error);
+        Assert.False(result.Error?.StartsWith("Syntax", StringComparison.Ordinal) == true, result.Error);
+    }
+
+    /// <summary>
     /// More steps than one stretch of the second copy may count (<see cref="Interpreter.StepBatch"/>). Only the
     /// compiled ways have second copies; the interpreter, which takes seconds over this many steps, is checked on the
     /// same loops by the cases above.

@@ -480,15 +480,42 @@ namespace KScript.Runtime
 
         private static Expression SiteOf(Site site) => Expression.Constant(site, typeof(object));
 
-        private static int RunStatement(object statement, Scope scope, Cell[] slots, int chain) => ChainIn(((Statement)statement)(new Env(scope, slots), ChainOf(chain)));
+        private static int RunStatement(object statement, Scope scope, Cell[] slots, int chain)
+        {
+            int result = ChainIn(((Statement)statement)(new Env(scope, slots), ChainOf(chain)));
+            HandOut(slots);
+            return result;
+        }
+
+        /// <summary>
+        /// After first-tier code a method ran: a list or text a slot keeps to itself (see ScopeVariables.OwnedList) is
+        /// handed out as a plain one, as the method's locals hold values.
+        /// </summary>
+        private static void HandOut(Cell[] slots)
+        {
+            if (slots == null) return;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].O is ScopeVariables.OwnedList or ScopeVariables.OwnedText) slots[i].O = ScopeVariables.Read(slots[i].O);
+            }
+        }
 
         private static bool? ChainOf(int chain) => chain == 0 ? null : chain == 1;
 
         private static int ChainIn(bool? chain) => chain == null ? 0 : chain.Value ? 1 : 2;
 
-        private static object RunExpr(object expr, Scope scope, Cell[] slots) => ((Expr)expr)(new Env(scope, slots));
+        private static object RunExpr(object expr, Scope scope, Cell[] slots)
+        {
+            object value = ((Expr)expr)(new Env(scope, slots));
+            HandOut(slots);
+            return value;
+        }
 
-        private static void RunAssign(object assign, Scope scope, Cell[] slots) => ((Action<Env>)assign)(new Env(scope, slots));
+        private static void RunAssign(object assign, Scope scope, Cell[] slots)
+        {
+            ((Action<Env>)assign)(new Env(scope, slots));
+            HandOut(slots);
+        }
 
         private object BinaryAt(object a, object b, object site)
         {

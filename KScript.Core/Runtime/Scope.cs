@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KScript.Syntax;
 using KScript.Syntax.Text;
 
@@ -68,7 +69,35 @@ namespace KScript.Runtime
             return false;
         }
 
-        public bool Has(string name) => TryGet(name, out _);
+        /// <summary>
+        /// The list a variable keeps to itself (see ScopeVariables.OwnedList), without handing it out: for a read that
+        /// doesn't keep it. False for anything else, which the caller reads as usual.
+        /// </summary>
+        internal bool TryPeekList(string name, out List<object> list)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.TryGetStored(name, out object stored)) continue;
+                if (stored is ScopeVariables.OwnedList owned)
+                {
+                    list = owned.List;
+                    return true;
+                }
+                break;
+            }
+            list = null;
+            return false;
+        }
+
+        public bool Has(string name)
+        {
+            // Without reading the value, so a list the variable keeps to itself stays its own (see ScopeVariables.OwnedList).
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (s.vars.ContainsKey(name)) return true;
+            }
+            return false;
+        }
 
         /// <summary>Where <see cref="SeeFunction"/> found a script function: how many scopes up, in which set, as it was then.</summary>
         internal sealed record FunctionSeen(int Depth, ScopeVariables Vars, long Version, UserFunction Function);
@@ -137,9 +166,10 @@ namespace KScript.Runtime
                     throw new KScriptException($"${name} is const and can't be declared again.", ErrorTypes.Const);
                 // The const first: IsConst reads the names without the lock.
                 if (isConst) (constants ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
-                SetValue(name, value);
+                // The type too: DeclaredType reads the names without the lock when the scope has no types.
                 if (type != null) (types ??= new Dictionary<string, string>(StringComparer.Ordinal))[name] = type;
                 else types?.Remove(name);
+                SetValue(name, value);
             }
         }
 
@@ -179,6 +209,8 @@ namespace KScript.Runtime
         {
             for (Scope s = this; s != null; s = s.Parent)
             {
+                if (!s.vars.ContainsKey(name)) continue;
+                if (Volatile.Read(ref s.types) == null) return null;
                 lock (s.vars)
                 {
                     if (s.vars.ContainsKey(name)) return s.types != null && s.types.TryGetValue(name, out string type) ? type : null;
@@ -228,6 +260,28 @@ namespace KScript.Runtime
             return false;
         }
 
+        /// <summary>
+        /// <c>$x op= number</c> for a variable that holds a number and has no const, type or record field to keep: read,
+        /// worked out and set with one look under the lock. False (and nothing changed) for anything else, which the
+        /// caller then does the long way.
+        /// </summary>
+        internal bool TryUpdateNumber(string name, string binary, double by)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (s.constants != null && s.constants.Contains(name) || s.types != null && s.types.ContainsKey(name) || s.visiblePatterns != null) return false;
+                    ref object place = ref s.vars.Place(name);
+                    if (Unsafe.IsNullRef(ref place) || place is not double x || Interpreter.PlainNumbers(binary, x, by) is not object result) return false;
+                    place = result;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Whether <see cref="TryAssignPlain"/> would set the variable, without setting it.</summary>
         internal bool CanAssignPlain(string name)
         {
@@ -265,64 +319,43 @@ namespace KScript.Runtime
                     if (!s.vars.TryGetStored(name, out object stored) || stored is FieldBinding) return false;
                     if (s.constants != null && s.constants.Contains(name)) return false;
                     string type = s.types != null && s.types.TryGetValue(name, out string declared) ? declared : null;
+                    object appended = null;
                     switch (stored)
                     {
                         case ScopeVariables.OwnedList or List<object>:
                         {
-                            List<object> items;
-                            if (value is List<object> list && list.GetType() == typeof(List<object>)) items = list;
-                            else if (Values.Unwrap(value) is List<object>) return false;
-                            else items = new List<object>(1) { value };
+                            List<object> items = ScopeVariables.ItemsOf(value);
+                            if (items == null) return false;
                             if (type != null)
                             {
                                 if (!AppendsItems(type)) return false;
-                                try
+                                // Items already of the type, with no project defaults for it, are what converting them gives.
+                                if (!TypeDefaults.NoneNow(module) || !AlreadyItems(type, items))
                                 {
-                                    items = Shapes.Convert(interpreter, items, type, "$" + name, this, module) as List<object>;
+                                    try
+                                    {
+                                        items = Shapes.Convert(interpreter, items, type, "$" + name, this, module) as List<object>;
+                                    }
+                                    catch (KScriptException)
+                                    {
+                                        return false;
+                                    }
+                                    if (items == null) return false;
                                 }
-                                catch (KScriptException)
-                                {
-                                    return false;
-                                }
-                                if (items == null) return false;
                             }
-                            if (stored is ScopeVariables.OwnedList owned && !owned.Shared)
-                            {
-                                if ((long)owned.List.Count + items.Count > Interpreter.MaxJoinedItems) return false;
-                                owned.List.AddRange(items);
-                                return true;
-                            }
-                            List<object> current = stored is ScopeVariables.OwnedList shared ? shared.List : (List<object>)stored;
-                            if (current.GetType() != typeof(List<object>) || (long)current.Count + items.Count > Interpreter.MaxJoinedItems) return false;
-                            var grown = new List<object>(Math.Max(4, (current.Count + items.Count) * 2));
-                            grown.AddRange(current);
-                            grown.AddRange(items);
-                            s.vars[name] = new ScopeVariables.OwnedList(grown);
-                            return true;
+                            appended = ScopeVariables.Appended(stored, items);
+                            break;
                         }
                         case ScopeVariables.OwnedText or string:
                         {
                             if (type != null && type != "string") return false;
-                            string more = value switch
-                            {
-                                string text => text,
-                                double number => Values.ToStr(number),
-                                _ => null,
-                            };
-                            if (more == null) return false;
-                            if (stored is ScopeVariables.OwnedText built)
-                            {
-                                if ((long)built.Length + more.Length > Interpreter.MaxRepeatedLength) return false;
-                                built.Append(more);
-                                return true;
-                            }
-                            string start = (string)stored;
-                            if ((long)start.Length + more.Length > Interpreter.MaxRepeatedLength) return false;
-                            s.vars[name] = new ScopeVariables.OwnedText(start, more);
-                            return true;
+                            if (ScopeVariables.TextOf(value) is string more) appended = ScopeVariables.AppendedText(stored, more);
+                            break;
                         }
                     }
-                    return false;
+                    if (appended == null) return false;
+                    if (!ReferenceEquals(appended, stored)) s.vars[name] = appended;
+                    return true;
                 }
             }
             return false;
@@ -331,6 +364,28 @@ namespace KScript.Runtime
         // A declared list whose items convert one at a time, so the new ones can be converted on their own:
         // int[], string[], ... (a list of a refinement type links its items to their neighbours, so it doesn't).
         private static bool AppendsItems(string type) => type is "int[]" or "float[]" or "number[]" or "string[]" or "bool[]";
+
+        private static bool AlreadyItems(string type, List<object> items)
+        {
+            foreach (object item in items)
+            {
+                if (!AlreadyItem(type, item)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="item"/> is already an item of the list type <paramref name="type"/> (bool[], string[],
+        /// number[] or int[]), which converting it would give back as it is when the project sets no defaults for it.
+        /// </summary>
+        internal static bool AlreadyItem(string type, object item) => type switch
+        {
+            "bool[]" => item is bool,
+            "string[]" => item is string,
+            "number[]" => item is double d && double.IsFinite(d),
+            "int[]" => item is double w && Math.Abs(w) < WholeNumbers.SafeLimit && Math.Truncate(w) == w,
+            _ => false,
+        };
 
         public bool IsConst(string name)
         {
