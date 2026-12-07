@@ -1,0 +1,29 @@
+import "types/rule.kscript"
+import "types/move.kscript"
+
+test(name: 'untyped and optional fields on one line') {
+  $rule = Rule(name: 'start', kind: 'at', x: 3)
+  expect($rule.name, equals: 'start')
+  expect($rule.x, same: 3)
+  // y is optional (y?), so it is null when not given.
+  expect($rule.y, equals: null)
+}
+
+test(name: 'a required field on one line is still required') {
+  // kind has no ? and no default, so data without it has one problem.
+  expect(Rule->check({ name: 'start' }), count: 1)
+}
+
+test(name: 'typed fields on one line keep their types and defaults') {
+  $move = Move(name: 'up', steps: '4')
+  expect($move.steps, same: 4)
+  expect(Move(name: 'down').steps, same: 1)
+  expect($move.tags, equals: ['a', 'b'])
+}
+
+test(name: 'every field of a one-line type is listed') {
+  expect(
+    Rule.fields->map(fn(field) => $field.name),
+    equals: ['name', 'kind', 'x', 'y', 'dx', 'dy']
+  )
+}

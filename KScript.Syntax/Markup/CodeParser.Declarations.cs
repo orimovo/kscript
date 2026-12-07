@@ -577,7 +577,7 @@ namespace KScript.Syntax.Markup
             {
                 int colon = pos++;
                 SkipSpaces();
-                if (stop == Stop.Line && TypeBody.ValueAt(text, pos))
+                if (stop is Stop.Line or Stop.Rule && TypeBody.ValueAt(text, pos))
                 {
                     // layout: ```text ... ```, symbols: { ... }: a value with no type, so the type is the value's.
                     AddExpressionAttribute(e, "default", stop);
@@ -609,7 +609,7 @@ namespace KScript.Syntax.Markup
                 else
                 {
                     int pathStart = pos;
-                    while (pos < text.Length && !char.IsWhiteSpace(text[pos]) && text[pos] is not (';' or '}' or '='))
+                    while (pos < text.Length && !char.IsWhiteSpace(text[pos]) && text[pos] is not (';' or '}' or '=' or ','))
                     {
                         pos++;
                     }

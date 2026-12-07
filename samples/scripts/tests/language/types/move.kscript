@@ -1,0 +1,2 @@
+/// A move on a grid, typed fields on one line.
+type Move { name: string, steps: int = 1, tags: string[] = ['a', 'b'] }
