@@ -1771,6 +1771,7 @@
 "Qyl9mzR5KXqR2Q1Vy3mepP":"S'exécute lorsque le bouton de souris, le stylet ou le doigt se relève.",
 "QyvWzlaC3jyWMzM46W-onh":"Une liste de valeurs : [1, 2, 3]. T[] est une liste de T, comme string[].",
 "R1JLeJj_u-Pnn1FCF2YbTB":"S'exécute au plus une fois dans ce délai, quel que soit le nombre de déclenchements de l'événement : throttle: 1s.",
+"R2cyjhhneM3Ta45HNQzGJA":"FlowIDE",
 "R3USSyKOxfaq9uG3buEEd6":"jit",
 "R3vBN_QowzA0Hli9kwFFnZ":"Traductions pour une langue dans locales/, pour @t('key') dans les scripts et les pages",
 "R5-Y0UFuBJ2JW71gMphjXI":"model->oldest()",

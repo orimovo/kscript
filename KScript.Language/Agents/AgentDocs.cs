@@ -420,7 +420,7 @@ namespace KScript.Language.Agents
                 : "Scripts are `.kscript` files (code syntax, shown below). Tests end in `.test.kscript`.\n\n");
 
             w.Append($"Start with the [function and type index]({Folder}/index.md) and [package references]({Folder}/packages/).\n\n");
-            w.Append("Use `search_docs` to find KScript APIs and `lookup` to confirm signatures and examples. In VS Code, the KScript extension provides these tools through KScript Docs. Other MCP clients can use `kscript mcp`.\n\n");
+            w.Append("Use `search_docs` to find KScript APIs and `lookup` to confirm signatures and examples. The `kscript mcp` server provides them: it is set up in this project's `.mcp.json` for Claude Code, the KScript extension adds it in VS Code and Cursor, and FlowIDE adds it for its agents. Other MCP clients can run `kscript mcp`.\n\n");
             w.Append("To try code before putting it in a file, run `kscript -r '$prices = [2.5, 4]; echo $prices->sum()'` (single quotes; `;` separates statements), pipe a file to `kscript -`, or pipe lines to `kscript shell`, which prints each line's value and type. All three run in this project, with its packages and `$config`.\n\n");
             int guidanceAt = w.Length;
             w.Append("## Syntax\n\n");
@@ -845,6 +845,7 @@ namespace KScript.Language.Agents
                     if (!check) File.Delete(stale);
                 }
             }
+            if (!check && WriteMcpConfig(project.Root)) changed.Add(McpFile);
             return changed;
         }
 

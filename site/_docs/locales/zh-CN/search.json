@@ -1995,6 +1995,7 @@
 "VARKxSnhAi9SCvocApTRkg":"仅本应用可以生成的链接，用于退订、验证和下载链接：路由的名称及其参数（与 @route() 的接收方式相同），或一个路径，并附加签名……",
 "VBl3DRfB-8boezxwQfc97P":"询问语言模型（Claude）并返回其回答。选项与 llm 语句相同，按名称指定：system（系统提示词）、schema（字段映射；此时回答为……）",
 "VDK4N4EXMUssi-P4sQiWSC":"duration->before()",
+"VE_Z9h9EMuUQqxg8yt-utk":"FlowIDE",
 "VIx8LoVXlKVe8kHhLouHw-":"KScript.AI 发送给 Claude 的 API 密钥。脚本本身从不持有该密钥。",
 "VJzR7p01DdA0rqX1zemPLB":"从请求路径中捕获的参数。",
 "VKEE534nT9a3TqxqqDCRDE":"允许调用 API 的来源;默认为 [\"*\"],即允许任意来源。",

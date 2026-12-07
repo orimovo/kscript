@@ -35,7 +35,7 @@ namespace KScript.Language.Outputs
 
         public IReadOnlyList<string> Write(string root, bool check) => AgentDocs.Write(root, check);
 
-        public bool Owns(string relative) => ProjectConfig.IsAgentFile(relative);
+        public bool Owns(string relative) => ProjectConfig.IsAgentFile(relative) || relative == AgentDocs.McpFile;
     }
 
     /// <summary>One output's result from <see cref="ProjectOutputs.Build"/>.</summary>

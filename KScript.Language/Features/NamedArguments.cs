@@ -641,25 +641,61 @@ namespace KScript.Language.Features
                 : PositionalParameter(signature, args, arg.Span.Start, piped);
 
         /// <summary>The type a call expects where a variable or list item starts. Overloads must agree.</summary>
-        private string CallArgumentTypeAt(DocumentAnalysis analysis, int offset)
+        private string CallArgumentTypeAt(DocumentAnalysis analysis, int offset) =>
+            CallArgumentSlotAt(analysis, offset) is { NoList: false } slot ? slot.Type : null;
+
+        /// <summary>
+        /// The parameter type of the call argument whose value starts at <paramref name="offset"/>: an empty argument
+        /// (<c>->take(count: ‸)</c>), a word being written there, or an item of a list written for it
+        /// (<c>@f([1, ‸])</c>), whose type is the list's item type. NoList is true inside a list written for a parameter
+        /// that is one value (<c>@show(graph: [‸])</c>). Null when the overloads disagree or nothing is known.
+        /// </summary>
+        private (string Type, bool NoList)? CallArgumentSlotAt(DocumentAnalysis analysis, int offset)
         {
             ExpressionRegion region = analysis.RegionAt(offset);
             if (region == null) return null;
             int index = region.Source.FromSource(offset);
-            bool AtVariable(ExprNode value) => value is VariableNode or ErrorNode && value.Span.Start == index;
+            if (index < 0) return null;
             (ExprNode call, ArgumentList args) = InnermostCall(region, index);
-            ArgumentNode arg = args?.Arguments.FirstOrDefault(a => AtVariable(a.Value) || a.Value is ListNode list && list.Items.Any(AtVariable));
-            if (arg == null) return null;
-
+            if (args == null) return null;
+            ArgumentNode arg = args.Arguments.FirstOrDefault(a => a.Value != null && a.Value.Span.Start <= index && index <= a.Value.Span.End
+                && (StartsHere(a.Value) || a.Value is ListNode));
             var signatures = SignaturesFor(analysis, region, call, out int piped, suggestValues: false);
+            if (arg == null)
+            {
+                // @take(‸), @take(1, ‸): no argument written here yet, so the next one in order.
+                string text = region.Source.Value;
+                int before = index;
+                while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+                if (before == 0 || text[before - 1] is not ('(' or ',') || args.Arguments.Any(a => a.Span.Start <= index && index <= a.Span.End && a.Span.Length > 0)) return null;
+                var next = signatures.Select(s => s.ParameterTypes.ElementAtOrDefault(OpenParameter(s, args, index, piped))).Distinct().Take(2).ToList();
+                return next.Count == 1 && next[0] != null ? (next[0], false) : null;
+            }
             var types = signatures.Select(s => s.ParameterTypes.ElementAtOrDefault(BoundParameterIndex(s, args, arg, piped))).Distinct().Take(2).ToList();
-            if (types.Count != 1 || TypeRef.Parse(types[0]) is not TypeRef type) return null;
-            return arg.Value is ListNode ? type.ListDepth > 0 ? type.Item.ToString() : null : types[0];
+            if (types.Count != 1 || types[0] == null) return null;
+            string type = types[0];
+            // Down through the lists that hold the caret, to the item it is at.
+            for (ExprNode value = arg.Value; value is ListNode list && list.Span.Start < index && (index < list.Span.End || region.Source.Value[list.Span.End - 1] != ']'); )
+            {
+                if (TypeRef.Parse(type) is not TypeRef parsed) return null;
+                if (parsed.ListDepth == 0) return (type, true);
+                type = parsed.Item.ToString();
+                ExprNode item = list.Items.FirstOrDefault(i => i.Span.Start <= index && index <= i.Span.End);
+                if (item == null) return (type, false);
+                if (item is not ListNode && !StartsHere(item)) return null;
+                value = item;
+            }
+            return StartsHere(arg.Value) || arg.Value is ListNode ? (type, false) : null;
+
+            bool StartsHere(ExprNode value) => value is ErrorNode or VariableNode or IdentifierNode || value.Span.Start == index;
         }
 
         /// <summary>Promote compatible variables, retaining the existing proximity order within each group.</summary>
         private List<CompletionItem> RankVariables(DocumentAnalysis analysis, int offset, List<CompletionItem> variables, string type, bool matchingOnly = false)
         {
+            // $lights: Graph = $‸: the variable being declared has no value yet, so it is never its own value.
+            if (BeingDeclaredAt(analysis, offset) is string declaring)
+                variables = variables.Where(i => (i.FilterText ?? i.Label).TrimStart('$') != declaring).ToList();
             if (type == null || new TypeInference(Catalog, analysis).TypeNamed(type, offset) is not TypeShape expected || expected.Type == KType.Any)
                 return variables;
             Scope scope = analysis.ScopeAt(offset);
@@ -668,7 +704,7 @@ namespace KScript.Language.Features
             bool isEnum = name != null && scope.Lookup(name, offset)?.EnumValues != null;
             var matching = scope.VisibleAt(offset)
                 .Where(s => !s.IsTypeDeclaration && s.Kind is not (SymbolKind.Function or SymbolKind.Import) && !s.HoldsSeveralTypes
-                    && MatchesValueShape(expected, s.Shape))
+                    && (matchingOnly ? ValueFits(expected, s.Shape) || s.Shape.Type == KType.Any && s.Kind != SymbolKind.BuiltIn : MatchesValueShape(expected, s.Shape)))
                 .Where(s => !isEnum || TypeRef.Parse(SymbolValueType(analysis, s))?.Name == name)
                 .Where(s => !matchingOnly || target?.Optional == true || TypeRef.Parse(SymbolValueType(analysis, s))?.Optional != true)
                 .Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
@@ -676,6 +712,34 @@ namespace KScript.Language.Features
             if (matching.Count == 0) return variables;
             return variables.Select(i => matching.Contains(i.Label) ? WithSort(i, "!" + i.SortText) : i)
                 .OrderByDescending(i => i.SortText.StartsWith('!')).ToList();
+        }
+
+        /// <summary>
+        /// The name of the variable whose declaration (<c>$x = ‸</c>, <c>const $x: int = ‸</c>) or the parameter whose
+        /// default (<c>fn f(x: int = ‸)</c>) holds the caret, or null.
+        /// </summary>
+        private static string BeingDeclaredAt(DocumentAnalysis analysis, int offset)
+        {
+            string text = analysis.Source.Text;
+            return analysis.Symbols.FirstOrDefault(s => s.Kind == SymbolKind.Variable && s.DeclaringElement is { Name: "let" or "const" } e
+                    && e.Span.Start <= s.DeclarationSpan.Start && s.DeclarationSpan.End <= offset && offset <= e.Span.End
+                || s.Kind == SymbolKind.Parameter && s.DeclarationSpan.Length > 0 && s.DeclarationSpan.End <= offset && offset <= text.Length
+                    && text.AsSpan(s.DeclarationSpan.End, offset - s.DeclarationSpan.End).IndexOfAny(")\n") < 0)?.Name;
+        }
+
+        /// <summary>
+        /// A value of <paramref name="actual"/>'s shape can go where <paramref name="expected"/> is declared, as the run
+        /// takes it: the same type, text for a type read from text (email, date), a number for one that takes numbers
+        /// (duration, port), and a value of a refinement's base (an int for Age), whose rules the run checks.
+        /// </summary>
+        private static bool ValueFits(TypeShape expected, TypeShape actual, bool textForNative = true)
+        {
+            if (actual == null) return false;
+            if (MatchesValueShape(expected, actual)) return true;
+            if (textForNative && (NativeTypes.IsNative(expected.Type) || expected.Type == KType.Date) && actual.Name == null
+                && (actual.Type == KType.String || actual.Type == KType.Number && KScript.Runtime.NativeTypeRegistry.Get(expected.Type)?.TakesNumbers == true))
+                return true;
+            return expected.RefinementBase != null && actual.Name == null && actual.Type == expected.Type;
         }
 
         private static bool MatchesValueShape(TypeShape expected, TypeShape actual) => actual != null
