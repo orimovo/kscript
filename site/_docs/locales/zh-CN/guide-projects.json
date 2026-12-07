@@ -1,6 +1,5 @@
 {
 "-9ZrbtuvD859xu_kb5zF5G":"<code>kscript make &lt;type&gt; &lt;name&gt;</code> 会在项目保存该类文件的位置创建文件,并创建所需的任何文件夹,然后以项目格式编写脚本。<a href=\"../cli/make.html\">kscript make 命令</a>列出了每种类型及其选项和示例,<code>kscript make --list</code> 同样如此;<code>kscript make &lt;type&gt; --help</code> 显示某一种类型。",
-"-KdwGbRXHtYzjGoaNqWgOd":"您可以在新项目中明确选择任一受信任所有者下的公共仓库。例如,Isolink SDK 位于 <code>orimovo/isolink-connect</code> 中。",
 "-SHUo10T_a05Ux-toq9Pvm":"<a href=\"#exit-codes\">退出代码</a>",
 "-SIKljk_SOgQ5ldrsJuF3S":"<a class=\"prev\" href=\"../../guide/projects.html\"><span>上一页</span>项目与生成器</a><a class=\"next\" href=\"../../guide/projects/starting-a-project-kscript-make-project.html\"><span>下一页</span>启动项目：kscript make project</a>",
 "-e8hoxaePur3oOrTt6Wnn0":"同一个待办事项列表,作为<a href=\"../guide/desktop.html\">桌面应用</a>实现:一个 <code>Window { }</code> 代码块。",
@@ -154,7 +153,6 @@
 "TC_1gJSL-svPIgoc0mySkb":"脚本、测试、路由和桌面应用均以 <a href=\"../guide/code-format.html\">.kscript 格式</a>编写。<code>--syntax xml</code> 则改为以 XML(<code>.ks.xml</code>)格式生成它们,并在 <code>kscript.json</code> 中记录 <code>&quot;make&quot;: { &quot;syntax&quot;: &quot;xml&quot; }</code>,以便之后的 <code>kscript make script</code> 和 <code>kscript make test</code> 遵循同样的格式。页面无论哪种方式都保持为 HTML。",
 "TU9DH-jTyn907wlf6qYvTw":"<code>kscript make project</code> 写入的每个文件都来自项目模板，你可以对其进行修改：",
 "Tl_4mGAtqKRPsrzwMJlZNl":"仅包含基础内容的项目：--bare",
-"TnUh6xkYmD2i4-hYoB66k0":"恢复操作会读取最近项目中的固定版本，并直接从记录的发布者按确切提交获取每个库。以上面的例子来说，它会从 <code>orimovo/isolink-connect</code> 获取 <code>libraries/isolink-connect/</code>。直接仓库安装会记录仓库 URL 和提交，恢复时会沿着该提交中的库文件夹引用获取。如果团队目录发布的是 Git 子模块，记录的目录提交也会固定上游提交。若记录版本的本地副本已存在，则保留其本地修改。要共享这些修改，请提交已修改的库文件，或将更改发布到上游。安装程序使用空的 <code>.kscript/libraries.lock</code> 文件来协调同时进行的添加操作，你可以在 Git 中忽略该文件。",
 "Txddq3Qjn-rJOTtOrzoY_t":"对于不在内置目录和可信发布者列表中的发布者，请在你的项目中注册其特定的仓库。之后你可以按简称安装，或直接选择该发布者。例如，如果你的团队在 <code>slugs</code> 中发布了一个 <code>acme/kscript-libraries</code> 库，请在项目中运行这两个命令。",
 "U6Whuw0hwd_EPY_NO0zLmT":"安装其 slugs 库。",
 "U7rZKusOxJ3ArfZaLc6CRG":"使用 <code>@api(/api/notes)</code> 以客户端方式调用 API 的测试(参见<a href=\"../guide/http.html#calling-your-own-api\">调用你自己的 API</a>)。",
@@ -211,7 +209,6 @@
 "d1TkXKCmI5zr-zmxFBCEeT":"<a href=\"../guide/projects/generating-files-kscript-make.html\">生成文件：kscript make</a>",
 "dFPS6wIeAasAnrmQAJw5Jp":"安装源库",
 "e3AW9gCPsQ3xdYCbLaqKhb":"生成的 Dockerfile 和 <code>kscript serve --docker</code> 会在提供服务前，将待执行的迁移应用到容器中配置的数据库。如果迁移失败，启动将停止。若要手动应用迁移，请在服务运行时运行 <code>docker compose exec app kscript db migrate --force</code>，或在启动前运行 <code>docker compose run --rm app kscript db migrate --force</code>。在 Docker 内，实时重新加载仍会监视被挂载的源代码。在主机上运行 <code>kscript agents</code> 可刷新生成的指南。",
-"e9cNI-ehYerPP0HcSn73zh":"该路径相对于此清单。目标文件夹必须包含自己的 <code>kscript.json</code>，并声明库名称、<code>library.version</code> 和 <code>library.entry</code>。同样在此声明所需的运行时包。随后 <code>kscript lib add orimovo/isolink-connect</code> 和 <code>kscript lib add orimovo/isolink-connect@isolink-connect</code> 都会安装该文件夹并输出相同的导入语句。仓库的测试和示例保留在检出副本中。",
 "eGBH0uEidupknP-Ol1_P16":"单个匹配项会立即安装。如果有多个不同的包使用相同名称,CLI 会打印匹配数量以及每个带限定的 <code>owner/repo@library</code> 名称。请选择其中一个,然后使用该名称重新运行 <code>kscript lib add</code> 进行安装。每个 <code>owner/repo@library</code> 只会出现一次,即使其代码仓库既被信任又在本地注册过。将该库作为 Git 子模块固定的单独目录有自己的限定名称,并且可以固定不同的修订版本。",
 "ePzy0a1N2E3lxAK1JtfOof":"在 routes/api.kscript 中添加 Post(…, to: @users.store),在 /api 下提供服务。",
 "eRo7VS6Fwc1-Pj1aidaqga":"Documents/annual-report.kscript,生成 PDF 和 Word 文档。",
