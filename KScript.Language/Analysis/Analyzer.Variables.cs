@@ -53,6 +53,7 @@ namespace KScript.Language.Analysis
 
             ExpressionRegion region = null;
             string declaredType = e.GetAttributeValue("type")?.Trim();
+            int literalProblems = result.Diagnostics.Count;
             if (valueAttr?.Value != null && CheckTypedValue(valueAttr.Value, declaredType, scope, e.Span.Start))
             {
                 // Raw text for its type: @kyle for a handle, red for an enum.
@@ -80,7 +81,8 @@ namespace KScript.Language.Analysis
             if (region?.Parse?.Root != null)
             {
                 shape = Infer(region.Parse.Root, region);
-                if (declaredType != null && nameAttr?.Value != null) ReportKindForType(nameAttr.Value.Value.Trim(), region.Parse.Root, shape, declaredType, region);
+                // A literal already reported by the type's own check ($g: Graph = 5) isn't reported twice.
+                if (declaredType != null && nameAttr?.Value != null && result.Diagnostics.Count == literalProblems) ReportKindForType(nameAttr.Value.Value.Trim(), region.Parse.Root, shape, declaredType, region);
             }
 
             foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value"))

@@ -1067,7 +1067,7 @@ namespace KScript.Language.Analysis
             if (fieldDefault?.Value != null)
             {
                 Scope defaultScope = fieldDefaultScopes.TryGetValue(e, out Scope own) ? own : scope;
-                if (!CheckTypedValue(fieldDefault.Value, e.GetAttributeValue("type")?.Trim(), defaultScope, e.Span.Start) && info.GetAttribute("default") is AttributeInfo defaultInfo)
+                if (!CheckTypedValue(fieldDefault.Value, e.GetAttributeValue("type")?.Trim(), defaultScope, e.Span.Start, kinds: true) && info.GetAttribute("default") is AttributeInfo defaultInfo)
                     AnalyzeAttribute(e, fieldDefault, defaultInfo, defaultScope);
             }
             AnalyzeAttributes(e, info, scope, skip: "value", skipToo: "default");

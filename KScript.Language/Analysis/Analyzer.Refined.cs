@@ -359,7 +359,7 @@ namespace KScript.Language.Analysis
         /// A value written for a declared type (a let, a field default, an argument). Returns true when it is raw text for the
         /// type (so it isn't analyzed as an expression); either way a literal is checked against the type's rules.
         /// </summary>
-        private bool CheckTypedValue(DecodedText value, string type, Scope scope, int offset)
+        private bool CheckTypedValue(DecodedText value, string type, Scope scope, int offset, bool kinds = false)
         {
             if (value == null || type == null)
             {
@@ -379,8 +379,12 @@ namespace KScript.Language.Analysis
             }
             if (parsed.Success)
             {
+                int before = result.Diagnostics.Count;
                 CheckTypedLiteral(parsed.Root, type, value, scope, offset);
                 CheckTypedContainer(parsed.Root, type, value, scope, offset);
+                // A default written out as a list, a map or true/false: its kind must fit the type, as the run checks it.
+                if (kinds && result.Diagnostics.Count == before && WrittenValueProblem(parsed.Root, type) is string problem)
+                    Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidTypedValue, char.ToUpperInvariant(problem[0]) + problem.Substring(1) + ".");
             }
             return false;
         }
@@ -597,6 +601,11 @@ namespace KScript.Language.Analysis
                 {
                     // first: Tag = 5: a record is made from its fields, never from a number.
                     return $"{shown} isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
+                }
+                if (withPattern == null && literal is string && RecordTypeName(name) != null && RecordTakesNoText(name))
+                {
+                    // lights: Graph = 'abc': nor from text, when the type has no pattern or parse to read it with.
+                    return $"'{shown}' isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
                 }
                 return null;
             }
