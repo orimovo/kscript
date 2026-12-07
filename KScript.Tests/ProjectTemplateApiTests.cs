@@ -89,7 +89,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         string root = Path.Combine(parent.Root, "shop");
         Assert.Equal(new[]
         {
-            ".gitignore", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "config.kscript",
+            ".gitignore", ".mcp.json", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "config.kscript",
             "controllers/accounts.kscript", "controllers/notes.kscript", "kscript.json", "kscript.test.json", "lib/cache.kscript", "middleware/request-id.kscript",
             "models/note.kscript", "models/user.kscript", "requests/note-input.kscript", "requests/sign-in.kscript", "requests/sign-up.kscript", "routes/api.kscript", "tests/accounts.test.kscript", "tests/api.test.kscript", "tests/notes.test.kscript",
         }, Files(root));
@@ -242,7 +242,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         string root = Path.Combine(parent.Root, "Notes App");
         Assert.Equal(new[]
         {
-            ".gitignore", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "_components/site-nav.kscript", "_layout.html",
+            ".gitignore", ".mcp.json", ".vscode/extensions.json", "AGENTS.md", "CLAUDE.md", "Makefile", "_components/site-nav.kscript", "_layout.html",
             "config.kscript", "controllers/notes.kscript", "index.html", "kscript.json", "kscript.test.json", "lib/cache.kscript",
             "lib/notes-client.kscript", "models/note.kscript", "notes.html", "requests/note-input.kscript", "routes/api.kscript", "site.css", "tests/api.test.kscript",
             "tests/notes-client.test.kscript",

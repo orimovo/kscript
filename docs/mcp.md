@@ -6,10 +6,16 @@ AI coding assistants know a lot of languages, but they may not know KScript, or 
 
 `kscript mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI and most other assistants can use it. It runs on your computer and works offline. It is built from the same guides and language catalog as `kscript docs` and the editor, so all three always agree.
 
-The KScript extension for VS Code finds the server for you. For other assistants, [add it once](#setting-it-up), and the assistant starts it when it needs it:
+Open a KScript project and the tools are there, with nothing to set up:
+
+- In **VS Code** and **Cursor**, the KScript extension adds the server as soon as the project opens.
+- In **FlowIDE**, every agent it starts in a KScript project gets the server's tools along with FlowIDE's own.
+- **Claude Code** reads the project's `.mcp.json`, which `kscript make project` and `kscript agents` write with the server in it. Claude Code asks once before it starts a server from a project file.
+
+For other assistants, [add it once](#setting-it-up), and the assistant starts it when it needs it:
 
 ```sh
-claude mcp add kscript -- kscript mcp   # Claude Code
+codex mcp add kscript -- kscript mcp   # Codex
 ```
 
 For docs an assistant reads without a server, made from your own code, see [Coding agents](agents.md) (`kscript agents`).
@@ -57,11 +63,7 @@ Install kscript first ([Install and editors](install.md)). Each assistant below 
 
 ### Claude Code
 
-```sh
-claude mcp add kscript -- kscript mcp
-```
-
-Add `--scope project` to save it in the project's `.mcp.json`, so everyone working on the project gets it:
+A project made with `kscript make project`, or one where you ran `kscript agents`, already has the server in its `.mcp.json`, so Claude Code offers it when it opens the project. `kscript agents` adds a `kscript` entry next to any servers the file already lists, and leaves the file alone when it already runs `kscript mcp` (under any name) or isn't valid JSON, so your own setup always wins. The editor refreshes the file on save, like `AGENTS.md`, once `.kscript/agents` exists.
 
 ```json
 {
@@ -69,6 +71,12 @@ Add `--scope project` to save it in the project's `.mcp.json`, so everyone worki
     "kscript": { "command": "kscript", "args": ["mcp"] }
   }
 }
+```
+
+To add it to Claude Code for every project instead:
+
+```sh
+claude mcp add kscript -- kscript mcp
 ```
 
 ### Claude Desktop
@@ -85,7 +93,7 @@ Open **Settings → Developer → Edit Config** and add the server to `claude_de
 
 ### Cursor
 
-Add it to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for every project:
+The KScript extension adds the server in Cursor too, as soon as a project opens. Without the extension, add it to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for every project:
 
 ```json
 {
@@ -94,6 +102,10 @@ Add it to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for eve
   }
 }
 ```
+
+### FlowIDE
+
+FlowIDE's KScript extension adds the server for every agent it starts in a project with KScript files (or a `kscript.json`): Claude Code, Codex, Gemini CLI and agents on an API key all get its tools next to FlowIDE's own, with nothing to set up. It uses the same `kscript` as FlowIDE's runners, the release your `kscript.json` pins when it has one. In Claude Code, the tools that only read (`search_docs`, `read_doc`, `lookup`, `list_make_commands`, `check_code`, `format_code`, `convert_code`) run without asking; `run_code`, and the tools in other agents, ask on FlowIDE's card like any other tool.
 
 ### VS Code
 

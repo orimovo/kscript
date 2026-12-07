@@ -76,3 +76,78 @@ test('editors without the MCP API can activate the extension', () => {
   registerDocsMcp({}, context);
   assert.deepEqual(context.subscriptions, []);
 });
+
+test('Cursor gets the same KScript Docs servers through its own MCP API', () => {
+  const events = new EventEmitter();
+  const subscribe = event => listener => {
+    events.on(event, listener);
+    return { dispose: () => events.off(event, listener) };
+  };
+  const workspace = {
+    isTrusted: true,
+    workspaceFolders: [{ name: 'notes', uri: { fsPath: '/projects/notes' } }],
+    getConfiguration: () => ({ get: () => '' }),
+    onDidChangeWorkspaceFolders: subscribe('folders'),
+    onDidGrantWorkspaceTrust: subscribe('trust'),
+    onDidChangeConfiguration: subscribe('config'),
+  };
+  const servers = new Map();
+  const vscode = {
+    workspace,
+    EventEmitter: class {
+      event = subscribe('refresh');
+      fire() { events.emit('refresh'); }
+      dispose() {}
+    },
+    cursor: {
+      mcp: {
+        registerServer(config) { servers.set(config.name, config.server); },
+        unregisterServer(name) { servers.delete(name); },
+      },
+    },
+  };
+  const context = { subscriptions: [] };
+  registerDocsMcp(vscode, context, (path, args) => ({ command: '/home/me/.kscript/bin/kscript', args }));
+
+  // Registered as soon as the extension activates, so the agent has the tools on load.
+  assert.deepEqual([...servers], [
+    ['kscript', { command: '/home/me/.kscript/bin/kscript', args: ['mcp', '--dir', '/projects/notes'], env: {} }],
+  ]);
+
+  workspace.workspaceFolders.push({ name: 'site', uri: { fsPath: '/projects/site' } });
+  events.emit('folders');
+  assert.deepEqual([...servers.keys()], ['kscript-1', 'kscript-2']);
+  assert.deepEqual(servers.get('kscript-2').args, ['mcp', '--dir', '/projects/site']);
+
+  for (const subscription of context.subscriptions) subscription.dispose?.();
+  assert.equal(servers.size, 0);
+});
+
+test('Cursor registers nothing until the workspace is trusted', () => {
+  const events = new EventEmitter();
+  const subscribe = event => listener => {
+    events.on(event, listener);
+    return { dispose: () => events.off(event, listener) };
+  };
+  const workspace = {
+    isTrusted: false,
+    workspaceFolders: [{ name: 'notes', uri: { fsPath: '/projects/notes' } }],
+    getConfiguration: () => ({ get: () => '' }),
+    onDidChangeWorkspaceFolders: subscribe('folders'),
+    onDidGrantWorkspaceTrust: subscribe('trust'),
+    onDidChangeConfiguration: subscribe('config'),
+  };
+  const names = [];
+  registerDocsMcp({
+    workspace,
+    EventEmitter: class {
+      event = subscribe('refresh');
+      fire() { events.emit('refresh'); }
+    },
+    cursor: { mcp: { registerServer: config => names.push(config.name), unregisterServer() {} } },
+  }, { subscriptions: [] }, (path, args) => ({ command: 'kscript', args }));
+  assert.deepEqual(names, []);
+  workspace.isTrusted = true;
+  events.emit('trust');
+  assert.deepEqual(names, ['kscript']);
+});
