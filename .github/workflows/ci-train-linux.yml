@@ -38,14 +38,21 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       # Both test assemblies at once, each in its own process (MaxCpuCount=0), as dotnet test on the solution does.
-      # A test over 500 ms fails the run unless it is marked [Trait("Speed", "Slow")] with the reason it has to be.
+      # Tests should take under 500 ms. A shared runner's timings swing about twice over from run to run, so a test
+      # fails only over 2 s (timed a second time first), unless it is marked [Trait("Speed", "Slow")] with the reason
+      # it has to be; the next step lists every test over 500 ms in the job's summary.
       - name: Test
         env:
-          KSCRIPT_TEST_TIME_LIMIT_MS: '500'
+          KSCRIPT_TEST_TIME_LIMIT_MS: '2000'
         run: >-
+          set -o pipefail;
           dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=normal"
-          -- RunConfiguration.MaxCpuCount=0
+          -- RunConfiguration.MaxCpuCount=0 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: List the tests over 500 ms
+        if: always()
+        run: .github/scripts/slow-tests.sh "$RUNNER_TEMP/tests.log" 500 >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the samples and new projects
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
