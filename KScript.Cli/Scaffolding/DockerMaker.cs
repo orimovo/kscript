@@ -52,8 +52,8 @@ internal static class DockerMaker
         var text = new StringBuilder();
         text.Append("import KScript.Run\n\n");
         text.Append($"/// {title} in Docker{(database != null ? ", beside " + database : string.Empty)}.\n");
-        text.Append($"/// Run it with {Run}. The project folder is mounted, so a saved\n");
-        text.Append("/// change shows at once.\n");
+        text.Append($"/// Run it with {Run}.\n");
+        text.Append("/// The project folder is mounted, so a saved change shows at once.\n");
         text.Append("environment docker {\n");
         text.Append("  fn build(setup: Setup) => $setup\n");
         text.Append($"    ->run(in: Docker(mount), as: site, port: {port.ToString(CultureInfo.InvariantCulture)}, reload)\n");
