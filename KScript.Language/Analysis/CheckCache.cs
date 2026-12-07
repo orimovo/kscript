@@ -125,6 +125,8 @@ namespace KScript.Language.Analysis
         public static CheckCache Load(string projectRoot, IFileSystem files = null)
         {
             var cache = new CheckCache(files);
+            // Before anything is analysed, so the .gitignore it may add doesn't change the folder the results were read from.
+            ProjectIgnore.BeforeGeneratedFolder(projectRoot);
             try
             {
                 string path = PathFor(projectRoot);
@@ -154,7 +156,6 @@ namespace KScript.Language.Analysis
             try
             {
                 string folder = Path.GetDirectoryName(path);
-                ProjectIgnore.BeforeGeneratedFolder(projectRoot);
                 Directory.CreateDirectory(folder);
                 string ignore = Path.Combine(folder, ".gitignore");
                 if (!File.Exists(ignore)) File.WriteAllText(ignore, "# Made by kscript: caches of this machine's runs.\n*\n");
