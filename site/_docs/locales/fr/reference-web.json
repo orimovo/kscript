@@ -37,7 +37,6 @@
 "cAgtywy328DiWIs7irO2Sh":"Charge le bloc lorsqu'il entre dans la zone visible.",
 "cD-h-GUBNjviBe8B_ov6qX":"<a href=\"#cmd-visit\">@visit</a>",
 "cgnN0sFHytr0klWLLzgglW":"<a href=\"#el-state\"><span class=\"f-xml\">&lt;state&gt;</span><span class=\"f-ks\">état</span></a>",
-"dOXHfCf-NGf1Pr7XDuoZd2":"<span class=\"code-lang\">XML</span>",
 "etpffJJtnJ5_NptvJN5ktr":"Pour les tests : affiche une page de ce projet telle qu'un navigateur la reçoit, de la même manière que `kscript serve` la traite : d'abord ses routes (une route `view:`, ou un contrôleur, avec leurs middlewares), puis les pages de fichiers sous `serve.root`. <code>options</code> prend <code>headers</code>, comme le fait `@api()` (<code>{ headers: { Cookie: 'guest=abc' } }</code>), et `@acting_as()` enregistre la visite comme étant celle d'un utilisateur connecté. <code>-&gt;click('Add')</code> exécute un gestionnaire en direct, <code>-&gt;fill('draft', 'milk')</code> saisit du texte dans un champ lié, et <code>.text</code>, <code>.html</code> et <code>-&gt;classes('Buy milk')</code> affichent le résultat.",
 "fIv-hU4sYEPkPrrbzpZnLF":"<a href=\"#el-respond\"><span class=\"f-xml\">&lt;respond&gt;</span><span class=\"f-ks\">respond</span></a>",
 "gUQcxfIaEzEFqOUKr9YXNM":"Le fichier à inclure, relatif à cette page.",

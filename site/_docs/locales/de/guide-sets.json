@@ -1,0 +1,13 @@
+{
+"8BN8MtB1R_h3YwE1wi7X7p":"Eine Menge ist eine Gruppe von Elementen, in der jedes Element einmal vorkommt. Ein Element hinzuzufügen, das schon enthalten ist, bewirkt nichts, und die Frage, ob ein Element in einer Menge liegt, ist schnell, egal wie groß die Menge wird…",
+"9-16FKfnRWIk8zh0KAFX8P":"<a href=\"../guide/sets.html\" aria-current=\"page\">Mengen</a>",
+"G2GhIJ9IwNU1l0NieX6pYQ":"<a href=\"../guide/sets/introduction.html\">Einführung</a>",
+"KBg2x1V_0LbWffysHPv8Kc":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Zurück</span>Eine Liste aufteilen: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Weiter</span>Einführung</a>",
+"LCSznHVG2R9ieW6fzdopWF":"<code>+</code> vereinigt zwei Mengen, <code>-</code> entfernt Elemente, und <code>-&gt;intersect()</code> behält die Elemente, die beide haben. Die rechte Seite kann eine einfache Liste sein. <code>set(of: string)</code> ist eine Menge eines Typs, und jedes Element wird beim Hineinlegen in diesen Typ umgewandelt, wie bei einer typisierten Liste. <code>$set as list</code> gibt die Elemente als Liste zurück. Jede Mengenmethode mit Beispielen steht unter <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Mengen</a>.",
+"MqGfgkvFWRYJ6BrUVF9URv":"Mengen",
+"RIUgTKIqA7g-V1jm0Gtz8H":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Einführung</a>",
+"TCzFz2njikKcR9Nt_RDmkn":"Eine Menge ist eine Gruppe von Elementen, bei der jedes Element nur einmal vorkommt. Ein Element hinzuzufügen, das schon drin ist, bewirkt nichts, und die Prüfung, ob ein Element in der Menge ist, ist schnell, egal wie groß die Menge wird. Eine Menge schreibst du wie eine Liste und machst sie mit <code>as set</code> zur Menge, oder du deklarierst eine Variable oder ein Feld als <code>set</code>:",
+"WFb8cZV5Ty4WWQWvnMJRFI":"Mengen · KScript-Dokumentation",
+"qSJ82FVqZtN_k2WmAYEba8":"Mengen sind am nützlichsten, um sich zu merken, was du schon gesehen hast. <code>$seen: set = []</code> beginnt eine leere Menge, <code>+=</code> fügt etwas hinzu und <code>in</code> prüft sie, und beides bleibt schnell, während die Menge wächst:",
+"sxYlA2HCbyVFrAsilzlrwf":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Zurück</span>Mengen</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Weiter</span>Graphen</a>"
+}

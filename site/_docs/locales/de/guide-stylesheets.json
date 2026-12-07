@@ -41,6 +41,7 @@
 "OknivMTi5Jj7CWgsi5Q6SO":"Eine JSON-Datei: <code>&lt;let name=&quot;theme&quot; value=&quot;@read_json(./theme.json)&quot; /&gt;</code>.",
 "OsgDIdUCgcIUcta2GknVhE":"<code>&lt;let&gt;</code>, <code>&lt;if&gt;</code> und <code>&lt;for&gt;</code> funktionieren wie in einem Skript. Setze jedes auf eine eigene Zeile zwischen CSS-Regeln. Ein Tag allein in seiner Zeile hinterlässt keine Leerzeile:",
 "Q8vpvv7V4dV-96bpH8cASW":"<a href=\"../guide/stylesheets.html\" aria-current=\"page\">Stylesheets</a>",
+"QSHD2Y2R0CSUfmL1IYx84-":"<a class=\"prev\" href=\"../../guide/stylesheets/custom-properties.html\"><span>Zurück</span>Eigene Eigenschaften</a><a class=\"next\" href=\"../../guide/documents.html\"><span>Weiter</span>Dokumente: KScript.Document</a>",
 "QiXbaRUirDseGKuClEL_ON":"<a class=\"prev\" href=\"../../guide/stylesheets/sizes.html\"><span>Zurück</span>Größen</a><a class=\"next\" href=\"../../guide/stylesheets/colours.html\"><span>Weiter</span>Farben</a>",
 "RKk9pT2pAXAZTqBhX5JtRt":"<a href=\"../../guide/stylesheets/colours.html\">Farben</a>",
 "SxBPZX2S8Rmi0Qe8isJtnG":"Eine Datei mit der Endung <code>.ks.css</code>, <code>.ks.scss</code> oder <code>.ks.sass</code> ist ein in KScript geschriebenes Stylesheet. Es ist gewöhnliches CSS oder Sass mit darin enthaltenen KScript-Ausdrücken und Steuer-Tags. <code>theme.ks.css</code> kompiliert zu <code>theme.css</code>:",

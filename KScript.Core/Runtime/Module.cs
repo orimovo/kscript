@@ -99,6 +99,7 @@ namespace KScript.Runtime
             Source = source;
             Document = document;
             Tables = interpreter?.Packages.Tables ?? new PackageTables();
+            if (interpreter != null) interpreter.EntryModule ??= this;
         }
 
         public Interpreter Interpreter { get; }

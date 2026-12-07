@@ -225,6 +225,7 @@
 "ybjzKHotb0YrAkixTgMEHv":"Документация во время работы",
 "ycrd4ThyOtzt1oNPbPlZjr":"Веб-страницы: kscript serve",
 "yduiwT4VAhkT9E48n1XhTY":"Комментарии",
+"zAy0WNUk1E0kTBLKpv124D":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>Назад:</span> Значения CSV</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>Далее:</span> Введение</a>",
 "zKmUxpbG7iNCBbAkscs_6O":"Файлы, ошибки и безопасность",
 "zPlLMeZ4B2QJkeHYyo3P7a":"ключевое слово: <code>fn</code>, <code>if</code>, <code>return</code>, <code>import</code>",
 "zRhnBJ_2Yi5lYp1P3x8bUp":"<code>{ value }</code> выводит значение в страницу с HTML-экранированием (в страницах <code>.md</code> — с экранированием Markdown). <code>{! value }</code> выводит доверенный HTML как есть, а <code>{{</code> и <code>}}</code> — это буквальные фигурные скобки:",

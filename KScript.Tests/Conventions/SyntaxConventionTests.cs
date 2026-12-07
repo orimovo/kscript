@@ -108,9 +108,11 @@ public class SyntaxConventionTests
     public void DocsExamplesUseOneSpelling(string file)
     {
         var problems = new List<string>();
-        foreach ((string code, int line) in Fences(File.ReadAllText(ScriptRunner.RepoFile(file))))
+        foreach ((string code, int line, string info) in Fences(File.ReadAllText(ScriptRunner.RepoFile(file))))
         {
-            problems.AddRange(Problems(code, "example.kscript", line).Select(p => $"{file}{p}"));
+            // An example of an old spelling on purpose (```kscript wrong KS6012) shows the one it is about.
+            string shown = Regex.Match(info, @"\bwrong\s+(KS\d{4})\b").Groups[1].Value;
+            problems.AddRange(Problems(code, "example.kscript", line).Where(p => shown.Length == 0 || !p.Contains(" " + shown + " ")).Select(p => $"{file}{p}"));
         }
         Assert.Empty(problems);
     }
@@ -218,15 +220,15 @@ public class SyntaxConventionTests
         }
     }
 
-    private static readonly Regex Fence = new Regex(@"^([ \t]*)```kscript[^\n]*\n(.*?)^\1```[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
+    private static readonly Regex Fence = new Regex(@"^([ \t]*)```kscript([^\n]*)\n(.*?)^\1```[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
 
     /// <summary>Each ```kscript block of a Markdown file, with the line it starts on.</summary>
-    private static IEnumerable<(string Code, int Line)> Fences(string markdown)
+    private static IEnumerable<(string Code, int Line, string Info)> Fences(string markdown)
     {
         markdown = markdown.Replace("\r\n", "\n");
         foreach (Match m in Fence.Matches(markdown))
         {
-            yield return (m.Groups[2].Value, markdown.Take(m.Groups[2].Index).Count(c => c == '\n'));
+            yield return (m.Groups[3].Value, markdown.Take(m.Groups[3].Index).Count(c => c == '\n'), m.Groups[2].Value);
         }
     }
 

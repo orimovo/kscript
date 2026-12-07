@@ -57,6 +57,7 @@
 "bkKePozKjVXA5ozj2AcjnL":"Затем пользователь может изменить настройку для себя, не редактируя проект, а скрипт может сохранить её за него:",
 "cIbnPZPAAvVvlJgD1_rxQy":"<code>-&gt;read_bytes()</code> и <code>-&gt;write_bytes()</code> читают и записывают любой файл, например изображение, как значение <code>base64</code>. <code>-&gt;file()</code> возвращает файл из папки как <a href=\"../guide/language.html\">значение file</a>, с <code>.size</code>, <code>.modified</code>, <code>.mime</code> и методами файла. <code>-&gt;move()</code> и <code>-&gt;copy()</code> сохраняют файл внутри папки, а <code>overwrite</code> заменяет то, что там уже есть:",
 "cNp9taheJ9GvvWqsXAhYp6":"Папки приложения: KScript.Storage",
+"ci-tRKnzDMHcXjiIGOnFQ9":"<a class=\"prev\" href=\"../guide/scheduling/testing-tasks.html\"><span>Назад:</span> Тестирование задач</a><a class=\"next\" href=\"../guide/storage/introduction.html\"><span>Далее:</span> Введение</a>",
 "dXhoyCHI0QNG7obEkUsQs7":"<a href=\"../guide/storage.html\" aria-current=\"page\">Папки приложения: KScript.Storage</a>",
 "dp3z-rIlfO6mx8zyp8a-4X":"<a href=\"../../reference/environment.html#env-kscript-storage-root\"><code>KSCRIPT_STORAGE_ROOT</code></a> перемещает папки всех приложений в <code>&lt;root&gt;/&lt;app&gt;/&lt;kind&gt;</code>, например, в <code>&lt;root&gt;/notes/data</code>.",
 "e-JmWjhg8z8eJHdIO8tN0P":"Чтение и запись файлов · документация KScript",

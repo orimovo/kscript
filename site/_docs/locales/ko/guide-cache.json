@@ -30,6 +30,7 @@
 "Pjo_8wiIhdsDdlOCrbjCeT":"<a href=\"../../guide/cache/time-limits.html\" aria-current=\"page\">시간 제한</a>",
 "PjyvnHFe-oSsxcAFLlbJed":"시도 횟수를 세고 <code>work</code>을(를) 실행한 뒤 그 값을 반환해요. 제한을 넘으면 <code>TooManyRequests</code>을(를) <code>retry_after</code>와(과) 함께 던지며, 이는 라우트에서 <code>429</code>로 응답돼요.",
 "QLSOZNh8EQIE01qCjOpAq9":"그룹은 저장소 안에 있는 자체 작은 캐시이며 같은 메서드를 가집니다. 그룹의 키는 저장소 자체의 키 및 다른 그룹의 키와 분리되어 보관되며, <code>-&gt;clear_group()</code>는 이 키들을 한 번에 모두 제거합니다:",
+"QYxJgRIscpZNau8KTq7bhg":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>이전</span>시간 제한</a><a class=\"next\" href=\"../../guide/testing.html\"><span>다음</span>스크립트 테스트: kscript test</a>",
 "QjdctpJgo8vhOmJ0VqWgQw":"<a href=\"../../guide/cache/rate-limits.html\" aria-current=\"page\">요청 한도</a>",
 "SkU0SDLMabcKK1BGHDg626":"<a class=\"prev\" href=\"../../guide/cache/using-the-cache.html\"><span>이전</span>캐시 사용하기</a><a class=\"next\" href=\"../../guide/cache/time-limits.html\"><span>다음</span>시간 제한</a>",
 "SywNB_guyAsGnsDxLhYMAT":"시간 제한",

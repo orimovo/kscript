@@ -4,7 +4,7 @@ using KScript.Syntax;
 namespace KScript.Language.Tests.Editor
 {
     /// <summary>
-    /// Masks as VS Code shows them, from the masks plan (docs/language.md, "Masks"): declaring one (a layout, symbols only
+    /// Masks as VS Code shows them, from the masks plan (docs/shapes.md, "Shapes of your own: masks"): declaring one (a layout, symbols only
     /// for the characters that aren't themselves, any for cells that aren't part of the shape, layers split by a blank
     /// line) and using one (<c>$input-&gt;shapes(Tree, rotated)</c> on text, a list, a grid or a 3D list). Each case runs
     /// at the caret it marks, in every spacing and indentation it lists.

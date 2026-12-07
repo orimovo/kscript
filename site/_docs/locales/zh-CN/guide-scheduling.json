@@ -55,6 +55,7 @@
 "n7LmcYsLI_bOlBscaLXWA1":"有些工作不是在有人请求时运行,而是在设定的时间运行:每小时清理过期会话,每天 03:00 发送报告,每五分钟检查一次数据源。无需一行……",
 "o5AQxnTbqZR3G5Sus18ONy":"<code>kscript make schedule prune-sessions --every 1h</code>将文件写入第一个任务供你使用。该计划属于<a href=\"../../guide/queues.html\">KScript.Queue</a>，因此文件以<code>import KScript.Queue</code>开头。",
 "pFs75-doeFmx08cm5GMiUx":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>上一页</span>运行调度器</a><a class=\"next\" href=\"../../guide/documents.html\"><span>下一页</span>文档：KScript.Document</a>",
+"qQdo9Zajp4RYk4cURYOknm":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>上一篇</span>运行调度程序</a><a class=\"next\" href=\"../../guide/storage.html\"><span>下一篇</span>应用文件夹：KScript.Storage</a>",
 "qSZy9bMBvnkKq2dzDz3RaN":"改为按固定间隔运行，单位为整分钟：<code>1m</code>、<code>5m</code>、<code>1h</code>、<code>1d</code>。",
 "rJKgeLETUw5jA9DriTJvK-":"定义任务 · KScript 文档",
 "sY_GEOiPtbgnFSRiEjsTup":"运行调度器 · KScript 文档",

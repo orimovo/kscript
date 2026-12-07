@@ -3,6 +3,7 @@
 "1W6YtbHpc0NOpoo-CDOeAE":"Quando executa, como uma agenda <a href=\"../guide/types.html\">cron</a>: <code>'0 3 * * *'</code> (às 03:00 todos os dias), <code>'*/15 9-17 * * mon-fri'</code>, <code>'@hourly'</code>, <code>'@daily'</code>.",
 "1yyd6dyiTcHuaeP6N7vM8I":"<a href=\"../../guide/scheduling/defining-tasks.html\">Definindo tarefas</a>",
 "2ym2jBUBIkJcssAxI2pqC8":"<a class=\"prev\" href=\"../../guide/scheduling/introduction.html\"><span>Anterior</span>Introdução</a><a class=\"next\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Próximo</span>Executando o agendador</a>",
+"383XxWihw_aFFZLk3uWKQ8":"<a class=\"prev\" href=\"../../guide/scheduling/running-the-scheduler.html\"><span>Anterior</span>Executando o agendador</a><a class=\"next\" href=\"../../guide/storage.html\"><span>Próximo</span>Pastas do aplicativo: KScript.Storage</a>",
 "4684mv140UmrIV3hpWoXyy":"<a href=\"../../guide/scheduling/testing-tasks.html\">Tarefas de teste</a>",
 "4cC5xXSQhUGovI1K_TXAsK":"<a href=\"../../guide/scheduling/introduction.html\" aria-current=\"page\">Introdução</a>",
 "4gx07KKhEXmYIgbcsBrPFk":"<a href=\"../guide/scheduling/testing-tasks.html\">Tarefas de teste</a>",

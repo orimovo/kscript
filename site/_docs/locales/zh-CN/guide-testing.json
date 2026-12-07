@@ -97,6 +97,7 @@
 "Q-0Av5YQzfwo-moEYsJ5gJ":"数字在此值的 <code>within:</code> 范围内（除非另行指定，否则为 0.000000001）：<code>expect(0.1 + 0.2, close_to: 0.3)</code>、<code>expect($average, close_to: 4.33, within: 0.01)</code>。用于金钱、统计及其他浮点数无法精确表示的数学计算。",
 "QvMnGM2AOW10CEfzvSf5nU":"<a href=\"../../guide/testing/testing-an-api.html\" aria-current=\"page\">测试 API</a>",
 "Qw0AR6mK3b09JAOS-3kj_r":"<a href=\"#tests-from-data\">由数据生成的测试</a>",
+"RIyw6Dml0YJyjXsnpnIpyQ":"<a class=\"prev\" href=\"../guide/cache/http-caching.html\"><span>上一篇</span>HTTP 缓存</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>下一篇</span>简介</a>",
 "RJkoshE0g91j-w877ijorr":"<a class=\"prev\" href=\"../../guide/testing/checks.html\"><span>上一页</span>检查</a><a class=\"next\" href=\"../../guide/testing/running-only-what-changed.html\"><span>下一页</span>仅运行有变更的内容</a>",
 "RU0-r8NLmaW25FRBzsR5K8":"<a href=\"../../guide/testing/testing-who-may-do-what.html\">测试权限控制</a>",
 "RhPo1wluZFHnOfWcmRka0t":"来自 <a href=\"../guide/auth.html#policies\">KScript.Auth</a> 的 <code>@acting_as()</code> 会在测试结束前设定 <code>@user()</code>、<code>@can()</code> 和 <code>@authorize()</code> 所查询的用户身份。传入 <code>null</code> 可以以访客身份操作。测试通过 <code>@api(/...)</code> 调用的路由会看到同一用户，包括位于 <code>auth</code>、<code>auth:session</code> 或 <code>auth:token</code> 中间件之后的路由，因此登录后的路由在测试中无需令牌：",

@@ -62,9 +62,9 @@ public sealed class KScriptDocsFolderTests : IDisposable
             }
         }
         Assert.Empty(broken);
-        // A guide's own links (http.md, methods/set.md) and the reference's site paths both reach their files.
+        // A guide's own links (http.md, and sets.md to methods/set.md) and the reference's site paths both reach their files.
         Assert.Contains("](components.md", files["guide/http.md"]);
-        Assert.Matches(@"\]\(\.\./reference/methods/set\.md", files["guide/language.md"]);
+        Assert.Matches(@"\]\(\.\./reference/methods/set\.md", files["guide/sets.md"]);
         // Files of the repository that aren't docs still go to GitHub.
         Assert.Contains("](" + DocsSite.Repository + "/blob/master/", files["guide/testing.md"]);
     }

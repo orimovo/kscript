@@ -66,7 +66,6 @@
 "QmxN9dvPIM9IEaqK7RpK8p":"Estos son los comandos. Cada uno tiene una forma corta de una sola letra:",
 "Qvm9DPHDDxHgIOtoeCEoqR":"Los valores solo se pueden consultar, no cambiar: la vista de variables no los edita, y la Consola de depuración calcula expresiones en lugar de ejecutar sentencias como <code>$count = 5</code>.",
 "RRh56X9CtSuJLQWGyS76Pb":"<a href=\"#the-variables-view\">La vista Variables</a>",
-"RSsI77_9Efx_yo1H_1SWnb":"Otros editores · Documentación de KScript",
 "RkV8X5hJHHEUAvcgOv0tCU":"<a href=\"../guide/debugging.html\" aria-current=\"page\">Depuración</a>",
 "S__LkEsIqWEN_aDYjzpSBQ":"<strong>Mayús+F11</strong>",
 "TCIDuTeIda0NPmOCMPlbfr":"<a href=\"#starting-the-debugger\">Iniciar el depurador</a>",

@@ -107,6 +107,7 @@
 "TVXuyfDPg3czYeoF2RkJVd":"<code>{ value }</code> insere um valor na página, com escape de HTML (escape de Markdown em páginas <code>.md</code>). <code>{! value }</code> insere HTML confiável como está, e <code>{{</code> e <code>}}</code> são chaves literais:",
 "Tf7X1NCUMZePtVSYPGNS7f":"Depois gere o editor:",
 "UFmNlMl1dpddZSekN1MpUJ":"<a href=\"#saving-edits-to-a-model\">Salvando edições em um model</a>",
+"UgDZtzkCneEh8Ew2yRd3rq":"<a class=\"prev\" href=\"../guide/convert/csv-values.html\"><span>Anterior</span>Valores CSV</a><a class=\"next\" href=\"../guide/web/introduction.html\"><span>Próximo</span>Introdução</a>",
 "Uj8nZ8EqE057Uyk4JF1qR-":"Os caminhos começam na pasta do site e não podem sair dela, e renderizar uma página só pode ler arquivos. Uma ação ao vivo em uma view de controller pode escrever quando <code>http.write_files</code> permitir.",
 "UsIdOF2Qrk4-qhcaWLfGta":"uma variável ou uma propriedade: <code>$name</code>, uma chave JSON",
 "VAVMAk1JmfX49emhwU8auu":"<a href=\"../../guide/web/routing.html\" aria-current=\"page\">Roteamento</a>",
