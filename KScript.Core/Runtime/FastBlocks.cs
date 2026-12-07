@@ -428,6 +428,17 @@ namespace KScript.Runtime
         /// <summary>A frame for a call: every slot unset.</summary>
         internal static Cell[] NewFrame(int slots) => Frame(slots);
 
+        /// <summary>
+        /// A frame for a call that sets the first <paramref name="given"/> slots itself: only the rest are made unset,
+        /// as every write of a reference pays for the collector's barrier.
+        /// </summary>
+        private static Cell[] FrameFor(int slots, int given)
+        {
+            var frame = new Cell[slots];
+            for (int i = given; i < frame.Length; i++) frame[i].O = Unset;
+            return frame;
+        }
+
         /// <summary>A frame made ready to be used again: every slot unset, as <see cref="NewFrame"/> makes it.</summary>
         internal static void Clear(Cell[] frame)
         {
@@ -2250,7 +2261,7 @@ namespace KScript.Runtime
                             else if (way == null) cache.DirectMisses++;
                             if (way != null && direct.StillDirect(way))
                             {
-                                Cell[] frame = Frame(way.Slots);
+                                Cell[] frame = FrameFor(way.Slots, args.Length);
                                 PlainKind[] kinds = way.Kinds;
                                 for (; done < args.Length; done++)
                                 {
