@@ -85,10 +85,10 @@ describe(name: 'Scoped files, HTTP and settings') {
     $hits->clear()
     $result = @with_http_stub(
       fn(request) =>
-      $hits->increment('calls') == 1 ? { status: 503 } : {
-        status: 200,
-        body: { title: $request.url, number: 7 }
-      },
+        $hits->increment('calls') == 1 ? { status: 503 } : {
+          status: 200,
+          body: { title: $request.url, number: 7 }
+        },
       fn() => $client('tickets'),
     )
     expect($hits->get('calls'), same: 2)
