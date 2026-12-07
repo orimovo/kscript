@@ -2,7 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { popupMarkdown, pageHtml, paneHtml, groupResults, commandLink, escapeHtml, OPEN_COMMAND } = require('../../src/docs');
+const {
+  popupMarkdown, pageHtml, paneHtml, builtInHtml, ownHtml, groupResults, commandLink, escapeHtml, matchSuggestion,
+  declarationPreview, ownKind, OPEN_COMMAND,
+} = require('../../src/docs');
 
 const shape = {
   name: 'Shape',
@@ -38,7 +41,7 @@ test('a popup with no signature has no empty code block', () => {
 test('the full page only runs its own scripts and the docs site script', () => {
   const html = pageHtml(shape, { css: 'body{}', js: 'window.docs=1;' }, { nonce: 'abc123', cspSource: 'vscode-resource:', dark: true });
   assert.match(html, /Content-Security-Policy" content="default-src 'none'; [^"]*script-src 'nonce-abc123'/);
-  const scripts = html.match(/<script[^>]*>/g);
+  const scripts = html.match(/<script[^>]*>/gi);
   assert.ok(scripts.length >= 2 && scripts.every((s) => s.includes('nonce="abc123"')), 'every script carries the nonce: ' + scripts);
   assert.ok(html.includes('window.docs=1;'), 'the docs site script makes the examples runnable');
   assert.ok(html.includes('<pre class="try">echo 1</pre>'), 'the entry HTML is on the page');
@@ -53,7 +56,7 @@ test('the full page escapes the title', () => {
 test('the pane only runs its own script', () => {
   const html = paneHtml({ nonce: 'xyz', cspSource: 'vscode-resource:' });
   assert.match(html, /script-src 'nonce-xyz'/);
-  assert.ok(html.match(/<script[^>]*>/g).every((s) => s.includes('nonce="xyz"')));
+  assert.ok(html.match(/<script[^>]*>/gi).every((s) => s.includes('nonce="xyz"')));
   assert.ok(html.includes('Search the KScript docs'));
 });
 
@@ -74,4 +77,62 @@ test('search results list names first, then guides, leaving out empty groups', (
 test('HTML is escaped', () => {
   assert.equal(escapeHtml('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
   assert.equal(escapeHtml(null), '');
+});
+
+test('the pane shows what it follows, and a Pin button, over the docs it shows', () => {
+  const html = paneHtml({ nonce: 'n1', cspSource: 's', shown: { status: 'Following the caret · line 8', body: builtInHtml(shape), assets: { css: 'body{}', js: 'window.docs=1;' } } });
+  assert.ok(html.includes('Following the caret · line 8'));
+  assert.ok(html.includes('<button id="pin"'), 'a pane that follows can be pinned');
+  assert.ok(html.includes('<h1 class="entry-title">Shape</h1>') && html.includes('<pre class="try">echo 1</pre>'), 'the entry is in the pane');
+  assert.ok(html.includes('data-open="Shape"'), 'the full page opens from the pane');
+  assert.ok(html.includes('window.docs=1;'), 'the examples run in the pane');
+  assert.ok(html.match(/<script[^>]*>/gi).every((s) => s.includes('nonce="n1"')));
+  const pinned = paneHtml({ nonce: 'n1', cspSource: 's', shown: { status: 'Pinned', paused: true, body: '' } });
+  assert.ok(pinned.includes('<button id="follow">Follow</button>') && !pinned.includes('id="pin"'), 'a pinned pane offers Follow');
+});
+
+test('the project\'s own method shows its comment, where it is and its first lines, escaped', () => {
+  const html = ownHtml({
+    kind: 'Your method', title: '->connect()', html: '<p>Links the two nodes.</p>', documented: true,
+    where: 'types/graph.kscript, line 20', preview: 'fn connect(from: int, to: int) {\n  $a < $b\n}',
+    location: { uri: 'file:///work/types/graph.kscript', line: 19, character: 5 },
+  });
+  assert.ok(html.includes('Your method') && html.includes('-&gt;connect()'));
+  assert.ok(html.includes('Defined in types/graph.kscript, line 20'));
+  assert.ok(html.includes('$a &lt; $b'), 'the preview is escaped');
+  assert.ok(html.includes('data-goto="{&quot;uri&quot;'), 'Go to definition carries the place');
+  assert.ok(!html.includes('No doc comment yet'));
+  assert.ok(ownHtml({ kind: 'Your function', title: 'has()', html: '', documented: false }).includes('No doc comment yet. Write /// above it'));
+});
+
+test('the highlighted suggestion is found by what it inserts, its label, or its label and a bracket', () => {
+  const items = [
+    { label: 'connect', insertText: { value: 'connect(${1:from}, to: ${2})' } },
+    { label: { label: 'middle' }, insertText: 'middle()' },
+    { label: 'rows' },
+  ];
+  assert.equal(matchSuggestion(items, 'connect(from, to: )'), items[0]);
+  assert.equal(matchSuggestion(items, 'middle()'), items[1]);
+  assert.equal(matchSuggestion(items, 'rows'), items[2]);
+  assert.equal(matchSuggestion(items, 'rows(1)'), items[2]);
+  assert.equal(matchSuggestion(items, 'nothing'), undefined);
+  assert.equal(matchSuggestion(undefined, 'rows'), undefined);
+});
+
+test('a declaration previews to its closing line, without its indent, or its first lines and ...', () => {
+  assert.equal(declarationPreview(['  fn connect(from: int) {', '    $this->link($from)', '  }', '  fn other() {']), 'fn connect(from: int) {\n  $this->link($from)\n}');
+  assert.equal(declarationPreview(['  fn has(id: int): bool => $this.nodes->has($id)', '  fn ids() {']), 'fn has(id: int): bool => $this.nodes->has($id)');
+  const long = ['fn long() {', ...Array.from({ length: 12 }, (_, i) => `  echo ${i}`), '}'];
+  const preview = declarationPreview(long).split('\n');
+  assert.equal(preview.length, 9);
+  assert.equal(preview.at(-1), '  ...');
+});
+
+test('declarations are named for what they are, and other lines are not declarations', () => {
+  assert.equal(ownKind('  fn connect(from: int, to: int) {'), 'Your method');
+  assert.equal(ownKind('fn organise_lights(lights: Connection[]): Graph {'), 'Your function');
+  assert.equal(ownKind('override fn title() {'), 'Your function');
+  assert.equal(ownKind('type Graph {'), 'Your type');
+  assert.equal(ownKind('model Post {'), 'Your model');
+  assert.equal(ownKind('  $graph: Graph = Graph()'), undefined);
 });
