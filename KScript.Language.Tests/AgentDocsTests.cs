@@ -113,7 +113,7 @@ namespace KScript.Language.Tests
               done?: bool = false
               label => $title->upper()
             }
-            type Pair(fields: "a: int, b?: string")
+            type Pair { a: int, b?: string }
             """;
 
         [Fact]

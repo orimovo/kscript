@@ -1206,6 +1206,7 @@
 "ITnXSRqpCS6HFf_8W7licE":"Validation",
 "IV1ijPOjJ0za2au6x5d5tk":"@run_script()",
 "IVghgwJdcTAsepj4newqXo":"document->insert()",
+"IVjAVOoNqwONy3PtwHZYQ9":"まとめて作る",
 "IW-tHrpnLj7inRVU3JN-0j":"リストをランダムな順序に並べ替えたコピー（末尾から行うフィッシャー・イェーツ法）。",
 "IWJab1M8UUjlsIRQrqRGMm":"views フォルダー（または site フォルダー）からページを、レイアウト付きで描画します。名前付きの値を変数として渡します：@view('people/show.html', person: $p)。拡張子は省略できます。",
 "IXoWiMtXLxMqVzeAub7TKO":"rate_limit->remaining()",

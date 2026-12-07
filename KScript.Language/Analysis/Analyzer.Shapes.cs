@@ -1197,7 +1197,8 @@ namespace KScript.Language.Analysis
                 string close = Spelling.Closest(name, known);
                 Report(span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     Wording.Of($"Unknown type '{name}'.") + (DeclaredElsewhere(name) ?? (close != null ? $" Did you mean {close}?"
-                        : Wording.Of($" Declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />, or import the file that declares it."))),
+                        : new Wording($" Declare it with <type name=\"{name}\" fields=\"...\" /> or <enum name=\"{name}\" values=\"...\" />, or import the file that declares it.",
+                            $" Declare it with type {name} {{ ... }} or enum {name} {{ ... }}, or import the file that declares it."))),
                     ImportTypeFixes(name, span).Concat(SuggestFix(span, name, known, n => n) ?? Array.Empty<QuickFix>()).ToList());
                 return false;
             }

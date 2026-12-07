@@ -257,7 +257,15 @@ namespace KScript.Syntax.Markup
                 }
                 else if (fields)
                 {
-                    ParseField(parent);
+                    // Fields may share a line, split by commas as in an enum: type Rule { name, kind, x?, y? }.
+                    ParseField(parent, Stop.Rule);
+                    commentTarget = parent;
+                    SkipTrivia(newlines: false);
+                    if (Peek(0) == ',')
+                    {
+                        pos++;
+                        continue;
+                    }
                 }
                 else
                 {

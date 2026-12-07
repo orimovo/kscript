@@ -28,6 +28,14 @@ namespace KScript.Runtime
     /// </summary>
     public static class Values
     {
+        /// <summary>Text parts as a list of items, made at its size (Cast and ToList grow it as they go).</summary>
+        internal static List<object> ToItems(this string[] parts)
+        {
+            var items = new List<object>(parts.Length);
+            foreach (string part in parts) items.Add(part);
+            return items;
+        }
+
         /// <summary>The underlying value for operations on the refinement's base type.</summary>
         public static object Unwrap(object value) => value is RefinedValue refined ? refined.Value : value;
 
@@ -87,6 +95,22 @@ namespace KScript.Runtime
         /// Reads strict JSON (no comments or trailing commas) straight into lists and maps. False when the reader
         /// refuses it; the caller then asks a document, so the error is the document's.
         /// </summary>
+        /// <summary>Whether <paramref name="text"/> is strict JSON (see <see cref="TryReadStrictJson"/>), read through with nothing made.</summary>
+        internal static bool IsStrictJson(string text)
+        {
+            try
+            {
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
+                if (!reader.Read()) return false;
+                reader.Skip();
+                return !reader.Read();
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+            {
+                return false;
+            }
+        }
+
         internal static bool TryReadStrictJson(string text, out object value)
         {
             value = null;

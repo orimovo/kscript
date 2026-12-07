@@ -17,7 +17,18 @@ namespace KScript.Syntax.Grammar
             if (CastSyntax.ContinuesAfter(line) is bool cast) return cast;
             if (EndsWithRegex(line)) return false;
             if (Lexicon.TrailingContinuations.Any(op => line.EndsWith(op, StringComparison.Ordinal))) return true;
-            return Lexicon.WordContinuations.Any(w => line.EndsWith(" " + w, StringComparison.Ordinal));
+            return Lexicon.WordContinuations.Any(w => line.EndsWith(" " + w, StringComparison.Ordinal) && !IsOperand(line, line.Length - w.Length));
+        }
+
+        /// <summary>
+        /// True when the word operator starting at <paramref name="wordStart"/> has nothing on its left to join: it follows
+        /// =, an opening bracket, a comma or another operator, so it is a value such as an enum value named in
+        /// (<c>$kind: RuleKind = in</c>), and the line ends there.
+        /// </summary>
+        private static bool IsOperand(string line, int wordStart)
+        {
+            string before = line.Substring(0, wordStart).TrimEnd();
+            return before.Length > 0 && "=([{,:!<>+-*%&|?".IndexOf(before[^1]) >= 0;
         }
 
         /// <summary>

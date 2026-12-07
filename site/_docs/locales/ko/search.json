@@ -2543,6 +2543,7 @@
 "d_mghYXL9gTNyGiqUOmFOq":"kscript make document",
 "da1FfGD4c7mWv-JfkLJoA-":"이 큐에서 실패한 작업들을 반환합니다: id, job, fields, attempts, failed_at, error.",
 "dc0pkIiHfoSubPXxX6VHDU":"데이터베이스의 종류: sqlite, postgres, mysql 또는 sqlserver.",
+"dcTWRWHNHGpx9KCQLklbdo":"여러 개를 한 번에",
 "dcYOCuEcQSWx_-EIVv9vOa":" 타입의 생성자입니다. 필드는 호출자가 전달할 수 있는 값으로, Point(x: 1)처럼 또는 컴포넌트의 속성으로 씁니다. 타입의 그 밖의 모든 필드는 값 자체의 상태입니다…",
 "dfN4RX17OOvXKiwhn0Y2LF":"순서를 뒤집은 복사본입니다.",
 "dfU1JZQ5uPNcQt0GUyH9wD":"batch.total",

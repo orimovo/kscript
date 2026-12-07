@@ -1721,6 +1721,7 @@
 "QOcWMi0ZUZlzDssKjlWF8k":"@random_bytes()",
 "QPPYnc7qmC5e8xFVqugcsI":"Fakes",
 "QQ6ly-9GS_0BSNHuv5uEWV":"KS5011",
+"QR6tBdqVoZ0VtiVXfKolg2":"Plusieurs à la fois",
 "QRLIghM6e2d811-0OWzwv1":"Le champ qui sert de clé. Par défaut : id, un entier numéroté par la base de données, ajouté lorsque le modèle ne le déclare pas.",
 "QRW1HQNWzN8G_21uDM3NRT":"Les noms de sa première ligne : ['fruit', 'price'] pour un csv qui commence par fruit,price. Vide lorsque la première ligne ne contient que des nombres, car cette ligne est une donnée.",
 "QRyGHQXpro-BR3NZGf6B16":"Cache HTTP",

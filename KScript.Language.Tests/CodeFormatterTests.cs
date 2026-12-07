@@ -39,6 +39,20 @@ namespace KScript.Language.Tests
         public void EnumsFitOnOneLineOrTakeOneValuePerLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Theory]
+        // A type of fields written on one line stays there, spaced like an enum.
+        [InlineData("type Rule {name,kind,  x?, y?,}\n", "type Rule { name, kind, x?, y? }\n")]
+        [InlineData("type Move { name:string, steps: int = 1 }\n", "type Move { name: string, steps: int = 1 }\n")]
+        // Past the print width: one field per line, no commas.
+        [InlineData("type Person { first_name: string, last_name: string, email_address: string, phone?: string }\n",
+            "type Person {\n  first_name: string\n  last_name: string\n  email_address: string\n  phone?: string\n}\n")]
+        // Written over several lines: fields joined with commas get lines of their own.
+        [InlineData("type Point {\n  x: int, y: int\n  z: int,\n}\n", "type Point {\n  x: int\n  y: int\n  z: int\n}\n")]
+        // Fields joined with ';', or with a method among them, open up as before.
+        [InlineData("type Point { x: int; y: int }\n", "type Point {\n  x: int\n  y: int\n}\n")]
+        [InlineData("type Point { x: int, fn sum() => .x }\n", "type Point {\n  x: int\n  fn sum() => .x\n}\n")]
+        public void TypeFieldsFitOnOneLineOrTakeOneFieldPerLine(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
+        [Theory]
         // A one-line if stays on its line, in a block too, with its arrow spaced like any other.
         [InlineData("if $ready => @greet('Ada')\n", "if $ready => @greet('Ada')\n")]
         [InlineData("if $ready=>echo 'yes'\n", "if $ready => echo 'yes'\n")]
