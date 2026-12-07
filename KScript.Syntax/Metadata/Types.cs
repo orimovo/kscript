@@ -56,6 +56,15 @@ namespace KScript.Metadata
         /// <summary>Text that holds valid CSV: a <c>```csv</c> block or <c>data: csv = '...'</c>.</summary>
         public const string Csv = "csv";
 
+        /// <summary>A graph: nodes joined by edges, from a <c>```graph</c> block, <c>$pairs as graph</c> or <c>graph(of: City, edge: Road, directed)</c>.</summary>
+        public const string Graph = "graph";
+
+        /// <summary>A route through a graph, from <c>-&gt;path()</c>: its nodes, edges, cost and steps.</summary>
+        public const string GraphPath = "graph_path";
+
+        /// <summary>One edge of a graph: <c>.from</c>, <c>.to</c> and the value it carries.</summary>
+        public const string GraphEdge = "graph_edge";
+
         // KScript.Data: a model (<c>User</c>), one of its records, a query, and a database connection.
         public const string Model = "model";
         public const string Record = "record";

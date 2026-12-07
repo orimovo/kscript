@@ -68,6 +68,10 @@ namespace KScript.Language.Features
             {
                 return new HoverResult($"```kscript-code\n{MaskContract.Any}\n```\n{MaskContract.AnyHelp}\n\nIn {name}, '{any.Character}' is any.", any.ValueSpan);
             }
+            if (mask.Symbols?.Values.FirstOrDefault(s => s.Meaning == MaskDeclaration.Meaning.Link && s.ValueSpan.Start <= offset && offset <= s.ValueSpan.End) is MaskDeclaration.Symbol link)
+            {
+                return new HoverResult($"```kscript-code\n{MaskContract.Link}\n```\n{MaskContract.LinkHelp}\n\nIn {name}, '{link.Character}' is a link.", link.ValueSpan);
+            }
             if (mask.Symbols?.Values.FirstOrDefault(s => s.Meaning == MaskDeclaration.Meaning.Same && s.ValueSpan.Start <= offset && offset <= s.ValueSpan.Start + MaskContract.Same.Length) is MaskDeclaration.Symbol same)
             {
                 return new HoverResult($"```kscript-code\n{same.Written}\n```\n{MaskContract.SameHelp}\n\nIn {name}, '{same.Character}' is same.",
@@ -178,15 +182,16 @@ namespace KScript.Language.Features
                 TextSpan word = TextSpan.FromBounds(offset - value.Groups[1].Length, offset);
                 CompletionItem Item(string label, string insert, string detail, string doc, string sort) => new CompletionItem
                 {
-                    Label = label, Kind = label is MaskContract.Any or MaskContract.Same ? CompletionKind.Keyword : CompletionKind.Snippet, Detail = detail, Documentation = doc,
+                    Label = label, Kind = label is MaskContract.Any or MaskContract.Same or MaskContract.Link ? CompletionKind.Keyword : CompletionKind.Snippet, Detail = detail, Documentation = doc,
                     InsertText = insert, IsSnippet = true, ReplaceSpan = word, SortText = sort,
-                    FilterText = label is MaskContract.Any or MaskContract.Same ? null : label.StartsWith(MaskContract.Same, StringComparison.Ordinal) ? MaskContract.Same : label.Substring(0, 1),
+                    FilterText = label is MaskContract.Any or MaskContract.Same or MaskContract.Link ? null : label.StartsWith(MaskContract.Same, StringComparison.Ordinal) ? MaskContract.Same : label.Substring(0, 1),
                 };
                 return new List<CompletionItem>
                 {
                     Item(MaskContract.Any, MaskContract.Any, "not part of the shape", MaskContract.AnyHelp, "0"),
                     Item(MaskContract.Same, MaskContract.Same, "cells that all hold one value", MaskContract.SameHelp, "1"),
                     Item("same(/…/)", "same(/${1:[a-z]}/)", "one value, narrowed", MaskContract.SameHelp, "2"),
+                    Item(MaskContract.Link, MaskContract.Link, "joins two nodes of a graph", MaskContract.LinkHelp, "25"),
                     Item("'…'", "'${1}'", "a cell holding this value", "Matches a cell holding this value: `'t': 'taken'`.", "3"),
                     Item("/…/", "/${1}/", "a cell whose text fits", "Matches a cell whose text fits the regex: `'#': /[#@]/`.", "4"),
                     Item("fn(cell) =>", "fn(cell) => ${1:\\$cell == '#'}", "a cell this gives true for", "Matches a cell when the function gives true: `'#': fn(cell) => $cell == '#'`.", "5"),
