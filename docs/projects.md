@@ -39,7 +39,7 @@ What it makes:
 | `routes/api.kscript`, `controllers/tasks.kscript` | A JSON API for the tasks under `/api` ([KScript.Http](http.md)). While `kscript serve` runs, its docs are at `/_api` ([OpenAPI](http.md#api-docs-openapi)). |
 | `lib/greeting.kscript`, `scripts/hello.kscript` | A function and a command-line script that uses it. |
 | `tests/tasks.test.kscript`, `tests/greeting.test.kscript` | Tests for the rules and the script, run with `kscript test`. |
-| `.vscode/extensions.json`, `.gitignore` | Asks VS Code to install the KScript extension; keeps built apps (`dist/`) out of git. |
+| `.vscode/extensions.json`, `.gitignore` | Asks VS Code to install the KScript extension; keeps built apps (`dist/`) and the editor and kscript folders (`.flowide`, `.kscript`, `.vscode`) out of git. |
 | `AGENTS.md`, `CLAUDE.md`, `.kscript/agents/` | Docs for coding agents, made from the project's code and kept up to date by the editor (see [Coding agents](agents.md)). |
 
 Scripts, tests, routes and the desktop app are written in the [.kscript format](code-format.md). `--syntax xml` writes them as XML (`.ks.xml`) instead, and records `"make": { "syntax": "xml" }` in `kscript.json` so that later `kscript make script` and `kscript make test` follow suit. Pages stay HTML either way.
@@ -279,7 +279,7 @@ kscript repo add acme/kscript-libraries        # add a repository that publishes
 kscript lib add acme/kscript-libraries@slugs   # install its slugs library
 ```
 
-The first command also accepts the repository's HTTPS URL. It records the registration in `.kscript/repos/` beside the nearest `kscript.json`, or in the current folder for standalone scripts. Commit the registration to share it with teammates. The second command downloads `libraries/slugs/` from the registered repository's default branch. A script in the site root can then use `import "lib/slugs/index.kscript" as slugs` with the default layout.
+The first command also accepts the repository's HTTPS URL. It records the registration in `.kscript/repos/` beside the nearest `kscript.json`, or in the current folder for standalone scripts. To share it with teammates, commit it with `git add -f .kscript/repos`, since the project's `.gitignore` leaves `.kscript/` out. The second command downloads `libraries/slugs/` from the registered repository's default branch. A script in the site root can then use `import "lib/slugs/index.kscript" as slugs` with the default layout.
 
 For a direct install, `kscript lib add owner/repo` or `kscript lib add https://github.com/owner/repo` starts at the repository root. If its `kscript.json` points to a library folder, the installer copies just that folder. Otherwise it installs the entire repository. A GitHub tree URL selects a branch, tag, commit, or folder within it, such as `kscript lib add https://github.com/owner/repo/tree/v1.0.0/libraries/slugs`. Direct installs work without registering a repository.
 

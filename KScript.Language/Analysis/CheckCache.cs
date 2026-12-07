@@ -125,6 +125,8 @@ namespace KScript.Language.Analysis
         public static CheckCache Load(string projectRoot, IFileSystem files = null)
         {
             var cache = new CheckCache(files);
+            // Before anything is analysed, so the .gitignore it may add doesn't change the folder the results were read from.
+            ProjectIgnore.BeforeGeneratedFolder(projectRoot);
             try
             {
                 string path = PathFor(projectRoot);

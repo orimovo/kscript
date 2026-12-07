@@ -131,6 +131,7 @@
 "mB1ruJXLva0iIDxapYxcvm":"<a href=\"../../guide/agents/implementing-a-feature-in-an-existing-project.html\" aria-current=\"page\">Реализация функции в существующем проекте</a>",
 "mCV4lN9g50EpKWADi2FzRC":"Когда функции требуется",
 "mFyqGwVBsei4Ethmb8BuAd":"до примерно 4 000 токенов",
+"mjsYjdbjIsckGuVZqUA4hj":"Документация для агентов не коммитится: каждая машина пишет свою. Когда kscript впервые создаёт <code>.kscript</code> в проекте, он добавляет <code>.kscript/</code>, <code>.flowide/</code> и <code>.vscode/</code> в <code>.gitignore</code> проекта и создаёт этот файл, если его нет. Удалённая вами строка не вернётся.",
 "myI953rJZXMbzH3fwfptU-":"<a class=\"prev\" href=\"../../guide/agents/notes-on-built-in-commands.html\"><span>Предыдущая</span>Заметки о встроенных командах</a><a class=\"next\" href=\"../../guide/agents/ci.html\"><span>Следующая</span>CI</a>",
 "mzV6MJ1s_648d67rje0oaQ":"<a href=\"#what-gets-written\">Что записывается</a>",
 "niw4yeOrebgmBusC3irRMH":"Тег",

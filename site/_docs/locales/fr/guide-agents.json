@@ -153,6 +153,7 @@
 "sCJQVyx7oJ1hBzNIhJ9hAJ":"<strong>les erreurs qui peuvent sortir d’un appel</strong>, issues des throw explicites, des appels résolus et des annotations <code>@throws</code> ;",
 "sFeoOiLai_qPil3ohq2ZcU":"Taille",
 "sqmR4BMSvJJYTlT2UF6p2a":"Les noms qui commencent par <code>_</code>, les fichiers de test et les pages sont exclus.",
+"u1atTfKid0YMZNJEPOSnMW":"Les docs pour agents ne sont pas validées dans git : chaque machine écrit les siennes. La première fois que kscript crée <code>.kscript</code> dans un projet, il ajoute <code>.kscript/</code>, <code>.flowide/</code> et <code>.vscode/</code> au <code>.gitignore</code> du projet, en le créant s'il n'existe pas. Une ligne que vous retirez ne revient pas.",
 "uEJuOJ2Q2MJk4SkJT9_r2u":"Pour gérer les consignes dans des fichiers Markdown séparés, listez-les dans <code>kscript.json</code> :",
 "uJgpvEQ4YDRaSPCeif5b0t":"<a href=\"../guide/agents/notes-on-built-in-commands.html\">Notes sur les commandes intégrées</a>",
 "ukRMUff89dxruaL_E2GFou":"Ajouter des consignes de projet",

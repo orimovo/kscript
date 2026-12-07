@@ -49,6 +49,7 @@
 "KoEHO-ZsEPqP0OAz-dxlfD":"您无需为任何内容添加标签，文档也能正常使用。对于每个函数、类型、枚举和常量，索引会显示：",
 "Kv0h6_3hcDOpgsgckTf37A":"<a href=\"../guide/agents/what-gets-written.html\">写入的内容</a>",
 "L-TU_C-zLDHDJa7uVi-Enz":"持久化数据",
+"Lo1nKyIe_hYfpkrmO5nGLh":"代理文档不提交：每台机器各自生成。kscript 第一次在项目中创建 <code>.kscript</code> 时，会把 <code>.kscript/</code>、<code>.flowide/</code> 和 <code>.vscode/</code> 加入项目的 <code>.gitignore</code>，没有这个文件就新建一个。你删掉的行不会再加回来。",
 "LoMJfFlXBjtOnT0GrGOQsj":"<a href=\"../../guide/agents/ci.html\" aria-current=\"page\">CI</a>",
 "Lsw1rIknOd1WVwuF49ltOZ":"用一个有效的规范化值、一个无效值以及该功能可观察到的结果进行测试。在程序能够恢复或需要报告失败的地方处理具体错误。运行 <code>kscript check --output json --warnings-as-errors</code>、<code>kscript test</code> 和 <code>kscript fmt --check</code>。使用 <code>kscript agents</code> 刷新生成的指南，并报告验证结果。<a href=\"../guide/projects.html#where-files-go-the-recommended-layout\">项目布局与生成器</a> · <a href=\"../guide/types.html\">语义类型</a>",
 "MRp07HWMhK94WsTQ6v2Uqh":"具有应用特定规则的值",

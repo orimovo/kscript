@@ -230,9 +230,10 @@ public sealed class TestSelectionTests : IDisposable
     public void Changed_runs_the_tests_the_git_diff_can_affect()
     {
         Git("init", "-q");
+        // The first run makes .kscript, which adds it to the project's .gitignore: that is committed with the rest.
+        Test();
         Git("add", "-A");
         Git("commit", "-q", "-m", "start");
-        Test();
 
         var (none, output) = Test("--changed");
         Assert.Equal(0, none);

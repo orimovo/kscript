@@ -49,6 +49,7 @@
 "Gt9Jcimlllyv1V0t49rjy0":"Bei einer Website mit <a href=\"../../guide/http.html\">KScript.Http</a>-Routen beginnt der Index mit einer Zusammenfassung der explizit deklarierten Routen. Der Generator liest sie, ohne Startcode, Importe oder Routendateien auszuführen. Führe <code>kscript routes</code> aus, um die aufgelöste Tabelle zu sehen, einschließlich der Routen, die von Ressourcen-Controllern oder bedingtem Code hinzugefügt werden.",
 "Gz0tau5SXBLbmWgKTDBuvV":"Hinweise zu eingebauten Befehlen",
 "GzqhwLDzVYVCffQrbKTUcL":"<a href=\"../guide/agents/introduction.html\">Einführung</a>",
+"HB1VnTe6z5wB_xqaPJ7Qje":"Die Agent-Dokus werden nicht committet: Jeder Rechner schreibt seine eigenen. Wenn kscript zum ersten Mal <code>.kscript</code> in einem Projekt anlegt, trägt es <code>.kscript/</code>, <code>.flowide/</code> und <code>.vscode/</code> in die <code>.gitignore</code> des Projekts ein und legt sie an, falls es keine gibt. Eine Zeile, die du entfernst, bleibt draußen.",
 "HFOK31H9Rg69V9fee1oDY2":"<a href=\"#what-gets-written\">Was geschrieben wird</a>",
 "HHmF1Xb1ojcl_gf6JRYnjS":"Projektanleitung hinzufügen",
 "HwO0pBbcMPe6Gf0lngVrk6":"Wenn die Funktion benötigt",

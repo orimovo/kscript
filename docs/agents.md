@@ -12,6 +12,8 @@ kscript agents   # write AGENTS.md and .kscript/agents
 
 `kscript make project` (and `--bare`) writes them for you. After that, they keep themselves up to date. The editor rewrites `.kscript/agents` and AGENTS.md each time you save a script, and `kscript serve` and `kscript watch` do the same whenever a file changes, so edits made anywhere (another editor, a coding agent, `git pull`) are picked up too.
 
+The agent docs are not committed: each machine writes its own. The first time kscript makes `.kscript` in a project, it adds `.kscript/`, `.flowide/` and `.vscode/` to the project's `.gitignore`, making one if there is none. A line you take out stays out.
+
 For an assistant that reads the KScript docs themselves, see [AI assistants (MCP)](mcp.md).
 
 ### The KScript docs, where agents look
