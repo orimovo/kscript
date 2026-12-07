@@ -8,8 +8,8 @@ using KScript.Projects;
 namespace KScript.Testing
 {
     /// <summary>
-    /// <c>kscript test [file-or-folder]... [--all | --failed] [--filter text] [--timeout seconds] [--junit file]</c>: runs
-    /// test files and prints each result. With no paths it runs the tests of the current project (the folder of the
+    /// <c>kscript test [file-or-folder]... [--all | --failed] [--filter text] [--timeout seconds] [--junit file] [--compact]</c>:
+    /// runs test files and prints each result (with --compact, each file and only the failed tests). With no paths it runs the tests of the current project (the folder of the
     /// nearest kscript.json), or of the current folder. In a project it runs only the tests that a change since the last
     /// run can affect (see <see cref="TestSelection"/>), unless --all is given, files or --filter are named, or CI is
     /// set. The exit code is 0 when every test that ran passed and 1 otherwise.
@@ -69,7 +69,7 @@ namespace KScript.Testing
             var paths = new List<string>();
             var settings = new TestRunSettings { Cancellation = cancellation, BaseDirectory = cwd };
             string junit = null;
-            bool runAll = false, failedOnly = false, changed = false, watch = false;
+            bool runAll = false, failedOnly = false, changed = false, watch = false, compact = false;
             string changedBase = null;
 
             for (int i = 0; i < args.Length; i++)
@@ -114,6 +114,9 @@ namespace KScript.Testing
                     case "--watch":
                     case "-w":
                         watch = true;
+                        break;
+                    case "--compact":
+                        compact = true;
                         break;
                     case "--help":
                     case "-h":
@@ -205,7 +208,7 @@ namespace KScript.Testing
                 TestFileResult result;
                 try
                 {
-                    result = TestRunner.RunFile(file, settings, r => PrintResult(lines, style, r));
+                    result = TestRunner.RunFile(file, settings, r => PrintResult(lines, style, r, compact));
                 }
                 catch (OperationCanceledException)
                 {
@@ -232,7 +235,8 @@ namespace KScript.Testing
                 else if (result.Tests.Count > 0 && result.Tests.All(t => t.Outcome == TestOutcome.Skipped)) cli.Label("SKIP", CliOutput.WarnCode, display);
                 else cli.Label("PASS", CliOutput.DoneCode, display);
                 output.Write(lines.ToString());
-                output.WriteLine();
+                // --compact: a file whose tests all passed is its one PASS line.
+                if (!compact || lines.GetStringBuilder().Length > 0) output.WriteLine();
             }
             clock.Stop();
             if (settings.Selection != null) settings.Selection.Update(results).Save(settings.Selection.ProjectRoot);
@@ -389,12 +393,14 @@ namespace KScript.Testing
             return TestSelection.For(root, mode);
         }
 
-        private static void PrintResult(TextWriter output, CliStyle style, TestResult r)
+        /// <summary>One test's result under its file. With <paramref name="compact"/> (--compact) a pass prints nothing.</summary>
+        private static void PrintResult(TextWriter output, CliStyle style, TestResult r, bool compact = false)
         {
             string time = style.Dim($" ({FormatDuration(r.Duration)})");
             switch (r.Outcome)
             {
                 case TestOutcome.Passed:
+                    if (compact) break;
                     output.WriteLine($"  {style.Green("✓")} {r.FullName}{time}");
                     break;
                 case TestOutcome.Skipped:

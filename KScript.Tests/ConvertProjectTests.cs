@@ -58,7 +58,9 @@ public sealed class ConvertProjectTests : IDisposable
         }
 
         // Nothing points at the deleted XML files any more: imports, comments, strings, pages and kscript.json.
-        foreach (string file in Directory.EnumerateFiles(project, "*.*", SearchOption.AllDirectories).Where(f => !f.EndsWith("kscript.json", StringComparison.Ordinal)))
+        // The KScript docs for coding agents (.kscript/agents/docs) describe both formats, so they name .ks.xml files.
+        string agentDocs = Path.Combine(project, ".kscript", "agents", "docs") + Path.DirectorySeparatorChar;
+        foreach (string file in Directory.EnumerateFiles(project, "*.*", SearchOption.AllDirectories).Where(f => !f.EndsWith("kscript.json", StringComparison.Ordinal) && !f.StartsWith(agentDocs, StringComparison.Ordinal)))
         {
             Assert.True(!File.ReadAllText(file).Replace("**/*.ks.xml", string.Empty).Replace("*.test.ks.xml", string.Empty).Contains(".ks.xml"), file);
             Assert.DoesNotContain(".ks.xml", File.ReadAllText(file).Replace("**/*.ks.xml", string.Empty).Replace("*.test.ks.xml", string.Empty));

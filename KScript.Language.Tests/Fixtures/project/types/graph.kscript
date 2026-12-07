@@ -1,0 +1,6 @@
+/// The lights, each one kept under its id.
+type Graph {
+  nodes: map = {}
+
+  fn has(id: int): bool => $this.nodes->has($id)
+}

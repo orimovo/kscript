@@ -110,7 +110,7 @@ namespace KScript
                 "Tidy scripts and pages.",
                 new[] { O("--check", "Only report files that would change, and fail if any would (for CI).") },
                 Ex(("kscript fmt", "Formats every script and page in the project."), ("kscript fmt --check", "Changes nothing, and fails when a file isn't formatted (for CI).")), "formatting") { Group = "code", Details = "Tidies .kscript and .ks.xml scripts and kscript serve .html pages. With no path, formats the current project." },
-            new CliCommand("test", "kscript test [file-or-folder]... [--all | --failed | --changed [base]] [--watch] [--filter text] [--timeout s] [--junit file]",
+            new CliCommand("test", "kscript test [file-or-folder]... [--all | --failed | --changed [base]] [--watch] [--filter text] [--timeout s] [--junit file] [--compact]",
                 "Run *.test.kscript and *.test.ks.xml tests.",
                 new[]
                 {
@@ -121,8 +121,9 @@ namespace KScript
                     O("--filter text", "Only run tests whose name contains the text."),
                     O("--timeout s", "Stop a test that runs longer than this many seconds (default 10)."),
                     O("--junit file", "Also write a JUnit XML report, for CI."),
+                    O("--compact", "Print one line for each file and only the tests that failed, in full (for CI)."),
                 },
-                Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
+                Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total."), ("kscript test --compact", "Prints a PASS line for each file, and only the failed tests in full.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
             new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler] [--no-jit]",
                 "Serve pages, and routes.kscript / api.kscript routes.",
                 new[]
@@ -213,10 +214,11 @@ namespace KScript
                     O("--out file", "Write to a file instead of the terminal."),
                 },
                 Ex(("kscript openapi", "Prints the OpenAPI document for the project's routes, as JSON."), ("kscript openapi --output yaml --out openapi.yaml", "Writes it to openapi.yaml as YAML.")), "http") { Group = "web" },
-            new CliCommand("docs", "kscript docs [search words] [--port 4180] [--syntax kscript|xml] [--no-open] [--project] [--export-to folder [--published] [--hide list] [--config file] [--versions url] [--stylesheet url]] [--translate folder --locales folder [--langs list] [--missing file | --import file [--prune] | --check]]",
+            new CliCommand("docs", "kscript docs [search words] [--print] [--port 4180] [--syntax kscript|xml] [--no-open] [--project] [--export-to folder [--published] [--hide list] [--config file] [--versions url] [--stylesheet url]] [--translate folder --locales folder [--langs list] [--missing file | --import file [--prune] | --check]]",
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
+                    O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read_json, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
                     O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
@@ -235,7 +237,7 @@ namespace KScript
                     O("--prune", "With --import: drop translations the docs no longer use."),
                     O("--check", "With --translate: fail if any text has no translation, instead of writing the copies."),
                 },
-                Ex(("kscript docs", "Opens these docs in your browser."), ("kscript docs replace", "Opens them at the search results for replace."), ("kscript docs --syntax xml", "Shows the examples in XML."), ("kscript docs --project", "Writes .kscript/docs/project.md about this project's own code, and keeps it up to date."), ("kscript docs --export-to kscript-docs", "Writes the docs into the kscript-docs folder, to read offline or put on any web server."), ("kscript docs --export-to public/docs --config docs.json", "Writes a copy shaped by docs.json: pages hidden, added to or replaced, for your website."))) { Group = "docs", Details = "Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one." },
+                Ex(("kscript docs", "Opens these docs in your browser."), ("kscript docs replace", "Opens them at the search results for replace."), ("kscript docs 'list->map' --print", "Prints everything about ->map on lists as Markdown, for a terminal or a coding agent. Quote a name with > in it, or the shell reads it as a redirect."), ("kscript docs http --print", "Prints the Routes and APIs guide."), ("kscript docs --syntax xml", "Shows the examples in XML."), ("kscript docs --project", "Writes .kscript/docs/project.md about this project's own code, and keeps it up to date."), ("kscript docs --export-to kscript-docs", "Writes the docs into the kscript-docs folder, to read offline or put on any web server."), ("kscript docs --export-to public/docs --config docs.json", "Writes a copy shaped by docs.json: pages hidden, added to or replaced, for your website."))) { Group = "docs", Details = "Examples show in the project's make.syntax (kscript.json), or .kscript outside a project; --syntax picks one." },
             new CliCommand("mcp", "kscript mcp [--syntax kscript|xml] [--dir folder] [--http [--port 4181]]",
                 "Serve these docs to AI coding assistants (Claude Code, Cursor, VS Code...) over MCP, offline.",
                 new[]

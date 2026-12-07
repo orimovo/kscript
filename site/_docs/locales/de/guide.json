@@ -189,6 +189,7 @@
 "Gfej40HKyd1UlVWaeSwdd2":"<a href=\"guide/projects/exit-codes.html\">Exit-Codes</a>",
 "GgunHsF7Gu2JrD2-3ryvYS":"<a href=\"guide/stylesheets/custom-properties.html\">Eigene Eigenschaften</a>",
 "H1GkhoMUPP51ZVy66SpQqe":"<a href=\"guide/upgrading/statements-that-became-commands.html\">Anweisungen, die zu Befehlen wurden</a>",
+"HPa7CJpEFsj4ukvdq5lPDU":"<a href=\"guide/mcp.html#flowide\">FlowIDE</a>",
 "HTaSJRYe5MU3Wmm6S06Dfg":"<a href=\"guide/http.html#how-a-route-answers\">Wie eine Route antwortet</a>",
 "HgvERhTw-ZYr7ePpwe6JmF":"<a href=\"guide/components/components-in-documents.html\">Komponenten in Dokumenten</a>",
 "HjWvn3v8m3gDcIjIdYpEQI":"<a href=\"guide/auth.html#changing-user-guest-and-ownable\">User, Guest und Ownable ändern</a>",
@@ -701,5 +702,6 @@
 "zJijkQK1Gb8K3kqjTRhJo1":"<a href=\"guide/language.html#unused-code\">Ungenutzter Code</a>",
 "zaf17Qebbh8n2ZFC6Rcc1v":"<a href=\"guide/formatting/what-it-changes.html\">Was es ändert</a>",
 "zie8aqHl-FO5oD0YyfTXa0":"<a href=\"guide/formatting/in-the-editor.html\">Im Editor</a>",
-"zjnpbyonNbsIyg8Xh4wlCB":"<a href=\"guide/projects/installing-source-libraries.html\">Quellbibliotheken installieren</a>"
+"zjnpbyonNbsIyg8Xh4wlCB":"<a href=\"guide/projects/installing-source-libraries.html\">Quellbibliotheken installieren</a>",
+"zqiBokk6F1RsM7sblM9OMw":"<a href=\"guide/agents.html#the-kscript-docs-where-agents-look\">Die KScript-Doku, wo Agenten suchen</a>"
 }

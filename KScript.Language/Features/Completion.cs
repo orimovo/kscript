@@ -89,7 +89,31 @@ namespace KScript.Language.Features
         /// <c>(1 + 2)</c> or <c>[1, 2]</c> doesn't open it.
         /// </summary>
         public List<CompletionItem> GetCompletions(DocumentAnalysis analysis, int offset, string trigger = null) =>
-            PreselectExact(analysis.Source.Text, offset, ShownAsTyped(analysis.Source.Text, offset, Ranked(GetCompletionsCore(analysis, offset, trigger))));
+            PreselectExact(analysis.Source.Text, offset, ShownAsTyped(analysis.Source.Text, offset,
+                SpacedAfterColon(analysis, Ranked(OnlyWhatFits(analysis, offset, GetCompletionsCore(analysis, offset, trigger))))));
+
+        /// <summary>
+        /// An item picked straight after a name's colon (<c>y:‸</c>, <c>y:i‸</c>) writes the space the formatter puts
+        /// there, so Enter on <c>int</c> leaves <c>y: int</c> rather than <c>y:int</c>. One rule for every list: fields,
+        /// parameters, variables, returns, named arguments and map keys, as <see cref="Formatting.CodeFormatter.SpacesAfterColon"/> reads them.
+        /// </summary>
+        internal static List<CompletionItem> SpacedAfterColon(DocumentAnalysis analysis, List<CompletionItem> items)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code || items.Count == 0) return items;
+            string text = analysis.Source.Text;
+            Dictionary<int, bool> spaced = new Dictionary<int, bool>();
+            for (int n = 0; n < items.Count; n++)
+            {
+                CompletionItem i = items[n];
+                int colon = i.ReplaceSpan.Start - 1;
+                if (colon < 0 || colon >= text.Length || text[colon] != ':') continue;
+                string insert = i.InsertText ?? i.Label;
+                if (insert.Length == 0 || char.IsWhiteSpace(insert[0])) continue;
+                if (!spaced.TryGetValue(colon, out bool wanted)) spaced[colon] = wanted = Formatting.CodeFormatter.SpacesAfterColon(text, colon);
+                if (wanted) items[n] = i.Inserting(" " + insert);
+            }
+            return items;
+        }
 
         /// <summary>
         /// When the word before the caret is exactly one item's name (NoteColor typed in full), that item is preselected,
@@ -145,6 +169,8 @@ namespace KScript.Language.Features
         private List<CompletionItem> GetCompletionsCore(DocumentAnalysis analysis, int offset, string trigger)
         {
             if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
+            // $lights: Graph = [‸]: a list where one value goes is the mistake (the checker says so), so nothing in it fits.
+            if (InListThatNeverFits(analysis, offset)) return new List<CompletionItem>();
             // locale(‸ in an XML <do>: the arguments of the statement it names.
             if (trigger is null or "(" or "," or " " && StatementArgumentCompletions(analysis, offset) is List<CompletionItem> statementArguments) return statementArguments;
 
@@ -191,7 +217,7 @@ namespace KScript.Language.Features
             // $x-> ‸: a space after an arrow still asks for the value's methods.
             if (trigger == " " && separator == null && declarationOptions == null && ArrowBeforeSpaces(analysis.Source.Text, offset))
                 return GetCompletionsAt(analysis, offset);
-            if (separator is ':' or '=' && declarationOptions == null && !(separator == '=' && ExpectedSlotAt(analysis, offset) is { IsField: true }))
+            if (separator is ':' or '=' && declarationOptions == null && !(separator == '=' && ExpectedSlotAt(analysis, offset) is { OnlyFitting: true }))
             {
                 // Only the values: a space after any name: shouldn't open every variable and command.
                 List<CompletionItem> afterName = GetCompletionsAt(analysis, offset);
@@ -208,10 +234,10 @@ namespace KScript.Language.Features
             // f(not ‸): the flags left, each as the word after not.
             if (trigger == " " && separator == null && declarationOptions == null && AfterWord(analysis.Source.Text, offset, "not"))
                 return GetCompletionsAt(analysis, offset).Where(i => i.Kind == CompletionKind.Keyword && i.Detail == "flag").ToList();
-            if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { IsField: true })
+            if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { OnlyFitting: true })
                 return new List<CompletionItem>();
             List<CompletionItem> items = declarationOptions ?? GetCompletionsAt(analysis, offset);
-            bool typedField = trigger is "[" or "," && ExpectedSlotAt(analysis, offset) is { IsField: true };
+            bool typedField = trigger is "[" or "," && ExpectedSlotAt(analysis, offset) is { OnlyFitting: true };
             if (trigger == "[" && offset > 0 && analysis.Source.Text[offset - 1] == '['
                 && declarationOptions == null && !typedField && !items.Any(i => i.Kind is CompletionKind.Value or CompletionKind.Field))
             {
@@ -238,6 +264,9 @@ namespace KScript.Language.Features
 
         private static readonly Regex ReturnTypeBeforeCaret = new(@"^\s*(?:(?:override|private|static|async)\s+)*fn\s+[A-Za-z_]\w*\s*\([^()]*\)\s*:\s*([\w.]*)$", RegexOptions.CultureInvariant);
 
+        /// <summary><c>$count: ‸</c> (const too): a variable's declared type goes there.</summary>
+        private static readonly Regex VariableTypeBeforeCaret = new(@"^\s*(?:const\s+)?\$[A-Za-z_]\w*\s*:\s*([\w.]*)$", RegexOptions.CultureInvariant);
+
         private List<CompletionItem> GetCompletionsAt(DocumentAnalysis analysis, int offset)
         {
             Cursor cursor = Locate(analysis, offset);
@@ -250,6 +279,13 @@ namespace KScript.Language.Features
                 int end = offset;
                 while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
                 return TypeCompletions(analysis, TextSpan.FromBounds(returns.Groups[1].Index, end));
+            }
+            if (analysis.Markup.Syntax == SourceSyntax.Code && VariableTypeBeforeCaret.Match(text, lineStart, offset - lineStart) is { Success: true } declared)
+            {
+                // $count: ‸ = 0: the variable's type.
+                int end = offset;
+                while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+                return TypeCompletions(analysis, TextSpan.FromBounds(declared.Groups[1].Index, end));
             }
             if (MatchArmCompletions(analysis, offset) is { Count: > 0 } arms)
             {
@@ -1710,14 +1746,14 @@ namespace KScript.Language.Features
             {
                 List<CompletionItem> variables = VariableCompletions(analysis, offset, replace, withSigil: false);
                 string expectedType = slot?.Type ?? CallArgumentTypeAt(analysis, sigilOffset);
-                return RankVariables(analysis, offset, variables, expectedType, matchingOnly: slot?.IsField == true);
+                return RankVariables(analysis, offset, variables, expectedType, matchingOnly: slot?.OnlyFitting == true);
             }
             if (slot is { Type: string expected } && SplitType(expected).Name == "handle")
             {
                 return null;
             }
             List<CompletionItem> commands = CommandCompletions(analysis, replace, withSigil: false);
-            if (slot is { IsField: true } field)
+            if (slot is { OnlyFitting: true } field)
                 return MatchingFieldCommands(analysis, offset, field.Type, commands);
             if (slot is { Type: string type })
             {
@@ -1843,13 +1879,16 @@ namespace KScript.Language.Features
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);
             if (TypeRef.Parse(slot.Type)?.Optional == true && !items.Any(i => i.Label == "null"))
                 items.Add(new CompletionItem { Label = "null", Kind = CompletionKind.Value, ReplaceSpan = replace, SortText = "001null" });
-            if (slot.Values != null || EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type)
-                || (slot.IsField && SplitType(slot.Type).Name == KType.Bool && items.Count > 0))
+            if (slot.Values != null || EnumValuesOf(analysis, SplitType(slot.Type).Name) != null || IsFiniteRefinement(analysis, slot.Type))
                 return items;
-            if (slot.IsField && new TypeInference(Catalog, analysis).TypeNamed(slot.Type, offset) is { Type: not KType.Any })
+            if (slot.OnlyFitting && new TypeInference(Catalog, analysis).TypeNamed(slot.Type, offset) is { Type: not KType.Any } wanted)
             {
                 items.AddRange(RankVariables(analysis, offset, VariableCompletions(analysis, offset, word, withSigil: true), slot.Type, matchingOnly: true));
                 items.AddRange(MatchingFieldCommands(analysis, offset, slot.Type, CommandCompletions(analysis, word, withSigil: true)));
+                // Graph for $lights: Graph = ‸: the type itself, which makes one (Graph(...), NoteColor.red).
+                string own = TypeRef.Parse(slot.Type)?.Name;
+                if (own != null && (wanted.Name == own || EnumValuesOf(analysis, own) != null))
+                    items.AddRange(ExpressionStartCompletions(analysis, offset, word, template: false).Where(i => i.Label == own && !items.Any(have => have.Label == own)));
                 return items;
             }
             if (items.Count == 0) return null;
@@ -1873,7 +1912,8 @@ namespace KScript.Language.Features
                     ? fn?.DeclaringElement?.GetAttributeValue("returns") : Catalog.GetCommand(name)?.ReturnType;
                 TypeRef declared = TypeRef.Parse(result);
                 if ((isEnum && declared?.Name != target.Name) || (declared?.Optional == true && target?.Optional != true)) return false;
-                return MatchesValueShape(expected, fn?.ReturnShape ?? inference.TypeNamed(result, offset));
+                // Text a function gives could be read as an email or a duration, but naming one that only might is noise.
+                return ValueFits(expected, fn?.ReturnShape ?? inference.TypeNamed(result, offset), textForNative: false);
             }).ToList();
         }
 
