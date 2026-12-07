@@ -47,8 +47,8 @@ jobs:
   # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
   #
   # - train: a batch of the merge queue, the draft pull request Mergify opens from mergify/merge-queue/... (see
-  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build and the docs translations, and reports
-  #   as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
+  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations and the tests
+  #   its changes affect (affected-tests), and reports as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
   #   requests in it, and reports as "Train result". Mergify merges them when that passes. So a pull request merges
   #   only after a batch has tested it, and a broken build never joins one.
   #   A train/... branch counts too: that is the retired merge train (.github/scripts/merge-queue.sh), kept so that
@@ -220,6 +220,63 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }} || true
 
+  # A pull request's own run: only the C# test classes its changes are likely to affect (.github/scripts/affected-tests.py
+  # says which and why), so a pull request that breaks its own tests fails here, before it joins a batch. It is a
+  # quick early check, not the gate: the batch runs every test on every system, so a test missed here is still caught
+  # before anything merges. A change to the build, CI or the tests' shared code runs every test here too.
+  affected-tests:
+    name: Affected tests (linux)
+    needs: [ changes, build-linux ]
+    if: needs.changes.outputs.train != 'true' && needs.changes.outputs.dotnet == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pick the tests
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE: ${{ github.base_ref || 'master' }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py
+
+      - uses: actions/setup-dotnet@v5
+        if: steps.pick.outputs.mode != 'none'
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v7
+        if: steps.pick.outputs.mode != 'none'
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        if: steps.pick.outputs.mode != 'none'
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      # As the batch's Test (linux) runs them: the same time limit, failures only in the log.
+      - name: Test (${{ steps.pick.outputs.mode == 'all' && 'every test' || format('{0} classes', steps.pick.outputs.classes) }})
+        if: steps.pick.outputs.mode != 'none'
+        env:
+          KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
+          KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+          FILTER: ${{ steps.pick.outputs.mode == 'some' && steps.pick.outputs.filter || '' }}
+        run: >-
+          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          ${FILTER:+--filter "$FILTER"} -- RunConfiguration.MaxCpuCount=0
+
+      - name: List the failed tests
+        if: failure() && hashFiles('.github/scripts/test-failures.sh') != ''
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Affected tests (linux)"
+
   # The rest of CI, on a merge queue batch only. They are separate files so that a pull request's own checks show two
   # skipped lines here, not a skipped line for every job and matrix name in them.
   # actions: write lets a job that fails cancel the rest of the run (.github/scripts/stop-run.sh).
@@ -255,7 +312,7 @@ jobs:
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
@@ -272,7 +329,7 @@ jobs:
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:
