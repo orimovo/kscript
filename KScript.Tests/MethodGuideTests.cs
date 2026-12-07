@@ -8,42 +8,92 @@ using KScript.Runtime;
 namespace KScript.Tests;
 
 /// <summary>
-/// docs/methods/&lt;type&gt;.md explains every built-in method of a type with worked examples. These tests keep the
-/// guides whole (a section for every KScript.Core method, and none for a method that doesn't exist) and true: each
-/// <c>echo value // result because ...</c> or <c>name = value // result</c> line in an example is run, and the result
-/// the comment gives must be what the line gives.
+/// docs/methods/&lt;type&gt;.md explains every built-in method of a type with worked examples, and these tests make
+/// sure it does, so a method can't ship without its docs. Every method in the catalog, from every package, needs a
+/// <c>## -&gt;name()</c> section in its type's guide, and every section has to teach it: a sentence or two on what it
+/// is for, a <c>kscript</c> example that runs, and at least one line that shows the value it gives in a comment that
+/// says why (<c>echo $list-&gt;first() // 'tea' because tea was added first</c>). Each of those results is checked by
+/// running the example. A method a guide doesn't cover yet is listed in <see cref="Pending"/>, which may only shrink.
 /// </summary>
 public class MethodGuideTests
 {
-    /// <summary>The types whose guide must cover every built-in method.</summary>
-    public static readonly string[] Covered = { "graph", "list", "map", "number", "set", "string" };
+    /// <summary>Every type that has built-in methods, from every package.</summary>
+    private static readonly Lazy<Dictionary<string, List<string>>> Methods = new(() =>
+        LanguageCatalog.Default.Methods.GroupBy(m => m.ReceiverType, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(m => m.Name).Distinct().ToList(), StringComparer.Ordinal));
 
-    public static IEnumerable<object[]> Types() => Covered.Select(t => new object[] { t });
+    /// <summary>
+    /// Methods whose guide section hasn't been written yet, as type-&gt;name. Nothing may be added here: a new method
+    /// gets its section when it is added. When a section is written, its line comes out (the test says so).
+    /// </summary>
+    public static readonly HashSet<string> Pending = new(StringComparer.Ordinal)
+    {
+        // PENDING-START
+        // PENDING-END
+    };
 
-    private static MethodGuide Guide(string type) => MethodGuide.For(type) ?? throw new Xunit.Sdk.XunitException($"docs/methods/{type}.md isn't built into KScript.Docs.");
+    public static IEnumerable<object[]> Types() => MethodGuide.Types.OrderBy(t => t, StringComparer.Ordinal).Select(t => new object[] { t });
+
+    private static MethodGuide Guide(string type) => MethodGuide.For(type) ?? throw new Xunit.Sdk.XunitException($"docs/methods/{MethodGuide.FileName(type)} isn't built into KScript.Docs.");
+
+    [Fact]
+    public void Every_built_in_method_has_a_guide_section()
+    {
+        var missing = new List<string>();
+        var written = new List<string>();
+        foreach ((string type, List<string> names) in Methods.Value.OrderBy(t => t.Key, StringComparer.Ordinal))
+        {
+            MethodGuide guide = MethodGuide.For(type);
+            foreach (string name in names.OrderBy(n => n, StringComparer.Ordinal))
+            {
+                bool has = guide?.Sections.ContainsKey(name) == true;
+                bool pending = Pending.Contains($"{type}->{name}");
+                if (!has && !pending) missing.Add($"{type}->{name}() needs a '## ->{name}()' section in docs/methods/{MethodGuide.FileName(type)}");
+                if (has && pending) written.Add($"{type}->{name}() has its section now: take it out of MethodGuideTests.Pending");
+            }
+        }
+        Assert.True(missing.Count == 0, "Methods without docs:\n" + string.Join("\n", missing));
+        Assert.True(written.Count == 0, string.Join("\n", written));
+        var gone = Pending.Where(p => !Methods.Value.TryGetValue(p.Split("->")[0], out var names) || !names.Contains(p.Split("->")[1])).ToList();
+        Assert.True(gone.Count == 0, "MethodGuideTests.Pending lists methods that don't exist: " + string.Join(", ", gone));
+    }
 
     [Theory]
     [MemberData(nameof(Types))]
-    public void Every_built_in_method_has_a_section(string type)
+    public void Every_section_is_a_method_of_the_type_in_order(string type)
     {
         MethodGuide guide = Guide(type);
-        var methods = LanguageCatalog.Default.Methods.Where(m => m.ReceiverType == type && m.Package == "KScript.Core").Select(m => m.Name).Distinct().ToList();
-        Assert.Equal(new string[0], methods.Where(m => !guide.Sections.ContainsKey(m)).Select(m => $"->{m}()").ToArray());
-        Assert.Empty(guide.Sections.Keys.Where(k => !methods.Contains(k)).Select(k => $"docs/methods/{type}.md has a section for ->{k}(), which {type} doesn't have."));
-        Assert.Empty(guide.OtherHeadings.Select(h => $"docs/methods/{type}.md: '{h}' isn't a method heading. Write ## ->name(), once per method."));
+        List<string> methods = Methods.Value.GetValueOrDefault(type) ?? new List<string>();
+        Assert.Empty(guide.Sections.Keys.Where(k => !methods.Contains(k)).Select(k => $"docs/methods/{MethodGuide.FileName(type)} has a section for ->{k}(), which {type} doesn't have."));
+        Assert.Empty(guide.OtherHeadings.Select(h => $"docs/methods/{MethodGuide.FileName(type)}: '{h}' isn't a method heading. Write ## ->name(), once per method."));
         Assert.Equal(guide.Sections.Keys.OrderBy(k => k, StringComparer.Ordinal), guide.Sections.Keys);
+        Assert.True(guide.Intro.Length > 0, $"docs/methods/{MethodGuide.FileName(type)} needs an introduction before its first method: what a {type} is and what it's for.");
     }
+
+    /// <summary>The words outside code that a section needs at least, so it says what the method is for and not only its name.</summary>
+    public const int ExplanationLength = 100;
 
     [Theory]
     [MemberData(nameof(Types))]
     public void Every_section_explains_with_an_example(string type)
     {
+        var problems = new List<string>();
         foreach ((string name, string section) in Guide(type).Sections)
         {
-            Assert.True(section.Contains("```kscript", StringComparison.Ordinal), $"->{name}() in docs/methods/{type}.md has no kscript example.");
-            Assert.True(section.Contains($"`->{name}(", StringComparison.Ordinal), $"->{name}() in docs/methods/{type}.md should open by naming the method, such as `->{name}(...)`.");
+            string where = $"->{name}() in docs/methods/{MethodGuide.FileName(type)}";
+            var fences = Fence.Matches(section).Cast<Match>().ToList();
+            if (fences.Count == 0) problems.Add($"{where} has no kscript example.");
+            if (!section.Contains($"`->{name}(", StringComparison.Ordinal)) problems.Add($"{where} should open by naming the method, such as `->{name}(...)`.");
+            string prose = Regex.Replace(Regex.Replace(section, @"^(`{3,}).*?^\1[ \t]*$", string.Empty, RegexOptions.Multiline | RegexOptions.Singleline), @"`[^`]*`", "x");
+            if (prose.Trim().Length < ExplanationLength) problems.Add($"{where} needs a sentence or two on what the method is for and when to use it.");
+            var claims = fences.SelectMany(f => f.Groups[2].Value.Split('\n')).Select(l => Claim.Match(l)).Where(m => m.Success && ValueStart.IsMatch(Expected(m))).ToList();
+            if (claims.Count == 0) problems.Add($"{where} should show the value a step gives in a comment: echo ... // 'value' because ...");
+            else if (!claims.Any(m => m.Groups["claim"].Value.Contains(" because ", StringComparison.Ordinal))) problems.Add($"{where} should say why a value comes out as it does: // 'value' because ...");
         }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
+
+    private static string Expected(Match claim) => Regex.Split(claim.Groups["claim"].Value, " because ")[0].Trim();
 
     [Theory]
     [MemberData(nameof(Types))]
@@ -59,7 +109,7 @@ public class MethodGuideTests
                 string output;
                 try
                 {
-                    output = ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), $"method-guide-{type}.kscript"));
+                    output = ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), $"method-guide-{type.Replace("[]", "-list")}.kscript"));
                 }
                 catch (KScriptException e)
                 {
@@ -75,7 +125,7 @@ public class MethodGuideTests
             }
         }
         Assert.Empty(problems);
-        Assert.True(claims > 0, $"docs/methods/{type}.md has no checked results.");
+        Assert.True(claims > 0, $"docs/methods/{MethodGuide.FileName(type)} has no checked results.");
     }
 
     private static readonly Regex Fence = new Regex(@"^(`{3,})kscript[^\n]*\n(.*?)^\1[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);

@@ -38,6 +38,7 @@ echo $scores->all(fn(score) => $score >= 80)   // false because 72 is below 80
 echo []->all(fn(score) => $score >= 80)        // true because there is no score to fail
 ```
 
+
 ## ->any()
 
 `->any(fn(item, index?)?)` is true when the function is true for at least one item. It stops at the first item that passes. Without a function it asks whether the list has any items at all:
@@ -48,6 +49,7 @@ echo $basket->any(fn(fruit) => $fruit->starts_with('p'))  // true because pear s
 echo $basket->any(fn(fruit) => $fruit == 'kiwi')          // false because no fruit is kiwi
 echo $basket->any()                                       // true because the basket isn't empty
 ```
+
 
 ## ->at()
 
@@ -60,6 +62,7 @@ echo $week->at(-1)   // 'wed' because -1 is the last item
 echo $week->at(5)    // null because there is no sixth item
 ```
 
+
 ## ->average()
 
 `->average(fn(item)?)` adds the items up and divides by how many there are. Given a function, it averages what the function gives for each item. An empty list gives `null`, since there is nothing to average:
@@ -70,6 +73,7 @@ $orders = [{ total: 10 }, { total: 30 }]
 echo $orders->average(.total) // 20 because 10 + 30 is 40, and 40 / 2 is 20
 echo []->average()            // null because there is nothing to average
 ```
+
 
 ## ->cells()
 
@@ -96,6 +100,7 @@ echo $plot->cells(row: 1, column: 2)  // '#' because row 1 is '..#' and column 2
 echo [[1, 2], [3, 4]]->cells(columns) // [[1, 3], [2, 4]] because any list of lists has columns too
 ````
 
+
 ## ->chunk()
 
 `->chunk(size)` cuts the list into lists of `size` items, in order. The last list holds whatever is left, so it can be shorter:
@@ -104,6 +109,7 @@ echo [[1, 2], [3, 4]]->cells(columns) // [[1, 3], [2, 4]] because any list of li
 $seats = ['ada', 'bo', 'cy', 'di', 'ed']
 echo $seats->chunk(2)   // [['ada', 'bo'], ['cy', 'di'], ['ed']] because 5 people fill two tables of 2 and leave 1
 ```
+
 
 ## ->combinations()
 
@@ -130,6 +136,7 @@ The number of picks grows fast, so past a million lists it stops with a Limit er
 
 A function with one parameter per picked item gets them one by one, at any size: `$prices->combinations(2)->count_of(fn(cheaper, dearer) => $cheaper + $dearer > 70)` gets each pair as `cheaper` and `dearer`, and `->combinations(3)` fills `fn(first, second, third)`. It then doesn't get the index.
 
+
 ## ->common()
 
 `->common(count?, least, by?)` counts how often each item occurs and gives the items back in that order, each once. Without `least` the most common come first; with `least` the rarest do. `count` keeps that many from the front, and without it you get every distinct item. Items that occur equally often stay in the order they first appear, and each comes back as it is, so numbers stay numbers:
@@ -150,6 +157,7 @@ $drinks = ['Tea', 'milk', 'tea']
 echo $drinks->common(1, by: fn(drink) => $drink->lower())   // ['Tea'] because 'Tea' and 'tea' count as one drink, twice
 ```
 
+
 ## ->contains()
 
 `->contains(item)` is true when the list has an item equal to the one given. It compares with `==`, so the number `1` and the text `'1'` match:
@@ -163,14 +171,20 @@ echo [1, 2, 3]->contains('2')    // true because == finds '2' equal to 2
 
 To ask whether any item passes a test rather than equals a value, use [`->any()`](#-any).
 
+
 ## ->count()
 
-`->count()` gives how many items the list has:
+`->count()` gives how many items the list has. Use it to say how many results a search found, to check a form sent the number of answers you expected, or to work out an average with `->sum()`:
 
 ```kscript
-echo ['tea', 'milk', 'juice']->count()   // 3
-echo []->count()                         // 0
+$basket = ['tea', 'milk', 'juice']
+echo $basket->count()                    // 3 because the basket holds three items
+echo []->count()                         // 0 because an empty list has no items
+echo [4, 8, 6]->sum() / [4, 8, 6]->count()   // 6 because 18 shared between 3 items is 6
 ```
+
+To count only the items that match something, use [`->count_of()`](#-count_of).
+
 
 ## ->count_by()
 
@@ -181,15 +195,18 @@ $words = ['apple', 'avocado', 'banana']
 echo $words->count_by(fn(word) => $word->first())   // { a: 2, b: 1 } because two words start with a and one with b
 ```
 
+
 ## ->count_of()
 
-`->count_of(match)` counts the items equal to a value (with `==`), or, given a function, the items for which it is true:
+`->count_of(match)` counts the items equal to a value (compared with `==`), or, given a function, the items for which the function is true. It saves writing `->filter(...)->count()` when all you need is the number:
 
 ```kscript
 $rolls = [6, 2, 6, 5, 6]
 echo $rolls->count_of(6)                      // 3 because three rolls are 6
 echo $rolls->count_of(fn(roll) => $roll > 4)  // 4 because 6, 6, 5 and 6 are above 4
+echo $rolls->count_of(1)                      // 0 because no roll is a 1
 ```
+
 
 ## ->difference()
 
@@ -200,6 +217,7 @@ $invited = ['ada', 'bo', 'cy', 'di']
 $replied = ['bo', 'di']
 echo $invited->difference($replied)   // ['ada', 'cy'] because bo and di have replied
 ```
+
 
 ## ->each()
 
@@ -214,9 +232,10 @@ echo $same   // ['wash', 'dry', 'fold'] because ->each() gives back the list it 
 
 To run statements for each item, such as `echo`, write a `for` loop: `for task at index in $tasks { echo "{ $index + 1 }. { $task }" }`.
 
+
 ## ->filter()
 
-`->filter(fn(item, index?))` keeps the items for which the function is true, in order:
+`->filter(fn(item, index?))` keeps the items for which the function is true, in their original order, and drops the rest. It is the usual way to narrow a list down, such as the orders still to ship or the people who are signed up:
 
 ```kscript
 $scores = [72, 45, 91, 38]
@@ -224,9 +243,11 @@ echo $scores->filter(fn(score) => $score >= 50)   // [72, 91] because 45 and 38 
 
 $people = [{ name: 'Ada', active: true }, { name: 'Bo', active: false }]
 echo $people->filter(.active)->pluck(name)        // ['Ada'] because only Ada is active
+echo $scores->filter(fn(score, index) => $index > 1)   // [91, 38] because the index counts from 0
 ```
 
 [`->reject()`](#-reject) keeps the others.
+
 
 ## ->find()
 
@@ -239,14 +260,17 @@ echo $rolls->find(fn(roll) => $roll < 3, last)   // 1 because 1 is the last roll
 echo $rolls->find(fn(roll) => $roll > 6)         // null because no roll is above 6
 ```
 
+
 ## ->first()
 
-`->first()` gives the first item, or `null` for an empty list:
+`->first()` gives the first item, or `null` for an empty list, so an empty list doesn't need a check of its own first. To get the first item that passes a test, use [`->find()`](#-find):
 
 ```kscript
-echo ['gold', 'silver', 'bronze']->first()   // 'gold'
+echo ['gold', 'silver', 'bronze']->first()   // 'gold' because gold is at the front
 echo []->first()                             // null because there is no first item
+echo [3, 8, 12]->find(fn(n) => $n > 5)       // 8 because 3 is too small and 8 is the next
 ```
+
 
 ## ->flat_map()
 
@@ -258,6 +282,7 @@ echo $lines->map(fn(line) => $line->words())        // [['tea', 'milk'], ['juice
 echo $lines->flat_map(fn(line) => $line->words())   // ['tea', 'milk', 'juice'] because ->flat_map() spreads them
 ```
 
+
 ## ->flatten()
 
 `->flatten()` spreads the lists inside a list into it, one level deep. A list inside a list inside a list keeps its inner list:
@@ -266,6 +291,7 @@ echo $lines->flat_map(fn(line) => $line->words())   // ['tea', 'milk', 'juice'] 
 echo [['tea', 'milk'], ['juice']]->flatten()   // ['tea', 'milk', 'juice']
 echo [[1, [2]], 3]->flatten()                  // [1, [2], 3] because only one level is spread
 ```
+
 
 ## ->group_by()
 
@@ -277,6 +303,7 @@ echo $words->group_by(fn(word) => $word->first())   // { t: ['tea', 'tap'], m: [
 ```
 
 [`->count_by()`](#-count_by) gives how many are in each group instead.
+
 
 ## ->index_of()
 
@@ -290,6 +317,7 @@ echo $queue->index_of(fn(name) => $name->count() > 2)  // 0 because ada is the f
 echo $queue->index_of('di')                            // -1 because di isn't in the queue
 ```
 
+
 ## ->insert()
 
 `->insert(index, item)` gives a new list with the item put in at that position; the items from there on move along one. A negative index counts from the end, so `-1` puts the item before the last one:
@@ -298,6 +326,7 @@ echo $queue->index_of('di')                            // -1 because di isn't in
 $week = ['mon', 'wed']
 echo $week->insert(1, 'tue')   // ['mon', 'tue', 'wed'] because tue goes in at position 1
 ```
+
 
 ## ->intersect()
 
@@ -312,45 +341,53 @@ $people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bo' }]
 echo $people->intersect([{ id: 2 }], by: .id)->pluck(name)   // ['Bo'] because only Bo's id is in both
 ```
 
+
 ## ->is_empty()
 
-`->is_empty()` is true when the list has no items:
+`->is_empty()` is true when the list has no items. Use it to show a "nothing here yet" message, or to stop early when there's nothing to do:
 
 ```kscript
-echo []->is_empty()          // true
-echo ['tea']->is_empty()     // false
+echo []->is_empty()          // true because there are no items
+echo ['tea']->is_empty()     // false because tea is in it
+echo ['']->is_empty()        // false because an empty text is still an item
 ```
+
 
 ## ->join()
 
-`->join(separator?)` puts the items together into one text, with the separator between them, `', '` unless you give another:
+`->join(separator?)` puts the items together into one text, with the separator between them, `', '` unless you give another. It is how a list becomes a sentence, a line of a file or a path:
 
 ```kscript
 $drinks = ['tea', 'milk', 'juice']
-echo $drinks->join()        // 'tea, milk, juice'
-echo $drinks->join(' or ')  // 'tea or milk or juice'
-echo $drinks->join('')      // 'teamilkjuice'
+echo $drinks->join()        // 'tea, milk, juice' because ', ' goes between items unless you say otherwise
+echo $drinks->join(' or ')  // 'tea or milk or juice' because ' or ' goes between each pair
+echo $drinks->join('')      // 'teamilkjuice' because nothing goes between them
 ```
+
 
 ## ->last()
 
-`->last()` gives the last item, or `null` for an empty list:
+`->last()` gives the last item, or `null` for an empty list. When a list is kept in date order, the last item is the most recent one:
 
 ```kscript
-echo ['gold', 'silver', 'bronze']->last()   // 'bronze'
-echo []->last()                             // null
+echo ['gold', 'silver', 'bronze']->last()   // 'bronze' because it is at the end
+echo []->last()                             // null because there is no last item
+$visits = ['2026-11-02', '2026-11-19', '2026-12-01']
+echo $visits->last()                        // '2026-12-01' because the visits are oldest first
 ```
+
 
 ## ->map()
 
-`->map(fn(item, index?))` gives a new list with the function's answer for each item, in the same order:
+`->map(fn(item, index?))` gives a new list with the function's answer for each item, in the same order. Use it to turn every item into something else: prices into prices with tax, records into their names, words into capitals:
 
 ```kscript
 $prices = [2, 5, 10]
 echo $prices->map(fn(price) => $price * 2)                // [4, 10, 20] because each price is doubled
 echo ['tea', 'milk']->map(.upper())                       // ['TEA', 'MILK'] because .upper() calls ->upper() on each
-echo ['tea', 'milk']->map(fn(drink, index) => "{ $index }:{ $drink }")   // ['0:tea', '1:milk']
+echo ['tea', 'milk']->map(fn(drink, index) => "{ $index }:{ $drink }")   // ['0:tea', '1:milk'] because the index counts from 0
 ```
+
 
 ## ->max()
 
@@ -362,15 +399,18 @@ $players = [{ name: 'Ada', score: 72 }, { name: 'Bo', score: 91 }]
 echo $players->max(by: .score).name   // 'Bo' because Bo has the highest score
 ```
 
+
 ## ->min()
 
-`->min(by?)` gives the smallest item, or with `by:`, the item for which `by:` gives the smallest value:
+`->min(by?)` gives the smallest item, or with `by:`, the item for which `by:` gives the smallest value. The whole item comes back, not the value `by:` read, so you can still read its other fields. An empty list gives `null`:
 
 ```kscript
-echo [72, 91, 45]->min()   // 45
+echo [72, 91, 45]->min()   // 45 because it is the smallest score
 $shops = [{ name: 'corner', price: 3 }, { name: 'market', price: 2 }]
 echo $shops->min(by: .price).name   // 'market' because it is the cheapest
+echo []->min()             // null because there is nothing to compare
 ```
+
 
 ## ->numbers()
 
@@ -380,6 +420,7 @@ echo $shops->min(by: .price).name   // 'market' because it is the cheapest
 echo ['-3 4', 5]->numbers()            // [-3, 4, 5] because the text holds -3 and 4
 echo [[1, 2], 'and 3', true]->numbers() // [1, 2, 3] because true isn't a number
 ```
+
 
 ## ->only()
 
@@ -395,6 +436,7 @@ echo $versions->only(prereleases)   // ['2.0.0-beta'] because only that version 
 
 [`->without()`](#-without) keeps the others.
 
+
 ## ->partition()
 
 `->partition(fn(item, index?))` splits the list in two in one pass: the items for which the function is true, then the rest. It gives both as a list of two lists:
@@ -403,6 +445,7 @@ echo $versions->only(prereleases)   // ['2.0.0-beta'] because only that version 
 $numbers = [1, 2, 3, 4]
 echo $numbers->partition(fn(number) => $number->is_even())   // [[2, 4], [1, 3]] because 2 and 4 are even
 ```
+
 
 ## ->permutations()
 
@@ -417,6 +460,7 @@ echo ['tea', 'milk']->permutations()      // [['tea', 'milk'], ['milk', 'tea']]
 
 Past a million orderings it stops with a Limit error.
 
+
 ## ->pluck()
 
 `->pluck(key)` gives one field from each item, in order. Given a list of keys, it gives a map of just those fields for each item. A missing field gives `null`:
@@ -427,16 +471,19 @@ echo $people->pluck(name)          // ['Joan', 'Sam']
 echo $people->pluck([name, age])   // [{ name: 'Joan', age: 82 }, { name: 'Sam', age: null }] because Sam has no age
 ```
 
+
 ## ->pop()
 
-`->pop()` gives a new list without its last item:
+`->pop()` gives a new list without its last item, the way you take the top plate off a stack. The list you called it on doesn't change, so keep the result:
 
 ```kscript
 $stack = ['plate', 'bowl', 'cup']
 echo $stack->pop()   // ['plate', 'bowl'] because cup was on top
+echo $stack          // ['plate', 'bowl', 'cup'] because pop gives a new list and leaves this one alone
 ```
 
 To read the last item, use [`->last()`](#-last).
+
 
 ## ->positions_of()
 
@@ -479,14 +526,17 @@ echo $trees->combinations(2)->count_of(fn(left, right) {
 // 1 because only the trees at columns 0 and 3 of row 0 have trees 3 rows below both of them
 ````
 
+
 ## ->prepend()
 
-`->prepend(items...)` gives a new list with the items put at the start, in the order given:
+`->prepend(items...)` gives a new list with the items put at the start, in the order given. Use it to push something to the front of a queue, or to add a header row before the data rows:
 
 ```kscript
 $queue = ['cy', 'di']
-echo $queue->prepend('ada', 'bo')   // ['ada', 'bo', 'cy', 'di']
+echo $queue->prepend('ada', 'bo')   // ['ada', 'bo', 'cy', 'di'] because both go in front, ada first
+echo $queue->prepend()              // ['cy', 'di'] because there was nothing to add
 ```
+
 
 ## ->product()
 
@@ -499,14 +549,18 @@ echo $boxes->product(.width)   // 6 because 2 * 3 is 6
 echo []->product()          // 1 because multiplying by nothing leaves 1
 ```
 
+
 ## ->push()
 
-`->push(items...)` gives a new list with the items added at the end, in the order given:
+`->push(items...)` gives a new list with the items added at the end, in the order given. The list you called it on doesn't change, so assign the result to keep it:
 
 ```kscript
 $drinks = ['tea']
-echo $drinks->push('milk', 'juice')   // ['tea', 'milk', 'juice']
+echo $drinks->push('milk', 'juice')   // ['tea', 'milk', 'juice'] because both go on the end, milk first
+$drinks = $drinks->push('water')
+echo $drinks                          // ['tea', 'water'] because the result was kept this time
 ```
+
 
 ## ->reduce()
 
@@ -521,32 +575,39 @@ echo $basket->reduce(fn(biggest, price) => $price > $biggest ? $price : $biggest
 
 An empty list gives `initial`, or `null` without it. [`->scan()`](#-scan) keeps every total along the way.
 
+
 ## ->reject()
 
-`->reject(fn(item, index?))` keeps the items for which the function is false: the opposite of [`->filter()`](#-filter):
+`->reject(fn(item, index?))` keeps the items for which the function is false: the opposite of [`->filter()`](#-filter). It reads better when the test names what you want to throw away, such as spam or cancelled orders:
 
 ```kscript
 $scores = [72, 45, 91, 38]
 echo $scores->reject(fn(score) => $score >= 50)   // [45, 38] because those are the ones that aren't 50 or more
+$orders = [{ id: 1, cancelled: true }, { id: 2, cancelled: false }]
+echo $orders->reject(.cancelled)->pluck(id)       // [2] because order 1 was cancelled
 ```
+
 
 ## ->remove()
 
-`->remove(item)` gives a new list without any items equal to the one given (with `==`):
+`->remove(item)` gives a new list without any items equal to the one given (compared with `==`). Every copy goes, not only the first. To take items away by a test instead of a value, use [`->reject()`](#-reject):
 
 ```kscript
 echo ['tea', 'milk', 'tea']->remove('tea')   // ['milk'] because every tea goes
+echo [1, 2, 3]->remove(9)                    // [1, 2, 3] because there is no 9 to take away
 ```
+
 
 ## ->remove_at()
 
-`->remove_at(index)` gives a new list without the item at that position. A negative index counts from the end:
+`->remove_at(index)` gives a new list without the item at that position. Positions count from 0, and a negative index counts from the end, so `-1` is the last item. Use it when you know where something is, not what it is:
 
 ```kscript
 $week = ['mon', 'tue', 'wed']
-echo $week->remove_at(0)    // ['tue', 'wed']
+echo $week->remove_at(0)    // ['tue', 'wed'] because 0 is the first item
 echo $week->remove_at(-1)   // ['mon', 'tue'] because -1 is the last item
 ```
+
 
 ## ->replace_at()
 
@@ -557,13 +618,16 @@ $order = ['tea', 'tae', 'milk']
 echo $order->replace_at(1, 'juice')   // ['tea', 'juice', 'milk'] because position 1 is replaced
 ```
 
+
 ## ->reverse()
 
-`->reverse()` gives a new list with the items in the opposite order:
+`->reverse()` gives a new list with the items in the opposite order. Use it to show the newest first when a list is oldest first, or to read a route backwards:
 
 ```kscript
-echo ['gold', 'silver', 'bronze']->reverse()   // ['bronze', 'silver', 'gold']
+echo ['gold', 'silver', 'bronze']->reverse()   // ['bronze', 'silver', 'gold'] because the last comes first
+echo [1, 2, 3]->reverse()->first()            // 3 because after turning round, 3 is at the front
 ```
+
 
 ## ->rotate()
 
@@ -576,6 +640,7 @@ echo $week->rotate(-1)   // ['thu', 'mon', 'tue', 'wed'] because thu moves from 
 echo $week->rotate(5)    // ['tue', 'wed', 'thu', 'mon'] because 5 places round 4 items is 1 place
 ```
 
+
 ## ->scan()
 
 `->scan(fn(total, item), initial?)` works like [`->reduce()`](#-reduce) but keeps every total along the way, so you can see how the result builds up:
@@ -585,6 +650,7 @@ $spending = [5, 2, 8, 1]
 echo $spending->scan(fn(total, amount) => $total + $amount)       // [5, 7, 15, 16] because 5, then 5 + 2, then 7 + 8, then 15 + 1
 echo $spending->scan(fn(total, amount) => $total - $amount, 20)   // [15, 13, 5, 4] because a budget of 20 goes down by each amount
 ```
+
 
 ## ->shapes()
 
@@ -621,13 +687,17 @@ $cutter = ['o', '?', '?', 'v', '?', '?', '?', 'y']->shapes(Instructions, repeate
 echo $cutter.points->count()   // 5 because o??v? stamped and cut off agrees with every colour that can be read
 ````
 
+
 ## ->skip()
 
-`->skip(count)` gives every item after the first `count`:
+`->skip(count)` gives every item after the first `count`. It is the usual way to drop a header line, or to page through results together with [`->take()`](#-take):
 
 ```kscript
 echo ['header', 'tea', 'milk']->skip(1)   // ['tea', 'milk'] because the header line is skipped
+$results = ['a', 'b', 'c', 'd', 'e']
+echo $results->skip(2)->take(2)          // ['c', 'd'] because page 2 of 2 a page starts after the first 2
 ```
+
 
 ## ->skip_while()
 
@@ -638,6 +708,7 @@ $lines = ['', '', 'tea', '', 'milk']
 echo $lines->skip_while(.is_empty())   // ['tea', '', 'milk'] because only the blank lines at the start go
 ```
 
+
 ## ->slice()
 
 `->slice(start, end?)` gives the items from position `start` up to, but not including, position `end`, or to the end of the list. Negative positions count from the end:
@@ -647,6 +718,7 @@ $letters = ['a', 'b', 'c', 'd', 'e']
 echo $letters->slice(1, 3)   // ['b', 'c'] because it stops before position 3
 echo $letters->slice(-2)     // ['d', 'e'] because -2 is the second to last
 ```
+
 
 ## ->sort()
 
@@ -661,6 +733,7 @@ echo $people->sort(by: .age, order: desc)->pluck(name)   // ['Ada', 'Bo']
 echo [3, 1, 2]->sort(compare: fn(a, b) => $b - $a)       // [3, 2, 1] because a larger b comes first
 ```
 
+
 ## ->split()
 
 `->split(separator)` cuts the list into lists wherever the separator item appears, and drops the separator. Give a value to match with `==`, or a check that is true for the separator. A separator at the start or the end leaves an empty list there:
@@ -671,6 +744,7 @@ echo $lines->split('')              // [['tea', 'milk'], ['juice']] because '' i
 echo $lines->split(.is_empty())     // [['tea', 'milk'], ['juice']] because the check is true for ''
 echo [5, 0, 7, 8, 0]->split(0)      // [[5], [7, 8], []] because the 0 at the end leaves an empty list after it
 ```
+
 
 ## ->sum()
 
@@ -683,15 +757,17 @@ echo $basket->sum(.price)   // 5 because 3 + 2 is 5
 echo []->sum()          // 0
 ```
 
+
 ## ->take()
 
-`->take(count)` gives the first `count` items, or all of them when there are fewer:
+`->take(count)` gives the first `count` items, or all of them when there are fewer, so it never stops the script on a short list. Use it for a top three, a preview, or one page of results:
 
 ```kscript
 $podium = ['ada', 'bo', 'cy', 'di']
-echo $podium->take(3)   // ['ada', 'bo', 'cy']
+echo $podium->take(3)   // ['ada', 'bo', 'cy'] because those are the first three
 echo $podium->take(9)   // ['ada', 'bo', 'cy', 'di'] because there are only 4
 ```
+
 
 ## ->take_while()
 
@@ -701,6 +777,7 @@ echo $podium->take(9)   // ['ada', 'bo', 'cy', 'di'] because there are only 4
 $temperatures = [12, 14, 17, 9, 18]
 echo $temperatures->take_while(fn(degrees) => $degrees >= 10)   // [12, 14, 17] because 9 stops it, even though 18 comes after
 ```
+
 
 ## ->to_map()
 
@@ -712,6 +789,7 @@ $by_id = $people->to_map(.id)
 echo $by_id.b2.name   // 'Bo' because Bo is stored under b2
 ```
 
+
 ## ->union()
 
 `->union(other, by?)` gives the items of both lists, each once: this list's first, then the new ones from the other. Items match with `==`, or by what `by:` gives for each:
@@ -721,6 +799,7 @@ $mine = ['tea', 'milk']
 $yours = ['milk', 'juice']
 echo $mine->union($yours)   // ['tea', 'milk', 'juice'] because milk is only kept once
 ```
+
 
 ## ->unique()
 
@@ -732,6 +811,7 @@ $emails = ['ADA@x.com', 'bo@x.com', 'ada@x.com']
 echo $emails->unique(by: .lower())   // ['ADA@x.com', 'bo@x.com'] because the two ada addresses match in lower case
 ```
 
+
 ## ->window()
 
 `->window(size, step?)` gives every run of `size` items next to each other. Each run starts `step` items after the last one, 1 unless you give another, so the runs overlap:
@@ -741,6 +821,7 @@ $week = ['mon', 'tue', 'wed', 'thu']
 echo $week->window(2)      // [['mon', 'tue'], ['tue', 'wed'], ['wed', 'thu']] because each pair starts one day later
 echo $week->window(2, 2)   // [['mon', 'tue'], ['wed', 'thu']] because each pair starts two days later
 ```
+
 
 ## ->without()
 
@@ -753,6 +834,7 @@ echo $mixed->without(number)   // ['tea', true] because 3 and 7 are numbers
 $versions: semver[] = ['1.2.0', '2.0.0-beta', '1.10.0']
 echo $versions->without(prereleases)   // ['1.2.0', '1.10.0'] because 2.0.0-beta is a prerelease
 ```
+
 
 ## ->zip()
 
