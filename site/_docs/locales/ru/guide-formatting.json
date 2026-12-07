@@ -98,6 +98,7 @@
 "av52XeHOKJ9Gj2oVAjZkgL":"<a href=\"../../guide/formatting/what-it-changes.html\">Что изменяется</a>",
 "bRAwL_7HhB0FnhOmuS2gb_":"Открывающие теги сохраняются точно в том виде, в каком написаны.",
 "byYt7bqbUpwfBCpuhV2Brp":"Что сохраняется · Документация KScript",
+"cKH4lBsDpcJVoBhRScw-K1":"Тип только с полями, записанный в одну строку, <code>type Rule { name, kind, x? }</code>, остаётся в одной строке, с запятыми, если помещается в <code>print_width</code>; более длинный получает по одному полю на строку, без запятых. В типе, записанном в несколько строк, поля, соединённые запятыми, переносятся каждое на свою строку.",
 "cq-HhkcdXwBSet6nWg4tKJ":"<a class=\"prev\" href=\"../../guide/formatting/in-the-editor.html\"><span>Назад</span>В редакторе</a><a class=\"next\" href=\"../../guide/standards.html\"><span>Далее</span>Стандарты</a>",
 "d6DTUwdNGQSGv1Dou2t0Ns":"Также можно указать файлы и папки или проверить их без изменений, что удобно для CI:",
 "dCZU3ynJJ3JXIpOCm2okEz":"<strong>Содержимое без разметки</strong> сохраняется точно, включая пробелы в конце строк: секции CDATA, а в страницах содержимое <code>&lt;pre&gt;</code>, <code>&lt;textarea&gt;</code>, <code>&lt;script&gt;</code> и <code>&lt;style&gt;</code>. <code>&lt;markdown&gt;</code> сохраняет пробелы в конце строк (два пробела в конце строки в Markdown означают перенос строки). Добавляйте свои элементы в <code>format.preserve</code> или используйте <a href=\"#leaving-part-of-a-file-alone\">комментарии-исключения</a>.",

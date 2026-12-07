@@ -3,6 +3,7 @@
 "0Hc2KCHu1GfQfwOMvvkeh6":"Очередь задач: объявления заданий, отправка, повторы с задержкой, неудавшиеся задания, воркер, который их выполняет, и расписание задач, запускаемых в заданное время.",
 "2fsLhhgA1_TZr-A8SGB_1v":"Когда запускается, в виде расписания cron: '0 3 * * <em>' (каждый день в 03:00), '</em>/15 9-17 * * mon-fri', @hourly, @daily.",
 "2wtGEcRll-SXBgVqhXKQ2c":"<code>release_after</code> <span class=\"opt\">необязательно</span>",
+"2zw03-9UeakyT0Nwb4fkzH":"Поля в одной строке, как параметры fn: <code>user_id: int, email: email</code>. Крупные задания перечисляют их по одному на строку. Только XML: в файле .kscript поля пишутся в блоке, в одну строку, если их немного (<code>type Point { x: int, y: int }</code>).",
 "3KqhOmvMnTH4d59qps7gAX":"<a href=\"#el-job\"><span class=\"f-xml\">&lt;job&gt;</span><span class=\"f-ks\">job</span></a>",
 "4Aclm4C5_IPjAd8r-PkHt1":"Задача расписания: когда она запускается (cron или every) и что делает (job — отправляется в её очередь, или run — функция, которую вызывает планировщик). <code>Task(cron: '0 3 * * *', job: PruneSessions(), without_overlapping: true)</code>.",
 "4E0YOVZRcLc_5OgNG0uaoT":"Аргументы могут быть именованными: <code>@without_overlapping(…, release_after: …, expires: …)</code>.",
@@ -77,6 +78,7 @@
 "v1-IHhmh-F6zp_5OIxz-cs":"<a href=\"#cmd-release-job\">@release_job</a>",
 "v21ZwRuP4-RWPWd_d5gKgm":"<a href=\"#cmd-rate-limited\">@rate_limited</a>",
 "vyh2DHTLQ8NCdYW5sxy2Tu":"Подключение из queue.connections в kscript.json, куда попадает задание, если отправка не указывает другое. По умолчанию queue.default.",
+"wbUiBswPtsv25IKkXIRorL":"Поля в одной строке, как параметры fn: <code>order_id: int, total: number</code>. Крупные события перечисляют их по одному на строку. Только XML: в файле .kscript поля пишутся в блоке, в одну строку, если их немного (<code>type Point { x: int, y: int }</code>).",
 "wzFfPGqC-x6cEWYX1YVjiF":"Очереди заданий: объявления заданий, отправка, повторы с нарастающей задержкой, неудачные задания, рабочий процесс, который их выполняет, и расписание задач, запускаемых в заданное время.",
 "zgD6K_ZkI-xS9Yam955ijz":"<a href=\"#cmd-fail-job\">@fail_job</a>"
 }
