@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- KScript files have a new icon in the Explorer and on tabs: the website's glass K, drawn pixel by pixel at 16 x 16 so it reads clearly at the size VS Code shows it, with its own version for light and dark themes. The extension's own icon is the same glass K.
+- KScript files have a new icon in the Explorer and on tabs: the website's glass K, drawn as vector shapes so it stays as sharp as the other file icons on high-density (Retina) screens, with its own version for light and dark themes. The extension's own icon is the same glass K. The KScript view in the activity bar and the KScript Docs tab now show the same K as an outline, instead of a book.
 
 - AI agents get the KScript docs tools (`search_docs`, `lookup`, `check_code` and the rest, from `kscript mcp`) as soon as a KScript project opens, in Cursor as well as VS Code. Cursor has no MCP provider API like VS Code's, so the extension registers the server with Cursor's own, one per workspace folder.
 

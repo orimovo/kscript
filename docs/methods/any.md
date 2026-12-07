@@ -74,10 +74,29 @@ echo 3.5->to_string()->count()       // 3 because 3.5 written out is three chara
 
 ## ->type()
 
-`->type()` gives the name of the value's type: `string`, `number`, `bool`, `date`, a record's own type name, and so on. A list of one type gives that type and `[]`, such as `number[]`; a mixed or empty list gives `any[]`. Use it in messages and when debugging:
+`->type()` gives the name of the value's type: `string`, `number`, `bool`, `date`, a record's own type name, a native type's own name, and so on. A list of one type gives that type and `[]`, such as `number[]`; a mixed or empty list gives `any[]`, unless its items are all made from one native type, which it gives instead. Use it in messages and when debugging:
 
 ```kscript
 echo 'tea'->type()          // 'string' because tea is text
 echo [1, 2]->type()         // 'number[]' because every item is a number
 echo [1, 'two']->type()     // 'any[]' because the items are of different types
+```
+
+A value a [factory](../types.md#factories-one-type-several-kinds) made gives the type the factory picked:
+
+```kscript
+type Coin with [string] {
+  factory(side) => try each $side |> Heads, Tails
+}
+
+type Heads with [Coin] {
+  one_of: [heads]
+}
+
+type Tails with [Coin] {
+  one_of: [tails]
+}
+
+echo Coin('heads')->type()                     // 'Heads' because the factory made a Heads
+echo (['heads', 'tails'] as Coin[])->type()    // 'Coin[]' because Heads and Tails are both made from Coin
 ```
