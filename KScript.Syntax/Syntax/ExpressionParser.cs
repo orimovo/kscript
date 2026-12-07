@@ -403,7 +403,7 @@ namespace KScript.Syntax
         private ExprNode ParseNot()
         {
             Token t = Peek();
-            if (t.IsWord("not") || t.Is("!"))
+            if ((t.IsWord("not") && !EndsOperand(Peek(1))) || t.Is("!"))
             {
                 Advance();
                 ExprNode operand = ParseNot();
@@ -534,6 +534,13 @@ namespace KScript.Syntax
         private ExprNode ParseAdditive() => ParseLeftAssociative(ParseTerm, t => t.Kind == TokenKind.Punctuation && OperatorTable.IsAtLevel(t.Text, OperatorTable.SumLevel) ? t.Text : null);
 
         private ExprNode ParseTerm() => ParseLeftAssociative(ParseUnary, t => t.Kind == TokenKind.Punctuation && OperatorTable.IsAtLevel(t.Text, OperatorTable.TermLevel) ? t.Text : null);
+
+        /// <summary>
+        /// Whether <paramref name="next"/> closes a value in a list: a word operator standing alone before it (<c>@label(in)</c>,
+        /// <c>[at, not]</c>) is a bare word, such as an enum value named <c>in</c> or <c>not</c>, not an operator.
+        /// </summary>
+        private static bool EndsOperand(Token next) =>
+            next.Is(",") || next.Is(")") || next.Is("]") || next.Is("}");
 
         private ExprNode ParseUnary()
         {
@@ -870,7 +877,7 @@ namespace KScript.Syntax
                             || (Peek(1).Is(".") && Peek(2).Kind == TokenKind.Identifier && Peek(2).Span.Start == Peek(1).Span.End):
                             return ParseMatch();
                     }
-                    if (Lexer.Keywords.Contains(t.Text) && t.Text != "fn" && t.Text != "match")
+                    if (Lexer.Keywords.Contains(t.Text) && t.Text != "fn" && t.Text != "match" && !EndsOperand(Peek(1)))
                     {
                         Error(t.Span, $"Expected a value, found the operator '{t.Text}'.");
                         Advance();
