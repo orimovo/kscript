@@ -53,18 +53,22 @@ namespace KScript.Language.Analysis
             {
                 key.Append(native).Append('\0');
             }
+            // Each native's text is read once here, and the names it declares worked out once.
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            string TextOf(string native) => texts.TryGetValue(native, out string text) ? text : texts[native] = files.ReadText(native);
+            var declared = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
             var reached = new HashSet<string>(StringComparer.Ordinal) { path };
             var pending = new Queue<string>();
             pending.Enqueue(path);
             while (pending.Count > 0)
             {
-                string text = files.ReadText(pending.Dequeue()) ?? string.Empty;
+                string text = TextOf(pending.Dequeue()) ?? string.Empty;
                 foreach (string native in natives)
                 {
                     if (reached.Contains(native)) continue;
-                    IReadOnlyList<string> declared = DeclaredNativeNames(native);
+                    if (!declared.TryGetValue(native, out IReadOnlyList<string> names)) declared[native] = names = DeclaredNativeNames(TextOf(native));
                     // A file whose types can't be read off its text counts as named, so nothing it declares is missed.
-                    if (declared.Count == 0 || declared.Any(name => text.Contains(name, StringComparison.Ordinal)))
+                    if (names.Count == 0 || names.Any(name => text.Contains(name, StringComparison.Ordinal)))
                     {
                         reached.Add(native);
                         pending.Enqueue(native);
@@ -73,7 +77,7 @@ namespace KScript.Language.Analysis
             }
             foreach (string native in natives.Where(reached.Contains))
             {
-                key.Append(native).Append('\0').Append(files.ReadText(native)).Append('\0');
+                key.Append(native).Append('\0').Append(TextOf(native)).Append('\0');
             }
             return key.ToString();
         }
@@ -81,10 +85,9 @@ namespace KScript.Language.Analysis
         private static readonly System.Text.RegularExpressions.Regex DeclaredNativeName =
             new System.Text.RegularExpressions.Regex(@"(?:^|\n)\s*(?:type|enum)\s+([A-Za-z_]\w*)|<(?:type|enum)\b[^>]*\bname\s*=\s*[""']\s*([A-Za-z_]\w*)", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-        /// <summary>The names of the types and enums a native file declares, read off its text.</summary>
-        private IReadOnlyList<string> DeclaredNativeNames(string native)
+        /// <summary>The names of the types and enums a native file's text declares.</summary>
+        private static IReadOnlyList<string> DeclaredNativeNames(string text)
         {
-            string text = files.ReadText(native);
             if (text == null) return Array.Empty<string>();
             return DeclaredNativeName.Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct(StringComparer.Ordinal).ToList();
         }
