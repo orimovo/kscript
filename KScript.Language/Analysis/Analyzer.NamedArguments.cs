@@ -200,6 +200,8 @@ namespace KScript.Language.Analysis
             }
             if (slot.Type is "fn" or "fn?" && a.Value != null)
             {
+                // ->map($item |> trim()): the undefined $item is the one problem to report.
+                if (PipedItemName(a.Value, region, region.Scope) != null) return;
                 if (slot.FunctionSignature is Signature contract)
                 {
                     Signature actualSignature = a.Value switch
