@@ -1,0 +1,37 @@
+describe(name: 'Computed map keys') {
+  test(name: 'a key in brackets is the value of its expression') {
+    $name = 'ada'
+    $scores = { [$name]: 3, bob: 2 }
+    expect($scores, same: { ada: 3, bob: 2 })
+    expect({ ["{$name}-2"]: 6 }, same: { 'ada-2': 6 })
+  }
+
+  test(name: 'a number key becomes text, as every map key is') {
+    expect({ [1 + 1]: 'two' }->keys(), same: ['2'])
+  }
+
+  test(name: 'computed keys sit on their own lines like written ones') {
+    $name = 'ada'
+    $scores = {
+      [$name]: 3
+      bob: 2
+      [$name->upper()]: 4
+    }
+    expect($scores->keys(), same: ['ada', 'bob', 'ADA'])
+  }
+
+  test(name: 'a later key replaces an earlier one with the same value') {
+    $name = 'ada'
+    expect({ ada: 1, [$name]: 2 }, same: { ada: 2 })
+  }
+
+  test(name: 'each item of a loop makes its own key') {
+    $named = ['x', 'y']->map(fn(name) => { [$name]: $name->upper() })
+    expect($named, same: [{ x: 'X' }, { y: 'Y' }])
+  }
+
+  test(name: 'a null key stops the script') {
+    $missing = null
+    expect({ [$missing]: 1 }, throws: Null)
+  }
+}
