@@ -98,6 +98,10 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            // A library added with kscript lib add is someone else's code: what it exports is for whoever uses it, so
+            // its functions and constants aren't reported as unused in the project that installed it.
+            projectWide &= !InInstalledLibrary();
+
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
 
@@ -106,6 +110,21 @@ namespace KScript.Language.Analysis
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
             CheckUnusedImports();
+        }
+
+        /// <summary>
+        /// True for a script inside a folder kscript lib add installed (it holds a .kscript-lib.json receipt), up to the
+        /// project's kscript.json.
+        /// </summary>
+        private bool InInstalledLibrary()
+        {
+            if (result.Path == null) return false;
+            for (string dir = Path.GetDirectoryName(Path.GetFullPath(result.Path)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                if (files.FileExists(Path.Combine(dir, LibraryDependency.ReceiptFileName))) return true;
+                if (files.FileExists(Path.Combine(dir, "kscript.json"))) return false;
+            }
+            return false;
         }
 
         /// <summary>True if anything reads the symbol (or a symbol declared at the same place). A function calling itself doesn't count.</summary>
