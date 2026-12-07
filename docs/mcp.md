@@ -18,7 +18,7 @@ For other assistants, [add it once](#setting-it-up), and the assistant starts it
 codex mcp add kscript -- kscript mcp   # Codex
 ```
 
-For docs an assistant reads without a server, made from your own code, see [Coding agents](agents.md) (`kscript agents`).
+An assistant doesn't need the server to read the docs. In a project with agent docs, `kscript agents` also writes the whole KScript docs into `.kscript/agents/docs` as Markdown files, and `kscript docs http --print` prints any page. See [Coding agents](agents.md#the-kscript-docs-where-agents-look), which also covers the docs `kscript agents` makes from your own code.
 
 ### Running the server
 

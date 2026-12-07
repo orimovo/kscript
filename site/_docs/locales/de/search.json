@@ -970,6 +970,7 @@
 "El9fQl5OQN2wooBc4EAPeH":"KS6026",
 "EnnRwMpSpHS-YiCikg3KaM":"list->reject()",
 "EoVhUv9NGlXeGBLNL8QwhP":"Liest nur diese Spalten: ->select(id, name) . Datensätze erhalten für die übrigen null.",
+"EpHbUyGXvBs8vHLs5OQ9om":"Die KScript-Doku, wo Agenten suchen",
 "EpJIf-c8IiCfWokWrzBTDG":"Fragt jede App mit einer data_export_uri nach einer Kopie dessen, was sie über den Benutzer speichert, alle auf einmal, für seinen Datenexport: eine Map pro App mit client_id, client_name, included (false…",
 "EqUbz3YsxX6x5Hvf-woJZU":"@asin()",
 "EqytRUOEVEqeSLfFtIpgkU":"query->with_count()",
