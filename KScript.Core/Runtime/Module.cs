@@ -215,7 +215,9 @@ namespace KScript.Runtime
         internal readonly System.Collections.Concurrent.ConcurrentDictionary<(string Type, string Name), MethodDefinition> MethodLookup = new(MethodKeys.Instance);
 
         /// <summary>For each list of statements run so far, whether it declares a function, type or extension (see Interpreter.ExecuteNodes).</summary>
-        internal readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> DeclaringBodies = new();
+        internal System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> DeclaringBodies =>
+            System.Threading.LazyInitializer.EnsureInitialized(ref declaringBodies);
+        private System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> declaringBodies;
 
         /// <summary>This module's blocks, compiled as they first run.</summary>
         internal FastBlocks Fast;
