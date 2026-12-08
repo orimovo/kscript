@@ -237,6 +237,7 @@
 "GIYVzkFDzDNV-PAbNNOG0i":"Il record di un modello che la route in risposta contiene. Come valore predefinito di un input, post: Post = @inject() …",
 "GKOdYEGD1cn1grzVm4dSYK":"Dove il middleware auth invia le persone non autenticate.",
 "GL15nyGEdwT0oT8XN35u5-":"Una route per le richieste OPTIONS a un percorso. Viene gestita da un controller (to), una vista, un reindirizzamento o il…",
+"GS2fhgBznAe9x2Zrcek6Tl":"Una nuova mappa con le chiavi di other aggiunte, o combinate da fn(mine, theirs, key) dove entrambe ne hanno una.",
 "GWmr5XXkfsQ72_FBUMl6J0":"Una cartella, relativa a kscript.json, i cui file vengono serviti dalla radice del sito così come sono: /brand/logo.png…",
 "GX3IoadPmGUpJDbn_op96Y":"Un generatore casuale che dà gli stessi numeri per lo stesso seed, su ogni macchina e in ogni versione, per…",
 "GsOO60CQtoyAHep3DLJy_7":"Impostalo a 1 per far passare ogni istruzione dall'interprete invece di compilare i corpi di cicli e funzioni, per…",

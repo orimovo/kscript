@@ -175,12 +175,21 @@ echo { a: 1, A: 2 }->map_keys(fn(key) => $key->lower()) // { a: 2 } because both
 
 ## ->merge()
 
-`->merge(other)` adds another map's keys to this one. Where both maps have a key, the other map's value wins. Keys keep their first place, and new keys go on the end. Maps inside are replaced whole; `->deep_merge()` merges them too:
+`->merge(other, fn?)` adds another map's keys to this one. Where both maps have a key, the other map's value wins. Keys keep their first place, and new keys go on the end. Maps inside are replaced whole; `->deep_merge()` merges them too:
 
 ```kscript
 $defaults = { port: 80, host: 'localhost' }
 echo $defaults->merge({ port: 8080 })      // { port: 8080, host: 'localhost' } because the new port replaces 80
 echo $defaults->merge({ secure: true })    // { port: 80, host: 'localhost', secure: true } because secure is new, so it goes last
+```
+
+Give a function as well to combine the values of a key both maps have, instead of letting the other map's value win. It gets this map's value, the other map's value and the key. Keys only one map has are kept as they are:
+
+```kscript
+$monday = { apples: 3, pears: 1 }
+$tuesday = { apples: 2, plums: 4 }
+echo $monday->merge($tuesday, fn(mine, theirs) => $mine + $theirs)   // { apples: 5, pears: 1, plums: 4 } because both days sold apples, so the counts add up
+echo $monday->merge($tuesday, fn(mine, theirs) => $mine->max($theirs)) // { apples: 3, pears: 1, plums: 4 } because the bigger count of apples is kept
 ```
 
 
