@@ -438,6 +438,9 @@ namespace KScript.Http
 
             /// <summary>The host's items once the route files had run, put back before each request.</summary>
             public KeyValuePair<string, object>[] Items;
+
+            /// <summary>True until its first request: the route files have only just run, so their statements needn't run again.</summary>
+            public bool Fresh = true;
         }
 
         private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
@@ -476,6 +479,9 @@ namespace KScript.Http
             host.Items[HttpPackage.ContextKey] = ctx;
             host.Items[AuthRequest.HostKey] = ctx.Auth;
             worker.Interpreter.BeginRequest(RequestDeadline.TokenOr(default));
+            // Only const values are kept from one request to the next: every $name is made again for this one.
+            if (!worker.Fresh) worker.Interpreter.RunPerRequestStatements();
+            worker.Fresh = false;
         }
 
         private PageResult HandleHere(Dictionary<string, object> request)

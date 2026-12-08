@@ -940,19 +940,23 @@ Route files get the same checking and completion as scripts:
 
 The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server has as many workers as requests it is answering at the same moment.
 
-Because a worker keeps its scripts, a value at the top of a controller script lasts from one request to the next that worker answers:
+A worker keeps a script's `const` values from one request to the next, so put anything slow to build, such as data read from a file, in a `const`. Every `$name` at the top of a script is made again for each request, so a value one request changes is never seen by the next:
 
 ```kscript
 import KScript.IO
 
-// Read once by each worker, not once for every request.
-$people = @read('data/people.json')
+// Read once by each worker, and again only when the file changes.
+const $people = @read('data/people.json')
+
+// Made fresh for every request.
+$visits = 0
 
 fn show(id: int) {
+  $visits += 1
   return $people->find(fn(p) => $p.id == $id)
 }
 ```
 
-Each request is still its own: `$request`, `$session`, the route's parameters and what the middleware adds belong to that request alone. Keep anything for one visitor in those, never in a top-level variable, which other visitors' requests can see. A request that fails (a `500`) leaves its worker behind, and the next request gets a new one. When you save a route file, or a script it imports, the workers start again with the new version on the next request.
+Each request is still its own: `$request`, `$session`, the route's parameters and what the middleware adds belong to that request alone. A request that fails (a `500`) leaves its worker behind, and the next request gets a new one. When you save a route file, or a script it imports, the workers start again with the new version on the next request.
 
 The route table is also kept between requests and rebuilt when a route file changes, so requests for static files and pages never run the route files. A request may take 5,000,000 evaluation steps, so an endless loop can't hang the server.

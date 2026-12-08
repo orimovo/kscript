@@ -166,6 +166,9 @@ namespace KScript.Runtime
         /// </summary>
         public PackageSource PackageOrigin { get; internal set; }
 
+        /// <summary>The top-level statements a warm server worker runs again before each request (see Interpreter.RunPerRequestStatements).</summary>
+        internal List<KScript.Syntax.Markup.MarkupNode> PerRequestStatements;
+
         /// <summary>True when the root is a package element (&lt;KScript.Window&gt;) rather than &lt;kscript&gt;.</summary>
         public bool IsPackageRoot { get; internal set; }
 

@@ -928,7 +928,47 @@ namespace KScript.Runtime
                 timing?.Leave();
                 module.Running = false;
                 module.HasRun = true;
+                ranModules.Add(module);
             }
+        }
+
+        /// <summary>The modules this interpreter has run, in the order each finished: a script after those it imports.</summary>
+        private readonly List<Module> ranModules = new List<Module>();
+
+        /// <summary>
+        /// What a warm server worker runs again before each request (Kyle's rule: only <c>const</c> values are kept
+        /// between requests). Each script's top-level statements run again in its globals, in the order the scripts
+        /// first ran, so every <c>$name</c> is made fresh for the request. Imports, functions, constants, types and
+        /// the like, and blocks such as <c>Routes</c>, were made once and stay.
+        /// </summary>
+        internal void RunPerRequestStatements()
+        {
+            foreach (Module module in ranModules)
+            {
+                List<MarkupNode> statements = module.PerRequestStatements ??= PerRequestStatements(module);
+                if (statements.Count == 0) continue;
+                try
+                {
+                    ExecuteNodes(statements, module.Globals, module);
+                }
+                catch (KScriptException ex)
+                {
+                    throw WithLocation(ex, module);
+                }
+            }
+        }
+
+        private static List<MarkupNode> PerRequestStatements(Module module)
+        {
+            var statements = new List<MarkupNode>();
+            if (module.IsPackageRoot || module.PackageOrigin != null || module.Root == null) return statements;
+            foreach (MarkupElement e in module.Root.ChildElements)
+            {
+                if (e.Name.Length == 0 || char.IsUpper(e.Name[0]) || e.Name is "import" or "extend" || Declarations.Contains(e.Name)) continue;
+                if (e.Name == "let" && Values.ParseBool(e.GetAttributeValue("const")) == true) continue;
+                statements.Add(e);
+            }
+            return statements;
         }
 
         /// <summary>

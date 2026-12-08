@@ -708,11 +708,13 @@ public class HttpAppTests
     }
 
     [Fact]
-    public void WarmWorkersKeepTopLevelValuesButEachRequestIsItsOwn()
+    public void WarmWorkersKeepOnlyConstValuesBetweenRequests()
     {
-        // Kyle chose warm workers: the route files run once and answer request after request, so a value at the top
-        // of a controller script lasts, while $request, the route's parameters and the step limit are each request's.
+        // Kyle chose warm workers: the route files run once and answer request after request. Only const values are
+        // kept from one request to the next; every $name at the top of a script is made again for each request, so
+        // nothing one visitor's request puts in it is seen by the next.
         using var site = Site(null,
+            ("data/names.txt", "ada"),
             ("routes.kscript", """
                 import KScript.Http
                 import "controllers/counter.kscript" as counter
@@ -720,12 +722,16 @@ public class HttpAppTests
                 Routes {
                   Get(path: /count/{name}, to: @counter.count)
                   Get(path: /path/{name}, to: @counter.path)
+                  Get(path: /names, to: @counter.names)
                 }
                 """),
             ("controllers/counter.kscript", """
                 import KScript.Http
+                import KScript.IO
 
+                const $first = @read('data/names.txt')
                 $seen = []
+                $seen += ['start']
 
                 fn count(name: string) {
                   $seen += [$name]
@@ -733,13 +739,23 @@ public class HttpAppTests
                 }
 
                 fn path() => $request.path
+
+                fn names() => $first
                 """));
         var app = App(site);
 
-        Assert.Contains("\"seen\":1", Send(app, "GET", "/count/ada").Body);
+        Assert.Contains("\"name\":\"ada\",\"seen\":2", Send(app, "GET", "/count/ada").Body);
         Assert.Contains("\"name\":\"bob\",\"seen\":2", Send(app, "GET", "/count/bob").Body);
+        Assert.Contains("\"name\":\"cy\",\"seen\":2", Send(app, "GET", "/count/cy").Body);
         Assert.Equal("/path/ada", Send(app, "GET", "/path/ada").Body);
         Assert.Equal("/path/bob", Send(app, "GET", "/path/bob").Body);
+
+        // The const is read once, and read again only when the file it read changes.
+        Assert.Equal("ada", Send(app, "GET", "/names").Body);
+        Assert.Equal("ada", Send(app, "GET", "/names").Body);
+        site.Write("data/names.txt", "bob");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "data/names.txt"), DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal("bob", Send(app, "GET", "/names").Body);
     }
 
     [Fact]
@@ -771,7 +787,8 @@ public class HttpAppTests
         var app = App(site);
 
         Assert.Equal("hits 1", Send(app, "GET", "/count").Body);
-        Assert.Equal("hits 2", Send(app, "GET", "/count").Body);
+        // $hits is made again for each request.
+        Assert.Equal("hits 1", Send(app, "GET", "/count").Body);
         // A request that fails leaves its worker behind: the next one starts from the route files again.
         Assert.Equal(500, Send(app, "GET", "/fail").Status);
         Assert.Equal("hits 1", Send(app, "GET", "/count").Body);
