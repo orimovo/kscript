@@ -115,7 +115,7 @@ namespace KScript.Runtime
             {
                 result = null;
                 if (misses > NumberMissesAllowed || Number == null && Test == null) return false;
-                var env = new NumberEnv { Args = new ReadOnlySpan<double>(in value), Scope = closure, Depth = interpreter.CurrentDepth };
+                var env = new NumberEnv { Args = new ReadOnlySpan<double>(in value), Scope = closure, Depth = interpreter.CurrentDepth, Run = NewRun() };
                 try
                 {
                     result = Number != null ? Boxes.Of(Number.Eval(ref env)) : Test.Eval(ref env) ? Boxes.True : Boxes.False;

@@ -34,7 +34,15 @@ namespace KScript.Runtime
             public Cell[] Slots;
             public Scope Scope;
             public int Depth;
+            // One run of typed code, from where it starts to where it gives control back (see Run): nothing in it can
+            // define a function or change what a call finds, so a call checked once in it needs no second check.
+            public int Run;
         }
+
+        private static int typedRuns;
+
+        /// <summary>A new run of typed code (see NumberEnv.Run).</summary>
+        internal static int NewRun() => Interlocked.Increment(ref typedRuns);
 
         /// <summary>Thrown inside a typed body when the numbers can't answer: the outermost call gives the call back.</summary>
         internal sealed class NumberBail : Exception
@@ -74,9 +82,15 @@ namespace KScript.Runtime
             public double Eval(ref NumberEnv env)
             {
                 StepNode[] all = steps;
+                double value;
+                if (all.Length == 2)
+                {
+                    if (all[0].Run(ref env, out value) || all[1].Run(ref env, out value)) return value;
+                    return Bail();
+                }
                 for (int i = 0; i < all.Length; i++)
                 {
-                    if (all[i].Run(ref env, out double value)) return value;
+                    if (all[i].Run(ref env, out value)) return value;
                 }
                 // Ran off the end: the usual way gives back null.
                 return Bail();
@@ -85,7 +99,7 @@ namespace KScript.Runtime
             /// <summary>The body run for a call from outside the typed tier: false when it gives the call back.</summary>
             public bool Run(Scope closure, ReadOnlySpan<double> values, int depth, out double value)
             {
-                var env = new NumberEnv { Args = values, Scope = closure, Depth = depth };
+                var env = new NumberEnv { Args = values, Scope = closure, Depth = depth, Run = NewRun() };
                 try
                 {
                     value = Eval(ref env);
@@ -203,7 +217,20 @@ namespace KScript.Runtime
                 bodies[i] = NumberSteps(e.Children.OfType<MarkupElement>().ToList(), inner, parameters);
                 if (bodies[i] == null) return null;
             }
+            // if $n < 2 => return $n: the commonest chain, kept to one test and one statement.
+            if (chain.Count == 1 && tests[0] != null && bodies[0].Length == 1) return new SingleIfStep(it, module, chain[0], tests[0], bodies[0][0]);
             return new IfStep(it, module, chain.ToArray(), tests, bodies);
+        }
+
+        private sealed class SingleIfStep(Interpreter interpreter, Module module, MarkupElement element, TestNode test, StepNode body) : StepNode
+        {
+            public override bool Run(ref NumberEnv env, out double value)
+            {
+                Step(interpreter, module, element);
+                if (test.Eval(ref env)) return body.Run(ref env, out value);
+                value = 0;
+                return false;
+            }
         }
 
         private sealed class IfStep : StepNode
@@ -319,17 +346,23 @@ namespace KScript.Runtime
 
         private sealed class LessTest(NumberNode l, NumberNode r) : TestNode
         {
-            public override bool Eval(ref NumberEnv env) => l.Eval(ref env).CompareTo(r.Eval(ref env)) < 0;
+            private readonly Operand left = new(l), right = new(r);
+
+            public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) < 0;
         }
 
         private sealed class LessOrSameTest(NumberNode l, NumberNode r) : TestNode
         {
-            public override bool Eval(ref NumberEnv env) => l.Eval(ref env).CompareTo(r.Eval(ref env)) <= 0;
+            private readonly Operand left = new(l), right = new(r);
+
+            public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) <= 0;
         }
 
         private sealed class SameTest(NumberNode l, NumberNode r, bool same) : TestNode
         {
-            public override bool Eval(ref NumberEnv env) => (l.Eval(ref env) == r.Eval(ref env)) == same;
+            private readonly Operand left = new(l), right = new(r);
+
+            public override bool Eval(ref NumberEnv env) => (left.Eval(ref env) == right.Eval(ref env)) == same;
         }
 
         #endregion
@@ -397,6 +430,46 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>
+        /// A value of a sum or a test: a variable's cell, a parameter or a number written in the script are read in
+        /// place, with no call; anything else is the node's.
+        /// </summary>
+        private readonly struct Operand
+        {
+            private readonly NumberNode node;
+            private readonly double constant;
+            private readonly int at;
+            private readonly byte kind; // 0 the node, 1 a cell, 2 a parameter, 3 a number
+
+            public Operand(NumberNode node)
+            {
+                this.node = node;
+                switch (node)
+                {
+                    case SlotNumber slot: kind = 1; at = slot.Slot; break;
+                    case ParameterNumber parameter: kind = 2; at = parameter.Index; break;
+                    case ConstantNumber number: kind = 3; constant = number.Value; break;
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public double Eval(ref NumberEnv env)
+            {
+                switch (kind)
+                {
+                    case 1:
+                        ref Cell cell = ref env.Slots[at];
+                        if (cell.O == Number) return cell.D;
+                        break;
+                    case 2:
+                        return env.Args[at];
+                    case 3:
+                        return constant;
+                }
+                return node.Eval(ref env);
+            }
+        }
+
         private sealed class ConstantNumber(double value) : NumberNode
         {
             public double Value => value;
@@ -406,33 +479,41 @@ namespace KScript.Runtime
 
         private sealed class ParameterNumber(int index) : NumberNode
         {
+            public int Index => index;
+
             public override double Eval(ref NumberEnv env) => env.Args[index];
         }
 
         // Sums past the safe whole numbers become big whole numbers the usual way.
         private sealed class AddNumber(NumberNode l, NumberNode r) : NumberNode
         {
+            private readonly Operand left = new(l), right = new(r);
+
             public override double Eval(ref NumberEnv env)
             {
-                double value = l.Eval(ref env) + r.Eval(ref env);
+                double value = left.Eval(ref env) + right.Eval(ref env);
                 return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
             }
         }
 
         private sealed class SubtractNumber(NumberNode l, NumberNode r) : NumberNode
         {
+            private readonly Operand left = new(l), right = new(r);
+
             public override double Eval(ref NumberEnv env)
             {
-                double value = l.Eval(ref env) - r.Eval(ref env);
+                double value = left.Eval(ref env) - right.Eval(ref env);
                 return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
             }
         }
 
         private sealed class MultiplyNumber(NumberNode l, NumberNode r) : NumberNode
         {
+            private readonly Operand left = new(l), right = new(r);
+
             public override double Eval(ref NumberEnv env)
             {
-                double value = l.Eval(ref env) * r.Eval(ref env);
+                double value = left.Eval(ref env) * right.Eval(ref env);
                 return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
             }
         }
@@ -440,9 +521,11 @@ namespace KScript.Runtime
         /// <summary>x % y, as <see cref="NumberOp"/> gives it, with whole numbers worked out as whole numbers.</summary>
         private sealed class RemainderNumber(NumberNode l, NumberNode r) : NumberNode
         {
+            private readonly Operand left = new(l), right = new(r);
+
             public override double Eval(ref NumberEnv env)
             {
-                double x = l.Eval(ref env), y = r.Eval(ref env);
+                double x = left.Eval(ref env), y = right.Eval(ref env);
                 long a = (long)x, b = (long)y;
                 // Whole numbers a long holds give the same remainder as the floating-point one, which is exact for them;
                 // -1 is left out, as long.MinValue % -1 overflows. A zero keeps x's sign.
@@ -458,9 +541,11 @@ namespace KScript.Runtime
         /// <summary>x % 7: as <see cref="RemainderNumber"/>, by a whole number written in the script (not 0, 1 or -1).</summary>
         private sealed class RemainderByNumber(NumberNode l, long b) : NumberNode
         {
+            private readonly Operand left = new(l);
+
             public override double Eval(ref NumberEnv env)
             {
-                double x = l.Eval(ref env);
+                double x = left.Eval(ref env);
                 long a = (long)x;
                 if (a == x)
                 {
@@ -536,13 +621,18 @@ namespace KScript.Runtime
                 public double A, B;
             }
 
+            // The function this call found in a run, and the scope it looked in (see NumberEnv.Run).
+            private sealed record Checked_(int Run, Scope Scope, UserFunction Function, UserFunction.DirectCall Way, NumberCode Body);
+
+            private Checked_ last;
+
             public override double Eval(ref NumberEnv env)
             {
-                Scope scope = env.Scope;
-                UserFunction function = seen is { } was ? scope.SeenFunction(name, was) : null;
-                if (function == null) function = Find(scope);
-                UserFunction.DirectCall way = direct;
-                if (!ReferenceEquals(directFor, function) || !function.StillDirect(way)) way = Prepare(function);
+                Checked_ known = last;
+                if (known is null || known.Run != env.Run || !ReferenceEquals(known.Scope, env.Scope)) known = Look(ref env);
+                UserFunction function = known.Function;
+                UserFunction.DirectCall way = known.Way;
+                NumberCode body = known.Body;
                 int depth = env.Depth + 1;
                 // Too deep: the usual way says so. The stack is checked now and then: each typed call takes little of it.
                 if (depth > interpreter.Options.MaxCallDepth || (depth & 7) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
@@ -554,34 +644,47 @@ namespace KScript.Runtime
                     Pair pair = default;
                     if (first != null) pair.A = Checked(first.Eval(ref env), kinds[0]);
                     if (second != null) pair.B = Checked(second.Eval(ref env), kinds[1]);
-                    Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
                     var inner = new NumberEnv
                     {
                         Args = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref pair.A, args.Length),
                         Scope = function.Closure,
                         Depth = depth,
+                        Run = env.Run,
                     };
                     value = body.Eval(ref inner);
                 }
-                else value = EvalMany(ref env, function, kinds, depth);
+                else value = EvalMany(ref env, function, body, kinds, depth);
                 PlainKind result = way.Result;
                 return result is PlainKind.Any or PlainKind.Number || result == PlainKind.Int && IsWhole(value) ? value : Bail();
             }
 
             // Kept apart, so the usual call of one or two values doesn't pay for the stackalloc's guard.
             [MethodImpl(MethodImplOptions.NoInlining)]
-            private double EvalMany(ref NumberEnv env, UserFunction function, PlainKind[] kinds, int depth)
+            private double EvalMany(ref NumberEnv env, UserFunction function, NumberCode body, PlainKind[] kinds, int depth)
             {
                 Span<double> values = stackalloc double[args.Length];
                 for (int i = 0; i < values.Length; i++) values[i] = Checked(args[i].Eval(ref env), kinds[i]);
-                Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
-                var inner = new NumberEnv { Args = values, Scope = function.Closure, Depth = depth };
+                var inner = new NumberEnv { Args = values, Scope = function.Closure, Depth = depth, Run = env.Run };
                 return body.Eval(ref inner);
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             private static double Checked(double x, PlainKind kind) =>
                 kind is PlainKind.Number or PlainKind.Any || kind == PlainKind.Int && IsWhole(x) ? x : Bail();
+
+            /// <summary>The checks of a call the first time it is made in a run: what the name finds, and whether it can be called straight.</summary>
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private Checked_ Look(ref NumberEnv env)
+            {
+                Scope scope = env.Scope;
+                UserFunction function = seen is { } was ? scope.SeenFunction(name, was) : null;
+                if (function == null) function = Find(scope);
+                UserFunction.DirectCall way = direct;
+                if (!ReferenceEquals(directFor, function) || !function.StillDirect(way)) way = Prepare(function);
+                // Reaching it once in a run is enough: the trace keeps a set.
+                Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
+                return last = new Checked_(env.Run, scope, function, way, body);
+            }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
             private UserFunction.DirectCall Prepare(UserFunction function)
