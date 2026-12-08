@@ -1,0 +1,14 @@
+import "change-kind.kscript"
+
+/// One line of a diff: kept, added or removed.
+type Change {
+  kind: ChangeKind
+  text: string
+
+  /// The line as a diff prints it: `  ` kept, `+ ` added, `- ` removed.
+  fn line(): string => match .kind {
+    .kept => "  { .text }"
+    .added => "+ { .text }"
+    .removed => "- { .text }"
+  }
+}

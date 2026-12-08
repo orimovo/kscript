@@ -1,0 +1,28 @@
+import "types/board.kscript"
+import "types/solution.kscript"
+
+/// Solves a board by filling the square with the fewest candidates first, and
+/// backing up whenever a square is left with none. `guesses` counts every digit
+/// tried, so a harder board shows a bigger number.
+fn solve(board: Board): Solution {
+  if not $board->consistent() {
+    return Solution(board: $board, solved: false, guesses: 0)
+  }
+  return @search($board, 0)
+}
+
+fn search(board: Board, guesses: int): Solution {
+  $at = $board->tightest()
+  if $at == -1 {
+    return Solution(board: $board, solved: true, guesses: $guesses)
+  }
+  $tried = $guesses
+  for digit in $board->candidates($at) {
+    $found = @search($board->with($at, $digit), $tried + 1)
+    if $found.solved {
+      return $found
+    }
+    $tried = $found.guesses
+  }
+  return Solution(board: $board, solved: false, guesses: $tried)
+}

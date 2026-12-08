@@ -1,0 +1,29 @@
+import "types/parcel.kscript"
+
+/// The parcels worth the most that fit within `capacity` kilos, each taken
+/// whole or left (the 0/1 knapsack), from a table of the best worth for every
+/// weight up to the capacity.
+fn pack(parcels: Parcel[], capacity: int): Parcel[] {
+  // best[i][k]: the most the first i parcels are worth within k kilos.
+  $best = [(0..=$capacity)->map(fn(_) => 0)]
+  for parcel in $parcels {
+    $last = $best->last()
+    $best = $best->push(
+      (0..=$capacity)->map(fn(kilos) =>
+        $parcel.kilos > $kilos
+          ? $last[$kilos]
+          : [$last[$kilos], $last[$kilos - $parcel.kilos] + $parcel.worth]
+            ->max()
+      )
+    )
+  }
+  $chosen: Parcel[] = []
+  $kilos = $capacity
+  for index in ($parcels->count() - 1)..=0 step -1 {
+    if $best[$index + 1][$kilos] != $best[$index][$kilos] {
+      $chosen = $chosen->prepend($parcels[$index])
+      $kilos -= $parcels[$index].kilos
+    }
+  }
+  return $chosen
+}

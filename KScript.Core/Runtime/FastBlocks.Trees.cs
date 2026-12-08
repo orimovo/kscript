@@ -1548,7 +1548,13 @@ namespace KScript.Runtime
         }
 
         // Whether an expression only reads: nothing in it sets a variable, and there is nothing it can't be seen into.
-        private static bool Pure(ExprNode node) => !Names(node, null) && !node.DescendantsAndSelf().Any(n => n is AssignmentNode);
+        /// <summary>
+        /// True when running the expression can't change what the region's variables hold, so nothing needs reading back
+        /// from their cells. A method called on a variable can: $bag->add(1), where add sets a field, copies a record the
+        /// variable doesn't own yet into its cell first (see Ownership).
+        /// </summary>
+        private static bool Pure(ExprNode node) => !Names(node, null)
+            && !node.DescendantsAndSelf().Any(n => n is AssignmentNode || n is MethodCallNode method && Interpreter.IsPlace(method.Target));
 
         /// <summary>The first tier's delegate for an expression the method doesn't write out.</summary>
         private Val Fallback(ExprNode node, EvalContext ctx, Lex lex, Tree t, List<Expression> code)

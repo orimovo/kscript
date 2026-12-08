@@ -39,6 +39,8 @@ namespace KScript.Language.Formatting
             int[] statementLines = new int[s.LineStarts.Count];
             // Lines inside brackets that carry on the line before (key: cond\n  ? one\n  : other).
             bool[] carriedInBrackets = new bool[s.LineStarts.Count];
+            // The last line inside each bracket that carried on with an operator, by the bracket's opener.
+            var carriedIn = new Dictionary<int, int>();
 
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
@@ -130,8 +132,15 @@ namespace KScript.Language.Formatting
                         {
                             // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
                             // level past the line it carries on, and the lines after it stay there.
-                            indent = lineColumns[lastCodeLine] + (carriedInBrackets[lastCodeLine] ? 0 : options.IndentSize);
+                            // A line carried on after a chain that hangs off an earlier carried line lines up with
+                            // that line, not one level past the chain: `and (0..9)\n  ->count() == 9\nand ...`.
+                            int opener = effective[effective.Count - 1].Opener;
+                            indent = carriedInBrackets[lastCodeLine] ? lineColumns[lastCodeLine]
+                                : carriedIn.TryGetValue(opener, out int carried) && carried > effective[effective.Count - 1].Line
+                                    && StartsWithChain(text, FirstCode(s, lastCodeLine)) ? lineColumns[carried]
+                                : lineColumns[lastCodeLine] + options.IndentSize;
                             carriedInBrackets[line] = true;
+                            carriedIn[opener] = line;
                         }
                         columns = options.Indent ? indent : Columns(raw, options);
                         statementLines[line] = closesKnown ? statementLines[openerLine]
@@ -280,6 +289,14 @@ namespace KScript.Language.Formatting
         }
 
         /// <summary>The line continues the statement on <paramref name="previousLine"/>: that line ends with an operator, or this one starts with one.</summary>
+        /// <summary>Where a line's first code is, or the line's end when it has none.</summary>
+        private static int FirstCode(Scan s, int line)
+        {
+            int start = s.LineStarts[line], end = s.LineEnd(line);
+            while (start < end && s.Text[start] is ' ' or '\t') start++;
+            return start;
+        }
+
         private static bool IsContinuation(Scan s, int previousLine, int first)
         {
             int? last = LastCodeChar(s, s.LineStarts[previousLine], s.LineEnd(previousLine));

@@ -1,0 +1,56 @@
+/// A binary min-heap: `push` adds a value with a priority and `pop` takes
+/// the value with the lowest one, each in time that grows with the log of
+/// how many it holds.
+type Heap {
+  priorities: number[] = []
+  values: list = []
+
+  fn count(): int => .priorities->count()
+
+  fn push(priority: number, value: any) {
+    .priorities = .priorities->push($priority)
+    .values = .values->push($value)
+    $at = .count() - 1
+    while $at > 0 {
+      $up = ($at - 1) ~/ 2
+      if .priorities[$up] <= .priorities[$at] {
+        break
+      }
+      .swap($at, $up)
+      $at = $up
+    }
+  }
+
+  /// The value with the lowest priority, taken out of the heap.
+  fn pop(): any {
+    $top = .values[0]
+    $last = .count() - 1
+    .swap(0, $last)
+    .priorities = .priorities->take($last)
+    .values = .values->take($last)
+    $at = 0
+    while true {
+      $smallest = $at
+      for child in [$at * 2 + 1, $at * 2 + 2] {
+        if $child < $last and .priorities[$child] < .priorities[$smallest] {
+          $smallest = $child
+        }
+      }
+      if $smallest == $at {
+        break
+      }
+      .swap($at, $smallest)
+      $at = $smallest
+    }
+    return $top
+  }
+
+  fn swap(first: int, second: int) {
+    $priority = .priorities[$first]
+    .priorities[$first] = .priorities[$second]
+    .priorities[$second] = $priority
+    $value = .values[$first]
+    .values[$first] = .values[$second]
+    .values[$second] = $value
+  }
+}

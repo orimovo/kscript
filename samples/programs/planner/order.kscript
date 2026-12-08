@@ -1,0 +1,65 @@
+import "types/step.kscript"
+
+/// The steps in an order that runs each after the steps it waits on (Kahn's
+/// topological sort), taking ready steps alphabetically. Throws when steps
+/// wait on each other in a loop.
+fn build_order(steps: Step[]): string[] {
+  $waiting = $steps
+    ->to_map(fn(step) => $step->name())
+    ->map(fn(step) => $step->after()->count())
+  $unlocks: map = {}
+  for step in $steps {
+    for before in $step->after() {
+      $unlocks[$before] = ($unlocks[$before] ?? [])->push($step->name())
+    }
+  }
+  $ready = $waiting->keys()->filter(fn(name) => $waiting[$name] == 0)->sort()
+  $order: string[] = []
+  while $ready->count() > 0 {
+    $next = $ready->first()
+    $ready = $ready->skip(1)
+    $order = $order->push($next)
+    for later in $unlocks[$next] ?? [] {
+      $waiting[$later] -= 1
+      if $waiting[$later] == 0 {
+        $ready = $ready->push($later)->sort()
+      }
+    }
+  }
+  if $order->count() < $steps->count() {
+    $stuck = $waiting->keys()->filter(fn(name) => not ($name in $order))->sort()
+    throw Validation "These steps wait on each other: { $stuck->join(', ') }"
+  }
+  return $order
+}
+
+/// When each step can finish at the earliest, with as many workers as it
+/// takes, and the longest chain of steps that decides the whole build's time
+/// (the critical path).
+fn critical_path(steps: Step[]): map {
+  $by_name = $steps->to_map(fn(step) => $step->name())
+  $finish: map = {}
+  $through: map = {}
+  for name in @build_order($steps) {
+    $step = $by_name[$name]
+    $start = 0
+    $before = null
+    for earlier in $step->after() {
+      if $finish[$earlier] > $start {
+        $start = $finish[$earlier]
+        $before = $earlier
+      }
+    }
+    $finish[$name] = $start + $step->hours()
+    $through[$name] = $before
+  }
+  $last = $finish
+    ->keys()
+    ->sort(by: fn(name) => [-$finish[$name], $name])
+    ->first()
+  $chain = [$last]
+  while $through[$chain->first()] != null {
+    $chain = $chain->prepend($through[$chain->first()])
+  }
+  return { hours: $finish[$last], chain: $chain }
+}

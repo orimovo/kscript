@@ -1,0 +1,67 @@
+// Edit distance, a line diff and van packing: three dynamic programming
+// tables, run whole and timed on bigger inputs.
+import "../diff/distance.kscript"
+import "../diff/lines.kscript"
+import "../diff/packing.kscript"
+import "../diff/types/parcel.kscript"
+
+describe(name: 'Text diff') {
+  test(name: 'finds distances, a recipe diff and a van load') {
+    $result = @run_script('../diff/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      kitten to sitting: 3 edits
+      flaw to lawn: 2 edits
+      same to same: 0 edits
+      chekc: did you mean check?
+      relase: did you mean release?
+      tset: did you mean test?
+      deploy: did you mean nothing close?
+      Recipe changes:
+          Preheat the oven
+        - Mix the flour and sugar
+        + Mix the flour, sugar and salt
+          Add two eggs
+        - Bake for 20 minutes
+        + Add the milk
+        + Bake for 25 minutes
+          Leave to cool
+      5 lines changed
+      Van for 20 kg: lamp, clock, mirror (20 kg, worth 90)
+      Van for 35 kg: lamp, rug, clock, mirror (35 kg, worth 135)
+      ```)
+  }
+
+  test(name: 'stays quick on long words') {
+    $from = 'the quick brown fox jumps over the lazy dog'
+    $to = 'the quack brown box jumped over a lazy cat'
+    budget(runs: 5, within: 60ms) {
+      expect(@edit_distance($from, $to), equals: 10)
+    }
+  }
+
+  test(name: 'stays quick diffing a long text') {
+    $old = (1..=120)->map(fn(line) => "line { $line }")
+    $new = $old->filter(fn(line) => not $line->ends_with('7'))->push('the end')
+    budget(runs: 3, within: 400ms) {
+      $changes = @diff_lines($old, $new)
+      expect(
+        $changes->count_of(fn(change) => $change.kind == .removed),
+        equals: 12
+      )
+    }
+  }
+
+  test(name: 'stays quick packing many parcels') {
+    $parcels: Parcel[] = (1..=30)->map(fn(number) =>
+      Parcel(
+        label: "parcel { $number }",
+        kilos: $number % 7 + 2,
+        worth: $number % 11 + 5
+      )
+    )
+    budget(runs: 3, within: 250ms) {
+      expect(@pack($parcels, 50)->sum(.kilos) <= 50, same: true)
+    }
+  }
+}
