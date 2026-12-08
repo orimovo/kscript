@@ -12,6 +12,18 @@ fn zero_first_untyped(items: any) {
   return $items
 }
 
+// A loop makes the body a quick block: the rename copies the record into the
+// block's own place for $board.
+fn renamed_then_read_in_a_loop(): string {
+  $board = Board()
+  $board->rename('loop')
+  $seen = ''
+  while $seen == '' {
+    $seen = $board.name
+  }
+  return $seen
+}
+
 fn rename_key(settings: map) {
   $settings.theme = 'dark'
   return $settings
@@ -248,6 +260,10 @@ describe(name: 'Records') {
     $first->rename('first')
     expect($first.name, same: 'first')
     expect($second.name, same: 'copy')
+  }
+
+  test(name: 'a method that changes its record is seen by a loop after it') {
+    expect(@renamed_then_read_in_a_loop(), same: 'loop')
   }
 
   test(name: 'a list field of a copied record changes on its own') {

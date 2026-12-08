@@ -471,6 +471,41 @@ namespace KScript.Runtime
             lock (vars) SetValue(name, stored);
         }
 
+        /// <summary>
+        /// As <see cref="TryAssignPlain"/>, and also for a variable declared with a plain type that the value already is
+        /// (<c>$used: set</c> given a set, <c>$count: int</c> a whole number), which converting would give back as it is:
+        /// <c>$used += $digit</c> in a loop then costs what it does on an untyped variable.
+        /// </summary>
+        internal bool TryAssignKept(string name, object value)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object old) || old is FieldBinding) return false;
+                    if (s.constants != null && s.constants.Contains(name)) return false;
+                    if (s.types != null && s.types.TryGetValue(name, out string type) && !AlreadyOf(type, value)) return false;
+                    s.SetValue(name, value);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool AlreadyOf(string type, object value) => type switch
+        {
+            "any" => true,
+            "set" => value is SetValue,
+            "list" => value is List<object>,
+            "map" => value != null && value.GetType() == typeof(Dictionary<string, object>),
+            "string" => value is string,
+            "bool" => value is bool,
+            "number" or "float" => value is double,
+            "int" => value is double whole && Math.Truncate(whole) == whole && !double.IsInfinity(whole),
+            _ => false,
+        };
+
         /// <summary>Whether <see cref="TryAssignPlain"/> would set the variable, without setting it.</summary>
         internal bool CanAssignPlain(string name)
         {

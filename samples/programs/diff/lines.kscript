@@ -1,0 +1,42 @@
+import "types/change.kscript"
+import "types/change-kind.kscript"
+
+/// The changes that turn `old` into `new`, keeping the longest run of lines
+/// the two share in order (a longest common subsequence).
+fn diff_lines(old: string[], new: string[]): Change[] {
+  // longest[i][j]: the most lines old from i and new from j share in order.
+  $longest = (0..=$old->count())
+    ->map(fn(_) => (0..=$new->count())->map(fn(_) => 0))
+  for row in ($old->count() - 1)..=0 step -1 {
+    for column in ($new->count() - 1)..=0 step -1 {
+      $longest[$row][$column] = $old[$row] == $new[$column]
+        ? $longest[$row + 1][$column + 1] + 1
+        : [$longest[$row + 1][$column], $longest[$row][$column + 1]]->max()
+    }
+  }
+  $changes: Change[] = []
+  $row = 0
+  $column = 0
+  while $row < $old->count() and $column < $new->count() {
+    if $old[$row] == $new[$column] {
+      $changes = $changes->push(Change(kind: .kept, text: $old[$row]))
+      $row += 1
+      $column += 1
+      continue
+    }
+    if $longest[$row + 1][$column] >= $longest[$row][$column + 1] {
+      $changes = $changes->push(Change(kind: .removed, text: $old[$row]))
+      $row += 1
+      continue
+    }
+    $changes = $changes->push(Change(kind: .added, text: $new[$column]))
+    $column += 1
+  }
+  for line in $old->skip($row) {
+    $changes = $changes->push(Change(kind: .removed, text: $line))
+  }
+  for line in $new->skip($column) {
+    $changes = $changes->push(Change(kind: .added, text: $line))
+  }
+  return $changes
+}

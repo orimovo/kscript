@@ -1,0 +1,69 @@
+/// A 9 by 9 sudoku board, read row by row. 0 is an empty square.
+type Board {
+  squares: int[]
+
+  /// The digits no square in the same row, column or box already holds.
+  fn candidates(at: int): int[] {
+    $row = ($at ~/ 9) * 9
+    $column = $at % 9
+    $box = ($at ~/ 27) * 27 + ($column ~/ 3) * 3
+    $used: set = []
+    for step in 0..9 {
+      $used += .squares[$row + $step]
+      $used += .squares[$column + $step * 9]
+      $used += .squares[$box + ($step ~/ 3) * 9 + $step % 3]
+    }
+    return (1..=9)->filter(fn(digit) => not ($digit in $used))
+  }
+
+  /// The empty square with the fewest candidates, or -1 when the board is full.
+  fn tightest(): int {
+    $best = -1
+    $fewest = 10
+    for at in 0..81 {
+      if .squares[$at] != 0 {
+        continue
+      }
+      $count = .candidates($at)->count()
+      if $count < $fewest {
+        $best = $at
+        $fewest = $count
+      }
+    }
+    return $best
+  }
+
+  fn filled(): int => 81 - .squares->count_of(0)
+  fn row(index: int): int[] => .squares->slice($index * 9, $index * 9 + 9)
+
+  /// True when every row, column and box holds each digit once.
+  fn valid(): bool => (0..9)->all(fn(index) =>
+    .row($index)->unique()->count() == 9
+      and (0..9)
+        ->map(fn(row) => .squares[$row * 9 + $index])
+        ->unique()
+        ->count() == 9
+      and (0..9)
+        ->map(fn(step) =>
+          .squares[($index ~/ 3) * 27 + ($index % 3) * 3 + ($step ~/ 3) * 9 + $step % 3]
+        )
+        ->unique()
+        ->count() == 9
+  )
+
+  /// The board as nine lines of digits.
+  fn rows(): string[] => (0..9)->map(fn(index) => .row($index)->join(''))
+
+  /// True when no given digit clashes with another in its row, column or box.
+  fn consistent(): bool => (0..81)->all(fn(at) => .squares[$at] == 0
+    or .squares[$at] in .without($at)->candidates($at))
+
+  /// The same board with one square emptied.
+  fn without(at: int): Board => .with($at, 0)
+
+  /// The same board with one square set.
+  fn with(at: int, digit: int): Board => Board(squares: .squares->replace_at(
+    $at,
+    $digit
+  ))
+}

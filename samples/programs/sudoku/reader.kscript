@@ -1,0 +1,9 @@
+import "types/board.kscript"
+
+/// Reads nine lines of digits, with `.` for an empty square.
+fn read_board(text: string): Board => Board(
+  squares: $text
+    ->lines()
+    ->flat_map(fn(line) => $line->chars())
+    ->map(fn(mark) => $mark == '.' ? 0 : $mark->to_int())
+)

@@ -1020,8 +1020,9 @@ namespace KScript.Runtime
                             lex.Region.Assign("loop");
                             body.Declare("loop");
                         }
-                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item.
-                        if (HasEcho(e)) body.Declare(DotMembers.LoopItemVariable);
+                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item;
+                        // a .name in the body reads the item's member before the record's own (see DotMembers).
+                        if (HasEcho(e) || ReadsDot(e)) body.Declare(DotMembers.LoopItemVariable);
                         if (!Declarations(e.Children, body)) return false;
                         break;
                     }
@@ -1052,6 +1053,20 @@ namespace KScript.Runtime
             DecodedText origin = e.GetAttribute("value")?.Value;
             return ComponentScript.HtmlBlock(fn, origin) is not { Error: null } && ComponentScript.StyleBlock(fn, origin) is not { Error: null }
                 && ComponentScript.SourceBlock(fn, origin) is not { Error: null };
+        }
+
+        /// <summary>True when the element's code may hold a leading-dot member (<c>.name</c>), which reads the loop's item.</summary>
+        private bool ReadsDot(MarkupElement e)
+        {
+            string text = module.Source?.Text;
+            if (text == null || e.Span.Start < 0 || e.Span.End > text.Length) return true;
+            for (int i = e.Span.Start; i < e.Span.End - 1; i++)
+            {
+                if (text[i] != '.' || !(char.IsLetter(text[i + 1]) || text[i + 1] == '_')) continue;
+                char before = i > 0 ? text[i - 1] : ' ';
+                if (!(char.IsLetterOrDigit(before) || before is '_' or ')' or ']' or '}' or '\'' or '"' or '.')) return true;
+            }
+            return false;
         }
 
         private bool ReadsLoop(MarkupElement e)
@@ -1604,7 +1619,7 @@ namespace KScript.Runtime
             if (scope.TryGet(name, out object outer))
             {
                 object combined = Combined(outer, v, binary, node, ctx);
-                if (scope.TryAssignPlain(name, combined)) return;
+                if (scope.TryAssignKept(name, combined)) return;
             }
             it.AssignValue(node, v, Materialize(env, lex), ctx, false);
         }
@@ -2006,7 +2021,8 @@ namespace KScript.Runtime
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
-            if (lex != null && node is LambdaNode && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
+            if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
+                && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
             Expr core;
             try
             {
@@ -2105,6 +2121,29 @@ namespace KScript.Runtime
                 return env.Scope.TryPeekList(name, out List<object> list) ? list : read(env);
             };
         }
+
+        /// <summary>A name's value from the slots, else the scope, else null: for names that may not be there at all.</summary>
+        private static Expr Lookup(string name, Lex lex)
+        {
+            int[] candidates = lex?.Candidates(name) ?? Array.Empty<int>();
+            return env =>
+            {
+                foreach (int c in candidates)
+                {
+                    object value = env.Slots[c].Value;
+                    if (value != Unset) return value;
+                }
+                return env.Scope.TryGet(name, out object found) ? found : null;
+            };
+        }
+
+        /// <summary>The field a <c>.name</c> or <c>.name[...]</c> reads, and the index, when it is only that.</summary>
+        private static (string, ExprNode)? DotField(LambdaNode dot) => dot.Body switch
+        {
+            MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m => (m.Name, null),
+            IndexNode { Target: MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m } i => (m.Name, i.Index),
+            _ => null,
+        };
 
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
         {
@@ -2230,6 +2269,30 @@ namespace KScript.Runtime
                         var dict = new Dictionary<string, object>();
                         for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
                         return dict;
+                    };
+                }
+
+                case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, ExprNode at):
+                {
+                    // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
+                    // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
+                    // with every slot copied into it, which made each read cost as much as a dozen statements.
+                    Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
+                    Expr key = at == null ? null : Compile(at, ctx, lex);
+                    return env =>
+                    {
+                        object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
+                        if (owner is Dictionary<string, object> map && map.TryGetValue(field, out object value))
+                        {
+                            if (key == null) return value;
+                            object k = key(env);
+                            if (value is List<object> list && k is double d && d == Math.Floor(d))
+                            {
+                                int i = d < 0 ? (int)d + list.Count : (int)d;
+                                if (i >= 0 && i < list.Count) return list[i];
+                            }
+                        }
+                        return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
                     };
                 }
 

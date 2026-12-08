@@ -757,6 +757,38 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AFunctionThatMayGiveNullOpensABlock()
+        {
+            // string? before the brace is the return type, so the body is a block the scan and the parser agree on.
+            string text = Lines(
+                "fn closest(typed: string): string? {",
+                "  if $typed == '' {",
+                "    return null",
+                "  }",
+                "  return $typed",
+                "}");
+            Assert.Equal(text, Fmt(text));
+            Assert.Equal(CodeFormatter.ParserBlocks(text), CodeFormatter.ScannedBlocks(text));
+        }
+
+        [Fact]
+        public void AnOperatorLineAfterAChainLinesUpWithTheOperatorLineBeforeIt()
+        {
+            // Inside brackets, the second `and` sits under the first, not one level past the chain between them.
+            string text = Lines(
+                "$ok = $digits->all(fn(index) =>",
+                "  $index > 0",
+                "    and $digits",
+                "      ->map(fn(digit) => $digit * 2)",
+                "      ->count() == 9",
+                "    and $digits",
+                "      ->unique()",
+                "      ->count() == 9",
+                ")");
+            Assert.Equal(text, Fmt(text));
+        }
+
+        [Fact]
         public void ALongCallbackMovesBetweenItsCallsBracketsInOnePiece()
         {
             // The callback stays whole on its own line rather than breaking after its =>.
