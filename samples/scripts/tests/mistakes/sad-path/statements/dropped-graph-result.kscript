@@ -1,4 +1,4 @@
-// expect check: warning KS2003 at 9:3: ->connect() doesn't change $roads: graphs never change, so it gives a new graph, and this line throws it away. Keep it: $roads = $roads->connect('London', 'Bath').
+// expect check: warning KS2003 at 9:3: ->connect(..., new) leaves $roads as it is and gives a changed copy, which this line throws away. Leave out new to change $roads, or keep the copy: $copy = $roads->connect('London', 'Bath', new).
 // expect fix: Write $roads = ...
 // expect check: warning KS2003 at 11:3: ->add() doesn't change $seen: sets never change, so it gives a new set, and this line throws it away. Keep it: $seen = $seen->add('Bath').
 // expect fix: Write $seen = ...
@@ -6,7 +6,7 @@
 
 fn plan() {
   $roads: graph = []
-  $roads->connect('London', 'Bath')
+  $roads->connect('London', 'Bath', new)
   $seen = ['London'] as set
   $seen->add('Bath')
   // Both are as they were: the lines above threw their new values away.

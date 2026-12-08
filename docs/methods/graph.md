@@ -33,8 +33,8 @@ echo $road.lit        // true because a bare flag is true
 
 ```kscript
 $plan: graph = []
-$plan = $plan->add('Bath', x: 1, y: 0)
-$plan = $plan->connect('Bath', 'Leeds', 3)
+$plan->add('Bath', x: 1, y: 0)
+$plan->connect('Bath', 'Leeds', 3)
 echo $plan->nodes()                   // ['Bath', 'Leeds'] because connect added Leeds
 echo $plan->position(of: 'Bath')      // { x: 1, y: 0 } because add placed it there
 ```
@@ -76,7 +76,7 @@ for town in $roads {
 }
 ````
 
-Graph methods never change the graph they are called on. A method such as `->connect()` or `->remove()` gives a new graph, so you keep the result or chain the next method onto it. The new graph shares what it can with the old one, so building a big graph a step at a time stays quick.
+`->add()`, `->connect()`, `->disconnect()` and `->remove()` change the graph they are called on, as setting a map's field changes the map, so `$plan->connect('Bath', 'Leeds')` needs no `$plan =` in front. Each gives the graph back too, so they chain. Give them `new` to leave the graph as it is and get a changed copy instead: `$detour = $plan->connect('Bath', 'York', new)`. Every other method gives a new graph. A new graph shares what it can with the old one, so building a big graph a step at a time stays quick.
 
 **Edges.** An edge has `.from`, `.to` and `.value`, `.weight` when its value is a number, and its value's own fields when it carries a map or a record. In a two-way graph an edge is read from the node you asked about, so `->edges(from: 'Bath')` gives edges whose `.from` is Bath.
 
@@ -94,14 +94,16 @@ Graph methods never change the graph they are called on. A method such as `->con
 
 ## ->add()
 
-`->add(node, x:, y:)` gives a new graph with the node added and no edges yet. With `x:` and `y:` the node is placed there too, which [`->position()`](#-position) reads back. A node the graph has already stays as it is:
+`->add(node, x:, y:, new)` adds the node to the graph, with no edges yet. With `x:` and `y:` the node is placed there too, which [`->position()`](#-position) reads back. A node the graph has already stays as it is:
 
 ```kscript
 $stops: graph = []
-$stops = $stops->add('Leeds')->add('York', x: 4, y: 2)
-echo $stops->nodes()                 // ['Leeds', 'York']
+$stops->add('Leeds')->add('York', x: 4, y: 2)
+echo $stops->nodes()                 // ['Leeds', 'York'] because each add changed $stops
 echo $stops->position(of: 'York')    // { x: 4, y: 2 } because add placed York there
 echo $stops->add('Leeds')->count()   // 2 because Leeds is in the graph already
+echo $stops->add('Hull', new)->count()   // 3 because new added Hull to a copy
+echo $stops->count()                 // 2 because new left $stops as it was
 ```
 
 
@@ -129,20 +131,23 @@ echo $laid->position(of: 9)   // { x: 12, y: 12 } because 9 is two steps across 
 
 ## ->connect()
 
-`->connect(from, to, value)` gives a new graph with an edge from one node to the other, adding either node when it's new. `value` is what the edge carries: a number, text, a map or a record. Connecting two nodes again replaces their edge:
+`->connect(from, to, value, new)` adds an edge from one node to the other, adding either node when it's new. `value` is what the edge carries: a number, text, a map or a record. Connecting two nodes again replaces their edge:
 
 ```kscript
 $roads: graph = []
-$roads = $roads->connect('London', 'Oxford', 57)->connect('Oxford', 'Bath', 70)
+$roads->connect('London', 'Oxford', 57)->connect('Oxford', 'Bath', 70)
 echo $roads->nodes()                                             // ['London', 'Oxford', 'Bath']
 echo $roads->connect('London', 'Oxford', 60)->edge(from: 'London', to: 'Oxford').weight   // 60 because the new edge replaced the old one
+$detour = $roads->connect('Bath', 'Bristol', 19, new)
+echo $roads->count()                                             // 3 because new left $roads as it was
+echo $detour->count()                                            // 4 because the copy has Bristol
 ```
 
 In a one-way graph, `both` adds the edge back the other way too:
 
 ```kscript
 $jobs: graph(directed) = []
-$jobs = $jobs->connect('a', 'b', both)
+$jobs->connect('a', 'b', both)
 echo $jobs->neighbours(of: 'b')   // ['a'] because both added b -> a as well
 ```
 
@@ -186,13 +191,13 @@ echo $net->cycles(limit: 1)->count()     // 1
 
 ## ->disconnect()
 
-`->disconnect(from, to)` gives a new graph without the edge between the two nodes, as if a road were closed. Both nodes stay in the graph, even if nothing else joins them now, so you can still ask how far apart they are:
+`->disconnect(from, to, new)` takes away the edge between the two nodes, as if a road were closed. Both nodes stay in the graph, even if nothing else joins them now, so you can still ask how far apart they are:
 
 ```kscript
 $wires = [['a', 'b'], ['b', 'c']] as graph
-$cut = $wires->disconnect('a', 'b')
-echo $cut->edges()->count()   // 1 because only the b-c wire is left
-echo $cut->count()            // 3 because a stays, with no edges
+$wires->disconnect('a', 'b')
+echo $wires->edges()->count()   // 1 because only the b-c wire is left
+echo $wires->count()            // 3 because a stays, with no edges
 ```
 
 
@@ -423,13 +428,15 @@ echo $plan->position(of: 'Leeds')   // null because Leeds was added without a pl
 
 ## ->remove()
 
-`->remove(nodes...)` gives the graph without those nodes and every edge that touches them, as if a station closed and took its lines with it. Use [`->disconnect()`](#-disconnect) to take away one edge and keep the nodes:
+`->remove(nodes, new)` takes away a node, or each node of a list or set, and every edge that touches them, as if a station closed and took its lines with it. Use [`->disconnect()`](#-disconnect) to take away one edge and keep the nodes:
 
 ```kscript
 $wires = [['a', 'b'], ['b', 'c'], ['c', 'd']] as graph
-$cut = $wires->remove('b')
-echo $cut->nodes()              // ['a', 'c', 'd'] because b is gone
+$cut = $wires->remove('b', new)
+echo $cut->nodes()              // ['a', 'c', 'd'] because b is gone from the copy
 echo $cut->edges()->count()     // 1 because only c-d doesn't touch b
+$wires->remove(['a', 'd'])
+echo $wires->nodes()            // ['b', 'c'] because a list removes each of its nodes
 ```
 
 

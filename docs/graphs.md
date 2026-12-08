@@ -48,14 +48,14 @@ When the nodes come from data, such as rows from a database, build the graph a s
 
 ```kscript
 $network: graph = []
-$network = $network->connect('Leeds', 'York', 25)
-$network = $network->connect('York', 'Hull', 38)
-$network = $network->add('Whitby', x: 9, y: 1)
+$network->connect('Leeds', 'York', 25)
+$network->connect('York', 'Hull', 38)
+$network->add('Whitby', x: 9, y: 1)
 echo $network->nodes()            // ['Leeds', 'York', 'Hull', 'Whitby'] because connect added three towns and add one more
 echo $network->edges()->count()   // 2 because Whitby has no road yet
 ```
 
-Graph methods never change the graph they are called on: `->connect()` gives a new graph, so keep the result. The new graph shares what it can with the old one, so building a big graph one edge at a time stays quick.
+`->add()`, `->connect()`, `->disconnect()` and `->remove()` change the graph they are called on, as setting a map's field changes the map, so there is no `$network =` to write. Give them `new` to keep the graph as it is and get a changed copy: `$plan = $network->connect('Hull', 'Whitby', new)`. Building a big graph one edge at a time stays quick, because each change shares what it can with the graph before it.
 
 ### Reading a list as a graph
 

@@ -5,6 +5,7 @@
 "1IkoDsAh4eHTDXxtQgKel9":"<a href=\"#the-middle-of-a-graph\">グラフの中間</a>",
 "1N_-5JllPTd6V5Dcm2U3nf":"<a href=\"../guide/graphs/putting-jobs-in-order.html\">ジョブの順序付け</a>",
 "1haXDpjGNDqhUYJSC3yu3x":"<a href=\"../guide/graphs/drawing-a-graph.html\">グラフの描画</a>",
+"29akS87ZdJ2S4tywLaNxVa":"<code>-&gt;add()</code>、<code>-&gt;connect()</code>、<code>-&gt;disconnect()</code>、<code>-&gt;remove()</code> は、マップのフィールドを設定するとマップが変わるのと同じように、呼び出したグラフを変更します。そのため <code>$network =</code> を書く必要はありません。グラフをそのままにして変更したコピーを受け取るには <code>new</code> を渡します: <code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>。変更のたびに前のグラフと共有できる部分を共有するので、大きなグラフを辺ごとに作っても速いままです。",
 "2XqOWbZ8RfB1EQNleJEpUj":"各エッジが「前に来る」ことを意味する一方向グラフでは、->order() は、各ジョブがそれが待つジョブの後に来る順序でノードを返します。ビルドツールやレシピが最初に実行すべきことを決める際に使われる方法です…",
 "36Lmm2wDGpJdnyWujplN2G":"最適な経路の探索",
 "4-wdcHxMH4dr9sFsNiXkuQ":"<a href=\"../guide/graphs/the-middle-of-a-graph.html\">グラフの中間</a>",
