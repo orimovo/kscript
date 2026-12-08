@@ -79,12 +79,24 @@ namespace KScript.Language.Tests.Editor
                 "type Reading with [string] {\n  pattern: /^[0-9]+ (cm|mm)$/\n\n  fn scaled(by: int): int => $by\n}\n\ntype Metric with [Reading] {\n  pattern: /^[0-9]+ cm$/\n\n  fn scaled(by: int): int => 1\n}\necho Metric('12 cm')->scaled(2)\n",
                 DoesNotReport("KS6004"));
 
+            // A child type reading its own groups into a record (one file here, each type in its own in a real project), overriding a base method whose
+            // parameter it doesn't use:
+            // .group() is the pattern's, not KScript.Cache's ->group(), and the unused fn parameter isn't reported,
+            // wherever the caret is.
+            foreach ((int at, string text) in Carets("type Sum { x: number, y: number }\n\ntype Line with [string] {\n  pattern: /^(?<name>[A-Z]+) is .+$/\n\n  fn sum(find: fn): Sum => $find(.group('name'))\n}\n\n"
+                + "type AtLine with [Line] {\n  pattern: /^(?<name>[A-Z]+) is at (?<x>-?\\d+),(?<y>-?\\d+)$/\n\n  fn sum(¦find¦: ¦fn¦): Sum =>\n    Sum(x: .¦group¦('x')->to_int(), y: .group('y')¦->to_int())\n}\n"
+                + "echo Line('A is at 1,2')->sum(fn(name) => $name)\n"))
+                yield return Script($"groups-child-into-record-{at}", text, Expect.All(DoesNotReport("KS3009"), DoesNotReport("KS6004"), DoesNotReport("KS5005"), DoesNotReport("KS5009"), ReportsNoErrors()));
+
             yield return Script("groups-misspelt-fix", Measure(".group('amo‸unts')"), FixWrites("Change to 'amount'", "  fn read(): string? => .group('amount')"));
 
             // The method itself: after the dot in the type, after -> on a value, with its own help.
             yield return Script("groups-method-after-dot", Measure(".gro‸"), ShowsAfterTyping(null, "group"));
             yield return Script("groups-method-after-arrow", Measure("$this->gro‸"), ShowsAfterTyping(null, "group"));
             yield return Script("groups-hover", Measure(".gr‸oup(1)"), Hovers("->group('divisor')"));
+            // The signature names the type the method is on, like any other method, never as a @command.
+            yield return Script("groups-hover-signature", Measure(".gr‸oup(1)"), Expect.All(Hovers("Measure->group(which: int|string, raw: bool = false): string"), HoverOmits("@group")));
+            yield return Script("groups-hover-signature-arrow", Measure("$this->gr‸oup(1)"), Hovers("Measure->group(which: int|string"));
             yield return Script("groups-signature", Measure(".group(‸)"), SignatureShows("raw"));
             yield return Script("groups-no-pattern", "type Label with [string] {\n  max: 20\n\n  fn read(): string => .group‸(1)\n}\necho Label('hi')->read()\n",
                 Reports("KS5005"));
