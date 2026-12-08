@@ -1,0 +1,44 @@
+import KScript.Cache
+
+/// A sheet of cells read from its lines, one `ADDRESS = formula` a line.
+/// Each cell is worked out once, from the cells it reads, and kept.
+type Sheet {
+  construct({ name: string, lines: string[] }) {
+    .cells = (.lines as Cell[])->to_map(fn(cell) => $cell->address())
+  }
+
+  cells: map
+
+  /// The value of the cell at `address`. A cell nothing fills in is 0.
+  fn value(address: string): number => $cache->remember("{ .name }:{ $address }", fn() =>
+    .cells->has($address) ? .cells[$address]->value(fn(other) => .value($other)) : 0
+  )
+
+  /// Which cell reads which: an edge from each cell to every cell that
+  /// reads it.
+  fn links(): graph {
+    $links: graph(directed) = []
+    for address, cell in .cells {
+      $links->add($address)
+      for source in $cell->reads() {
+        $links->connect($source, $address)
+      }
+    }
+    return $links
+  }
+
+  /// The cells in an order where each comes after every cell it reads.
+  fn order(): string[] => .links()->order()
+
+  /// Every cell that changes when `address` changes, nearest first.
+  fn affected_by(address: string): string[] => .links()->walk(from: $address)->skip(1)
+
+  /// A copy of the sheet named `name`, with one cell's formula replaced.
+  fn with_cell(line: string, name: string): Sheet {
+    $changed = Cell($line)
+    $rows = .cells->values()
+      ->map(fn(cell) => $cell->address() == $changed->address() ? $changed : $cell)
+      ->map(fn(cell) => "{ $cell }")
+    return Sheet(name: $name, lines: $rows)
+  }
+}

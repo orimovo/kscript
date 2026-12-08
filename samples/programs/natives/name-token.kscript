@@ -1,0 +1,4 @@
+/// A variable's or function's name, such as rate or max.
+type NameToken with [Token] {
+  pattern: /^[a-z_][a-z0-9_]*$/
+}

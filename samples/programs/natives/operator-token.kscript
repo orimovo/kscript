@@ -1,0 +1,18 @@
+/// An operator between two values: + - * / % or ^.
+type OperatorToken with [Token] {
+  one_of: ['+', '-', '*', '/', '%', '^']
+
+  fn binds(): int => match $value {
+    '+', '-' => 1
+    '*', '/', '%' => 2
+    _ => 3
+  }
+
+  /// True for a minus with no value before it, as in -4 or 2 * -x, which
+  /// negates what follows rather than taking it away.
+  fn negates(): bool =>
+    $value == '-' and (.behind == null or .behind->is_a(OperatorToken) or "{ .behind }" in ['(', ',', '='])
+
+  /// True when a ^ chain reads right to left: 2 ^ 3 ^ 2 is 2 ^ 9.
+  fn right_first(): bool => $value == '^'
+}

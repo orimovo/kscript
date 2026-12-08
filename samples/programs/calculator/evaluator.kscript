@@ -1,0 +1,38 @@
+import KScript.Math
+import "types/node.kscript"
+import "types/node-kind.kscript"
+
+/// The value of a node, with `names` holding the variables set so far.
+fn evaluate(node: Node, names: map): number => match $node.kind {
+  .number => $node.number ?? 0
+  .name => $names[$node.name] ?? throw NotFound "{ $node.name } has no value yet"
+  .negate => -@evaluate($node.parts[0], $names)
+  .binary => @combine($node.name ?? '', @evaluate($node.parts[0], $names), @evaluate($node.parts[1], $names))
+  .call => @call($node.name ?? '', $node.parts->map(fn(part) => @evaluate($part, $names)))
+  _ => throw Value "An assignment has no value of its own"
+}
+
+fn combine(operator: string, left: number, right: number): number => match $operator {
+  '+' => $left + $right
+  '-' => $left - $right
+  '*' => $left * $right
+  '/' => $right == 0 ? throw Value "Division by zero" : $left / $right
+  '%' => $left %% $right
+  _ => $left ** $right
+}
+
+fn call(name: string, values: number[]): number => match $name {
+  'max' => $values->max()
+  'min' => $values->min()
+  'sqrt' => $values[0]->sqrt()
+  'avg' => $values->average()
+  _ => throw NotFound "There is no function called { $name }"
+}
+
+/// Runs every statement in turn and gives back the variables it set, plus
+/// `answer` for the last statement that wasn't an assignment.
+fn run(statements: Node[]): map => $statements->reduce(fn(names, statement) =>
+  $statement.kind == NodeKind.assign
+    ? $names->set($statement.name, @evaluate($statement.parts[0], $names))
+    : $names->set('answer', @evaluate($statement, $names)),
+  {})

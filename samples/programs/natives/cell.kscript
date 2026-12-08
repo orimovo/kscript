@@ -1,0 +1,20 @@
+/// One line of a sheet, such as `B2 = A1 + 4`: a cell's address and the
+/// formula that works out its value.
+type Cell with [string] {
+  pattern: /^(?<address>[A-Z][0-9]+) = (?<formula>.+)$/
+  factory(line) => try each $line |>
+    NumberCell,
+    RangeCell,
+    SumCell,
+    CopyCell,
+    _ => throw Validation "Can't read the formula in '{$line}'"
+
+  /// The cell's address: the part before `=`.
+  fn address(): string => .group('address')
+
+  /// The addresses this cell reads, in the order its formula names them.
+  fn reads(): string[];
+
+  /// The cell's value, given a way to look up the value of any other cell.
+  fn value(lookup: fn): number;
+}

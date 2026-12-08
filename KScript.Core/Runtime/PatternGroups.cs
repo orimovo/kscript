@@ -108,11 +108,28 @@ namespace KScript.Runtime
             return null;
         }
 
+        /// <summary>
+        /// The nearest pattern from <paramref name="type"/> up that names the group <paramref name="which"/>, or null. A
+        /// parent's method reads a group by its name from the parent's own pattern (<c>fn address() => .group('address')</c>
+        /// on a factory's parent) even when the type the factory made has a pattern of its own without that name, as the
+        /// parent's rules were checked against the same text.
+        /// </summary>
+        internal static RegexValue Naming(RefinedType type, object which)
+        {
+            if (which is not string name || IsNumber(name)) return null;
+            for (RefinedType t = type; t != null; t = t.BaseRefinement)
+            {
+                if (t.Rules.Pattern is RegexValue pattern && Keys(pattern).Contains(name, StringComparer.Ordinal)) return pattern;
+            }
+            return null;
+        }
+
         /// <summary>Runs <c>.group(which, raw)</c> on a value of a type with a pattern.</summary>
         internal static object Call(RefinedValue value, RegexValue pattern, CallContext call)
         {
             CallContext bound = ArgumentBinder.Bind(Info, call);
             object which = Values.Unwrap(bound.Arg(0));
+            pattern = Naming(value.Type, which) ?? pattern;
             if (Problem(pattern, value.Type.Name, which) is string problem) throw new KScriptException(problem, ErrorTypes.Value);
             bool raw = bound.Args.Count > 1 && Values.Truthy(bound.Arg(1));
             return Read(pattern, raw ? value.Raw : TypeRules.TextOf(value.Checked), which);

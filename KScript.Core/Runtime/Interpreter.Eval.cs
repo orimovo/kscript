@@ -782,9 +782,12 @@ namespace KScript.Runtime
                     // As in a match statement, $it is the value being matched.
                     Scope arms = scope.Child();
                     arms.Declare("it", subject);
+                    // match .kind { .number => ... }: the arms' words are the enum's, whatever fields the record has.
+                    EnumType slot = match.Arms.Any(a => a.Patterns.Any(p => p is LambdaNode { IsBareDot: true }))
+                        ? DotMembers.EnumOf(this, match.Subject, scope, ctx) : null;
                     foreach (MatchArmNode arm in match.Arms)
                     {
-                        if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => Matches(subject, p, arms, ctx)))
+                        if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => DotMembers.IsWordOf(p, slot, out string word) ? Values.LooseEquals(word, subject) : Matches(subject, p, arms, ctx)))
                             && (arm.Guard == null || Values.Truthy(Evaluate(arm.Guard, arms, ctx))))
                         {
                             return Evaluate(arm.Result, arms, ctx);
@@ -1079,10 +1082,18 @@ namespace KScript.Runtime
                 if (bin.Left is CommandCallNode { ArgumentList: null } l && !CanResolve(l, scope, ctx))
                     return HandleCompare(bin, Evaluate(bin.Right, scope, ctx), l, ctx);
             }
-            object a = Evaluate(bin.Left, scope, ctx);
-            object b = Evaluate(bin.Right, scope, ctx);
+            object a = DotMembers.IsWordOf(bin.Left, ComparedEnum(bin, bin.Right, scope, ctx), out string leftWord) ? leftWord : Evaluate(bin.Left, scope, ctx);
+            object b = DotMembers.IsWordOf(bin.Right, ComparedEnum(bin, bin.Left, scope, ctx), out string rightWord) ? rightWord : Evaluate(bin.Right, scope, ctx);
             return Binary(bin.Operator, a, b, bin, ctx);
         }
+
+        /// <summary>
+        /// <c>.kind == .number</c>: the enum the other side of a comparison is declared as, so a bare <c>.name</c> on this
+        /// side is its word rather than the record's field of that name. Null for any other operator or side.
+        /// </summary>
+        private EnumType ComparedEnum(BinaryNode bin, ExprNode other, Scope scope, EvalContext ctx) =>
+            bin.Operator is "==" or "!=" or "===" or "!==" && (bin.Left is LambdaNode { IsBareDot: true } || bin.Right is LambdaNode { IsBareDot: true })
+                ? DotMembers.EnumOf(this, other, scope, ctx) : null;
 
         /// <summary>
         /// The left of ??: a variable that was never declared, or a field read through null, gives null

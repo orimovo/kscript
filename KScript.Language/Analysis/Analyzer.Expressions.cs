@@ -115,7 +115,7 @@ namespace KScript.Language.Analysis
                     AnalyzeExpr(m.Target, region, scope, ExprContext.Value);
                     TypeShape receiver = Infer(m.Target, region);
                     NoteListItemArguments(m, receiver, region);
-                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region));
+                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region), ValueOrFunction(m.Name, receiver));
                     if (CheckRetiredConstructor(m, receiver, region))
                     {
                         FlushBare(m.Arguments, region, scope);
@@ -503,7 +503,16 @@ namespace KScript.Language.Analysis
                 result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(a.Value.Span), item.Display(), item.ValueChoices, item));
         }
 
-        private void AnalyzeArguments(IEnumerable<ArgumentNode> args, ExpressionRegion region, Scope scope, TypeShape[] lambdaParameters = null)
+        /// <summary>
+        /// True for a list method whose argument is a value or a function (->push(), ->index_of()), not a callback: a
+        /// <c>.name</c> given to it in a method or a loop is the record's or the item's member when that has it, as the
+        /// run reads it (<c>$all->push(.statement())</c>), and only otherwise a function of each item.
+        /// </summary>
+        private static bool ValueOrFunction(string method, TypeShape receiver) =>
+            receiver.Type == KType.List && !LanguageCatalog.Default.MethodsFor(receiver.Type).Where(c => c.Name == method)
+                .SelectMany(c => c.Signatures).SelectMany(sig => sig.Parameters).Any(p => p.FunctionSignature is { IsCallback: true });
+
+        private void AnalyzeArguments(IEnumerable<ArgumentNode> args, ExpressionRegion region, Scope scope, TypeShape[] lambdaParameters = null, bool valueOrFunction = false)
         {
             // What a command does with its text is its own business (@sql binds { } itself), so arguments aren't warned about.
             argumentTexts.UnionWith(args.Select(a => a.Value).OfType<LiteralNode>());
@@ -562,6 +571,12 @@ namespace KScript.Language.Analysis
                 {
                     // @paint(color: .red): what .red is waits for the call to say what the parameter is.
                     pendingDots[arg] = (dot, scope);
+                    continue;
+                }
+                if (valueOrFunction && arg.Value is LambdaNode { DotName: not null } own
+                    && OwnerAt(scope, region.Source.ToSource(own.Span.Start), own.DotName, own.IsBareDot ? OwnerMode.Maybe : OwnerMode.Has) is { } owner)
+                {
+                    AnalyzeOnThis(own, region, scope, owner.Shape);
                     continue;
                 }
                 if (lambdaParameters != null && arg.Value is LambdaNode lambda)
@@ -1175,6 +1190,31 @@ namespace KScript.Language.Analysis
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
             List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
+            // A value of no known type (an item of an untyped list) may be a value of a declared type: its method runs
+            // when the value has it, so a method some declared type has is not unknown: $button->apply_to() in fn(button).
+            // That goes for a type of an imported script's imports too, whose records reach here through its functions,
+            // even when a built-in has a field of that name (Payment's ->month() isn't a date's .month).
+            if (!pipe && candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared)
+            {
+                if (TypeMethodsNamed(name) is { Count: > 0 } declaredBy)
+                {
+                    foreach (Symbol method in declaredBy)
+                    {
+                        result.References.Add(new SymbolReference(method, nameSpan, false, false));
+                    }
+                    return;
+                }
+                if (ReachableTypeMembers().TryGetValue(name, out var owners))
+                {
+                    // It counts as a call of each, so kscript check doesn't call the method unused.
+                    foreach ((string path, string owner) in owners)
+                    {
+                        result.ExternalUses.Add((path, name));
+                        if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
+                    }
+                    return;
+                }
+            }
             if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {
                 return;
@@ -1184,16 +1224,6 @@ namespace KScript.Language.Analysis
             if (candidates.Count == 0 && (receiver.Type is KType.Record or KType.Query && receiver.Instance == null && receiver.Name == null
                 || receiver.Type == KType.Any && !receiver.Declared && importedPackages.Contains("KScript.Data")))
             {
-                return;
-            }
-            // A value of no known type (an item of an untyped list) may be a value of a declared type: its method runs
-            // when the value has it, so a method some declared type has is not unknown: $button->apply_to() in fn(button).
-            if (candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && TypeMethodsNamed(name) is { Count: > 0 } declaredBy)
-            {
-                foreach (Symbol method in declaredBy)
-                {
-                    result.References.Add(new SymbolReference(method, nameSpan, false, false));
-                }
                 return;
             }
             if (candidates.Count == 0)

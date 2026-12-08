@@ -1,0 +1,81 @@
+import "types/node.kscript"
+
+/// Splits a program into its tokens. Spaces only separate them.
+fn tokenize(source: string): Token[] =>
+  $source->find_all(/[0-9]+(\.[0-9]+)?|[a-z_][a-z0-9_]*|[-+*\/%^(),=;]|[^\s]/) as Token[]
+
+/// Reads tokens into nodes, one statement at a time, by precedence climbing:
+/// each operator takes as much on its right as binds more tightly than it.
+type Parser {
+  tokens: Token[]
+  at: int = 0
+
+  /// Every statement of the program, each ended by a ;.
+  fn statements(): Node[] {
+    $all: Node[] = []
+    while .at < .tokens->count() {
+      $all = $all->push(.statement())
+      .expect(';')
+    }
+    return $all
+  }
+
+  private fn statement(): Node {
+    if .peek(1) == '=' {
+      $name = .next()
+      .next()
+      return Node(kind: .assign, name: "{ $name }", parts: [.expression(1)])
+    }
+    return .expression(1)
+  }
+
+  /// An expression whose operators all bind at least as tightly as `least`.
+  private fn expression(least: int): Node {
+    $left = .operand()
+    while .at < .tokens->count() {
+      $token = .tokens[.at]
+      if $token->binds() < $least => break
+      .at += 1
+      $next = ($token as OperatorToken)->right_first() ? $token->binds() : $token->binds() + 1
+      $left = Node(kind: .binary, name: "{ $token }", parts: [$left, .expression($next)])
+    }
+    return $left
+  }
+
+  private fn operand(): Node {
+    $token = .next()
+    if $token->is_a(OperatorToken) and ($token as OperatorToken)->negates() {
+      return Node(kind: .negate, parts: [.expression(3)])
+    }
+    if $token->is_a(NumberToken) => return Node(kind: .number, number: "{ $token }"->to_number())
+    if "{ $token }" == '(' {
+      $inside = .expression(1)
+      .expect(')')
+      return $inside
+    }
+    if not $token->is_a(NameToken) => throw Validation "Expected a value, but found '{ $token }'"
+    if .peek(0) != '(' => return Node(kind: .name, name: "{ $token }")
+    .next()
+    $arguments: Node[] = []
+    while .peek(0) != ')' {
+      $arguments = $arguments->push(.expression(1))
+      if .peek(0) == ',' => .next()
+    }
+    .expect(')')
+    return Node(kind: .call, name: "{ $token }", parts: $arguments)
+  }
+
+  /// The token `ahead` places on, as text, or '' past the end.
+  private fn peek(ahead: int): string => "{ .tokens[.at + $ahead] ?? '' }"
+
+  private fn next(): Token {
+    if .at >= .tokens->count() => throw Validation "The program ends too soon"
+    .at += 1
+    return .tokens[.at - 1]
+  }
+
+  private fn expect(mark: string) {
+    $found = .next()
+    if "{ $found }" != $mark => throw Validation "Expected '{ $mark }', but found '{ $found }'"
+  }
+}

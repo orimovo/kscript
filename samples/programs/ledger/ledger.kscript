@@ -1,0 +1,34 @@
+import "types/payment.kscript"
+import "types/summary.kscript"
+
+/// A payment's own summary: one payment, in or out.
+fn summary_of(payment: Payment): Summary =>
+  $payment.amount > GBP0
+    ? Summary(paid_in: $payment.amount, payments: 1)
+    : Summary(paid_out: -$payment.amount, payments: 1)
+
+/// Every payment's summary added up, by whatever `key` gives for each.
+fn summaries(payments: Payment[], key: fn): map =>
+  $payments->reduce(fn(all, payment) => $all->merge(
+    { [$key($payment)]: @summary_of($payment) },
+    fn(mine, theirs) => $mine + $theirs
+  ), {})
+
+/// The balance after each payment, in date order, starting from `opening`.
+fn balances(payments: Payment[], opening: money): money[] =>
+  $payments->sort(by: .on)->scan(fn(balance, payment) => $balance + $payment.amount, $opening)
+
+/// Memos that come back every month: the same memo in every month the
+/// payments cover.
+fn regulars(payments: Payment[]): string[] {
+  $months = $payments->map(fn(payment) => $payment->month()) as set
+  return $payments
+    ->group_by(.memo)
+    ->filter(fn(paid) => ($paid->map(fn(payment) => $payment->month()) as set) == $months)
+    ->keys()
+    ->sort()
+}
+
+/// The longest gap between two payments from one account.
+fn longest_gap(payments: Payment[]): duration =>
+  $payments->sort(by: .on)->window(2)->map(fn(pair) => $pair[1].on - $pair[0].on)->max()

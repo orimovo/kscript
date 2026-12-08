@@ -1,0 +1,6 @@
+{
+  "name": "programs",
+  // Whole programs, each a few files long, that use many features together.
+  // tests/ runs each one to a known answer and times it with budget(...).
+  "test": { "include": ["tests/**/*.test.kscript"] }
+}

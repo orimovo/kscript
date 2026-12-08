@@ -1,0 +1,23 @@
+/// `C1 = A1 * 3`: two cells or numbers joined by + - * or /.
+type SumCell with [Cell] {
+  pattern: /^[A-Z][0-9]+ = (?<left>[A-Z][0-9]+|-?[0-9]+) (?<op>[-+*\/]) (?<right>[A-Z][0-9]+|-?[0-9]+)$/
+
+  fn reads(): string[] =>
+    [.group('left'), .group('right')]->filter(fn(part) => not $part->is_numeric())
+
+  fn value(lookup: fn): number {
+    $left = .side(.group('left'), $lookup)
+    $right = .side(.group('right'), $lookup)
+    return match .group('op') {
+      '+' => $left + $right
+      '-' => $left - $right
+      '*' => $left * $right
+      _ => $right == 0 ? throw Value "{ .address() } divides by zero" : $left / $right
+    }
+  }
+
+  /// One side of the sum: a number as written, or the value of the cell it
+  /// names.
+  private fn side(part: string, lookup: fn): number =>
+    $part->is_numeric() ? $part->to_number() : $lookup($part)
+}
