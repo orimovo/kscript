@@ -230,9 +230,11 @@ namespace KScript.Pages
         /// <summary>Live blocks and passkey buttons share one delegated browser runtime.</summary>
         private static string AddLiveRuntime(string html)
         {
-            if (!html.Contains("data-ks-live=\"", StringComparison.Ordinal) && !html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
-                && !html.Contains("data-ks-autosave=\"", StringComparison.Ordinal) &&
-                !html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase)) return html;
+            // Most pages have no data-ks- attribute at all: one quick look rules out all three.
+            bool marked = html.Contains("data-ks-", StringComparison.Ordinal) &&
+                          (html.Contains("data-ks-live=\"", StringComparison.Ordinal) || html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
+                           || html.Contains("data-ks-autosave=\"", StringComparison.Ordinal));
+            if (!marked && !html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase)) return html;
             const string tag = "<script src=\"/_ks/live.js\" defer></script>";
             int body = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
             return body >= 0 ? html.Insert(body, tag + "\n") : html + "\n" + tag;
@@ -436,7 +438,7 @@ namespace KScript.Pages
                         else
                         {
                             if (t.IndexOf('{') < 0 && t.IndexOf('}') < 0) sb.Append(t);
-                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscape);
+                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscaper);
                             if (text.Text.Trim().Length > 0) chainMatched = null;
                         }
                         continue;
@@ -475,6 +477,11 @@ namespace KScript.Pages
                     }
 
                     chainMatched = null;
+                    if (!state.SwallowNewline && !state.Markdown && PlanFor(el) is PagePlan plan)
+                    {
+                        RenderPlan(plan, scope, sb, state);
+                        continue;
+                    }
                     RenderElement(el, scope, sb, state);
                 }
                 catch (PageException ex)
@@ -785,6 +792,17 @@ namespace KScript.Pages
             {
                 // The usual loop, over a list's items, without making a pair for each one.
                 string name = names[0], at = indexName?.TrimStart('$');
+                if (!loopVariable && at == null && !state.Markdown && !state.SwallowNewline && PlanForChildren(el) is PagePlan body)
+                {
+                    // A body of plain HTML and text: nothing in it can keep the scope, so one does for every item.
+                    var bodyScope = scope.Child();
+                    for (int i = 0; i < plain.Count; i++)
+                    {
+                        bodyScope.Declare(name, plain[i]);
+                        RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                    }
+                    return plain.Count > 0;
+                }
                 for (int i = 0; i < plain.Count; i++)
                 {
                     var itemScope = scope.Child();

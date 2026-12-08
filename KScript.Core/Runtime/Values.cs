@@ -645,11 +645,16 @@ namespace KScript.Runtime
 
         #region Escaping
 
+        private static readonly System.Buffers.SearchValues<char> HtmlSpecials = System.Buffers.SearchValues.Create("<>&\"'");
+
+        /// <summary><see cref="HtmlEscape"/> as one delegate, so a caller can tell it apart from other escapes.</summary>
+        public static readonly Func<string, string> HtmlEscaper = HtmlEscape;
+
         public static string HtmlEscape(string s)
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
             // Most text has nothing to escape: give it back as it is, without copying it.
-            if (s.AsSpan().IndexOfAny("<>&\"'") < 0) return s;
+            if (s.AsSpan().IndexOfAny(HtmlSpecials) < 0) return s;
             var sb = new StringBuilder(s.Length + 8);
             foreach (char c in s)
             {
@@ -664,6 +669,31 @@ namespace KScript.Runtime
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Writes <paramref name="value"/> as text into <paramref name="sb"/>, HTML-escaped when <paramref name="html"/>
+        /// is true: the same text as <see cref="ToStr"/> then <see cref="HtmlEscape"/>, without the copies between.
+        /// </summary>
+        public static void AppendText(StringBuilder sb, object value, bool html)
+        {
+            switch (value)
+            {
+                case string text:
+                    if (!html || text.AsSpan().IndexOfAny(HtmlSpecials) < 0) sb.Append(text);
+                    else sb.Append(HtmlEscape(text));
+                    return;
+                case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
+                    // A whole number has only digits and a sign: nothing to escape.
+                    Span<char> digits = stackalloc char[24];
+                    ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
+                    sb.Append(digits[..written]);
+                    return;
+                default:
+                    string other = ToStr(value);
+                    sb.Append(html ? HtmlEscape(other) : other);
+                    return;
+            }
         }
 
         #endregion

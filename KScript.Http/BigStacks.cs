@@ -41,19 +41,69 @@ namespace KScript.Http
                 }
             };
             Work.Add(context == null ? run : () => ExecutionContext.Run(context, _ => run(), null));
-            // Every thread is busy (or there are none yet): add one, so a request never waits for another to finish.
             if (Interlocked.Decrement(ref idle) < 0)
             {
-                Interlocked.Increment(ref idle);
-                Start();
+                // Every thread is busy. Up to two a core, add one at once. Past that the request waits its turn: more
+                // threads than cores only share the cores, which makes every request slower and keeps a warm worker
+                // (and its memory) for each. The watch below still adds threads when the busy ones are only waiting
+                // (on a database or a sleep), so a request is never held up by those.
+                if (Volatile.Read(ref threads) < Busy) StartOwed();
+                else Watch(); // the count stays one short until a thread finishes and takes the work
             }
             return done.Task;
         }
 
+        /// <summary>How many threads run requests before more wait for one: two a core.</summary>
+        internal static int Busy = Math.Max(4, Environment.ProcessorCount * 2);
+
+        private static int threads;
+        private static long finished;
+        private static Timer watch;
+        private static long finishedAtLastLook = -1;
+
+        /// <summary>Starts a thread for work that took an idle thread the count didn't have.</summary>
+        private static void StartOwed()
+        {
+            Interlocked.Increment(ref idle);
+            Start();
+        }
+
         private static void Start()
         {
+            Interlocked.Increment(ref threads);
             var thread = new Thread(Serve, StackSize) { IsBackground = true, Name = "kscript request" };
             thread.Start();
+        }
+
+        /// <summary>
+        /// While requests wait, looks every few milliseconds: if none finished since the last look, every thread is
+        /// stuck waiting on something, so one more starts.
+        /// </summary>
+        private static void Watch()
+        {
+            if (Volatile.Read(ref watch) != null) return;
+            var timer = new Timer(_ => Look(), null, Timeout.Infinite, Timeout.Infinite);
+            if (Interlocked.CompareExchange(ref watch, timer, null) != null)
+            {
+                timer.Dispose();
+                return;
+            }
+            finishedAtLastLook = Interlocked.Read(ref finished);
+            timer.Change(5, 5);
+        }
+
+        private static void Look()
+        {
+            long now = Interlocked.Read(ref finished);
+            if (Work.Count == 0)
+            {
+                Interlocked.Exchange(ref watch, null)?.Dispose();
+                // Work added just as the watch stopped starts it again.
+                if (Work.Count > 0) Watch();
+                return;
+            }
+            if (now == finishedAtLastLook) StartOwed();
+            finishedAtLastLook = now;
         }
 
         private static void Serve()
@@ -63,11 +113,16 @@ namespace KScript.Http
                 if (!Work.TryTake(out Action next, Linger))
                 {
                     // Nothing to do for a while: end, unless work arrived just now and is counting on this thread.
-                    if (Interlocked.Decrement(ref idle) >= 0) return;
+                    if (Interlocked.Decrement(ref idle) >= 0)
+                    {
+                        Interlocked.Decrement(ref threads);
+                        return;
+                    }
                     Interlocked.Increment(ref idle);
                     continue;
                 }
                 next();
+                Interlocked.Increment(ref finished);
                 Interlocked.Increment(ref idle);
             }
         }

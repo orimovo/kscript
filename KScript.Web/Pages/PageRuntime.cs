@@ -258,6 +258,35 @@ namespace KScript.Pages
             }
         }
 
+        /// <summary>A page text with its parse, kept on the page's text node (see PageRenderer.RenderPlan).</summary>
+        internal sealed record PreparedText(DecodedText Text, KScript.Syntax.Template Template);
+
+        internal PreparedText Prepare(string text, Module module)
+        {
+            try
+            {
+                DecodedText decoded = Text(module, 3, text);
+                return new PreparedText(decoded, Interpreter.PageTemplate(decoded, module));
+            }
+            catch (KScriptException error)
+            {
+                throw PageError(error, module);
+            }
+        }
+
+        /// <summary>As <see cref="InterpolateInto"/> for a text <see cref="Prepare"/> made, in a loop over <paramref name="loopName"/>.</summary>
+        internal void FillInto(System.Text.StringBuilder sb, PreparedText text, Scope scope, Module module, Func<string, string> escape, string loopName, object loopItem)
+        {
+            try
+            {
+                Interpreter.FillInto(sb, text.Template, text.Text, scope, module, escape, loopName, loopItem);
+            }
+            catch (KScriptException error)
+            {
+                throw PageError(error, module);
+            }
+        }
+
         /// <summary>As <see cref="Interpolate"/>, adding the text to <paramref name="sb"/>.</summary>
         public void InterpolateInto(System.Text.StringBuilder sb, string text, Scope scope, Module module, Func<string, string> escape)
         {

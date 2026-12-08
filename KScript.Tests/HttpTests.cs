@@ -705,6 +705,15 @@ public class HttpAppTests
         site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\" redirect=\"/\" /><Get path=\"/b\" redirect=\"/\" /></KScript.Routes>");
         File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(1));
         Assert.Equal(2, app.Table().Routes.Count);
+
+        // In production a route file is looked at again at most once a second: a change within it waits.
+        var production = App(site);
+        production.Production = true;
+        Assert.Equal(2, production.Table().Routes.Count);
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\" redirect=\"/\" /></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(2));
+        Assert.Equal(2, production.Table().Routes.Count);
+        Assert.Single(app.Table().Routes);
     }
 
     [Fact]
@@ -756,6 +765,21 @@ public class HttpAppTests
         site.Write("data/names.txt", "bob");
         File.SetLastWriteTimeUtc(Path.Combine(site.Root, "data/names.txt"), DateTime.UtcNow.AddMinutes(1));
         Assert.Equal("bob", Send(app, "GET", "/names").Body);
+    }
+
+    [Fact]
+    public async Task RequestsWaitingOnEachOtherAllGetAThread()
+    {
+        // Past two requests a core the rest wait their turn, but not when the busy ones are only waiting: requests
+        // that can only finish together (as ones waiting on a database or on each other) all get a thread.
+        int count = BigStacks.Busy * 2 + 4;
+        using var together = new CountdownEvent(count);
+        var all = Enumerable.Range(0, count).Select(_ => BigStacks.RunAsync(() =>
+        {
+            together.Signal();
+            if (!together.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException("Not every request got a thread.");
+        })).ToArray();
+        await Task.WhenAll(all).WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     [Fact]

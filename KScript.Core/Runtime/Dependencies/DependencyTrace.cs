@@ -100,25 +100,70 @@ namespace KScript.Runtime.Dependencies
             return File.ReadAllText(path);
         }
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text)> KeptTexts =
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text, long Checked)> KeptTexts =
             new(StringComparer.Ordinal);
 
         /// <summary>
         /// As <see cref="ReadText"/>, but keeps the text while the file's last-write time and size stay the same,
         /// so a page read on every request costs one look at the file rather than a read. Null if there's no file.
         /// </summary>
-        public static string ReadTextKept(string path)
+        public static string ReadTextKept(string path) => ReadTextKept(path, RecheckMs(path));
+
+        /// <summary>As <see cref="ReadTextKept(string)"/>, taking the file as unchanged for <paramref name="recheckMs"/> after a look.</summary>
+        internal static string ReadTextKept(string path, long recheckMs)
         {
+            long now = recheckMs > 0 ? Environment.TickCount64 : 0;
+            if (now > 0 && KeptTexts.TryGetValue(path, out var known) && known.Checked > 0 && now < known.Checked + recheckMs)
+            {
+                Read(path);
+                return known.Text;
+            }
             var info = new FileInfo(path);
             if (!info.Exists) return null;
             Read(path);
             DateTime written = info.LastWriteTimeUtc;
             long length = info.Length;
-            if (KeptTexts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length) return kept.Text;
+            if (KeptTexts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length)
+            {
+                if (now > 0) KeptTexts[path] = kept with { Checked = now };
+                return kept.Text;
+            }
             string text = File.ReadAllText(path);
             if (KeptTexts.Count >= 2000) KeptTexts.Clear();
-            KeptTexts[path] = (written, length, text);
+            KeptTexts[path] = (written, length, text, now);
             return text;
+        }
+
+        /// <summary>
+        /// How long a file under <paramref name="folder"/> that was looked at is taken as unchanged before it is looked
+        /// at again, in milliseconds. Files are looked at every time unless a folder of theirs is set here: a
+        /// production server sets a second for its site, as PHP's opcache does, since looking at every file on every
+        /// request costs more than the request.
+        /// </summary>
+        public static void RecheckUnder(string folder, long ms)
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            lock (RecheckLock)
+            {
+                var folders = new List<(string, long)>(recheckFolders.Where(f => f.Folder != root));
+                if (ms > 0) folders.Add((root, ms));
+                recheckFolders = folders.ToArray();
+            }
+        }
+
+        private static readonly object RecheckLock = new();
+        private static (string Folder, long Ms)[] recheckFolders = Array.Empty<(string, long)>();
+
+        /// <summary>How long a file at <paramref name="path"/> is taken as unchanged after a look (see <see cref="RecheckUnder"/>): 0 for not at all.</summary>
+        public static long RecheckMs(string path)
+        {
+            var folders = recheckFolders;
+            if (folders.Length == 0 || path == null) return 0;
+            foreach (var (folder, ms) in folders)
+            {
+                if (path.StartsWith(folder, StringComparison.Ordinal) || path.Length + 1 == folder.Length && folder.StartsWith(path, StringComparison.Ordinal)) return ms;
+            }
+            return 0;
         }
 
         /// <summary>Reads a file's lines, noting that it was read.</summary>

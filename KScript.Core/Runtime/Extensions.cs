@@ -214,8 +214,10 @@ namespace KScript.Runtime
         /// </summary>
         private static (List<string> Files, List<string> Natives)? ProjectFileLists(string file)
         {
-            DateTime modified = System.IO.File.GetLastWriteTimeUtc(file);
             long now = Environment.TickCount64;
+            long recheck = Dependencies.DependencyTrace.RecheckMs(file);
+            if (recheck > 0 && ProjectFileListsSeen.TryGetValue(file, out var known) && now - known.Read < recheck) return (known.Files, known.Natives);
+            DateTime modified = System.IO.File.GetLastWriteTimeUtc(file);
             if (ProjectFileListsSeen.TryGetValue(file, out var seen) && seen.Modified == modified && now - seen.Read < 1000) return (seen.Files, seen.Natives);
             try
             {
@@ -230,6 +232,21 @@ namespace KScript.Runtime
             }
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string File, long Checked)> ProjectsFound = new(StringComparer.Ordinal);
+
+        /// <summary>The kscript.json a folder is in, kept for <see cref="Dependencies.DependencyTrace.RecheckMs"/> when that is set for it.</summary>
+        private static string FindProject(string dir)
+        {
+            long recheck = Dependencies.DependencyTrace.RecheckMs(dir);
+            if (recheck <= 0) return ProjectConfig.Find(dir);
+            long now = Environment.TickCount64;
+            if (ProjectsFound.TryGetValue(dir, out var known) && now - known.Checked < recheck) return known.File;
+            string file = ProjectConfig.Find(dir);
+            if (ProjectsFound.Count >= 2000) ProjectsFound.Clear();
+            ProjectsFound[dir] = (file, now);
+            return file;
+        }
+
         /// <summary>
         /// The extension files of the project a module is in (loaded and run the first time a script in the project
         /// runs), or null outside a project or with <see cref="InterpreterOptions.ProjectExtensions"/> off.
@@ -238,7 +255,7 @@ namespace KScript.Runtime
         {
             string dir = module.Path != null ? System.IO.Path.GetDirectoryName(module.Path) : module.Directory;
             if (!Options.ProjectExtensions || string.IsNullOrEmpty(dir)) return null;
-            if (!projectFiles.TryGetValue(dir, out string file)) projectFiles[dir] = file = ProjectConfig.Find(dir);
+            if (!projectFiles.TryGetValue(dir, out string file)) projectFiles[dir] = file = FindProject(dir);
             if (file == null) return null;
             if (projectExtensions.TryGetValue(file, out ProjectExtensionSet set)) return set;
 

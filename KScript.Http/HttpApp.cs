@@ -32,7 +32,8 @@ namespace KScript.Http
         private static readonly string[] ViewExtensions = { ".html", ".htm", ".md" };
 
         private readonly object gate = new object();
-        private RouteTable cached;
+        private volatile RouteTable cached;
+        private long nextCheck;
         private Dictionary<string, DateTime> stamps;
         private readonly Dictionary<string, (DateTime Start, int Count)> throttle = new Dictionary<string, (DateTime, int)>(StringComparer.Ordinal);
         private DateTime throttlePruned;
@@ -176,8 +177,19 @@ namespace KScript.Http
         {
             if (string.IsNullOrWhiteSpace(name) || name.Replace('\\', '/').Split('/').Any(s => s == ".."))
                 throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", ErrorTypes.Argument);
-            return ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
+            long now = Production ? System.Environment.TickCount64 : 0;
+            if (now > 0 && foundViews.TryGetValue(name, out var known) && now < known.Checked + 1000) return known.File;
+            string file = ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
+            if (now > 0)
+            {
+                if (foundViews.Count >= 2000) foundViews.Clear();
+                foundViews[name] = (file, now);
+            }
+            return file;
         }
+
+        // In production, where each view name was found, looked for again at most once a second (see Table).
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string File, long Checked)> foundViews = new(StringComparer.Ordinal);
 
         #endregion
 
@@ -209,8 +221,13 @@ namespace KScript.Http
         /// </summary>
         public RouteTable Table()
         {
+            // In production the files are looked at again at most once a second, as PHP's opcache does by default:
+            // looking at every file on every request costs more than the request.
+            RouteTable known = cached;
+            if (Production && known != null && System.Environment.TickCount64 < nextCheck) return known;
             lock (gate)
             {
+                nextCheck = System.Environment.TickCount64 + 1000;
                 if (cached == null || stamps == null || Files.Any(f => !stamps.ContainsKey(f.Path)) || stamps.Any(s => Stamp(s.Key) != s.Value))
                 {
                     DependencySet outer = DependencyTrace.Current;

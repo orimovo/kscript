@@ -2321,7 +2321,8 @@ namespace KScript.Runtime
                     }
                     return env =>
                     {
-                        var dict = new Dictionary<string, object>();
+                        // Sized for its keys: growing from empty was a third of making a small map.
+                        var dict = new Dictionary<string, object>(keys.Length);
                         for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
                         return dict;
                     };

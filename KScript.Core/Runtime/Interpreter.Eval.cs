@@ -439,25 +439,11 @@ namespace KScript.Runtime
         public void InterpolateInto(StringBuilder sb, DecodedText text, Scope scope, Module module, Func<string, string> escape)
         {
             if (text == null) return;
-            Template template = GetTemplate(module, text, bareReferences: false);
-            if (!template.HasExpressions)
-            {
-                foreach (TemplateSegment segment in template.Segments) sb.Append(segment.Text);
-                return;
-            }
-            int start = sb.Length;
-            try
-            {
-                AppendSegments(sb, template, text, scope, module, escape, Values.ToStr);
-            }
-            catch
-            {
-                sb.Length = start;
-                throw;
-            }
+            FillInto(sb, GetTemplate(module, text, bareReferences: false), text, scope, module, escape, null, null);
         }
 
-        private void AppendSegments(StringBuilder sb, Template template, DecodedText text, Scope scope, Module module, Func<string, string> escape, Func<object, string> format)
+        private void AppendSegments(StringBuilder sb, Template template, DecodedText text, Scope scope, Module module, Func<string, string> escape, Func<object, string> format,
+            string loopName = null, object loopItem = null)
         {
             var ctx = new EvalContext(module, text);
             foreach (TemplateSegment segment in template.Segments)
@@ -468,10 +454,10 @@ namespace KScript.Runtime
                         sb.Append(segment.Text);
                         break;
                     case TemplateSegmentKind.RawInterpolation:
-                        sb.Append(format(QuickValue(segment.Node, scope, out object quick) ? quick : Evaluate(segment.Node, scope, ctx)));
+                        sb.Append(format(QuickValue(segment.Node, scope, loopName, loopItem, out object quick) ? quick : Evaluate(segment.Node, scope, ctx)));
                         break;
                     default:
-                        string value = format(QuickValue(segment.Node, scope, out quick) ? quick : Evaluate(segment.Node, scope, ctx));
+                        string value = format(QuickValue(segment.Node, scope, loopName, loopItem, out quick) ? quick : Evaluate(segment.Node, scope, ctx));
                         sb.Append(escape != null ? escape(value) : value);
                         break;
                 }
@@ -484,35 +470,88 @@ namespace KScript.Runtime
         /// or anything that isn't plain (a type, a record, a missing name), which <see cref="Evaluate"/> then reads
         /// with its checks and errors.
         /// </summary>
-        private bool QuickValue(ExprNode node, Scope scope, out object value)
+        private bool QuickValue(ExprNode node, Scope scope, string loopName, object loopItem, out object value)
         {
             value = null;
             if (Options.Debugger != null) return false;
             switch (node)
             {
-                case VariableNode variable when PlainVariable(variable, scope, out object found) && found is not Record:
+                case VariableNode variable when PlainVariable(variable, scope, loopName, loopItem, out object found) && found is not Record:
                     Step();
                     value = found;
                     return true;
-                case MemberNode { Target: VariableNode variable, NullSafe: false } member
-                    when member.Name.Length > 0 && PlainVariable(variable, scope, out object target)
-                         && target is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>):
+                case MemberNode { Target: VariableNode variable, NullSafe: false } member when member.Name.Length > 0:
+                {
+                    object target = loopName != null && variable.Name == loopName ? loopItem
+                        : PlainVariable(variable, scope, null, null, out object found) ? found : null;
                     // Only a plain map: a typed one (an enum, a typed record) says which fields it has.
+                    if (target is not Dictionary<string, object> map || map.GetType() != typeof(Dictionary<string, object>)) return false;
                     Step();
                     Step();
                     value = map.TryGetValue(member.Name, out object field) ? field : null;
                     return true;
+                }
                 default:
                     return false;
             }
         }
 
-        private static bool PlainVariable(VariableNode variable, Scope scope, out object value)
+        /// <summary>
+        /// A variable that holds a plain value. <paramref name="loopName"/> is the variable a page loop has just set to
+        /// <paramref name="loopItem"/> in the innermost scope, read without looking it up.
+        /// </summary>
+        private static bool PlainVariable(VariableNode variable, Scope scope, string loopName, object loopItem, out object value)
         {
             value = null;
             string name = variable.Name;
-            return name.Length > 0 && !char.IsDigit(name[0]) && name != "this" && scope.TryGet(name, out value)
-                && value is not (IDeclaredType or RefinedValue);
+            if (loopName != null && name == loopName) value = loopItem;
+            else if (name.Length == 0 || char.IsDigit(name[0]) || name == "this" || !scope.TryGet(name, out value)) return false;
+            return value is not (IDeclaredType or RefinedValue);
+        }
+
+        /// <summary>The parsed form of a page's text, which a page keeps with the text so later requests skip finding it.</summary>
+        internal Template PageTemplate(DecodedText text, Module module) => GetTemplate(module, text, bareReferences: false);
+
+        /// <summary>
+        /// As <see cref="InterpolateInto"/> for text already parsed into <paramref name="template"/>. In a page loop,
+        /// <paramref name="loopName"/> is the loop's variable and <paramref name="loopItem"/> its value.
+        /// </summary>
+        internal void FillInto(StringBuilder sb, Template template, DecodedText text, Scope scope, Module module, Func<string, string> escape,
+            string loopName, object loopItem)
+        {
+            if (!template.HasExpressions)
+            {
+                foreach (TemplateSegment segment in template.Segments) sb.Append(segment.Text);
+                return;
+            }
+            int start = sb.Length;
+            try
+            {
+                if (escape != null && !ReferenceEquals(escape, Values.HtmlEscaper))
+                {
+                    AppendSegments(sb, template, text, scope, module, escape, Values.ToStr, loopName, loopItem);
+                    return;
+                }
+                // No escape, or HTML's: each value is written straight into the page.
+                bool html = escape != null;
+                var ctx = new EvalContext(module, text);
+                foreach (TemplateSegment segment in template.Segments)
+                {
+                    if (segment.Kind == TemplateSegmentKind.Text)
+                    {
+                        sb.Append(segment.Text);
+                        continue;
+                    }
+                    if (!QuickValue(segment.Node, scope, loopName, loopItem, out object value))
+                        value = Evaluate(segment.Node, scope, ctx);
+                    Values.AppendText(sb, value, html && segment.Kind != TemplateSegmentKind.RawInterpolation);
+                }
+            }
+            catch
+            {
+                sb.Length = start;
+                throw;
+            }
         }
 
         /// <summary>True if the text is one value and nothing else: <c>{ $person }</c> or a bare <c>$person</c> in element text.</summary>
@@ -699,7 +738,7 @@ namespace KScript.Runtime
 
                 case MapNode map:
                 {
-                    var dict = new Dictionary<string, object>();
+                    var dict = new Dictionary<string, object>(map.Entries.Count);
                     foreach (MapEntryNode entry in map.Entries)
                     {
                         dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
