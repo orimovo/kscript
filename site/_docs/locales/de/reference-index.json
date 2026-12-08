@@ -717,6 +717,7 @@
 "n6cgeoweZy4ipF_y1xMK3d":"Wahr, wenn der Datensatz nicht gespeicherte Änderungen hat: in einem beliebigen Feld oder im genannten.",
 "nKCXWZ2RlNPSqmNZB4yuVJ":"Umgebungsvariablen: $env.HOME, $env['PATH'].",
 "nLY2MDChfeW13I2m6CVq5n":"Methode von random_generator",
+"nN2MgTp8WoARqXAo9susRy":"Wird von kscript für kscript-full gesetzt, das größere Programm daneben, das jeden Befehl außer einem einfachen…",
 "nTJXqhIeVEJ2C6HUhlO0y6":"Von kscript für die KScript-Version gesetzt, die es für dich ausführt (siehe KSCRIPT_USE ), damit genau diese Version den Befehl…",
 "nTvw3G4vp2y-k-9fgWMSGl":"Wird ausgeführt, wenn der Wert eines Steuerelements übernommen wird, etwa wenn eine Auswahl getroffen oder ein Kontrollkästchen angehakt wird.",
 "nZEWhXHi3OjNcwj5Vg7pyL":"Löscht einen fehlgeschlagenen Job dieser Warteschlange endgültig, so wie kscript queue delete es tut. Wahr, wenn es einen mit dieser …",
