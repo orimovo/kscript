@@ -9,6 +9,7 @@
 "1L9n2LmC062lb1s3WXvkP-":"<a href=\"#env-anthropic-base-url\">ANTHROPIC_BASE_URL</a>",
 "1o-WTPWNRKFvyaVEOlOwZo":"Projetos e dados",
 "26tdi1M6wtltGqVRSGORuN":"Quando não está definida: desligado.",
+"2kgQjHyYimutYW0EhRBNnS":"<a href=\"#env-kscript-launcher\">KSCRIPT_LAUNCHER</a>",
 "3NerNXCTT-SvbcX2oC8To-":"Quando não está definida: uma nova chave aleatória a cada vez que o kscript inicia.",
 "3P3GeI_ldWlYdIwqJ2vrd_":"As configurações que os provedores de um ambiente e <code>-&gt;config()</code> dão, como JSON, que <code>$config</code> aplica sobre <code>kscript.&lt;env&gt;.json</code> e sob <code>config.kscript</code>. kscript a define quando executa um projeto em um ambiente; você mesmo não a define. Mais em <a href=\"../guide/environments.html\">Ambientes: KScript.Run</a>.",
 "4f5gfUv023nj9KCQkggPVU":"Quando não está definida: caminhos relativos à pasta.",
@@ -133,6 +134,7 @@
 "vzmb_74ArO7qVq9x5av7Us":"<a href=\"#env-kscript-jit-handover\">KSCRIPT_JIT_HANDOVER</a>",
 "w8HyBpZts7zh7CeEkzuiDL":"Quando não estiver definido: não definido.",
 "wVgX-uxVk-Irsj6qaBI8LW":"A versão do KScript a executar, para todos os comandos neste terminal ou só para um: uma versão exata como <code>0.50.0</code>, uma série como <code>0.50</code> (a versão mais recente dela) ou <code>latest</code>. Ela tem prioridade sobre o kscript.json do projeto e sobre o padrão do computador. Uma versão que ainda não está no computador é baixada na primeira vez e verificada contra o <code>SHA256SUMS</code> da sua release. Mais em <a href=\"../guide/install.html#switching-versions\">/guide/install#switching-versions</a>.",
+"xAsLPkzWUyomoL-hVBzfck":"Definida pelo kscript para <code>kscript-full</code>, o binário maior ao lado que executa qualquer comando que não seja um script simples, com o kscript que o iniciou, para que <code>kscript update</code> substitua esse. Você não a define. Mais em <a href=\"../guide/install.html\">Instalação e editores</a>.",
 "xcfXeoJlTkwueM2EIh8-0c":"O repositório do GitHub de onde os scripts de instalação, <code>kscript update</code>, <code>kscript version</code>, <code>kscript compile</code> e <code>kscript ide install</code>, baixam as releases, por exemplo um fork. O kscript informa qual repositório usou quando não for o habitual. Mais em <a href=\"../guide/install.html\">Instalação e editores</a>.",
 "zYyQC2VV7-CbjQ9TrbC-RK":"<a href=\"#env-kscript-serve-in-docker\">KSCRIPT_SERVE_IN_DOCKER</a>",
 "ztghbJs7VAonjqHVJq7bFJ":"A largura das tabelas, das linhas de pontos e do texto quebrado do kscript, em vez da largura do próprio terminal."
