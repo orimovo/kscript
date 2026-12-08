@@ -444,7 +444,12 @@ namespace KScript.Language.Features
             {
                 return new HoverResult(SymbolMarkdown(analysis, extension), region.Source.ToSource(nameSpan));
             }
-            CallableInfo method = Catalog.GetMethods(name, new TypeInference(Catalog, analysis).ReceiverType(name, receiver)).FirstOrDefault();
+            string type = new TypeInference(Catalog, analysis).ReceiverType(name, receiver);
+            List<CallableInfo> methods = Catalog.GetMethods(name, type, receiver.Facts).ToList();
+            // A value of a known type that has no such method: another type's docs and example don't help (->add() on a
+            // Sum isn't a date's ->add()). The problem says what is wrong, so the hover adds nothing.
+            CallableInfo method = receiver.Type == KType.Any ? methods.FirstOrDefault()
+                : methods.FirstOrDefault(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts));
             if (method == null)
             {
                 return null;

@@ -841,6 +841,7 @@
 "vszj0-RCLKAbpHjF8noADh":"markdown 태그가 붙은 텍스트 블록에서 가져온 Markdown 문서입니다. 문서를 참조하세요.",
 "vtb85DQt1KwNWpT9eex6Vx":"타입에 메서드를 추가합니다. date, string, list 같은 내장 타입, 패키지의 타입(file, response), 또는 사용자 정의 타입에 쓸 수 있습니다.",
 "w1l9kTLcTFBJ87xL6s_yVu":"KScript.Data가 각 테스트 파일에 주는 데이터베이스입니다: memory(메모리에 새 SQLite 데이터베이스를 만듦, 기본 스키마로 만든…",
+"w8VZZ6spSGbtKtRb41NLwR":"kscript가 kscript-full (옆에 있는 더 큰 바이너리로, 단순한 스크립트가 아닌 모든…",
 "w8ythhSdVjuvL1WWMt6vcD":"비밀번호 재설정을 시작해요. 사용자에게 보낼 링크에 넣을 토큰을 반환하고, 해당 이메일을 가진 사용자가 없으면 null을 반환해요.",
 "wAhca2RrInG7qME-ZPq2cs":"사용자의 홈 폴더입니다.",
 "wCjfz1g3QKfNfckOxA6u2v":"kscript serve 앱의 로그인 기능입니다: 사용자, 세션, auth 및 guest 미들웨어, CSRF, 비밀번호 재설정, API…",
