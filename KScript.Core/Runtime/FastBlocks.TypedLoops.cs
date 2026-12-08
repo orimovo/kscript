@@ -46,6 +46,8 @@ namespace KScript.Runtime
 
         private static int RunFirstTier(Statement statement, ref NumberEnv env)
         {
+            // A statement run the usual way may define a function or change what a call finds: a new run of typed code starts after it.
+            env.Run = NewRun();
             try
             {
                 statement(new Env(env.Scope, env.Slots), null);
@@ -244,6 +246,19 @@ namespace KScript.Runtime
             internal override int Fast(ref NumberEnv env)
             {
                 double by = value.Eval(ref env);
+                if (code == 1 && only >= 0)
+                {
+                    // $total += n on a number already: the commonest step of all.
+                    ref Cell sum = ref env.Slots[only];
+                    if (sum.O == Number)
+                    {
+                        double added = sum.D + by;
+                        if (!(Math.Abs(added) < WholeNumbers.SafeLimit)) Bail();
+                        Step(interpreter, module, element);
+                        sum.D = added;
+                        return Go;
+                    }
+                }
                 int slot = only >= 0 ? only : Holder(slots, env.Slots);
                 ref Cell cell = ref env.Slots[slot];
                 object held = cell.O;
@@ -617,6 +632,8 @@ namespace KScript.Runtime
 
         private sealed class SlotNumber(int slot) : NumberNode
         {
+            public int Slot => slot;
+
             public override double Eval(ref NumberEnv env)
             {
                 ref Cell cell = ref env.Slots[slot];
@@ -713,7 +730,7 @@ namespace KScript.Runtime
             /// <summary>The loop as a statement of the first tier: false when it didn't run (the first tier ran it instead), as its else reads it.</summary>
             public bool? RunStatement(Env env, Statement first, bool? chain)
             {
-                var typed = new NumberEnv { Slots = env.Slots, Scope = env.Scope, Depth = interpreter.CurrentDepth };
+                var typed = new NumberEnv { Slots = env.Slots, Scope = env.Scope, Depth = interpreter.CurrentDepth, Run = NewRun() };
                 try
                 {
                     Turns(ref typed, out int turns);
