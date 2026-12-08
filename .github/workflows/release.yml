@@ -70,6 +70,16 @@ jobs:
             -p:StripSymbols=true \
             -p:Version="$VERSION" \
             --output native
+          # The kscript that is installed: runs plain scripts itself and hands every other command to the full
+          # kscript above, which ships beside it as kscript-full. Fewer types to set up, so it starts in half the time.
+          dotnet publish KScriptLean/KScriptLean.csproj \
+            --configuration Release \
+            --runtime ${{ matrix.rid }} \
+            -p:PublishAot=true \
+            -p:DebugType=none \
+            -p:StripSymbols=true \
+            -p:Version="$VERSION" \
+            --output lean
 
       - name: Publish the program runtime (single-file)
         shell: bash
@@ -103,7 +113,8 @@ jobs:
             [ -d "$f" ] && continue
             cp -R "$f" dist/
           done
-          mv "dist/KScript${{ matrix.ext }}" "dist/kscript${{ matrix.ext }}"
+          mv "dist/KScript${{ matrix.ext }}" "dist/kscript-full${{ matrix.ext }}"
+          cp "lean/KScriptLean${{ matrix.ext }}" "dist/kscript${{ matrix.ext }}"
           cp "runtime/KScript${{ matrix.ext }}" "runtime-dist/kscript${{ matrix.ext }}"
           shopt -u nocasematch
           ls -l dist runtime-dist
@@ -113,7 +124,7 @@ jobs:
             (cd dist && 7z a "../kscript-${{ matrix.rid }}.zip" *)
             (cd runtime-dist && 7z a "../kscript-runtime-${{ matrix.rid }}.zip" "kscript.exe")
           else
-            chmod +x dist/kscript runtime-dist/kscript
+            chmod +x dist/kscript dist/kscript-full runtime-dist/kscript
             tar -czf "kscript-${{ matrix.rid }}.tar.gz" -C dist .
             tar -czf "kscript-runtime-${{ matrix.rid }}.tar.gz" -C runtime-dist kscript
           fi
@@ -127,6 +138,10 @@ jobs:
           ./dist/kscript${{ matrix.ext }} smoke.ks.xml | tee smoke.out
           grep -q "kscript ok: 3" smoke.out
           ./dist/kscript${{ matrix.ext }} --version
+          # A plain script runs in kscript itself; a command goes to kscript-full beside it.
+          printf 'echo "lean ok: { 6 * 7 }"\n' > lean.kscript
+          ./dist/kscript${{ matrix.ext }} lean.kscript | grep -q "lean ok: 42"
+          ./dist/kscript${{ matrix.ext }} check lean.kscript
           ./runtime-dist/kscript${{ matrix.ext }} smoke.ks.xml | grep -q "kscript ok: 3"
           # The native kscript compiles programs with the runtime it would download from the release.
           mkdir hello && cp smoke.ks.xml hello/hello.ks.xml

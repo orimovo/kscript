@@ -30,7 +30,7 @@ namespace KScript.Updates
         public string RuntimeId { get; set; } = SelfUpdater.RuntimeId();
         public string Token { get; set; } = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
         /// <summary>The installed binary to replace, or null when running from a .NET build.</summary>
-        public string TargetPath { get; set; } = SelfUpdater.InstalledBinaryPath(SelfUpdater.AssemblyLocation(), Environment.ProcessPath);
+        public string TargetPath { get; set; } = SelfUpdater.InstalledBinaryPath(SelfUpdater.AssemblyLocation(), SelfUpdater.Launcher() ?? Environment.ProcessPath);
         public bool Windows { get; set; } = OperatingSystem.IsWindows();
         private HttpMessageHandler handler;
 
@@ -385,7 +385,13 @@ namespace KScript.Updates
                 try
                 {
                     extract(staged);
-                    File.Move(staged, Path.Combine(dir, name), overwrite: true);
+                    string destination = Path.Combine(dir, name);
+                    // kscript-full, when it is the kscript running this update: Windows can't write over a running
+                    // program, but can move it aside (see ReplaceBinary).
+                    if (OperatingSystem.IsWindows() && File.Exists(destination)
+                        && string.Equals(Path.GetFullPath(destination), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                        ReplaceBinary(staged, destination, windows: true);
+                    else File.Move(staged, destination, overwrite: true);
                     written.Add(name);
                 }
                 finally
@@ -500,7 +506,19 @@ namespace KScript.Updates
         }
 
         /// <summary>Deletes exes left behind by an earlier update on Windows. Safe to call on every start.</summary>
-        public static void CleanupPreviousBinary() => CleanupPreviousBinary(Environment.ProcessPath, OperatingSystem.IsWindows());
+        public static void CleanupPreviousBinary()
+        {
+            CleanupPreviousBinary(Environment.ProcessPath, OperatingSystem.IsWindows());
+            if (Launcher() is string launcher) CleanupPreviousBinary(launcher, OperatingSystem.IsWindows());
+        }
+
+        /// <summary>
+        /// The kscript that started this one, when this is kscript-full, the larger binary a release ships beside kscript
+        /// for every command other than a plain script (see KScriptLean): KSCRIPT_LAUNCHER, when that file is there.
+        /// kscript update replaces it, and the rest of the release beside it, kscript-full included.
+        /// </summary>
+        internal static string Launcher() =>
+            Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.Launcher) is { Length: > 0 } path && File.Exists(path) ? path : null;
 
         internal static void CleanupPreviousBinary(string path, bool windows)
         {
