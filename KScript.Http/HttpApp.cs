@@ -793,10 +793,21 @@ namespace KScript.Http
             if (route.Inline != null)
             {
                 Scope scope = route.Scope.Child();
-                foreach (var kv in available) scope.Declare(kv.Key, kv.Value);
+                var names = new string[available.Count];
+                var values = new object[available.Count];
+                int at = 0;
+                foreach (var kv in available)
+                {
+                    names[at] = kv.Key;
+                    values[at++] = kv.Value;
+                }
+                scope.DeclareFresh(names, values);
                 try
                 {
-                    interpreter.ExecuteChildren(route.Inline, scope, route.Module);
+                    // A return is handed back rather than thrown, which costs far more than the route's own work.
+                    ControlSignal signal = interpreter.ExecuteNodesSignalled(route.Inline.Children, scope, route.Module);
+                    if (signal is ReturnSignal returned) return returned.Value;
+                    if (signal != null) throw signal;
                 }
                 catch (ReturnSignal r)
                 {
