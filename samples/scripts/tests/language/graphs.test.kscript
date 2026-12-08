@@ -108,7 +108,8 @@ describe(name: 'Making a graph') {
   }
 
   test(name: 'a typed graph variable built one edge at a time stays fast') {
-    // Each assignment keeps the graph as it is: it is already graph(directed), so nothing is converted again.
+    // Each assignment keeps the graph as it is: it is already graph(directed),
+    // so nothing is converted again.
     $chain: graph(directed) = []
     for step in 1..=3000 {
       $chain = $chain->connect($step - 1, $step)
