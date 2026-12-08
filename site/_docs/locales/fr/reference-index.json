@@ -80,6 +80,7 @@
 "4DpU7DEL3XOtsBf2uIvo80":"Transfère les lignes des modèles Ownable d'un invité vers son compte lorsqu'il se connecte.",
 "4OTeqpHInTd9nzJaTk7n_3":"méthode de money[]",
 "4Vf9gclcUKYXKuXvvhWAU0":"Un fichier lu au format qu'indique son extension, comme le fait @read() (settings.json comme JSON, notes.txt comme text)…",
+"4co18B5yPQ_uzxjyXVtlOi":"Un budget de performance dans un test : exécute son corps runs fois, sur plusieurs tours, et fait échouer le test si le…",
 "4uOEF1_PbfpShxwbOCMUM4":"méthode de job",
 "4vKY1yol5O5IIx7aUrccY-":"Avec des sessions : base de données, false crée la table kscript_sessions dans les migrations du projet (kscript…",
 "4vicA4eepWMDCS1CaIICf3":"Texte CSS dans une feuille de style, avec {$name} et { @fn() } remplacés. kscript les écrit pour vous autour du…",

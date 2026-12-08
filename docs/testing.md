@@ -132,6 +132,27 @@ test(name: 'sends the weekly email', skip: 'the mail server is down') {
 }
 ```
 
+### Performance budgets
+
+`budget` inside a test says how fast a piece of code has to stay. It runs its body `runs` times in a round, a few rounds over, and fails the test when the quickest round took longer than `within`, or when one run allocated more than `allocates` bytes of memory:
+
+```kscript
+test(name: 'adding a road stays quick however big the map is') {
+  $roads: graph = []
+  $step = 0
+  budget(runs: 500, within: 12ms, allocates: 5200) {
+    $step += 1
+    $roads = $roads->connect("town {$step}", "town {$step + 1}", $step)
+  }
+}
+```
+
+Because every run adds to the same graph, a `->connect()` that copied the whole graph would get slower as it grew, and the budget would fail.
+
+`within` is the time on the reference machine, the one the budgets were written on. Before it judges a round, KScript times a fixed piece of work to see how much slower or faster the machine running the test is right now, and scales `within` to match, so one budget holds on a laptop and on a busy CI runner. A round over budget is timed again, with the machine measured again beside it, before the test fails. Memory needs none of that: the bytes a run allocates are the same on every machine, so `allocates` is checked as written.
+
+To choose the numbers, run the file with `KSCRIPT_BUDGET_SHOW=1`, which prints what each budget measured, and give yourself some room above that. `KSCRIPT_PERF_SCALE=off` turns the time checks off (under a debugger, say); a number such as `KSCRIPT_PERF_SCALE=2` uses that slowdown instead of measuring it. Under `kscript --timings` the recorder is paused while a budget runs, so the budget measures the code and not the recorder.
+
 ## Checks
 
 `expect` takes the value to check first, without a name, and one check: `expect($total, equals: 3)`. Every check's value is an expression, so text needs quotes: `equals: 'hello'`.

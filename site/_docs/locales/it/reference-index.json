@@ -815,6 +815,7 @@
 "t3ypW93k-fGnnEt9eFi-RE":"Cambia il formato del valore. from: legge un testo scritto in un formato (json, yaml, csv, markdown o latex), e to…",
 "t9VSUWARyZPsZ-qL-0fhNM":"Le parti comprese tra ogni separatore (o tra gli spazi), come lista. Il separatore può essere un'espressione regolare…",
 "tNiJBvHq88mG2VcGOVOU8F":"Dà a ogni elemento ripetuto una chiave che resta la stessa tra gli aggiornamenti, così una riga spostata mantiene il focus e…",
+"tUOfhuFqol48nVDZxg4zUJ":"Un budget di prestazioni dentro un test: esegue il suo corpo runs volte, per alcuni giri, e fa fallire il test se il…",
 "tfUnuLarVeoOXu1fHo5OYZ":"Un test. Il suo corpo viene eseguito da solo quando kscript test esegue il file, e passa se nulla al suo interno fallisce. All'interno…",
 "ti8aedvhngp_77UDN75rO8":"Migrazioni e seeder: genera una migrazione dai modelli, la esegue sul database, la annulla e riempie le…",
 "tqj0MD95YuEUi9dv1Ev8Pd":"Fa crescere un &lt;textarea&gt; in altezza man mano che cresce il suo testo.",

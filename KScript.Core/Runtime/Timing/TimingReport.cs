@@ -182,6 +182,7 @@ namespace KScript.Runtime.Timing
                 json.WriteNumber("self_ms", Ms(t.Self));
                 json.WriteNumber("average_ms", Ms(t.Average));
                 json.WriteNumber("max_ms", Ms(t.Max));
+                json.WriteNumber("self_bytes", t.SelfBytes);
                 json.WriteEndObject();
             }
             json.WriteEndArray();

@@ -94,6 +94,7 @@
 "pRLAScMCt1XyndloZXSrzS":"<a href=\"../guide/timings/introduction.html\">はじめに</a>",
 "q7KbTgaLUK676YWtPm4SYC":"<a href=\"../../guide/timings/timing-tests-checks-and-servers.html\" aria-current=\"page\">テスト、チェック、サーバーの計測</a>",
 "sHxAnsT0_8IyQmhw4WIRP6":"<a class=\"prev\" href=\"../../guide/timings/saving-the-timings-to-a-file.html\"><span>前へ</span>計測結果をファイルに保存する</a><a class=\"next\" href=\"../../guide/timings/things-to-know.html\"><span>次へ</span>知っておきたいこと</a>",
+"sMzrGPvv3Ci-sCuKxP_ueK":"<code>.json</code> ファイルは次のようになります。時間はミリ秒 (<code>_ms</code>) で、名前は概要と同じです。<code>self_bytes</code> は、ある名前の呼び出し自身が確保したメモリで、その中で行った呼び出しの分は含みません。",
 "sNGur7UM4Pjky2wrD-snp8":"実行時間の計測 · KScript ドキュメント",
 "sNHjmnhm7mkCuKOCYZ7P5X":"<a href=\"../../guide/timings/things-to-know.html\">知っておきたいこと</a>",
 "sXQZgbJ6-zh7fk1IpLobZF":"レポートは report.txt に出力され、タイミングはターミナルに表示されます。",

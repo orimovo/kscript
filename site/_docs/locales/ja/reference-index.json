@@ -804,6 +804,7 @@
 "twAzdkD74e3cIWGkHO8dc_":"fn のオプション",
 "twpgZ_ulyaudZAoZ8fNHHC":"一致するすべての行の 1 列をリストとして返します：User->pluck(email)。",
 "u5PoACqj6ByD7HVGGIRxtR":"0 に設定すると、kscript serve は JIT ランタイムに引き渡されず、インストール済みの kscript のままになります…",
+"u7hRcel2Tkxr9Jq4LbBsHN":"テストの中のパフォーマンス予算です。本体を runs 回、数ラウンドにわたって実行し、…",
 "u9JdrStt6HnzFOKtafrwnz":"プロジェクトの拡張ファイルの場所です。フォルダー(中のすべてとサブフォルダーを含む)またはglobを、相対パスで指定します。",
 "u9vjVbweiye3sM3puGTV6R":"その値を数値として返します。例: 'ff' は 255 になります。",
 "uCoqJpL-jRkBeSjwx59Xh3":"Docker Compose 経由で kscript serve を実行します。true の場合は既定の app サービスを使用し、作業ツリーをマウントします…",

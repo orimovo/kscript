@@ -38,6 +38,7 @@
 "J6m5iZv3mvOLgTtqzErKmn":"<code>kscript serve</code> mede cada requisição como um <code>request</code> com o nome do método e do caminho, como <code>GET /about</code>. O resumo aparece quando o servidor para com Ctrl+C. Requisições podem se sobrepor, então em um arquivo <code>.trace.json</code> elas ficam em uma linha do tempo própria, chamada <code>requests</code>.",
 "KmKb8ajBMoqRPqUxkkEw4P":"<a href=\"../guide/timings/timing-tests-checks-and-servers.html\">Medindo testes, verificações e servidores</a>",
 "KmUxklA6WZq3Xxx5dsZQGH":"Executar o script.",
+"LDhlFj9h_MJbA84iLYKkLP":"O arquivo <code>.json</code> fica assim, com os tempos em milissegundos (<code>_ms</code>) e os mesmos nomes que o resumo mostra. <code>self_bytes</code> é a memória que as próprias chamadas de um nome alocaram, sem contar as chamadas que elas fizeram:",
 "MOmoR_048UNoUQV-T5oEkk":"<code>Times</code> é quantas vezes o passo aconteceu: um script que importa outros dois lê três arquivos. <code>Share</code> é a parte do passo no tempo total. Como <code>imports</code> inclui a leitura, a análise e a verificação dos scripts que ele traz, as parcelas podem somar mais de 100%.",
 "MX9g6Gt3y-iLf-ERGMMzyf":"Os números do resumo: cada fase, cada nome com suas contagens e tempos, e as 100 chamadas mais lentas.",
 "PAnvFAtP8-O_4WqhDanrv0":"O arquivo <code>.json</code> fica assim, com os tempos em milissegundos (<code>_ms</code>) e os mesmos nomes que o resumo mostra:",

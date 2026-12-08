@@ -391,6 +391,7 @@
 "SPDxumTR87si0eAHgHiGXX":"Algo usado donde no funciona.",
 "SURaY6wwJNojCPIFZuPTlv":"método de hex",
 "SWSEAjzwL4ntiLD1W2pt6Y":"Envía su texto como prompt a un modelo de lenguaje (Claude) y guarda la respuesta. @llm(prompt, ...) recibe el…",
+"SgAhxoA8C6WuJRrWEhN3bI":"Un presupuesto de rendimiento dentro de una prueba: ejecuta su cuerpo runs veces, durante varias rondas, y hace fallar la prueba si la…",
 "SlhxUUM73Dqvxc3LSkt1RF":"Los campos de un modelo corto en una línea: name: string, email: email . Los modelos más grandes listan un &lt;field&gt; por línea.",
 "SsQvMjsu9QxFOBrHlcxlzC":"opción de policy",
 "StkRNPtqsH6DI6UPY_CCqx":"Indica en qué sentido se ordenan los hijos de @sort-item: vertical (por defecto) u horizontal.",

@@ -275,6 +275,7 @@
 "IMbYmiBUEH9H1lOJBQ8ES-":"已登录用户无权执行的请求，返回 403。",
 "IR9_n681_co2v8k4DDG-Mw":"一次调用即可修改响应:状态、Content-Type、头、来自 @cookie() 的 cookie、ETag(正文的哈希用 etag,值的哈希用 etag_from:,弱标签用 weak)以及 Cache-C…",
 "IUgxNcPfPqizfNnnPl5L9V":"base64 的方法",
+"I_wIAFI6__Gi1rKL6wSuDj":"测试中的性能预算：运行其主体 runs 次，共运行几轮，如果…",
 "IwdKQe0oNd2a83OKO4I9oJ":"一个读入为映射和列表的 JSON 文件。使用 as: 指定 &lt;type&gt; 时，数据会被检查并转换为记录。",
 "J-gxT4pf2bLdsldpvry6ap":"当另一条记录是同一行时为 true：即同一模型且主键相同的记录，或该主键本身……",
 "J5gDA8EiBTBzulObnOozdB":"减去 HSL 的亮度值。例如,@darken('red', '10%') 得到与……相同的 CSS。",

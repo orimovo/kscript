@@ -463,6 +463,7 @@
 "VApexo5fzlRGTwUrQi5zrJ":"Befehl in KScript.Data",
 "VJYHeyVLyXoSdQe3U_csiv":"Methode von timezone",
 "VJjDCQJw323rkEC7eO6eYj":"Eine Seite mit Zeilen: { items, page, per_page, total, last_page, from, to, has_more }. per_page ist standardmäßig 15…",
+"VQnDgAn6WcoeUiudlpL6tX":"Ein Performance-Budget in einem Test: führt seinen Rumpf runs-mal aus, über mehrere Runden, und lässt den Test fehlschlagen, wenn die…",
 "VSTLQ716oGsMfQyBbRyEL2":"Die KScript-Version, für die das Projekt geschrieben ist: 0.51.0 oder 0.51 für die neueste 0.51.x. Jeder kscript-Befehl…",
 "VUZAfIHnSplCLEqjfBoxrU":"Verschiebt die Zeilen von Ownable-Modellen eines Gastes zu seinem Konto, wenn er sich anmeldet.",
 "VX0J2tDSOsU2wqO35-rNP6":"Eine Spalte jeder passenden Zeile als Liste: User->pluck(email).",

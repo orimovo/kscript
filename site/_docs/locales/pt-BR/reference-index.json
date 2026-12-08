@@ -354,6 +354,7 @@
 "N27SrfFgZ7sLvvvLAmdweB":"O usuário com este e-mail e senha, ou null. Diferente de @attempt(), não o autentica nem conta falhas.",
 "N3Msgz0Q0kq-7KF9JSCzvv":"Define um campo com um valor: set: $tab, to: 'notes'.",
 "NDNOVcaL6VFUnMRzy8GBGK":"Encerra uma etapa de login sem entrar: o app recebe access_denied. Fornece o endereço para enviar o navegador…",
+"NLEj88ZAhn0POmj2Q78hrv":"Um orçamento de desempenho dentro de um teste: executa o corpo runs vezes, ao longo de algumas rodadas, e faz o teste falhar se a…",
 "NMMpIMARSyf9bLtIvP81K5":"Jobs que rodam um após o outro: cada um começa quando o anterior tem sucesso, e uma falha interrompe os demais…",
 "NdfZ1Q2kiyOmT0Z3X5InvB":"Executa seus comandos em uma transação: o que eles salvam é mantido ao fim do bloco, e desfeito se algo nele…",
 "NhdizRDTCFq1-azlNFy1z8":"Muitas requisições em pouco tempo, como tentativas de login falhas. Responde 429, com Retry-After quando o erro tiver um…",
