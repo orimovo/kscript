@@ -2,6 +2,7 @@
 "-Db-i21ZHZTG1mAaT4t-cq":"<a href=\"../../guide/timings/saving-the-timings-to-a-file.html\">Сохранение замеров в файл</a>",
 "-rIASaNxRzaVTneT9XAjXs":"<a class=\"prev\" href=\"../../guide/timings/introduction.html\"><span>Назад</span>Введение</a><a class=\"next\" href=\"../../guide/timings/saving-the-timings-to-a-file.html\"><span>Далее</span>Сохранение замеров в файл</a>",
 "0h60i9DAoSE2Y4f45wADgO":"Любой инструмент для JSON или скрипт на KScript.",
+"2WMnkRSTpSv_yY0ZqNJUCu":"Файл <code>.json</code> выглядит так: время в миллисекундах (<code>_ms</code>) и те же имена, что в сводке. <code>self_bytes</code> — память, которую выделили сами вызовы имени, без учёта вызовов, которые они сделали:",
 "2wzFrtNS2VvMcc7JBeWSt3":"<a href=\"#phases\">Этапы</a>",
 "4Rw8c13yt4kEvzllHEL1oB":"<code>--timings</code> работает с собственными командами kscript так же, как со скриптами. После команды флаг можно поставить где угодно:",
 "4Z8GcPS0gFurRb6i1zv3-d":"Столбцы означают:",

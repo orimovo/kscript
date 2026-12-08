@@ -26,6 +26,7 @@
 "G9RHtENGQr4whQ2QZNzwcu":"Gut zu wissen",
 "GSjtnhMaYOMCsxjVwnXnmL":"jede andere <code>.json</code>",
 "HELhWUjR3gVu2Fq8wMqmON":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Zurück</span>Tests, Prüfungen und Server zeitlich messen</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Weiter</span>Umgebungen: KScript.Run</a>",
+"I4E7N6T9AwQ8M-jXn_o-0c":"Die <code>.json</code>-Datei sieht so aus, mit Zeiten in Millisekunden (<code>_ms</code>) und denselben Namen wie in der Zusammenfassung. <code>self_bytes</code> ist der Speicher, den die Aufrufe eines Namens selbst belegt haben, ohne die Aufrufe, die sie gemacht haben:",
 "ItVjTDeiNYZtayrzuqnlmJ":"Tests, Prüfungen und Server messen",
 "J1fbUGFqyrUYU7QPulr-Bu":"Eine in KScript geschriebene Funktion, etwa <code>fn fib(n: int)</code>, mit der Datei und Zeile, in der sie deklariert wurde. Methoden eines Typs und Erweiterungsmethoden zählen hier ebenfalls.",
 "JO19NaMdnr0N_WU_blJmc8":"Die Messwerte gehen an stderr. <code>kscript --timings app.kscript &gt; out.txt</code> speichert, was das Skript ausgegeben hat, und zeigt trotzdem die Messwerte.",

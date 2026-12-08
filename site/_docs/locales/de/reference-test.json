@@ -23,6 +23,7 @@
 "HyJMYFgQUG7ZwHmqQ95Pek":"Was bei einem Fehlschlag statt der üblichen Meldung ausgegeben wird.",
 "Izn09JB6ti4kQce2nQuiBM":"KScript.Test · KScript-Dokumentation",
 "JTwnmUbbczPqOq-qBmqVLa":"Lässt den Test fehlschlagen, sofern die Bedingung nicht wahr ist. Bei einem fehlgeschlagenen Vergleich wird der Wert jeder Seite angezeigt. message ist die Meldung, die stattdessen ausgegeben wird.",
+"JjXXxT5et09LyLdYgofrc9":"<a href=\"#elements\">8 <span class=\"f-xml\">Elemente</span><span class=\"f-ks\">Anweisungen</span></a><a href=\"#commands\">7 Befehle</a>",
 "KFSfukdh55fPZIulx1qTBG":"<a class=\"anchor\" href=\"#cmd-assert\">#</a><code>@<span class=\"name\">assert</span>(<span class=\"param\">condition</span>, <span class=\"param\">message?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/bool.html\">bool</a></span>",
 "Kqnmi1P1zjIHUNmdlozw34":"<code>json</code> <span class=\"opt\">optional</span>",
 "LuqqmzEUKoEaoU_EyUqfxC":"<a href=\"#el-test\"><span class=\"f-xml\">&lt;test&gt;</span><span class=\"f-ks\">test</span></a>",
@@ -47,6 +48,7 @@
 "eWLffS1nEFKt8EFVUAAeG6":"Lässt den Test fehlschlagen, sofern sein Block nicht mit einem Fehler abbricht. <code>type</code> und <code>contains</code> prüfen, welcher Fehler es ist; <code>as</code> behält ihn für weitere Prüfungen.",
 "fa3RlEBhJ_tA_4HtqWk_CC":"<span class=\"f-xml\">Ein Test. Sein Rumpf läuft für sich allein, wenn kscript test die Datei ausführt, und er gilt als bestanden, wenn nichts darin fehlschlägt. Innerhalb einer &lt;for&gt;-Schleife ist er ein Test pro Element.</span><span class=\"f-ks\">Ein Test. Sein Rumpf läuft für sich allein, wenn kscript test die Datei ausführt, und er gilt als bestanden, wenn nichts darin fehlschlägt. Innerhalb einer for item in list-Schleife ist er ein Test pro Element.</span>",
 "fd_TuxzrSsW8LjixzgteQO":"<span class=\"f-xml\">Eine Gruppe von Tests. Ihr Name wird dem Namen jedes Tests vorangestellt, und ihr &lt;before_each&gt; und &lt;after_each&gt; gelten für jeden Test darin.</span><span class=\"f-ks\">Eine Gruppe von Tests. Ihr Name wird dem Namen jedes Tests vorangestellt, und ihr before_each und after_each gelten für jeden Test darin.</span>",
+"feT-xmV2MptgnfGI-nI6I6":"Ein Performance-Budget in einem Test: führt seinen Rumpf <code>runs</code>-mal aus, über mehrere Runden, und lässt den Test fehlschlagen, wenn die schnellste Runde länger als <code>within</code> gedauert hat oder ein Durchlauf mehr als <code>allocates</code> Bytes belegt hat. <code>within</code> ist die Zeit auf der Referenzmaschine; sie wird an die Geschwindigkeit der Maschine angepasst, auf der der Test läuft, damit ein Budget auf einem Laptop und auf einem ausgelasteten CI-Runner hält.",
 "ff3X4yqW8ULSr5sMtkF74t":"<span class=\"f-xml\">Läuft vor jedem Test in seiner Datei oder &lt;describe&gt;, im eigenen Gültigkeitsbereich des Tests. Nutze es, um gemeinsame Variablen mit &lt;set&gt; zurückzusetzen.</span><span class=\"f-ks\">Läuft vor jedem Test in seiner Datei oder describe, im eigenen Gültigkeitsbereich des Tests. Nutze es, um gemeinsame Variablen mit $name += value zurückzusetzen.</span>",
 "fpJSTVT9Et5fUs3SMOec4K":"<a class=\"prev\" href=\"../reference/auth.html\"><span>Zurück</span>KScript.Auth</a><a class=\"next\" href=\"../reference/ui.html\"><span>Weiter</span>KScript.UI</a>",
 "gkWLUdjUmLmO_pXV09rZTQ":"Sein Typ ist dieser.",
@@ -56,8 +58,10 @@
 "ihaqQV8mchsUaZw59sdB6k":"<a href=\"#el-before-each\"><span class=\"f-xml\">&lt;before_each&gt;</span><span class=\"f-ks\">before_each</span></a>",
 "ioZ7FVmH8yJMastdAGfPxw":"Prüft ein anderes Skript so, wie kscript check es tut, ohne es auszuführen, und gibt seine Probleme zurück: eine Liste aus { line, column, end_line, end_column, severity, code, message, fixes } in der Reihenfolge ihres Auftretens. fixes enthält die Titel der Schnellkorrekturen, die der Editor anbietet, etwa 'Als '1.2.3' in Anführungszeichen setzen'. Der Pfad ist relativ zur Testdatei. Das Skript wird auch dann geprüft, wenn lint.exclude es ausnimmt, sodass absichtlich gesetzte Fehler für einen Test in einem ausgenommenen Ordner liegen können.",
 "jHNbi3MSQzJw1gE8UqQC10":"<span class=\"f-xml\">Der Fehlertyp, der es sein soll (oder ein Typ, der davon erbt), etwa Validation, FileNotFound oder ein &lt;error&gt;.</span><span class=\"f-ks\">Der Fehlertyp, der es sein soll (oder ein Typ, der davon erbt), etwa Validation, FileNotFound oder ein error.</span>",
+"ki9_Dj7ZcBpPq6FZ7MXLQI":"<a href=\"#el-budget\"><span class=\"f-xml\">&lt;budget&gt;</span><span class=\"f-ks\">budget</span></a>",
 "lCHZe_ZCf9i0ksj_3P1_YO":"<code>response</code> <span class=\"req\">erforderlich</span>",
 "m1Cmr8SPlbpWQVwfut3X71":"<span class=\"f-xml\">Was &lt;input&gt; und andere Abfragen lesen: Text oder eine Liste von Zeilen.</span><span class=\"f-ks\">Was input und andere Abfragen lesen: Text oder eine Liste von Zeilen.</span>",
+"poPVyno7qGb-a4HRalxcJi":"Die längste Zeit, die alle Durchläufe einer Runde auf der Referenzmaschine dauern dürfen, etwa 20ms. Lass es weg, um nur den Speicher zu prüfen.",
 "qgCkEymgmpEobgc_Vrv4Ro":"Prüft Status, Header, Weiterleitung oder JSON einer HTTP-Antwort. Ein optionaler Typ validiert den Body.",
 "qiFvQRZayjf9ctS4gM2l3E":"KScript.Test",
 "rLgktruAlpdbXa_eJF92i3":"Argumente können benannt werden: <code>@assert_response(…, status: …, headers: …)</code>.",
@@ -68,5 +72,7 @@
 "u3vL8-mQ4MGG7edUJA43uD":"<span class=\"f-xml\">Was der Test prüft, wird in den Ergebnissen angezeigt. In einer &lt;for&gt;-Schleife kann <code>{ }</code> die Variablen der Schleife verwenden.</span><span class=\"f-ks\">Was der Test prüft, wird in den Ergebnissen angezeigt. In einer for item in list-Schleife kann <code>{ }</code> die Variablen der Schleife verwenden.</span>",
 "uD75NiS_MQHPBE6KuHBmqT":"<span class=\"f-xml\">Läuft nach jedem Test in seiner Datei oder &lt;describe&gt;, auch wenn der Test fehlschlägt. Nutze es, um Dateien aufzuräumen, die ein Test angelegt hat.</span><span class=\"f-ks\">Läuft nach jedem Test in seiner Datei oder describe, auch wenn der Test fehlschlägt. Nutze es, um Dateien aufzuräumen, die ein Test angelegt hat.</span>",
 "wS1jFhMy1gOpsfuBT5V0j0":"<a class=\"anchor\" href=\"#cmd-with-environment\">#</a><code>@<span class=\"name\">with_environment</span>(<span class=\"param\">values: map</span>, <span class=\"param\">work: fn</span>)</code> <span class=\"returns\">→ <span class=\"type\">any</span></span>",
-"wSJepQ67PsLRj5LSH9OWEw":"Argumente können benannt werden: <code>@with_clock(…, work: …)</code>."
+"wSJepQ67PsLRj5LSH9OWEw":"Argumente können benannt werden: <code>@with_clock(…, work: …)</code>.",
+"yTfxPA0iDu6CcTwVgLXHgb":"Der meiste Speicher, den ein Durchlauf belegen darf, in Bytes. Auf jeder Maschine gleich, daher wird er genau geprüft.",
+"zhXTbKuPHDr_0sNS4-53WS":"Wie oft der Rumpf pro Runde läuft (standardmäßig 1). Wähle genug, dass eine Runde eine Millisekunde oder länger dauert, damit der Timer sie erfassen kann."
 }

@@ -128,7 +128,7 @@ kscript --timings timings.speedscope.json fib.kscript
 
 The file name may come straight after `--timings`, as above, or after `=`, as in `--timings=timings.json`. The word after `--timings` is taken as the file only when it ends in `.json`, because a script never does. kscript makes the file's folder when it isn't there.
 
-The `.json` file reads like this, with times in milliseconds (`_ms`) and the same names the summary shows:
+The `.json` file reads like this, with times in milliseconds (`_ms`) and the same names the summary shows. `self_bytes` is the memory a name's calls allocated themselves, leaving out the calls they made:
 
 ```json
 {
@@ -141,7 +141,7 @@ The `.json` file reads like this, with times in milliseconds (`_ms`) and the sam
     { "name": "parse", "count": 1, "total_ms": 40.5, "self_ms": 40.5, "max_ms": 40.5 }
   ],
   "calls": [
-    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 103.3, "self_ms": 103.3, "average_ms": 0.005, "max_ms": 103.3 }
+    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 103.3, "self_ms": 103.3, "average_ms": 0.005, "max_ms": 103.3, "self_bytes": 1400640 }
   ],
   "slowest": [
     { "kind": "function", "name": "fib", "where": "fib.kscript:2", "thread": 2, "start_ms": 481.1, "duration_ms": 103.3 }

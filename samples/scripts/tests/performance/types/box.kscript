@@ -1,0 +1,4 @@
+type Box {
+  size: int
+  fn grown(by: int) => Box(size: .size + $by)
+}

@@ -104,6 +104,7 @@ namespace KScript.Testing
             }, Capture);
 
             TestHelpers.Register(p, AssertionType);
+            Budget.Register(p, AssertionType);
 
             p.Command("fail", "message?", "Fails the test now.", KType.Null, c =>
                 throw new KScriptException(c.Has(0) ? c.Str(0) : "@fail() was called.", AssertionType));
