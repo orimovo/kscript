@@ -1,0 +1,31 @@
+/// How many single letters must be added, removed or changed to turn one word
+/// into another (Levenshtein distance), worked out a row at a time.
+fn edit_distance(from: string, to: string): int {
+  $source = $from->chars()
+  $target = $to->chars()
+  $previous = (0..=$target->count())->map(fn(column) => $column)
+  for row in 1..=$source->count() {
+    $current = [$row]
+    for column in 1..=$target->count() {
+      $change = $source[$row - 1] == $target[$column - 1] ? 0 : 1
+      $current = $current->push(
+        [
+          $previous[$column] + 1,
+          $current[$column - 1] + 1,
+          $previous[$column - 1] + $change,
+        ]->min()
+      )
+    }
+    $previous = $current
+  }
+  return $previous->last()
+}
+
+/// The known word closest to what was typed, when it is close enough to be a
+/// likely slip: at most half of its letters out.
+fn closest(typed: string, words: string[]): string? {
+  $best = $words
+    ->sort(by: fn(word) => [@edit_distance($typed, $word), $word])
+    ->first()
+  return @edit_distance($typed, $best) * 2 <= $typed->count() ? $best : null
+}

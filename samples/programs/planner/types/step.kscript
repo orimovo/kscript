@@ -1,0 +1,11 @@
+/// One line of a build plan: "compile takes 6 after fetch, configure", or
+/// "fetch takes 2" for a step that waits on nothing.
+type Step with [string] {
+  pattern: /^(?<name>[a-z-]+) takes (?<hours>\d+)( after (?<after>[a-z-]+(, [a-z-]+)*))?$/
+
+  fn name(): string => .group('name')
+  fn hours(): int => .group('hours')->to_int()
+
+  /// The steps that must finish before this one starts.
+  fn after(): string[] => .group('after')?->split(', ') ?? []
+}

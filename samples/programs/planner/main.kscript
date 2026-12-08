@@ -1,0 +1,52 @@
+import "order.kscript"
+import "types/groups.kscript"
+import "types/step.kscript"
+
+fn main() {
+  $plan = ```text
+    fetch takes 2
+    configure takes 1 after fetch
+    codegen takes 3 after configure
+    compile takes 6 after configure, codegen
+    assets takes 4 after fetch
+    test takes 5 after compile
+    docs takes 2 after codegen
+    package takes 2 after compile, assets, docs
+    publish takes 1 after package, test
+    ```
+  $steps: Step[] = $plan->lines()
+  echo "Build order: { @build_order($steps)->join(' > ') }"
+  $path = @critical_path($steps)
+  echo "Fastest build: { $path.hours } hours, along { $path.chain->join(' > ') }"
+
+  $looped: Step[] = ['lint takes 1 after format', 'format takes 1 after lint', 'ship takes 1']
+  try {
+    @build_order($looped)
+  } catch Validation as problem {
+    echo "Looped plan: { $problem.message }"
+  }
+
+  // Which machines can reach each other over the links given.
+  $links = [
+    ['ash', 'birch'],
+    ['cedar', 'dogwood'],
+    ['birch', 'elm'],
+    ['fir', 'fir'],
+    ['dogwood', 'ash'],
+    ['gum', 'holly'],
+  ]
+  $machines = Groups()
+  $joined = 0
+  for link in $links {
+    if $machines->join($link[0], $link[1]) {
+      $joined += 1
+    }
+  }
+  $names = $links->flatten()->unique()->sort()
+  $clusters = $names->group_by(fn(name) => $machines->root($name))->values()
+    ->map(fn(cluster) => $cluster->join('/'))
+    ->sort()
+  echo "{ $joined } links joined something: { $clusters->join(', ') }"
+  echo "ash and elm connected: { $machines->root('ash') == $machines->root('elm') }"
+  echo "ash and gum connected: { $machines->root('ash') == $machines->root('gum') }"
+}

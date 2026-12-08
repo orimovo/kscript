@@ -517,6 +517,17 @@ namespace KScript.Runtime
             if (a is DateTime da && b is DateTime db) return da.CompareTo(db);
             if (a == null || b == null)
                 throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", ErrorTypes.Type);
+            // Lists item by item, as ->sort(by: fn(row) => [$row.score, $row.name]) needs: [9, 'b'] before [10, 'a'], and
+            // [-18, 'b'] before [-12, 'a']. Compared as text they went '10' < '9'. A list that runs out first is smaller.
+            if (a is List<object> left && b is List<object> right)
+            {
+                for (int i = 0; i < Math.Min(left.Count, right.Count); i++)
+                {
+                    int? item = Compare(left[i], right[i], op, allowUnordered);
+                    if (item != 0) return item;
+                }
+                return left.Count.CompareTo(right.Count);
+            }
             return string.Compare(ToStr(a), ToStr(b), StringComparison.Ordinal);
         }
 
