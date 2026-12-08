@@ -2922,6 +2922,7 @@
 "gexAk06Pl-VLwO6j9PfbTr":"page_visit.status",
 "gfC5BtcOTFVKbKd6cIBxV_":"Campi che due record non possono condividere: [email], oppure [email, [team_id, slug]] per una coppia unica insieme. Salvare un conflitto fallisce con UniqueViolation.",
 "gfeagNvWquyf1PKEMX0tcy":"Esegue il lavoro con sostituzioni per @env() e $env. Un valore null nasconde una variabile in questo scope.",
+"gg4WxW90PeCSeAXNnhjxDy":"Copie: ogni variabile ha la sua lista",
 "ggAXyphrSxzJHwczEbqQfW":"format.rules.wrap_attributes",
 "ggU9x8JXcosvWO0bFcfGi8":"http.upload_limit",
 "ghnLEO1pytmIN7Bx95sjwG":"list->pluck()",

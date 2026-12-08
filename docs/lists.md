@@ -4,6 +4,42 @@
 
 Lists hold items in order and maps hold values by name, and between them they carry most of the data a script works with. This page covers reading fields from every item, comparing lists, counting what's most common, and the callbacks maps share with lists. Every method, each with worked examples, is in the [list methods](methods/list.md) and the [map methods](methods/map.md).
 
+## Copies: each variable has its own list
+
+`=` gives the new variable its own copy of a list or map. Changing the copy leaves the first one as it was, so a list never changes behind your back because something else holds it too:
+
+```kscript
+$planned = ['tea', 'milk']
+$bought = $planned
+$bought[0] = 'coffee'
+echo $bought     // ['coffee', 'milk'] because the change was made to $bought
+echo $planned    // ['tea', 'milk'] because $planned kept its own list
+
+$settings = { theme: 'light' }
+$trial = $settings
+$trial.theme = 'dark'
+echo $trial.theme      // 'dark'
+echo $settings.theme   // 'light' because $trial changed its own copy
+```
+
+The same goes for every other way a value moves: a function gets its own copy of each list or map it is given, a value it returns is the caller's own, and a list read out of a record field or another list is a copy too. To pass a change back, return the changed value:
+
+```kscript
+fn restock(shelf: map, count: int): map {
+  $shelf.units += $count
+  return $shelf
+}
+
+$shelf = { units: 2 }
+$after = @restock($shelf, 3)
+echo $after.units    // 5 because restock returned its changed copy
+echo $shelf.units    // 2 because the function changed its own copy, not $shelf
+$shelf = @restock($shelf, 3)
+echo $shelf.units    // 5 because the result was put back into $shelf
+```
+
+Copying costs nothing until something changes. `=` and passing a value only share it; the first change through a variable makes that variable's copy, once, and every change after that is made in place. So filling a list with `$rows[$i] = ...` or `$rows += ...` in a loop stays as quick as before, and a list of lists (a grid) copies only the rows that change. [Records](types.md), [graphs](graphs.md) and [sets](sets.md) work the same way.
+
 ## Reading a field from each item: pluck
 
 Use `pluck(key)` to read a field from each item in order. Give `pluck` a list of keys to produce one new map per item. Keys can be bare names, quoted strings or variables.

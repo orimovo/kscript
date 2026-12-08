@@ -513,8 +513,33 @@ namespace KScript.Runtime
     /// A map made by a &lt;type&gt;. It is still a map, so map methods, loops and JSON work, but reading a field the
     /// type doesn't have is an error, and setting a field converts the value to the field's type.
     /// </summary>
-    public sealed class Record : Dictionary<string, object>
+    public sealed class Record : Dictionary<string, object>, IOwned
     {
+        // Who holds the record, so a change to one that two variables hold copies it first (see Ownership).
+        private object owner;
+        private bool holds;
+
+        object IOwned.Owner
+        {
+            get => owner;
+            set => owner = value;
+        }
+
+        bool IOwned.Holds
+        {
+            get => holds;
+            set => holds = value;
+        }
+
+        /// <summary>The same fields holding the same values, as a change to a shared record copies it (see <see cref="Ownership"/>).</summary>
+        internal Record ShallowCopy()
+        {
+            var copy = new Record(Type) { Tag = Tag };
+            copy.EnsureCapacity(Count);
+            foreach (KeyValuePair<string, object> field in this) copy.Add(field.Key, field.Value);
+            return copy;
+        }
+
         internal Record(RecordType type) : base(StringComparer.Ordinal)
         {
             Type = type;

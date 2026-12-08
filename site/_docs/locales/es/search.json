@@ -575,6 +575,7 @@
 "8PPgztUUpsL5azKru5rXDC":"Un archivo de rutas: asocia métodos HTTP y rutas con controladores, vistas y redirecciones. kscript serve carga routes.ks.xml (o routes.kscript) y api.ks.xml (bajo /api, con errores en JSON)…",
 "8PRWiIDjsM03iCF_CngL_Z":"kscript lib",
 "8QU8lsNWheasLkSTSj8hl5":"@openid_finish()",
+"8QqLA0GQ88MjoYwEoMh-df":"Copias: cada variable tiene su propia lista",
 "8R--UtUTYjGzVbyn6os0p9":"graph_path.nodes",
 "8SUNJPdOQk4x4nsVTMDNrj":"@locale()",
 "8Tq43C3VLOjsWbEq3_lvGg":"Una tabla: a partir de rows:, o a partir de filas Tr dentro de ella. Las tablas con leyenda se numeran. Acepta las mismas filas, columnas, align y header que la tabla del terminal.",

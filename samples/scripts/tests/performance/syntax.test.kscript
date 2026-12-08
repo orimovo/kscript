@@ -86,6 +86,19 @@ describe(name: 'Values') {
     }
     expect($label, same: 'dozen')
   }
+
+  test(name: 'a copy made by = is copied once, on its first change') {
+    $grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    $copy = []
+    budget(runs: 1000, within: 8ms, allocates: 700) {
+      $copy = $grid
+      $copy[1][1] = 5
+      $copy[1][2] = 6
+      $copy[0][0] += 1
+    }
+    expect($grid[1][1], same: 0)
+    expect($copy[1], same: [0, 5, 6])
+  }
 }
 
 describe(name: 'Calls') {

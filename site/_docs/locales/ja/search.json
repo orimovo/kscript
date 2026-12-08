@@ -2201,6 +2201,7 @@
 "X3D96H-Vf9SKvn-B0aAHRi":"Dock、スタートメニュー、ランチャーに表示されるアプリ名です。既定値はプロジェクト名です。",
 "X4BbE0gm5Vf9I-E7FADVre":"サイズ size ごとに分けたリストを返します。",
 "X4fKm8hN3wg3buBGBcquu8":"date.hour",
+"X4pnVF_MTzMA9vNG_Vm7hM":"コピー: 変数ごとに自分のリストを持つ",
 "X62cPDYAlD18aBhZNVO-0p":"最初の行の1列分の値です。ない場合はnullです。",
 "X6a21zNwsjpyUPFngJCyCZ":"区切り項目でリストを分割したリストです。区切り項目は取り除かれます。['tea', 'milk', '', 'juice']->split('') は [['tea', 'milk'], ['juice']] になります。区切り文字は値であり(== で照合されます…",
 "X7NplYpGWM5YuEbzzmts_z":"graph->only()",

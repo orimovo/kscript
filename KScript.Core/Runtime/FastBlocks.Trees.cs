@@ -55,6 +55,7 @@ namespace KScript.Runtime
         private static readonly MethodInfo AssignOutsideOrDeclareAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclareAt), Any);
         private static readonly MethodInfo AssignThroughAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignThroughAt), Any);
         private static readonly MethodInfo SetItemAtMethod = typeof(FastBlocks).GetMethod(nameof(SetItemAt), Any);
+        private static readonly MethodInfo ShareMethod = typeof(Ownership).GetMethod(nameof(Ownership.Share), Any);
         private static readonly MethodInfo RunStatementMethod = typeof(FastBlocks).GetMethod(nameof(RunStatement), Any);
         private static readonly MethodInfo RunExprMethod = typeof(FastBlocks).GetMethod(nameof(RunExpr), Any);
         private static readonly MethodInfo RunAssignMethod = typeof(FastBlocks).GetMethod(nameof(RunAssign), Any);
@@ -548,10 +549,11 @@ namespace KScript.Runtime
             AssignThrough(new Env(scope, slots), v, (AssignmentNode)at.Node, at.Target, at.Through, at.Key, at.Local, at.Text, at.Ctx, at.Lex);
         }
 
-        private void SetItemAt(Scope scope, Cell[] slots, object v, object container, object key, object site)
+        private void SetItemAt(Scope scope, Cell[] slots, object v, object key, object site)
         {
             var at = (Site)site;
-            SetItemSlow(new Env(scope, slots), v, (AssignmentNode)at.Node, (IndexNode)at.Target, container, key, at.Ctx, at.Text);
+            AssignThrough(new Env(scope, slots), v, (AssignmentNode)at.Node, at.Target, at.Through, at.Key, at.Local, at.Text, at.Ctx, at.Lex,
+                keyGiven: true, keyValue: key);
         }
 
         private object ReadIndexAt(object target, object key, object site, Scope scope, Cell[] slots)
@@ -940,7 +942,8 @@ namespace KScript.Runtime
                 string name = node.Name;
                 bool mayDeclare = declareNew && op == "=";
                 int own = lex.Slots.TryGetValue(name, out int slot) ? slot : -1;
-                Val value = TreeExpr(node.Value, ctx, lex, t, code);
+                // Held by the variable now as well as wherever it came from (see Ownership).
+                Val value = SharedVal(node.Value, TreeExpr(node.Value, ctx, lex, t, code), t, code);
                 if (declare)
                 {
                     code.Add(Store(t, own, value));
@@ -1000,53 +1003,43 @@ namespace KScript.Runtime
             {
                 bool local = lex.Candidates(node.Name).Length > 0;
                 string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? node.Name : null;
-                Val value = TreeExpr(node.Value, ctx, lex, t, code);
+                Val value = SharedVal(node.Value, TreeExpr(node.Value, ctx, lex, t, code), t, code);
+                // What it sets an item of, made changeable on the way down (see Ownership): the first tier's way.
+                Expr through = WritableThrough(Interpreter.AssignedThrough(target is IndexNode ix ? ix.Target : ((MemberNode)target).Target), ctx, lex);
+                Expr keyOf = target is IndexNode keyed ? Compile(keyed.Index, ctx, lex) : null;
+                var at = new Site { Node = node, Target = target, Through = through, Key = keyOf, Local = local, Text = typedItems, Ctx = ctx, Lex = lex };
 
-                // $list[i] = v on a list the region made: set (or added at the end) here.
-                if (local && op == "=" && target is IndexNode index && !Interpreter.MayBeCompound(index.Target))
-                {
-                    Val container = TreeExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, t, code);
-                    Val key = TreeExpr(index.Index, ctx, lex, t, code);
-                    SetItem(node, index, value, container, key, null, ctx, t, code);
-                    return;
-                }
-
-                // $t.cover[i] = v and $index[k] = v on a variable from outside the region: the same, once it is
-                // known not to be a const, which is what AssignThrough asks first.
-                if (!local && op == "=" && target is IndexNode outside && !Interpreter.MayBeCompound(outside.Target))
+                // $list[i] = v and $index[k] = v on a variable: set here when the variable owns the list or map (see
+                // SetItem), once it is known not to be a const, which is what AssignThrough asks first.
+                if (op == "=" && target is IndexNode index && index.Target is VariableNode or IdentifierNode && !Interpreter.MayBeCompound(index.Target))
                 {
                     LabelTarget done = Expression.Label("set");
-                    ParameterExpression constant = t.Temp(typeof(bool));
-                    string written = string.Intern(node.Name);
-                    // A function's parameter, before the scope that would hold it is made, isn't a const.
-                    code.Add(Expression.Assign(constant, t.Parameter(written) >= 0
-                        ? Expression.AndAlso(Expression.NotEqual(t.InScope, Expression.Constant(null, typeof(Scope))), Expression.Call(IsConstMethod, t.InScope, Expression.Constant(written)))
-                        : Expression.Call(IsConstMethod, t.Around(), Expression.Constant(written))));
-                    var slowly = new List<Expression>();
-                    Expr through0 = Compile(Interpreter.AssignedThrough(outside.Target), ctx, lex);
-                    Expr key0 = Compile(outside.Index, ctx, lex);
-                    slowly.Add(t.Leaving());
-                    slowly.Add(Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(new Site
+                    if (!local)
                     {
-                        Node = node, Target = target, Through = through0, Key = key0, Local = false, Text = typedItems, Ctx = ctx, Lex = lex,
-                    })));
-                    slowly.Add(t.Called());
-                    slowly.Add(Expression.Goto(done));
-                    code.Add(Expression.IfThen(constant, Expression.Block(typeof(void), slowly)));
-                    Val container = TreeExpr(Interpreter.AssignedThrough(outside.Target), ctx, lex, t, code);
-                    Val key = TreeExpr(outside.Index, ctx, lex, t, code);
-                    SetItem(node, outside, value, container, key, typedItems, ctx, t, code);
+                        ParameterExpression constant = t.Temp(typeof(bool));
+                        string written = string.Intern(node.Name);
+                        // A function's parameter, before the scope that would hold it is made, isn't a const.
+                        code.Add(Expression.Assign(constant, t.Parameter(written) >= 0
+                            ? Expression.AndAlso(Expression.NotEqual(t.InScope, Expression.Constant(null, typeof(Scope))), Expression.Call(IsConstMethod, t.InScope, Expression.Constant(written)))
+                            : Expression.Call(IsConstMethod, t.Around(), Expression.Constant(written))));
+                        code.Add(Expression.IfThen(constant, Expression.Block(typeof(void),
+                            t.Leaving(),
+                            Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(at)),
+                            Reload(lex, t),
+                            t.Called(),
+                            Expression.Goto(done))));
+                    }
+                    Val container = TreeExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, t, code);
+                    Val key = TreeExpr(index.Index, ctx, lex, t, code);
+                    SetItem(node, index, value, container, key, typedItems, ctx, t, code, at, lex);
                     code.Add(Expression.Label(done));
                     return;
                 }
 
-                Expr through = Compile(Interpreter.AssignedThrough(target is IndexNode ix ? ix.Target : ((MemberNode)target).Target), ctx, lex);
-                Expr keyOf = target is IndexNode keyed ? Compile(keyed.Index, ctx, lex) : null;
                 code.Add(t.Leaving());
-                code.Add(Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(new Site
-                {
-                    Node = node, Target = target, Through = through, Key = keyOf, Local = local, Text = typedItems, Ctx = ctx, Lex = lex,
-                })));
+                code.Add(Expression.Call(self, AssignThroughAtMethod, t.Scope(), t.Slots, ColdBoxed(value), SiteOf(at)));
+                // A change copies a list the variable doesn't own into it (see Ownership).
+                code.Add(Reload(lex, t));
                 code.Add(t.Called());
                 return;
             }
@@ -1063,7 +1056,8 @@ namespace KScript.Runtime
         /// $x[k] = v with x and k worked out: an item of a list (or one added at its end) or a key of a plain map set
         /// here, as SetIndex would set it, and anything else left to SetIndex.
         /// </summary>
-        private void SetItem(AssignmentNode node, IndexNode index, Val value, Val container, Val key, string typedItems, EvalContext ctx, Tree t, List<Expression> code)
+        private void SetItem(AssignmentNode node, IndexNode index, Val value, Val container, Val key, string typedItems, EvalContext ctx, Tree t, List<Expression> code,
+            Site at, Lex lex)
         {
             LabelTarget slow = Expression.Label("slow"), done = Expression.Label("set");
             // Every way through sets the value once, boxed here once.
@@ -1074,11 +1068,13 @@ namespace KScript.Runtime
                 code.Add(Expression.Assign(box, boxed));
                 boxed = box;
             }
-            // A map's key: SetIndex guards a record's private fields and lets a record check the value, and a plain map has neither.
+            ParameterExpression keyBox = t.Temp(typeof(object));
+            // A map's key: SetIndex guards a record's private fields and lets a record check the value, and a plain map
+            // has neither. Only one the variable owns is set in place (see Ownership); any other is copied first.
             if (container.Kind == Kind.Dual && key.Kind == Kind.Dual && key.IsNumber != true)
             {
                 LabelTarget notMap = Expression.Label("notMap");
-                code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(Dictionary<string, object>))), Expression.Goto(notMap)));
+                code.Add(Expression.IfThen(Expression.Not(Owned(container.O, typeof(WritableMap))), Expression.Goto(notMap)));
                 code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
                 code.Add(Expression.Assign(Expression.Property(Expression.Convert(container.O, typeof(Dictionary<string, object>)), MapItem,
                     Expression.Convert(key.O, typeof(string))), boxed));
@@ -1089,7 +1085,7 @@ namespace KScript.Runtime
             if (typedItems == null && key.IsNumber != false && container.Kind == Kind.Dual)
             {
                 ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
-                code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(container.O, typeof(List<object>))), Expression.Goto(slow)));
+                code.Add(Expression.IfThen(Expression.Not(Owned(container.O, typeof(WritableList))), Expression.Goto(slow)));
                 if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
                 code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
                 code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
@@ -1103,29 +1099,34 @@ namespace KScript.Runtime
             }
             code.Add(Expression.Label(slow));
             code.Add(t.Leaving());
-            code.Add(Expression.Call(Expression.Constant(this), SetItemAtMethod, t.Scope(), t.Slots, boxed, ColdBoxed(container), ColdBoxed(key),
-                SiteOf(new Site { Node = node, Target = index, Ctx = ctx, Text = typedItems })));
+            // The key as worked out, so it isn't worked out again; the list or map made changeable (copied into its
+            // variable when the variable doesn't own it), which may change a variable of the region.
+            code.Add(Expression.Assign(keyBox, ColdBoxed(key)));
+            code.Add(Expression.Call(Expression.Constant(this), SetItemAtMethod, t.Scope(), t.Slots, boxed, keyBox, SiteOf(at)));
+            code.Add(Reload(lex, t));
             code.Add(t.Called());
             code.Add(Expression.Label(done));
         }
 
-        private static bool IsConst(Scope scope, string name) => scope.IsConst(name);
+        /// <summary>True when <paramref name="o"/> is a list or map of the type given that one variable owns (see Ownership).</summary>
+        private static Expression Owned(Expression o, Type type) => Expression.AndAlso(Expression.TypeEqual(o, type),
+            Expression.ReferenceEqual(Expression.Field(Expression.Convert(o, type), type.GetField("Owner", Any)), Expression.Constant(Ownership.Variable)));
 
-        /// <summary>$x[k] = v with x and k worked out, for what the method doesn't set itself.</summary>
-        private void SetItemSlow(Env env, object v, AssignmentNode node, IndexNode target, object container, object key, EvalContext ctx, string typedItems)
+        /// <summary>
+        /// A value an assignment stores, marked as held by one more place (see Ownership.Share), unless it is a literal
+        /// or a sum, which never needs it.
+        /// </summary>
+        private static Val SharedVal(ExprNode node, Val value, Tree t, List<Expression> code)
         {
-            try
-            {
-                SetIndex(node, target, Values.Unwrap(container), key, v, env.Scope, ctx, typedItems);
-            }
-            catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
-            {
-                // As the interpreter's statement does: an error without a place points at the assignment.
-                ex.Offset = ctx.ToSource(Interpreter.PointAt(node, ex, ctx.Origin?.Value));
-                ex.OffsetModule = ctx.Module;
-                throw;
-            }
+            if (value.Kind != Kind.Dual || value.O is ConstantExpression || node is LiteralNode or UnaryNode
+                || node is BinaryNode { Operator: "*" or "/" or "%" or "**" or "%%" or "~/" or "==" or "!=" or "<" or ">" or "<=" or ">=" })
+                return value;
+            ParameterExpression o = t.Temp(typeof(object));
+            code.Add(Expression.Assign(o, Expression.Call(ShareMethod, value.O)));
+            return Val.Dual(o, value.N);
         }
+
+        private static bool IsConst(Scope scope, string name) => scope.IsConst(name);
 
         /// <summary>
         /// A block's statements in a region. A new scope would start it with none of its own variables set; here the
@@ -1452,7 +1453,7 @@ namespace KScript.Runtime
                 if (!Pure(it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root)) code.Add(Reload(lex, t));
                 // A list is copied here: the loop walks it as it was, whatever the body then does to it.
                 ParameterExpression copy = t.Temp(typeof(object[]), "copy");
-                code.Add(Expression.IfThenElse(Expression.TypeEqual(walk, typeof(List<object>)),
+                code.Add(Expression.IfThenElse(PlainList(walk),
                     Expression.Block(typeof(void),
                         Expression.Assign(copy, Expression.Call(Expression.Convert(walk, typeof(List<object>)), ListToArray)),
                         Expression.Assign(items, copy),
@@ -1725,7 +1726,7 @@ namespace KScript.Runtime
                     LabelTarget map = Expression.Label("map");
                     if (target.Kind == Kind.Dual && key.IsNumber != true && key.Kind == Kind.Dual)
                     {
-                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(Dictionary<string, object>))), Expression.Goto(map)));
+                        code.Add(Expression.IfThen(Expression.Not(PlainMap(target.O)), Expression.Goto(map)));
                         code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
                         code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet,
                             Expression.Convert(key.O, typeof(string)), o));
@@ -1736,7 +1737,7 @@ namespace KScript.Runtime
                     if (target.Kind == Kind.Dual && key.IsNumber != false)
                     {
                         ParameterExpression list = t.Temp(typeof(List<object>)), i = t.Temp(typeof(int)), n = t.Temp(typeof(int));
-                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(List<object>))), Expression.Goto(slow)));
+                        code.Add(Expression.IfThen(Expression.Not(PlainList(target.O)), Expression.Goto(slow)));
                         if (key.IsNumber == null) code.Add(Expression.IfThen(Expression.Not(key.NumberTest), Expression.Goto(slow)));
                         code.Add(Expression.Assign(i, Expression.Convert(key.N, typeof(int))));
                         code.Add(Expression.IfThen(Expression.NotEqual(Expression.Convert(i, typeof(double)), key.N), Expression.Goto(slow)));
@@ -1767,7 +1768,7 @@ namespace KScript.Runtime
                     LabelTarget slow = Expression.Label("slow"), done = Expression.Label("read");
                     if (target.Kind == Kind.Dual)
                     {
-                        code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(target.O, typeof(Dictionary<string, object>))), Expression.Goto(slow)));
+                        code.Add(Expression.IfThen(Expression.Not(PlainMap(target.O)), Expression.Goto(slow)));
                         code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet, Expression.Constant(member.Name), o));
                         code.Add(Unboxed(o, d));
                         code.Add(Expression.Goto(done));

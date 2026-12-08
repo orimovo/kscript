@@ -55,7 +55,7 @@ echo $network->nodes()            // ['Leeds', 'York', 'Hull', 'Whitby'] because
 echo $network->edges()->count()   // 2 because Whitby has no road yet
 ```
 
-`->add()`, `->connect()`, `->disconnect()` and `->remove()` change the graph they are called on, as setting a map's field changes the map, so there is no `$network =` to write. Give them `new` to keep the graph as it is and get a changed copy: `$plan = $network->connect('Hull', 'Whitby', new)`. Building a big graph one edge at a time stays quick, because each change shares what it can with the graph before it.
+`->add()`, `->connect()`, `->disconnect()` and `->remove()` change the graph in the variable they are called on, as setting a map's field changes the map, so there is no `$network =` to write. Like a map, a graph is copied by `=`: after `$plan = $network`, a road added to `$plan` is not on `$network`. Give them `new` to keep the graph as it is and get a changed copy in one step: `$plan = $network->connect('Hull', 'Whitby', new)`. Building a big graph one edge at a time stays quick, and so does copying one, because each change shares what it can with the graph before it.
 
 ### Reading a list as a graph
 

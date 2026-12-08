@@ -110,6 +110,65 @@ namespace KScript.Language.Analysis
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
             CheckUnusedImports();
+            CheckLostChanges();
+        }
+
+        /// <summary>
+        /// KS2007: a function's last use of a parameter or local is a change through it (<c>$state.count += 1</c>,
+        /// <c>$items[0] = 1</c>). Every variable holds its own copy of a list, map, record or graph, so a change nothing
+        /// reads afterwards is lost: the caller's value never had it. Returning the value is the fix.
+        /// </summary>
+        private void CheckLostChanges()
+        {
+            foreach (Symbol s in result.Symbols)
+            {
+                if (s.Kind is not (SymbolKind.Variable or SymbolKind.Parameter) || s.SourcePath != null || s.DeclaringElement == null
+                    || s.DeclarationSpan.Length == 0 || Ignored(s) || s.Name == "this")
+                {
+                    continue;
+                }
+                MarkupElement fn = s.DeclaringElement.Name == "fn" ? s.DeclaringElement : s.DeclaringElement.Ancestors().FirstOrDefault(a => a.Name == "fn");
+                if (fn == null || boundVariables.Contains(s) || mentionedInText.Contains(s))
+                {
+                    continue;
+                }
+                bool parameter = s.Kind == SymbolKind.Parameter;
+                if (parameter ? !(functionParameters.TryGetValue(fn, out List<Symbol> own) && own.Contains(s)) : !IsRead(s))
+                {
+                    continue;
+                }
+                List<SymbolReference> refs = SameDeclaration(s).SelectMany(x => uses[x]).Where(r => !r.InDocComment).OrderBy(r => r.Span.Start).ToList();
+                // The value of $a.b = $a.b + 1 is read before the change, so the change is the statement's last use.
+                int lastIndex = refs.FindLastIndex(r => r.IsWrite && ChangesThrough(r));
+                if (lastIndex < 0 || refs.Skip(lastIndex + 1).Any(r => r.IsWrite || !SameStatement(refs[lastIndex], r)))
+                {
+                    continue;
+                }
+                SymbolReference last = refs[lastIndex];
+                // In a loop, the next turn may read what this one changed.
+                MarkupElement at = result.Markup.FindElementAt(last.Span.Start);
+                bool inLoop = at == null ? false : new[] { at }.Concat(at.Ancestors()).TakeWhile(a => a != fn).Any(a => catalog.GetElement(a.Name)?.IsLoop == true
+                    && refs.Any(r => r != last && a.Span.Contains(r.Span.Start)));
+                if (inLoop)
+                {
+                    continue;
+                }
+                string message = parameter
+                    ? $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and ${s.Name} is this function's own copy of what the caller passed. Return ${s.Name} to keep the change."
+                    : $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and changing ${s.Name} doesn't change the value it was copied from.";
+                Report(last.Span, DiagnosticSeverity.Warning, DiagnosticCodes.LostChange, message);
+            }
+        }
+
+        /// <summary>True when nothing between the two references ends a statement (a line break or a ;).</summary>
+        private bool SameStatement(SymbolReference first, SymbolReference later) =>
+            source.Text.AsSpan(first.Span.End, Math.Max(0, later.Span.Start - first.Span.End)).IndexOfAny('\n', ';') < 0;
+
+        /// <summary>True for a write that changes a field or item of the variable (<c>$a.b = 1</c>, <c>$a[0] += 1</c>), not the variable itself.</summary>
+        private bool ChangesThrough(SymbolReference r)
+        {
+            int end = r.Span.End;
+            return end < source.Text.Length && source.Text[end] is '.' or '[';
         }
 
         /// <summary>
@@ -419,7 +478,7 @@ namespace KScript.Language.Analysis
                 for (int i = 0; i < parameters.Count; i++)
                 {
                     Symbol p = parameters[i];
-                    if (Ignored(p) || IsRead(p))
+                    if (Ignored(p) || IsRead(p) || uses[p].Any(r => r.IsWrite && ChangesThrough(r)))
                     {
                         continue;
                     }
