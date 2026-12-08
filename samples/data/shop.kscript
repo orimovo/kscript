@@ -45,8 +45,8 @@ echo 'Kitchen things under 20:'
 $cheap = 20
 for p in Product->where(fn(p) =>
   $p.price < $cheap and $p.sku->starts_with('MUG'))->order_by(name)->get() {
-    echo "- { $p.name }: { $p.price } ({ $p.stock } left)"
-  }
+  echo "- { $p.name }: { $p.price } ({ $p.stock } left)"
+}
 
 echo "Open orders: { Order->where(status: open)->count() }"
 echo "Paid orders: { Order->where(status: paid)->count() }"
