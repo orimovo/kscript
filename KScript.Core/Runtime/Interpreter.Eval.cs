@@ -1758,13 +1758,14 @@ namespace KScript.Runtime
 
         internal object InvokeCommand(CommandDefinition command, CallContext call)
         {
-            CallSite site = call.Site;
-            call = ArgumentBinder.Bind(command.Info, call);
-            call.Site = site;
-            CallableInfoCheck(command.Info, call);
+            // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Command, command, Timing.TimingNames.Command);
             try
             {
+                CallSite site = call.Site;
+                call = ArgumentBinder.Bind(command.Info, call);
+                call.Site = site;
+                CallableInfoCheck(command.Info, call);
                 return command.Handler(call);
             }
             finally
@@ -2076,14 +2077,15 @@ namespace KScript.Runtime
 
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {
-            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
-            CallableInfoCheck(method.Info, call);
-            if (method.Receiver != KType.Any) target = Values.Unwrap(target);
-            if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
-            if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
+            // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Method, method, Timing.TimingNames.Method);
             try
             {
+                var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
+                CallableInfoCheck(method.Info, call);
+                if (method.Receiver != KType.Any) target = Values.Unwrap(target);
+                if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
+                if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
                 return method.Handler(target, call);
             }
             finally
