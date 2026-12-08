@@ -272,6 +272,13 @@ namespace KScript.Language.Formatting
             // A head can end with a call, an index or text in either kind of quotes: if $name == 'a' { ... }.
             // x = match $list->count() { ... } is still a value, as below.
             if (c == ')' || c == ']' || c == '"' || c == '\'') return !HasTopLevelAssignment(text, lineStart, brace);
+            // fn closest(...): string? { ... }: a function that may give null still opens its body.
+            if (c == '?' && p > 0 && Lexer.IsIdentChar(text[p - 1]))
+            {
+                string fnHead = text.Substring(lineStart, brace - lineStart).TrimStart();
+                return (fnHead.StartsWith("fn ", StringComparison.Ordinal) || fnHead.StartsWith("override fn ", StringComparison.Ordinal)
+                    || fnHead.StartsWith("private fn ", StringComparison.Ordinal)) && !HasTopLevelAssignment(text, lineStart, brace);
+            }
             if (!Lexer.IsIdentChar(c)) return false;
             int end = p + 1;
             while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '.' || text[p] == '-')) p--;
