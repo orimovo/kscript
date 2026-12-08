@@ -504,6 +504,7 @@
 "tYVKqYTxQFzhb8n6nz10ea":"加えて取るもの",
 "thBZGqWdDZSKeM4VliKphf":"<code>{ }</code>は、引数名の後に2行にわたって書かれている場合でも常にマップです。そのため、次の行にある<code>least: {</code>と<code>}</code>はブロックではなくマップとして扱われます。エディタは<code>least: { }</code>を<code>least</code>に置き換えることを提案します。",
 "tlU3QcqQL4vVo9Dw46Fqk-":"メソッドも受け手のフィールドを同じ方法で指定します。<code>$post-&gt;is_dirty(title)</code>は<code>Self.fields</code>を取り、レコード上の<code>-&gt;pick([title, views])</code>と<code>-&gt;omit([body])</code>は<code>Self.fields[]</code>を取り、レコードのリスト上の<code>$posts-&gt;pluck(title)</code>や<code>-&gt;pluck([title, views])</code>は<code>Self.fields|Self.fields[]</code>を取ります。受け手が持たない名前はエラーになり、候補が示されます。",
+"tsxfXoAqO5iQQnQkuMCipT":"<code>if $tie == null break</code> のように矢印を省略すると、&quot;Did you mean =&gt;?&quot; と尋ねるエラーになります。矢印の位置に <code>then</code> を書いた場合 (<code>if $tie == null then break</code>) も同じです。クイックフィックスが矢印を書き入れてくれます。",
 "tvwUAmU8MdEqZLpAqndpoh":"<code>@send_mail(to:, subject:, html:|text:|view:)</code> を使って SMTP でメールを送信します。送信先はログまたはフェイクで、今すぐ、または <code>kscript worker</code> から <code>queue</code> を使って送ります。<code>@fake_mail()</code> はテストのためにメールを保持します。<a href=\"../guide/mail.html\">Mail</a> を参照してください。",
 "tyrnh70zeBkVvQpECFbEix":"<code>job</code>でバックグラウンド処理を宣言し、<code>-&gt;dispatch()</code>でキューに登録し、<code>kscript worker</code>で実行します。その<code>Schedule</code>は、指定した時刻にタスクを実行します。<a href=\"../guide/queues.html\">キューとジョブ</a>および<a href=\"../guide/scheduling.html\">タスクのスケジュール設定</a>を参照してください。",
 "u7JWzhjIOio7v5WWELUXtS":"<a href=\"#trying-again\">再試行する</a>",

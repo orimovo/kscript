@@ -1,0 +1,53 @@
+import "floor.kscript"
+import "heading.kscript"
+import "move.kscript"
+import "point.kscript"
+
+/// A robot on the floor: where it is, which way it faces, and the places it has
+/// been.
+type Robot {
+  name: string
+  at: Point
+  facing: Heading = north
+  trail: set = []
+  bumps: int = 0
+
+  /// The step one move forward takes.
+  fn ahead(): Point => match .facing {
+    .north => Point(row: -1, column: 0)
+    .east => Point(row: 0, column: 1)
+    .south => Point(row: 1, column: 0)
+    .west => Point(row: 0, column: -1)
+  }
+
+  /// The heading after a quarter turn.
+  fn turned(left: bool): Heading {
+    $order = [Heading.north, Heading.east, Heading.south, Heading.west]
+    $index = $order->index_of(.facing)
+    return $order[($index + ($left ? 3 : 1)) % 4]
+  }
+
+  /// Runs a script of moves. A robot that meets a shelf or the wall stops that
+  /// move and counts a bump.
+  fn run(moves: Move[], floor: Floor): Robot {
+    $robot = $this
+    for move in $moves {
+      if $move->turns() {
+        $robot.facing = $robot->turned($move->is_left())
+        continue
+      }
+      $left = $move->steps()
+      while $left > 0 {
+        $next = $robot.at + $robot->ahead()
+        if not $floor->open($next) {
+          $robot.bumps += 1
+          break
+        }
+        $robot.at = $next
+        $robot.trail += $next
+        $left -= 1
+      }
+    }
+    return $robot
+  }
+}

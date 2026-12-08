@@ -439,6 +439,45 @@ namespace KScript.Language.Analysis
             return list;
         }
 
+        /// <summary>
+        /// A parameter's or return value's type must be one this file can see. <c>graph(of: Town, edge: Road)</c> and
+        /// <c>set(of: Town)</c> are checked by the types inside them, so each must be declared or imported, and naming
+        /// them counts as a use of their import.
+        /// </summary>
+        private void CheckParameterType(string type, TextSpan typeSpan)
+        {
+            IEnumerable<string> inner = TypeText.Graph(type) is TypeText.GraphOptions graph ? new[] { graph.Of, graph.Edge }
+                : TypeText.SetItem(type) is string item ? new[] { item } : null;
+            if (inner != null)
+            {
+                CheckTypeArguments(type, typeSpan);
+                int from = 0;
+                foreach (string part in inner.Where(p => p != null))
+                {
+                    string written = part.Trim();
+                    int at = type.IndexOf(written, Math.Max(from, type.IndexOf('(') + 1), StringComparison.Ordinal);
+                    if (at < 0) continue;
+                    from = at + written.Length;
+                    CheckParameterType(written, new TextSpan(typeSpan.Start + at, written.Length));
+                }
+                return;
+            }
+            CheckMoneyRates(type, typeSpan);
+            CheckTypeArguments(type, typeSpan);
+            ReferenceTypeName(type, typeSpan);
+            if (KScript.Runtime.DerivedTypes.IsDerivedName(TypeBase(type)))
+            {
+                CheckDerivedType(type, typeSpan);
+            }
+            else if (!IsBuiltInTypeName(TypeBase(type)) && TypeBase(type) != MaskContract.Contract
+                && !(types ??= new TypeInference(catalog, result)).IsTypeParameter(TypeBase(type), typeSpan.Start) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
+            {
+                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, DeclaredElsewhere(TypeBase(type)) is string elsewhere ? Wording.Of($"Unknown type '{type}'.{elsewhere}")
+                        : Wording.Of($"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />."),
+                    ImportTypeFixes(TypeBase(type), new TextSpan(typeSpan.Start, TypeBase(type).Length)));
+            }
+        }
+
         private FunctionParameter ParseParameter(DecodedText value, ParameterEntry entry, bool report, HashSet<int> checkedTypes)
         {
             string part = value.Value.Substring(entry.Start, entry.Length);
@@ -469,20 +508,7 @@ namespace KScript.Language.Analysis
             if (checkType)
             {
                 checkedTypes.Add(entry.TypeStart);
-                CheckMoneyRates(type, typeSpan);
-                CheckTypeArguments(type, typeSpan);
-                ReferenceTypeName(type, typeSpan);
-            }
-            if (checkType && KScript.Runtime.DerivedTypes.IsDerivedName(TypeBase(type)))
-            {
-                CheckDerivedType(type, typeSpan);
-            }
-            else if (checkType && !IsBuiltInTypeName(TypeBase(type)) && TypeBase(type) != MaskContract.Contract
-                && !(types ??= new TypeInference(catalog, result)).IsTypeParameter(TypeBase(type), typeSpan.Start) && !DeclaredEnums().Contains(TypeBase(type)) && !TypeNames().Contains(TypeBase(type)))
-            {
-                Report(typeSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, DeclaredElsewhere(TypeBase(type)) is string elsewhere ? Wording.Of($"Unknown type '{type}'.{elsewhere}")
-                        : Wording.Of($"Unknown type '{type}'. Use one of: {string.Join(", ", BuiltInTypes.Concat(SemanticTypeNames))}, or declare it with <enum name=\"{type}\" values=\"...\" />."),
-                    ImportTypeFixes(TypeBase(type), new TextSpan(typeSpan.Start, TypeBase(type).Length)));
+                CheckParameterType(type, typeSpan);
             }
 
             if (report && def != null)

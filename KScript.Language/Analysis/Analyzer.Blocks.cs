@@ -7,6 +7,18 @@ namespace KScript.Language.Analysis
 {
     public sealed partial class Analyzer
     {
+        /// <summary>
+        /// A map literal whose values are all one kind (<c>{ picker: 'F2 R', sorter: 'R F9' }</c>): that kind, so
+        /// <c>for name, script in $scripts</c> knows $script is a string. Unknown when the values differ.
+        /// </summary>
+        private static TypeShape SharedFieldShape(TypeShape map)
+        {
+            List<TypeShape> values = map.Fields.Values.Select(f => f.Shape).ToList();
+            if (values.Count == 0 || values.Any(v => v == null || v.Type == KType.Any)) return TypeShape.Unknown;
+            string first = values[0].Display();
+            return values.All(v => v.Display() == first) ? values[0] : TypeShape.Unknown;
+        }
+
         private void AnalyzeFor(MarkupElement e, Scope outer, Scope body)
         {
             ElementInfo info = catalog.GetElement("for");
@@ -42,7 +54,8 @@ namespace KScript.Language.Analysis
                 {
                     // each="key, value": a list's index and item, or a map's key and (for a map of one kind of value, from ->to_map() or ->group_by()) its value.
                     TypeShape second = collection.Type is KType.List or KType.Set ? itemShape
-                        : collection.Type == KType.Map && collection.Fields.Count == 0 ? collection.Element ?? TypeShape.Unknown : TypeShape.Unknown;
+                        : collection.Type == KType.Map && collection.Fields.Count == 0 ? collection.Element ?? TypeShape.Unknown
+                        : collection.Type == KType.Map ? SharedFieldShape(collection) : TypeShape.Unknown;
                     TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type is KType.List or KType.Set ? KType.Number : KType.String) : second) : itemShape;
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);

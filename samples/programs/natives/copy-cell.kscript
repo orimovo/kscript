@@ -1,0 +1,8 @@
+/// `B1 = A1`: a cell that shows another cell's value.
+type CopyCell with [Cell] {
+  pattern: /^[A-Z][0-9]+ = (?<source>[A-Z][0-9]+)$/
+
+  fn reads(): string[] => [.group('source')]
+
+  fn value(lookup: fn): number => $lookup(.group('source'))
+}

@@ -27,6 +27,31 @@ namespace KScript.Language.Tests.Editor
             ("tab", "\t=>\t"),
         };
 
+        /// <summary>The gaps between a condition and a statement written without the arrow: a name, then the text.</summary>
+        public static readonly (string Name, string Gap)[] Gaps =
+        {
+            ("space", " "),
+            ("wide", "    "),
+            ("tab", "\t"),
+            ("mixed", " \t "),
+        };
+
+        /// <summary>
+        /// Every simple statement a one-line if holds, as (name, code before the line, the statement, code after): the
+        /// arrow left out before each must be reported on the statement, with a fix that writes it.
+        /// </summary>
+        private static readonly (string Name, string Before, string Condition, string Statement, string After)[] Statements =
+        {
+            ("echo", "", "$count == 3", "echo 'yes'", ""),
+            ("call", "", "$count == 3", "@greet('Ada')", ""),
+            ("assignment", "", "$count == 3", "$count = 0", ""),
+            ("compound", "", "$count == 3", "$count += 1", ""),
+            ("break", "for name in $names {\n  ", "$name == 'ada'", "break", "\n}"),
+            ("continue", "for name in $names {\n  ", "$name == 'ada'", "continue", "\n}"),
+            ("return", "fn check(flag: bool) {\n  ", "$flag", "return 'set'", "\n  return 'unset'\n}\necho @check(true)"),
+            ("throw", "fn need(flag: bool) {\n  ", "not $flag", "throw Validation \"flag needed\"", "\n  return true\n}\necho @need(true) catch => false"),
+        };
+
         private static EditorScenario Script(string id, string body, EditorCheck check) =>
             new EditorScenario(id, File, null, Setup + body + Uses, check);
 
@@ -57,6 +82,36 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-block-after-arrow", $"if $ready{arrow}{{ echo 'yes' }}‸", ReportsError("Drop the =>"));
                 yield return Script($"{id}-chain", $"if $count == 1{arrow}echo 'one'\nelif $count == 3{arrow}echo 'thr‸ee'\nelse{arrow}echo 'other'", ReportsNothing());
                 yield return Script($"{id}-colours-dont-overlap", $"if $ready{arrow}@greet('Ada')‸", TokensDoNotOverlap());
+            }
+
+            // The arrow left out (if $tie == null break), or then in its place: "did you mean =>", on the statement,
+            // with a fix that writes the arrow, at every caret position in the statement's first word and every gap.
+            foreach ((string spacing, string gap) in Gaps)
+            {
+                foreach ((string name, string before, string test, string statement, string after) in Statements)
+                {
+                    string id = $"one-line-if-missing-arrow-{name}-{spacing}";
+                    string indent = before.Length == 0 ? "" : "  ";
+                    string condition = $"if {test}{gap}";
+                    string fixedLine = $"{indent}{condition}=> {statement}";
+                    int word = statement.IndexOfAny(new[] { ' ', '(' }) is int w and > 0 ? w : statement.Length;
+                    for (int caret = 0; caret <= word; caret++)
+                    {
+                        string line = condition + statement.Insert(caret, "‸");
+                        yield return Script($"{id}-at-{caret}-error", before + line + after, ReportsError("Did you mean =>?"));
+                        yield return Script($"{id}-at-{caret}-fix", before + line + after, FixWrites("Add =>", fixedLine));
+                    }
+                    yield return Script($"{id}-fixed", $"{before}{condition}=> {statement}‸{after}", ReportsNothing());
+                    yield return Script($"{id}-then", $"{before}{condition}th‸en{gap}{statement}{after}", Expect.All(ReportsError("Did you mean =>?"), FixWrites("Change then to =>", $"{indent}{condition}=>{gap}{statement}")));
+                }
+                yield return Script($"one-line-if-missing-arrow-elif-{spacing}", $"if $count == 1 => echo 'one'\nelif $count == 3{gap}ec‸ho 'three'", Expect.All(ReportsError("Did you mean =>? Write => before what the one-line elif does"), FixWrites("Add =>", $"elif $count == 3{gap}=> echo 'three'")));
+                yield return Script($"one-line-if-missing-arrow-else-{spacing}", $"if $count == 1 => echo 'one'\nelse{gap}ec‸ho 'other'", Expect.All(ReportsError("Did you mean =>? Write => before what the one-line else does"), FixWrites("Add =>", $"else{gap}=> echo 'other'")));
+                yield return Script($"one-line-if-then-block-{spacing}", $"if $ready{gap}th‸en{gap}{{ echo 'yes' }}", Expect.All(ReportsError("Drop then"), Offers("Remove then")));
+                yield return Script($"one-line-if-then-nothing-after-{spacing}", $"if $ready{gap}th‸en", ReportsError("Write what to do after =>"));
+                // A condition that still needs a value isn't missing an arrow: the next word is part of it.
+                yield return Script($"one-line-if-joined-condition-{spacing}", $"if $ready and{gap}$count > 2 => echo 'both'‸", ReportsNothing());
+                yield return Script($"one-line-if-not-condition-{spacing}", $"if not{gap}$ready => echo 'not yet'‸", ReportsNothing());
+                yield return Script($"one-line-if-block-condition-{spacing}", $"if $count > 2{gap}{{\n  echo 'big'‸\n}}", ReportsNothing());
             }
 
             // Where a one-line if sits, and what it can't hold.
