@@ -630,11 +630,15 @@ namespace KScript.Runtime
             int targets = nest.Targets.Count;
             nest.Method.Rewrite = id => Rewrite(nest, lex, t, id, targets, set.Length);
 
-            // And the first copy's side of its return.
-            foreach (FVar v in set)
+            // And the first copy's side of its return. A list whose items the second copy sets may have been made its
+            // variable's own there (see OwnList), a copy in its cell, so it is read back too.
+            IEnumerable<int> reread = set.Select(v => v.Slot).Concat(nest.Slots.Values
+                .Where(v => !v.Assigned && v.Kind == FKind.List && nest.ItemsSet.ContainsKey(v.Name))
+                .SelectMany(v => v.Outer ?? new[] { v.Slot }));
+            foreach (int slot in reread.Distinct().Where(slot => slot >= 0 && slot < t.O.Length && t.O[slot] != null))
             {
-                back.Add(Expression.Assign(t.O[v.Slot], CellField(t, v.Slot, CellO)));
-                back.Add(Expression.Assign(t.D[v.Slot], CellField(t, v.Slot, CellD)));
+                back.Add(Expression.Assign(t.O[slot], CellField(t, slot, CellO)));
+                back.Add(Expression.Assign(t.D[slot], CellField(t, slot, CellD)));
             }
             foreach (FLoop loop in nest.Loops.Values)
             {

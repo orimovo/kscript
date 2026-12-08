@@ -191,7 +191,8 @@ namespace KScript.Runtime
         /// <summary>True for a value a change copies when it isn't owned: a list, a plain map, a record or a graph.</summary>
         internal static bool Copies(object value) => value switch
         {
-            WritableList or WritableMap or Record or GraphValue => true,
+            Record record => !record.Type.IsHandle,
+            WritableList or WritableMap or GraphValue => true,
             List<object> list => list.GetType() == typeof(List<object>) || list is Arrangement,
             Dictionary<string, object> map => map.GetType() == typeof(Dictionary<string, object>),
             _ => false,
@@ -204,7 +205,7 @@ namespace KScript.Runtime
         /// </summary>
         internal static object Writable(object holder, object value)
         {
-            if (value is IOwned owned && ReferenceEquals(owned.Owner, holder)) return value;
+            if (value is IOwned owned && ReferenceEquals(owned.Owner, holder) || !Copies(value)) return value;
             object copy = CopyOf(value);
             if (copy is IOwned made) made.Owner = holder;
             return copy;

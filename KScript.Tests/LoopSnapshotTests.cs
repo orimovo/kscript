@@ -68,9 +68,10 @@ public class LoopSnapshotTests
         """;
 
     private const string Elsewhere = """
-        fn poke(l: list, v: any) {
+        fn poke(l: list, v: any): list {
           $l[$l->count()] = $v
           $l[0] = 'z'
+          return $l
         }
         fn run() {
           $a = [1, 2, 3]
@@ -84,7 +85,7 @@ public class LoopSnapshotTests
           $c = ['p', 'q']
           for x in $c {
             $out[$out->count()] = $x
-            @poke($c, $x)
+            $c = @poke($c, $x)
           }
           $d = [7, 8]
           $add = fn(v) {
@@ -108,7 +109,7 @@ public class LoopSnapshotTests
           for x in $d {
             $out[$out->count()] = $x
             $add($x)
-            @poke($d, 'k')
+            $d = @poke($d, 'k')
           }
           return "{ $out->join(',') } / { $d->join(',') }"
         }
@@ -176,7 +177,7 @@ public class LoopSnapshotTests
 
     [Theory]
     [InlineData(Grows, "1,2,3 / 1,99,3,10,20,30\n1,2,3 / 1,2,77,10,20,30\n0:4\n1:5\n2:6\n4,104,105,106\n")]
-    [InlineData(Elsewhere, "1,2,3,p,q,7,8 / 53,2,3,0,0,0 / z,q,p,q / 7,w,7,8\n7,8 / z,w,7,k,8,k\n")]
+    [InlineData(Elsewhere, "1,2,3,p,q,7,8 / 1,2,3 / z,q,p,q / 7,w,7,8\n7,8 / z,w,7,k,8,k\n")]
     [InlineData(Nested, "12 / 1,2,3,12,22,32 / 3,1,2,5,6,7 / r,r,r / 3 / 9,8,7,gone\n21 24\n")]
     [InlineData(Members, "rex\nann\ntib\n")]
     public void ALoopWalksTheListAsItWas(string code, string expected)
@@ -276,7 +277,7 @@ public class LoopSnapshotTests
     /// as a method. The run takes exactly that many: it ends with that limit and stops with one fewer.
     /// </summary>
     [Theory]
-    [InlineData(nameof(Compilation.Off), 217)]
+    [InlineData(nameof(Compilation.Off), 210)]
     [InlineData(nameof(Compilation.Scopes), 71)]
     [InlineData(nameof(Compilation.Regions), 71)]
     [InlineData(nameof(Compilation.Full), 71)]

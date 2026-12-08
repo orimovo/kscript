@@ -162,6 +162,13 @@ namespace KScript.Runtime
 
         public string Name { get; }
         public string Description { get; }
+
+        /// <summary>
+        /// True for a type whose records are handles a package passes around to be filled in, such as the Setup an
+        /// environment's build is given: every variable holding one sees the same record, so a builder's methods
+        /// change it wherever it was passed. Every other record is a value, copied on its first change (see Ownership).
+        /// </summary>
+        public bool IsHandle { get; set; }
         public ExtraKeys Extra { get; }
         public IReadOnlyList<FieldDefinition> Fields => fields;
         internal int? DeclarationOffset { get; init; }
