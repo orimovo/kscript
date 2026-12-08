@@ -204,7 +204,9 @@ shasum -a 256 --check --ignore-missing SHA256SUMS        # macOS
 
 You may also download a build from the [releases page](https://kscript.orimovo.co.uk/releases). There are builds for `linux-x64`, `linux-arm64`, `osx-arm64` (Apple Silicon), `osx-x64` and `win-x64`.
 
-Each `kscript-<platform>` archive holds `kscript` and the two libraries desktop windows draw with (`libSkiaSharp` and `libHarfBuzzSharp`). Keep the three files in the same folder. Everything except windows works without the libraries:
+Each `kscript-<platform>` archive holds `kscript`, `kscript-full` and the libraries beside them, such as the two that desktop windows draw with (`libSkiaSharp` and `libHarfBuzzSharp`). Keep all the files in the same folder.
+
+`kscript` is small, so it starts quickly. It runs a plain script itself: one outside a project, with no kscript.json, that imports only `KScript.Math`, `KScript.IO`, `KScript.Net` or `KScript.Terminal`. Everything else goes to `kscript-full`, with the same arguments, before any of the script has run: every other command, a script in a project, a strict script, and a script that imports another package. You only ever type `kscript`:
 
 ```sh
 mkdir kscript && tar -xzf kscript-osx-arm64.tar.gz -C kscript   # unpack the archive
@@ -219,7 +221,14 @@ The `kscript-runtime-<platform>` archives are what [`kscript compile`](compile.m
 To build kscript yourself, you need the .NET 10 SDK and a C++ toolchain for Native AOT: `clang` and `zlib1g-dev` on Linux, Xcode on macOS, or Visual Studio's C++ tools on Windows. Then publish for your platform:
 
 ```sh
-dotnet publish KScriptApp -c Release -r osx-arm64 -p:PublishAot=true -o out
+dotnet publish KScriptApp -c Release -r osx-arm64 -p:PublishAot=true -o out    # every command
+```
+
+That builds the whole of kscript as one binary, named `KScript`. To lay it out as a release does, publish `KScriptLean` too, then name it `kscript` and the first one `kscript-full`:
+
+```sh
+dotnet publish KScriptLean -c Release -r osx-arm64 -p:PublishAot=true -o lean   # plain scripts
+mv out/KScript out/kscript-full && cp lean/KScriptLean out/kscript
 ```
 
 ## Running scripts

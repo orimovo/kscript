@@ -1,0 +1,215 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+
+using KScript.Projects;
+using KScript.Runtime;
+
+namespace KScript.Lean
+{
+    /// <summary>
+    /// The kscript a release installs. It runs a plain script (<c>kscript tidy.kscript a b</c>) itself, and hands every
+    /// other command, and any script it can't run exactly as kscript-full would, to kscript-full beside it, with the
+    /// same arguments. A hand-over happens before any of the script has run, so nothing runs twice.
+    /// </summary>
+    internal static class Program
+    {
+        /// <summary>The full kscript's file name, beside this one.</summary>
+        internal const string FullName = "kscript-full";
+
+        static int Main(string[] args)
+        {
+            WorkingFolder.Remember();
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception ex) ErrorReport.Write(Console.Error, ex);
+            };
+            string script = LeanRun.Script(args, Environment.GetEnvironmentVariable, WorkingFolder.Current, Launcher.Self());
+            if (script != null && LeanRun.Run(script, args.Skip(1).ToArray()) is int code) return code;
+            return Launcher.HandOver(args);
+        }
+    }
+
+    /// <summary>Which scripts the lean kscript runs itself, and running them as kscript-full's RunScript does.</summary>
+    internal static class LeanRun
+    {
+        /// <summary>
+        /// The script to run here, or null to hand the command over. Only a script named first, with no options before
+        /// it, outside any project (no kscript.json above it or the current folder, so no packages, environments,
+        /// $config or pinned version), with no other version of KScript asked for and no JIT runtime asked for.
+        /// </summary>
+        internal static string Script(string[] args, Func<string, string> variable, string workingFolder, string self)
+        {
+            if (args.Length == 0 || args[0].StartsWith('-')) return null;
+            string path = Path.GetFullPath(Path.Combine(workingFolder, args[0]));
+            if (!File.Exists(path) || !KScript.Syntax.Markup.ScriptFiles.IsScript(path) || TestSettings.IsTestFileName(path)) return null;
+            // KSCRIPT_USE, or kscript --jit's KSCRIPT_JIT=1: kscript-full decides what runs it.
+            if (string.IsNullOrEmpty(variable(EnvironmentVariables.Switched))
+                && (!string.IsNullOrEmpty(variable(EnvironmentVariables.Use)) || HasDefaultVersion(self))) return null;
+            if (variable(EnvironmentVariables.Jit)?.Trim() is "1" or "true") return null;
+            if (ProjectConfig.Find(Path.GetDirectoryName(path)) != null || ProjectConfig.Find(workingFolder) != null) return null;
+            return path;
+        }
+
+        /// <summary>
+        /// True when this computer has a default version from kscript version use, kept in the versions folder beside
+        /// the installed kscript (see VersionStore.FolderFor in KScript.Cli).
+        /// </summary>
+        internal static bool HasDefaultVersion(string self)
+        {
+            if (self == null) return false;
+            string dir = Path.GetDirectoryName(Path.GetFullPath(self));
+            string parent = Path.GetDirectoryName(dir);
+            string versions = parent != null && Path.GetFileName(parent) == "versions" ? parent
+                : parent != null && Path.GetFileName(dir) == "bin" ? Path.Combine(parent, "versions")
+                : Path.Combine(dir, "versions");
+            return File.Exists(Path.Combine(versions, "default"));
+        }
+
+        /// <summary>
+        /// Runs the script: its exit code, or null to hand it over, when it imports a package this kscript leaves out or
+        /// is strict (the type checker is in kscript-full). Either is known once it is loaded, before it runs.
+        /// </summary>
+        internal static int? Run(string path, string[] scriptArgs)
+        {
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            var options = new InterpreterOptions();
+            var host = KScriptHost.Console();
+            host.Arguments = scriptArgs;
+
+            using var cancel = new System.Threading.CancellationTokenSource();
+            options.Cancellation = cancel.Token;
+            ConsoleCancelEventHandler stop = (_, e) =>
+            {
+                // The first Ctrl+C stops the script cleanly (finally blocks run); a second one ends the process.
+                if (cancel.IsCancellationRequested) return;
+                cancel.Cancel();
+                e.Cancel = true;
+            };
+            Console.CancelKeyPress += stop;
+            Func<string, string, IReadOnlyList<StrictProblem>> checker = StrictTypes.Checker;
+            StrictTypes.Checker = (_, _) => throw new HandOver();
+            try
+            {
+                var interpreter = new Interpreter(host, options: options);
+                Module module;
+                try
+                {
+                    module = interpreter.Load(path);
+                }
+                catch (HandOver)
+                {
+                    return null;
+                }
+                catch (KScriptException ex) when (ex.Type == ErrorTypes.Import)
+                {
+                    // A package left out of this kscript, or a real mistake: kscript-full says which.
+                    return null;
+                }
+                StrictTypes.Checker = checker;
+                return interpreter.Run(module);
+            }
+            catch (Exception ex) when (cancel.IsCancellationRequested && (ex is OperationCanceledException || ex is KScriptException { Type: "Cancelled" }))
+            {
+                return ExitCodes.Interrupted;
+            }
+            catch (Exception ex) when (ex is not ControlSignal)
+            {
+                // As kscript-full's RunScript reports it.
+                Console.Out.Flush();
+                string report = ErrorReport.Format(ex);
+                if (ex is KScriptException { File: not null, Line: > 0 } at && report.StartsWith(at.Location + ": ", StringComparison.Ordinal)
+                    && Environment.GetEnvironmentVariable(EnvironmentVariables.ErrorPaths) == "full")
+                {
+                    report = Path.GetFullPath(at.File) + report.Substring(Path.GetFileName(at.File).Length);
+                }
+                ErrorReport.WriteMessage(Console.Error, report);
+                return ErrorReport.ToKScript(ex).Type == ErrorReport.InternalType ? ExitCodes.Internal : ExitCodes.ScriptError;
+            }
+            finally
+            {
+                StrictTypes.Checker = checker;
+                Console.CancelKeyPress -= stop;
+            }
+        }
+
+        /// <summary>Thrown by the strict checker stand-in: a strict script goes to kscript-full, which checks it.</summary>
+        private sealed class HandOver : Exception
+        {
+        }
+    }
+
+    /// <summary>Starting kscript-full with the same command.</summary>
+    internal static class Launcher
+    {
+        /// <summary>This kscript's own file, through any symlink (/usr/local/bin/kscript to ~/.kscript/bin/kscript).</summary>
+        internal static string Self()
+        {
+            string path = Environment.ProcessPath;
+            if (path == null) return null;
+            try
+            {
+                if (new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true) is FileSystemInfo target) return target.FullName;
+            }
+            catch (IOException)
+            {
+            }
+            return path;
+        }
+
+        internal static string Full(string self) =>
+            self == null ? null : Path.Combine(Path.GetDirectoryName(self), Program.FullName + (OperatingSystem.IsWindows() ? ".exe" : string.Empty));
+
+        /// <summary>
+        /// Runs kscript-full with <paramref name="args"/>, telling it which kscript started it (KSCRIPT_LAUNCHER, so
+        /// kscript update replaces this one). On Linux and macOS this process becomes kscript-full; on Windows it waits
+        /// for it and gives back its exit code.
+        /// </summary>
+        internal static int HandOver(string[] args)
+        {
+            string self = Self();
+            string full = Full(self);
+            if (full == null || !File.Exists(full))
+            {
+                ErrorReport.WriteMessage(Console.Error, $"kscript-full is missing beside {self ?? "kscript"}. Install kscript again: kscript.dev/guide/install");
+                return ExitCodes.Internal;
+            }
+            if (!OperatingSystem.IsWindows())
+            {
+                Exec(full, args, self);
+                // Only reached when exec failed: start it as a child instead.
+            }
+            var start = new ProcessStartInfo(full) { UseShellExecute = false };
+            foreach (string a in args) start.ArgumentList.Add(a);
+            start.Environment[EnvironmentVariables.Launcher] = self;
+            // Ctrl+C reaches both processes: kscript-full decides what it does.
+            Console.CancelKeyPress += (_, e) => e.Cancel = true;
+            using Process child = Process.Start(start);
+            child.WaitForExit();
+            return child.ExitCode;
+        }
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int execve(string path, string[] argv, string[] envp);
+
+        private static void Exec(string full, string[] args, string self)
+        {
+            var argv = new string[args.Length + 2];
+            argv[0] = full;
+            Array.Copy(args, 0, argv, 1, args.Length);
+            var envp = new List<string>();
+            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
+            {
+                if ((string)e.Key != EnvironmentVariables.Launcher) envp.Add($"{e.Key}={e.Value}");
+            }
+            envp.Add($"{EnvironmentVariables.Launcher}={self}");
+            envp.Add(null);
+            Console.Out.Flush();
+            execve(full, argv, envp.ToArray());
+        }
+    }
+}

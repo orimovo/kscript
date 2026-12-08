@@ -34,6 +34,7 @@ namespace KScript.Runtime
         public const string Install = "KSCRIPT_INSTALL";
         public const string Use = "KSCRIPT_USE";
         public const string Switched = "KSCRIPT_SWITCHED";
+        public const string Launcher = "KSCRIPT_LAUNCHER";
         public const string NoModifyPath = "KSCRIPT_NO_MODIFY_PATH";
         public const string Interpret = "KSCRIPT_INTERPRET";
         public const string FastPasswordHashing = "KSCRIPT_FAST_PASSWORD_HASHING";
@@ -144,6 +145,9 @@ namespace KScript.Runtime
             new Variable(Switched, "Installing and updating", "not set",
                 "Set by kscript for the version of KScript it runs for you (see `KSCRIPT_USE`), so that version runs the command itself. You don't set it.",
                 "kscript version", "/guide/install#switching-versions"),
+            new Variable(Launcher, "Installing and updating", "not set",
+                "Set by kscript for `kscript-full`, the larger binary beside it that runs every command other than a plain script, to the kscript that started it, so `kscript update` replaces that one. You don't set it.",
+                "kscript update", "/guide/install"),
             new Variable(Install, "Installing and updating", "`~/.kscript`, or `%LOCALAPPDATA%\\Programs\\kscript` on Windows",
                 "The folder the install script puts kscript in. The binary goes in its `bin` folder.",
                 "curl -fsSL " + GitHubProject.RawUrl + "/install.sh | KSCRIPT_INSTALL=/opt/kscript sh", "/guide/install"),

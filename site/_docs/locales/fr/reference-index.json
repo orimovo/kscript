@@ -839,6 +839,7 @@
 "uoTx6Iq2fLwaLRxwXSFujI":"Supprime définitivement une tâche échouée de cette file, comme le fait kscript queue delete. Vrai s'il en existait une avec cet identifiant.",
 "utZXzymu7kT_3Ul8ti228n":"option de error",
 "uz8DpjjBQ5BOJd78swKiVW":"Vrai lorsque l'enregistrement a des modifications non enregistrées : dans n'importe quel champ, ou dans celui qui est nommé.",
+"v-2srtHgspZp2ZJCa0UV18":"Définie par kscript pour kscript-full , le binaire plus gros placé à côté qui exécute toute commande autre qu'un…",
 "vGbHYpohixB6WuS8rzP4Ks":"Demande une ligne de saisie et la stocke. Le texte de l'élément est l'invite. Avec type, la réponse est convertie…",
 "vIBjYSlFpdoFgP5F_q9WSu":"Un jeton JSON Web : trois parties en base64url. Ses revendications peuvent être lues ; sa signature n'est pas vérifiée.",
 "vMGEBA5FAYGDFGpGgsdQu_":"La réponse avec des changements, en un seul appel : un statut, un Content-Type, des en-têtes, des cookies…",

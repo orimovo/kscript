@@ -788,6 +788,7 @@
 "qlFzYY7unyFSN7WmKmUYXj":"Legge il JSON e lo controlla con il tipo facoltativo as, mappando una lista elemento per elemento. Un file mancante restituisce…",
 "qpWFagrZ-u7vXvAMFWGKDf":"Un elenco di valori: [1, 2, 3]. T[] è un elenco di T, come string[].",
 "qw0LTRl9OirUyXcE_v39j7":"Gli utenti conservati come file nella cartella dati dell'app, come prima http.auth.users li conservava in un modello: ciascuno con…",
+"r6c7n0yem3uiOnWzIlyJ_m":"Impostata da kscript per kscript-full , il binario più grande accanto che esegue ogni comando diverso da uno…",
 "rF6N3rKPiUTmMlPhfHO5Z-":"Scrive il documento OpenAPI 3.1 per le route di un sito, generato dal codice. kscript serve risponde anche…",
 "rKJJjHvGA6fM4yV_rOvGjU":"La lunghezza massima di una riga (80 per impostazione predefinita). Le righe più lunghe vengono spezzate: un tag di apertura riceve un attributo per…",
 "rKiBovwaR9NshYoDXtC0W0":"L'unica riga che corrisponde: un errore ModelNotFound (un 404 in una rotta) se nessuna corrisponde, e un MultipleRecordsFound…",

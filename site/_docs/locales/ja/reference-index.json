@@ -256,6 +256,7 @@
 "IhUYX5yqNrPck6cD2y_SAr":"出力先がターミナルでない場合（CI のログなど）でも色を残すには 1 を設定します。0 や false で色を無効にします。",
 "Is-kRXGeme8mkSzZk1XXGl":"A to Z",
 "ItbQl84b0TxDdYn_Sj8iAK":"ジョブのハンドル内: 試行回数を使わずに、ジョブをキューに戻します。しばらくしてから再度実行されます。",
+"Ivi63GyISw5zZ5sPWv2kM-":"kscript が kscript-full （その横にある大きいほうのバイナリで、単純なスクリプト以外のすべての…",
 "IzeIhIYDX0Ob5EwxWye_px":"他の1つの型から作られた&lt;type&gt;の値が、使われる場所で表すもの…",
 "J20fuWqVDtPAY32J_04rhF":"fn の結果から、その結果を生み出した項目のリストへのマップです。",
 "J3EVZxV053imuGNMZzh711":"コードから生成したサイトのルートについて OpenAPI 3.1 文書を作成します。kscript serve も応答します…",
