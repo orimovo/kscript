@@ -239,10 +239,12 @@ namespace KScript.Runtime
         private sealed class NumberSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int code,
             NumberNode value, int declares, string name) : TypedStep(fallback)
         {
+            private readonly int only = slots.Length == 1 ? slots[0] : -1;
+
             internal override int Fast(ref NumberEnv env)
             {
                 double by = value.Eval(ref env);
-                int slot = Holder(slots, env.Slots);
+                int slot = only >= 0 ? only : Holder(slots, env.Slots);
                 ref Cell cell = ref env.Slots[slot];
                 object held = cell.O;
                 // Not set yet: a new variable of this block, unless the scope has one of the name (see AssignOutside).
@@ -663,6 +665,9 @@ namespace KScript.Runtime
         /// <c>for x in a..b</c> (and <c>step</c>) whose range is worked out as numbers, with the loop's one name and no
         /// <c>at</c>, <c>$loop</c> or leading-dot item: null for any other loop.
         /// </summary>
+        // The cells of the loops whose bodies are being built (see TypedFor), which hold a number all through the body.
+        private readonly HashSet<int> loopNames = new HashSet<int>();
+
         private TypedForStep TypedFor(MarkupElement e, ElementDefinition def, Lex lex, Statement first)
         {
             if (!TypedLoops || e.GetAttribute("each") == null || e.GetAttribute("in") == null || e.GetAttribute("at") != null) return null;
@@ -685,7 +690,17 @@ namespace KScript.Runtime
             NumberNode from = TypedNumber(range.Start, ctx, lex, InLoop), to = TypedNumber(range.End, ctx, lex, InLoop);
             NumberNode by = range.Step == null ? null : TypedNumber(range.Step, ctx, lex, InLoop);
             if (from == null || to == null || range.Step != null && by == null) return null;
-            LoopStep[] body = LoopSteps(e, inner);
+            // In the body the loop's name is always set: a read of it needs no look at the blocks around it.
+            loopNames.Add(loopSlot);
+            LoopStep[] body;
+            try
+            {
+                body = LoopSteps(e, inner);
+            }
+            finally
+            {
+                loopNames.Remove(loopSlot);
+            }
             if (body == null) return null;
             // Its own cells are emptied each turn, as a new scope would be; the loop's name is set straight after.
             int[] own = inner.Own.Where(s => s != loopSlot).ToArray();

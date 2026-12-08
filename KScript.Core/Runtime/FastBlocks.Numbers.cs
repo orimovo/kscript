@@ -354,7 +354,8 @@ namespace KScript.Runtime
                 {
                     int[] candidates = lex.Candidates(v.Name);
                     // In a loop, a variable of the region that holds a number: the innermost block's that is set.
-                    if (parameters == InLoop && candidates.Length > 1) return new SlotsNumber(candidates);
+                    if (parameters == InLoop && candidates.Length > 1)
+                        return loopNames.Contains(candidates[0]) ? new SlotNumber(candidates[0]) : new SlotsNumber(candidates);
                     if (candidates.Length != 1) return null;
                     if (parameters == InLoop) return new SlotNumber(candidates[0]);
                     // Only the body's own parameters, which sit in the first slots: the body declares nothing.
@@ -386,7 +387,8 @@ namespace KScript.Runtime
                         1 => new AddNumber(l, r),
                         2 => new SubtractNumber(l, r),
                         3 => new MultiplyNumber(l, r),
-                        5 => new RemainderNumber(l, r),
+                        5 => r is ConstantNumber { Value: double by } && Math.Abs(by) >= 2 && Math.Abs(by) < WholeNumbers.SafeLimit && Math.Truncate(by) == by
+                            ? new RemainderByNumber(l, (long)by) : new RemainderNumber(l, r),
                         _ => new OperatorNumber(code, l, r),
                     };
                 }
@@ -397,6 +399,8 @@ namespace KScript.Runtime
 
         private sealed class ConstantNumber(double value) : NumberNode
         {
+            public double Value => value;
+
             public override double Eval(ref NumberEnv env) => value;
         }
 
@@ -448,6 +452,22 @@ namespace KScript.Runtime
                     return rest == 0 && double.IsNegative(x) ? -0.0 : rest;
                 }
                 return NumberOp(5, x, y, out double value) ? value : Bail();
+            }
+        }
+
+        /// <summary>x % 7: as <see cref="RemainderNumber"/>, by a whole number written in the script (not 0, 1 or -1).</summary>
+        private sealed class RemainderByNumber(NumberNode l, long b) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double x = l.Eval(ref env);
+                long a = (long)x;
+                if (a == x)
+                {
+                    long rest = a % b;
+                    return rest == 0 && double.IsNegative(x) ? -0.0 : rest;
+                }
+                return NumberOp(5, x, b, out double value) ? value : Bail();
             }
         }
 

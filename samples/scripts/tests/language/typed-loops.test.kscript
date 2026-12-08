@@ -40,9 +40,11 @@ for i in 0..6 {
 // Remainders of negative numbers and fractions, as the usual way gives them.
 $signs = 0
 $halves = 0
+$by_negative = 0
 for i in -3..4 {
   $signs += $i % 2
   $halves += ($i + 0.5) % 2
+  $by_negative += $i % -3
 }
 
 // Counting keys into a map, with keys filled in from numbers and text.
@@ -158,6 +160,7 @@ describe(name: 'Typed loops over a range of numbers') {
   test(name: 'remainders of negative numbers and fractions') {
     expect($signs, equals: 0)
     expect($halves, equals: 1.5)
+    expect($by_negative, equals: 0)
   }
 
   test(name: 'return inside a loop in a function') {
