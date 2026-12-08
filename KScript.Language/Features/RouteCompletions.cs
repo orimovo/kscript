@@ -18,7 +18,7 @@ namespace KScript.Language.Features
             Scope scope = analysis.ScopeAt(source);
             int dot = call.Name.IndexOf('.');
             if (Catalog.GetCommand("route") is not { Role: CallableRole.RouteUrl } route) return null;
-            if (dot < 0 ? call.Name != "route" || scope.Lookup("route", source, includeMethods: true)?.Kind == SymbolKind.Function
+            if (dot < 0 ? call.Name != "route" || scope.LookupFunction("route", source, includeMethods: true) != null
                 : call.Name[(dot + 1)..] != "route" || scope.Lookup(call.Name[..dot], source)?.Package != route.Package)
                 return null;
 

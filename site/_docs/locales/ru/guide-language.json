@@ -289,6 +289,7 @@
 "VxdyGhkOxWceMvUdg_bguW":"<a class=\"prev\" href=\"../../guide/language/values-and-methods.html\"><span>Назад</span>Значения и методы</a><a class=\"next\" href=\"../../guide/language/settings-config.html\"><span>Далее</span>Настройки: $config</a>",
 "W11029Yco8oPUFls5iT5p3":"Функции, принимающие два параметра, например <code>-&gt;reduce(fn(total, item), initial?)</code>, принимают блок таким же образом:",
 "W4bObhjXVl6Gr8o45t4XLH":"<strong><code>config</code></strong> заново читает настройки с другими параметрами или читает другой набор настроек в переменную. Без <code>into</code> он меняет <code>$config</code>:",
+"WBqQ8qniaQx2ID6WoB9ROx":"Функция и переменная могут называться одинаково. <code>@total()</code> вызывает <code>fn total()</code>, а <code>$total</code> — это переменная, поэтому <code>$total = 5</code> никогда не меняет функцию, а объявление функции никогда не меняет переменную.",
 "WMSzgSIle6tgZykbYhq5on":"<strong>Инструменты</strong> — это <code>fn</code> функции. Их <code>params</code> (с типами, например <code>id: int</code>) и <code>description</code> сообщают модели, как их вызывать. Если инструмент завершается с ошибкой, модель получает текст ошибки и может продолжить работу.",
 "WNWCSMQQ4TlK-AQ0SgBwnX":"Работа с последовательностями",
 "WSJ4l80GEELYEoRbJe1ClS":"<a href=\"../../guide/language/how-scripts-run.html\">Как запускаются скрипты</a>",

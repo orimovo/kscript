@@ -124,7 +124,7 @@ namespace KScript.Language.Analysis
                         // A handler that is one value: on_click: $open flips a bool, on_click: $save calls a function or method.
                         TextSpan name = VariableNameSpan(toggled, region);
                         Symbol variable = scope.Lookup(toggled.Name, name.Start);
-                        Symbol called = scope.Lookup(toggled.Name, int.MaxValue, includeMethods: true);
+                        Symbol called = scope.LookupFunction(toggled.Name, int.MaxValue, includeMethods: true);
                         if (called?.Kind != SymbolKind.Function && scope.Lookup("this", name.Start)?.Shape is TypeShape self)
                             self.Methods.TryGetValue(toggled.Name, out called);
                         if ((variable == null || variable.Kind == SymbolKind.Function) && called?.Kind == SymbolKind.Function)

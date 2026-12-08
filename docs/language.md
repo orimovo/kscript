@@ -195,6 +195,8 @@ spawn(fn: @background_job)
 
 Functions can be called before they are declared, recurse, and be passed around: `@square` is the function itself. Lambdas are values too, and declare their parameters the same bare way: `$by_age = fn(a, b) => $a.age - $b.age`.
 
+A function and a variable can share a name. `@total()` calls `fn total()` and `$total` is a variable, so `$total = 5` never changes the function, and declaring the function never changes the variable.
+
 A lambda's parameter can have a type, written as a function's is. The argument is converted to it, or the script stops, as it would for a function:
 
 ```kscript

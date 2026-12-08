@@ -90,8 +90,9 @@ public class CompiledCallTests
     }
 
     [Fact]
-    public void RedefinedFunctionIsCalledAfterwards()
+    public void AVariableNamedLikeAFunctionLeavesItAlone()
     {
+        // $f and @f are two things: setting $f, here or in another function, never changes what @f() calls.
         Expect("""
             fn f(x) { return $x + 1 }
             fn use() {
@@ -104,11 +105,13 @@ public class CompiledCallTests
             echo @use()
             fn swap() {
                 $f = fn(x) => $x * 10
-                return @f(2)
+                return $f(2) + @f(2)
             }
             echo @swap()
             echo @use()
-            """, "1, 2\n-1, 0\n20\n0, 10\n");
+            // swap() changed the script's $f, as setting a variable from a function does.
+            echo $f(5)
+            """, "1, 2\n1, 2\n23\n1, 2\n50\n");
     }
 
     [Fact]
@@ -604,7 +607,7 @@ public class CompiledCallTests
             echo @use(100)
             fn shadow(f) {
                 $t = 0
-                for i in 0..100 { $t += @f($i) }
+                for i in 0..100 { $t += $f($i) + @f($i) }
                 return $t
             }
             echo @shadow(@g)
@@ -618,7 +621,7 @@ public class CompiledCallTests
             echo @use(100)
             $f = 5
             echo @use(100)
-            """, "5050\n9900\n0\n9900\n300\n0\n", "Name: Unknown command @f(). Did you mean @t? @5:28");
+            """, "5050\n5050\n5050\n14950\n300\n5050\n5050\n");
     }
 
     // A function made anew by each call of its maker keeps its own closure, however often it is called.

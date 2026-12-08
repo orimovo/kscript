@@ -87,7 +87,7 @@ public class PageExpressionTests
         Assert.Equal("Simon", Eval("$people[-1]['name']", ("people", people)));
         Assert.Equal(2d, Eval("{ a: 1, b: { c: 2 } }.b.c"));
         Assert.Equal("HELLO", Eval("'hello' |> fn(s) => $s->upper()"));
-        Assert.Equal(8d, Eval("@double(4)", ("double", Eval("fn(x) => $x * 2"))));
+        Assert.Equal(8d, Eval("$double(4)", ("double", Eval("fn(x) => $x * 2"))));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class PageExpressionTests
     {
         var scope = new Scope();
         var ctx = new PageContext(Path.GetTempPath());
-        scope.Declare("f", PageEvaluator.Evaluate("fn(n) => @f($n + 1)", scope, ctx));
+        scope.DeclareFunction("f", PageEvaluator.Evaluate("fn(n) => @f($n + 1)", scope, ctx));
         var ex = Assert.Throws<PageException>(() => PageEvaluator.Evaluate("@f(0)", scope, ctx));
         Assert.Contains("recursion", ex.Message);
     }

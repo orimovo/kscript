@@ -107,7 +107,7 @@ namespace KScript.Queueing
                 if (ns.TryGet(member, out object found) && found is ICallable fn) return fn;
                 throw run.Error($"{ns.Display} has no function '{member}'.", "run", ErrorTypes.Name);
             }
-            if (run.Scope.TryGet(name, out object value) && value is ICallable callable) return callable;
+            if (run.Scope.TryGetCallable(name, out object value)) return (ICallable)Values.Unwrap(value);
             throw run.Error($"There's no function called {name}. Declare it above the schedule (fn {name}() {{ ... }}) or import it.", "run", ErrorTypes.Name);
         }
     }

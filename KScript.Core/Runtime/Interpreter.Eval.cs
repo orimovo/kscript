@@ -179,7 +179,7 @@ namespace KScript.Runtime
         /// </summary>
         internal MarkupElement StatementElement(ExprNode node, DecodedText text, Scope scope, Module module)
         {
-            if (node is not CallNode { Callee: IdentifierNode id } call || scope.Has(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
+            if (node is not CallNode { Callee: IdentifierNode id } call || scope.HasAny(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
             return statementElements.GetValue(call, _ =>
             {
                 MarkupElement e = StatementElements.Read(text, call, _ => definition.Info);
@@ -231,12 +231,13 @@ namespace KScript.Runtime
         }
 
         /// <summary>
-        /// Calls the function a handler names: a variable holding one, or a method of the component the handler belongs
-        /// to. False when the name is neither (the caller reports it as an unknown variable).
+        /// Calls the function a handler names: a variable holding one, a function of that name (<c>on_click: $add</c> for
+        /// <c>fn add()</c>), or a method of the component the handler belongs to. False when the name is none of them
+        /// (the caller reports it as an unknown variable).
         /// </summary>
         private bool CallHandlerValue(VariableNode variable, DecodedText text, Scope scope, Module module, object[] args)
         {
-            if (!scope.TryGet(variable.Name, out object value))
+            if (!scope.TryGet(variable.Name, out object value) && !scope.TryGetFunction(variable.Name, out value, includeMethods: false))
             {
                 // $save names a method of the component the handler belongs to.
                 if (scope.TryGet("this", out object self) && self is Record record
@@ -870,7 +871,7 @@ namespace KScript.Runtime
             callName != null && TemplateParser.KeepsText(callName) && node is LiteralNode { Kind: LiteralKind.String } text ? text.Value : null;
 
         private static bool CanBeLiteral(string word, Scope scope, Module module) =>
-            scope != null && word != "_" && !Lexer.Keywords.Contains(word) && !scope.Has(word)
+            scope != null && word != "_" && !Lexer.Keywords.Contains(word) && !scope.HasAny(word)
             && module?.Commands.ContainsKey(word) != true && module?.Variables.ContainsKey(word) != true
             && module?.Aliases.ContainsKey(word) != true && ErrorTypes.FindExact(word, null) == null;
 
@@ -949,7 +950,7 @@ namespace KScript.Runtime
                 return new BareWord("@" + reference.Name, false, afterNamed);
             // small-box and v1.2 read as words for a parameter whose type is read from text.
             if (node is BinaryNode && ctx.Origin != null && IsRawWord(node, "word", scope, ctx.Module)
-                && node.DescendantsAndSelf().OfType<IdentifierNode>().All(i => !scope.TryGet(i.Name, out _))
+                && node.DescendantsAndSelf().OfType<IdentifierNode>().All(i => !scope.TryGetAny(i.Name, out _))
                 && node.Span.Start >= 0 && node.Span.Start + node.Span.Length <= ctx.Origin.Value.Length)
             {
                 return new BareWord(ctx.Origin.Value.Substring(node.Span.Start, node.Span.Length).Trim(), false, afterNamed)
@@ -1709,7 +1710,8 @@ namespace KScript.Runtime
         internal object ResolveUndotted(string name, Scope scope, EvalContext ctx, ExprNode node)
         {
             Module module = ctx.Module;
-            if (scope.TryGet(name, out object stored, includeMethods: true) && (stored is UserFunction || Values.Unwrap(stored) is ICallable)) return stored;
+            // @name is a function, never the variable $name: fn run() and $run = 5 live side by side.
+            if (scope.TryGetFunction(name, out object stored)) return stored;
             if (module != null && module.Commands.TryGetValue(name, out CommandDefinition command)) return command;
 
             if (Retired.Commands.TryGetValue(name, out var retired))
@@ -1730,7 +1732,7 @@ namespace KScript.Runtime
             if (ForeignHabits.UnknownCommand(name) is string foreign)
                 throw Fail(node, ctx, foreign, ErrorTypes.Name);
 
-            IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.Names().Where(n => scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
+            IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.FunctionNames());
             throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), ErrorTypes.Name);
         }
 
@@ -1794,6 +1796,7 @@ namespace KScript.Runtime
                 case IdentifierNode id:
                 {
                     // filter(...) after a pipe is a method of the value; slugify() is a function or command.
+                    if (scope.TryGetFunction(id.Name, out object found, includeMethods: false)) return Call((ICallable)Values.Unwrap(found), args, named, scope, ctx.Module);
                     if (scope.TryGet(id.Name, out object stored) && Values.Unwrap(stored) is ICallable fn) return Call(fn, args, named, scope, ctx.Module);
                     // Repo($data), Repo(name: 'x'), Email('a@b.co'), Size('small'): calling a type makes a value of it. A type the
                     // script declares wins over a built-in error type of the same name (type Config, type Name).
@@ -2251,7 +2254,7 @@ namespace KScript.Runtime
                 }
             }
             UserFunction bound = declared.Rebound(closure, receiver);
-            closure.Declare(bound.Name, bound);
+            closure.DeclareFunction(bound.Name, bound);
             return bound;
         }
 

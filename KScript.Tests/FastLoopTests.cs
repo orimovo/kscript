@@ -411,7 +411,7 @@ public class FastLoopTests
         fn run(min) {
             $t = 0
             for i in 0..5 {
-                $t = $t + @min($i, 2)
+                $t = $t + $min($i, 2)
             }
             return $t
         }
@@ -747,12 +747,12 @@ public class FastLoopTests
             $t = 0
             $floor = fn(x) => 3
             for i in 0..5 {
-                $t = $t + @floor($i)
+                $t = $t + @floor($i) + $floor($i)
             }
             return $t
         }
         echo @run()
-        """, "15\n")]
+        """, "25\n")]
     [InlineData("""
         fn run() {
             $t = 0
@@ -921,14 +921,14 @@ public class FastLoopTests
     /// that leave their value aside rather than making a signal: every way of running gives the same answers.
     /// </summary>
     [Theory]
-    // A parameter that holds a function, under the name of another function.
+    // A parameter that holds a function, under the name of another function: $twice is the parameter, @twice the function.
     [InlineData("""
         fn twice(n) => $n * 2
         fn apply(twice, n) {
-          return @twice($n)
+          return $twice($n) + @twice($n)
         }
         echo @apply(fn(x) => $x + 1, 5)
-        """, "6\n", null)]
+        """, "16\n", null)]
     // Lambdas that read a parameter, made in a loop and kept.
     [InlineData("""
         fn adders(base: int) {
@@ -941,7 +941,7 @@ public class FastLoopTests
         $all = @adders(10)
         $first = $all[0]
         $last = $all[2]
-        echo "{ @first(1) } { @last(1) }"
+        echo "{ $first(1) } { $last(1) }"
         """, "11 13\n", null)]
     // A parameter set again in the body, and one set in a nested block.
     [InlineData("""

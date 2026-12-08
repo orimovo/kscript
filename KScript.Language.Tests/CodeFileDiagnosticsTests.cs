@@ -54,6 +54,18 @@ namespace KScript.Language.Tests
         }
 
         [Theory]
+        [InlineData("fn go(): int => 3\n$go = 1\necho @go() + $go\n")]
+        [InlineData("fn run(): int => 7\nif true {\n  $run = 5\n  echo $run\n}\necho @run()\n")]
+        [InlineData("fn go(): int => 3\nfor step in [1, 2] {\n  $go = $step\n  echo $go + @go()\n}\n")]
+        public void AVariableDoesNotHideTheFunctionOfItsName(string text)
+        {
+            // $go and @go are separate: setting $go leaves fn go() for @go() to call, and the function counts as called.
+            DocumentAnalysis analysis = Analyze(text, "a.kscript");
+            Assert.DoesNotContain(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnknownCommand || d.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(analysis.Diagnostics, d => d.Message.Contains("is never called", StringComparison.Ordinal));
+        }
+
+        [Theory]
         [InlineData("fn get(person: int) => $person->trim()->title()\n", "a.kscript")]
         [InlineData("<kscript><fn name=\"get\" params=\"person: int\" value=\"$person->trim()\" /></kscript>", "a.ks.xml")]
         [InlineData("$count: int = 3\necho $count->upper()\n", "a.kscript")]

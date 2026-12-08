@@ -159,7 +159,7 @@ namespace KScript.AI
                 var tools = new List<AiTool>();
                 foreach (string fn in NameList.Names(run.Raw("tools")).Select(t => t.TrimStart('@', '$')).Where(t => t.Length > 0))
                 {
-                    if (!run.Scope.TryGet(fn, out object value))
+                    if (!run.Scope.TryGetAny(fn, out object value))
                         throw run.Error($"tools=\"{run.Raw("tools")}\": there is no function called {fn}. Declare it with <fn name=\"{fn}\" ...>.", "tools", ErrorTypes.Name);
                     tools.Add(Schemas.Tool(value, run.Module.ArgumentHint("llm", "tools")));
                 }
