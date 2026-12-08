@@ -253,6 +253,7 @@ namespace KScript.Runtime
                 plainFor = interpreter;
             }
             if (first is BareWord or BareList or LatePositional || count > 1 && second is BareWord or BareList or LatePositional) return false;
+            if (count == 1 && first is double number && body.TryNumber(interpreter, Closure, number, out result)) return true;
             if (frameKept == 0) frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
             int parameters = Node.Parameters.Count;
             FastBlocks.Cell[] frame = (frameKept > 0 ? Interlocked.Exchange(ref spareFrame, null) : null) ?? FastBlocks.NewFrame(body.Slots);

@@ -208,6 +208,13 @@ namespace KScript.Runtime
                 return item != null && map != null ? new ItemOrMapSetStep(first, item, map, ((ItemSetStep)item).Slot) : item ?? map;
             }
             if (node.Target is not VariableNode) return null;
+            if (node.Operator == "+=" && node.Value is ListNode { Items.Count: 1 } single && lex.Candidates(node.Name) is { Length: > 0 } lists)
+            {
+                // $list += [item]: the item added in place, as RegionAssignment adds it.
+                ItemValue item = TypedItemValue(single.Items[0], ctx, lex);
+                int typed = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
+                return item == null ? null : new AppendStep(first, it, module, e, lists, typed, item);
+            }
             // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
             int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
             if (node.Operator == "=" && TypedText(node.Value, ctx, lex) is TextNode text)
@@ -279,17 +286,75 @@ namespace KScript.Runtime
             if (!local && fact < 0) return null;
             NumberNode key = TypedNumber(index.Index, ctx, lex, InLoop);
             if (key == null) return null;
-            ItemValue value = node.Value switch
-            {
-                LiteralNode { Kind: LiteralKind.Bool } flag => new ItemValue(flag.Value == "true" ? Boxes.True : Boxes.False, null),
-                _ => TypedNumber(node.Value, ctx, lex, InLoop) is NumberNode number ? new ItemValue(null, number) : null,
-            };
+            ItemValue value = TypedItemValue(node.Value, ctx, lex);
             if (value == null) return null;
             return new ItemSetStep(first, it, module, e, candidates[0], fact, key, value);
         }
 
         /// <summary>A value an item is set to: one worked out before (true, false), or a number.</summary>
         private sealed record ItemValue(object Constant, NumberNode Number);
+
+        private ItemValue TypedItemValue(ExprNode node, EvalContext ctx, Lex lex) => node switch
+        {
+            LiteralNode { Kind: LiteralKind.Bool } flag => new ItemValue(flag.Value == "true" ? Boxes.True : Boxes.False, null),
+            _ => TypedNumber(node, ctx, lex, InLoop) is NumberNode number ? new ItemValue(null, number) : null,
+        };
+
+        private sealed class AppendStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int fact,
+            ItemValue value) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env)
+            {
+                object x = value.Constant ?? Boxes.Of(value.Number.Eval(ref env));
+                Cell[] cells = env.Slots;
+                int slot = Holder(slots, cells);
+                object held = cells[slot].O;
+                // As RegionAssignment: a borrowed typed list takes only what it holds already.
+                if (fact >= 0 && (cells[fact].O is not Lent lent || lent.Const || lent.Type is string type && !Fits(type, x)))
+                    return (int)Bail();
+                List<object> list = held switch
+                {
+                    ScopeVariables.OwnedList { Shared: false } owned => owned.List,
+                    WritableList own when ReferenceEquals(own.Owner, Ownership.Variable) => own,
+                    _ => null,
+                };
+                if (list != null)
+                {
+                    if (list.Count >= Interpreter.MaxJoinedItems) return (int)Bail();
+                    Step(interpreter, module, element);
+                    list.Add(x);
+                    return Go;
+                }
+                // The first += on a list the variable shares: a copy it then owns, as + would make.
+                if (held is not (ScopeVariables.OwnedList or List<object>)) return (int)Bail();
+                List<object> current = held as List<object> ?? ((ScopeVariables.OwnedList)held).List;
+                if (!Ownership.IsPlainList(current) || current.Count >= Interpreter.MaxJoinedItems) return (int)Bail();
+                Step(interpreter, module, element);
+                cells[slot].O = ScopeVariables.Appended(held, new List<object>(1) { x });
+                return Go;
+            }
+
+            // The list type last asked about, and what Scope.AlreadyItem says of it: 1 int[], 2 number[], 3 bool[], 0 anything else.
+            private string seen;
+            private int kind;
+
+            private bool Fits(string type, object x)
+            {
+                if (!ReferenceEquals(type, seen))
+                {
+                    kind = type switch { "int[]" => 1, "number[]" => 2, "bool[]" => 3, _ => 0 };
+                    seen = type;
+                }
+                if (!TypeDefaults.NoneNow(module)) return false;
+                return kind switch
+                {
+                    1 => x is double w && Math.Abs(w) < WholeNumbers.SafeLimit && Math.Truncate(w) == w,
+                    2 => x is double d && double.IsFinite(d),
+                    3 => x is bool,
+                    _ => Scope.AlreadyItem(type, x),
+                };
+            }
+        }
 
         private sealed class ItemSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int fact,
             NumberNode key, ItemValue value) : TypedStep(fallback)
@@ -434,7 +499,7 @@ namespace KScript.Runtime
         private static int Holder(int[] slots, Cell[] cells)
         {
             int first = slots[0];
-            if (cells[first].O != Unset || slots.Length == 1) return first;
+            if (slots.Length == 1 || cells[first].O != Unset) return first;
             for (int i = 1; i < slots.Length; i++)
             {
                 if (cells[slots[i]].O != Unset) return slots[i];
