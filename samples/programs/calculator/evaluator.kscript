@@ -41,6 +41,6 @@ fn call(name: string, values: number[]): number => match $name {
 /// `answer` for the last statement that wasn't an assignment.
 fn run(statements: Node[]): map => $statements->reduce(fn(names, statement) =>
   $statement.kind == NodeKind.assign
-  ? $names->set($statement.name, @evaluate($statement.parts[0], $names))
-  : $names->set('answer', @evaluate($statement, $names)),
+    ? $names->set($statement.name, @evaluate($statement.parts[0], $names))
+    : $names->set('answer', @evaluate($statement, $names)),
   {})

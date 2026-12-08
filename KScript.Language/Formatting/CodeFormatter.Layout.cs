@@ -117,6 +117,16 @@ namespace KScript.Language.Formatting
                         {
                             indent += options.IndentSize;
                         }
+                        else if (!inBlock && !closes && lastCodeLine >= effective[effective.Count - 1].Line && TernaryArm(text, first) is char arm)
+                        {
+                            // Inside brackets, a conditional broken before ? and : goes one level past the line its
+                            // condition is on, as it does in a block: { condition: $ready\n    ? 'go'\n    : 'wait' }.
+                            int previous = FirstCode(s, lastCodeLine);
+                            bool afterArm = previous >= 0 && TernaryArm(text, previous) != null;
+                            indent = afterArm && (arm == ':' || TernaryArm(text, previous) == '?' && arm == '?')
+                                ? lineColumns[lastCodeLine]
+                                : lineColumns[lastCodeLine] + options.IndentSize;
+                        }
                         else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
                         {
                             // Inside brackets, a callback's body broken after its => goes one level past the fn line:
@@ -270,6 +280,22 @@ namespace KScript.Language.Formatting
         }
 
         /// <summary>The line continues the statement on <paramref name="previousLine"/>: that line ends with an operator, or this one starts with one.</summary>
+        /// <summary>'?' or ':' when the line starts a conditional's arm (<c>? 'go'</c>, <c>: 'wait'</c>), else null.</summary>
+        private static char? TernaryArm(string text, int first) =>
+            first + 1 < text.Length && text[first] is '?' or ':' && text[first + 1] == ' ' ? text[first] : null;
+
+        /// <summary>Where a line's first code is, or -1.</summary>
+        private static int FirstCode(Scan s, int line)
+        {
+            int start = s.LineStarts[line], end = s.LineEnd(line);
+            for (int i = start; i < end; i++)
+            {
+                if (s.Text[i] is ' ' or '\t') continue;
+                return s.States[i] == State.Code ? i : -1;
+            }
+            return -1;
+        }
+
         private static bool IsContinuation(Scan s, int previousLine, int first)
         {
             int? last = LastCodeChar(s, s.LineStarts[previousLine], s.LineEnd(previousLine));
