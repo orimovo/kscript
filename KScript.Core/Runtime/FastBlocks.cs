@@ -1925,7 +1925,8 @@ namespace KScript.Runtime
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
-            if (lex != null && node is LambdaNode && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
+            if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
+                && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
             Expr core;
             try
             {
@@ -2024,6 +2025,29 @@ namespace KScript.Runtime
                 return env.Scope.TryPeekList(name, out List<object> list) ? list : read(env);
             };
         }
+
+        /// <summary>A name's value from the slots, else the scope, else null: for names that may not be there at all.</summary>
+        private static Expr Lookup(string name, Lex lex)
+        {
+            int[] candidates = lex.Candidates(name);
+            return env =>
+            {
+                foreach (int c in candidates)
+                {
+                    object value = env.Slots[c].Value;
+                    if (value != Unset) return value;
+                }
+                return env.Scope.TryGet(name, out object found) ? found : null;
+            };
+        }
+
+        /// <summary>The field a <c>.name</c> or <c>.name[...]</c> reads, and the index, when it is only that.</summary>
+        private static (string, ExprNode)? DotField(LambdaNode dot) => dot.Body switch
+        {
+            MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m => (m.Name, null),
+            IndexNode { Target: MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m } i => (m.Name, i.Index),
+            _ => null,
+        };
 
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
         {
@@ -2148,6 +2172,30 @@ namespace KScript.Runtime
                         var dict = new Dictionary<string, object>();
                         for (int i = 0; i < keys.Length; i++) dict[keys[i]] = values[i](env);
                         return dict;
+                    };
+                }
+
+                case LambdaNode { DotName: not null } dot when lex != null && DotField(dot) is (string field, ExprNode at):
+                {
+                    // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
+                    // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
+                    // with every slot copied into it, which made each read cost as much as a dozen statements.
+                    Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
+                    Expr key = at == null ? null : Compile(at, ctx, lex);
+                    return env =>
+                    {
+                        object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
+                        if (owner is Dictionary<string, object> map && map.TryGetValue(field, out object value))
+                        {
+                            if (key == null) return value;
+                            object k = key(env);
+                            if (value is List<object> list && k is double d && d == Math.Floor(d))
+                            {
+                                int i = d < 0 ? (int)d + list.Count : (int)d;
+                                if (i >= 0 && i < list.Count) return list[i];
+                            }
+                        }
+                        return interpreter.Evaluate(dot, Materialize(env, lex), ctx);
                     };
                 }
 
