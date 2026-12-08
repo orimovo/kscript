@@ -42,6 +42,7 @@
 "5jGb0qZMpjfxhKr7RxqopN":"ein Ausdruck von <code>$value</code>: <code>try each $value |<wbr>&gt; NumberEntry, MultiplierEntry</code>",
 "5wEhE0UDituVbk7jUPPEDN":"KScript.Core",
 "5xQn25NJk70ZiDIlsNfMF_":"Werte zum Vergleich, durch Kommas getrennt.",
+"5zdX5x-__E365ZwyuhKMC4":"<span class=\"f-xml\">Innerhalb eines &lt;type&gt;: Die Funktion legt fest, was ein Operator für die Datensätze des Typs tut, und ihr Name ist dieser Operator: <code>operator +(other: Point): Point =&gt; ...</code> in einer .kscript-Datei.</span><span class=\"f-ks\">Innerhalb eines Typs: Die Funktion legt fest, was ein Operator für die Datensätze des Typs tut, und ihr Name ist dieser Operator: <code>operator +(other: Point): Point =&gt; ...</code> in einer .kscript-Datei.</span>",
 "62w8wH-Sl-hbD5mjKV78Z-":"<a href=\"#el-do\"><span class=\"f-xml\">&lt;do&gt;</span><span class=\"f-ks\">$name = Wert; …</span></a>",
 "6WmLUgm9DY0tEaIQ1t5cf0":"Wie lange gewartet wird: 500ms, 2s, 1m30s. Eine reine Zahl gilt als Sekunden.",
 "6mC2IZzCbrkKBq7mvWd0Hj":"<a href=\"../reference/core.html\" aria-current=\"page\">KScript.Core</a>",

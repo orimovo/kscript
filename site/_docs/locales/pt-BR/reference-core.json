@@ -2,6 +2,7 @@
 "-3nibtK9k2sM7RiAk7xsBt":"Uma variável para a posição, a partir de 0.",
 "-8WJEzYGkAeho5NS-3MG-B":"<a href=\"#cmd-format-currency\">@format_currency</a>",
 "-K8QaQ28-RqDOTbq9o1oFu":"Um slot nomeado, em um layout de página ou componente.",
+"-LhfFCieD8WxzzOuUcWBli":"<span class=\"f-xml\">Dentro de um &lt;type&gt;: a função é o que um operador faz com os registros do tipo, e seu nome é esse operador: <code>operator +(other: Point): Point =&gt; ...</code> em um arquivo .kscript.</span><span class=\"f-ks\">Dentro de um tipo: a função é o que um operador faz com os registros do tipo, e seu nome é esse operador: <code>operator +(other: Point): Point =&gt; ...</code> em um arquivo .kscript.</span>",
 "-Pa_jYz9m2qIqWblQe9lvm":"O código de saída. O padrão é 0.",
 "-Q7e_5QnN8dfzUBLMewauB":"<a class=\"anchor\" href=\"#cmd-format-duration\">#</a><code>@<span class=\"name\">format_duration</span>(<span class=\"param\">duration: duration</span>, <span class=\"param\">locale?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "-SoJSno7t6dJVvOJoRgHoc":"Um pacote como KScript.Terminal, KScript.Math, KScript.IO ou KScript.Net.",

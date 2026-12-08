@@ -776,6 +776,7 @@
 "quDz-mNLxWhxG-jOSt7CLP":"Lit le nombre comme un horodatage Unix, secondes depuis le 1970-01-01 UTC : 1795996800->to_date() donne le 30 novembre 2026…",
 "qx42Hj_cN3xan2YyDDtfZb":"L'identifiant d'invité du navigateur : la clé de son Guest (un uuid, sauf si votre copie de Guest en décide autrement), conservée dans un cookie…",
 "r5ZCQCxqexf_NKwRyrvqKt":"Demande à chaque application avec un data_export_uri une copie de ce qu'elle conserve sur l'utilisateur, toutes en même temps, pour ses données…",
+"r6Sn56GW5Cjc8E_Z8CJhiP":"Dans un &lt;type&gt; : la fonction est ce que fait un opérateur pour les enregistrements du type, et son nom est cet opérateur :…",
 "r79ibPoZSwrhEt0fUg5aOo":"Dans un test, agit en tant qu'invité jusqu'à la fin du test, dans le test et dans les routes qu'il appelle avec @api(/...) ou…",
 "r8x5vVOfBASMZ_e7EKKkol":"instruction, écrite catch err",
 "rE39FGtuCgR4pmKLXfvhV-":"Délai d'attente avant chaque nouvelle tentative : une durée (30s), une liste ([10s, 1m, 5m], la dernière se répète), ou…",

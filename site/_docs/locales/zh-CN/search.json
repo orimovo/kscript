@@ -1581,6 +1581,7 @@
 "NNbKXX3cPrwQYpTS1nh_Pt":"将 CSV 写入文件。若路径没有扩展名,则自动添加 .csv。",
 "NNvBZBTHlsIiyX6QETe89K":"KS3008",
 "NPiyNOeRKRzJVQ7TpOu8-I":"string->count_of()",
+"NPva-CNrIhUYlQtRVJTDmk":"自定义类型上的运算符",
 "NRTRf8qgVx21o6EypxMWk2":"当 fn 对任一项为 true 时为 True(若不提供 fn,则在列表非空时为 True)。",
 "NRUKh6q2kfeW7yoVStU-Kv":"拖拽该元素结束时运行。在 @drag 之后,$event.x 和 $event.y 为其落点位置。",
 "NRvQExd8L89Nn1ZDjUGavQ":"@run_script()",

@@ -167,6 +167,7 @@
 "AWK1z0FBJGwUvJzgM92FAU":"Gibt seinen Text aus. { expr } fügt einen Wert ein; $name und $name-&gt;method() funktionieren direkt.",
 "AYzc4c4Yb2vuzl9wrR16CG":"Fragt zuerst nach und läuft nur, wenn die Person Ja sagt: confirm: 'Diese Notiz löschen?'.",
 "AZ8Xra8GUmOVxC0lXpcOZE":"Die URL ohne Teile: die gesamte Abfrage oder das Fragment (->without(query, fragment)), oder nur einige Abfragewerte …",
+"AdM8mO_7bJuWJwzjdZMcKg":"Innerhalb eines &lt;type&gt;: Die Funktion legt fest, was ein Operator für die Datensätze des Typs tut, und ihr Name ist dieser Operat…",
 "Adue-7_W7zERvYdrl9TX6J":"Jede Anordnung von size Elementen (standardmäßig alle), in Listenreihenfolge: [1, 2, 3]->permutations(2) ergibt [[1, 2], ...].",
 "Axsarit9ZbSnReMtJui6_q":"Der Pfad mit weiteren Namen am Ende, bereinigt: /docs mit 'guides/../start' verbunden ergibt /docs/start. Ein /…",
 "AzSwTLZXHbDWID76ZrMgNJ":"Bittet jede App mit einer data_export_uri gleichzeitig um eine Kopie der Daten, die sie über den Benutzer hält, für dessen Datenexport…",

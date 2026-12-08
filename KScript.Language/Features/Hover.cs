@@ -22,6 +22,9 @@ namespace KScript.Language.Features
                 && analysis.InnermostRegion(r => r.SourceSpan.Start < offset && offset < r.SourceSpan.End, offset) is ExpressionRegion around
                 && OperatorStartingAt(around, around.Source.FromSource(offset)) is HoverResult op)
             {
+                // $a+$b for a type's operator +: that operator's own doc.
+                if (analysis.References.FirstOrDefault(r => r.Span.Start == offset && r.Symbol.DeclaringElement?.GetAttribute("operator") != null) is SymbolReference own)
+                    return new HoverResult(SymbolMarkdown(analysis, own.Symbol), own.Span);
                 return op;
             }
             if (DocCommentAt(analysis, offset) is DocCommentSpot docComment)
