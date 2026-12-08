@@ -1,0 +1,10 @@
+import "../types/sum.kscript"
+
+/// `SHOVEL is between F and C`: the point halfway between two others,
+/// rounded down.
+type BetweenLine with [Line] {
+  pattern: /^(?<name>[A-Z]+) is between (?<first>[A-Z]+) and (?<second>[A-Z]+)$/
+
+  fn sum(find: fn): Sum => $find(.group('first'))
+    ->halfway($find(.group('second')))
+}

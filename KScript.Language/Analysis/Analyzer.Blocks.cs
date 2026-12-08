@@ -40,7 +40,10 @@ namespace KScript.Language.Analysis
                 }
                 for (int i = 0; i < names.Count; i++)
                 {
-                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type is KType.List or KType.Set ? KType.Number : KType.String) : TypeShape.Unknown) : itemShape;
+                    // each="key, value": a list's index and item, or a map's key and (for a map of one kind of value, from ->to_map() or ->group_by()) its value.
+                    TypeShape second = collection.Type is KType.List or KType.Set ? itemShape
+                        : collection.Type == KType.Map && collection.Fields.Count == 0 ? collection.Element ?? TypeShape.Unknown : TypeShape.Unknown;
+                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type is KType.List or KType.Set ? KType.Number : KType.String) : second) : itemShape;
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);
                     // .name in a script loop's body reads the item (the value, in each="key, value").

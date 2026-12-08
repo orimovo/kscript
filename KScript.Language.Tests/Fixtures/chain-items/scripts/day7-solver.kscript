@@ -1,0 +1,40 @@
+import KScript.Cache
+import "../types/point.kscript"
+import "../types/sum.kscript"
+
+/// Where the named point is: each name placed twice ties the shares of the
+/// points no line places, and each tie takes one share out of the answer.
+fn solve(data: string[], name: string): Point {
+  $lines = ($data as Line[])->group_by(fn(line) => $line->source())
+
+  fn find(name: string): Sum => $cache->remember($name, fn() =>
+    $lines->has($name)
+    ? $lines[$name][0]->sum(@find)
+    : Sum(x: 0, y: 0, shares: {}->set($name, 1))
+  )
+
+  // Each second line of a name, less its first: a sum that must be zero.
+  $ties: list = $lines->values()->flat_map(fn(placed) =>
+    $placed
+      ->skip(1)
+      ->map(
+        fn(line) => $line->sum(@find)->plus(@find($line->source()), times: -1)
+      )
+  )
+
+  $answer: Sum = @find($name)
+  while !$answer.shares->is_empty() {
+    $share = $answer.shares->keys()->first()
+    $tie = $ties->find(fn(tie) => $tie.shares->has($share))
+    if $tie == null {
+      break
+    }
+    $ties = $ties->map(fn(other) => $other->without($share, tie: $tie))
+    $answer = $answer->without($share, tie: $tie)
+  }
+  if !$answer.shares->is_empty() {
+    throw NotFound "The lines don't tie down \
+      { $answer.shares->keys()->join(', ') }"
+  }
+  return Point(x: $answer.x->round(), y: $answer.y->round())
+}

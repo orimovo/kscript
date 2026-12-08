@@ -96,7 +96,7 @@ namespace KScript.Language.Analysis
             string type = e.GetAttributeValue("type")?.Trim();
             if (type != null)
             {
-                shape = TypeNamed(type, e.Span.Start) ?? TypeShape.Unknown;
+                shape = TypeInference.KeepItems(TypeNamed(type, e.Span.Start) ?? TypeShape.Unknown, shape);
             }
 
             if (nameAttr.Value == null)

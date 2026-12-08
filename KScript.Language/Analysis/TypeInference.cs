@@ -17,6 +17,47 @@ namespace KScript.Language.Analysis
         private static readonly HashSet<string> ListOfListMethods = new HashSet<string> { "combinations", "permutations", "chunk", "window", "split" };
         private static readonly HashSet<string> ItemListMethods = new HashSet<string> { "first", "last", "find", "max", "min", "pop", "latest" };
 
+        /// <summary>Map methods that give a map holding the same kind of values: ->filter(), ->sort(), ->set().</summary>
+        private static readonly HashSet<string> SameShapeMapMethods = new HashSet<string> { "filter", "reject", "sort", "map_keys", "set", "remove", "merge", "pick", "omit" };
+
+        /// <summary>
+        /// What ->reduce(fn(total, item), initial) gives: a total like its initial value (<c>Tally()</c>), else what the
+        /// function returns, else (with no initial, when the first item is the first total) an item. Null when unknown.
+        /// </summary>
+        private TypeShape ReducedShape(TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            ArgumentNode initial = args.FirstOrDefault(a => a.Name == "initial") ?? args.Where(a => a.Name == null).Skip(1).FirstOrDefault();
+            if (initial?.Value != null && Infer(initial.Value, region) is { Type: not KType.Any and not KType.Null } start)
+            {
+                return start;
+            }
+            if (args.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode combine && LambdaResult(combine, region) is { Type: not KType.Any } combined)
+            {
+                return combined;
+            }
+            return initial == null && receiver.Type != KType.Map && receiver.Element is { Type: not KType.Any } item ? item : null;
+        }
+
+        /// <summary>A list like <paramref name="receiver"/>: its own items, without a refinement's methods.</summary>
+        private static TypeShape ItemsOf(TypeShape receiver) =>
+            receiver.RefinementBase ?? (receiver.Element == null ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = receiver.Element });
+
+        /// <summary>
+        /// A variable's written type, keeping the items its value is known to hold when the type names no items:
+        /// <c>$ties: list = $sums->map(...)</c> is still a list of Sum, and <c>$lines: map = ...->group_by(...)</c> a map of
+        /// those lists. A type that says what its items are (<c>Sum[]</c>) is kept as written.
+        /// </summary>
+        internal static TypeShape KeepItems(TypeShape declared, TypeShape value)
+        {
+            if (declared == null || value?.Element == null || declared.Element != null || declared.IsFrozen || declared.Type != value.Type
+                || declared.Type is not (KType.List or KType.Map or KType.Set) || declared.Fields.Count > 0 || value.Fields.Count > 0)
+            {
+                return declared;
+            }
+            declared.Element = value.Element;
+            return declared;
+        }
+
         private readonly LanguageCatalog catalog;
         private readonly DocumentAnalysis result;
 
@@ -286,6 +327,11 @@ namespace KScript.Language.Analysis
                     {
                         return f.Shape;
                     }
+                    // $lines[$name] in a map whose values are all of one kind (from ->group_by()): one of those values.
+                    if (target.Type == KType.Map && target.Fields.Count == 0 && target.Element != null)
+                    {
+                        return target.Element;
+                    }
                     return TypeShape.Unknown;
                 }
 
@@ -300,6 +346,19 @@ namespace KScript.Language.Analysis
                     {
                         TypeShape item = LambdaResult(lambda, region);
                         return item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
+                    }
+                    // ->flat_map(fn(p) => $p->skip(1)) spreads each result list: a list of its items.
+                    if (receiver.Type == KType.List && m.Name == "flat_map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode spread)
+                    {
+                        TypeShape each = LambdaResult(spread, region);
+                        TypeShape item = each.Type == KType.List ? each.Element : each;
+                        return item == null || item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
+                    }
+                    // A map's ->map(fn(value) => ...) keeps its keys; each value is whatever the function returns.
+                    if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && m.Name == "map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode mapValues)
+                    {
+                        TypeShape value = LambdaResult(mapValues, region);
+                        return value.Type == KType.Any ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = value };
                     }
                     return InferMethod(m.Name, receiver, m.Arguments, region);
                 }
@@ -906,6 +965,10 @@ namespace KScript.Language.Analysis
                 return own.ReturnShape;
             }
             if (name == "shapes" && (receiver.Type == KType.List || receiver.Type == KType.String)) return ShapesResult(receiver, args, region);
+            if (name == "reduce" && receiver.Type is KType.List or KType.Map or KType.Set && ReducedShape(receiver, args, region) is TypeShape reduced)
+            {
+                return reduced;
+            }
             if (receiver.Type == KType.List)
             {
                 if (name == "pluck" && args.Count == 1) return PluckedShape(receiver.Element, args[0].Value);
@@ -941,6 +1004,21 @@ namespace KScript.Language.Analysis
                 {
                     return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver, Picks = name is "combinations" or "permutations" ? PickSize(args) : 0 };
                 }
+                // ->group_by(fn) is a map from fn's result to lists of the items: its values are lists like the receiver.
+                if (name == "group_by")
+                {
+                    return new TypeShape(KType.Map) { Element = ItemsOf(receiver) };
+                }
+                // ->to_map(fn) keys each item by fn's result: its values are the items.
+                if (name == "to_map")
+                {
+                    return receiver.Element == null ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = receiver.Element };
+                }
+                // ->partition(fn) is [matching, remaining]: two lists like the receiver.
+                if (name == "partition")
+                {
+                    return new TypeShape(KType.List) { Element = ItemsOf(receiver) };
+                }
                 // $grid->positions_of('#') is a list of points: { row, column }.
                 if (name == "positions_of")
                 {
@@ -955,6 +1033,14 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            // A map whose values are all of one kind (->group_by()'s lists): ->values() lists them, ->get() gives one,
+            // and the methods that keep a map's values (->filter(), ->sort(), ->set()) keep its kind.
+            if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && receiver.Element is TypeShape mapValue)
+            {
+                if (name == "values") return new TypeShape(KType.List) { Element = mapValue };
+                if (name == "get") return mapValue;
+                if (SameShapeMapMethods.Contains(name)) return receiver;
+            }
             if (receiver.Type == KType.Graph && catalog.GetMethods(name, KType.Graph, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Graph) is CallableInfo graphMethod)
             {
                 // A graph's methods keep its nodes' shape: ->add() and ->only() give the same kind of graph, and
