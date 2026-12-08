@@ -66,3 +66,20 @@ describe(name: 'Pattern groups inside a type') {
     expect(MicrowaveButton('[5>8]')->apply(1525), same: 1828)
   }
 }
+
+describe(name: 'Pattern groups on a value a factory made') {
+  test(name: "the parent's method reads a group only the parent's pattern names") {
+    $setting = Setting('width = 12')
+    expect($setting->key(), same: 'width')
+    expect(($setting as NumberSetting)->number(), same: 12)
+  }
+
+  test(name: 'two values of one type each read their own groups') {
+    $first = Measure('12 cm')
+    $second = Measure('40 mm')
+    expect(
+      [$first->amount(), $second->amount(), $first->unit(), $second->unit()],
+      equals: [12, 40, 'cm', 'mm']
+    )
+  }
+}

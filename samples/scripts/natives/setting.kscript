@@ -1,0 +1,10 @@
+/// A setting line such as `width = 12`, made into the kind of setting its value
+/// is. The parent's own method reads the name from the parent's pattern.
+type Setting with [string] {
+  pattern: /^(?<key>[a-z]+) = (?<value>.+)$/
+  factory(line) => try each $line |>
+    NumberSetting,
+    _ => throw Validation "Can't read '{$line}'"
+
+  fn key(): string => .group('key')
+}

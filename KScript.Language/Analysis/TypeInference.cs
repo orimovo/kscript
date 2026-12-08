@@ -194,6 +194,7 @@ namespace KScript.Language.Analysis
                     {
                         // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
                         NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
+                        Element = lit.Kind == LiteralKind.String && lit.Template == null && StringBlock.ValueType(lit.FenceTag) == KType.Csv ? CsvRow(lit.Value) : null,
                     };
 
                 case ListNode list:
@@ -1040,6 +1041,8 @@ namespace KScript.Language.Analysis
 
             // A map whose values are all of one kind (->group_by()'s lists): ->values() lists them, ->get() gives one,
             // and the methods that keep a map's values (->filter(), ->sort(), ->set()) keep its kind.
+            // A map's keys are text, whatever its values are.
+            if (receiver.Type == KType.Map && name == "keys") return new TypeShape(KType.List) { Element = new TypeShape(KType.String) };
             if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && receiver.Element is TypeShape mapValue)
             {
                 if (name == "values") return new TypeShape(KType.List) { Element = mapValue };
@@ -1096,7 +1099,8 @@ namespace KScript.Language.Analysis
             }
             if (csvCells && listResult)
             {
-                return new TypeShape(KType.List);
+                // A ```csv block's rows have its header's columns.
+                return new TypeShape(KType.List) { Element = receiver.Element };
             }
             if (method != null && ModelResult(method, receiver) is TypeShape records)
             {
@@ -1210,6 +1214,29 @@ namespace KScript.Language.Analysis
             path.Fields["cost"] = new FieldInfo("cost", new TypeShape(KType.Number), null, "What the route costs: its edges' costs added up, or its steps when nothing else is counted.");
             path.Fields["steps"] = new FieldInfo("steps", new TypeShape(KType.Number), null, "How many edges the route takes.");
             return path;
+        }
+
+        /// <summary>
+        /// One row of a ```csv block with a header: a field per column, a number where every cell of the column is
+        /// written as one (as ->cells() reads them) and text otherwise. Null without a header or when it doesn't read.
+        /// </summary>
+        internal static TypeShape CsvRow(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text) || !KScript.Runtime.Csv.HasHeader(text)) return null;
+            List<(long Line, string[] Fields)> lines;
+            try { lines = KScript.Runtime.Csv.Lines(null, text); }
+            catch (KScript.Runtime.KScriptException) { return null; }
+            if (lines.Count == 0) return null;
+            var row = new TypeShape(KType.Map);
+            string[] header = lines[0].Fields;
+            for (int column = 0; column < header.Length; column++)
+            {
+                string name = header[column].Trim();
+                if (name.Length == 0 || row.Fields.ContainsKey(name)) continue;
+                bool numbers = lines.Count > 1 && lines.Skip(1).All(l => column >= l.Fields.Length || KScript.Runtime.Csv.IsNumber(l.Fields[column].Trim()));
+                row.Fields[name] = new FieldInfo(name, new TypeShape(numbers ? KType.Number : KType.String), null, $"The {name} column of each row.");
+            }
+            return row.Fields.Count > 0 ? row : null;
         }
     }
 }
