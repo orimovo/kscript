@@ -247,6 +247,7 @@
 "SrguY_cLQC0ns6QvUlU33R":"翻译:@t()",
 "SsbTN2Z7KcS06N1WL2-jj5":"在XML中,<code>&lt;if&gt;</code>、<code>&lt;elif&gt;</code>、<code>&lt;while&gt;</code>和<code>&lt;match&gt;</code>直接在开始标签中书写表达式:<code>&lt;if $user.is_logged_in&gt;</code>是<code>&lt;if test=&quot;$user.is_logged_in&quot;&gt;</code>的简写,<code>&lt;match $choice&gt;</code>是<code>&lt;match value=&quot;$choice&quot;&gt;</code>的简写。两种写法在脚本和页面中都可用;当标签还有其他属性时,使用完整写法。在标签内部,<code>&lt;</code>、<code>&gt;</code>和引号无需转义,因此<code>&lt;if $n &gt; 3&gt;</code>和<code>&lt;if $name == &quot;Joan&quot;&gt;</code>可以直接使用。<code>&gt;</code>会结束标签,除非它两侧都有空格且条件的后续内容仍在其后,所以应写<code>$n &gt; 3</code>而不是<code>$n&gt;3</code>。<code>kscript convert</code>以及编辑器中的<code>&lt;if&gt;</code>代码片段都使用简写形式。",
 "SyuRe6yxfUPvEAe6xk4x4j":"<a href=\"../../guide/language/translations-t.html\">翻译：@t()</a>",
+"SzzwXH5HAiQE5BHNz4ML2d":"省略箭头（如 <code>if $tie == null break</code>）会报错并询问 &quot;Did you mean =&gt;?&quot;，在箭头的位置写 <code>then</code>（<code>if $tie == null then break</code>）也一样。快速修复会替你写上箭头。",
 "TCabtU1Y_LxRdPLSn4R7ft":"<strong>它返回的是退出码。</strong><code>main</code> 返回的整数会使脚本以该退出码结束，<code>exit</code> 也是如此，因此 shell 或 CI 任务可以判断运行情况。其他任何返回值，或不返回值，退出码均为 0：",
 "TYPcgXG0OHbf9N29X8Soj8":"<a class=\"prev\" href=\"../../guide/language/settings-config.html\"><span>上一页</span>设置：$config</a><a class=\"next\" href=\"../../guide/language/translations-t.html\"><span>下一页</span>翻译：@t()</a>",
 "TdlWgpF3CMDVLgICjCHUK6":"脚本如何运行 · KScript 文档",

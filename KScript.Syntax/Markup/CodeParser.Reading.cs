@@ -13,8 +13,9 @@ namespace KScript.Syntax.Markup
         /// Reads an expression as raw text, keeping brackets and strings balanced. A new line ends it unless a bracket
         /// is open, the line ends with an operator, or the next line starts with one (such as |>).
         /// </summary>
-        /// <param name="arrowEnds">An if's condition: a <c>=&gt;</c> outside brackets ends it (<c>if $done =&gt; return</c>),
-        /// unless it belongs to <c>fn(x) =&gt;</c> or <c>catch =&gt;</c>.</param>
+        /// <param name="arrowEnds">An if's condition: a statement starting after the whole condition ends it
+        /// (<c>if $done return</c>, see <see cref="OneLineStatementStartsHere"/>), and so does a <c>=&gt;</c> outside
+        /// brackets, the retired spelling, unless it belongs to <c>fn(x) =&gt;</c> or <c>catch =&gt;</c>.</param>
         /// <summary>The bracket <see cref="ReadExpression"/> keeps for the <c>{</c> that holds a match expression's arms.</summary>
         private const char MatchArms = 'm';
 
@@ -139,6 +140,11 @@ namespace KScript.Syntax.Markup
                     {
                         break;
                     }
+                    if (arrowEnds && OneLineStatementStartsHere(start))
+                    {
+                        // if $tie == null break: the condition is whole and a statement starts after it.
+                        break;
+                    }
                     if (c == ',' && stop == Stop.Line && inArm)
                     {
                         // 1 => echo 'one', 2 => echo 'two': a comma ends an arm's statement.
@@ -178,6 +184,38 @@ namespace KScript.Syntax.Markup
                 end--;
             }
             return (start, end);
+        }
+
+        /// <summary>
+        /// True at pos when an if's condition (from <paramref name="start"/>) is whole and the statement it guards starts
+        /// here, after a space: <c>if $tie == null break</c>, <c>if $done $count = 0</c>, <c>if $ready @start()</c>,
+        /// <c>if $x .title = 'a'</c>, or <c>then</c> (<c>if $done then return</c>). These are all a missing <c>=&gt;</c>, which
+        /// <see cref="ParseIfBody"/> reports with a fix. Whole means the text so far doesn't end with an operator or a joining word
+        /// (<c>==</c>, <c>and</c>, <c>is</c>, <c>as</c>...), so <c>$kind == model</c> and <c>$x is error</c> stay conditions.
+        /// </summary>
+        private bool OneLineStatementStartsHere(int start)
+        {
+            if (pos == start || text[pos - 1] is not (' ' or '\t')) return false;
+            char c = text[pos];
+            bool starts = c is '$' or '@' or '.' ? pos + 1 < text.Length && Lexer.IsIdentStart(text[pos + 1])
+                : Lexer.IsIdentStart(c) && (OneLineStatementWords.Contains(PeekName()) || PeekName() == "then");
+            return starts && !ConditionNeedsMore(start, pos);
+        }
+
+        /// <summary>
+        /// True when the condition from <paramref name="start"/> to <paramref name="end"/> still needs a value: it ends
+        /// with an operator, <c>!</c>, or a word operator (<c>and</c>, <c>not</c>, <c>is</c>, <c>as</c>...), or nothing.
+        /// </summary>
+        private bool ConditionNeedsMore(int start, int end)
+        {
+            if (ContinuesAfter(start, end)) return true;
+            string before = WithoutTrailingComments(text.Substring(start, end - start));
+            if (before.Length == 0 || before[^1] is '!' or '&' or '|') return true;
+            int word = before.Length;
+            while (word > 0 && Lexer.IsIdentChar(before[word - 1])) word--;
+            if (word == before.Length || word > 0 && before[word - 1] is '$' or '@' or '.' or '>' or ':') return false;
+            string last = before.Substring(word);
+            return last == "as" || Lexicon.OperatorWords.Contains(last);
         }
 
         /// <summary>

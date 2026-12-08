@@ -33,6 +33,7 @@
 "21-O_zzUoFg7ezxFpe9q4w":"Элемент цикла идёт перед записью. В методе, который перебирает строки, у которых есть <code>title</code>, <code>.title</code> относится к строке, а собственное значение записи записывается как <code>$this.title</code>; проверка на это указывает и предлагает такое исправление.",
 "221_WA_hyHRh4-pPn-g40H":"<code>strict</code> ставится в начало файла, перед всем, кроме импортов. В XML это <code>&lt;strict /&gt;</code> как первый элемент <code>&lt;kscript&gt;</code>. Чтобы сделать строгими все скрипты проекта, задай <code>&quot;strict&quot;: true</code> в <a href=\"../../guide/projects.html#project-settings-kscriptjson\">kscript.json</a>. Импортированный строгий файл проверяется при загрузке, поэтому скрипт, который его импортирует, тоже не запустится.",
 "23GlYWT7ElSWGZbscPArBj":"<code>@format_ordinal(23)</code> выдаёт «23-е», а на французском «23e»;",
+"2A68YDPagdtU1S-bKLuu6j":"Если пропустить стрелку, как в <code>if $tie == null break</code>, будет ошибка с вопросом &quot;Did you mean =&gt;?&quot;. То же самое, если написать <code>then</code> на месте стрелки (<code>if $tie == null then break</code>). Быстрое исправление само допишет стрелку.",
 "2G6LGk7RuzgQEBXudmp4OX":"Флаги",
 "2GfM4LGLRT_D51Wi48jlsV":"Выбрасывание со значением и причиной",
 "2J40kw0Hv6OmqImii8pRpA":"<a href=\"#adding-methods-to-a-type-extend\">Добавление методов к типу: extend</a>",

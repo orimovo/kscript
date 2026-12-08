@@ -73,18 +73,57 @@ namespace KScript.Syntax.Markup
         /// The body of an if, elif or else: a <c>{ block }</c>, or one statement after <c>=&gt;</c> on the same line
         /// (<c>if $done =&gt; return</c>). The one-line body is the element's only child, and
         /// <see cref="MarkupElement.IsArrowBody"/> is set so the formatter and converter keep it on one line.
+        /// Without the arrow (<c>if $tie == null break</c>, or <c>then</c> in its place) it is an error with a fix that
+        /// writes the arrow, and the statement is still read as the body, so the rest of the line is checked.
         /// </summary>
         private void ParseIfBody(MarkupElement e)
         {
             SkipSpaces();
-            if (!Lookahead("=>"))
+            bool missingArrow = !Lookahead("=>") && (Lexer.IsIdentStart(Peek(0)) || Peek(0) is '$' or '@' or '.') && !AtStatementEnd();
+            if (!Lookahead("=>") && !missingArrow)
             {
                 ParseBlock(e);
                 return;
             }
             int arrow = pos;
-            pos += 2;
-            SkipSpaces();
+            if (missingArrow && Lexer.IsIdentStart(Peek(0)) && PeekName() == "then")
+            {
+                // if $done then return: then is another language's spelling of =>.
+                int then = pos;
+                pos += 4;
+                SkipSpaces();
+                if (Peek(0) == '{')
+                {
+                    Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax,
+                        $"Drop then: a block follows the {e.Name} straight away ({OneLineIfForms}).",
+                        new QuickFix("Remove then", new TextChange(TextSpan.FromBounds(then, pos), string.Empty)));
+                    ParseBlock(e);
+                    return;
+                }
+                Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax,
+                    $"Did you mean =>? A one-line {e.Name} writes => where other languages write then ({MissingArrowExample(e.Name)}).",
+                    new QuickFix("Change then to =>", new TextChange(new TextSpan(then, 4), "=>")));
+                if (AtStatementEnd())
+                {
+                    Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax, $"Write what to do after =>, on the same line ({OneLineIfForms}).");
+                    return;
+                }
+            }
+            else if (missingArrow)
+            {
+                // if $tie == null break: the condition is whole and a statement follows it, so only the arrow is
+                // missing. Say so, offer to add it, and read the statement as the one-line body it was meant to be.
+                string gap = text.Substring(e.Span.Start, pos - e.Span.Start);
+                string arrowText = gap.EndsWith(' ') || gap.EndsWith('\t') ? "=> " : " => ";
+                Error(new TextSpan(pos, StatementStartLength()), DiagnosticCodes.MarkupSyntax,
+                    $"Did you mean =>? Write => before what the one-line {e.Name} does ({MissingArrowExample(e.Name)}), or put it in a block.",
+                    new QuickFix("Add =>", new TextChange(new TextSpan(pos, 0), arrowText)));
+            }
+            else
+            {
+                pos += 2;
+                SkipSpaces();
+            }
             e.StartTagSpan = TextSpan.FromBounds(e.Span.Start, pos);
             e.IsArrowBody = Peek(0) != '{';
             if (Peek(0) == '{')
@@ -147,6 +186,21 @@ namespace KScript.Syntax.Markup
             while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
             return text.Substring(at, end - at);
         }
+
+        /// <summary>The length of the word (with its $, @ or .) that starts the statement at pos, for the squiggle under it.</summary>
+        private int StatementStartLength()
+        {
+            int end = Peek(0) is '$' or '@' or '.' ? pos + 1 : pos;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            return Math.Max(1, end - pos);
+        }
+
+        private static string MissingArrowExample(string name) => name switch
+        {
+            "else" => "else => return",
+            "elif" => "elif $done => return",
+            _ => "if $done => return",
+        };
 
         private const string OneLineIfForms = "if $done => return for one statement, if $done { } for a block";
 

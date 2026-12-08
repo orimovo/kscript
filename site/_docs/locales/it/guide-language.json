@@ -191,6 +191,7 @@
 "JkR7UgjjNx1N26fLzcT2OT":"<a class=\"prev\" href=\"../../guide/language/typed-data.html\"><span>Precedente</span>Dati tipizzati</a><a class=\"next\" href=\"../../guide/language/errors.html\"><span>Successivo</span>Errori</a>",
 "Jv9NxhvUVX2PzHOsRz-GHd":"<strong>Gli strumenti</strong> sono funzioni <code>fn</code>. La loro <code>params</code> (con tipi come <code>id: int</code>) e <code>description</code> dicono al modello come chiamarle. Se uno strumento fallisce, il modello riceve l'errore e può continuare.",
 "JvIg1x-ZtxTrCFu3MlDqoY":"<a class=\"prev\" href=\"../../guide/language/translations-t.html\"><span>Precedente</span>Traduzioni: @t()</a><a class=\"next\" href=\"../../guide/language/language-models-kscriptai.html\"><span>Successivo</span>Modelli linguistici: KScript.AI</a>",
+"JvtPTouGbNa0LB93HQ36Kz":"Omettere la freccia, come in <code>if $tie == null break</code>, è un errore che chiede &quot;Did you mean =&gt;?&quot;, e lo è anche scrivere <code>then</code> al posto della freccia (<code>if $tie == null then break</code>). La correzione rapida scrive la freccia per te.",
 "JyBNtTckHCle8COqys3Irr":"Costruisci i percorsi con <code>@join_path(base: $dir, ['reports', 'file.txt'])</code> (KScript.IO) invece di scrivere <code>\\</code> o <code>/</code> direttamente.",
 "K4G3bEh5k73SbT1sNfwEaC":"<strong>Crearlo senza lanciarlo.</strong> <code>OutOfStock(item: 'tea')</code> restituisce l'errore come valore, da restituire o lanciare più tardi.",
 "KL9MCfRo3Xb5OPqebrqiB0":"Lavorare con le sequenze",

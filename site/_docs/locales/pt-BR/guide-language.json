@@ -495,6 +495,7 @@
 "ty18iD1Ws-ija9AngqBHl3":"<a href=\"#how-scripts-run\">Como os scripts rodam</a>",
 "u64OYzoVhD5H4ZKP-z-8qQ":"Tipos a partir de tipos",
 "uF4vXIFPNPlwUWoKDavZxn":"<a href=\"#values-and-methods\">Valores e métodos</a>",
+"uF9ZD9Kxb2vn9cykk59p4e":"Deixar a seta de fora, como em <code>if $tie == null break</code>, é um erro que pergunta &quot;Did you mean =&gt;?&quot;, e escrever <code>then</code> no lugar da seta (<code>if $tie == null then break</code>) também é. A correção rápida escreve a seta para você.",
 "uI-8kB3hQy0dDulmGDa5BG":"<a class=\"prev\" href=\"../../guide/language/typed-data.html\"><span>Anterior</span>Dados tipados</a><a class=\"next\" href=\"../../guide/language/errors.html\"><span>Próximo</span>Erros</a>",
 "uT9qvkukl23CD-3K0uHthy":"Texto em formato errado. <code>Json</code> e <code>Yaml</code> o estendem.",
 "ugMVZcq72XD14ud1KCYmtF":"<a href=\"../../guide/language/control-flow.html\" aria-current=\"page\">Fluxo de controle</a>",
