@@ -1,0 +1,32 @@
+/// Disjoint sets (union-find): which names have been joined into one group,
+/// with path halving and union by size so each look is close to constant.
+type Groups {
+  parent: map = {}
+  size: map = {}
+
+  /// The name that stands for the group `name` is in.
+  fn root(name: string): string {
+    $at = $name
+    while (.parent[$at] ?? $at) != $at {
+      $up = .parent[$at]
+      .parent[$at] = .parent[$up] ?? $up
+      $at = .parent[$at]
+    }
+    return $at
+  }
+
+  /// Puts two names in one group. True when they were apart.
+  fn join(first: string, second: string): bool {
+    $a = .root($first)
+    $b = .root($second)
+    if $a == $b {
+      return false
+    }
+    // The smaller group goes under the bigger one, so paths stay short.
+    $big = (.size[$a] ?? 1) >= (.size[$b] ?? 1) ? $a : $b
+    $small = $big == $a ? $b : $a
+    .parent[$small] = $big
+    .size[$big] = (.size[$big] ?? 1) + (.size[$small] ?? 1)
+    return true
+  }
+}

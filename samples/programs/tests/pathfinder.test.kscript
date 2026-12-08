@@ -1,0 +1,53 @@
+// A hand-made binary heap and A* over a map of costs, run whole and timed
+// on a bigger map.
+import "../pathfinder/search.kscript"
+import "../pathfinder/types/heap.kscript"
+import "../pathfinder/types/terrain.kscript"
+
+describe(name: 'Pathfinder') {
+  test(name: 'orders a heap and crosses the map') {
+    $result = @run_script('../pathfinder/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      Heap order: job 1, job 2, job 3, job 6, job 7, job 8, job 9
+      Cheapest crossing: 15 over 15 steps
+      Squares settled: 53 without a guide, 36 with A*
+      Both find the same cost: true
+        **********
+        1#####1#1*
+        1111191#1*
+        199#1911#*
+        11#11#111*
+        1#11111#9*
+        1111#1111*
+      Walled in: no way through
+      ```)
+  }
+
+  test(name: 'stays quick with a busy heap') {
+    budget(runs: 3, within: 200ms) {
+      $queue = Heap()
+      for number in 1..=300 {
+        $queue->push(($number * 37) % 101, $number)
+      }
+      expect($queue->pop(), equals: 101)
+    }
+  }
+
+  test(name: 'stays quick crossing a big map') {
+    $rows = (0..24)->map(fn(row) =>
+      (0..24)
+        ->map(
+          fn(column) =>
+            ($row * 7 + $column * 3) % 11 == 0
+              ? '#'
+              : "{ ($row + $column) % 9 + 1 }"
+        )
+        ->join('')
+    )
+    $ground = Terrain(rows: $rows)
+    budget(runs: 2, within: 600ms) {
+      expect(@cheapest($ground, [0, 1], [23, 23], true).cost > 0, same: true)
+    }
+  }
+}
