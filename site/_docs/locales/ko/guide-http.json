@@ -213,6 +213,7 @@
 "Oj-N96Z-YPvP-1EzWUPETt":"미들웨어 작성하기",
 "OliGQkhZF06AsK4zfDjAsw":"라우트예요. <code>{id?}</code>과 <code>{path*}</code>는 각각 <code>{id}</code>와 <code>{path}</code>가 돼요. 모든 메서드의 라우트는 GET, POST, PUT, PATCH, DELETE 아래에 나열돼요. 리디렉션은 제외해요.",
 "On90qEeICSBIVkgx9vAJEV":"라우트 요소는 <code>Routes</code> 또는 <code>Group</code> 안에서만 사용할 수 있어요.",
+"OvmNsfP5zkc-HT3y7LnZVv":"서버는 웜 워커로 라우트에 응답합니다. 워커는 라우트 파일과 그 파일이 가져오는 스크립트를 한 번 실행한 다음, 요청을 차례로 처리합니다. 요청마다 라우트를 찾고, 미들웨어를 실행하고, 컨트롤러를 호출합니다. 요청마다 아무것도 다시 불러오지 않으므로 라우트가 빠르게 유지됩니다. 서버는 동시에 처리 중인 요청마다 워커를 하나씩 만듭니다. 바쁜 시간이 지나면 CPU 코어당 두 개(최소 네 개)의 워커를 남기고, 30초 동안 쉬고 있던 나머지는 놓아주므로 메모리를 계속 붙잡고 있지 않습니다.",
 "Owq65Q1ISeuUP7E1OPweYc":"라우트와 그 컨트롤러.",
 "P4qsinNNlvNMOeesHwyy9z":"<a class=\"prev\" href=\"../../guide/http/responses.html\"><span>이전</span>응답</a><a class=\"next\" href=\"../../guide/http/settings-kscriptjson.html\"><span>다음</span>설정: kscript.json</a>",
 "PAIJuYQPy1uNPCz1A9EpNI":"<a href=\"#controllers\">컨트롤러</a>",

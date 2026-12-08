@@ -431,6 +431,7 @@
 "u-FPLMsw2gvIAzmRcTdPCm":"<code>to:</code> désigne le contrôleur, une fonction d'un script importé (<code>@people.show</code>) ou une <code>fn</code> dans le fichier de route lui-même (<code>@show</code>). En XML, il s'écrit <code>to=&quot;people.show&quot;</code>.",
 "uAPPTMUgvf-KoifJK_51ws":"Lancez l'exemple, puis ouvrez http://localhost:8080/people.",
 "uFtwT4hbSjDp9CHJKe9ldo":"Ajoute <code>Authorization: Bearer …</code> aux en-têtes.",
+"uN5HztckBrWsoxB2hMlfYm":"Le serveur répond aux routes avec des workers chauds. Un worker exécute une fois les fichiers de routes et les scripts qu'ils importent, puis répond à une requête après l'autre : pour chacune, il trouve la route, exécute le middleware et appelle le contrôleur. C'est ce qui garde une route rapide, car rien n'est rechargé pour une requête. Le serveur crée un worker pour chaque requête à laquelle il répond au même moment. Après une période chargée, il garde deux workers par cœur de CPU (au moins quatre) et libère les autres dès qu'ils sont inactifs depuis 30 secondes, pour que la mémoire ne reste pas prise pour de bon.",
 "uWVr5AFjDVo9RXck_Moeo2":"people.show",
 "uX0mWUDgoKiR8X6EWLJKdC":"<a href=\"../../guide/http/named-routes.html\">Routes nommées</a>",
 "uail6GwrjEq2J_WpjQc8Zp":"<a href=\"../../guide/http/caching-and-etags.html\">Cache et ETags</a>",

@@ -258,6 +258,19 @@ namespace KScript.Pages
             }
         }
 
+        /// <summary>As <see cref="Interpolate"/>, adding the text to <paramref name="sb"/>.</summary>
+        public void InterpolateInto(System.Text.StringBuilder sb, string text, Scope scope, Module module, Func<string, string> escape)
+        {
+            try
+            {
+                Interpreter.InterpolateInto(sb, Text(module, 3, text), scope, module, escape);
+            }
+            catch (KScriptException error)
+            {
+                throw PageError(error, module);
+            }
+        }
+
         public object Combine(object current, string op, object value, Module module) =>
             Run(module, () => Interpreter.Combine(current, op, value));
 
