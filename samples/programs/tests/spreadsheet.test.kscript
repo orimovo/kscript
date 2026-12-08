@@ -1,0 +1,60 @@
+// The spreadsheet program, run whole and timed in parts. A sheet works out each
+// cell once with $cache->remember, reading the cells it names first, so a long
+// chain of cells must stay quick: a cache that missed would make it
+// exponential.
+import "../spreadsheet/sheet.kscript"
+
+describe(name: 'Spreadsheet') {
+  test(name: 'works out every cell in the order the cells need') {
+    $result = @run_script('../spreadsheet/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      Order: A1 B1 A2 B2 A3 B3 B4 C1 A4 E1 C2 C3 D1 D2 D4 E2 D3
+      A1 = 1200
+      B1 = 14400
+      A2 = 340
+      B2 = 4080
+      A3 = 95
+      B3 = 1140
+      B4 = 19620
+      C1 = 0.73
+      A4 = 1635
+      E1 = 1635
+      C2 = 0.21
+      C3 = 0.06
+      D1 = 1200
+      D2 = 95
+      D4 = 1105
+      E2 = 2740
+      D3 = 545
+      A2 changes: A4 B2 B4 C1 C2 C3 D1 D2 D3 D4 E1 E2
+      With A2 = 400: B4 = 20340, E2 = 2800
+      Loop: A1 -> C1 -> B1 -> A1
+      No order: These nodes need each other, so they have no order: C1 -> B1 -> A1 -> C1.
+      Can't work out C1: C1 divides by zero
+      ```)
+  }
+
+  test(name: 'works out a long chain of cells') {
+    $chain = (1..=120)
+      ->map(fn(row) => $row == 1 ? 'A1 = 1' : "A{ $row } = A{ $row - 1 } + 1")
+    $sheet = Sheet(name: 'chain', lines: $chain)
+    expect($sheet->value('A120'), equals: 120)
+    expect($sheet->order()->count(), equals: 120)
+  }
+
+  test(name: 'stays quick for a fresh sheet of totals') {
+    $lines = (1..=40)
+      ->flat_map(
+        fn(row) => ["A{ $row } = { $row * 3 }", "B{ $row } = A{ $row } * 2"]
+      )
+      ->push('C1 = sum(A1:A40)')
+      ->push('C2 = sum(B1:B40)')
+    $made = 0
+    budget(runs: 10, within: 80ms) {
+      $made += 1
+      $sheet = Sheet(name: "totals { $made }", lines: $lines)
+      expect($sheet->value('C2'), equals: 4920)
+    }
+  }
+}

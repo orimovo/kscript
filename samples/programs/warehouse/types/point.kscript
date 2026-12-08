@@ -1,0 +1,28 @@
+/// A place on the warehouse floor, counted from the top-left corner.
+type Point {
+  row: int
+  column: int
+
+  operator +(other: Point): Point => Point(
+    row: .row + $other.row,
+    column: .column + $other.column
+  )
+  operator *(times: int): Point => Point(
+    row: .row * $times,
+    column: .column * $times
+  )
+
+  /// The four places beside this one.
+  fn beside(): Point[] => [
+    Point(row: -1, column: 0),
+    Point(row: 1, column: 0),
+    Point(row: 0, column: -1),
+    Point(row: 0, column: 1),
+  ]->map(fn(step) => $this + $step)
+
+  /// Steps between two places when only straight moves are allowed.
+  fn blocks_to(other: Point): int => (.row - $other.row)
+    ->abs() + (.column - $other.column)->abs()
+
+  fn label(): string => "({ .row }, { .column })"
+}

@@ -34,6 +34,9 @@ namespace KScript.Language.Formatting
             int[] lineColumns = new int[s.LineStarts.Count];
             int[] chainBases = new int[s.LineStarts.Count];
             int chainBase = 0;
+            // The line each code line's statement started on: a line carried on from the one before (after =>, an
+            // operator or a chain) belongs to the same statement as it.
+            int[] statementLines = new int[s.LineStarts.Count];
 
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
@@ -121,6 +124,9 @@ namespace KScript.Language.Formatting
                             indent = lineColumns[lastCodeLine] + options.IndentSize;
                         }
                         columns = options.Indent ? indent : Columns(raw, options);
+                        statementLines[line] = closesKnown ? statementLines[openerLine]
+                            : lastCodeLine >= 0 && indent > (effective.Count == 0 ? 0 : lineColumns[effective[effective.Count - 1].Line] + (inBlock ? options.IndentSize : 0))
+                                ? statementLines[lastCodeLine] : line;
                         if (HasCode(s, start, end))
                         {
                             chainBase = chain ? chainBase : closesKnown ? chainBases[openerLine] : columns;
@@ -158,7 +164,9 @@ namespace KScript.Language.Formatting
                     char c = text[i];
                     if (c == '(' || c == '[' || c == '{')
                     {
-                        stack.Add((i, line));
+                        // for x in $list->sort(by: fn(a) =>\n  body) {: the loop's block lines up with the for, not with
+                        // the line its { ended up on.
+                        stack.Add((i, c == '{' && s.IsBlock[i] && OpensHeaderBlock(s, statementLines[line], i) ? statementLines[line] : line));
                     }
                     else if ((c == ')' || c == ']' || c == '}') && s.Match[i] >= 0)
                     {
@@ -267,6 +275,22 @@ namespace KScript.Language.Formatting
             int? last = LastCodeChar(s, s.LineStarts[previousLine], s.LineEnd(previousLine));
             if (last is int l && EndsWithContinuation(s, l + 1)) return true;
             return s.States[first] == State.Code && StartsWithContinuation(s.Text, first);
+        }
+
+        private static readonly string[] HeaderWords = { "for", "if", "elif", "while", "match" };
+
+        /// <summary>
+        /// The <c>{</c> at <paramref name="brace"/> is the block of a <c>for</c>, <c>if</c>, <c>elif</c>, <c>while</c> or
+        /// <c>match</c> whose header starts on <paramref name="statementLine"/>, and is the last code on its line.
+        /// </summary>
+        private static bool OpensHeaderBlock(Scan s, int statementLine, int brace)
+        {
+            int lineEnd = s.Text.IndexOf('\n', brace);
+            if (LastCodeChar(s, brace, lineEnd < 0 ? s.Text.Length : lineEnd) != brace) return false;
+            int p = s.LineStarts[statementLine];
+            while (p < s.Text.Length && s.Text[p] is ' ' or '\t') p++;
+            return HeaderWords.Any(w => string.CompareOrdinal(s.Text, p, w, 0, w.Length) == 0
+                && p + w.Length < s.Text.Length && s.Text[p + w.Length] is ' ' or '\t' or '(');
         }
 
         /// <summary>The code on <paramref name="line"/> ends with a function's <c>=&gt;</c>, its body on the next line.</summary>

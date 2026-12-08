@@ -2,5 +2,13 @@
   "name": "programs",
   // Whole programs, each a few files long, that use many features together.
   // tests/ runs each one to a known answer and times it with budget(...).
-  "test": { "include": ["tests/**/*.test.kscript"] }
+  "test": { "include": ["tests/**/*.test.kscript"] },
+  "config": {
+    // The library program keeps its database in memory, so every run starts empty.
+    "database": {
+      "connections": {
+        "main": { "url": "sqlite::memory:" }
+      }
+    }
+  }
 }

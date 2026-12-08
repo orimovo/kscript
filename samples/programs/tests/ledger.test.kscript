@@ -1,0 +1,49 @@
+// The ledger program, run whole and timed in parts: summaries merged by key,
+// running balances, sets of months and gaps between dates, over a year of
+// payments.
+import "../ledger/ledger.kscript"
+import "../ledger/types/payment.kscript"
+
+describe(name: 'Ledger') {
+  test(name: 'summarises the statement') {
+    $result = @run_script('../ledger/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      20 payments from 2026-01-01 to 2026-03-30
+      By month:
+        2026-01: in GBP 2450.00, out GBP 1209.74, net GBP 1240.26
+        2026-02: in GBP 2450.00, out GBP 1256.65, net GBP 1193.35
+        2026-03: in GBP 2600.00, out GBP 1165.00, net GBP 1435.00
+      Spending by category:
+        rent: GBP 2875.00 over 3 payments
+        food: GBP 319.15 over 5 payments
+        bills: GBP 184.25 over 3 payments
+        fun: GBP 144.99 over 2 payments
+        travel: GBP 108.00 over 3 payments
+      Current account: lowest GBP -450.00, closing GBP 4940.75
+      Every month: Flat rent, Market, Power, Rail pass, Salary
+      Longest gap on the card: P12D
+      Next rent due 2026-04-01, split three ways: GBP 325.00 + GBP 325.00 + GBP 325.00
+      ```)
+  }
+
+  test(name: 'stays quick over a year of daily payments') {
+    $start = '2026-01-01'->to_date()
+    $payments: Payment[] = (0..365)->map(fn(day) => Payment(
+      on: $start + ($day * 1d),
+      account: $day % 3 == 0 ? 'current' : 'card',
+      category: $day % 30 == 0 ? .income : .food,
+      amount: $day % 30 == 0 ? GBP2000.00 : -GBP12.50,
+      memo: $day % 30 == 0 ? 'Salary' : "Shop { $day % 4 }"
+    ))
+    budget(runs: 3, within: 150ms) {
+      $months = @summaries($payments, fn(payment) => $payment->month())
+      expect($months->count(), equals: 12)
+      expect(@balances($payments, opening: GBP0.00)->count(), equals: 365)
+      expect(
+        @regulars($payments),
+        equals: ['Shop 0', 'Shop 1', 'Shop 2', 'Shop 3']
+      )
+    }
+  }
+}

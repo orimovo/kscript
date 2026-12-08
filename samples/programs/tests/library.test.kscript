@@ -1,0 +1,51 @@
+// The library program: models, relations, a transaction and raw SQL on an
+// in-memory database, run whole and timed in parts.
+import KScript.Data
+import "../library/desk.kscript"
+import "../models/book.kscript"
+import "../models/loan.kscript"
+
+describe(name: 'Library') {
+  test(name: 'lends and takes back books') {
+    $result = @run_script('../library/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      6 titles, 10 copies by 3 authors
+      Refused: Every copy of Night Orchard is out
+      On the shelves:
+        Glass Rivers (Ann Vale, 2001): 1 of 1
+        Iron Weather (Cy Moor, 2022): 1 of 2
+        Night Orchard (Bo Pike, 2019): 0 of 1
+        Salt Roads (Ann Vale, 1988): 2 of 2
+        Small Engines (Bo Pike, 2015): 2 of 3
+        The Long Count (Cy Moor, 2024): 1 of 1
+      Science since 2010: Small Engines, The Long Count
+      Loans by author:
+        Ann Vale: 2 books, 0 loans
+        Bo Pike: 2 books, 4 loans
+        Cy Moor: 2 books, 1 loans
+      Late returns: dana (4 days)
+      Still out: eli, fay, gus
+      Titles by genre: fiction 2, history 1, poetry 1, science 2
+      ```)
+  }
+
+  test(name: 'refuses a loan when every copy is out') {
+    @open_library()
+    @lend('978-04', 'ann', '2026-05-01'->to_date())
+    expect_error(type: Conflict) {
+      @lend('978-04', 'bo', '2026-05-02'->to_date())
+    }
+    expect(Loan->count(), equals: 1)
+  }
+
+  test(name: 'stays quick lending and returning') {
+    @open_library()
+    $day = '2026-06-01'->to_date()
+    budget(runs: 10, within: 20ms) {
+      @lend('978-03', 'cy', $day)
+      @give_back('978-03', 'cy', $day + 3d)
+    }
+    expect(Book->where(isbn: '978-03')->first()->available(), equals: 3)
+  }
+}

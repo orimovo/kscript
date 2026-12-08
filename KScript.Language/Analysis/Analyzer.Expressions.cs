@@ -115,7 +115,13 @@ namespace KScript.Language.Analysis
                     AnalyzeExpr(m.Target, region, scope, ExprContext.Value);
                     TypeShape receiver = Infer(m.Target, region);
                     NoteListItemArguments(m, receiver, region);
-                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region), ValueOrFunction(m.Name, receiver));
+                    if (receiver.Type == KType.Graph)
+                    {
+                        // A graph's callbacks differ by argument: ->walk(where: fn(edge), until: fn(node)).
+                        foreach (ArgumentNode argument in m.Arguments)
+                            AnalyzeArguments(new[] { argument }, region, scope, GraphCallbackShapes(m.Name, receiver, m.Arguments, argument));
+                    }
+                    else AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region), ValueOrFunction(m.Name, receiver));
                     if (CheckRetiredConstructor(m, receiver, region))
                     {
                         FlushBare(m.Arguments, region, scope);
@@ -377,6 +383,26 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>
+        /// What a graph method's callback is given, from the parameter <paramref name="argument"/> fills: an edge for
+        /// <c>by:</c> and <c>where:</c> (<c>fn(road) => not $road.closed</c>, with the edge's record fields), a node for
+        /// <c>until:</c> and <c>guess:</c>, and two nodes for <c>by: fn(from, to)</c>. Null when the graph's nodes and
+        /// edges are both unknown, or the parameter takes no function.
+        /// </summary>
+        private static TypeShape[] GraphCallbackShapes(string method, TypeShape graph, IReadOnlyList<ArgumentNode> args, ArgumentNode argument)
+        {
+            if (graph.Element is not { Type: not KType.Any } && graph.Edge is not { Type: not KType.Any }) return null;
+            List<ParameterInfo> parameters = LanguageCatalog.Default.MethodsFor(KType.Graph).Where(c => c.Name == method)
+                .SelectMany(c => c.Signatures).Select(sig => sig.Parameters.ToList()).FirstOrDefault();
+            if (parameters == null) return null;
+            ParameterInfo filled = argument.Name != null
+                ? parameters.FirstOrDefault(p => p.Name == argument.Name)
+                : parameters.ElementAtOrDefault(args.Where(a => a.Name == null).ToList().IndexOf(argument));
+            if (filled?.FunctionSignature is not { } callback) return null;
+            return callback.Parameters.Select(p => p.Name == "edge" ? TypeInference.GraphEdgeShape(graph)
+                : graph.Element is { Type: not KType.Any } node ? node : TypeShape.Unknown).ToArray();
+        }
+
         /// <summary>The receiver of the method call being checked, so a function filling ->combinations()' picks fits its callback.</summary>
         private TypeShape methodReceiver;
 
@@ -570,8 +596,21 @@ namespace KScript.Language.Analysis
                 if (lambdaParameters == null && arg.Value is LambdaNode { DotName: not null } dot)
                 {
                     // @paint(color: .red): what .red is waits for the call to say what the parameter is.
-                    pendingDots[arg] = (dot, scope);
+                    pendingDots[arg] = (new List<LambdaNode> { dot }, scope);
                     continue;
+                }
+                if (lambdaParameters == null && arg.Value is ConditionalNode ternary)
+                {
+                    var dots = new List<LambdaNode>();
+                    var others = new List<ExprNode>();
+                    CollectTernaryDots(ternary, dots, others);
+                    if (dots.Count > 0)
+                    {
+                        // $paid ? .income : .food: each dot waits for the call to say what the parameter is.
+                        foreach (ExprNode other in others) AnalyzeExpr(other, region, scope, ExprContext.Value);
+                        pendingDots[arg] = (dots, scope);
+                        continue;
+                    }
                 }
                 if (valueOrFunction && arg.Value is LambdaNode { DotName: not null } own
                     && OwnerAt(scope, region.Source.ToSource(own.Span.Start), own.DotName, own.IsBareDot ? OwnerMode.Maybe : OwnerMode.Has) is { } owner)
@@ -1427,6 +1466,18 @@ namespace KScript.Language.Analysis
                 Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
                     $"{(target.Type == KType.Request ? "$request" : "An error")} has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" It has: {string.Join(", ", target.Fields.Keys)}.",
+                    SuggestFix(span, member.Name, target.Fields.Keys, n => n));
+                return;
+            }
+            // fn(road) => $road.closd, in a graph(edge: Road): an edge has .from, .to, .value, .weight and the record's fields.
+            if (target.Type == KType.GraphEdge && target.Edge is { Name: not null, Fields.Count: > 0 } && member.Name.Length > 0
+                && !target.Fields.ContainsKey(member.Name))
+            {
+                TextSpan span = region.Source.ToSource(member.NameSpan);
+                string close = Spelling.Closest(member.Name, target.Fields.Keys);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
+                    $"An edge of this graph has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
+                        + $" Its fields are: {string.Join(", ", target.Fields.Keys)}.",
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
                 return;
             }

@@ -27,25 +27,39 @@ const $statement = ```csv
 
 fn main() {
   $payments = $statement->cells(as: Payment)
-  echo "{ $payments->count() } payments from { $payments[0].on->format() } to { $payments[-1].on->format() }"
+  echo "{ $payments->count() } payments from { $payments[0].on->format() } to \
+    { $payments[-1].on->format() }"
 
   echo 'By month:'
-  for month, summary in @summaries($payments, fn(payment) => $payment->month()) {
-    echo "  { $month }: in { $summary.paid_in }, out { $summary.paid_out }, net { $summary->net() }"
+  for month, summary in @summaries($payments, fn(payment) =>
+    $payment->month()) {
+    echo "  { $month }: in { $summary.paid_in }, out { $summary.paid_out }, \
+      net { $summary->net() }"
   }
 
   echo 'Spending by category:'
-  $spent = @summaries($payments->reject(fn(payment) => $payment->is_income()), .category)
-  for category in $spent->keys()->sort(by: fn(name) => -$spent[$name].paid_out.amount) {
-    echo "  { $category }: { $spent[$category].paid_out } over { $spent[$category].payments } payments"
+  $spent = @summaries(
+    $payments->reject(fn(payment) => $payment->is_income()),
+    .category
+  )
+  for category in $spent->keys()->sort(
+    by: fn(name) => -$spent[$name].paid_out.amount
+  ) {
+    echo "  { $category }: { $spent[$category].paid_out } over \
+      { $spent[$category].payments } payments"
   }
 
-  $balances = @balances($payments->filter(fn(payment) => $payment.account == 'current'), opening: GBP500.00)
+  $balances = @balances(
+    $payments->filter(fn(payment) => $payment.account == 'current'),
+    opening: GBP500.00
+  )
   echo "Current account: lowest { $balances->min() }, closing { $balances[-1] }"
 
   echo "Every month: { @regulars($payments)->join(', ') }"
-  echo "Longest gap on the card: { @longest_gap($payments->filter(fn(payment) => $payment.account == 'card'))->iso() }"
+  echo "Longest gap on the card: \
+    { @longest_gap($payments->filter(fn(payment) => $payment.account == 'card'))->iso() }"
 
   $rent = $payments->filter(fn(payment) => $payment.category == .rent)->last()
-  echo "Next rent due { ($rent.on + 1mo)->format() }, split three ways: { (-$rent.amount)->split(3)->join(' + ') }"
+  echo "Next rent due { ($rent.on + 1mo)->format() }, split three ways: \
+    { (-$rent.amount)->split(3)->join(' + ') }"
 }

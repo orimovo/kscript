@@ -14,7 +14,9 @@ const $program = ```text
 
 fn main() {
   $tokens = @tokenize($program)
-  echo "{ $tokens->count() } tokens, { $tokens->filter(fn(token) => $token->is_a(OperatorToken))->count() } operators"
+  echo "{ $tokens->count() } tokens, \
+    { $tokens->filter(fn(token) => $token->is_a(OperatorToken))->count() } \
+    operators"
   $statements = Parser(tokens: $tokens)->statements()
   for statement in $statements {
     echo $statement->show()

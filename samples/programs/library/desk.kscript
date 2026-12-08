@@ -1,0 +1,55 @@
+import KScript.Data
+import "../models/author.kscript"
+import "../models/book.kscript"
+import "../models/loan.kscript"
+
+/// Makes the tables and fills the shelves.
+fn open_library() {
+  $db->create_table(Author)
+  $db->create_table(Book)
+  $db->create_table(Loan)
+  $authors = { }
+  for writer in [
+    { name: 'Ann Vale', born: 1951 },
+    { name: 'Bo Pike', born: 1979 },
+    { name: 'Cy Moor', born: 1990 },
+  ] {
+    $authors = $authors->set(
+      $writer.name,
+      Author->create(name: $writer.name, born: $writer.born)
+    )
+  }
+  $shelf = ```csv
+    isbn,title,author,genre,published,copies
+    978-01,Salt Roads,Ann Vale,history,1988,2
+    978-02,Glass Rivers,Ann Vale,fiction,2001,1
+    978-03,Small Engines,Bo Pike,science,2015,3
+    978-04,Night Orchard,Bo Pike,poetry,2019,1
+    978-05,Iron Weather,Cy Moor,fiction,2022,2
+    978-06,The Long Count,Cy Moor,science,2024,1
+    ```
+  for row in $shelf->cells() {
+    $authors[$row.author]->books()->create(
+      isbn: "{ $row.isbn }",
+      title: $row.title,
+      genre: $row.genre,
+      published: $row.published,
+      copies: $row.copies
+    )
+  }
+}
+
+/// Lends a copy of the book with `isbn`, unless every copy is out.
+fn lend(isbn: string, member: string, on: date): Loan {
+  transaction {
+    $book = Book->where(isbn: $isbn)->first_or_fail()
+    if $book->available() == 0 => throw Conflict(message: "Every copy of { $book.title } is out")
+    return $book->loans()->create(member: $member, out: $on, due: $on + 14d)
+  }
+}
+
+/// Takes a book back from a member.
+fn give_back(isbn: string, member: string, on: date) {
+  $book = Book->where(isbn: $isbn)->first_or_fail()
+  $book->loans()->where(member: $member, returned: null)->update(returned: $on)
+}

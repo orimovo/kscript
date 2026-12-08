@@ -1,0 +1,53 @@
+// The calculator program, run whole and timed in parts. Its tokens are pattern
+// types made by a factory, and its parser climbs operator precedence, so a long
+// program exercises both on every token.
+import "../calculator/evaluator.kscript"
+import "../calculator/parser.kscript"
+
+describe(name: 'Calculator') {
+  test(name: 'parses and works out the program') {
+    $result = @run_script('../calculator/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      82 tokens, 16 operators
+      rate = 0.04
+      years = 10
+      start = 2500
+      grown = (start * ((1 + rate) ^ years))
+      spread = (max(grown, (start * 1.5)) - min(grown, (start * 1.5)))
+      middle = avg(start, grown, 3000)
+      check = (-(2 ^ 2) + ((2 ^ (3 ^ 2)) % 7))
+      ((sqrt((spread * spread)) + check) - -1)
+      answer = 47.389
+      check = -3
+      grown = 3700.611
+      middle = 3066.87
+      rate = 0.04
+      spread = 49.389
+      start = 2500
+      years = 10
+      x = (1 + 2; fails: Expected ')', but found ';'
+      y = 1 / 0; fails: Division by zero
+      z = nope(1); fails: There is no function called nope
+      w = 3 $ 4; fails: The value doesn't fit Token[] (1 problem):
+        $[3]: Unexpected '$'.
+      ```)
+  }
+
+  test(name: 'binds powers tighter than signs and products') {
+    $names = @run(Parser(tokens: @tokenize('a = -2 ^ 2 * 3 + 10 % 4;'))->statements())
+    expect($names['a'], equals: -10)
+  }
+
+  test(name: 'stays quick on a long program') {
+    $lines = (1..=60)
+      ->map(
+        fn(step) => "v{ $step } = max({ $step }, { $step } * 2) + avg(1, 2, 3) ^ 2 - { $step } % 7;"
+      )
+    $program = $lines->join(' ')
+    budget(runs: 5, within: 450ms) {
+      $names = @run(Parser(tokens: @tokenize($program))->statements())
+      expect($names['v60'], equals: 120 + 4 - 4)
+    }
+  }
+}

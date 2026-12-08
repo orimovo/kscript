@@ -1,0 +1,58 @@
+import "network.kscript"
+import "rounds.kscript"
+import "types/drop.kscript"
+
+fn main() {
+  $roads = @network()
+  echo "{ $roads->count() } towns, { $roads->edges()->count() } roads"
+
+  $quick = $roads->path(
+    from: 'Ashby',
+    to: 'Garth',
+    by: .minutes,
+    where: fn(road) => not $road.closed
+  )
+  echo "Ashby to Garth: { $quick.nodes->join(' > ') } ({ $quick.cost } min)"
+  $free = $roads->path(
+    from: 'Ashby',
+    to: 'Garth',
+    by: .minutes,
+    where: fn(road) => not $road.closed and not $road.toll
+  )
+  echo "Without tolls: { $free.nodes->join(' > ') } ({ $free.cost } min)"
+  $through = $roads->path(
+    from: 'Brook',
+    to: 'Garth',
+    by: .minutes,
+    via: ['Ashby'],
+    where: fn(road) => not $road.closed
+  )
+  echo "Brook to Garth through Ashby: { $through.nodes->join(' > ') } \
+    ({ $through.cost } min)"
+  echo "Ashby to Islay: \
+    { $roads->path(from: 'Ashby', to: 'Islay') ?? 'no road' }"
+
+  $near = $roads->distances(from: 'Ashby', within: 40, by: .minutes)
+  echo "Within 40 minutes of Ashby: { $near->keys()->join(', ') }"
+  echo "Separate networks: \
+    { $roads->groups()->map(fn(towns) => $towns->join('/'))->join(' and ') }"
+  echo "Gritting plan: { $roads->tree(by: .minutes)->edges()->sum(.minutes) } \
+    minutes of road"
+  $main = $roads->groups()->first()
+  echo "Best depot: { $roads->only($main)->middle() }"
+
+  $list = ```text
+    4 crates to Dunmore by 10:30
+    2 crates to Garth by 11:15
+    1 crate to Brook by 09:20
+    3 crates to Eldon by 09:50
+    ```
+  $drops: Drop[] = $list->lines()
+  $round = @plan_round($roads, 'Ashby', $drops, 9 * 60)
+  echo 'Round from Ashby at 09:00:'
+  for stop in $round {
+    echo "  { $stop->clock() } { $stop.town }{ $stop.late ? ' (late)' : '' }"
+  }
+  echo "Crates: { $drops->sum(fn(drop) => $drop->crates()) }, late stops: \
+    { $round->filter(.late)->count() }"
+}

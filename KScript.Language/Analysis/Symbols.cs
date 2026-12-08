@@ -159,6 +159,9 @@ namespace KScript.Language.Analysis
 
         private TypeShape element;
 
+        /// <summary>For graphs: the shape of what each edge carries (<c>graph(of: string, edge: Road)</c>'s Road).</summary>
+        public TypeShape Edge { get; set; }
+
         /// <summary>
         /// The shape written like a type, as the source would: <c>string</c>, <c>number[]</c>,
         /// <c>{ name: string, age: number }</c> or <c>{ name: string }[]</c>. Deep or wide maps are cut short with <c>…</c>.
@@ -180,6 +183,13 @@ namespace KScript.Language.Analysis
             if (Type == KType.Set)
             {
                 return Element == null || Element.Type == KType.Any ? KType.Set : $"set(of: {Element.Display(depth + 1)})";
+            }
+            if (Type == KType.Graph && (Element is { Type: not KType.Any } || Edge is { Type: not KType.Any }))
+            {
+                var parts = new List<string>();
+                if (Element is { Type: not KType.Any }) parts.Add("of: " + Element.Display(depth + 1));
+                if (Edge is { Type: not KType.Any }) parts.Add("edge: " + Edge.Display(depth + 1));
+                return $"graph({string.Join(", ", parts)})";
             }
             if (Type == KType.Map && Fields.Count > 0)
             {

@@ -41,7 +41,8 @@ fn main() {
   echo "A2 changes: { $sheet->affected_by('A2')->sort()->join(' ') }"
 
   $raised = $sheet->with_cell('A2 = 400', name: 'raised')
-  echo "With A2 = 400: B4 = { $raised->value('B4') }, E2 = { $raised->value('E2') }"
+  echo "With A2 = 400: B4 = { $raised->value('B4') }, E2 = \
+    { $raised->value('E2') }"
 
   $loop = Sheet(name: 'loop', lines: $circular)
   for cycle in $loop->links()->cycles() {
@@ -53,7 +54,9 @@ fn main() {
     echo "No order: { $err.message }"
   }
 
-  $broken = $sheet->with_cell('A1 = 0', name: 'zero')->with_cell('C1 = B2 / A1', name: 'broken')
+  $broken = $sheet
+    ->with_cell('A1 = 0', name: 'zero')
+    ->with_cell('C1 = B2 / A1', name: 'broken')
   try {
     echo $broken->value('C1')
   } catch Value as err {

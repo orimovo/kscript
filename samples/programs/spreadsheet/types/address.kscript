@@ -13,7 +13,8 @@ type Address {
     $first = $letters->index_of(.column)
     $last = $letters->index_of($corner.column)
     return (.row..=$corner.row)->flat_map(fn(row) =>
-      ($first..=$last)->map(fn(column) => Address(column: $letters[$column], row: $row))
+      ($first..=$last)
+        ->map(fn(column) => Address(column: $letters[$column], row: $row))
     )
   }
 }
