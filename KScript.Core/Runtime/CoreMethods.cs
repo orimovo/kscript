@@ -430,10 +430,15 @@ namespace KScript.Runtime
             p.Method(m, "get", "key, default?", "The value for a key, or the default.", KType.Any, (t, c) => M(t).TryGetValue(c.Str(0), out object v) ? v : c.Arg(1));
             p.Method(m, "set", "key, value", "A new map with the key set.", m, (t, c) => new Dictionary<string, object>(M(t)) { [c.Str(0)] = c.Arg(1) });
             p.Method(m, "remove", "key", "A new map without the key.", m, (t, c) => { var copy = new Dictionary<string, object>(M(t)); copy.Remove(c.Str(0)); return copy; });
-            p.Method(m, "merge", "other", "A new map with other's keys added or replaced.", m, (t, c) =>
+            p.Method(m, "merge", "other, fn(mine, theirs, key?)?", "A new map with other's keys added, or combined by fn(mine, theirs, key) where both have one.", m, (t, c) =>
             {
                 var copy = new Dictionary<string, object>(M(t));
-                foreach (var kv in c.Map(0)) copy[kv.Key] = kv.Value;
+                // With a function, a key both maps have is combined rather than replaced: { a: 1 }->merge({ a: 2 }, fn(x, y) => $x + $y).
+                ICallable combine = c.Has(1) && c.Arg(1) != null ? c.Fn(1) : null;
+                foreach (var kv in c.Map(0))
+                {
+                    copy[kv.Key] = combine != null && copy.TryGetValue(kv.Key, out object mine) ? c.Call(combine, mine, kv.Value, kv.Key) : kv.Value;
+                }
                 return copy;
             });
             p.Method(m, "pick", "keys: Self.fields[]", "A copy containing only the given keys, in the original map's order.", m, (t, c) => SelectKeys(M(t), Keys(t, c), keep: true)).Info.KeepsBareWords = true;
