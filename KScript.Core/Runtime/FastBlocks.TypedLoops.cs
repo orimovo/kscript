@@ -1,0 +1,477 @@
+using System.Runtime.CompilerServices;
+
+using KScript.Syntax;
+using KScript.Syntax.Markup;
+
+namespace KScript.Runtime
+{
+    /// <summary>
+    /// The typed tier for loops: a <c>for</c> over a range of numbers in a region, whose statements are compiled into
+    /// typed nodes (see FastBlocks.Numbers) that read and write the region's cells straight: numbers stay unboxed,
+    /// <c>$list[$i]</c> reads and writes the list in place, and nothing is called through a delegate or wrapped in a
+    /// try for each statement.
+    /// <para>
+    /// Each statement keeps the first tier's compiled statement beside it. Everything a typed statement can fail on (a
+    /// value that isn't a number, a sum past the safe whole numbers, a list the variable doesn't own yet, an index out of
+    /// range) is found while it works out its values, before it changes anything, so it can hand that one statement to
+    /// the first tier, which runs it as it always has, errors and their places included. A statement the typed tier
+    /// doesn't know is always handed over. The loop itself, its counting and its scopes stay typed.
+    /// </para>
+    /// </summary>
+    internal sealed partial class FastBlocks
+    {
+        /// <summary>For <see cref="TypedNumber"/>: the expression is in a loop, where variables are the region's cells.</summary>
+        private const int InLoop = -1;
+
+        /// <summary>KSCRIPT_NO_TYPED_LOOPS=1 keeps loops in the first tier, to compare the two.</summary>
+        internal static readonly bool TypedLoops = Environment.GetEnvironmentVariable(EnvironmentVariables.NoTypedLoops) != "1";
+
+        // Set while a statement is compiled for the first tier only (see LoopSteps).
+        private bool firstTierOnly;
+
+        // What a step tells the loop around it.
+        private const int Go = 0, Break = 1, Continue = 2, Stop = 3;
+
+        /// <summary>A statement in a typed loop: <see cref="Go"/>, <see cref="Break"/>, <see cref="Continue"/> or <see cref="Stop"/> (a signal is pending).</summary>
+        internal abstract class LoopStep
+        {
+            public abstract int Run(ref NumberEnv env);
+        }
+
+        /// <summary>A statement the first tier runs, its signals turned into what the loop does next.</summary>
+        private sealed class FirstTierStep(Statement statement) : LoopStep
+        {
+            public override int Run(ref NumberEnv env) => RunFirstTier(statement, ref env);
+        }
+
+        private static int RunFirstTier(Statement statement, ref NumberEnv env)
+        {
+            try
+            {
+                statement(new Env(env.Scope, env.Slots), null);
+            }
+            catch (BreakSignal)
+            {
+                return Break;
+            }
+            catch (ContinueSignal)
+            {
+                return Continue;
+            }
+            if (Interpreter.Pending is not ControlSignal signal) return Go;
+            if (signal is BreakSignal)
+            {
+                Interpreter.Pending = null;
+                return Break;
+            }
+            if (signal is ContinueSignal)
+            {
+                Interpreter.Pending = null;
+                return Continue;
+            }
+            return Stop;
+        }
+
+        /// <summary>A typed statement, and the first tier's for when it can't answer (see the class notes).</summary>
+        private abstract class TypedStep(Statement fallback) : LoopStep
+        {
+            public sealed override int Run(ref NumberEnv env)
+            {
+                try
+                {
+                    return Fast(ref env);
+                }
+                catch (NumberBail)
+                {
+                    return RunFirstTier(fallback, ref env);
+                }
+            }
+
+            /// <summary>The statement run typed: throws <see cref="NumberBail"/> only before it has changed anything.</summary>
+            protected abstract int Fast(ref NumberEnv env);
+        }
+
+        /// <summary>The steps of a loop or if body, or null when it holds an elif or else, whose chains the typed tier doesn't keep.</summary>
+        private LoopStep[] LoopSteps(MarkupElement block, Lex lex)
+        {
+            List<MarkupElement> children = block.Children.OfType<MarkupElement>().ToList();
+            if (children.Any(c => c.Name is "elif" or "else")) return null;
+            var steps = new LoopStep[children.Count];
+            for (int i = 0; i < children.Count; i++)
+            {
+                MarkupElement child = children[i];
+                // The first tier's own, with no typed loop inside: its loops are typed here already.
+                bool was = firstTierOnly;
+                firstTierOnly = true;
+                Statement first;
+                try
+                {
+                    first = CompileStatement(child, lex);
+                }
+                finally
+                {
+                    firstTierOnly = was;
+                }
+                LoopStep typed = null;
+                try
+                {
+                    typed = TypedStatement(child, lex, first);
+                }
+                catch (Exception)
+                {
+                    typed = null;
+                }
+                steps[i] = typed ?? new FirstTierStep(first);
+            }
+            return steps;
+        }
+
+        private LoopStep TypedStatement(MarkupElement e, Lex lex, Statement first)
+        {
+            ElementDefinition def = it.ResolveElement(module, e);
+            if (def.Handler == null || def.Package is not CorePackage) return null;
+            switch (e.Name)
+            {
+                case "break":
+                    return new LeaveStep(it, module, e, Break);
+                case "continue":
+                    return new LeaveStep(it, module, e, Continue);
+                case "if":
+                {
+                    (ExprNode node, EvalContext ctx) = NumberAttribute(e, "test");
+                    TestNode test = node == null ? null : TypedTest(node, ctx, lex, InLoop);
+                    Lex inner = lex.Child(e);
+                    if (test == null || inner == null) return null;
+                    LoopStep[] body = LoopSteps(e, inner);
+                    return body == null ? null : new IfLoopStep(first, it, module, e, test, body, inner.Own);
+                }
+                case "for":
+                    return TypedFor(e, def, lex, first);
+                case "do":
+                    return TypedAssignment(e, lex, first);
+                default:
+                    return null;
+            }
+        }
+
+        private sealed class LeaveStep(Interpreter interpreter, Module module, MarkupElement element, int code) : LoopStep
+        {
+            public override int Run(ref NumberEnv env)
+            {
+                Step(interpreter, module, element);
+                return code;
+            }
+        }
+
+        private sealed class IfLoopStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, TestNode test,
+            LoopStep[] body, int[] own) : TypedStep(fallback)
+        {
+            protected override int Fast(ref NumberEnv env)
+            {
+                bool ok = test.Eval(ref env);
+                Step(interpreter, module, element);
+                if (!ok) return Go;
+                if (own.Length != 0) Reset(env.Slots, own);
+                return RunSteps(body, ref env);
+            }
+        }
+
+        private static int RunSteps(LoopStep[] steps, ref NumberEnv env)
+        {
+            for (int i = 0; i < steps.Length; i++)
+            {
+                int done = steps[i].Run(ref env);
+                if (done != Go) return done;
+            }
+            return Go;
+        }
+
+        #region Assignments
+
+        /// <summary><c>$x = n</c>, <c>$x += n</c> and the like on a number, and <c>$list[$i] = v</c>; null for anything else.</summary>
+        private LoopStep TypedAssignment(MarkupElement e, Lex lex, Statement first)
+        {
+            DecodedText content = it.ContentOf(module, e);
+            if (content == null) return null;
+            ParseResult parsed = it.GetParse(module, content, Interpreter.ParseMode.Statements);
+            if (parsed.Nodes.Count != 1 || parsed.Nodes[0] is not AssignmentNode node) return null;
+            var ctx = new EvalContext(module, content);
+            if (node.Target is IndexNode index && node.Operator == "=") return TypedItemSet(e, node, index, ctx, lex, first);
+            if (node.Target is not VariableNode) return null;
+            // As the first tier: =, and the two-letter operators that work out a number (+=, -=, *=, /=, %=).
+            string op = node.Operator;
+            int code = op == "=" ? 0 : op.Length == 2 && op[1] == '=' ? NumberOperator(op[..1]) : 0;
+            if (code == 0 && op != "=") return null;
+            int[] candidates = lex.Candidates(node.Name);
+            if (candidates.Length != 1) return null;
+            NumberNode value = TypedNumber(node.Value, ctx, lex, InLoop);
+            return value == null ? null : new NumberSetStep(first, it, module, e, candidates[0], code, value);
+        }
+
+        /// <summary>As the first tier's number assignment (see RegionAssignment).</summary>
+        private sealed class NumberSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int code,
+            NumberNode value) : TypedStep(fallback)
+        {
+            protected override int Fast(ref NumberEnv env)
+            {
+                double by = value.Eval(ref env);
+                ref Cell cell = ref env.Slots[slot];
+                object held = cell.O;
+                if (held == Unset) return (int)Bail();
+                double result;
+                if (code == 0) result = by;
+                else
+                {
+                    double x = held == Number ? cell.D : held is double d ? d : Bail();
+                    if (code == 1)
+                    {
+                        result = x + by;
+                        if (!(Math.Abs(result) < WholeNumbers.SafeLimit)) Bail();
+                    }
+                    else if (!NumberOp(code, x, by, out result)) Bail();
+                }
+                Step(interpreter, module, element);
+                // The mark is written only when it isn't there already: every write of a reference pays for the
+                // collector's barrier.
+                if (held != Number) cell.O = Number;
+                cell.D = result;
+                return Go;
+            }
+        }
+
+        /// <summary><c>$list[$i] = v</c> on a list of the region that its variable owns (see Ownership), at an index it has.</summary>
+        private LoopStep TypedItemSet(MarkupElement e, AssignmentNode node, IndexNode index, EvalContext ctx, Lex lex, Statement first)
+        {
+            if (index.Target is not VariableNode list || node.Value == null) return null;
+            int[] candidates = lex.Candidates(list.Name);
+            if (candidates.Length != 1) return null;
+            // A variable the loop borrowed may be const or typed: what its Lent says. Any other that isn't the region's own is the scope's.
+            int fact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(list.Name, out int at) ? at : -1;
+            bool local = lex.Region.Borrowed?.Contains(list.Name) != true;
+            if (!local && fact < 0) return null;
+            NumberNode key = TypedNumber(index.Index, ctx, lex, InLoop);
+            if (key == null) return null;
+            ItemValue value = node.Value switch
+            {
+                LiteralNode { Kind: LiteralKind.Bool } flag => new ItemValue(flag.Value == "true" ? Boxes.True : Boxes.False, null),
+                _ => TypedNumber(node.Value, ctx, lex, InLoop) is NumberNode number ? new ItemValue(null, number) : null,
+            };
+            if (value == null) return null;
+            return new ItemSetStep(first, it, module, e, candidates[0], fact, key, value);
+        }
+
+        /// <summary>A value an item is set to: one worked out before (true, false), or a number.</summary>
+        private sealed record ItemValue(object Constant, NumberNode Number);
+
+        private sealed class ItemSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int fact,
+            NumberNode key, ItemValue value) : TypedStep(fallback)
+        {
+            protected override int Fast(ref NumberEnv env)
+            {
+                double at = key.Eval(ref env);
+                object v = value.Constant ?? Boxes.Of(value.Number.Eval(ref env));
+                Cell[] slots = env.Slots;
+                // A list another place holds too is copied into the variable first, which the first tier does.
+                if (slots[slot].O is not WritableList list || !ReferenceEquals(list.Owner, Ownership.Variable)) return (int)Bail();
+                int i = (int)at;
+                if (i != at || (uint)i >= (uint)list.Count) return (int)Bail();
+                if (fact >= 0)
+                {
+                    // As AssignThrough: a const goes the usual way, and a typed list takes only what it holds already.
+                    if (slots[fact].O is not Lent lent || lent.Const) return (int)Bail();
+                    if (lent.Type is string type && !(TypeDefaults.NoneNow(module) && Scope.AlreadyItem(type, v))) return (int)Bail();
+                }
+                Step(interpreter, module, element);
+                list[i] = v;
+                return Go;
+            }
+        }
+
+        #endregion
+
+        #region List items
+
+        /// <summary><c>$list[$i]</c>: a list in a cell of the region, at an index worked out as a number.</summary>
+        private sealed record TypedItem(int Slot, NumberNode Index);
+
+        private TypedItem ItemOf(IndexNode index, EvalContext ctx, Lex lex)
+        {
+            if (index.Target is not VariableNode list) return null;
+            int[] candidates = lex.Candidates(list.Name);
+            if (candidates.Length != 1) return null;
+            NumberNode at = TypedNumber(index.Index, ctx, lex, InLoop);
+            return at == null ? null : new TypedItem(candidates[0], at);
+        }
+
+        /// <summary>The item, as the first tier reads it (a negative index counts from the end, past the end is null).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static object ReadItem(TypedItem item, ref NumberEnv env)
+        {
+            double at = item.Index.Eval(ref env);
+            object held = env.Slots[item.Slot].O;
+            List<object> list = held as List<object> ?? (held as ScopeVariables.OwnedList)?.List;
+            if (list == null) return Bail();
+            int i = (int)at;
+            if (i != at) return Bail();
+            if (i < 0) i += list.Count;
+            return (uint)i < (uint)list.Count ? list[i] : null;
+        }
+
+        private sealed class ItemNumber(TypedItem item) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env) => ReadItem(item, ref env) is double d ? d : Bail();
+        }
+
+        private sealed class ItemTest(TypedItem item) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => ReadItem(item, ref env) is bool b ? b : Bail() != 0;
+        }
+
+        private sealed class NotTest(TestNode inner) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => !inner.Eval(ref env);
+        }
+
+        private sealed class SlotNumber(int slot) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                ref Cell cell = ref env.Slots[slot];
+                object o = cell.O;
+                if (o == Number) return cell.D;
+                return o is double d ? d : Bail();
+            }
+        }
+
+        /// <summary>As <see cref="SlotNumber"/>, for a name more than one block of the region may hold.</summary>
+        private sealed class SlotsNumber(int[] candidates) : NumberNode
+        {
+            private readonly int first = candidates[0], second = candidates[1];
+
+            public override double Eval(ref NumberEnv env)
+            {
+                Cell[] slots = env.Slots;
+                // The innermost first: nearly always the one that is set.
+                ref Cell cell = ref slots[first];
+                object held = cell.O;
+                if (held == Number) return cell.D;
+                if (held != Unset) return held is double near ? near : Bail();
+                if (candidates.Length == 2)
+                {
+                    cell = ref slots[second];
+                    held = cell.O;
+                    if (held == Number) return cell.D;
+                    return held is double far ? far : Bail();
+                }
+                foreach (int c in candidates)
+                {
+                    object o = slots[c].O;
+                    if (o == Unset) continue;
+                    if (o == Number) return slots[c].D;
+                    return o is double d ? d : Bail();
+                }
+                return Bail();
+            }
+        }
+
+        #endregion
+
+        #region For
+
+        /// <summary>
+        /// <c>for x in a..b</c> (and <c>step</c>) whose range is worked out as numbers, with the loop's one name and no
+        /// <c>at</c>, <c>$loop</c> or leading-dot item: null for any other loop.
+        /// </summary>
+        private TypedForStep TypedFor(MarkupElement e, ElementDefinition def, Lex lex, Statement first)
+        {
+            if (!TypedLoops || e.GetAttribute("each") == null || e.GetAttribute("in") == null || e.GetAttribute("at") != null) return null;
+            try
+            {
+                CorePackage.ForNames(new ElementRun(it, module, e, def, null, null));
+            }
+            catch (KScriptException)
+            {
+                return null;
+            }
+            MarkupAttribute source = e.GetAttribute("in");
+            if (source.Value == null || it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root is not RangeNode { Start: not null, End: not null } range)
+                return null;
+            Lex inner = lex.Child(e);
+            if (inner == null || inner.Slots.ContainsKey("loop") || inner.Slots.ContainsKey(DotMembers.LoopItemVariable)) return null;
+            string[] names = e.GetAttribute("each").ValueText.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
+            if (names.Length != 1 || !inner.Slots.TryGetValue(names[0], out int loopSlot)) return null;
+            var ctx = new EvalContext(module, source.Value);
+            NumberNode from = TypedNumber(range.Start, ctx, lex, InLoop), to = TypedNumber(range.End, ctx, lex, InLoop);
+            NumberNode by = range.Step == null ? null : TypedNumber(range.Step, ctx, lex, InLoop);
+            if (from == null || to == null || range.Step != null && by == null) return null;
+            LoopStep[] body = LoopSteps(e, inner);
+            if (body == null) return null;
+            // Its own cells are emptied each turn, as a new scope would be; the loop's name is set straight after.
+            int[] own = inner.Own.Where(s => s != loopSlot).ToArray();
+            return new TypedForStep(first, it, module, e, range, ctx, from, to, by, loopSlot, own, body);
+        }
+
+        private sealed class TypedForStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, RangeNode range,
+            EvalContext ctx, NumberNode from, NumberNode to, NumberNode by, int loopSlot, int[] own, LoopStep[] body) : TypedStep(fallback)
+        {
+            /// <summary>The loop as a statement of the first tier: false when it didn't run (the first tier ran it instead), as its else reads it.</summary>
+            public bool? RunStatement(Env env, Statement first, bool? chain)
+            {
+                var typed = new NumberEnv { Slots = env.Slots, Scope = env.Scope, Depth = interpreter.CurrentDepth };
+                try
+                {
+                    Turns(ref typed, out int turns);
+                    return turns > 0;
+                }
+                catch (NumberBail)
+                {
+                    return first(env, chain);
+                }
+            }
+
+            protected override int Fast(ref NumberEnv env)
+            {
+                // As a statement of a typed loop it counts its own step; as a statement of the first tier, Guarded counts it.
+                Step(interpreter, module, element);
+                return Turns(ref env, out _) == Stop ? Stop : Go;
+            }
+
+            private int Turns(ref NumberEnv env, out int turns)
+            {
+                double start = from.Eval(ref env), end = to.Eval(ref env);
+                object step = by == null ? null : Boxes.Of(by.Eval(ref env));
+                NumberRange numbers;
+                try
+                {
+                    numbers = interpreter.LoopRange(range, Boxes.Of(start), Boxes.Of(end), step, ctx) as NumberRange;
+                }
+                catch (Exception)
+                {
+                    // The first tier works it out again and says what is wrong.
+                    numbers = null;
+                }
+                turns = 0;
+                if (numbers == null) return (int)Bail();
+                double first = numbers.Start, every = numbers.Step;
+                int total = numbers.Count;
+                turns = total;
+                Cell[] slots = env.Slots;
+                LoopStep only = body.Length == 1 ? body[0] : null;
+                for (int i = 0; i < total; i++)
+                {
+                    if (own.Length != 0) Reset(slots, own);
+                    ref Cell cell = ref slots[loopSlot];
+                    if (cell.O != Number) cell.O = Number;
+                    cell.D = first + i * every;
+                    int done = only != null ? only.Run(ref env) : RunSteps(body, ref env);
+                    if (done == Go || done == Continue) continue;
+                    if (done == Break) break;
+                    return Stop;
+                }
+                return Go;
+            }
+        }
+
+        #endregion
+    }
+}

@@ -41,6 +41,7 @@ namespace KScript.Runtime
         public const string NoTrees = "KSCRIPT_NO_TREES";
         public const string BudgetShow = "KSCRIPT_BUDGET_SHOW";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
+        public const string NoTypedLoops = "KSCRIPT_NO_TYPED_LOOPS";
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
 
@@ -82,6 +83,9 @@ namespace KScript.Runtime
             new Variable(NoLoops, "Running scripts", "a loop of plain number work gets a second, faster copy in its compiled method",
                 "Set to `1` to run every compiled loop the one general way, without the copy that takes its variables to be numbers and lists, to check whether that copy changes what a script does.",
                 "KSCRIPT_NO_LOOPS=1 kscript solve.kscript", "/guide/language"),
+            new Variable(NoTypedLoops, "Running scripts", "a loop over a range of numbers runs its number and list work typed",
+                "Set to `1` to run loops over a range of numbers the general way, without the typed statements that keep their numbers unboxed, to check whether the typed loop changes what a script does.",
+                "KSCRIPT_NO_TYPED_LOOPS=1 kscript solve.kscript", "/guide/language"),
             new Variable(Jit, "Running scripts", "`kscript serve` runs on the JIT runtime, scripts on the installed kscript",
                 "Set to `0` and `kscript serve` stays in the installed kscript instead of handing over to the JIT runtime, as `--no-jit` does. Set to `1` and scripts hand over too, as `--jit` does. It wins over `\"jit\"` in kscript.json; `--jit` and `--no-jit` win over it.",
                 "KSCRIPT_JIT=0 kscript serve", "/guide/install#the-jit-runtime"),

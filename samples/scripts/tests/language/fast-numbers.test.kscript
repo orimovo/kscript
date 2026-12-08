@@ -40,6 +40,18 @@ fn no_answer(n: int) {
   if $n > 1 => return $n
 }
 
+fn clamp(low: int, value: int, high: int): int {
+  if $value < $low => return $low
+  if $value > $high => return $high
+  return $value
+}
+
+fn ackermann(m: int, n: int): int {
+  if $m == 0 => return $n + 1
+  if $n == 0 => return @ackermann($m - 1, 1)
+  return @ackermann($m - 1, @ackermann($m, $n - 1))
+}
+
 describe(name: 'Function bodies that only work out a number') {
   test(name: 'recursive calls with whole numbers') {
     expect(@fib(20), equals: 6765)
@@ -80,5 +92,16 @@ describe(name: 'Function bodies that only work out a number') {
   test(name: 'a body that ends without a return gives null') {
     expect(@no_answer(0), equals: null)
     expect(@no_answer(5), equals: 5)
+  }
+
+  test(name: 'three values') {
+    expect(@clamp(1, 0, 10), equals: 1)
+    expect(@clamp(1, 50, 10), equals: 10)
+    expect(@clamp(1, 5, 10), equals: 5)
+  }
+
+  test(name: 'a call as a value of a call') {
+    // ackermann(2, 3) is 2 * 3 + 3.
+    expect(@ackermann(2, 3), equals: 9)
   }
 }

@@ -215,6 +215,7 @@
 "DuW98m3ptxeyWeMxLei9oi":"fake_mail的方法",
 "DxtHHxZc7iWHCIrsJMIwJh":"只读取这些列:->select(id, name)。其他列的记录值为 null。",
 "DyFHlYA_xCxQYPeTF-xuyu":"用正确的分隔符将文件夹与其下的各部分连接起来。各部分可以是列表：@join_path(base: $folder……",
+"E-bPvOVApVCNsFgI1aiXsk":"设为 1 时，会以通用方式运行数字区间循环，不使用让数字保持未装箱状态的类型化语句，用于检查类型化循环是否改变了脚本的行为…",
 "E-vaiAtGufZk1ExPtOlQ12":"密码的明文。仅用于传递密码,例如用于另一服务的登录。",
 "E54ZdNaZQ0CXCXHvJie7cf":"fake_queue的方法",
 "EBmR-YgXLeM4-P9UWHmNAq":"文件字节内容的 SHA-256 哈希值,以十六进制表示。",

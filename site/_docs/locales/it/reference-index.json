@@ -534,6 +534,7 @@
 "_IoCNABhvFJHrqUeZOk3Us":"Scrive il documento in un file. L'estensione del file (o as:) sceglie il formato: .md mantiene la sorgente, e…",
 "_LP2nJp9nJgkpb4M94VEOV":"Un documento. Il suo contenuto (Section, Paragraph, List, Table, Figure, Math...) viene impaginato dal modello e…",
 "_SfpzfSe3kQOjrnZwu2e9F":"Intestazioni di risposta inviate con tutto ciò che il server restituisce (pagine, file, route e accesso), a meno che una risposta…",
+"_UdEYLkLgOsAVCehDWG35L":"Impostala a 1 per eseguire i cicli su un intervallo di numeri nel modo generale, senza le istruzioni tipizzate che tengono i loro numeri non incapsulati, per verificare se il ciclo tipizzato cambia ciò che fa uno scri…",
 "_dLkK09ukfea_DtgZvdD3T":"Il testo di un file, oppure default (null) se non esiste ancora.",
 "_fCjQisgu5W2GbOvIjhazv":"Email: @send_mail tramite SMTP, nel log o su un finto server, subito o in coda, con HTML, testo o una vista, e…",
 "_h0CI486kzYx4dd7rPrDLH":"I nomi dei campi con modifiche non salvate.",

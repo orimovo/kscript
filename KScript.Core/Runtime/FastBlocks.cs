@@ -392,7 +392,7 @@ namespace KScript.Runtime
             public string[] Parameters => parameters;
 
             /// <summary>The body run with numbers only, for a function's body that only works one out (see FastBlocks.Numbers).</summary>
-            public NumberRun NumberBody;
+            public NumberCode NumberBody;
             private int numberMisses;
 
             /// <summary>A call <see cref="NumberBody"/> gave back: after a few, the body runs the usual way only.</summary>
@@ -763,7 +763,7 @@ namespace KScript.Runtime
                 {
                     try
                     {
-                        block.NumberBody = NumberBody(nodes, root);
+                        block.NumberBody = NumberBody(nodes, root, region.Parameters.Length);
                     }
                     catch (Exception)
                     {
@@ -1881,7 +1881,7 @@ namespace KScript.Runtime
             int itemSlot = inner.Slots.TryGetValue(DotMembers.LoopItemVariable, out int li) ? li : -1;
             int[] outerItems = lex.Candidates(DotMembers.LoopItemVariable);
             Interpreter interpreter = it;
-            return (env, chain) =>
+            Statement firstTier = (env, chain) =>
             {
                 IReadOnlyList<object> items;
                 object[] keys = null;
@@ -1975,6 +1975,21 @@ namespace KScript.Runtime
                 }
                 return items.Count > 0;
             };
+            // A loop over a range of numbers, typed (see FastBlocks.TypedLoops).
+            TypedForStep typed = null;
+            if (!firstTierOnly)
+            {
+                try
+                {
+                    typed = TypedFor(e, def, lex, firstTier);
+                }
+                catch (Exception)
+                {
+                    typed = null;
+                }
+            }
+            if (typed == null) return firstTier;
+            return (env, chain) => typed.RunStatement(env, firstTier, chain);
         }
 
         /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>

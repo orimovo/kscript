@@ -440,6 +440,7 @@
 "WLU2FPEAMPSppDWf7IbHU1":"バッチのすべてのジョブが成功したかどうかに関わらず、実行後にディスパッチするジョブです。バッチを返すので、連結できます。",
 "WaMGgK0xqrk861zF8_gIRd":"fn(item) の結果をキーとするマップ。",
 "Wdx0hoOwVVM_U69ofwfEWc":"cron のメソッドです。",
+"We5juvxMNUFYrmv1Szf_wH":"1 に設定すると、数値の範囲に対するループを、数値をボックス化せずに保持する型付きの文を使わずに汎用の方法で実行します。型付きのループがスクリプトの動作を変えていないかを確認するために使います…",
 "Wgdb_z40P0Q3sNzpCcXRH3":"検索を速くするためのインデックスを付けるフィールドです: [team_id, [team_id, created_at]] 。",
 "Wit5Elf7taLStjyAfEvojK":"エントリを1つの値にまとめます: fn(total, value, key) は、initial から始めて、新しい total を返します。",
 "WmPhoxqnVbomMbMS1fj3dp":"他のステップでは行えない処理のために、SQL をそのまま実行します。db diff は変更内容を検出できず、rollback は ...",

@@ -474,6 +474,8 @@ namespace KScript.Runtime
             public int TypesVersion;
             // Whether a project default for a type could change what a parameter or the result takes.
             public bool Typed;
+            // What the result takes unchanged: Any when the function has no return type.
+            public PlainKind Result;
         }
 
         /// <summary>
@@ -502,7 +504,11 @@ namespace KScript.Runtime
             }
             FastBlocks.Compiled compiled = shared.compiledBody;
             if (compiled == null || interpreter.CompiledBody(body, Module, compiled) is not FastBlocks.Block block || !FastBlocks.TakesFrame(block, names, out int slots)) return null;
-            return new DirectCall { Function = this, Compiled = compiled, Slots = slots, Kinds = kinds, TypesVersion = plan.TypesVersion, Typed = typed };
+            return new DirectCall
+            {
+                Function = this, Compiled = compiled, Slots = slots, Kinds = kinds, TypesVersion = plan.TypesVersion, Typed = typed,
+                Result = shared.returns == null ? PlainKind.Any : shared.returnKind,
+            };
         }
 
         /// <summary>Whether <paramref name="direct"/> still calls this function as <see cref="CallPlain"/> would.</summary>
@@ -531,15 +537,10 @@ namespace KScript.Runtime
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
 
-        /// <summary>A call <see cref="StillDirect"/> allowed, run by a body that only works out a number: false when it gives the call back.</summary>
-        internal bool RunNumber(FastBlocks.NumberRun body, FastBlocks.Cell[] frame, out double value)
-        {
-            Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
-            if (!FastBlocks.RunNumber(body, Closure, frame, out value)) return false;
-            // The result as the return type takes it unchanged; anything else the usual way checks.
-            return shared.returns == null || shared.returnKind is PlainKind.Number or PlainKind.Any
-                || shared.returnKind == PlainKind.Int && (Math.Abs(value) < 4503599627370496.0 ? (double)(long)value == value : !double.IsNaN(value));
-        }
+        /// <summary>Whether a typed body's number is one the return type takes as it is; anything else the usual way checks.</summary>
+        internal bool ReturnsNumber(double value) =>
+            shared.returns == null || shared.returnKind is PlainKind.Number or PlainKind.Any
+            || shared.returnKind == PlainKind.Int && FastBlocks.IsWhole(value);
 
         /// <summary>
         /// <see cref="Returned"/> for a call <see cref="StillDirect"/> allowed: it found no project default for any type
