@@ -3680,6 +3680,7 @@
 "tVBq4iGBRoGeUWkyjJzE5c":"Junta uma pasta e as partes abaixo dela com o separador correto. As partes podem ser uma lista: @join_path(base: $folder, ['archive', $name]).",
 "tVE3tkZRwcp1XIMae9pSJm":"A quantia dividida por estas proporções, em partes que somam exatamente esse total: GBP 10.00 por [1, 1, 2] resulta em GBP 2.50, GBP 2.50 e GBP 5.00.",
 "tXTBnDlToMGt9Mqe7XOFXj":"http.routes",
+"tXyTaKaplzxzaWGVZC2PO8":"KS2007",
 "tYMcWdg6XU5Z4ycr17gN3I":"config.mail.queue",
 "tZERtlQfXFOdmpPmADFpb8":"Teclas",
 "tZOU37dznzY9nsd5T-JSEv":"Definida como 1 por um ambiente (KScript.Run) no contêiner ou serviço que ele inicia, para que o kscript lá dentro execute o projeto como está, em vez de escolher e iniciar o ambiente…",

@@ -2548,6 +2548,7 @@
 "bdBV1GxupIyQVmpiBBeJ-j":"@can()",
 "bebLa_A5dY4ctuo9j_xaSV":"Leer celdas",
 "bf6TjS57Ek1kCzGyUjf3YJ":"Un nuevo mapa con fn(value, key) aplicada a cada valor.",
+"bgE75m0-8VjExjbe-XLe5D":"KS2007",
 "bgiohDSxD_0aXt6Js9E7F-":"Probar el correo",
 "bgnFcNGdjOGmon-FqKewMu":"Envía un evento a los bloques en vivo de la página: emit: 'notes-changed' equivale a @emit_event('notes-changed').",
 "bhlz7KBYL21j6YNCxsMHwK":"Los elementos que no están en other, igual que hace $set - $other. Con symmetric, los elementos que están en exactamente uno de los dos: primero los de este conjunto y luego los de other.",

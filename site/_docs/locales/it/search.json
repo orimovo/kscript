@@ -3020,6 +3020,7 @@
 "iG9_0os4cHzlIytnAYayaw":"config.mail.username",
 "iGOl8Z4yjVBKFL54iyO8SU":"kscript make document",
 "iHAoinhW2zOYIb76xVfo9R":"increment:, by:",
+"iLRFKWeMolY16w9llolvWO":"KS2007",
 "iPdIG_nY-z7Y04Ni3Rf65h":"Null",
 "iQ30igQ_i8rOUK08nnWCdT":"Invia il suo testo come prompt a un modello linguistico (Claude) e memorizza la risposta. @llm(prompt, ...) accetta le stesse opzioni e restituisce invece la risposta, per un prompt che è già…",
 "iQPmYTg4DWzEzN43XAPPIw":"Lavora sui bit del numero, come numero intero: and: mantiene i bit presenti in entrambi (12->bits(and: 10) è 8), or: i bit presenti in almeno uno (15), xor: i bit presenti in uno solo (6), shift: sposta…",

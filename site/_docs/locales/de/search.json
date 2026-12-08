@@ -3744,6 +3744,7 @@
 "uJzny_P9t4M45vNUz_d9Tw":"map->set()",
 "uKPD6oODvBiiZQk0DnorWa":"Auf 1 gesetzt, gibt jeder budget-Block in einem Test die Zeit und die Bytes jedes Aufrufs aus, mit den Grenzen, gegen die er geprüft wurde. So findest du passende Werte für within: und allocates: .",
 "uKTb-CUwDD9HqyTgowxhWm":"Wahr, wenn die Liste das Element enthält.",
+"uMmU5CYGKCHIoStzDyEoex":"KS2007",
 "uMzG2pzql6J6SxPDRSEwLL":"Ketten",
 "uNGFwmaUzUPRz6PvjQJJwC":"Warteschlangen-Listener",
 "uNRNbUkt01z8KycvpR9jVq":"Der Query-String als Map: ?page=2&q=cats ergibt { page: '2', q: 'cats' }.",
