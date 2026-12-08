@@ -209,6 +209,9 @@ namespace KScript.Runtime
 
         private static string CycleText(GraphValue.Indexed g, List<int> cycle) => string.Join(" -> ", cycle.Select(i => GraphEdge.NodeText(g.Nodes[i])));
 
+        /// <summary>What a changing method gives: the graph itself, now holding <paramref name="next"/>, or with <c>new</c> the copy alone.</summary>
+        private static GraphValue Changed(GraphValue graph, GraphValue next, bool copy) => copy ? next : graph.Become(next);
+
         private static void RegisterGraphMethods(PackageBuilder p)
         {
             string g = KType.Graph;
@@ -222,14 +225,17 @@ namespace KScript.Runtime
                 ICallable where = OptionalFn(c, 0, "where");
                 return Graph(t).Nodes.Where(n => where == null || Values.Truthy(c.Call(where, n))).ToList();
             });
-            p.Method(g, "add", "node, x?: number, y?: number", "A new graph with the node added, with no edges yet. With x: and y:, the node is placed there, as ->position(of:) reads. A node already in the graph stays where it is.", g, (t, c) =>
+            // ->add(), ->connect(), ->disconnect() and ->remove() change the graph, as setting a map's field changes the map:
+            // $routes->connect('Bath', 'Bristol') needs no $routes = in front. With new, the graph is left as it was and
+            // the changed copy given back.
+            p.Method(g, "add", "node, x?: number, y?: number, new?: bool", "Adds the node, with no edges yet. With x: and y:, the node is placed there, as ->position(of:) reads. A node already in the graph stays where it is. Changes the graph; with new, gives a changed copy and leaves the graph as it was.", g, (t, c) =>
             {
                 GraphValue graph = Graph(t);
                 object node = c.Need(0);
                 if (c.Has(1, "x") != c.Has(2, "y")) throw c.Error("A place needs both x: and y:, such as ->add('Bath', x: 1, y: 0).", ErrorTypes.Argument);
-                return c.Has(1, "x") ? graph.Place(node, new GraphValue.Position(c.Num(1), c.Num(2))) : graph.Add(node);
+                return Changed(graph, c.Has(1, "x") ? graph.Place(node, new GraphValue.Position(c.Num(1), c.Num(2))) : graph.Add(node), c.Bool(3));
             });
-            p.Method(g, "connect", "from, to, value?: any, both?: bool", "A new graph with an edge from one node to the other, adding either node when it is new. value is what the edge carries: a number, or a record such as Road(distance: 57, lit). In a one-way graph, both adds the edge back too. Connecting two nodes again replaces their edge.", g, (t, c) =>
+            p.Method(g, "connect", "from, to, value?: any, both?: bool, new?: bool", "Adds an edge from one node to the other, adding either node when it is new. value is what the edge carries: a number, or a record such as Road(distance: 57, lit). In a one-way graph, both adds the edge back too. Connecting two nodes again replaces their edge. Changes the graph; with new, gives a changed copy and leaves the graph as it was.", g, (t, c) =>
             {
                 GraphValue graph = Graph(t);
                 object value = c.Has(2, "value") ? c.Arg(2, "value") : null;
@@ -239,10 +245,12 @@ namespace KScript.Runtime
                     if (!graph.Directed) throw c.Error("both is for a one-way graph. Every edge of this graph goes both ways already.", ErrorTypes.Argument);
                     result = result.Connect(c.Need(1), c.Need(0), value);
                 }
-                return result;
+                return Changed(graph, result, c.Bool(4));
             });
-            p.Method(g, "disconnect", "from, to", "A new graph without the edge between the two nodes. Both nodes stay.", g, (t, c) => Graph(t).Disconnect(c.Need(0), c.Need(1)));
-            p.Method(g, "remove", "nodes...", "A new graph without the nodes, and every edge that touches them.", g, (t, c) => Graph(t).RemoveAll(c.Args));
+            p.Method(g, "disconnect", "from, to, new?: bool", "Takes away the edge between the two nodes. Both nodes stay. Changes the graph; with new, gives a changed copy and leaves the graph as it was.", g, (t, c) =>
+                Changed(Graph(t), Graph(t).Disconnect(c.Need(0), c.Need(1)), c.Bool(2)));
+            p.Method(g, "remove", "nodes, new?: bool", "Takes away the node, or each node of a list or set, and every edge that touches them, as $graph - nodes does. Changes the graph; with new, gives a changed copy and leaves the graph as it was.", g, (t, c) =>
+                Changed(Graph(t), Graph(t).RemoveAll(Values.Unwrap(c.Need(0)) is List<object> or SetValue ? SetValue.ItemsOf(c.Need(0)) : new[] { c.Need(0) }), c.Bool(1)));
             p.Method(g, "neighbours", "of, direction?: outgoing|incoming|both, where?: fn(edge)", "The nodes one edge away from of:, in the order their edges were added. In a one-way graph, direction: says which edges count: outgoing (the default), incoming or both. where: keeps only the edges it is true for.", KType.List, (t, c) =>
             {
                 GraphValue graph = Graph(t);
