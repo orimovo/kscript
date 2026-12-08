@@ -1,0 +1,12 @@
+/// A running count and total, added together with +.
+type Tally {
+  count: int = 0
+  total: number = 0
+
+  operator +(other: Tally): Tally => Tally(
+    count: .count + $other.count,
+    total: .total + $other.total
+  )
+
+  fn average(): number => .total / .count
+}
