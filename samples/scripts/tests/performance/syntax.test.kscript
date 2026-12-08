@@ -107,7 +107,7 @@ describe(name: 'Calls') {
 
   test(name: 'a method of a type, and making a record') {
     $box = Box(size: 1)
-    budget(runs: 1000, within: 75ms, allocates: 16000) {
+    budget(runs: 1000, within: 25ms, allocates: 7000) {
       $box = $box->grown(by: 2)
     }
     expect($box.size > 1, same: true)
