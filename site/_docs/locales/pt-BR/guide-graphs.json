@@ -108,6 +108,7 @@
 "kgiqgAepsq7O9Eni0LJ2QN":"Grafos a partir de desenhos",
 "l2_Ve5Duh0bHZZLg9bBrhY":"<a class=\"prev\" href=\"../../guide/graphs/the-cheapest-way-to-join-everything.html\"><span>Anterior</span>A forma mais barata de conectar tudo</a><a class=\"next\" href=\"../../guide/graphs/graphs-from-grids.html\"><span>Próximo</span>Grafos a partir de grades</a>",
 "l7q1opvMRwfMfjrHFAfTLx":"<a href=\"../../guide/graphs/the-middle-of-a-graph.html\" aria-current=\"page\">O meio de um grafo</a>",
+"m8TQRtQcIKYca4lNhAjb56":"<code>-&gt;add()</code>, <code>-&gt;connect()</code>, <code>-&gt;disconnect()</code> e <code>-&gt;remove()</code> alteram o grafo em que são chamados, assim como definir um campo de um map altera o map, então não há <code>$network =</code> para escrever. Passe <code>new</code> para manter o grafo como está e receber uma cópia alterada: <code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>. Montar um grafo grande uma aresta por vez continua rápido, porque cada mudança compartilha o que pode com o grafo anterior.",
 "mjxT30SX3t2a9k_HFIdNaa":"->tree() dá o conjunto mais barato de arestas que ainda conecta todos os nós de um grafo de dois sentidos: a forma mais barata de passar cabos entre todas as cidades, ou de planejar uma rede de caminhos. largest mantém…",
 "n74Azk9iaihXXqN09VgYva":"<a href=\"#edges-that-carry-more-than-a-number\">Arestas que carregam mais do que um número</a>",
 "nC0EYj7MVsM8xA-u2CwA2L":"<a href=\"../../guide/graphs/writing-a-graph.html\">Escrevendo um grafo</a>",
