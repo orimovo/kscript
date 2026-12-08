@@ -502,6 +502,7 @@
 "YmJ25aPAMPIqmTRj7jmTOm":"不是有效 JSON 的文本。",
 "YwRV8NYth67XQukYZ-qdfA":"在脚本的顶层代码块之间（函数、循环以及带注释标题的区段）绘制一条细线，类似……",
 "Z1qgMzCZDXFwtx7NHxV91t":"两个列表的元素，每个仅一次：先是本列表的，然后是 other 中的新元素。元素匹配使用 ==，或…",
+"Z34JPs7zEPf5XZj2MFVWZt":"由 kscript 为 kscript-full （旁边那个更大的二进制文件，运行除简单脚本以外的所有…",
 "Z9bdDTVaSs6AkbWQ_L8Qn3":"仅包含给定键的副本,保持原映射中的顺序。",
 "ZB04uSprTXqJp0L3979TrB":"返回一个副本，在从零开始计数的偏移量处插入 text 或同格式的 source。不指定偏移量时……",
 "ZC5i1ScjvU_FCKifXh1iXg":"以 / 连接的名称,例如 /docs/getting-started 或 /My Apps/Notes:这是页面、菜单或分类路径,而非……",

@@ -1312,6 +1312,17 @@ namespace KScript.Language.Analysis
                 candidates.Remove(text);
                 candidates.Insert(0, text);
             }
+            if (applicable.Count == 0 && IsTypeRecord(receiver))
+            {
+                // A record of a type this file can see ($sum of type Sum) has only its own fns and what every value has:
+                // the run fails with "A Sum has no method ->add()", so say that, not that ->add() works on dates.
+                string mine = Spelling.Closest(name, receiver.Methods.Keys);
+                string a = Article(receiver.Name);
+                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
+                    $"{char.ToUpperInvariant(a[0])}{a[1..]} has no method {arrow}{name}()." + (mine != null ? $" Did you mean {arrow}{mine}()?" : " Methods are added with fn inside the type."),
+                    mine != null ? new[] { new QuickFix($"Change to {mine}", new TextChange(nameSpan, mine)) } : null);
+                return;
+            }
             if (applicable.Count == 0 && receiver.Declared)
             {
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
@@ -1605,6 +1616,12 @@ namespace KScript.Language.Analysis
             _ when type.EndsWith("[]", StringComparison.Ordinal) => $"lists of {type[..^2]} values",
             _ => type + "s",
         };
+
+        /// <summary>A record of a <c>type</c> this file declares or imports (a Sum), not a model's row or a map of known keys.</summary>
+        private bool IsTypeRecord(TypeShape receiver) =>
+            receiver.Type == KType.Map && receiver.Name != null && receiver.Kind == null
+            && result.RootScope.Lookup(receiver.Name, int.MaxValue) is Symbol { Shape: { Type: KType.Type, Kind: null, Instance: TypeShape instance } }
+            && instance.Name == receiver.Name;
 
         private static string Article(string type) =>
             NativeTypes.Get(type)?.WithArticle ?? (type.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(type[0])) ? "an " + type : "a " + type);
