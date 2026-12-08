@@ -63,6 +63,11 @@ namespace KScript.Language.Analysis
                 }
                 case VariableNode variable:
                     return VariableNullSource(variable, region, depth);
+                // $user?->name() and $user?.name give null when $user is null.
+                case MethodCallNode { NullSafe: true } safe when NullSource(safe.Target, region, depth + 1) is string why:
+                    return $"?->{safe.Name}() gives null when {why}";
+                case MemberNode { NullSafe: true } safe when NullSource(safe.Target, region, depth + 1) is string why:
+                    return $"?.{safe.Name} gives null when {why}";
                 default:
                     return null;
             }

@@ -22,7 +22,7 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 
 | Level | Operators | Grouping |
 | - | - | - |
-| 1 | `.` `->` `?.` `( )` `[ ]` | left to right |
+| 1 | `.` `->` `?.` `?->` `( )` `[ ]` | left to right |
 | 2 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9`, 512 |
 | 3 | `-x` `+x` | `-2 ** 2` is -4 because `**` binds first, so write `-(2 ** 2)` or `(-2) ** 2` ([KS6023](errors.md#ks6023)) |
 | 4 | `*` `/` `~/` `%` `%%` | left to right |

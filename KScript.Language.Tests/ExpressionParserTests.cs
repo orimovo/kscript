@@ -130,6 +130,7 @@ namespace KScript.Language.Tests
         [InlineData("'open", "missing its closing '")]
         [InlineData("$x->", "Expected a method name")]
         [InlineData("$x->!", "Expected a method name")]
+        [InlineData("$x?->", "Expected a method name after '?->'")]
         [InlineData("$x->upper", "Methods are always called with parentheses")]
         [InlineData("fn($x) $x", "Expected '=>'")]
         [InlineData("$a ? 1", "Expected ':'")]

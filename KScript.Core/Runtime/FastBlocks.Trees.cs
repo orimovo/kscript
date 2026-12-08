@@ -1846,7 +1846,7 @@ namespace KScript.Runtime
                     when !lex.Region.Names.Contains(command.Name) && PlainArguments(command.Arguments, command.Name, ctx, lex) != null:
                     return TreeCommand(command, ctx, lex, t, code);
 
-                case MethodCallNode method when Interpreter.CoreMethodCode(method.Name, method.Arguments.Count) != 0
+                case MethodCallNode { NullSafe: false } method when Interpreter.CoreMethodCode(method.Name, method.Arguments.Count) != 0
                     && PlainArguments(method.Arguments, method.Name, ctx, lex) != null:
                     return TreeMethod(method, ctx, lex, t, code);
             }

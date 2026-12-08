@@ -2127,6 +2127,22 @@ namespace KScript.Runtime
                 {
                     string[] keys = map.Entries.Select(entry => entry.Key).ToArray();
                     Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
+                    if (map.Entries.Any(entry => entry.KeyExpr != null))
+                    {
+                        // { [$name]: 1 }: a computed key is worked out before its value, in the order written.
+                        MapEntryNode[] entries = map.Entries.ToArray();
+                        Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
+                        return env =>
+                        {
+                            var dict = new Dictionary<string, object>();
+                            for (int i = 0; i < keys.Length; i++)
+                            {
+                                string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
+                                dict[key] = values[i](env);
+                            }
+                            return dict;
+                        };
+                    }
                     return env =>
                     {
                         var dict = new Dictionary<string, object>();
@@ -2181,9 +2197,11 @@ namespace KScript.Runtime
                     Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
                     if (args == null)
                     {
+                        bool nullSafe = method.NullSafe;
                         return env =>
                         {
                             object t = target(env);
+                            if (t == null && nullSafe) return null;
                             try
                             {
                                 Scope scope = Materialize(env, lex);
@@ -2200,9 +2218,12 @@ namespace KScript.Runtime
                     MethodSite found_ = null;
                     // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
                     Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
+                    bool safe = method.NullSafe;
                     return env =>
                     {
                         object t = (peek ?? target)(env);
+                        // $user?->name(): null for a null user, without reading the arguments.
+                        if (t == null && safe) return null;
                         var a = new List<object>(args.Length);
                         foreach (Expr arg in args) a.Add(arg(env));
                         // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).

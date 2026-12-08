@@ -106,6 +106,34 @@ namespace KScript.Language.Tests.Editor
             yield return new EditorScenario("factory-parent-method-used", Parent, null, null, ReportsNothing());
             yield return new EditorScenario("factory-main-clean", Main, null, null, ReportsNothing());
 
+            // A method the parent declares without a body (the factory-signatures fixture): every Floor has ->area(), each
+            // type the factory makes must write it, and only a type with a factory may leave it out.
+            const string Floor = "../factory-signatures/natives/floor.kscript";
+            const string Square = "../factory-signatures/natives/square.kscript";
+            const string Floors = "../factory-signatures/main.kscript";
+            foreach (string file in new[] { Floor, Square, "../factory-signatures/natives/rectangle.kscript", Floors })
+                yield return new EditorScenario($"factory-signature-clean-{Path.GetFileNameWithoutExtension(file)}", file, null, null, ReportsNothing());
+            foreach ((string spacing, string arrow) in new[] { ("tight", "->"), ("spaced", "-> "), ("wide", "->   "), ("tab", "->\t") })
+                foreach ((int at, string text) in Carets("$floor" + arrow + "¦ar¦ea()"))
+                    yield return new EditorScenario($"factory-signature-offered-{spacing}-{at}", Floors, "$floor->area()", text,
+                        Expect.All(Completes("area"), CompletesNone("side", "width")));
+            yield return new EditorScenario("factory-signature-hover", Floors, "$floor->area()", "$floor->ar‸ea()", Hovers("area(): int"));
+            yield return new EditorScenario("factory-signature-typed", Floors, "echo $floor->area()", "echo $floor->area()->up‸per()",
+                Reports("KS5005", DiagnosticSeverity.Error, "->upper() works on strings"));
+            // Reported on the type's name; the method written in its place is unused too.
+            const string SquareBody = "Square with [Floor] {\n  pattern: /^square (?<side>[0-9]+)$/\n\n  fn ";
+            yield return new EditorScenario("factory-signature-missing", Square, SquareBody + "area(): int =>", "Squ‸are" + SquareBody.Substring(6) + "size(): int =>", Expect.All(
+                Reports("KS3006", DiagnosticSeverity.Error, "Square must implement fn area(): int, which Floor declares without a body."),
+                ReportsCount(2)));
+            yield return new EditorScenario("factory-signature-mismatch", Square, "fn area(): int =>", "fn ar‸ea(): number =>", Expect.All(
+                Reports("KS3006", DiagnosticSeverity.Error, "Square must match the signature fn area(): int, which Floor declares without a body."),
+                ReportsCount(1)));
+            yield return new EditorScenario("factory-signature-needs-factory", Floor,
+                "factory(line) => try each $line |> Square, Rectangle\n\n  /// How much room the floor takes up.\n  fn area(): int;",
+                "/// How much room the floor takes up.\n  fn ar‸ea(): int;", Expect.All(
+                    Reports("KS3006", DiagnosticSeverity.Error, "fn area(): int has no body, so every value of Floor must be made as a type that writes it. Give Floor a factory"),
+                    ReportsCount(1)));
+
             // Types that share a method without a parent (the shared-methods fixture): a function giving back one of
             // several of them, and an item of an untyped list, both have the method, as they do when the script runs.
             const string Microwave = "../shared-methods/lib/microwave.kscript";

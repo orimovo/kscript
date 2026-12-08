@@ -282,6 +282,24 @@ namespace KScript.Language.Formatting
             return end;
         }
 
+        /// <summary>The <c>]</c> at <paramref name="close"/> ends a computed map key: its <c>[</c> starts an entry, after <c>{</c>, <c>,</c> or a new line.</summary>
+        private static bool ComputedKeyBefore(string text, int close)
+        {
+            int depth = 0;
+            for (int p = close; p >= 0; p--)
+            {
+                if (text[p] == ']') depth++;
+                else if (text[p] == '[' && --depth == 0)
+                {
+                    int q = p - 1;
+                    while (q >= 0 && text[q] is ' ' or '\t') q--;
+                    return q >= 0 && text[q] is '{' or ',' or '\n';
+                }
+                else if (text[p] == '\n' && depth == 0) return false;
+            }
+            return false;
+        }
+
         /// <summary>The character follows a name that follows '(', ',' or '{': an attribute, named argument, map key or field name.</summary>
         private static bool AfterKey(Scan s, int at)
         {
@@ -289,6 +307,7 @@ namespace KScript.Language.Formatting
             int p = at - 1;
             while (p >= 0 && (text[p] == ' ' || text[p] == '\t')) p--;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] is '\'' or '"' && ClosesString(s, p)) return true;
+            if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == ']' && ComputedKeyBefore(text, p)) return true;
             if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
             if (text[p] == '?') p--;
             int end = p;

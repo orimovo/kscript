@@ -1,0 +1,8 @@
+/// A floor tile read from its label, such as 'square 4' or 'long 2x3'.
+type Tile with [string] {
+  factory(label) => try each $label |> SquareTile, LongTile
+
+  /// How much floor the tile covers. Each kind of tile works it out its own
+  /// way.
+  fn area(): int;
+}
