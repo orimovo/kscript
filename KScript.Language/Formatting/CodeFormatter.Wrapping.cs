@@ -126,6 +126,7 @@ namespace KScript.Language.Formatting
 
                 if (options.WrapComments && !keepComment[line] && WrapComment(s, line, keepComment, options, edits)) continue;
                 if (!joined && options.WrapBodies && WrapBody(s, start, end, edits)) continue;
+                if (!joined && options.WrapBodies && WrapTernary(s, start, end, edits)) continue;
                 if (!joined && options.WrapChains && WrapChain(s, start, end, options, edits)) continue;
 
                 bool wrapped = false;
@@ -182,6 +183,10 @@ namespace KScript.Language.Formatting
         {
             string text = s.Text;
             int p = SkipAllSpaces(text, open + 1);
+            // by: fn(name) => ...: a lambda given by name moves down the same way.
+            int name = p;
+            while (name < close && (char.IsLetterOrDigit(text[name]) || text[name] == '_')) name++;
+            if (name > p && name < close && text[name] == ':' && !(name + 1 < close && text[name + 1] == ':')) p = SkipAllSpaces(text, name + 1);
             if (p + 2 >= close || text[p] != 'f' || text[p + 1] != 'n' || !Editable(s, p)) return false;
             int head = p + 2;
             while (head < close && text[head] is ' ' or '\t') head++;
@@ -329,6 +334,46 @@ namespace KScript.Language.Formatting
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// <c>cond ? one : other</c> at a too-long line's own level: <c>? one</c> and <c>: other</c> start lines of their
+        /// own, one level in, as Prettier breaks a conditional, before a chain or a string inside it is broken.
+        /// </summary>
+        private static bool WrapTernary(Scan s, int start, int end, Edits edits)
+        {
+            string text = s.Text;
+            bool[] top = TopLevel(s, start, end, out int from);
+            bool Spaced(int i) => i > start && i + 1 < end && text[i - 1] == ' ' && text[i + 1] == ' ' && top[i - start] && Editable(s, i) && s.IsCode(i);
+            int question = -1;
+            for (int i = Math.Max(from, start); i < end; i++)
+            {
+                if (text[i] == '?' && Spaced(i))
+                {
+                    question = i;
+                    break;
+                }
+            }
+            if (question < 0) return false;
+            int depth = 0, colon = -1;
+            for (int i = question + 1; i < end && colon < 0; i++)
+            {
+                if (text[i] == '?' && Spaced(i)) depth++;
+                else if (text[i] == ':' && Spaced(i))
+                {
+                    if (depth == 0) colon = i;
+                    else depth--;
+                }
+            }
+            if (colon < 0) return false;
+            int before = question - 1;
+            while (before > start && text[before - 1] == ' ') before--;
+            if (before <= start + LeadingWidth(text, start, end)) return false;
+            edits.Replace(before, question - before, "\n");
+            int beforeColon = colon - 1;
+            while (beforeColon > question && text[beforeColon - 1] == ' ') beforeColon--;
+            edits.Replace(beforeColon, colon - beforeColon, "\n");
+            return true;
         }
 
         /// <summary>

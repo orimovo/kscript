@@ -1,0 +1,36 @@
+import "point.kscript"
+
+/// The warehouse floor: shelves (#) robots can't drive through, and open floor.
+type Floor {
+  construct({ rows: string[] }) {
+    for point in .rows->map(fn(row) => $row->chars())->positions_of('#') {
+      .shelves += Point(row: $point.row, column: $point.column)
+    }
+  }
+
+  shelves: set = []
+
+  fn height(): int => .rows->count()
+  fn width(): int => .rows->first()->count()
+
+  /// True for open floor inside the walls.
+  fn open(at: Point): bool => $at.row >= 0 and $at.row < .height() and $at.column >= 0 and $at.column < .width()
+    and not ($at in .shelves)
+
+  /// Every place a spill reaches, tick by tick, until it can spread no further
+  /// or `ticks` have passed.
+  fn spill(from: Point, ticks: int): int[] {
+    $wet: set = [$from]
+    $edge: Point[] = [$from]
+    $sizes: int[] = [1]
+    while $edge->count() > 0 and $sizes->count() <= $ticks {
+      $next: Point[] = $edge->flat_map(fn(point) => $point->beside())
+        ->filter(fn(point) => .open($point) and not ($point in $wet))
+        ->unique()
+      $wet += $next
+      $edge = $next
+      $sizes = $sizes->push($wet->count())
+    }
+    return $sizes
+  }
+}

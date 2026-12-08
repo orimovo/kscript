@@ -21,7 +21,23 @@ namespace KScript.Language.Analysis
         private readonly HashSet<int> claimedDots = new();
 
         /// <summary>Dot arguments (<c>@paint(color: .red)</c>), waiting for their call to say what the parameter is.</summary>
-        private readonly Dictionary<ArgumentNode, (LambdaNode Dot, Scope Scope)> pendingDots = new();
+        private readonly Dictionary<ArgumentNode, (List<LambdaNode> Dots, Scope Scope)> pendingDots = new();
+
+        /// <summary>
+        /// The dots a ternary argument may give (<c>category: $paid ? .income : .food</c>): each branch's, nested
+        /// ternaries included. Either branch is the argument's value, so each takes the parameter's type.
+        /// </summary>
+        private static void CollectTernaryDots(ExprNode value, List<LambdaNode> dots, List<ExprNode> others)
+        {
+            if (value is ConditionalNode ternary)
+            {
+                others.Add(ternary.Condition);
+                CollectTernaryDots(ternary.WhenTrue, dots, others);
+                CollectTernaryDots(ternary.WhenFalse, dots, others);
+            }
+            else if (value is LambdaNode { DotName: not null } dot) dots.Add(dot);
+            else if (value != null) others.Add(value);
+        }
 
         /// <summary>The record a method's <c>.name</c> belongs to, or null outside a type's method.</summary>
         private static TypeShape ThisAt(Scope scope, int offset) => scope?.Lookup("this", offset)?.Shape;
@@ -215,7 +231,11 @@ namespace KScript.Language.Analysis
         private void ClaimDotArgument(string display, ArgumentNode a, ParameterSlot slot, ExpressionRegion region)
         {
             if (!pendingDots.Remove(a, out var pending)) return;
-            (LambdaNode dot, Scope scope) = pending;
+            foreach (LambdaNode dot in pending.Dots) ClaimDot(display, dot, pending.Scope, slot, region);
+        }
+
+        private void ClaimDot(string display, LambdaNode dot, Scope scope, ParameterSlot slot, ExpressionRegion region)
+        {
             int at = region.Source.ToSource(dot.Span.Start);
             claimedDots.Add(at);
             string type = slot.Type;
@@ -275,7 +295,11 @@ namespace KScript.Language.Analysis
         private void FlushDot(ArgumentNode a, ExpressionRegion region)
         {
             if (!pendingDots.Remove(a, out var pending)) return;
-            (LambdaNode dot, Scope scope) = pending;
+            foreach (LambdaNode dot in pending.Dots) FlushDot(dot, pending.Scope, region);
+        }
+
+        private void FlushDot(LambdaNode dot, Scope scope, ExpressionRegion region)
+        {
             // .group('x') in a method: the record's own method when it has one, not an item function.
             if (OwnerAt(scope, region.Source.ToSource(dot.Span.Start), dot.DotName, dot.IsBareDot ? OwnerMode.Maybe : OwnerMode.Has) is { } self)
                 AnalyzeOnThis(dot, region, scope, self.Shape);

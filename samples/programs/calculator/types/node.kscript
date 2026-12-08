@@ -1,0 +1,21 @@
+import "node-kind.kscript"
+
+/// One node of a parsed program: a number, a name, an operator with its two
+/// sides, a call with its arguments, or an assignment.
+type Node {
+  kind: NodeKind
+  number?: number
+  name?: string
+  parts: Node[] = []
+
+  /// The node written back out, with brackets round every operator, so the
+  /// order the parser chose can be seen.
+  fn show(): string => match .kind {
+    .number => "{ .number }"
+    .name => .name ?? ''
+    .negate => "-{ .parts[0]->show() }"
+    .binary => "({ .parts[0]->show() } { .name } { .parts[1]->show() })"
+    .call => "{ .name }({ .parts->map(fn(part) => $part->show())->join(', ') })"
+    _ => "{ .name } = { .parts[0]->show() }"
+  }
+}

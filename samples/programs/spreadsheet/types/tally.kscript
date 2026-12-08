@@ -1,0 +1,22 @@
+/// A running count, total, smallest and largest of some numbers. Two tallies
+/// add up to the tally of both lots of numbers.
+type Tally {
+  count: int = 0
+  total: number = 0
+  smallest?: number
+  largest?: number
+
+  operator +(other: Tally): Tally => Tally(
+    count: .count + $other.count,
+    total: .total + $other.total,
+    smallest: [.smallest, $other.smallest]->filter(fn(n) => $n != null)->min(),
+    largest: [.largest, $other.largest]->filter(fn(n) => $n != null)->max()
+  )
+
+  /// The mean of the numbers, or 0 for none.
+  fn average(): number => .count == 0 ? 0 : .total / .count
+}
+
+/// The tally of one number.
+fn tally_of(number: number): Tally =>
+  Tally(count: 1, total: $number, smallest: $number, largest: $number)

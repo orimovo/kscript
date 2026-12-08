@@ -90,6 +90,18 @@ namespace KScript.Language.Analysis
                         continue;
                     }
                     expected = field.ValueType;
+                    // Payment(category: .income) or (category: $paid ? .income : .food): the field's enum says what each word is.
+                    if (expected != null && pendingDots.ContainsKey(argument)
+                        && (EnumOf(expected, scope, span.Start) ?? field.Shape?.Enum) is Symbol { EnumValues: not null } fieldEnum)
+                    {
+                        pendingDots.Remove(argument, out var pending);
+                        foreach (LambdaNode dot in pending.Dots)
+                        {
+                            claimedDots.Add(region.Source.ToSource(dot.Span.Start));
+                            CheckDotWord(dot, fieldEnum.Name, fieldEnum.EnumValues, fieldEnum, region.Source, null);
+                        }
+                        continue;
+                    }
                     if (expected != null && !ExpectsShapeError(region.Element))
                         CheckTypedLiteral(argument.Value, expected, region.Source, scope, span.Start);
                 }

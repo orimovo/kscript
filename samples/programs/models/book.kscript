@@ -1,0 +1,20 @@
+import KScript.Data
+import "../library/types/genre.kscript"
+
+/// A title the library holds, with how many copies of it are on the shelves.
+model Book(unique: [isbn]) extends [Timestamps] {
+  isbn: string(max: 20)
+  title: string(max: 120)
+  author: Author
+  genre: Genre
+  published: int
+  copies: int(min: 0) = 1
+  loans: Loan[]
+
+  /// Books published in or after `year`.
+  fn since(query, year: int) =>
+    $query->where(fn(book) => $book.published >= $year)
+
+  /// Copies not out on loan right now.
+  fn available(): int => .copies - .loans()->where(returned: null)->count()
+}

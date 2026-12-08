@@ -1,0 +1,6 @@
+/// A setting whose value is a whole number: `width = 12`.
+type NumberSetting with [Setting] {
+  pattern: /^[a-z]+ = (?<number>[0-9]+)$/
+
+  fn number(): int => .group('number')->to_int()
+}

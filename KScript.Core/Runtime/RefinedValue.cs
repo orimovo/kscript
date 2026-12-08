@@ -23,6 +23,10 @@ namespace KScript.Runtime
 
         public RefinedType Type { get; }
 
+        /// <summary>The last match of a pattern against this value, kept so <c>.group()</c> reads its groups from one match.</summary>
+        // A record, so another thread sees the whole of it or none of it.
+        internal PatternMatch LastMatch { get; set; }
+
         /// <summary>What the value reads as wherever it is used: the result of its type's <c>value:</c> rule, else <see cref="Checked"/>.</summary>
         public object Value { get; }
 
@@ -49,4 +53,7 @@ namespace KScript.Runtime
 
         public override string ToString() => Values.ToStr(Value);
     }
+
+    /// <summary>A pattern's match against a value's text, as <see cref="RefinedValue.LastMatch"/> keeps it.</summary>
+    internal sealed record PatternMatch(System.Text.RegularExpressions.Regex Regex, string Text, System.Text.RegularExpressions.Match Match);
 }

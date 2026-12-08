@@ -1,0 +1,8 @@
+import KScript.Data
+
+/// Someone who wrote books the library holds.
+model Author(unique: [name]) {
+  name: string(max: 80)
+  born: int
+  books: Book[]
+}

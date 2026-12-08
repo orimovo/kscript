@@ -1,0 +1,23 @@
+import "../spreadsheet/types/address.kscript"
+import "../spreadsheet/types/tally.kscript"
+
+/// `D1 = sum(A1:B3)`: a total, average, smallest or largest of every cell in
+/// a rectangle.
+type RangeCell with [Cell] {
+  pattern: /^[A-Z][0-9]+ = (?<total>sum|avg|min|max)\((?<from>[A-Z][0-9]+):(?<to>[A-Z][0-9]+)\)$/
+
+  fn reads(): string[] =>
+    Address(.group('from'))->through(Address(.group('to')))->map(->label())
+
+  fn value(lookup: fn): number {
+    $tally = .reads()
+      ->map(fn(address) => @tally_of($lookup($address)))
+      ->reduce(fn(all, one) => $all + $one, Tally())
+    return match .group('total') {
+      'sum' => $tally.total
+      'avg' => $tally->average()
+      'min' => $tally.smallest
+      _ => $tally.largest
+    }
+  }
+}
