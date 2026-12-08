@@ -601,6 +601,7 @@
 "85Pn_wYCRcLoEsqdtsde09":"grouped_query->count()",
 "866kGH854QZsuhdHSWQIWy":"Führt die Jobs jetzt, hier, nacheinander aus.",
 "86kZg7hxlzeZiYFxBw73t2":"serve.docs_port",
+"87Ky3UQAIu8j6TFnr6F2FN":"Eine neue Map mit den Schlüsseln von other, oder, wo beide einen Schlüssel haben, kombiniert durch fn(mine, theirs, key).",
 "8AELwd-qZBU-HyKdc4bs3k":"date.is_weekend",
 "8AmezOtOARMS51_ZdmQXX9":"storage->write()",
 "8BQC2znfzitd_aMBtVkeTj":"HTTP-Caching",

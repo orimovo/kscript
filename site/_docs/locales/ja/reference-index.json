@@ -761,6 +761,7 @@
 "r-5U0vEpg7epzMNcMnJw6-":"JSON ファイルを、マップとリストとして読み込みます。as: &lt;type&gt; を指定すると、データを検証してレコードに変換します。",
 "r-tJFHW2uRt8AdGw5qbgKz":"この &lt;template&gt; の内容を、指定した CSS セレクターの位置にページ内の別の場所として描画します。live-portal=\"#modals\" のように指定します…",
 "r3QtpyxH4c-uz14Oz049Qn":"money[] のメソッド",
+"r65BU-NdCfVZ8eGc_t1UMk":"other のキーを追加した新しいマップ。両方にあるキーは fn(mine, theirs, key) で組み合わせます。",
 "rAamUPjdOvlRlvC30nK2Hi":"レコードを保存します。新規の場合は追加し、それ以外は変更されたフィールド (および updated_at) を書き込みます。",
 "rBsYCv5p4X8OMc51zIUwUO":"Markdown ファイルを読み込みます: $doc.html、$doc.title、$doc.meta（フロントマター）、$doc.text。相対パスは ... から解決されます。",
 "rFpWHfoCIUcH8QPSROXo_S":"ユーザーのフィールドを変更し（null で 1 つ削除）、そのユーザーを返します。新しいメールアドレスは @register() と同じ方法で検証されます。",

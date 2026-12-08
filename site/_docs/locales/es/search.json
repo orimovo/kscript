@@ -568,6 +568,7 @@
 "8JWqPl-jMjrXXSb3g67x0N":"Ejecuta una función en segundo plano. El script espera a que termine antes de acabar.",
 "8J_hM1NnkjMbkx6Gie8jhW":"Hace fallar la prueba en este momento.",
 "8KMSPW8zrxYbN6rUKAUYDx":"MultipleRecordsFound",
+"8LUrHBYrHAkwV3yg8dQFBd":"Un mapa nuevo con las claves de other añadidas, o combinadas con fn(mine, theirs, key) donde ambos tienen una.",
 "8LbZWaEdB7_pTLwZ1xTs4P":"list->chunk()",
 "8Oag1_IlSrvjR0anjZkD8E":"@down()",
 "8OiZAT6v_16NDZaBidXwzY":"Comparar diagnósticos del comprobador y del editor",
