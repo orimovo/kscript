@@ -1,0 +1,18 @@
+import KScript.Http
+
+/// One user as JSON, built from the id in the path.
+fn user(id: int) {
+  return {
+    id: $id,
+    name: "User {$id}",
+    email: "user{$id}@example.com",
+    roles: ['admin', 'editor', 'viewer'],
+    active: true
+  }
+}
+
+/// A page listing 100 items, rendered through a view.
+fn page() {
+  $items = (1..=100)->map(fn(n) => { id: $n, name: "Item {$n}" })
+  return @view('list', items: $items)
+}

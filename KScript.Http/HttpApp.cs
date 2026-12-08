@@ -194,7 +194,7 @@ namespace KScript.Http
             request[RouteRequestFields.Json.Name] = null;
             request[RouteRequestFields.Input.Name] = new Dictionary<string, object>();
             RouteTable table = null;
-            OnBigStack(() =>
+            BigStacks.Run(() =>
             {
                 var ctx = new RequestContext(this, request);
                 RunRouteFiles(ctx, NewInterpreter(ctx));
@@ -319,7 +319,7 @@ namespace KScript.Http
                 }, error.Status), request.Method);
             if (error != null) return error;
             map[RouteRequestFields.Ip.Name] = ClientIp(request);
-            return Handle(map);
+            return await HandleOnBigStackAsync(map);
         }
 
         /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
@@ -333,7 +333,7 @@ namespace KScript.Http
             request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo("/" + file, Array.Empty<string>(), RouteCatalog.PageLabelKey(this, file));
             var ctx = new RequestContext(this, request) { FilePage = true };
             PageResult result = null;
-            OnBigStack(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
+            BigStacks.Run(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
             return result;
         }
 
@@ -382,7 +382,13 @@ namespace KScript.Http
         /// Answers a request given as the <c>$request</c> map (method, path, query, form, headers, cookies, body).
         /// Returns null when no route matches and the path isn't under an API prefix.
         /// </summary>
-        public PageResult Handle(Dictionary<string, object> request)
+        public PageResult Handle(Dictionary<string, object> request) => HandleOnBigStackAsync(request).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
+        /// thread pool keeps taking requests.
+        /// </summary>
+        private async Task<PageResult> HandleOnBigStackAsync(Dictionary<string, object> request)
         {
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -390,7 +396,7 @@ namespace KScript.Http
             if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
                 return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
-            OnBigStack(() => result = HandleHere(request));
+            await BigStacks.RunAsync(() => result = HandleHere(request));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
             List<string> cookies = RequestHooks.Finish(request);
             result?.Cookies.AddRange(cookies);
@@ -822,22 +828,6 @@ namespace KScript.Http
                 retryAfter = Math.Max(0, seconds - (now - entry.Start).TotalSeconds);
                 return entry.Count <= limit;
             }
-        }
-
-        private const int StackSize = 64 * 1024 * 1024;
-
-        /// <summary>Runs on a thread with a large stack, so deep recursion in a controller reaches MaxCallDepth instead of crashing.</summary>
-        private static void OnBigStack(Action work)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
-            var thread = new Thread(() =>
-            {
-                try { work(); }
-                catch (Exception ex) { failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
-            }, StackSize);
-            thread.Start();
-            thread.Join();
-            failure?.Throw();
         }
 
         #endregion

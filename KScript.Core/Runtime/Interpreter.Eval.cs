@@ -598,8 +598,7 @@ namespace KScript.Runtime
                             throw Fail(node, ctx, KScript.Syntax.Markup.OldSpellings.TypeIsBare(v.Name), ErrorTypes.Syntax);
                         return value;
                     }
-                    // A package's variable ($config, $session) in a page or other document that isn't run as a script.
-                    if (ctx.Module != null && ctx.Module.Variables.TryGetValue(v.Name, out VariableDefinition packageVariable)) return packageVariable.Value(this, ctx.Module);
+                    if (ctx.Module != null && ctx.Module.Variables.TryGetValue(v.Name, out VariableDefinition packageVariable)) return PackageVariable(packageVariable, ctx.Module);
                     throw Fail(node, ctx, UndefinedMessage(v.Name, scope), ErrorTypes.Name);
 
                 case IdentifierNode id:
@@ -850,6 +849,18 @@ namespace KScript.Runtime
         {
             string source = SourceOf(node, ctx);
             return string.IsNullOrEmpty(source) ? string.Empty : $" in '{source}'";
+        }
+
+        /// <summary>
+        /// A package's variable ($env, $config, $session), made the first time the script reads it and then kept in its
+        /// globals, so every later read (and a change to it) sees the same value. In a page or other document that
+        /// isn't run as a script there are no globals, and each read makes it again.
+        /// </summary>
+        private object PackageVariable(VariableDefinition variable, Module module)
+        {
+            object value = variable.Value(this, module);
+            if (module.Globals != null && (module.HasRun || module.Running) && !module.Globals.HasOwn(variable.Name)) module.Globals.Declare(variable.Name, value);
+            return value;
         }
 
         private static Wording UndefinedMessage(string name, Scope scope)
