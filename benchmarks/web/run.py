@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Load-tests the same three pages served by kscript serve, Node, PHP (nginx + PHP-FPM) and Go.
+
+  python3 benchmarks/web/run.py --kscript native=/path/to/kscript [--kscript jit="dotnet /path/KScript.dll"]
+      [--only node,go] [--duration 10] [--connections 64]
+
+Each server answers:
+  /hello           a short text body
+  /api/users/{id}  a small JSON object built from the path
+  /page            an HTML page listing 100 items through the language's usual templates
+
+Needs wrk. PHP needs php-fpm8.3 and nginx; a server whose program is missing is skipped. Every server and wrk share
+this machine, so compare servers within one run, not across machines.
+"""
+import argparse, os, re, shlex, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGES = ['/hello', '/api/users/42', '/page']
+
+
+def wait_for(port, timeout=30):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{port}/hello', timeout=2).read()
+            return True
+        except Exception:
+            time.sleep(0.2)
+    return False
+
+
+def servers(args):
+    tmp = tempfile.mkdtemp(prefix='webbench')
+    for name, command in args.kscript:
+        yield f'kscript {name}', 8101, [shlex.split(command) + ['serve', os.path.join(HERE, 'kscript'), '--port', '8101',
+                                                                  '--no-reload', '--env', 'production']], {'KSCRIPT_SECRET': 'x' * 40}
+    if shutil.which('node'):
+        yield 'node', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], {'PORT': '8102'}
+        yield f'node cluster ({os.cpu_count()})', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], {'PORT': '8102', 'WORKERS': str(os.cpu_count())}
+    fpm, nginx = shutil.which('php-fpm8.3') or shutil.which('php-fpm'), shutil.which('nginx')
+    if fpm and nginx:
+        conf = os.path.join(tmp, 'nginx.conf')
+        with open(os.path.join(HERE, 'php', 'nginx.conf')) as f:
+            text = f.read().replace('ROOT', os.path.join(HERE, 'php')).replace('PIDFILE', os.path.join(tmp, 'nginx.pid'))
+        with open(conf, 'w') as f:
+            f.write(text)
+        pool = os.path.join(tmp, 'php-fpm.conf')
+        with open(os.path.join(HERE, 'php', 'php-fpm.conf')) as f:
+            text = f.read()
+        fpm_command = [fpm, '-F', '-y', pool]
+        if os.geteuid() == 0:
+            # PHP-FPM won't run its pool as root without being told to.
+            text += 'user = root\ngroup = root\n'
+            fpm_command.append('-R')
+        with open(pool, 'w') as f:
+            f.write(text)
+        yield 'php (nginx + fpm)', 8103, [fpm_command, [nginx, '-c', conf, '-e', '/dev/stderr']], {}
+    if shutil.which('go'):
+        binary = os.path.join(tmp, 'webbench-go')
+        subprocess.run(['go', 'build', '-o', binary, '.'], cwd=os.path.join(HERE, 'go'), check=True)
+        yield 'go', 8104, [[binary]], {'PORT': '8104'}
+
+
+def rss_kb(pids):
+    total = 0
+    for pid in pids:
+        try:
+            out = subprocess.run(['ps', '--ppid', str(pid), '-o', 'rss=', '--no-headers'], capture_output=True, text=True).stdout
+            own = subprocess.run(['ps', '-p', str(pid), '-o', 'rss=', '--no-headers'], capture_output=True, text=True).stdout
+            total += sum(int(x) for x in (out + own).split())
+        except Exception:
+            pass
+    return total
+
+
+def wrk(port, page, seconds, connections):
+    out = subprocess.run(['wrk', '-t', '2', '-c', str(connections), '-d', f'{seconds}s', '--latency', f'http://127.0.0.1:{port}{page}'],
+                         capture_output=True, text=True).stdout
+    rps = float(re.search(r'Requests/sec:\s+([\d.]+)', out).group(1))
+    def ms(label):
+        m = re.search(rf'{label}\s+([\d.]+)(us|ms|s)', out)
+        value, unit = float(m.group(1)), m.group(2)
+        return value / 1000 if unit == 'us' else value * 1000 if unit == 's' else value
+    errors = re.search(r'Non-2xx or 3xx responses: (\d+)', out)
+    return rps, ms('50%'), ms('99%'), int(errors.group(1)) if errors else 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--kscript', action='append', default=[], type=lambda s: s.split('=', 1), help='name=command')
+    parser.add_argument('--only', help='comma-separated server name prefixes')
+    parser.add_argument('--duration', type=int, default=10)
+    parser.add_argument('--connections', type=int, default=64)
+    args = parser.parse_args()
+    if not shutil.which('wrk'):
+        sys.exit('wrk is needed: apt-get install wrk')
+    rows = []
+    for name, port, commands, env in servers(args):
+        if args.only and not any(name.startswith(p) for p in args.only.split(',')):
+            continue
+        procs = [subprocess.Popen(c, env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  cwd=HERE, start_new_session=True) for c in commands]
+        try:
+            if not wait_for(port):
+                print(f'{name}: did not start', file=sys.stderr)
+                continue
+            results = []
+            for page in PAGES:
+                wrk(port, page, 3, args.connections)  # warm up
+                results.append(wrk(port, page, args.duration, args.connections))
+            memory = rss_kb([p.pid for p in procs]) / 1024
+            rows.append((name, results, memory))
+            print(f'{name}: ' + ', '.join(f'{p} {r[0]:,.0f}/s' for p, r in zip(PAGES, results)) + f', {memory:.0f} MB', file=sys.stderr)
+        finally:
+            for p in procs:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            for p in procs:
+                p.wait()
+            time.sleep(1)
+    print(f'\nRequests per second (p50 / p99 latency), {args.connections} connections, {args.duration} s each, {os.cpu_count()} cores\n')
+    print('| server | ' + ' | '.join(PAGES) + ' | memory |')
+    print('|---' * (len(PAGES) + 2) + '|')
+    for name, results, memory in rows:
+        cells = [f'{r[0]:,.0f} ({r[1]:.1f} / {r[2]:.1f} ms)' + (f' {r[3]} errors' if r[3] else '') for r in results]
+        print(f'| {name} | ' + ' | '.join(cells) + f' | {memory:.0f} MB |')
+
+
+if __name__ == '__main__':
+    main()

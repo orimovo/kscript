@@ -1,0 +1,10 @@
+// The three pages every server in benchmarks/web answers.
+import KScript.Http
+import "controllers/bench.kscript" as bench
+
+Routes {
+  Get(path: /hello) {
+    return 'Hello, world!'
+  }
+  Get(path: /page, to: @bench.page)
+}
