@@ -42,6 +42,14 @@ namespace KScript.Http
 
         /// <summary>The request's session and signed-in user (KScript.Auth), read when first needed.</summary>
         public AuthRequest Auth => auth ??= AuthRequest.For(Request, App.Auth);
+
+        private Func<AuthRequest> authSource;
+
+        /// <summary>
+        /// What a script's host holds for <see cref="Auth"/>: it is made the first time a script asks for it, so a
+        /// request that never touches the session keeps nothing for it.
+        /// </summary>
+        public Func<AuthRequest> AuthSource => authSource ??= () => Auth;
         public HttpSettings Settings => App.Settings;
         /// <summary>The routes: built by this context's run of the route files, or a warm worker's, which this request uses.</summary>
         public RouteTable Table { get; set; } = new RouteTable();
@@ -120,7 +128,7 @@ namespace KScript.Http
         {
             KeptRuntime = KeptPageRuntime,
             Live = Live,
-            HostItems = { [HttpPackage.ContextKey] = this },
+            HostItems = { [HttpPackage.ContextKey] = this, [AuthRequest.HostKey] = AuthSource },
             StartupConfig = App.StartupConfig,
             RoutedLiveProof = () => PageLive.Sign(new Dictionary<string, object>(), LiveProofScope),
             LiveUnavailable = LiveUnavailable,

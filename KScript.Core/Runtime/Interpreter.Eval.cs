@@ -1169,11 +1169,12 @@ namespace KScript.Runtime
             double end = Values.ToNumber(to, "The end of a range");
             double step = by != null ? Values.ToNumber(by, "The step of a range") : (end >= start ? 1 : -1);
             if (step == 0) throw Fail(range, ctx, "A range can't have a step of 0.", ErrorTypes.Argument);
-            var list = new List<object>();
             // Each number is worked out from the start, so a step such as 0.1 doesn't drift past the end.
             double count = NumberRange.CountOf(start, end, step, range.Inclusive);
             if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
-            for (int i = 0; i < count; i++) list.Add(start + i * step);
+            var list = new List<object>((int)Math.Ceiling(Math.Max(0, count)));
+            // Small whole numbers share one box each (see Boxes).
+            for (int i = 0; i < count; i++) list.Add(Boxes.Of(start + i * step));
             return list;
         }
 
