@@ -29,7 +29,7 @@ namespace KScript.Testing
         internal const int Rounds = 3;
 
         /// <summary>Set to 1 to print what each budget measured, to choose its numbers.</summary>
-        internal const string ShowVariable = "KSCRIPT_BUDGET_SHOW";
+        internal const string ShowVariable = KScript.Runtime.EnvironmentVariables.BudgetShow;
 
         internal static void Register(KScriptPackage.PackageBuilder p, string assertion)
         {
