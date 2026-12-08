@@ -57,6 +57,8 @@ public sealed class LibrarySourcesTests
                 // What kscript lib add records about a library it installed (its .kscript-lib.json, and the "source" of
                 // each entry in a project's kscript.json) says where that copy came from: a record, not a name to keep.
                 if (Path.GetFileName(file) == ".kscript-lib.json") continue;
+                // Past release notes quote the pull request titles of their day, as published: a record too.
+                if (relative.StartsWith(".github/release-notes/", StringComparison.Ordinal)) continue;
                 string text = File.ReadAllText(file);
                 if (Path.GetFileName(file) == "kscript.json")
                     text = System.Text.RegularExpressions.Regex.Replace(text, "\"source\"\\s*:\\s*\"[^\"]*\"", "");
