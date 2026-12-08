@@ -212,6 +212,8 @@ public sealed class PatternLiteralTests
             DateTime timestamp = File.GetLastWriteTimeUtc(config);
             File.WriteAllText(config, """{"types":{"string":{"min":30}}}""");
             File.SetLastWriteTimeUtc(config, timestamp.AddSeconds(2));
+            // A running script looks at kscript.json again at most every quarter second, so the change is seen after that.
+            Thread.Sleep(TimeSpan.FromMilliseconds(TypeDefaults.SeenFor + 50));
             Assert.Contains("at least 30", Assert.Throws<KScriptException>(() => literal.Convert(interpreter)).Message);
         }
         finally

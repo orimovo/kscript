@@ -25,6 +25,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "v" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["v"] = "The UUID version it must be, from 1 to 8 (4 for random ones, 7 for time-ordered ones), or any." };
+
         public override IReadOnlyList<string> StringMethods => new[]
         {
             "contains", "starts_with", "ends_with", "upper", "slice", "split", "pad", "escape", "url_encode", "markdown_escape",

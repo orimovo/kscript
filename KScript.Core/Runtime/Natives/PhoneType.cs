@@ -18,6 +18,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "countries" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["countries"] = "The calling codes allowed, such as ['+44', '+353']." };
+
         public override IReadOnlyList<string> StringMethods => NativeTypes.Searchable;
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

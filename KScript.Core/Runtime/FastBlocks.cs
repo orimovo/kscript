@@ -2127,6 +2127,22 @@ namespace KScript.Runtime
                 {
                     string[] keys = map.Entries.Select(entry => entry.Key).ToArray();
                     Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
+                    if (map.Entries.Any(entry => entry.KeyExpr != null))
+                    {
+                        // { [$name]: 1 }: a computed key is worked out before its value, in the order written.
+                        MapEntryNode[] entries = map.Entries.ToArray();
+                        Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
+                        return env =>
+                        {
+                            var dict = new Dictionary<string, object>();
+                            for (int i = 0; i < keys.Length; i++)
+                            {
+                                string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
+                                dict[key] = values[i](env);
+                            }
+                            return dict;
+                        };
+                    }
                     return env =>
                     {
                         var dict = new Dictionary<string, object>();

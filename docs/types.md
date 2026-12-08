@@ -453,7 +453,7 @@ echo "{ $weak->is_strong() }"
 | `->is_strong(...)` | True when `strength` finds no problems. |
 | `->reveal()` | The text itself, for the rare place that needs it. |
 
-`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `common: false` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
+`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `not common` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
 
 ## Arguments where a type is used
 
@@ -462,7 +462,7 @@ A type can take arguments where it is used. They are the same rules a refinement
 ```kscript
 $work: email(domains: ['example.com']) = joan@example.com
 $id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f
-$pin: password(min: 4, max: 8, common: false) = '1234'
+$pin: password(min: 4, max: 8, not common) = '1234'
 $title: string(min: 1, max: 80) = 'Hello'
 echo "{ $work } { $id } { $pin } { $title }"
 ```

@@ -91,6 +91,7 @@
 "8SNqQUgPF2Zus7esrqQ2BW":"나만의 네이티브 타입",
 "8TVbbojioh7wG-WM6eLCvP":"값은 다음 중 하나여야 해요.",
 "94f8ga3Li1XOAYApyNW3aJ":"명시적으로 타입이 지정된 빈 리스트는 요소 타입을 유지해요. 모든 항목이 제거되어도 필터링은 타입을 유지해요. 예를 들어, 일치하는 버전이 없으면 <code>$mixed-&gt;only(semver)-&gt;only(releases)</code>는 <code>[]</code>를 반환해요. 빈 <code>semver[]</code>에서 <code>-&gt;latest()</code>는 <code>null</code>를 반환해요. 빈 <code>money[]</code>에서는 합산할 통화가 없으므로 <code>-&gt;total()</code>는 <code>null</code>를 반환해요.",
+"9HnZFepxLdmMJnENWoWgeZ":"<code>strength</code>와 <code>strong</code>는 이름이 있는 규칙을 받습니다: <code>min</code>(기본값 8), <code>max</code>(길이), <code>upper</code>, <code>lower</code>, <code>digit</code>, <code>symbol</code>(각각 필요한지 여부), <code>not common</code>(가장 흔한 비밀번호 허용), <code>not: [...]</code>(사용자 이름처럼 포함하면 안 되는 단어)와 <code>score</code>(통과하는 최저 점수, 기본값 3)입니다. 같은 규칙을 <code>password(min: 12)</code>처럼 타입에 줄 수도 있으며, 이 경우 규칙을 어기는 비밀번호는 만들 수 없습니다.",
 "9jRKHMV7Vud8_QxhTqViKm":"정규식 리터럴은 슬래시 사이에 쓰며, 플래그는 그 뒤에 와요. 이름 붙은 그룹은 이름으로 돌아와요:",
 "9rcYfrR-CwLYrWXjBRhDEJ":"시간",
 "9rsW15CdUu6FJTdsiGdCmX":"<a href=\"../guide/types/built-in-functions-that-take-these-types.html\">이러한 타입을 받는 내장 함수</a>",

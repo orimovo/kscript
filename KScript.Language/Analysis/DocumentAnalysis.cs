@@ -161,6 +161,9 @@ namespace KScript.Language.Analysis
         /// </summary>
         internal Func<string, IEnumerable<string>> FactoryCandidates { get; set; } = _ => Enumerable.Empty<string>();
 
+        /// <summary>A type and every type made from it, however far down: what <c>->type()</c> can give for a value of it.</summary>
+        internal Func<string, IEnumerable<string>> TypeFamily { get; set; } = type => new[] { type };
+
         /// <summary>The fields an option can name, with explicitly declared fields first.</summary>
         internal IEnumerable<FieldInfo> ModelOptionFields(MarkupElement model, string option)
         {

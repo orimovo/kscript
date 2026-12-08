@@ -11,6 +11,7 @@
 "AJMHoC_q9-uXy3i1il1NFp":"<a href=\"../../guide/lists/finding-and-counting-items.html\">項目の検索と数え上げ</a>",
 "AaGDazBdCgeZHCtzJyVA1a":"リストは ->difference(other) 、->intersect(other) 、->union(other) によって集合として比較されます。いずれも最初のリストの順序を保ち、各項目を 1 回だけ返し、== で項目を照合します…",
 "B3q3vQgdJ09B4iD6RmpQCk":"->common(count?, least, by?) は、各項目が出現する回数を数え、その順に項目を 1 回ずつ返します。least を指定しない場合は最も多い項目が先に来ます。least を指定すると最も希少な項目が先に来て…",
+"FSG4bdk5-L3z2jUOyjtFt0":"角かっこで囲んだキーはマップを作るときに計算されるので、実行時にしかわからない値をキーにできます。空のマップを作ってからキーを設定する手間が省けます。",
 "GYzyc4MVwbc84VPUU_gl-1":"<a href=\"#maps\">マップ</a>",
 "GhOb7nqOVM9J5M1XWw8aiA":"最も多い・少ない項目: common · KScript docs",
 "HF_344HH5iyuazaKm8_7Cy":"<a class=\"prev\" href=\"../../guide/lists/comparing-lists.html\"><span>前へ</span>リストの比較</a><a class=\"next\" href=\"../../guide/lists/maps.html\"><span>次へ</span>マップ</a>",
@@ -63,6 +64,7 @@
 "so_ybYcPbPB0HgviDpttKX":"すでにリストがある場合、<code>-&gt;split(separator)</code>は区切り項目が現れるところでリストを切り分け、区切り項目は取り除きます。<code>==</code>で照合する値を指定するか、区切り項目に対して真となる判定を渡してください:",
 "tXaChXm4Zl7Gc5vkr0cywB":"項目の検索と数え上げ · KScript docs",
 "ugLGR1uUx1xmE8QDytQl_h":"<a href=\"../../guide/lists/reading-a-field-from-each-item-pluck.html\">各項目からフィールドを読み取る: pluck</a>",
+"woyAYvSgfzvWTfDsecAoBi":"キーはほかのマップのキーと同じくテキストに変換されます。キーが null の場合は <code>Null</code> エラーでスクリプトが止まります。",
 "y3wK1wm28gj-xXvCcJpHHL":"<a href=\"../../guide/lists/comparing-lists.html\" aria-current=\"page\">リストの比較</a>",
 "z67WltedZXHC0ktpN339z-":"項目の検索と数え上げ",
 "zl3ptDj0gpIJNPO4VPz_30":"<a class=\"prev\" href=\"../../guide/lists/introduction.html\"><span>前へ</span>はじめに</a><a class=\"next\" href=\"../../guide/lists/finding-and-counting-items.html\"><span>次へ</span>項目の検索と数え上げ</a>"

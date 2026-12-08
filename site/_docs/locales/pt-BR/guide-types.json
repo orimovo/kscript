@@ -473,6 +473,7 @@
 "r2Yx26jB13ML4vrAbKO8ZA":"Criando uma variante diretamente",
 "r5MdcMcKbQM8lG0yqcNx63":"<a href=\"#constructors\">Construtores</a>",
 "r5fTNf_vScKJXZZdKeIKv7":"Um <a href=\"#joined-types\">tipo unido</a> usa os membros privados dos tipos sobre os quais é construído.",
+"rDk_VNflYdoVxm6Gka42v7":"<code>strength</code> e <code>strong</code> aceitam regras nomeadas: <code>min</code> (8 por padrão) e <code>max</code> (tamanho), <code>upper</code>, <code>lower</code>, <code>digit</code> e <code>symbol</code> (cada um obrigatório), <code>not common</code> (permitir as senhas mais comuns), <code>not: [...]</code> (palavras que ela não pode conter, como o nome do usuário) e <code>score</code> (a menor pontuação aprovada, 3 por padrão). As mesmas regras podem ser dadas ao tipo, como em <code>password(min: 12)</code>, e então uma senha que as quebre não pode ser criada.",
 "rSNYJDxdSR9aoBjPRzLYOc":"Uma regra que falha só significa “não é este tipo”, então o próximo é tentado. Um erro que uma regra lança, como uma divisão por zero dentro de <code>validate</code>, não é uma incompatibilidade: ele sobe até quem chamou.",
 "rVVzWWJ5Fdlnfw4W4NvX1n":"Mais tipos nativos · Documentação do KScript",
 "rZOVF4v8dq713UENn__UgD":"Valores sem aspas · Documentação do KScript",

@@ -1,6 +1,7 @@
 {
 "-sHugQ8-wDA4bGmzVnz1EA":"<a class=\"prev\" href=\"../../guide/lists/finding-and-counting-items.html\"><span>Назад:</span> Поиск и подсчёт элементов</a><a class=\"next\" href=\"../../guide/lists/most-and-least-common-common.html\"><span>Далее:</span> Самые частые и самые редкие: common</a>",
 "-tvver08JvkkkFXv031j1k":"<code>-&gt;common(count?, least, by?)</code> считает, сколько раз встречается каждый элемент, и возвращает элементы в этом порядке, каждый один раз. Без <code>least</code> первыми идут самые частые; с <code>least</code> первыми идут самые редкие. <code>count</code> оставляет столько элементов с начала, сколько указано, а без него вы получаете все различные элементы. Элементы, встречающиеся одинаково часто, сохраняют порядок первого появления в списке, а каждый элемент возвращается в исходном виде, поэтому числа остаются числами:",
+"0Ojiiy6dnkkVlkOHbh88wT":"Ключ в квадратных скобках вычисляется при создании словаря, поэтому ключом может быть значение, известное только во время выполнения. Не нужно создавать пустой словарь и потом задавать в нём ключ:",
 "0RA_giN-vAzFiDo5kzRR2r":"<a class=\"prev\" href=\"../../guide/lists/introduction.html\"><span>Назад:</span> Введение</a><a class=\"next\" href=\"../../guide/lists/finding-and-counting-items.html\"><span>Далее:</span> Поиск и подсчёт элементов</a>",
 "0sACX4VHakRK3dmtaRgGxo":"->common(count?, least, by?) считает, как часто встречается каждый элемент, и возвращает элементы в этом порядке, каждый один раз. Без least сначала идут самые частые; с least — самые редкие…",
 "118xKQE2Ess-hKZFUOY_w8":"Чтобы перемножить три самых частых числа, возьмите их с помощью <code>-&gt;common(3)</code> и перемножьте с помощью <code>-&gt;product()</code>:",
@@ -49,6 +50,7 @@
 "aNRWPGMzcyBAQB12cXpgWd":"<a href=\"#maps\">Словари</a>",
 "aSgTAktE2bYHGoBMtvzXRc":"<a class=\"prev\" href=\"../../guide/lists/most-and-least-common-common.html\"><span>Назад:</span> Самые частые и самые редкие: common</a><a class=\"next\" href=\"../../guide/lists/splitting-a-list-split.html\"><span>Далее:</span> Разбиение списка: split</a>",
 "av9JQv5iKNptmd89B8Itl5":"Самые частые и самые редкие: common",
+"baw8RUTUaq9YAV-HxrLJ1X":"Ключ превращается в текст, как любой ключ словаря, а ключ, равный null, останавливает скрипт с ошибкой <code>Null</code>.",
 "e1bYjxai7jSLe2caCemMKY":"<code>by:</code> определяет, что считать одинаковым элементом. Здесь <code>'Tea'</code> и <code>'tea'</code> учитываются вместе, потому что оба приводятся к <code>'tea'</code>, и вы получаете обратно тот, что встретился первым:",
 "eMYdqUy_nvKYuTtDJqXifH":"<a href=\"../../guide/lists/maps.html\" aria-current=\"page\">Словари</a>",
 "h3lx-mXTCQEq2K7aXwWLh4":"<a href=\"../../guide/lists/most-and-least-common-common.html\">Самые частые и самые редкие: common</a>",
