@@ -241,7 +241,21 @@ namespace KScript.Syntax.Markup
         private void ParseMatch(MarkupElement parent, int start)
         {
             MarkupElement e = Begin(parent, "match", start);
-            AddExpressionAttribute(e, "value", Stop.Header);
+            (int valueStart, int valueEnd) = ReadExpression(Stop.Header);
+            if (TrailingEquality(valueStart, valueEnd) is (int opStart, string op))
+            {
+                // match $line->type() == { AtLine => ... }: each arm is already compared with the value, so the == is left over.
+                int kept = opStart;
+                while (kept > valueStart && text[kept - 1] is ' ' or '\t') kept--;
+                string value = text.Substring(valueStart, kept - valueStart);
+                Error(new TextSpan(opStart, op.Length), DiagnosticCodes.ExpressionSyntax, MatchComparesItself(op, value),
+                    new QuickFix($"Remove the {op}", new TextChange(TextSpan.FromBounds(kept, opStart + op.Length), string.Empty)));
+                valueEnd = kept;
+            }
+            if (valueEnd == valueStart)
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the value for this match.");
+            else
+                AddRawAttribute(e, "value", TextSpan.FromBounds(valueStart, valueEnd));
             SkipSpaces();
             if (Peek(0) != '{')
             {
@@ -280,6 +294,29 @@ namespace KScript.Syntax.Markup
             inArm = wasArm;
             e.ContentSpan = TextSpan.FromBounds(open + 1, Math.Max(open + 1, pos - 1));
             Finish(e, start);
+        }
+
+        /// <summary>
+        /// The wording for <c>match $line->type() == { ... }</c>: a match compares its value with each arm's pattern
+        /// itself, so an equality operator before the { has nothing on its right.
+        /// </summary>
+        public static string MatchComparesItself(string op, string value) =>
+            $"A match compares {value} with each arm's pattern itself, so leave out the {op}: match {value} {{ pattern => ... }}.";
+
+        /// <summary>Where a match's value ends with ==, !=, === or !== and nothing after it, the operator's start and text.</summary>
+        private (int Start, string Op)? TrailingEquality(int start, int end)
+        {
+            int last = end;
+            while (last > start && text[last - 1] is ' ' or '\t') last--;
+            foreach (string op in new[] { "===", "!==", "==", "!=" })
+            {
+                int at = last - op.Length;
+                if (at <= start || string.CompareOrdinal(text, at, op, 0, op.Length) != 0) continue;
+                // $a <== isn't an operator this reads; only a whole ==, !=, === or !==.
+                if (op.Length == 2 && text[at - 1] is '=' or '!' or '<' or '>') continue;
+                return (at, op);
+            }
+            return null;
         }
 
         /// <summary>True while reading the single statement of a match arm, which a comma ends.</summary>

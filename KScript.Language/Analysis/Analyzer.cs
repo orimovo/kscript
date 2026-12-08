@@ -32,6 +32,7 @@ namespace KScript.Language.Analysis
             directory = path != null ? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) : null;
             result = new DocumentAnalysis(source, path, kind, MarkupParser.Parse(source, kind, path));
             result.FactoryCandidates = parent => FactoryCandidates(parent).ToList();
+            result.TypeFamily = type => TypeFamily(type).ToList();
             result.ReadsDisk = this.files is not EmptyFileSystem && path != null;
             CodeArguments.Normalise(result.Markup, this.catalog.GetElement);
         }
@@ -898,6 +899,7 @@ namespace KScript.Language.Analysis
                     result.Symbols.Add(it);
                     inner.Declare(it, e.ContentSpan.Start);
                     WalkChildren(e.Children, inner, markupMode);
+                    CheckMatchStatementTypeNames(e);
                     return;
                 }
 

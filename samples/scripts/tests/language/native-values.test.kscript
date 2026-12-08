@@ -35,3 +35,12 @@ test(name: 'typed money can total fractional amounts') {
   $amounts: money[] = ['GBP 9.50', 'GBP 0.50']
   expect($amounts->total()->to_string(), equals: 'GBP 10.00')
 }
+
+test(name: 'a type argument that is a bool is written as a bare word, or after not') {
+  $pin: password(min: 4, upper, not common) = 'Abcd'
+  expect($pin->reveal(), same: 'Abcd')
+  $lower = 'abcd'
+  expect(@check_pin($lower), throws: Shape)
+}
+
+fn check_pin(pin: password(upper)): string => $pin->reveal()

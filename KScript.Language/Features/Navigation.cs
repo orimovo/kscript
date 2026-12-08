@@ -12,6 +12,8 @@ namespace KScript.Language.Features
 
         public SignatureHelpResult GetSignatureHelp(DocumentAnalysis analysis, int offset)
         {
+            // $routes: graph(of: City, ‸): the type's arguments.
+            if (TypeArgumentSignatureHelp(analysis, offset) is SignatureHelpResult typeArguments) return typeArguments;
             Cursor cursor = Locate(analysis, offset);
             if (cursor.Region == null || !cursor.InCode)
             {
