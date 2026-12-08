@@ -1,5 +1,6 @@
 {
 "-NJXWtyGwMel6ENTvMvKtn":"<a href=\"#installing\">Instalando</a>",
+"-TcjKWTfP_0IE0jdRlwb0w":"Cada arquivo <code>kscript-&lt;platform&gt;</code> contém <code>kscript</code>, <code>kscript-full</code> e as bibliotecas ao lado deles, como as duas com que as janelas de desktop desenham (<code>libSkiaSharp</code> e <code>libHarfBuzzSharp</code>). Mantenha todos os arquivos na mesma pasta.",
 "-VDKFW7xxfzlbJ1FrMhILb":"A partir daí, qualquer comando <code>kscript</code> no projeto ou em uma pasta dentro dele executa o KScript 0.50.2, e um <code>kscript</code> que ainda não o tenha o baixa na primeira vez. A configuração é descrita junto com o restante de <a href=\"../guide/projects.html#project-settings-kscriptjson\">kscript.json</a>.",
 "0OYQoM6ME6JXmABZPATK-S":"<code>before</code> adiciona Markdown abaixo do título de uma página, e <code>after</code> ao seu final. Os cabeçalhos deles entram em &quot;Nesta página&quot;.",
 "0e7vv4em7CJo6LVf0_p5e6":"A flag tem prioridade sobre a variável, e a variável sobre kscript.json.",
@@ -109,6 +110,7 @@
 "VYOKh4acO-ePtJkoJ2uE6_":"Os arquivos <code>kscript-runtime-&lt;platform&gt;</code> são o que <a href=\"../../guide/compile.html\"><code>kscript compile</code></a> usa para compilar programas. Você não precisa deles para executar o kscript.",
 "V_pQcplDiiq64Zpp1u1SBz":"<a href=\"../guide/install/installing-by-hand.html\">Instalando manualmente</a>",
 "Va-8vIwXRx8YhB9p73mdYQ":"Voltar para a versão mais recente.",
+"Va0OBivZAMP7fWVSEj80em":"Isso compila todo o kscript como um único binário, chamado <code>KScript</code>. Para organizá-lo como uma versão lançada, publique também <code>KScriptLean</code>, depois chame-o de <code>kscript</code> e o primeiro de <code>kscript-full</code>:",
 "VdqUut8S5JELoMmuA-Du2J":"<code>--hide</code> remove páginas e entradas de referência, junto com todos os links para elas e suas entradas de busca, como uma lista separada por vírgulas:",
 "VnvhNDmDrwr43rSIigwq0t":"A partir daí, qualquer comando <code>kscript</code> no projeto ou em uma pasta dentro dele executa o KScript 0.50.2, e um <code>kscript</code> que ainda não o tenha o baixa na primeira vez. A configuração está descrita junto com o restante de <a href=\"../../guide/projects.html#project-settings-kscriptjson\">kscript.json</a>.",
 "WAo1nA3XRlYdTvAw55CvBa":"Os arquivos <code>kscript-runtime-&lt;platform&gt;</code> são o que <a href=\"../../guide/compile.html\"><code>kscript compile</code></a> usa para compilar programas, e o <a href=\"../../guide/install.html#the-jit-runtime\">runtime JIT</a> <code>kscript serve</code> executa. O kscript baixa sozinho o que ele precisa.",
@@ -126,6 +128,7 @@
 "YqY7JN_7vNZXt9HuPYE7yn":"<code>kscript docs</code> abre esta documentação no seu navegador. Ela está embutida em <code>kscript</code>, então funciona offline e corresponde à versão que você tem:",
 "Yv4Qzv4pDyAs6RQ8si7f1U":"<code>files</code> é uma pasta copiada para o topo da cópia, para as imagens e outros arquivos que o seu Markdown usa: <code>docs-files/illustrations/flow.svg</code> é <code>![How a script runs](/illustrations/flow.svg)</code>.",
 "ZLyWl-4U5HRgt3x40poIVF":"<a href=\"../../guide/install/running-scripts.html\">Executando scripts</a>",
+"ZTW8OS1hM17tfzzX6gKDle":"<code>kscript</code> é pequeno, então inicia rápido. Ele mesmo executa um script simples: um fora de um projeto, sem kscript.json, que importa apenas <code>KScript.Math</code>, <code>KScript.IO</code>, <code>KScript.Net</code> ou <code>KScript.Terminal</code>. Todo o resto vai para <code>kscript-full</code>, com os mesmos argumentos, antes que qualquer parte do script tenha rodado: qualquer outro comando, um script em um projeto, um script estrito e um script que importa outro pacote. Você só digita <code>kscript</code>:",
 "ZfPeotxAU_2xGQueQwUwkq":"<a href=\"../../guide/install/running-scripts.html\" aria-current=\"page\">Executando scripts</a>",
 "ZhCFdsR3o7uNklCgFGAMjJ":"<code>kscript version</code> indica onde está o compilador JIT. <code>kscript version jit</code> baixa o runtime agora, para que uma imagem Docker ou um job de CI já o tenha antes da primeira execução de <code>kscript serve</code>:",
 "_Jm2RL6sWhcw51Mx5Clegb":"<a class=\"prev\" href=\"../guide/getting-started/where-next.html\"><span>Anterior</span>Próximos passos</a><a class=\"next\" href=\"../guide/install/introduction.html\"><span>Próximo</span>Introdução</a>",
