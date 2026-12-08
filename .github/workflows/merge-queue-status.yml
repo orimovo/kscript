@@ -1,0 +1,41 @@
+name: Merge queue status
+
+# Turns a pull request red when the merge queue takes it out for failing checks, as a "Merge queue" commit status
+# that links to the batch run that failed, and clears it when the pull request goes back in and merges.
+# .github/scripts/merge-queue-status.sh reads Mergify's queue status comment and says how.
+on:
+  issue_comment:
+    types: [ created, edited ]
+
+# One at a time per pull request, in order, so that a later comment's status is the one that stays.
+concurrency:
+  group: merge-queue-status-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  statuses: write
+  pull-requests: read
+
+jobs:
+  status:
+    name: Mark the pull request
+    # Mergify's own comments, and a person's "@mergifyio queue" or "requeue". Nothing from the pull request's code
+    # runs here: the script comes from master and only reads the comment.
+    if: >-
+      github.event.issue.pull_request &&
+      (github.event.comment.user.login == 'mergify[bot]' || contains(github.event.comment.body, 'queue'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts/merge-queue-status.sh
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.comment.user.login }}
+          BODY: ${{ github.event.comment.body }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+        run: .github/scripts/merge-queue-status.sh
