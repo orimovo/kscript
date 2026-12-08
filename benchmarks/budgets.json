@@ -1,0 +1,3113 @@
+{
+  "about": "What one call of each built-in cost when it was recorded: its own time in microseconds on the reference machine, and the bytes it allocated itself. BuiltInBudgetTests fails CI when a call takes over 3 times its time (scaled to the machine) or 1.25 times its bytes. Record again with: KSCRIPT_RECORD_BUDGETS=1 dotnet test KScript.Tests -c Release --filter BuiltInBudgetTests",
+  "built_ins": {
+    "-\u003Econvert": {
+      "microseconds": 15.7,
+      "bytes": 12446
+    },
+    "-\u003Efrom": {
+      "microseconds": 17,
+      "bytes": 7954
+    },
+    "-\u003Eis_a": {
+      "microseconds": 0.9,
+      "bytes": 535
+    },
+    "-\u003Eis_null": {
+      "microseconds": 0.4,
+      "bytes": 227
+    },
+    "-\u003Eor": {
+      "microseconds": 0.8,
+      "bytes": 208
+    },
+    "-\u003Eto": {
+      "microseconds": 14.5,
+      "bytes": 12126
+    },
+    "-\u003Eto_string": {
+      "microseconds": 0.3,
+      "bytes": 210
+    },
+    "-\u003Etype": {
+      "microseconds": 1,
+      "bytes": 306
+    },
+    "@abs": {
+      "microseconds": 3.7,
+      "bytes": 1304
+    },
+    "@acos": {
+      "microseconds": 4.2,
+      "bytes": 1304
+    },
+    "@acting_as": {
+      "microseconds": 1.5,
+      "bytes": 176
+    },
+    "@acting_as_guest": {
+      "microseconds": 34.4,
+      "bytes": 39208
+    },
+    "@api": {
+      "microseconds": 853.7,
+      "bytes": 38976
+    },
+    "@api_token": {
+      "microseconds": 169.6,
+      "bytes": 58568
+    },
+    "@api_tokens": {
+      "microseconds": 35.6,
+      "bytes": 46232
+    },
+    "@asin": {
+      "microseconds": 2.9,
+      "bytes": 1304
+    },
+    "@assert": {
+      "microseconds": 0.2,
+      "bytes": 112
+    },
+    "@assert_response": {
+      "microseconds": 8.4,
+      "bytes": 3208
+    },
+    "@atan": {
+      "microseconds": 3.2,
+      "bytes": 1304
+    },
+    "@atan2": {
+      "microseconds": 3.5,
+      "bytes": 1384
+    },
+    "@average": {
+      "microseconds": 9.1,
+      "bytes": 1736
+    },
+    "@batch": {
+      "microseconds": 3.3,
+      "bytes": 472
+    },
+    "@bold": {
+      "microseconds": 1.9,
+      "bytes": 95
+    },
+    "@cache": {
+      "microseconds": 20,
+      "bytes": 27992
+    },
+    "@cbrt": {
+      "microseconds": 2.7,
+      "bytes": 1304
+    },
+    "@ceil": {
+      "microseconds": 2.6,
+      "bytes": 1304
+    },
+    "@chain": {
+      "microseconds": 2.3,
+      "bytes": 408
+    },
+    "@char_of": {
+      "microseconds": 1.9,
+      "bytes": 549
+    },
+    "@chat": {
+      "microseconds": 1.4,
+      "bytes": 272
+    },
+    "@check_script": {
+      "microseconds": 7,
+      "bytes": 1860
+    },
+    "@clamp": {
+      "microseconds": 13.1,
+      "bytes": 5592
+    },
+    "@color": {
+      "microseconds": 1.8,
+      "bytes": 394
+    },
+    "@convert_length": {
+      "microseconds": 3.4,
+      "bytes": 1344
+    },
+    "@cookie": {
+      "microseconds": 4.7,
+      "bytes": 4696
+    },
+    "@copy": {
+      "microseconds": 26.6,
+      "bytes": 7584
+    },
+    "@cos": {
+      "microseconds": 2.7,
+      "bytes": 1304
+    },
+    "@create_folder": {
+      "microseconds": 16.1,
+      "bytes": 3993
+    },
+    "@csrf_field": {
+      "microseconds": 28.1,
+      "bytes": 43992
+    },
+    "@csrf_token": {
+      "microseconds": 15.5,
+      "bytes": 42160
+    },
+    "@cwd": {
+      "microseconds": 1.2,
+      "bytes": 152
+    },
+    "@db": {
+      "microseconds": 1.5,
+      "bytes": 336
+    },
+    "@decrypt": {
+      "microseconds": 6.9,
+      "bytes": 988
+    },
+    "@degrees": {
+      "microseconds": 1.4,
+      "bytes": 500
+    },
+    "@delete": {
+      "microseconds": 118.3,
+      "bytes": 3464
+    },
+    "@dim": {
+      "microseconds": 0.4,
+      "bytes": 88
+    },
+    "@document": {
+      "microseconds": 12.4,
+      "bytes": 4249
+    },
+    "@emit_event": {
+      "microseconds": 2.1,
+      "bytes": 1248
+    },
+    "@encrypt": {
+      "microseconds": 39.3,
+      "bytes": 1984
+    },
+    "@env": {
+      "microseconds": 1.3,
+      "bytes": 104
+    },
+    "@escape_regex": {
+      "microseconds": 2.3,
+      "bytes": 898
+    },
+    "@exists": {
+      "microseconds": 5.9,
+      "bytes": 1979
+    },
+    "@exp": {
+      "microseconds": 2.8,
+      "bytes": 1304
+    },
+    "@factorial": {
+      "microseconds": 3.6,
+      "bytes": 1328
+    },
+    "@fail_job": {
+      "microseconds": 9.1,
+      "bytes": 1344
+    },
+    "@fake_llm": {
+      "microseconds": 1.8,
+      "bytes": 192
+    },
+    "@fake_mail": {
+      "microseconds": 0.8,
+      "bytes": 144
+    },
+    "@fake_queue": {
+      "microseconds": 0.9,
+      "bytes": 152
+    },
+    "@file": {
+      "microseconds": 4.4,
+      "bytes": 2089
+    },
+    "@files": {
+      "microseconds": 88.2,
+      "bytes": 38980
+    },
+    "@floor": {
+      "microseconds": 2.5,
+      "bytes": 1312
+    },
+    "@folders": {
+      "microseconds": 23.4,
+      "bytes": 4640
+    },
+    "@format_bytes": {
+      "microseconds": 18.5,
+      "bytes": 5036
+    },
+    "@format_currency": {
+      "microseconds": 23.2,
+      "bytes": 5992
+    },
+    "@format_date": {
+      "microseconds": 38.7,
+      "bytes": 12104
+    },
+    "@format_duration": {
+      "microseconds": 20.1,
+      "bytes": 8588
+    },
+    "@format_list": {
+      "microseconds": 24.8,
+      "bytes": 9884
+    },
+    "@format_number": {
+      "microseconds": 43.4,
+      "bytes": 9096
+    },
+    "@format_ordinal": {
+      "microseconds": 27,
+      "bytes": 7428
+    },
+    "@format_percent": {
+      "microseconds": 42.7,
+      "bytes": 13200
+    },
+    "@format_relative": {
+      "microseconds": 29.1,
+      "bytes": 10772
+    },
+    "@full_path": {
+      "microseconds": 9.5,
+      "bytes": 3800
+    },
+    "@gcd": {
+      "microseconds": 2.3,
+      "bytes": 176
+    },
+    "@graph": {
+      "microseconds": 65.1,
+      "bytes": 32456
+    },
+    "@guest": {
+      "microseconds": 6.3,
+      "bytes": 768
+    },
+    "@has_passkeys": {
+      "microseconds": 17.5,
+      "bytes": 42184
+    },
+    "@has_t": {
+      "microseconds": 31.7,
+      "bytes": 12528
+    },
+    "@home": {
+      "microseconds": 1.6,
+      "bytes": 184
+    },
+    "@http_client": {
+      "microseconds": 6.4,
+      "bytes": 1752
+    },
+    "@hypot": {
+      "microseconds": 2.8,
+      "bytes": 1528
+    },
+    "@is_file": {
+      "microseconds": 3.1,
+      "bytes": 2309
+    },
+    "@is_folder": {
+      "microseconds": 2.9,
+      "bytes": 1928
+    },
+    "@is_signed_in": {
+      "microseconds": 15.1,
+      "bytes": 42184
+    },
+    "@is_terminal": {
+      "microseconds": 0.5,
+      "bytes": 120
+    },
+    "@italic": {
+      "microseconds": 2.4,
+      "bytes": 152
+    },
+    "@join_path": {
+      "microseconds": 3.7,
+      "bytes": 448
+    },
+    "@known_folder": {
+      "microseconds": 9,
+      "bytes": 3384
+    },
+    "@lcm": {
+      "microseconds": 2.6,
+      "bytes": 176
+    },
+    "@link": {
+      "microseconds": 34.4,
+      "bytes": 10064
+    },
+    "@llm": {
+      "microseconds": 14.8,
+      "bytes": 6684
+    },
+    "@locale": {
+      "microseconds": 2.8,
+      "bytes": 1096
+    },
+    "@locales": {
+      "microseconds": 22.1,
+      "bytes": 7960
+    },
+    "@log10": {
+      "microseconds": 3.1,
+      "bytes": 1312
+    },
+    "@log2": {
+      "microseconds": 2.7,
+      "bytes": 1304
+    },
+    "@logarithm": {
+      "microseconds": 11.2,
+      "bytes": 5192
+    },
+    "@markdown": {
+      "microseconds": 35.5,
+      "bytes": 3865
+    },
+    "@max": {
+      "microseconds": 3.7,
+      "bytes": 320
+    },
+    "@median": {
+      "microseconds": 7.4,
+      "bytes": 1944
+    },
+    "@min": {
+      "microseconds": 2.5,
+      "bytes": 266
+    },
+    "@mode": {
+      "microseconds": 10.8,
+      "bytes": 2264
+    },
+    "@move": {
+      "microseconds": 15.4,
+      "bytes": 7072
+    },
+    "@now": {
+      "microseconds": 1.5,
+      "bytes": 128
+    },
+    "@parse_env": {
+      "microseconds": 8.1,
+      "bytes": 1488
+    },
+    "@parse_query": {
+      "microseconds": 4.4,
+      "bytes": 2528
+    },
+    "@passkeys": {
+      "microseconds": 1737.3,
+      "bytes": 57120
+    },
+    "@percentile": {
+      "microseconds": 3.6,
+      "bytes": 1288
+    },
+    "@pick": {
+      "microseconds": 4.6,
+      "bytes": 232
+    },
+    "@plural": {
+      "microseconds": 10.1,
+      "bytes": 3352
+    },
+    "@queries": {
+      "microseconds": 4.3,
+      "bytes": 1640
+    },
+    "@queue": {
+      "microseconds": 6.4,
+      "bytes": 2459
+    },
+    "@radians": {
+      "microseconds": 4.3,
+      "bytes": 1320
+    },
+    "@random": {
+      "microseconds": 6.7,
+      "bytes": 2832
+    },
+    "@random_bytes": {
+      "microseconds": 28.5,
+      "bytes": 4136
+    },
+    "@random_generator": {
+      "microseconds": 4.9,
+      "bytes": 945
+    },
+    "@random_seed": {
+      "microseconds": 3.3,
+      "bytes": 1616
+    },
+    "@range": {
+      "microseconds": 13,
+      "bytes": 23268
+    },
+    "@rate_limit": {
+      "microseconds": 7.3,
+      "bytes": 2562
+    },
+    "@read": {
+      "microseconds": 3.8,
+      "bytes": 10418
+    },
+    "@redirect": {
+      "microseconds": 1.4,
+      "bytes": 360
+    },
+    "@register": {
+      "microseconds": 371.6,
+      "bytes": 60011
+    },
+    "@rem": {
+      "microseconds": 5.3,
+      "bytes": 1352
+    },
+    "@response": {
+      "microseconds": 2.5,
+      "bytes": 791
+    },
+    "@retry": {
+      "microseconds": 11.3,
+      "bytes": 6848
+    },
+    "@round": {
+      "microseconds": 6.4,
+      "bytes": 5168
+    },
+    "@run_script": {
+      "microseconds": 9,
+      "bytes": 8333
+    },
+    "@secure_equals": {
+      "microseconds": 6.6,
+      "bytes": 1898
+    },
+    "@send_mail": {
+      "microseconds": 15.4,
+      "bytes": 9396
+    },
+    "@set_exchange_rate": {
+      "microseconds": 6,
+      "bytes": 3396
+    },
+    "@shuffle": {
+      "microseconds": 4.2,
+      "bytes": 328
+    },
+    "@sign": {
+      "microseconds": 1,
+      "bytes": 578
+    },
+    "@sin": {
+      "microseconds": 0.7,
+      "bytes": 280
+    },
+    "@slugify": {
+      "microseconds": 16.2,
+      "bytes": 2776
+    },
+    "@sql": {
+      "microseconds": 24.7,
+      "bytes": 10616
+    },
+    "@sqrt": {
+      "microseconds": 4,
+      "bytes": 1304
+    },
+    "@stdev": {
+      "microseconds": 9.3,
+      "bytes": 2264
+    },
+    "@storage": {
+      "microseconds": 8.7,
+      "bytes": 4683
+    },
+    "@sum": {
+      "microseconds": 5.5,
+      "bytes": 1760
+    },
+    "@t": {
+      "microseconds": 45.1,
+      "bytes": 15384
+    },
+    "@tan": {
+      "microseconds": 0.7,
+      "bytes": 280
+    },
+    "@temp_folder": {
+      "microseconds": 1.5,
+      "bytes": 216
+    },
+    "@terminal_width": {
+      "microseconds": 1,
+      "bytes": 128
+    },
+    "@today": {
+      "microseconds": 2.1,
+      "bytes": 154
+    },
+    "@trunc": {
+      "microseconds": 2.8,
+      "bytes": 1312
+    },
+    "@underline": {
+      "microseconds": 2.3,
+      "bytes": 152
+    },
+    "@user": {
+      "microseconds": 16.3,
+      "bytes": 23036
+    },
+    "@users": {
+      "microseconds": 10.4,
+      "bytes": 11786
+    },
+    "@uuid": {
+      "microseconds": 16.1,
+      "bytes": 866
+    },
+    "@variance": {
+      "microseconds": 14.3,
+      "bytes": 1728
+    },
+    "@view": {
+      "microseconds": 272.9,
+      "bytes": 365198
+    },
+    "@visit": {
+      "microseconds": 734.4,
+      "bytes": 480759
+    },
+    "@with_clock": {
+      "microseconds": 3.3,
+      "bytes": 3026
+    },
+    "@with_environment": {
+      "microseconds": 2,
+      "bytes": 2384
+    },
+    "@with_http_stub": {
+      "microseconds": 6.9,
+      "bytes": 1952
+    },
+    "@with_loopback_json": {
+      "microseconds": 122.2,
+      "bytes": 18552
+    },
+    "@with_temp_file": {
+      "microseconds": 128.2,
+      "bytes": 8508
+    },
+    "@with_temp_folder": {
+      "microseconds": 180.1,
+      "bytes": 11176
+    },
+    "@write": {
+      "microseconds": 46.6,
+      "bytes": 6556
+    },
+    "base64-\u003Edecode": {
+      "microseconds": 2.1,
+      "bytes": 856
+    },
+    "batch-\u003Ecatch": {
+      "microseconds": 2.8,
+      "bytes": 288
+    },
+    "batch-\u003Edispatch": {
+      "microseconds": 34.3,
+      "bytes": 13056
+    },
+    "batch-\u003Efinally": {
+      "microseconds": 0.4,
+      "bytes": 288
+    },
+    "batch-\u003Ethen": {
+      "microseconds": 1.3,
+      "bytes": 288
+    },
+    "bool-\u003Enot": {
+      "microseconds": 0.5,
+      "bytes": 232
+    },
+    "cache-\u003Eclear": {
+      "microseconds": 1.4,
+      "bytes": 640
+    },
+    "cache-\u003Eclear_group": {
+      "microseconds": 0.8,
+      "bytes": 1253
+    },
+    "cache-\u003Eget": {
+      "microseconds": 1.3,
+      "bytes": 310
+    },
+    "cache-\u003Egroup": {
+      "microseconds": 1.8,
+      "bytes": 1669
+    },
+    "cache-\u003Ehas": {
+      "microseconds": 0.6,
+      "bytes": 224
+    },
+    "cache-\u003Eincrement": {
+      "microseconds": 2.8,
+      "bytes": 878
+    },
+    "cache-\u003Ekeys": {
+      "microseconds": 10.2,
+      "bytes": 828
+    },
+    "cache-\u003Elock": {
+      "microseconds": 17,
+      "bytes": 6600
+    },
+    "cache-\u003Epull": {
+      "microseconds": 3,
+      "bytes": 380
+    },
+    "cache-\u003Eremember": {
+      "microseconds": 6,
+      "bytes": 3488
+    },
+    "cache-\u003Eremove": {
+      "microseconds": 0.5,
+      "bytes": 224
+    },
+    "cache-\u003Eset": {
+      "microseconds": 2.4,
+      "bytes": 435
+    },
+    "cache-\u003Eset_if_absent": {
+      "microseconds": 2.9,
+      "bytes": 588
+    },
+    "cache-\u003Ettl": {
+      "microseconds": 0.9,
+      "bytes": 436
+    },
+    "card-\u003Ereveal": {
+      "microseconds": 0.6,
+      "bytes": 210
+    },
+    "chain-\u003Ecount": {
+      "microseconds": 0.6,
+      "bytes": 224
+    },
+    "chain-\u003Edispatch": {
+      "microseconds": 5.9,
+      "bytes": 3352
+    },
+    "chain-\u003Erun": {
+      "microseconds": 7.3,
+      "bytes": 6920
+    },
+    "chat-\u003Eask": {
+      "microseconds": 15.2,
+      "bytes": 6867
+    },
+    "chat-\u003Ereset": {
+      "microseconds": 0.2,
+      "bytes": 200
+    },
+    "cidr-\u003Econtains": {
+      "microseconds": 2.4,
+      "bytes": 1514
+    },
+    "color-\u003Econtrast_ratio": {
+      "microseconds": 9.2,
+      "bytes": 2024
+    },
+    "color-\u003Ecss": {
+      "microseconds": 3.7,
+      "bytes": 290
+    },
+    "color-\u003Edarken": {
+      "microseconds": 1.4,
+      "bytes": 1090
+    },
+    "color-\u003Ehex": {
+      "microseconds": 0.3,
+      "bytes": 208
+    },
+    "color-\u003Elighten": {
+      "microseconds": 2,
+      "bytes": 1090
+    },
+    "color-\u003Emix": {
+      "microseconds": 3.6,
+      "bytes": 2880
+    },
+    "color-\u003Ergb": {
+      "microseconds": 0.7,
+      "bytes": 770
+    },
+    "config-\u003Eall": {
+      "microseconds": 0.9,
+      "bytes": 210
+    },
+    "config-\u003Eenvironment": {
+      "microseconds": 4.7,
+      "bytes": 1501
+    },
+    "config-\u003Eget": {
+      "microseconds": 3.1,
+      "bytes": 973
+    },
+    "config-\u003Ehas": {
+      "microseconds": 4.2,
+      "bytes": 1634
+    },
+    "config-\u003Ereload": {
+      "microseconds": 6.7,
+      "bytes": 3688
+    },
+    "config-\u003Erequire": {
+      "microseconds": 1.8,
+      "bytes": 320
+    },
+    "config-\u003Esources": {
+      "microseconds": 6,
+      "bytes": 2380
+    },
+    "cron-\u003Enext": {
+      "microseconds": 6.3,
+      "bytes": 496
+    },
+    "cron-\u003Enext_times": {
+      "microseconds": 8,
+      "bytes": 2424
+    },
+    "csv-\u003Ecells": {
+      "microseconds": 15,
+      "bytes": 43813
+    },
+    "csv-\u003Esave": {
+      "microseconds": 43.7,
+      "bytes": 2328
+    },
+    "currency-\u003Eformat": {
+      "microseconds": 3.7,
+      "bytes": 1224
+    },
+    "database-\u003Ecreate_table": {
+      "microseconds": 689.4,
+      "bytes": 34567
+    },
+    "database-\u003Edescribe_table": {
+      "microseconds": 100.5,
+      "bytes": 32008
+    },
+    "database-\u003Edrop_table": {
+      "microseconds": 114.5,
+      "bytes": 10925
+    },
+    "database-\u003Ehas_table": {
+      "microseconds": 25.1,
+      "bytes": 8433
+    },
+    "database-\u003Esql": {
+      "microseconds": 245.3,
+      "bytes": 7587
+    },
+    "database-\u003Etable": {
+      "microseconds": 3.9,
+      "bytes": 1710
+    },
+    "database-\u003Etables": {
+      "microseconds": 26.6,
+      "bytes": 6852
+    },
+    "database-\u003Etransaction": {
+      "microseconds": 139.9,
+      "bytes": 8156
+    },
+    "date-\u003Eadd": {
+      "microseconds": 5.5,
+      "bytes": 2112
+    },
+    "date-\u003Edate": {
+      "microseconds": 0.5,
+      "bytes": 234
+    },
+    "date-\u003Eend_of": {
+      "microseconds": 8,
+      "bytes": 3594
+    },
+    "date-\u003Eformat": {
+      "microseconds": 3.6,
+      "bytes": 1318
+    },
+    "date-\u003Eis_same": {
+      "microseconds": 10.9,
+      "bytes": 4488
+    },
+    "date-\u003Eiso": {
+      "microseconds": 2.2,
+      "bytes": 304
+    },
+    "date-\u003Esince": {
+      "microseconds": 4.4,
+      "bytes": 3176
+    },
+    "date-\u003Estart_of": {
+      "microseconds": 10,
+      "bytes": 4029
+    },
+    "date-\u003Esubtract": {
+      "microseconds": 5,
+      "bytes": 2318
+    },
+    "date-\u003Etimestamp": {
+      "microseconds": 1.3,
+      "bytes": 240
+    },
+    "date_format-\u003Eformat": {
+      "microseconds": 2.7,
+      "bytes": 374
+    },
+    "date_format-\u003Eparse": {
+      "microseconds": 7.5,
+      "bytes": 2507
+    },
+    "document-\u003Ebytes": {
+      "microseconds": 155.7,
+      "bytes": 43904
+    },
+    "document-\u003Efind": {
+      "microseconds": 1.3,
+      "bytes": 976
+    },
+    "document-\u003Einsert": {
+      "microseconds": 6.1,
+      "bytes": 3208
+    },
+    "document-\u003Epages": {
+      "microseconds": 29.3,
+      "bytes": 8160
+    },
+    "document-\u003Ereplace": {
+      "microseconds": 6,
+      "bytes": 3896
+    },
+    "document-\u003Esave": {
+      "microseconds": 193.1,
+      "bytes": 126040
+    },
+    "document-\u003Ewords": {
+      "microseconds": 6.1,
+      "bytes": 1016
+    },
+    "domain-\u003Eascii": {
+      "microseconds": 0.6,
+      "bytes": 210
+    },
+    "domain-\u003Eis_subdomain_of": {
+      "microseconds": 2.4,
+      "bytes": 1064
+    },
+    "duration-\u003Eadd": {
+      "microseconds": 1.7,
+      "bytes": 800
+    },
+    "duration-\u003Eafter": {
+      "microseconds": 1.7,
+      "bytes": 442
+    },
+    "duration-\u003Ebefore": {
+      "microseconds": 1.6,
+      "bytes": 450
+    },
+    "duration-\u003Eiso": {
+      "microseconds": 2.6,
+      "bytes": 244
+    },
+    "duration-\u003Esubtract": {
+      "microseconds": 2.2,
+      "bytes": 812
+    },
+    "error-\u003Echain": {
+      "microseconds": 2.2,
+      "bytes": 408
+    },
+    "error-\u003Eis": {
+      "microseconds": 2.1,
+      "bytes": 426
+    },
+    "fake_llm-\u003Ecount": {
+      "microseconds": 0.2,
+      "bytes": 224
+    },
+    "fake_llm-\u003Eprompts": {
+      "microseconds": 0.6,
+      "bytes": 268
+    },
+    "fake_mail-\u003Eclear": {
+      "microseconds": 0.5,
+      "bytes": 224
+    },
+    "fake_mail-\u003Ecount": {
+      "microseconds": 0.3,
+      "bytes": 224
+    },
+    "fake_mail-\u003Ecount_of": {
+      "microseconds": 3.1,
+      "bytes": 1396
+    },
+    "fake_mail-\u003Ehas_sent": {
+      "microseconds": 2.4,
+      "bytes": 1128
+    },
+    "fake_mail-\u003Equeued": {
+      "microseconds": 6,
+      "bytes": 960
+    },
+    "fake_mail-\u003Esent": {
+      "microseconds": 2.8,
+      "bytes": 1636
+    },
+    "fake_queue-\u003Eclear": {
+      "microseconds": 1.8,
+      "bytes": 224
+    },
+    "fake_queue-\u003Ecount": {
+      "microseconds": 0.3,
+      "bytes": 224
+    },
+    "fake_queue-\u003Ecount_of": {
+      "microseconds": 2.7,
+      "bytes": 408
+    },
+    "fake_queue-\u003Edispatches": {
+      "microseconds": 2.6,
+      "bytes": 869
+    },
+    "fake_queue-\u003Epushed": {
+      "microseconds": 2.4,
+      "bytes": 540
+    },
+    "fake_queue-\u003Erun_all": {
+      "microseconds": 7.4,
+      "bytes": 4972
+    },
+    "file-\u003Ecopy_to": {
+      "microseconds": 31.4,
+      "bytes": 3464
+    },
+    "file-\u003Edelete": {
+      "microseconds": 78.2,
+      "bytes": 1032
+    },
+    "file-\u003Ejoin": {
+      "microseconds": 8.7,
+      "bytes": 1398
+    },
+    "file-\u003Emove_to": {
+      "microseconds": 16.1,
+      "bytes": 3364
+    },
+    "file-\u003Eread": {
+      "microseconds": 10.9,
+      "bytes": 9080
+    },
+    "file-\u003Erelative_to": {
+      "microseconds": 5.4,
+      "bytes": 3200
+    },
+    "file-\u003Esha256": {
+      "microseconds": 16.3,
+      "bytes": 3844
+    },
+    "file-\u003Ewrite": {
+      "microseconds": 37.1,
+      "bytes": 4864
+    },
+    "fn-\u003Ecall": {
+      "microseconds": 7.5,
+      "bytes": 5545
+    },
+    "formatted_file-\u003Efind": {
+      "microseconds": 2.6,
+      "bytes": 986
+    },
+    "formatted_file-\u003Einsert": {
+      "microseconds": 10.1,
+      "bytes": 3616
+    },
+    "formatted_file-\u003Ereplace": {
+      "microseconds": 3.5,
+      "bytes": 1816
+    },
+    "formatted_file-\u003Esave": {
+      "microseconds": 44.5,
+      "bytes": 3068
+    },
+    "graph-\u003Eadd": {
+      "microseconds": 6.5,
+      "bytes": 2421
+    },
+    "graph-\u003Earrange": {
+      "microseconds": 58.3,
+      "bytes": 23082
+    },
+    "graph-\u003Econnect": {
+      "microseconds": 0.7,
+      "bytes": 3537
+    },
+    "graph-\u003Econtains": {
+      "microseconds": 1.1,
+      "bytes": 250
+    },
+    "graph-\u003Ecount": {
+      "microseconds": 0.8,
+      "bytes": 229
+    },
+    "graph-\u003Ecycles": {
+      "microseconds": 16.9,
+      "bytes": 4484
+    },
+    "graph-\u003Edisconnect": {
+      "microseconds": 6.2,
+      "bytes": 480
+    },
+    "graph-\u003Edistances": {
+      "microseconds": 12.2,
+      "bytes": 5892
+    },
+    "graph-\u003Eedge": {
+      "microseconds": 4.7,
+      "bytes": 1434
+    },
+    "graph-\u003Eedges": {
+      "microseconds": 6.6,
+      "bytes": 1693
+    },
+    "graph-\u003Egroups": {
+      "microseconds": 24.8,
+      "bytes": 6626
+    },
+    "graph-\u003Eis_directed": {
+      "microseconds": 0.4,
+      "bytes": 229
+    },
+    "graph-\u003Eis_empty": {
+      "microseconds": 0.7,
+      "bytes": 234
+    },
+    "graph-\u003Emiddle": {
+      "microseconds": 29,
+      "bytes": 15225
+    },
+    "graph-\u003Eneighbours": {
+      "microseconds": 7,
+      "bytes": 4824
+    },
+    "graph-\u003Enodes": {
+      "microseconds": 3.2,
+      "bytes": 1522
+    },
+    "graph-\u003Eonly": {
+      "microseconds": 13.8,
+      "bytes": 3620
+    },
+    "graph-\u003Eorder": {
+      "microseconds": 10.4,
+      "bytes": 3412
+    },
+    "graph-\u003Epath": {
+      "microseconds": 13.4,
+      "bytes": 9492
+    },
+    "graph-\u003Epaths": {
+      "microseconds": 16.7,
+      "bytes": 10272
+    },
+    "graph-\u003Eposition": {
+      "microseconds": 5,
+      "bytes": 4544
+    },
+    "graph-\u003Eremove": {
+      "microseconds": 8.9,
+      "bytes": 1560
+    },
+    "graph-\u003Ereverse": {
+      "microseconds": 4.7,
+      "bytes": 3192
+    },
+    "graph-\u003Eshapes": {
+      "microseconds": 26,
+      "bytes": 25936
+    },
+    "graph-\u003Etree": {
+      "microseconds": 18.6,
+      "bytes": 8804
+    },
+    "graph-\u003Ewalk": {
+      "microseconds": 100,
+      "bytes": 282912
+    },
+    "grouped_query-\u003Eaverage": {
+      "microseconds": 39,
+      "bytes": 10276
+    },
+    "grouped_query-\u003Ecount": {
+      "microseconds": 27.9,
+      "bytes": 7500
+    },
+    "grouped_query-\u003Emax": {
+      "microseconds": 38.1,
+      "bytes": 10196
+    },
+    "grouped_query-\u003Emin": {
+      "microseconds": 30.3,
+      "bytes": 10196
+    },
+    "grouped_query-\u003Esum": {
+      "microseconds": 34.9,
+      "bytes": 9947
+    },
+    "hex-\u003Eto_number": {
+      "microseconds": 1.3,
+      "bytes": 234
+    },
+    "http_response-\u003Eheader": {
+      "microseconds": 0.5,
+      "bytes": 200
+    },
+    "http_response-\u003Ewith": {
+      "microseconds": 4.4,
+      "bytes": 1074
+    },
+    "http_response-\u003Ewithout": {
+      "microseconds": 4.2,
+      "bytes": 1480
+    },
+    "iban-\u003Eformatted": {
+      "microseconds": 0.9,
+      "bytes": 216
+    },
+    "ip-\u003Ein": {
+      "microseconds": 6.6,
+      "bytes": 2096
+    },
+    "job-\u003Edispatch": {
+      "microseconds": 11.4,
+      "bytes": 5084
+    },
+    "job-\u003Erun": {
+      "microseconds": 7.5,
+      "bytes": 3608
+    },
+    "latex-\u003Efind": {
+      "microseconds": 1.5,
+      "bytes": 976
+    },
+    "latex-\u003Einsert": {
+      "microseconds": 1.4,
+      "bytes": 376
+    },
+    "latex-\u003Epages": {
+      "microseconds": 58.8,
+      "bytes": 23240
+    },
+    "latex-\u003Ereplace": {
+      "microseconds": 3.2,
+      "bytes": 1840
+    },
+    "latex-\u003Esave": {
+      "microseconds": 176.2,
+      "bytes": 111392
+    },
+    "latex-\u003Ewords": {
+      "microseconds": 17.1,
+      "bytes": 6096
+    },
+    "list-\u003Eall": {
+      "microseconds": 10.1,
+      "bytes": 6410
+    },
+    "list-\u003Eany": {
+      "microseconds": 7.9,
+      "bytes": 5613
+    },
+    "list-\u003Eat": {
+      "microseconds": 1.7,
+      "bytes": 842
+    },
+    "list-\u003Eaverage": {
+      "microseconds": 3.7,
+      "bytes": 2322
+    },
+    "list-\u003Ecells": {
+      "microseconds": 6.4,
+      "bytes": 4081
+    },
+    "list-\u003Echunk": {
+      "microseconds": 2.5,
+      "bytes": 1062
+    },
+    "list-\u003Ecombinations": {
+      "microseconds": 4.3,
+      "bytes": 2304
+    },
+    "list-\u003Ecommon": {
+      "microseconds": 8.7,
+      "bytes": 4878
+    },
+    "list-\u003Econtains": {
+      "microseconds": 0.4,
+      "bytes": 507
+    },
+    "list-\u003Ecount": {
+      "microseconds": 0.2,
+      "bytes": 225
+    },
+    "list-\u003Ecount_by": {
+      "microseconds": 9.5,
+      "bytes": 6968
+    },
+    "list-\u003Ecount_of": {
+      "microseconds": 21.3,
+      "bytes": 32552
+    },
+    "list-\u003Edifference": {
+      "microseconds": 7.4,
+      "bytes": 3570
+    },
+    "list-\u003Eeach": {
+      "microseconds": 7.5,
+      "bytes": 5353
+    },
+    "list-\u003Efilter": {
+      "microseconds": 8.3,
+      "bytes": 8736
+    },
+    "list-\u003Efind": {
+      "microseconds": 7.7,
+      "bytes": 7734
+    },
+    "list-\u003Efirst": {
+      "microseconds": 0.1,
+      "bytes": 200
+    },
+    "list-\u003Eflat_map": {
+      "microseconds": 16.6,
+      "bytes": 8064
+    },
+    "list-\u003Eflatten": {
+      "microseconds": 2.5,
+      "bytes": 408
+    },
+    "list-\u003Egroup_by": {
+      "microseconds": 9.8,
+      "bytes": 6364
+    },
+    "list-\u003Eindex_of": {
+      "microseconds": 3.2,
+      "bytes": 2277
+    },
+    "list-\u003Einsert": {
+      "microseconds": 3.7,
+      "bytes": 1500
+    },
+    "list-\u003Eintersect": {
+      "microseconds": 8.6,
+      "bytes": 3884
+    },
+    "list-\u003Eis_empty": {
+      "microseconds": 0.1,
+      "bytes": 224
+    },
+    "list-\u003Ejoin": {
+      "microseconds": 0.7,
+      "bytes": 527
+    },
+    "list-\u003Elast": {
+      "microseconds": 0.5,
+      "bytes": 204
+    },
+    "list-\u003Emap": {
+      "microseconds": 3.5,
+      "bytes": 5307
+    },
+    "list-\u003Emax": {
+      "microseconds": 10.5,
+      "bytes": 5317
+    },
+    "list-\u003Emedian": {
+      "microseconds": 5.1,
+      "bytes": 1602
+    },
+    "list-\u003Emin": {
+      "microseconds": 3.7,
+      "bytes": 2850
+    },
+    "list-\u003Enumbers": {
+      "microseconds": 5.5,
+      "bytes": 1024
+    },
+    "list-\u003Eonly": {
+      "microseconds": 4.2,
+      "bytes": 3377
+    },
+    "list-\u003Epartition": {
+      "microseconds": 8.8,
+      "bytes": 7706
+    },
+    "list-\u003Epermutations": {
+      "microseconds": 3.3,
+      "bytes": 2550
+    },
+    "list-\u003Epluck": {
+      "microseconds": 3.9,
+      "bytes": 2702
+    },
+    "list-\u003Epop": {
+      "microseconds": 2.8,
+      "bytes": 352
+    },
+    "list-\u003Epositions_of": {
+      "microseconds": 5.1,
+      "bytes": 3232
+    },
+    "list-\u003Eprepend": {
+      "microseconds": 1.7,
+      "bytes": 346
+    },
+    "list-\u003Eproduct": {
+      "microseconds": 2.1,
+      "bytes": 1995
+    },
+    "list-\u003Epush": {
+      "microseconds": 0.2,
+      "bytes": 321
+    },
+    "list-\u003Ereduce": {
+      "microseconds": 4.4,
+      "bytes": 5453
+    },
+    "list-\u003Ereject": {
+      "microseconds": 6,
+      "bytes": 5965
+    },
+    "list-\u003Eremove": {
+      "microseconds": 1.9,
+      "bytes": 436
+    },
+    "list-\u003Eremove_at": {
+      "microseconds": 2.1,
+      "bytes": 1117
+    },
+    "list-\u003Ereplace_at": {
+      "microseconds": 3.6,
+      "bytes": 2337
+    },
+    "list-\u003Ereverse": {
+      "microseconds": 0.8,
+      "bytes": 288
+    },
+    "list-\u003Erotate": {
+      "microseconds": 2,
+      "bytes": 918
+    },
+    "list-\u003Escan": {
+      "microseconds": 5.8,
+      "bytes": 7836
+    },
+    "list-\u003Eshapes": {
+      "microseconds": 20.2,
+      "bytes": 21961
+    },
+    "list-\u003Eskip": {
+      "microseconds": 2.5,
+      "bytes": 1157
+    },
+    "list-\u003Eskip_while": {
+      "microseconds": 7.2,
+      "bytes": 6685
+    },
+    "list-\u003Eslice": {
+      "microseconds": 2.9,
+      "bytes": 759
+    },
+    "list-\u003Esort": {
+      "microseconds": 15,
+      "bytes": 7122
+    },
+    "list-\u003Esplit": {
+      "microseconds": 2.5,
+      "bytes": 2442
+    },
+    "list-\u003Estdev": {
+      "microseconds": 6,
+      "bytes": 1933
+    },
+    "list-\u003Esum": {
+      "microseconds": 2.4,
+      "bytes": 2626
+    },
+    "list-\u003Etake": {
+      "microseconds": 2.9,
+      "bytes": 986
+    },
+    "list-\u003Etake_while": {
+      "microseconds": 9.1,
+      "bytes": 7056
+    },
+    "list-\u003Eto_map": {
+      "microseconds": 7.5,
+      "bytes": 6493
+    },
+    "list-\u003Eunion": {
+      "microseconds": 4.7,
+      "bytes": 1608
+    },
+    "list-\u003Eunique": {
+      "microseconds": 2.9,
+      "bytes": 2403
+    },
+    "list-\u003Ewindow": {
+      "microseconds": 1.9,
+      "bytes": 1054
+    },
+    "list-\u003Ewithout": {
+      "microseconds": 10.8,
+      "bytes": 3544
+    },
+    "list-\u003Ezip": {
+      "microseconds": 2.8,
+      "bytes": 592
+    },
+    "locale-\u003Eformat": {
+      "microseconds": 3,
+      "bytes": 250
+    },
+    "logger-\u003Edebug": {
+      "microseconds": 7.2,
+      "bytes": 1624
+    },
+    "logger-\u003Eentries": {
+      "microseconds": 4.3,
+      "bytes": 1395
+    },
+    "logger-\u003Eerror": {
+      "microseconds": 8.4,
+      "bytes": 2785
+    },
+    "logger-\u003Efatal": {
+      "microseconds": 12.1,
+      "bytes": 4552
+    },
+    "logger-\u003Eflush": {
+      "microseconds": 1,
+      "bytes": 280
+    },
+    "logger-\u003Einfo": {
+      "microseconds": 9.5,
+      "bytes": 3561
+    },
+    "logger-\u003Eis_enabled": {
+      "microseconds": 7.4,
+      "bytes": 3961
+    },
+    "logger-\u003Elog": {
+      "microseconds": 17.5,
+      "bytes": 8056
+    },
+    "logger-\u003Enamed": {
+      "microseconds": 1.2,
+      "bytes": 264
+    },
+    "logger-\u003Etrace": {
+      "microseconds": 7.8,
+      "bytes": 2122
+    },
+    "logger-\u003Ewarn": {
+      "microseconds": 8.1,
+      "bytes": 2581
+    },
+    "logger-\u003Ewith": {
+      "microseconds": 1.6,
+      "bytes": 480
+    },
+    "loopback_json_connection-\u003Etransaction": {
+      "microseconds": 7.8,
+      "bytes": 2285
+    },
+    "loopback_json_stream-\u003Eread": {
+      "microseconds": 19.8,
+      "bytes": 2462
+    },
+    "loopback_json_stream-\u003Esend": {
+      "microseconds": 15.1,
+      "bytes": 1394
+    },
+    "map-\u003Eall": {
+      "microseconds": 6.8,
+      "bytes": 6174
+    },
+    "map-\u003Eany": {
+      "microseconds": 7.7,
+      "bytes": 7024
+    },
+    "map-\u003Ecount": {
+      "microseconds": 0.6,
+      "bytes": 230
+    },
+    "map-\u003Edeep_merge": {
+      "microseconds": 3,
+      "bytes": 642
+    },
+    "map-\u003Eentries": {
+      "microseconds": 2.6,
+      "bytes": 880
+    },
+    "map-\u003Efilter": {
+      "microseconds": 10.8,
+      "bytes": 8846
+    },
+    "map-\u003Efind": {
+      "microseconds": 6.5,
+      "bytes": 6739
+    },
+    "map-\u003Eget": {
+      "microseconds": 0.7,
+      "bytes": 202
+    },
+    "map-\u003Ehas": {
+      "microseconds": 0.6,
+      "bytes": 227
+    },
+    "map-\u003Eis_empty": {
+      "microseconds": 0.6,
+      "bytes": 234
+    },
+    "map-\u003Ekeys": {
+      "microseconds": 1.7,
+      "bytes": 438
+    },
+    "map-\u003Emap": {
+      "microseconds": 8.8,
+      "bytes": 7426
+    },
+    "map-\u003Emap_keys": {
+      "microseconds": 7.1,
+      "bytes": 6988
+    },
+    "map-\u003Emerge": {
+      "microseconds": 1,
+      "bytes": 508
+    },
+    "map-\u003Eomit": {
+      "microseconds": 4.3,
+      "bytes": 2132
+    },
+    "map-\u003Epick": {
+      "microseconds": 5,
+      "bytes": 2138
+    },
+    "map-\u003Ereduce": {
+      "microseconds": 8,
+      "bytes": 7684
+    },
+    "map-\u003Ereject": {
+      "microseconds": 7.7,
+      "bytes": 7354
+    },
+    "map-\u003Eremove": {
+      "microseconds": 1.1,
+      "bytes": 424
+    },
+    "map-\u003Eset": {
+      "microseconds": 1,
+      "bytes": 424
+    },
+    "map-\u003Esort": {
+      "microseconds": 15.7,
+      "bytes": 11292
+    },
+    "map-\u003Evalues": {
+      "microseconds": 1.1,
+      "bytes": 298
+    },
+    "markdown-\u003Efind": {
+      "microseconds": 1.6,
+      "bytes": 976
+    },
+    "markdown-\u003Einsert": {
+      "microseconds": 1.7,
+      "bytes": 352
+    },
+    "markdown-\u003Epages": {
+      "microseconds": 91.8,
+      "bytes": 35640
+    },
+    "markdown-\u003Ereplace": {
+      "microseconds": 4.6,
+      "bytes": 1880
+    },
+    "markdown-\u003Esave": {
+      "microseconds": 128.3,
+      "bytes": 29652
+    },
+    "markdown-\u003Ewords": {
+      "microseconds": 29.2,
+      "bytes": 5656
+    },
+    "mime-\u003Eis": {
+      "microseconds": 2,
+      "bytes": 1082
+    },
+    "model-\u003Eall": {
+      "microseconds": 26.3,
+      "bytes": 23762
+    },
+    "model-\u003Eaverage": {
+      "microseconds": 29,
+      "bytes": 10256
+    },
+    "model-\u003Echunk": {
+      "microseconds": 100.6,
+      "bytes": 44400
+    },
+    "model-\u003Ecount": {
+      "microseconds": 20.2,
+      "bytes": 7077
+    },
+    "model-\u003Ecreate": {
+      "microseconds": 351.1,
+      "bytes": 25254
+    },
+    "model-\u003Ecursor_paginate": {
+      "microseconds": 28.9,
+      "bytes": 16567
+    },
+    "model-\u003Efake": {
+      "microseconds": 224.8,
+      "bytes": 30254
+    },
+    "model-\u003Efake_many": {
+      "microseconds": 448.1,
+      "bytes": 67800
+    },
+    "model-\u003Efind": {
+      "microseconds": 31,
+      "bytes": 10658
+    },
+    "model-\u003Efind_or_fail": {
+      "microseconds": 27.3,
+      "bytes": 10544
+    },
+    "model-\u003Efirst": {
+      "microseconds": 29.1,
+      "bytes": 9252
+    },
+    "model-\u003Efirst_or_create": {
+      "microseconds": 106.7,
+      "bytes": 16265
+    },
+    "model-\u003Efirst_or_new": {
+      "microseconds": 24.7,
+      "bytes": 12628
+    },
+    "model-\u003Egroup_by": {
+      "microseconds": 11.2,
+      "bytes": 4681
+    },
+    "model-\u003Ein_random_order": {
+      "microseconds": 6.6,
+      "bytes": 1700
+    },
+    "model-\u003Einsert": {
+      "microseconds": 75.8,
+      "bytes": 43609
+    },
+    "model-\u003Elatest": {
+      "microseconds": 7.6,
+      "bytes": 3766
+    },
+    "model-\u003Emax": {
+      "microseconds": 29.9,
+      "bytes": 10224
+    },
+    "model-\u003Emin": {
+      "microseconds": 27.4,
+      "bytes": 10224
+    },
+    "model-\u003Eoffset": {
+      "microseconds": 7.6,
+      "bytes": 2336
+    },
+    "model-\u003Eoldest": {
+      "microseconds": 7.6,
+      "bytes": 3766
+    },
+    "model-\u003Eonly_trashed": {
+      "microseconds": 3.4,
+      "bytes": 1524
+    },
+    "model-\u003Eorder_by": {
+      "microseconds": 8.8,
+      "bytes": 4184
+    },
+    "model-\u003Epaginate": {
+      "microseconds": 59.3,
+      "bytes": 23312
+    },
+    "model-\u003Epluck": {
+      "microseconds": 25.7,
+      "bytes": 10428
+    },
+    "model-\u003Equery": {
+      "microseconds": 2.3,
+      "bytes": 1356
+    },
+    "model-\u003Eselect": {
+      "microseconds": 9.1,
+      "bytes": 4541
+    },
+    "model-\u003Esum": {
+      "microseconds": 29.3,
+      "bytes": 10341
+    },
+    "model-\u003Eupdate_or_create": {
+      "microseconds": 137.2,
+      "bytes": 21210
+    },
+    "model-\u003Eupsert": {
+      "microseconds": 72.3,
+      "bytes": 17776
+    },
+    "model-\u003Ewhen": {
+      "microseconds": 9.3,
+      "bytes": 5226
+    },
+    "model-\u003Ewhere": {
+      "microseconds": 6.3,
+      "bytes": 5449
+    },
+    "model-\u003Ewhere_not": {
+      "microseconds": 8.6,
+      "bytes": 5757
+    },
+    "model-\u003Ewith": {
+      "microseconds": 14.9,
+      "bytes": 4442
+    },
+    "model-\u003Ewith_count": {
+      "microseconds": 12.4,
+      "bytes": 4576
+    },
+    "model-\u003Ewith_trashed": {
+      "microseconds": 2.3,
+      "bytes": 1336
+    },
+    "money-\u003Eadd": {
+      "microseconds": 3.6,
+      "bytes": 1900
+    },
+    "money-\u003Eallocate": {
+      "microseconds": 8.4,
+      "bytes": 2251
+    },
+    "money-\u003Eformat": {
+      "microseconds": 6.9,
+      "bytes": 1492
+    },
+    "money-\u003Esplit": {
+      "microseconds": 10.8,
+      "bytes": 2934
+    },
+    "money-\u003Esubtract": {
+      "microseconds": 5.1,
+      "bytes": 1200
+    },
+    "money[]-\u003Etotal": {
+      "microseconds": 4.6,
+      "bytes": 1485
+    },
+    "number-\u003Eabs": {
+      "microseconds": 0.5,
+      "bytes": 229
+    },
+    "number-\u003Ebits": {
+      "microseconds": 4.4,
+      "bytes": 3224
+    },
+    "number-\u003Eceil": {
+      "microseconds": 0.5,
+      "bytes": 232
+    },
+    "number-\u003Eclamp": {
+      "microseconds": 1.8,
+      "bytes": 964
+    },
+    "number-\u003Edecrement": {
+      "microseconds": 0.6,
+      "bytes": 234
+    },
+    "number-\u003Efloor": {
+      "microseconds": 0.2,
+      "bytes": 224
+    },
+    "number-\u003Eformat": {
+      "microseconds": 2,
+      "bytes": 244
+    },
+    "number-\u003Eincrement": {
+      "microseconds": 0.5,
+      "bytes": 232
+    },
+    "number-\u003Eis_even": {
+      "microseconds": 0.4,
+      "bytes": 228
+    },
+    "number-\u003Eis_odd": {
+      "microseconds": 0.4,
+      "bytes": 229
+    },
+    "number-\u003Emax": {
+      "microseconds": 2.3,
+      "bytes": 1037
+    },
+    "number-\u003Emin": {
+      "microseconds": 1.5,
+      "bytes": 1037
+    },
+    "number-\u003Eround": {
+      "microseconds": 5.3,
+      "bytes": 1728
+    },
+    "number-\u003Esqrt": {
+      "microseconds": 0.6,
+      "bytes": 234
+    },
+    "number-\u003Etimes": {
+      "microseconds": 10.8,
+      "bytes": 7066
+    },
+    "number-\u003Eto_date": {
+      "microseconds": 1.6,
+      "bytes": 234
+    },
+    "number-\u003Eto_int": {
+      "microseconds": 0.9,
+      "bytes": 232
+    },
+    "number-\u003Eto_number": {
+      "microseconds": 0.3,
+      "bytes": 224
+    },
+    "page_visit-\u003Echange": {
+      "microseconds": 371.2,
+      "bytes": 411600
+    },
+    "page_visit-\u003Eclasses": {
+      "microseconds": 15.1,
+      "bytes": 11310
+    },
+    "page_visit-\u003Eclick": {
+      "microseconds": 832.6,
+      "bytes": 1085845
+    },
+    "page_visit-\u003Efill": {
+      "microseconds": 2.2,
+      "bytes": 1286
+    },
+    "page_visit-\u003Epress": {
+      "microseconds": 392,
+      "bytes": 723144
+    },
+    "page_visit-\u003Esubmit": {
+      "microseconds": 939,
+      "bytes": 579786
+    },
+    "password-\u003Ehash": {
+      "microseconds": 229.2,
+      "bytes": 5686
+    },
+    "password-\u003Eis_strong": {
+      "microseconds": 14,
+      "bytes": 4773
+    },
+    "password-\u003Eneeds_rehash": {
+      "microseconds": 7.3,
+      "bytes": 1544
+    },
+    "password-\u003Ereveal": {
+      "microseconds": 1.1,
+      "bytes": 216
+    },
+    "password-\u003Estrength": {
+      "microseconds": 11.9,
+      "bytes": 4908
+    },
+    "password-\u003Everify": {
+      "microseconds": 72.1,
+      "bytes": 2546
+    },
+    "password_hash-\u003Eneeds_rehash": {
+      "microseconds": 10.2,
+      "bytes": 3498
+    },
+    "password_hash-\u003Everify": {
+      "microseconds": 275.3,
+      "bytes": 1890
+    },
+    "phone-\u003Etel": {
+      "microseconds": 1,
+      "bytes": 272
+    },
+    "progress_bar-\u003Eadvance": {
+      "microseconds": 4,
+      "bytes": 1288
+    },
+    "query-\u003Eattach": {
+      "microseconds": 265.7,
+      "bytes": 17543
+    },
+    "query-\u003Eaverage": {
+      "microseconds": 18.1,
+      "bytes": 8456
+    },
+    "query-\u003Echunk": {
+      "microseconds": 58.7,
+      "bytes": 28477
+    },
+    "query-\u003Ecount": {
+      "microseconds": 17.1,
+      "bytes": 6461
+    },
+    "query-\u003Ecreate": {
+      "microseconds": 241.7,
+      "bytes": 24308
+    },
+    "query-\u003Ecursor_paginate": {
+      "microseconds": 29.3,
+      "bytes": 20432
+    },
+    "query-\u003Edecrement": {
+      "microseconds": 138.9,
+      "bytes": 8734
+    },
+    "query-\u003Edelete": {
+      "microseconds": 176.7,
+      "bytes": 7324
+    },
+    "query-\u003Edetach": {
+      "microseconds": 193.9,
+      "bytes": 8296
+    },
+    "query-\u003Edistinct": {
+      "microseconds": 0.5,
+      "bytes": 384
+    },
+    "query-\u003Eexists": {
+      "microseconds": 16.2,
+      "bytes": 7238
+    },
+    "query-\u003Efind": {
+      "microseconds": 12.8,
+      "bytes": 9144
+    },
+    "query-\u003Efind_or_fail": {
+      "microseconds": 36.5,
+      "bytes": 9812
+    },
+    "query-\u003Efirst": {
+      "microseconds": 22.4,
+      "bytes": 8986
+    },
+    "query-\u003Efirst_or_fail": {
+      "microseconds": 30,
+      "bytes": 9209
+    },
+    "query-\u003Eforce_delete": {
+      "microseconds": 202.9,
+      "bytes": 5924
+    },
+    "query-\u003Eget": {
+      "microseconds": 86.8,
+      "bytes": 20413
+    },
+    "query-\u003Egroup_by": {
+      "microseconds": 4.6,
+      "bytes": 3136
+    },
+    "query-\u003Ein_random_order": {
+      "microseconds": 1.5,
+      "bytes": 544
+    },
+    "query-\u003Eincrement": {
+      "microseconds": 190.8,
+      "bytes": 9960
+    },
+    "query-\u003Einsert": {
+      "microseconds": 326.5,
+      "bytes": 10768
+    },
+    "query-\u003Elatest": {
+      "microseconds": 1.7,
+      "bytes": 736
+    },
+    "query-\u003Elimit": {
+      "microseconds": 1.1,
+      "bytes": 384
+    },
+    "query-\u003Elock_for_update": {
+      "microseconds": 1,
+      "bytes": 384
+    },
+    "query-\u003Emax": {
+      "microseconds": 26,
+      "bytes": 8396
+    },
+    "query-\u003Emin": {
+      "microseconds": 23.9,
+      "bytes": 8420
+    },
+    "query-\u003Eoffset": {
+      "microseconds": 1.8,
+      "bytes": 389
+    },
+    "query-\u003Eoldest": {
+      "microseconds": 4.8,
+      "bytes": 2792
+    },
+    "query-\u003Eonly_trashed": {
+      "microseconds": 0.7,
+      "bytes": 368
+    },
+    "query-\u003Eor_where": {
+      "microseconds": 5.6,
+      "bytes": 3862
+    },
+    "query-\u003Eorder_by": {
+      "microseconds": 6.3,
+      "bytes": 3406
+    },
+    "query-\u003Epaginate": {
+      "microseconds": 47.2,
+      "bytes": 22293
+    },
+    "query-\u003Epluck": {
+      "microseconds": 24.6,
+      "bytes": 9705
+    },
+    "query-\u003Erestore": {
+      "microseconds": 166.5,
+      "bytes": 6788
+    },
+    "query-\u003Eselect": {
+      "microseconds": 7,
+      "bytes": 3256
+    },
+    "query-\u003Eskip_locked": {
+      "microseconds": 0.6,
+      "bytes": 384
+    },
+    "query-\u003Esole": {
+      "microseconds": 25.9,
+      "bytes": 15660
+    },
+    "query-\u003Esql": {
+      "microseconds": 2.5,
+      "bytes": 1960
+    },
+    "query-\u003Esum": {
+      "microseconds": 20,
+      "bytes": 9211
+    },
+    "query-\u003Esync": {
+      "microseconds": 186.7,
+      "bytes": 27580
+    },
+    "query-\u003Etoggle": {
+      "microseconds": 240.5,
+      "bytes": 22362
+    },
+    "query-\u003Eupdate": {
+      "microseconds": 156.2,
+      "bytes": 10421
+    },
+    "query-\u003Eupsert": {
+      "microseconds": 377.3,
+      "bytes": 7920
+    },
+    "query-\u003Evalue": {
+      "microseconds": 23.3,
+      "bytes": 10722
+    },
+    "query-\u003Ewhen": {
+      "microseconds": 13,
+      "bytes": 3560
+    },
+    "query-\u003Ewhere": {
+      "microseconds": 5.8,
+      "bytes": 3273
+    },
+    "query-\u003Ewhere_not": {
+      "microseconds": 4.9,
+      "bytes": 3224
+    },
+    "query-\u003Ewith": {
+      "microseconds": 9.6,
+      "bytes": 3152
+    },
+    "query-\u003Ewith_trashed": {
+      "microseconds": 0.7,
+      "bytes": 368
+    },
+    "queue-\u003Ebatch": {
+      "microseconds": 3.5,
+      "bytes": 2316
+    },
+    "queue-\u003Eclear": {
+      "microseconds": 3.4,
+      "bytes": 2280
+    },
+    "queue-\u003Efailed": {
+      "microseconds": 5.9,
+      "bytes": 2944
+    },
+    "queue-\u003Eremove": {
+      "microseconds": 6.8,
+      "bytes": 8208
+    },
+    "queue-\u003Eretry": {
+      "microseconds": 5.1,
+      "bytes": 3184
+    },
+    "queue-\u003Esize": {
+      "microseconds": 7.9,
+      "bytes": 4512
+    },
+    "queue-\u003Ewaiting": {
+      "microseconds": 11.6,
+      "bytes": 10056
+    },
+    "random_generator-\u003Efloat": {
+      "microseconds": 0.7,
+      "bytes": 240
+    },
+    "random_generator-\u003Eint": {
+      "microseconds": 2.1,
+      "bytes": 1200
+    },
+    "random_generator-\u003Enext": {
+      "microseconds": 0.4,
+      "bytes": 240
+    },
+    "random_generator-\u003Epick": {
+      "microseconds": 1.9,
+      "bytes": 216
+    },
+    "random_generator-\u003Eshuffle": {
+      "microseconds": 2.4,
+      "bytes": 304
+    },
+    "rate_limit-\u003Eattempt": {
+      "microseconds": 8.8,
+      "bytes": 6168
+    },
+    "rate_limit-\u003Eavailable_in": {
+      "microseconds": 1.8,
+      "bytes": 592
+    },
+    "rate_limit-\u003Eclear": {
+      "microseconds": 0.7,
+      "bytes": 200
+    },
+    "rate_limit-\u003Ehit": {
+      "microseconds": 2.8,
+      "bytes": 539
+    },
+    "rate_limit-\u003Eis_limited": {
+      "microseconds": 0.6,
+      "bytes": 224
+    },
+    "rate_limit-\u003Eremaining": {
+      "microseconds": 0.8,
+      "bytes": 224
+    },
+    "record-\u003Edecrement": {
+      "microseconds": 143.1,
+      "bytes": 18757
+    },
+    "record-\u003Edelete": {
+      "microseconds": 252,
+      "bytes": 12258
+    },
+    "record-\u003Edirty": {
+      "microseconds": 2.8,
+      "bytes": 560
+    },
+    "record-\u003Eforce_delete": {
+      "microseconds": 248.1,
+      "bytes": 7428
+    },
+    "record-\u003Efresh": {
+      "microseconds": 32.5,
+      "bytes": 11636
+    },
+    "record-\u003Eincrement": {
+      "microseconds": 222.2,
+      "bytes": 20960
+    },
+    "record-\u003Eis": {
+      "microseconds": 0.8,
+      "bytes": 229
+    },
+    "record-\u003Eis_dirty": {
+      "microseconds": 3.5,
+      "bytes": 1194
+    },
+    "record-\u003Eis_saved": {
+      "microseconds": 0.7,
+      "bytes": 236
+    },
+    "record-\u003Eload": {
+      "microseconds": 43.9,
+      "bytes": 13920
+    },
+    "record-\u003Ereplicate": {
+      "microseconds": 16.4,
+      "bytes": 10584
+    },
+    "record-\u003Erestore": {
+      "microseconds": 241.2,
+      "bytes": 11384
+    },
+    "record-\u003Esave": {
+      "microseconds": 186.9,
+      "bytes": 10941
+    },
+    "record-\u003Etouch": {
+      "microseconds": 174.5,
+      "bytes": 10836
+    },
+    "record-\u003Eupdate": {
+      "microseconds": 65.7,
+      "bytes": 12294
+    },
+    "regex-\u003Ematch": {
+      "microseconds": 7.7,
+      "bytes": 3442
+    },
+    "regex-\u003Ematch_all": {
+      "microseconds": 6.2,
+      "bytes": 4187
+    },
+    "regex-\u003Ereplace": {
+      "microseconds": 11.9,
+      "bytes": 8980
+    },
+    "regex-\u003Esplit": {
+      "microseconds": 5.5,
+      "bytes": 2232
+    },
+    "regex-\u003Etest": {
+      "microseconds": 2.6,
+      "bytes": 2022
+    },
+    "response-\u003Echeck": {
+      "microseconds": 8.1,
+      "bytes": 4008
+    },
+    "response-\u003Eheader": {
+      "microseconds": 1.2,
+      "bytes": 344
+    },
+    "semver-\u003Ebump": {
+      "microseconds": 3.3,
+      "bytes": 2532
+    },
+    "semver-\u003Ecompare": {
+      "microseconds": 2.6,
+      "bytes": 2042
+    },
+    "semver-\u003Esatisfies": {
+      "microseconds": 8.5,
+      "bytes": 3166
+    },
+    "semver[]-\u003Elatest": {
+      "microseconds": 2.8,
+      "bytes": 508
+    },
+    "session-\u003Eall": {
+      "microseconds": 0.4,
+      "bytes": 348
+    },
+    "session-\u003Eclear": {
+      "microseconds": 0.5,
+      "bytes": 224
+    },
+    "session-\u003Eflash": {
+      "microseconds": 21.1,
+      "bytes": 4208
+    },
+    "session-\u003Eget": {
+      "microseconds": 1.2,
+      "bytes": 272
+    },
+    "session-\u003Ehas": {
+      "microseconds": 1.4,
+      "bytes": 224
+    },
+    "session-\u003Epull": {
+      "microseconds": 1.4,
+      "bytes": 380
+    },
+    "session-\u003Eregenerate": {
+      "microseconds": 0.3,
+      "bytes": 200
+    },
+    "session-\u003Eremove": {
+      "microseconds": 0.3,
+      "bytes": 224
+    },
+    "session-\u003Eset": {
+      "microseconds": 19.1,
+      "bytes": 3377
+    },
+    "set-\u003Eadd": {
+      "microseconds": 1.3,
+      "bytes": 763
+    },
+    "set-\u003Eall": {
+      "microseconds": 18.4,
+      "bytes": 7834
+    },
+    "set-\u003Eany": {
+      "microseconds": 9.4,
+      "bytes": 5869
+    },
+    "set-\u003Eaverage": {
+      "microseconds": 6.4,
+      "bytes": 1080
+    },
+    "set-\u003Econtains": {
+      "microseconds": 1.1,
+      "bytes": 250
+    },
+    "set-\u003Ecount": {
+      "microseconds": 0.6,
+      "bytes": 226
+    },
+    "set-\u003Ecount_by": {
+      "microseconds": 12.4,
+      "bytes": 8664
+    },
+    "set-\u003Edifference": {
+      "microseconds": 8.4,
+      "bytes": 3500
+    },
+    "set-\u003Eeach": {
+      "microseconds": 15.3,
+      "bytes": 7132
+    },
+    "set-\u003Efilter": {
+      "microseconds": 21.1,
+      "bytes": 8784
+    },
+    "set-\u003Efind": {
+      "microseconds": 9.5,
+      "bytes": 8586
+    },
+    "set-\u003Egroup_by": {
+      "microseconds": 12.8,
+      "bytes": 8864
+    },
+    "set-\u003Eintersect": {
+      "microseconds": 5.1,
+      "bytes": 1701
+    },
+    "set-\u003Eis_empty": {
+      "microseconds": 0.7,
+      "bytes": 232
+    },
+    "set-\u003Eis_subset": {
+      "microseconds": 3.9,
+      "bytes": 2625
+    },
+    "set-\u003Ejoin": {
+      "microseconds": 1.9,
+      "bytes": 750
+    },
+    "set-\u003Emap": {
+      "microseconds": 8.4,
+      "bytes": 8450
+    },
+    "set-\u003Emax": {
+      "microseconds": 7.7,
+      "bytes": 4237
+    },
+    "set-\u003Emin": {
+      "microseconds": 4.6,
+      "bytes": 3226
+    },
+    "set-\u003Eoverlaps": {
+      "microseconds": 1,
+      "bytes": 308
+    },
+    "set-\u003Ereduce": {
+      "microseconds": 10.9,
+      "bytes": 8920
+    },
+    "set-\u003Ereject": {
+      "microseconds": 12.4,
+      "bytes": 9440
+    },
+    "set-\u003Eremove": {
+      "microseconds": 3.3,
+      "bytes": 552
+    },
+    "set-\u003Esort": {
+      "microseconds": 6.3,
+      "bytes": 3376
+    },
+    "set-\u003Esum": {
+      "microseconds": 3.2,
+      "bytes": 3046
+    },
+    "set-\u003Eunion": {
+      "microseconds": 2.3,
+      "bytes": 890
+    },
+    "slash_path-\u003Eis_within": {
+      "microseconds": 4.6,
+      "bytes": 2077
+    },
+    "slash_path-\u003Ejoin": {
+      "microseconds": 2.4,
+      "bytes": 2192
+    },
+    "statement AddField": {
+      "microseconds": 0.6,
+      "bytes": 924
+    },
+    "statement AddIndex": {
+      "microseconds": 0.3,
+      "bytes": 488
+    },
+    "statement ChangeField": {
+      "microseconds": 0.5,
+      "bytes": 880
+    },
+    "statement CreateTable": {
+      "microseconds": 2.9,
+      "bytes": 2115
+    },
+    "statement DropField": {
+      "microseconds": 0.8,
+      "bytes": 232
+    },
+    "statement Field": {
+      "microseconds": 1,
+      "bytes": 1009
+    },
+    "statement Get": {
+      "microseconds": 2.7,
+      "bytes": 3540
+    },
+    "statement Group": {
+      "microseconds": 2.1,
+      "bytes": 2171
+    },
+    "statement Index": {
+      "microseconds": 0.8,
+      "bytes": 516
+    },
+    "statement Migration": {
+      "microseconds": 2.8,
+      "bytes": 1533
+    },
+    "statement ModelUpdate": {
+      "microseconds": 3.8,
+      "bytes": 3216
+    },
+    "statement Post": {
+      "microseconds": 1.8,
+      "bytes": 3372
+    },
+    "statement Routes": {
+      "microseconds": 3.5,
+      "bytes": 1164
+    },
+    "statement after_each": {
+      "microseconds": 0.8,
+      "bytes": 240
+    },
+    "statement alert": {
+      "microseconds": 11.1,
+      "bytes": 1976
+    },
+    "statement before_each": {
+      "microseconds": 0.9,
+      "bytes": 240
+    },
+    "statement bullets": {
+      "microseconds": 11.2,
+      "bytes": 1608
+    },
+    "statement call": {
+      "microseconds": 5.6,
+      "bytes": 5528
+    },
+    "statement capture": {
+      "microseconds": 87.8,
+      "bytes": 14176
+    },
+    "statement clear": {
+      "microseconds": 0.5,
+      "bytes": 152
+    },
+    "statement collection": {
+      "microseconds": 10.3,
+      "bytes": 4884
+    },
+    "statement config": {
+      "microseconds": 18.5,
+      "bytes": 7254
+    },
+    "statement confirm": {
+      "microseconds": 6.7,
+      "bytes": 792
+    },
+    "statement const": {
+      "microseconds": 3.5,
+      "bytes": 7535
+    },
+    "statement css_text": {
+      "microseconds": 17.7,
+      "bytes": 5256
+    },
+    "statement describe": {
+      "microseconds": 2.2,
+      "bytes": 2153
+    },
+    "statement detail": {
+      "microseconds": 14.3,
+      "bytes": 4272
+    },
+    "statement echo": {
+      "microseconds": 5.4,
+      "bytes": 17860
+    },
+    "statement enum": {
+      "microseconds": 8,
+      "bytes": 2617
+    },
+    "statement error": {
+      "microseconds": 7.5,
+      "bytes": 3855
+    },
+    "statement exit": {
+      "microseconds": 9.4,
+      "bytes": 933
+    },
+    "statement expect": {
+      "microseconds": 3.6,
+      "bytes": 6738
+    },
+    "statement expect_error": {
+      "microseconds": 7,
+      "bytes": 3663
+    },
+    "statement extend": {
+      "microseconds": 259.9,
+      "bytes": 510119
+    },
+    "statement for": {
+      "microseconds": 23.3,
+      "bytes": 17780
+    },
+    "statement guard": {
+      "microseconds": 2.2,
+      "bytes": 584
+    },
+    "statement heading": {
+      "microseconds": 8.4,
+      "bytes": 912
+    },
+    "statement if": {
+      "microseconds": 6.1,
+      "bytes": 1776
+    },
+    "statement import": {
+      "microseconds": 0.4,
+      "bytes": 680
+    },
+    "statement info": {
+      "microseconds": 14.8,
+      "bytes": 1696
+    },
+    "statement input": {
+      "microseconds": 5.2,
+      "bytes": 802
+    },
+    "statement job": {
+      "microseconds": 6.2,
+      "bytes": 5024
+    },
+    "statement let": {
+      "microseconds": 9.9,
+      "bytes": 6565
+    },
+    "statement locale": {
+      "microseconds": 8.3,
+      "bytes": 2764
+    },
+    "statement log": {
+      "microseconds": 40.2,
+      "bytes": 9072
+    },
+    "statement log_provider": {
+      "microseconds": 9.3,
+      "bytes": 4482
+    },
+    "statement match": {
+      "microseconds": 8.4,
+      "bytes": 18139
+    },
+    "statement menu": {
+      "microseconds": 11.5,
+      "bytes": 2428
+    },
+    "statement model": {
+      "microseconds": 9,
+      "bytes": 11167
+    },
+    "statement pause": {
+      "microseconds": 3.4,
+      "bytes": 576
+    },
+    "statement progress": {
+      "microseconds": 5.8,
+      "bytes": 1194
+    },
+    "statement return": {
+      "microseconds": 2.4,
+      "bytes": 530
+    },
+    "statement slot": {
+      "microseconds": 0.9,
+      "bytes": 856
+    },
+    "statement spawn": {
+      "microseconds": 87.3,
+      "bytes": 1056
+    },
+    "statement statements": {
+      "microseconds": 4.8,
+      "bytes": 22852
+    },
+    "statement strict": {
+      "microseconds": 0.4,
+      "bytes": 152
+    },
+    "statement success": {
+      "microseconds": 7.3,
+      "bytes": 1696
+    },
+    "statement table": {
+      "microseconds": 56,
+      "bytes": 7496
+    },
+    "statement task": {
+      "microseconds": 15.1,
+      "bytes": 11272
+    },
+    "statement test": {
+      "microseconds": 0.6,
+      "bytes": 958
+    },
+    "statement throw": {
+      "microseconds": 8.1,
+      "bytes": 2516
+    },
+    "statement transaction": {
+      "microseconds": 31,
+      "bytes": 13574
+    },
+    "statement try": {
+      "microseconds": 15.4,
+      "bytes": 9128
+    },
+    "statement type": {
+      "microseconds": 5.9,
+      "bytes": 8561
+    },
+    "statement wait": {
+      "microseconds": 3054.5,
+      "bytes": 877
+    },
+    "statement warn": {
+      "microseconds": 8.6,
+      "bytes": 1696
+    },
+    "statement while": {
+      "microseconds": 21.8,
+      "bytes": 6120
+    },
+    "storage-\u003Eclear": {
+      "microseconds": 13.8,
+      "bytes": 1600
+    },
+    "storage-\u003Ecopy": {
+      "microseconds": 14.7,
+      "bytes": 1528
+    },
+    "storage-\u003Edelete": {
+      "microseconds": 33.8,
+      "bytes": 764
+    },
+    "storage-\u003Eexists": {
+      "microseconds": 2.6,
+      "bytes": 1040
+    },
+    "storage-\u003Efile": {
+      "microseconds": 1.2,
+      "bytes": 576
+    },
+    "storage-\u003Efolder": {
+      "microseconds": 1.6,
+      "bytes": 532
+    },
+    "storage-\u003Elist": {
+      "microseconds": 12,
+      "bytes": 3225
+    },
+    "storage-\u003Emove": {
+      "microseconds": 9.9,
+      "bytes": 1400
+    },
+    "storage-\u003Epath_of": {
+      "microseconds": 1.4,
+      "bytes": 584
+    },
+    "storage-\u003Eread": {
+      "microseconds": 6.5,
+      "bytes": 7596
+    },
+    "storage-\u003Ewrite": {
+      "microseconds": 28.6,
+      "bytes": 8902
+    },
+    "string-\u003Eafter": {
+      "microseconds": 0.3,
+      "bytes": 1761
+    },
+    "string-\u003Ebefore": {
+      "microseconds": 7,
+      "bytes": 2929
+    },
+    "string-\u003Eblocks": {
+      "microseconds": 4.5,
+      "bytes": 462
+    },
+    "string-\u003Ecapitalize": {
+      "microseconds": 1.2,
+      "bytes": 301
+    },
+    "string-\u003Ecase": {
+      "microseconds": 6.7,
+      "bytes": 3498
+    },
+    "string-\u003Echars": {
+      "microseconds": 0.2,
+      "bytes": 654
+    },
+    "string-\u003Econtains": {
+      "microseconds": 0.3,
+      "bytes": 250
+    },
+    "string-\u003Ecount": {
+      "microseconds": 0.1,
+      "bytes": 224
+    },
+    "string-\u003Ecount_of": {
+      "microseconds": 0.1,
+      "bytes": 239
+    },
+    "string-\u003Eends_with": {
+      "microseconds": 0.7,
+      "bytes": 243
+    },
+    "string-\u003Eescape": {
+      "microseconds": 1.7,
+      "bytes": 536
+    },
+    "string-\u003Efind_all": {
+      "microseconds": 16.8,
+      "bytes": 3592
+    },
+    "string-\u003Efirst": {
+      "microseconds": 0.5,
+      "bytes": 299
+    },
+    "string-\u003Efrom_base64": {
+      "microseconds": 1.3,
+      "bytes": 280
+    },
+    "string-\u003Egrid": {
+      "microseconds": 1.6,
+      "bytes": 1126
+    },
+    "string-\u003Ehighlight": {
+      "microseconds": 4.1,
+      "bytes": 1599
+    },
+    "string-\u003Ehmac": {
+      "microseconds": 10.7,
+      "bytes": 2955
+    },
+    "string-\u003Eindex_of": {
+      "microseconds": 2.1,
+      "bytes": 1442
+    },
+    "string-\u003Eis_blank": {
+      "microseconds": 0.4,
+      "bytes": 227
+    },
+    "string-\u003Eis_empty": {
+      "microseconds": 0.3,
+      "bytes": 225
+    },
+    "string-\u003Eis_numeric": {
+      "microseconds": 0.5,
+      "bytes": 232
+    },
+    "string-\u003Elast": {
+      "microseconds": 3.4,
+      "bytes": 298
+    },
+    "string-\u003Elines": {
+      "microseconds": 0.4,
+      "bytes": 727
+    },
+    "string-\u003Elower": {
+      "microseconds": 0.2,
+      "bytes": 222
+    },
+    "string-\u003Emarkdown_escape": {
+      "microseconds": 1.2,
+      "bytes": 376
+    },
+    "string-\u003Emask": {
+      "microseconds": 8.4,
+      "bytes": 3478
+    },
+    "string-\u003Ematches": {
+      "microseconds": 3.7,
+      "bytes": 2119
+    },
+    "string-\u003Emd5": {
+      "microseconds": 5.3,
+      "bytes": 458
+    },
+    "string-\u003Enormalize_unicode": {
+      "microseconds": 7.1,
+      "bytes": 3408
+    },
+    "string-\u003Enumbers": {
+      "microseconds": 3.4,
+      "bytes": 1312
+    },
+    "string-\u003Epad": {
+      "microseconds": 8.2,
+      "bytes": 3428
+    },
+    "string-\u003Erepeat": {
+      "microseconds": 0.4,
+      "bytes": 547
+    },
+    "string-\u003Ereplace": {
+      "microseconds": 2.3,
+      "bytes": 1466
+    },
+    "string-\u003Ereverse": {
+      "microseconds": 3.2,
+      "bytes": 488
+    },
+    "string-\u003Esha1": {
+      "microseconds": 5.1,
+      "bytes": 494
+    },
+    "string-\u003Esha256": {
+      "microseconds": 1.7,
+      "bytes": 597
+    },
+    "string-\u003Esha512": {
+      "microseconds": 2.9,
+      "bytes": 886
+    },
+    "string-\u003Eshapes": {
+      "microseconds": 20.6,
+      "bytes": 28544
+    },
+    "string-\u003Eslice": {
+      "microseconds": 0.7,
+      "bytes": 745
+    },
+    "string-\u003Esplit": {
+      "microseconds": 1.4,
+      "bytes": 474
+    },
+    "string-\u003Esquish": {
+      "microseconds": 3.2,
+      "bytes": 1874
+    },
+    "string-\u003Estarts_with": {
+      "microseconds": 0.1,
+      "bytes": 224
+    },
+    "string-\u003Estrip": {
+      "microseconds": 3.9,
+      "bytes": 2338
+    },
+    "string-\u003Etitle": {
+      "microseconds": 2.8,
+      "bytes": 402
+    },
+    "string-\u003Eto_base64": {
+      "microseconds": 2.3,
+      "bytes": 796
+    },
+    "string-\u003Eto_bool": {
+      "microseconds": 0.9,
+      "bytes": 234
+    },
+    "string-\u003Eto_date": {
+      "microseconds": 1.8,
+      "bytes": 270
+    },
+    "string-\u003Eto_int": {
+      "microseconds": 0.5,
+      "bytes": 262
+    },
+    "string-\u003Eto_number": {
+      "microseconds": 0.9,
+      "bytes": 226
+    },
+    "string-\u003Etrim": {
+      "microseconds": 0.1,
+      "bytes": 213
+    },
+    "string-\u003Etruncate": {
+      "microseconds": 2.3,
+      "bytes": 920
+    },
+    "string-\u003Eupper": {
+      "microseconds": 1,
+      "bytes": 416
+    },
+    "string-\u003Eurl_decode": {
+      "microseconds": 3,
+      "bytes": 256
+    },
+    "string-\u003Eurl_encode": {
+      "microseconds": 4.5,
+      "bytes": 268
+    },
+    "string-\u003Ewords": {
+      "microseconds": 5,
+      "bytes": 1136
+    },
+    "string-\u003Ewrap": {
+      "microseconds": 9.7,
+      "bytes": 3058
+    },
+    "timezone-\u003Econvert": {
+      "microseconds": 2.9,
+      "bytes": 346
+    },
+    "timezone-\u003Eis_dst": {
+      "microseconds": 2.5,
+      "bytes": 346
+    },
+    "timezone-\u003Enow": {
+      "microseconds": 1.2,
+      "bytes": 234
+    },
+    "timezone-\u003Eoffset": {
+      "microseconds": 3.6,
+      "bytes": 394
+    },
+    "type-\u003Echeck": {
+      "microseconds": 14.5,
+      "bytes": 10689
+    },
+    "type-\u003Eis": {
+      "microseconds": 0.8,
+      "bytes": 305
+    },
+    "type-\u003Eschema": {
+      "microseconds": 7,
+      "bytes": 2106
+    },
+    "url-\u003Ejoin": {
+      "microseconds": 6.4,
+      "bytes": 3630
+    },
+    "url-\u003Ewith": {
+      "microseconds": 6.8,
+      "bytes": 5014
+    },
+    "url-\u003Ewithout": {
+      "microseconds": 5.9,
+      "bytes": 4986
+    },
+    "users-\u003Eall": {
+      "microseconds": 37,
+      "bytes": 23992
+    },
+    "users-\u003Ecount": {
+      "microseconds": 16.2,
+      "bytes": 6564
+    },
+    "users-\u003Edelete": {
+      "microseconds": 90.2,
+      "bytes": 11688
+    },
+    "users-\u003Efind": {
+      "microseconds": 5.7,
+      "bytes": 4128
+    },
+    "users-\u003Efind_email": {
+      "microseconds": 22.2,
+      "bytes": 12116
+    },
+    "users-\u003Eset_password": {
+      "microseconds": 466.7,
+      "bytes": 19992
+    },
+    "users-\u003Eupdate": {
+      "microseconds": 83.8,
+      "bytes": 22184
+    },
+    "users-\u003Everify": {
+      "microseconds": 143.4,
+      "bytes": 14286
+    }
+  }
+}

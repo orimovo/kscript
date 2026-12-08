@@ -77,6 +77,18 @@ Changes to user-facing language syntax, component directives, fields and package
 
 For fields with a declared or inferred type, check that incompatible values stay out of the list. For enum fields, assert the exact allowed choices. When a change affects trigger characters, embedded languages, snippets or highlighting, exercise it through the VS Code extension too.
 
+### Performance budgets
+
+Every built-in method, command and statement has a performance budget in [`benchmarks/budgets.json`](../benchmarks/budgets.json): what one call cost when it was recorded, as its own time on the reference machine and the bytes it allocated itself. `BuiltInBudgetTests` times the same calls again in CI's `Budgets (linux)` job, in a test process of its own, from the method guides' examples, the docs' runnable examples and the samples' tests, and fails when a call allocates more than 1.25 times its bytes, or takes more than 3 times its time once the time is scaled to how fast the runner is (`MachineSpeed`). A new built-in fails the same test until it has a budget, so give it an example that calls it and record the budgets:
+
+```sh
+KSCRIPT_RECORD_BUDGETS=1 dotnet test KScript.Tests -c Release --filter BuiltInBudgetTests
+```
+
+Commit the file: its diff shows every budget that moved. `KSCRIPT_CHECK_BUDGETS=1` in place of `KSCRIPT_RECORD_BUDGETS=1` checks them as CI does. When one moves because a built-in is slower or bigger on purpose, say why in the pull request.
+
+The language's syntax is held to `budget(...)` blocks in [`samples/scripts/tests/performance/`](../samples/scripts/tests/performance) instead (see [Performance budgets](testing.md#performance-budgets)). `BudgetSyntaxTests` fails while any kind of expression, operator or flow statement runs in none of them, so new syntax comes with a budget too.
+
 ### CI jobs
 
 Every push to `master` and every pull request runs [the CI workflow](../.github/workflows/ci.yml), which restores, builds and tests the solution in Release mode, runs `samples/scripts/oldest.kscript`, checks the sample scripts with `kscript check`, checks their formatting with `kscript fmt --check` and runs their KScript tests with `kscript test`, on three platforms:

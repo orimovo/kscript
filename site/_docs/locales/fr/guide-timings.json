@@ -78,6 +78,7 @@
 "hBMs4TGkOHWG416Cf_ZljU":"<a href=\"../../guide/timings/timing-tests-checks-and-servers.html\">Mesurer les tests, les vérifications et les serveurs</a>",
 "hR9E78nbQSPxmu4QHvxwK5":"<code>--timings</code> fonctionne avec les commandes de kscript comme avec les scripts. Après une commande, il peut se placer n'importe où :",
 "hq-PYKINCtpC_MbeLEdP4k":"<a href=\"../../guide/timings/introduction.html\" aria-current=\"page\">Introduction</a>",
+"i12fMgdjz6yEs1bYDh5vtw":"Le fichier <code>.json</code> ressemble à ceci, avec les temps en millisecondes (<code>_ms</code>) et les mêmes noms que le résumé. <code>self_bytes</code> est la mémoire allouée par les appels d'un nom eux-mêmes, sans compter les appels qu'ils ont faits :",
 "iFLpUD-H5n9eJ7iyqdW_tv":"Chaque appel, un par un, sur une chronologie.",
 "jUc55SZvu4JgUnspoEY5mh":"Phase",
 "jycb3BGgZMBTRpOH_w1IoD":"Mesurer les tests, les vérifications et les serveurs · Documentation KScript",

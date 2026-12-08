@@ -1020,7 +1020,9 @@ namespace KScript.Syntax.Markup
             if (e.Children.Count == 0 && e.ContentSpan.Length == 0)
             {
                 e.SelfClosing = true;
-                e.ContentSpan = new TextSpan(e.Span.End, 0);
+                // An empty block (error TooBig extends Validation {}) keeps its place between the braces, where the
+                // formatter and the checker find its '{'; with no block at all the content sits at the end.
+                if (e.ContentSpan.Equals(default(TextSpan))) e.ContentSpan = new TextSpan(e.Span.End, 0);
             }
         }
 
