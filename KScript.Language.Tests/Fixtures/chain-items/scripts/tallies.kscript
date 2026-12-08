@@ -1,0 +1,17 @@
+import "../types/tally.kscript"
+import "../types/cell.kscript"
+
+/// One reading as a tally of one.
+fn tally_of(reading: number): Tally => Tally(count: 1, total: $reading)
+
+$tally = [1, 2, 3]
+  ->map(fn(reading) => @tally_of($reading))
+  ->reduce(fn(all, one) => $all + $one, Tally())
+echo $tally->average()
+
+$cells = [Cell(row: 1, column: 2), Cell(row: 3, column: 4)]
+$by_address = $cells->to_map(fn(cell) => $cell->address())
+for address, cell in $by_address {
+  echo "{ $address } is row { $cell.row }"
+}
+echo $by_address->values()->first()->address()

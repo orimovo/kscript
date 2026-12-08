@@ -1085,6 +1085,31 @@ namespace KScript.Language.Analysis
             return i < text.Length && text[i] == ')';
         }
 
+        /// <summary>
+        /// A value of no known type calling a method that several types have (a declared type's ->without(name, tie:)
+        /// and a url's ->without(query, fragment)): which one runs isn't known until it runs, so neither one's parameters,
+        /// nor a rename of one of them, is held against the call. The declared types' methods are linked as references.
+        /// Returns true when the call is left alone.
+        /// </summary>
+        private bool UnknownOwner(string name, TypeShape receiver, List<CallableInfo> candidates, TextSpan nameSpan)
+        {
+            if (receiver.Type != KType.Any || receiver.Declared || receiver == TypeShape.ExplicitAny || candidates.Any(m => m.ReceiverType == KType.Any))
+            {
+                return false;
+            }
+            List<Symbol> declaredBy = TypeMethodsNamed(name);
+            int owners = candidates.Select(m => m.ReceiverType).Distinct(StringComparer.Ordinal).Count() + declaredBy.Count;
+            if (declaredBy.Count == 0 && owners < 2)
+            {
+                return false;
+            }
+            foreach (Symbol method in declaredBy)
+            {
+                result.References.Add(new SymbolReference(method, nameSpan, false, false));
+            }
+            return true;
+        }
+
         /// <summary>The methods called <paramref name="name"/> that the types this file can see declare.</summary>
         private List<Symbol> TypeMethodsNamed(string name) =>
             result.Symbols.Where(s => s.Shape?.Type == KType.Type && s.Shape.Instance != null)
@@ -1190,30 +1215,21 @@ namespace KScript.Language.Analysis
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
             List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
-            // A value of no known type (an item of an untyped list) may be a value of a declared type: its method runs
-            // when the value has it, so a method some declared type has is not unknown: $button->apply_to() in fn(button).
-            // That goes for a type of an imported script's imports too, whose records reach here through its functions,
-            // even when a built-in has a field of that name (Payment's ->month() isn't a date's .month).
-            if (!pipe && candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared)
+            if (UnknownOwner(name, receiver, candidates, nameSpan))
             {
-                if (TypeMethodsNamed(name) is { Count: > 0 } declaredBy)
+                return;
+            }
+            // A value of no known type may also be a record of a type that only an imported script's imports declare,
+            // reaching here through that script's functions, even when a built-in has a field of that name (Payment's
+            // ->month() isn't a date's .month). It counts as a call of each, so kscript check doesn't call it unused.
+            if (!pipe && candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && ReachableTypeMembers().TryGetValue(name, out var owners))
+            {
+                foreach ((string path, string owner) in owners)
                 {
-                    foreach (Symbol method in declaredBy)
-                    {
-                        result.References.Add(new SymbolReference(method, nameSpan, false, false));
-                    }
-                    return;
+                    result.ExternalUses.Add((path, name));
+                    if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
                 }
-                if (ReachableTypeMembers().TryGetValue(name, out var owners))
-                {
-                    // It counts as a call of each, so kscript check doesn't call the method unused.
-                    foreach ((string path, string owner) in owners)
-                    {
-                        result.ExternalUses.Add((path, name));
-                        if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
-                    }
-                    return;
-                }
+                return;
             }
             if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {

@@ -1,0 +1,7 @@
+/// A cell of a grid, by row and column.
+type Cell {
+  row: int
+  column: int
+
+  fn address(): string => "{ .row }:{ .column }"
+}
