@@ -140,6 +140,7 @@
 "GBbIeF6TtBUhVrZOtm-mHF":"<code>@encrypt()</code>는 값을 앱만 읽을 수 있는 텍스트로 바꾸고, <code>@decrypt()</code>는 그것을 원래대로 되돌려요. 데이터베이스에 저장하는 제3자 토큰이나 쿠키 값에 사용하세요. 텍스트, 숫자, 맵, 목록에 쓸 수 있으며, <code>KSCRIPT_SECRET</code>로 만든 키를 사용하는 AES-GCM 방식이에요:",
 "GHWLZt7jjXPjy329-YCpfp":"전체 <code>GET</code> 응답을 메모리에 보관하고 거기서 다시 응답해요: <code>cache_response:5m</code>(따로 지정하지 않으면 1분).",
 "GJ5ErG6TJC0QYXszZRmA_f":"<code>@response()</code>, <code>@view()</code>, <code>@redirect()</code>는 응답 값을 만들고, 미들웨어는 <code>$next($request)</code>에서 응답을 돌려받아요. 읽고 바꿀 수 있어요:",
+"GL4l_9pRNQGjQOHpG0IEWH":"서버는 웜 워커로 라우트에 응답합니다. 워커는 라우트 파일과 그 파일이 가져오는 스크립트를 한 번 실행한 다음, 요청을 차례로 처리합니다. 요청마다 라우트를 찾고, 미들웨어를 실행하고, 컨트롤러를 호출합니다. 요청마다 아무것도 다시 불러오지 않으므로 라우트가 빠르게 유지됩니다. 서버는 CPU 코어당 최대 두 개의 요청을 동시에 처리하며, 요청마다 전용 워커를 씁니다. 더 많이 동시에 돌려도 코어를 나눠 쓸 뿐이므로 나머지는 차례를 기다립니다. 다만 처리 중인 요청이 (데이터베이스 등을) 기다리기만 하고 있으면 더 시작합니다. 바쁜 시간이 지나면 CPU 코어당 두 개(최소 네 개)의 워커를 남기고, 30초 동안 쉬고 있던 나머지는 놓아주므로 메모리를 계속 붙잡고 있지 않습니다.",
 "GS6CfXKScnE4HDYrEu8TGl":"<a href=\"../guide/projects.html#a-web-app-with-its-api---template-fullstack\">풀스택 프로젝트 템플릿</a>의 Notes 예제도 이 방식으로 동작합니다. 페이지들은 <code>/api/notes</code>에서 노트를 가져오므로 페이지와 다른 클라이언트가 하나의 API를 공유합니다.",
 "GTwlhaYYr6VFKlNmqKV_n3":"서버는 웜 워커로 라우트에 응답해요. 워커는 라우트 파일과 그것이 가져오는 스크립트를 한 번 실행한 다음, 요청에 차례로 응답해요. 요청마다 라우트를 찾고…",
 "G_TKUgtVxzMLQ6dogVPFap":"<a href=\"../../guide/http/resources.html\" aria-current=\"page\">리소스</a>",

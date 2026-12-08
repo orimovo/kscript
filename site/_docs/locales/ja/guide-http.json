@@ -95,6 +95,7 @@
 "AmkYsE1rN7t6rbxUscyA9v":"関数",
 "Au9VRK88WQMwbsrDyoisPx":"ルートファイル",
 "B4366whmCiK1EBEYqCbeGm":"<a class=\"prev\" href=\"../../guide/http/rate-limiting.html\"><span>前へ</span>レート制限</a><a class=\"next\" href=\"../../guide/http/resources.html\"><span>次へ</span>リソース</a>",
+"B5BsdGSFZi5ZGKJLMOXo0G":"サーバーはウォームワーカーでルートに応答します。ワーカーはルートファイルとそれがインポートするスクリプトを一度だけ実行し、その後はリクエストを次々に処理します。各リクエストでルートを照合し、ミドルウェアを実行し、コントローラーを呼び出します。リクエストのたびに何も読み込み直さないので、ルートが速く保たれます。サーバーが同時に処理するリクエストは CPU コアあたり最大 2 つで、それぞれに専用のワーカーが付きます。それ以上同時に動かしてもコアを分け合うだけなので、残りは順番を待ちます。ただし、処理中のリクエストが（データベースなどを）待っているだけのときは、さらに処理を始めます。忙しい時間が過ぎると、CPU コアあたり 2 つ（最低 4 つ）のワーカーを残し、30 秒間アイドルだったほかのワーカーは手放すので、メモリーを持ち続けることはありません。",
 "BA3ZOy3lZdqftpf9ImSvaP":"<a href=\"../../guide/http/settings-kscriptjson.html\" aria-current=\"page\">設定: kscript.json</a>",
 "BJ6cgBSlCM3UXQmDnAwnum":"完全な<code>GET</code>レスポンスをメモリに保持し、そこから再度応答します: <code>cache_response:5m</code>(指定しない場合は1分)。",
 "BJkuB1QM8Homy2dS6gKJQR":"キャッシュとETag · KScriptドキュメント",

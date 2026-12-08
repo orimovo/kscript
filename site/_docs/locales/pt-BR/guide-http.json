@@ -318,6 +318,7 @@
 "dJXTYBXgN9VYEko3_93hQ_":"<a href=\"../../guide/http/signed-urls.html\">URLs assinadas</a>",
 "dXpuOl96PTDB6RSdfhQvZo":"<a href=\"../../guide/http/resources.html\" aria-current=\"page\">Recursos</a>",
 "e3GTbjOsxmo3emMtS3QgNN":"<a href=\"../../guide/http/basic-routing.html\">Roteamento básico</a>",
+"eESz0gGpj6cJ6IHqsXRcyI":"O servidor responde às rotas com workers aquecidos. Um worker executa uma vez os arquivos de rotas e os scripts que eles importam, e depois responde a uma requisição após a outra: para cada uma, encontra a rota, executa o middleware e chama o controller. É isso que mantém uma rota rápida, porque nada é carregado de novo para uma requisição. O servidor responde até duas requisições por núcleo de CPU ao mesmo tempo, cada uma com seu próprio worker. As outras esperam a vez, porque mais ao mesmo tempo só dividiriam os núcleos, a menos que as ocupadas estejam só esperando (um banco de dados, por exemplo): aí outras começam. Depois de um período movimentado, ele mantém dois workers por núcleo de CPU (pelo menos quatro) e libera os outros quando ficam 30 segundos ociosos, para que a memória não fique presa para sempre.",
 "eLFHw6g4k9aLECIKSecdw5":"Arquivos enviados",
 "eN9iYffRkPebZLpwKwNaHN":"<a href=\"#errors-and-status-codes\">Erros e códigos de status</a>",
 "eYoMU_1af37IjqE8KpUqL9":"Os comentários de documentação dos controllers aparecem no hover e também se tornam a <a href=\"#api-docs-openapi\">documentação da API</a>.",

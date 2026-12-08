@@ -768,6 +768,21 @@ public class HttpAppTests
     }
 
     [Fact]
+    public async Task RequestsWaitingOnEachOtherAllGetAThread()
+    {
+        // Past two requests a core the rest wait their turn, but not when the busy ones are only waiting: requests
+        // that can only finish together (as ones waiting on a database or on each other) all get a thread.
+        int count = BigStacks.Busy * 2 + 4;
+        using var together = new CountdownEvent(count);
+        var all = Enumerable.Range(0, count).Select(_ => BigStacks.RunAsync(() =>
+        {
+            together.Signal();
+            if (!together.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException("Not every request got a thread.");
+        })).ToArray();
+        await Task.WhenAll(all).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public void WorkersABurstMadeAreLetGoOnceIdle()
     {
         // Memory a burst of requests took is given back: past the workers always kept, idle ones go.

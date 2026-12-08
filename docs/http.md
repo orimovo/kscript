@@ -938,7 +938,7 @@ Route files get the same checking and completion as scripts:
 
 ## How it runs
 
-The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server makes a worker for each request it is answering at the same moment. After a busy spell it keeps two workers per CPU core (at least four), and lets the others go once they have been idle for 30 seconds, so memory isn't held for good.
+The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server answers up to two requests a CPU core at the same moment, each with a worker of its own. More wait their turn, because more at once would only share the cores, unless the busy ones are only waiting (on a database, say): then more start. After a busy spell it keeps two workers per CPU core (at least four), and lets the others go once they have been idle for 30 seconds, so memory isn't held for good.
 
 A worker keeps a script's `const` values from one request to the next, so put anything slow to build, such as data read from a file, in a `const`. Every `$name` at the top of a script is made again for each request, so a value one request changes is never seen by the next:
 

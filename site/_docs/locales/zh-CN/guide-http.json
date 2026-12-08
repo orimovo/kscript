@@ -19,6 +19,7 @@
 "0vu5ECdM_Kz1ULvlQR-xRi":"<a class=\"prev\" href=\"../../guide/http.html\"><span>上一页</span>路由、控制器与中间件:KScript.Http</a><a class=\"next\" href=\"../../guide/http/basic-routing.html\"><span>下一页</span>基础路由</a>",
 "18kigp6hBU_ZBtvUa95n5O":"<code>@etag(value, weak: true)</code> 会生成弱标签。您也可以手动使用 <code>-&gt;with_etag()</code>(响应体的哈希)或 <code>-&gt;with_etag($value)</code> 为响应加标签。",
 "1HrgVwMS3ja6EZEI2nZoMh":"使用 <code>-&gt;with_status(code)</code>、<code>-&gt;with_header(name, value)</code>、<code>-&gt;with_type(type)</code>、<code>-&gt;with_etag(value)</code> 和 <code>-&gt;with_cache(directives)</code> 进行修改。每个方法都返回响应本身,因此可以链式调用。",
+"1SoX8xvQlKr7w39HqluqUq":"服务器用预热的工作进程响应路由。工作进程先运行一次路由文件及其导入的脚本，然后一个接一个地处理请求：对每个请求，它匹配路由、运行中间件并调用控制器。这就是路由保持快速的原因，因为处理请求时不会重新加载任何东西。服务器每个 CPU 核心最多同时处理两个请求，每个请求有自己的工作进程。其余请求排队等候，因为同时处理更多只会分摊核心；除非忙碌的请求只是在等待（比如等数据库），这时会开始处理更多请求。忙碌过后，它为每个 CPU 核心保留两个工作进程（至少四个），其余的空闲 30 秒后就会释放，这样内存不会被一直占用。",
 "1bOQefprCugAaMqYVR3TQb":"<code>Resource</code> 用一行代码为控制器添加常用的 JSON 路由。<code>Resource(path: /people, to: people)</code> 会为以 <code>people</code> 导入的控制器添加以下路由:",
 "1f_Ga81dkh1ZGIJJbXUcJ-":"<a href=\"#using-middleware\">使用中间件</a>",
 "1ucSfgB-D2J_fPJd9J_Haa":"<code>kscript watch</code>、<code>kscript serve</code> 以及编辑器（保存时）会在路由、控制器或类型发生变化时重写该文件。YAML 格式请将其命名为 <code>openapi.yaml</code>（或 <code>.yml</code>）。路径相对于 <code>kscript.json</code>。<code>kscript watch --check</code> 在文件过期时会失败，因此 CI 可以检查该文件是否已提交。",
