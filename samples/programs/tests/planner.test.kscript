@@ -1,0 +1,45 @@
+// Build steps put in order, the critical path through them, and machines
+// joined into groups: run whole and timed on long plans.
+import "../planner/order.kscript"
+import "../planner/types/groups.kscript"
+import "../planner/types/step.kscript"
+
+describe(name: 'Build planner') {
+  test(name: 'orders a plan, finds its critical path and groups machines') {
+    $result = @run_script('../planner/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      Build order: fetch > assets > configure > codegen > compile > docs > package > test > publish
+      Fastest build: 18 hours, along fetch > configure > codegen > compile > test > publish
+      Looped plan: These steps wait on each other: format, lint
+      5 links joined something: ash/birch/cedar/dogwood/elm, fir, gum/holly
+      ash and elm connected: true
+      ash and gum connected: false
+      ```)
+  }
+
+  test(name: 'stays quick ordering a long plan') {
+    $lines = (1..=150)->map(fn(number) =>
+      $number == 1
+      ? 'step-1 takes 1'
+      : "step-{ $number } takes 2 after step-{ $number - 1 }"
+    )
+    $steps: Step[] = $lines
+    budget(runs: 3, within: 300ms) {
+      expect(@critical_path($steps).hours, equals: 299)
+    }
+  }
+
+  test(name: 'stays quick joining many machines') {
+    budget(runs: 3, within: 150ms) {
+      $machines = Groups()
+      for number in 1..=500 {
+        $machines->join("machine-{ $number }", "machine-{ $number % 25 }")
+      }
+      expect(
+        $machines->root('machine-499') == $machines->root('machine-24'),
+        same: true
+      )
+    }
+  }
+}

@@ -1,0 +1,22 @@
+/// A map of ground to cross: a digit is what a square costs to enter, `#`
+/// can't be entered at all.
+type Terrain {
+  rows: string[]
+
+  fn height(): int => .rows->count()
+  fn width(): int => .rows[0]->count()
+
+  /// What it costs to step onto a square, or null for a wall or off the map.
+  fn cost(row: int, column: int): int? {
+    if $row < 0 or $row >= .height() or $column < 0 or $column >= .width() {
+      return null
+    }
+    $mark = .rows[$row][$column]
+    return $mark == '#' ? null : $mark->to_int()
+  }
+
+  /// The squares one step away that can be entered.
+  fn steps_from(row: int, column: int): int[][] => [[-1, 0], [1, 0], [0, -1], [0, 1]]
+    ->map(fn(step) => [$row + $step[0], $column + $step[1]])
+    ->filter(fn(next) => .cost($next[0], $next[1]) != null)
+}

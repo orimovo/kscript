@@ -1,0 +1,54 @@
+import "types/heap.kscript"
+import "types/terrain.kscript"
+
+/// The cheapest way across `ground` from one square to another. With
+/// `guided`, A*: the queue is ordered by cost so far plus the straight-line
+/// steps still to go, which never overestimates as every square costs at
+/// least 1. Without it, Dijkstra's search. Gives the cost, the squares on the
+/// way and how many squares the search had to settle.
+fn cheapest(ground: Terrain, from: int[], to: int[], guided: bool): map {
+  $key = fn(square) => "{ $square[0] },{ $square[1] }"
+  $guess = fn(square) => $guided
+    ? ($square[0] - $to[0])->abs() + ($square[1] - $to[1])->abs()
+    : 0
+  $best = { [$key($from)]: 0 }
+  $came: map = {}
+  $settled: set = []
+  $queue = Heap()
+  $queue->push($guess($from), $from)
+  while $queue->count() > 0 {
+    $here = $queue->pop()
+    $at = $key($here)
+    if $at in $settled {
+      continue
+    }
+    $settled += $at
+    if $here == $to {
+      $path = [$here]
+      while $came->has($key($path->first())) {
+        $path = $path->prepend($came[$key($path->first())])
+      }
+      return { cost: $best[$at], path: $path, settled: $settled->count() }
+    }
+    for next in $ground->steps_from($here[0], $here[1]) {
+      $cost = $best[$at] + $ground->cost($next[0], $next[1])
+      $to_next = $key($next)
+      if $cost < ($best[$to_next] ?? $cost + 1) {
+        $best[$to_next] = $cost
+        $came[$to_next] = $here
+        $queue->push($cost + $guess($next), $next)
+      }
+    }
+  }
+  return { cost: null, path: [], settled: $settled->count() }
+}
+
+/// The map with the path drawn on it in `*`.
+fn draw(ground: Terrain, path: int[][]): string[] {
+  $on_path = $path->map(fn(square) => "{ $square[0] },{ $square[1] }") as set
+  return (0..$ground->height())->map(fn(row) =>
+    (0..$ground->width())
+      ->map(fn(column) => "{ $row },{ $column }" in $on_path ? '*' : $ground.rows[$row][$column])
+      ->join('')
+  )
+}

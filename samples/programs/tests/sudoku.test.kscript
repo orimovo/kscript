@@ -1,0 +1,53 @@
+// The sudoku solver, run whole and timed: it fills the square with the fewest
+// candidates first and backs up when a square is left with none.
+import "../sudoku/reader.kscript"
+import "../sudoku/solver.kscript"
+
+describe(name: 'Sudoku solver') {
+  test(name: 'solves the boards and turns down a broken one') {
+    $result = @run_script('../sudoku/main.kscript')
+    expect($result.code, equals: 0)
+    expect($result.output, equals: ```text
+      gentle: 30 given, solved after 51 guesses
+        534678912
+        672195348
+        198342567
+        859761423
+        426853791
+        713924856
+        961537284
+        287419635
+        345286179
+      valid: true
+      tricky: 23 given, solved after 217 guesses
+        162857493
+        534129678
+        789643521
+        475312986
+        913586742
+        628794135
+        356478219
+        241935867
+        897261354
+      valid: true
+      broken: 2 given, no solution after 0 guesses
+      ```)
+  }
+
+  test(name: 'stays quick solving a gentle board') {
+    $board = @read_board(```text
+      53..7....
+      6..195...
+      .98....6.
+      8...6...3
+      4..8.3..1
+      7...2...6
+      .6....28.
+      ...419..5
+      ....8..79
+      ```)
+    budget(runs: 3, within: 400ms) {
+      expect(@solve($board).guesses, equals: 51)
+    }
+  }
+}
