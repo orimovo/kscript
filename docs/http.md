@@ -89,7 +89,7 @@ Routes {
 }
 ```
 
-The route file runs on every request, before the route is matched. So it may use `if` to add routes only in some cases, and its imports are new for each request, just like a page's.
+The route files run once for each of the server's workers, not on every request, and run again when a route file, or a script they import, changes. So a route file may use `if` to add routes only in some cases (by `$config`, say), but not by what one request holds. See [How it runs](#how-it-runs).
 
 ## Route parameters
 
@@ -938,4 +938,21 @@ Route files get the same checking and completion as scripts:
 
 ## How it runs
 
-Each request gets a fresh interpreter. It runs the route files and the scripts they import, matches the route, runs the middleware, then calls the controller. The route table is also kept between requests and rebuilt when a route file changes, so requests for static files and pages never run the route files. A request may take 5,000,000 evaluation steps, so an endless loop can't hang the server.
+The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server has as many workers as requests it is answering at the same moment.
+
+Because a worker keeps its scripts, a value at the top of a controller script lasts from one request to the next that worker answers:
+
+```kscript
+import KScript.IO
+
+// Read once by each worker, not once for every request.
+$people = @read('data/people.json')
+
+fn show(id: int) {
+  return $people->find(fn(p) => $p.id == $id)
+}
+```
+
+Each request is still its own: `$request`, `$session`, the route's parameters and what the middleware adds belong to that request alone. Keep anything for one visitor in those, never in a top-level variable, which other visitors' requests can see. A request that fails (a `500`) leaves its worker behind, and the next request gets a new one. When you save a route file, or a script it imports, the workers start again with the new version on the next request.
+
+The route table is also kept between requests and rebuilt when a route file changes, so requests for static files and pages never run the route files. A request may take 5,000,000 evaluation steps, so an endless loop can't hang the server.

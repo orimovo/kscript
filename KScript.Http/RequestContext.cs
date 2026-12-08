@@ -43,7 +43,8 @@ namespace KScript.Http
         /// <summary>The request's session and signed-in user (KScript.Auth), read when first needed.</summary>
         public AuthRequest Auth => auth ??= AuthRequest.For(Request, App.Auth);
         public HttpSettings Settings => App.Settings;
-        public RouteTable Table { get; } = new RouteTable();
+        /// <summary>The routes: built by this context's run of the route files, or a warm worker's, which this request uses.</summary>
+        public RouteTable Table { get; set; } = new RouteTable();
         public Dictionary<string, object> Request { get; }
 
         /// <summary>Headers for the controller's answer, set before it exists: @etag() puts the ETag here.</summary>
