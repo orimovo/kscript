@@ -107,6 +107,19 @@ namespace KScript.Runtime
         public Func<Interpreter, Module, object> Value { get; }
         public KScriptPackage Package { get; }
 
+        /// <summary>
+        /// True for a variable that belongs to one request ($request, $session): made again on every read rather than
+        /// kept in the script's globals, since a server's warm worker runs a script once and answers many requests.
+        /// </summary>
+        public bool IsPerRequest { get; private set; }
+
+        /// <summary>Marks the variable as one request's: see <see cref="IsPerRequest"/>.</summary>
+        public VariableDefinition PerRequest()
+        {
+            IsPerRequest = true;
+            return this;
+        }
+
         /// <summary>The keys a map variable always has (<c>$os.name</c>), so the editor offers and describes them.</summary>
         public IReadOnlyList<ValueFieldInfo> Fields { get; private set; } = Array.Empty<ValueFieldInfo>();
 

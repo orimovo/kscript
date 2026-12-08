@@ -23,6 +23,13 @@ namespace KScript.Runtime.Dependencies
             internal Dictionary<object, Template> TemplateCache { get; init; }
             internal Dictionary<object, OldSpelling> OldSpellingCache { get; init; }
             internal Dictionary<MarkupElement, DecodedText> ContentCache { get; init; }
+
+            /// <summary>
+            /// Set once the script's elements have passed the interpreter's checks: they depend only on its text and the
+            /// packages it imports, so every later module made from this entry (each request a server answers makes
+            /// one) skips them.
+            /// </summary>
+            internal volatile bool Checked;
         }
 
         /// <summary>The cache kscript serve's requests share: pages, route files, controllers and the scripts they import.</summary>

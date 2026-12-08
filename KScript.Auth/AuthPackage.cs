@@ -157,7 +157,7 @@ namespace KScript.Auth
 
             p.Variable("session", SessionType,
                 "The request's session: values kept between requests by a cookie. $session->set('cart', $items), $session->get('cart'), and $session->flash('status', 'Saved') for a message after a redirect.",
-                (i, m) => new SessionValue(AuthRequest.Current(i.Host)));
+                (i, m) => new SessionValue(AuthRequest.Current(i.Host))).PerRequest();
 
             p.Element(new ElementInfo("policy", "Says who may do what to a model's records. Each <fn> inside is an ability, named for what it allows (create, read, update, delete, or your own), that takes the user and then the record and returns true or false: `policy for Post { fn update(user: User, post: Post) => $user.id == $post.author_id }`. A user typed `User?` lets a guest reach the function with null; any other type turns a guest away first. `fn before(user)` runs ahead of every ability: true or false decides, null carries on. Keep one policy per model, in the project's policies folder, where @can finds it by the model's name.",
                 ContentKind.Statements,

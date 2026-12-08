@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Items</title>
+  </head>
+  <body>
+    <ul>
+      <li @each($items, as: item)>{$item.id}: {$item.name}</li>
+    </ul>
+  </body>
+</html>

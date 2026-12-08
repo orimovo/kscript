@@ -194,7 +194,7 @@ namespace KScript.Http
             request[RouteRequestFields.Json.Name] = null;
             request[RouteRequestFields.Input.Name] = new Dictionary<string, object>();
             RouteTable table = null;
-            OnBigStack(() =>
+            BigStacks.Run(() =>
             {
                 var ctx = new RequestContext(this, request);
                 RunRouteFiles(ctx, NewInterpreter(ctx));
@@ -319,7 +319,7 @@ namespace KScript.Http
                 }, error.Status), request.Method);
             if (error != null) return error;
             map[RouteRequestFields.Ip.Name] = ClientIp(request);
-            return Handle(map);
+            return await HandleOnBigStackAsync(map);
         }
 
         /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
@@ -333,7 +333,7 @@ namespace KScript.Http
             request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo("/" + file, Array.Empty<string>(), RouteCatalog.PageLabelKey(this, file));
             var ctx = new RequestContext(this, request) { FilePage = true };
             PageResult result = null;
-            OnBigStack(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
+            BigStacks.Run(() => result = PageRenderer.RenderFile(ctx.Page, file, null, values));
             return result;
         }
 
@@ -382,7 +382,13 @@ namespace KScript.Http
         /// Answers a request given as the <c>$request</c> map (method, path, query, form, headers, cookies, body).
         /// Returns null when no route matches and the path isn't under an API prefix.
         /// </summary>
-        public PageResult Handle(Dictionary<string, object> request)
+        public PageResult Handle(Dictionary<string, object> request) => HandleOnBigStackAsync(request).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
+        /// thread pool keeps taking requests.
+        /// </summary>
+        private async Task<PageResult> HandleOnBigStackAsync(Dictionary<string, object> request)
         {
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -390,7 +396,7 @@ namespace KScript.Http
             if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
                 return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
-            OnBigStack(() => result = HandleHere(request));
+            await BigStacks.RunAsync(() => result = HandleHere(request));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
             List<string> cookies = RequestHooks.Finish(request);
             result?.Cookies.AddRange(cookies);
@@ -415,17 +421,81 @@ namespace KScript.Http
             request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock());
         }
 
+        /// <summary>
+        /// An interpreter that has run the route files once and answers one request after another (Kyle chose warm
+        /// workers over a fresh run per request: route files and the scripts they import keep their top-level values
+        /// between requests). Each is used by one request at a time.
+        /// </summary>
+        private sealed class Worker
+        {
+            public Interpreter Interpreter;
+
+            /// <summary>The route table its run of the route files built: its routes call its own functions.</summary>
+            public RouteTable Routes;
+
+            /// <summary>The route table <see cref="Table"/> gave when it was made: once that changes, so has a file.</summary>
+            public RouteTable BuiltFor;
+
+            /// <summary>The host's items once the route files had run, put back before each request.</summary>
+            public KeyValuePair<string, object>[] Items;
+        }
+
+        private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
+
+        /// <summary>A warm worker for the current route files: a kept one, or a new one that has just run them.</summary>
+        private Worker TakeWorker()
+        {
+            RouteTable current = Table();
+            while (workers.TryTake(out Worker kept))
+            {
+                if (kept.BuiltFor == current) return kept;
+            }
+            // Built like LoadRoutes, without the request: the route files run once for every request it will answer.
+            var empty = new Dictionary<string, object>();
+            Complete(empty);
+            empty[RouteRequestFields.Json.Name] = null;
+            empty[RouteRequestFields.Input.Name] = new Dictionary<string, object>();
+            var built = new RequestContext(this, empty);
+            Interpreter interpreter = NewInterpreter(built);
+            RunRouteFiles(built, interpreter);
+            return new Worker
+            {
+                Interpreter = interpreter,
+                Routes = built.Table,
+                BuiltFor = current,
+                Items = interpreter.Host.Items.ToArray(),
+            };
+        }
+
+        /// <summary>Gets a worker ready for a request: the host's items as they were after the route files ran, and fresh limits.</summary>
+        private static void Begin(Worker worker, RequestContext ctx)
+        {
+            KScriptHost host = worker.Interpreter.Host;
+            host.Items.Clear();
+            foreach (var kv in worker.Items) host.Items[kv.Key] = kv.Value;
+            host.Items[HttpPackage.ContextKey] = ctx;
+            host.Items[AuthRequest.HostKey] = ctx.Auth;
+            worker.Interpreter.BeginRequest(RequestDeadline.TokenOr(default));
+        }
+
         private PageResult HandleHere(Dictionary<string, object> request)
         {
-            var ctx = new RequestContext(this, request);
             string method = (string)request["method"];
             string path = Values.ToStr(request["path"]);
+            Worker worker = null;
+            // A worker goes back for the next request only when this one ended as expected; after anything else a new
+            // one runs the route files again, so nothing a failure left half done is seen twice.
+            bool keep = false;
+            var ctx = new RequestContext(this, request);
             try
             {
                 if (RestoreLiveRequest(ctx) is PageResult error) return error;
                 method = (string)request["method"];
-                Interpreter interpreter = NewInterpreter(ctx);
-                RunRouteFiles(ctx, interpreter);
+                worker = TakeWorker();
+                ctx.Table = worker.Routes;
+                Begin(worker, ctx);
+                Interpreter interpreter = worker.Interpreter;
+                keep = true;
 
                 RouteMatch match = ctx.Table.Match(method, path);
                 if (match == null)
@@ -480,6 +550,7 @@ namespace KScript.Http
             }
             catch (KScriptException ex)
             {
+                keep = false;
                 return ToPage(Failure(ctx, ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), method);
             }
             catch (PageException ex) when (StatusError(ex) is KScriptException inner)
@@ -489,7 +560,17 @@ namespace KScript.Http
             }
             catch (PageException ex)
             {
+                keep = false;
                 return ToPage(Failure(ctx, (ex.Location != null ? ex.Location + ": " : string.Empty) + ex.Message), method);
+            }
+            catch
+            {
+                keep = false;
+                throw;
+            }
+            finally
+            {
+                if (worker != null && keep) workers.Add(worker);
             }
         }
 
@@ -822,22 +903,6 @@ namespace KScript.Http
                 retryAfter = Math.Max(0, seconds - (now - entry.Start).TotalSeconds);
                 return entry.Count <= limit;
             }
-        }
-
-        private const int StackSize = 64 * 1024 * 1024;
-
-        /// <summary>Runs on a thread with a large stack, so deep recursion in a controller reaches MaxCallDepth instead of crashing.</summary>
-        private static void OnBigStack(Action work)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
-            var thread = new Thread(() =>
-            {
-                try { work(); }
-                catch (Exception ex) { failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
-            }, StackSize);
-            thread.Start();
-            thread.Join();
-            failure?.Throw();
         }
 
         #endregion
