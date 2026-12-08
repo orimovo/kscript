@@ -17,10 +17,18 @@ A test class is picked when:
     folder it is in.
 When more than half of all test classes are picked, it runs them all: that's no slower, and it misses nothing.
 
-Usage: git diff --name-only master... | affected-tests.py
+With a test map (--map, from .github/scripts/test-map.py: which methods each test class ran on master), a changed C#
+file is matched by the code the tests actually run instead: every class that ran a method the change touches, even
+through other code, is picked. Only a change the map can't place (a new file or method, a line outside any method)
+falls back to the names above. The map's commit has to be in the checkout (git diff reads it).
+
+Usage: git diff --name-only master... | affected-tests.py [--map test-map.json.gz]
 """
+import gzip
+import json
 import os
 import re
+import subprocess
 import sys
 
 TEST_PROJECTS = ("KScript.Tests/", "KScript.Language.Tests/")
@@ -90,15 +98,64 @@ def words_for(path, root):
     return words, literals
 
 
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
+
+
+def load_map(path):
+    """The test map, or None when there isn't one or its commit isn't in this checkout."""
+    if not path or not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+    known = subprocess.run(["git", "cat-file", "-e", data["sha"] + "^{commit}"], capture_output=True).returncode == 0
+    if not known:
+        print(f"The test map's commit {data['sha'][:12]} isn't in this checkout: picking by names.", file=sys.stderr)
+        return None
+    print(f"Test map of {data['sha'][:12]} ({data['made']}): {len(data['classes'])} test classes.", file=sys.stderr)
+    return data
+
+
+def changed_lines(sha, path):
+    """The lines of path at sha that changed since then, as (first, last) spans. An insertion between lines counts as
+    touching both."""
+    diff = subprocess.run(["git", "diff", "-U0", sha, "HEAD", "--", path], capture_output=True, text=True).stdout
+    spans = []
+    for line in diff.splitlines():
+        m = HUNK.match(line)
+        if m:
+            start, count = int(m.group(1)), int(m.group(2) or "1")
+            spans.append((start, start + count - 1) if count else (start, start + 1))
+    return spans
+
+
+def map_picks(test_map, path):
+    """{class: why} for the test classes that ran a method of path that changed, and whether every change fell inside
+    a method the map knows (False: the rest needs the names)."""
+    methods = test_map["files"].get(path)
+    if not methods:
+        return {}, False
+    picks, placed = {}, True
+    for first, last in changed_lines(test_map["sha"], path):
+        hit = [m for m in methods if m[0] <= last and first <= m[1]]
+        if not hit:
+            placed = False
+        for start, end, users in hit:
+            for u in users:
+                picks.setdefault(test_map["classes"][u], f"it runs {path}:{start}-{end}")
+    return picks, placed
+
+
 def main():
     root = os.getcwd()
+    map_path = sys.argv[sys.argv.index("--map") + 1] if "--map" in sys.argv else None
     changed = [line.strip() for line in sys.stdin if line.strip()]
     outputs = {}
 
     def done(mode, classes=(), why=""):
         outputs["mode"] = mode
         outputs["classes"] = str(len(classes))
-        outputs["filter"] = "|".join(f"FullyQualifiedName~.{c}." for c in sorted(classes))
+        # A class from the map is its full name; one picked by name is its short name.
+        outputs["filter"] = "|".join(f"FullyQualifiedName~{c}." if "." in c else f"FullyQualifiedName~.{c}." for c in sorted(classes))
         if why:
             print(why, file=sys.stderr)
         target = os.environ.get("GITHUB_OUTPUT")
@@ -112,7 +169,8 @@ def main():
     if not changed or len(changed) >= 300:
         return done("all", why="No list of changes (or 300 or more): every test.")
     tests = test_files(root)
-    all_classes = {c for _, classes in tests.values() for c in classes}
+    test_map = load_map(map_path)
+    all_classes = set(test_map["classes"]) if test_map else {c for _, classes in tests.values() for c in classes}
 
     picked = {}
     for path in changed:
@@ -131,6 +189,12 @@ def main():
             # Code some tests share (helpers, scenario lists): picked below by the names it declares.
         if IGNORED.match(path) and not path.startswith(TEST_PROJECTS):
             continue
+        if test_map and path.endswith(".cs"):
+            picks, placed = map_picks(test_map, path)
+            for c, why in picks.items():
+                picked.setdefault(c, why)
+            if placed:
+                continue
         words, literals = words_for(path, root)
         if not words and not literals:
             continue
@@ -144,6 +208,13 @@ def main():
                 for c in classes:
                     picked.setdefault(c, f"it names {found} ({path})")
 
+    if test_map:
+        # Classes picked by their own file or by name are short names: give them the map's full names, so each class
+        # is counted once.
+        full = {}
+        for c in test_map["classes"]:
+            full.setdefault(c.rsplit(".", 1)[-1], []).append(c)
+        picked = {name: why for c, why in picked.items() for name in (full.get(c, [c]) if "." not in c else [c])}
     if len(picked) * 2 > len(all_classes):
         return done("all", picked, f"{len(picked)} of {len(all_classes)} test classes picked, over half: every test.")
     if not picked:
