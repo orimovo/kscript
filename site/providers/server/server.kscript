@@ -341,8 +341,9 @@ type Server extends Provider {
   /// Where the project is in its image, for scripts run there.
   private fn workdir(setup: Setup): string {
     $docker: Docker = $setup.runs_in ?? Docker()
-    $in_image = $docker.include->count() > 0
-    return $in_image ? "/app/{@file($setup.root).name}" : '/app'
+    return $docker.include->is_empty()
+      ? '/app'
+      : "/app/{@file($setup.root).name}"
   }
 
   /// Runs a shell script on the server, in the deploy folder (or not, with
