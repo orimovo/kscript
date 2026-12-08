@@ -2638,6 +2638,7 @@
 "csg-YFurbKIDHfkJwj1XU_":"ソートされたコピーです。by: fn(item) でソートするキーを指定します(例: ->sort(by: .name))。order: desc を指定すると、最大の項目が先頭になります。代わりに比較関数 fn(a, b) を渡すこともでき、負の値、0、正の値のいずれかを返します。",
 "cuDXradMOqMT4rs-t3p7Fg":"latex.text",
 "cueGwh91d0AYr5D8KnLYFF":"KSCRIPT_VERSION",
+"cvhoTGX-Q_uMInBjhc08FE":"独自の型の演算子",
 "cyd9CX5kU23EX2TG_liV9y":"ファイルが作成された日時。",
 "czLMPnEuAxrxeIjVxjkFkx":"regex.flags",
 "d1zziPWV70an36Dj7H2B6L":"batch.progress",

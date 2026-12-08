@@ -2623,6 +2623,7 @@
 "c7x9HrMdlvb6AVyo3uaUlR":"Un logger che aggiunge questi campi a tutto ciò che registra.",
 "c8C4AeYJQPLmj7AymOd0O_":"Quanti indirizzi contiene il blocco: 256 per una /24.",
 "c9unqjoEwdHDY9et0xb21v":"Un documento. Il suo contenuto (Section, Paragraph, List, Table, Figure, Math...) viene impaginato dal template e salvato dove lo indica to:, oppure mantenuto in into:. Istruzioni come for, if e…",
+"cABuHWmNmypuA_9L4xvMy9":"Operatori sui tuoi tipi",
 "cAVmiOqekWFE7dn_MU8haM":"Un budget di prestazioni dentro un test: esegue il suo corpo runs volte, per alcuni giri, e fa fallire il test se il giro più veloce ha impiegato più di within o se un'esecuzione ha allocato più di…",
 "cEDW2QBYT03oFubw1e7dXs":"CSV",
 "cEuFnRaixYAbjgMJa2aa1n":"model->select()",
