@@ -2930,6 +2930,7 @@
 "gi65v5LG04cwdCBOzEeXq0":"Mostra l'elemento mentre un binding ha modifiche non ancora inviate. Indica un campo per osservare solo quello: @live-dirty($title) .",
 "gk_JMUj86BiQkKxeGuITOf":"error.type",
 "gkhcDX3rVZAhNQ1slDyNKX":"queue.failed",
+"gkmkQxeYF8Q2WsoNZbmK7a":"Una nuova mappa con le chiavi di other aggiunte, o combinate da fn(mine, theirs, key) dove entrambe ne hanno una.",
 "gkv0YTUqFazk69J-G1vEa2":"Tag per agenti",
 "gl_FmkWQnp6xwWa-9RK24l":"Pubblicare una libreria con nome",
 "gls5A843F7JmIjW8RPEtdN":"model->with()",

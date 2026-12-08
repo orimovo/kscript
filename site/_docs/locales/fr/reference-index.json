@@ -754,6 +754,7 @@
 "pKBrRV5PwW0M5c5P0_jaJT":"Tâches qui s&#39;exécutent les unes après les autres : chacune démarre lorsque la précédente réussit, et un échec arrête les suivantes…",
 "pPwo43tL3ukdA6OCZ6w4cW":"Les champs ->create($form) et ->update($form) ne les définissent pas, si bien qu'un formulaire ne peut pas les modifier : [role]. Définissez-les sur le serveur…",
 "pTz0r4EXgOsuX047OQPWkG":"Une route pour les requêtes GET vers un chemin. Elle est traitée par un contrôleur (to), une vue, une redirection ou les instructions du bloc.",
+"pZBr4UZ3Mg-_DUBnt2J2H2":"Une nouvelle map avec les clés de other ajoutées, ou combinées par fn(mine, theirs, key) là où les deux en ont une.",
 "pgBLa7-tHEzBNT6Bfs0IJ_":"Champs exclus du JSON (et donc des réponses des routes) : [password].",
 "pk-uG5YSqEdu365LSzRy3I":"Nomme le gestionnaire @on-action, afin que le code client puisse l'appeler avec KScriptLive.call().",
 "pnnXGH_jTD682qCnNnjIJb":"Les paramètres du projet : la section &quot;config&quot; de kscript.json, avec kscript.&lt;env&gt;.json et config.kscript superposés…",
