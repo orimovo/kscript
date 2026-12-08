@@ -52,7 +52,39 @@ namespace KScript.Lean
                 && (!string.IsNullOrEmpty(variable(EnvironmentVariables.Use)) || HasDefaultVersion(self))) return null;
             if (variable(EnvironmentVariables.Jit)?.Trim() is "1" or "true") return null;
             if (ProjectConfig.Find(Path.GetDirectoryName(path)) != null || ProjectConfig.Find(workingFolder) != null) return null;
+            if (NeedsFull(File.ReadAllText(path))) return null;
             return path;
+        }
+
+        /// <summary>The packages this kscript holds: any other one is in kscript-full.</summary>
+        internal static readonly HashSet<string> Packages = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net",
+        };
+
+        /// <summary>
+        /// True when the script's own text shows it goes to kscript-full: it names a package this kscript leaves out
+        /// (an import, or a root element such as KScript.Window), or it is strict. Seen from the text, before the
+        /// interpreter starts, so the hand-over costs almost nothing. A name in a comment or a string hands over too,
+        /// which is only slower; a package imported by an imported file is still found by <see cref="Run"/>.
+        /// </summary>
+        internal static bool NeedsFull(string text)
+        {
+            for (int at = text.IndexOf("KScript.", StringComparison.Ordinal); at >= 0; at = text.IndexOf("KScript.", at + 8, StringComparison.Ordinal))
+            {
+                if (at > 0 && (char.IsLetterOrDigit(text[at - 1]) || text[at - 1] == '_')) continue;
+                int end = at + 8;
+                while (end < text.Length && char.IsAsciiLetter(text[end])) end++;
+                if (end > at + 8 && !Packages.Contains(text.Substring(at, end - at))) return true;
+            }
+            foreach (string line in text.Split('\n'))
+            {
+                string code = line;
+                int comment = code.IndexOf("//", StringComparison.Ordinal);
+                if (comment >= 0) code = code.Substring(0, comment);
+                if (code.Trim() == "strict") return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -71,6 +71,33 @@ public sealed class LeanRunnerTests : IDisposable
         Assert.Null(Pick([Path.Combine(dir, "plain.kscript")], workingFolder: Path.Combine(dir, "app")));
     }
 
+    [Theory]
+    [InlineData("import KScript.Data\n\necho 'hi'\n")]
+    [InlineData("import KScript.Http\n")]
+    [InlineData("<KScript.Window title=\"Hi\" />\n")]
+    [InlineData("strict\n\necho 'hi'\n")]
+    [InlineData("// A tidy script\nstrict // checked\n")]
+    public void A_script_that_needs_the_full_kscript_is_handed_over_before_it_loads(string text)
+    {
+        Write("heavy.kscript", text);
+
+        Assert.True(LeanRun.NeedsFull(text));
+        Assert.Null(Pick(["heavy.kscript"]));
+    }
+
+    [Theory]
+    [InlineData("import KScript.Math\nimport KScript.IO\n\necho 'hi'\n")]
+    [InlineData("import KScript.Terminal\nimport KScript.Net\n")]
+    [InlineData("echo 'strict mode is off'\n$strict = true\n")]
+    [InlineData("echo 'MyKScript.Data is just a word'\n")]
+    public void A_script_with_only_the_packages_it_holds_runs_here(string text)
+    {
+        Write("light.kscript", text);
+
+        Assert.False(LeanRun.NeedsFull(text));
+        Assert.NotNull(Pick(["light.kscript"]));
+    }
+
     [Fact]
     public void Another_version_or_the_jit_runtime_is_handed_over()
     {
