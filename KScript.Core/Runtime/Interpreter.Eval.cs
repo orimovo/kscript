@@ -2148,7 +2148,7 @@ namespace KScript.Runtime
                 GuardPrivate(record, name, method: true, scope, node, ctx);
                 RecordType methodOwner = record.Type.MethodOwner(name, methodElement);
                 Scope methodScope = CatchClauses.BindReceiver(methodOwner.Closure, record, recordFields: true);
-                var fn = DeclareFunction(methodElement, methodScope, methodOwner.Module, record.Type.Catches, record);
+                var fn = BindMethod(methodElement, methodScope, methodOwner.Closure, methodOwner.Module, record.Type.Catches, record);
                 return Call(fn, args, named, scope, ctx.Module);
             }
 
@@ -2211,8 +2211,34 @@ namespace KScript.Runtime
         {
             Scope closure = CatchClauses.BindReceiver(owner.Closure, target, recordFields: false);
             var type = normalizing ?? ((RefinedValue)target).Type;
-            return DeclareFunction(method, closure, owner.Module, type.Catches, target);
+            return BindMethod(method, closure, owner.Closure, owner.Module, type.Catches, target);
         }
+
+        /// <summary>
+        /// A type's method bound to the value it is called on, in <paramref name="closure"/> (the type's closure with the
+        /// receiver's fields and $this). The method is declared once for its type, and each call reuses what that
+        /// declaration has learned (its parameters' plan, its return type, its compiled body): working those out again
+        /// on every call made a method call cost ten times a function call.
+        /// </summary>
+        internal UserFunction BindMethod(MarkupElement method, Scope closure, Scope typeClosure, Module module,
+            IReadOnlyList<TypeCatch> typeCatches, object receiver)
+        {
+            var key = (method, typeClosure, typeCatches);
+            UserFunction declared;
+            lock (declaredMethods)
+            {
+                if (!declaredMethods.TryGetValue(key, out declared))
+                {
+                    declared = DeclareFunction(method, new Scope(typeClosure), module, typeCatches);
+                    declaredMethods[key] = declared;
+                }
+            }
+            UserFunction bound = declared.Rebound(closure, receiver);
+            closure.Declare(bound.Name, bound);
+            return bound;
+        }
+
+        private readonly Dictionary<(MarkupElement, Scope, IReadOnlyList<TypeCatch>), UserFunction> declaredMethods = new();
 
         #endregion
 
