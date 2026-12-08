@@ -22,6 +22,7 @@
 "0lhonnXZ1IdRRlYTJRnOFG":"méthode de fake_queue",
 "0qlt15r80Eh2Do4SOlqj7q":"Vérifie KScript dans les pages .html et .md (sites exécutés avec kscript serve ).",
 "0xHYvk7BIRDggPaZGdK_7-":"Affiche le texte après une étiquette bleue INFO, comme le font les propres commandes de kscript. Les parties entre crochets sont affichées en gras.",
+"0yQg0UlV2WsLVS3gE2JmH_":"Définissez-la à 1 pour exécuter les boucles sur un intervalle de nombres par la voie générale, sans les instructions typées qui gardent leurs nombres non encapsulés, afin de vérifier si la boucle typée change ce que fait un scri…",
 "1-28kvlgwtA2RtEjR5WA6r":"Une requête média pour les écrans plus étroits que cette valeur : @down('md') correspond à (max-width: 767.98px).",
 "10rR-LP5BefmUpDW-REJsI":"Envoie le navigateur vers un chemin de ce site : go: '/notes' correspond à @live_redirect('/notes').",
 "11HHZ8rWsvJOAF-M8ptB0s":"Déclare une variable dans la portée courante. La valeur va dans value, ou dans le texte de l'élément pour les valeurs plus longues…",

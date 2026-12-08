@@ -1,49 +1,114 @@
+using System.Runtime.CompilerServices;
+
 using KScript.Syntax;
 using KScript.Syntax.Markup;
 
 namespace KScript.Runtime
 {
     /// <summary>
-    /// Function bodies that only work out a number (<c>if $n &lt; 2 => return $n</c>, <c>return @fib($n - 1) + @fib($n - 2)</c>),
-    /// run with every value an unboxed number: no statement signals, no boxes, and a call of another such function goes
-    /// straight into its body. Anything the numbers can't answer (a value that isn't a number, a sum past the safe
-    /// whole numbers, a function that can't be called straight) gives the call back to the usual way, which runs it
-    /// again from the start: these bodies set nothing, so running them part way changes nothing.
+    /// The typed tier for function bodies that only work out a number (<c>if $n &lt; 2 => return $n</c>,
+    /// <c>return @fib($n - 1) + @fib($n - 2)</c>). The body is compiled once into a tree of small typed nodes, each
+    /// a sealed class with one method that gives a <see cref="double"/>, so nothing is boxed, no delegate is called and
+    /// no statement signals: the parameters are read from a span of numbers on the stack, and a call of another such
+    /// function goes straight into that function's nodes with a new span.
+    /// <para>
+    /// Anything the numbers can't answer (a value that isn't a number, a sum past the safe whole numbers, a function
+    /// that can't be called straight, calls nested too deep) throws <see cref="NumberBail"/>, which the outermost call
+    /// catches: it gives the call back to the usual way, which runs it again from the start. These bodies set nothing,
+    /// so running them part way changes nothing.
+    /// </para>
     /// </summary>
     internal sealed partial class FastBlocks
     {
-        /// <summary>A function body's number, or false when it gives the call back (see the class notes).</summary>
-        internal delegate bool NumberRun(Env env, out double value);
-
-        // One statement: 1 when it returned the value, 0 to carry on, -1 when it gives the call back.
-        private delegate int NumberStep(Env env, out double value);
-
-        private delegate bool Check(Env env, out bool value);
-
         // After this many give-backs a body runs the usual way only: each one costs the work done so far.
         private const int NumberMissesAllowed = 16;
 
-        /// <summary>The number-only way to run a function body, or null when the body does anything else.</summary>
-        private NumberRun NumberBody(IReadOnlyList<MarkupNode> nodes, Lex lex)
+        // Values a number-only call works out on the stack.
+        private const int MaxNumberArguments = 8;
+
+        /// <summary>Where a typed body runs: its parameters, the scope it was made in, and how deep in calls it is.</summary>
+        internal ref struct NumberEnv
         {
-            NumberStep[] steps = NumberSteps(nodes.OfType<MarkupElement>().ToList(), lex);
-            if (steps == null) return null;
-            return (Env env, out double value) =>
-            {
-                for (int i = 0; i < steps.Length; i++)
-                {
-                    int done = steps[i](env, out value);
-                    if (done != 0) return done > 0;
-                }
-                // Ran off the end: the usual way gives back null.
-                value = 0;
-                return false;
-            };
+            public ReadOnlySpan<double> Args;
+            // In a typed loop (see FastBlocks.TypedLoops): the region's variables. Null in a function body.
+            public Cell[] Slots;
+            public Scope Scope;
+            public int Depth;
         }
 
-        private NumberStep[] NumberSteps(List<MarkupElement> elements, Lex lex)
+        /// <summary>Thrown inside a typed body when the numbers can't answer: the outermost call gives the call back.</summary>
+        internal sealed class NumberBail : Exception
         {
-            var steps = new List<NumberStep>();
+            public static readonly NumberBail Instance = new NumberBail();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double Bail() => throw NumberBail.Instance;
+
+        /// <summary>A number worked out by a typed body.</summary>
+        internal abstract class NumberNode
+        {
+            public abstract double Eval(ref NumberEnv env);
+        }
+
+        /// <summary>A condition worked out by a typed body.</summary>
+        internal abstract class TestNode
+        {
+            public abstract bool Eval(ref NumberEnv env);
+        }
+
+        /// <summary>A statement of a typed body: true when it returned <paramref name="value"/>.</summary>
+        internal abstract class StepNode
+        {
+            public abstract bool Run(ref NumberEnv env, out double value);
+        }
+
+        /// <summary>A function body compiled to the typed tier (see the class notes).</summary>
+        internal sealed class NumberCode
+        {
+            private readonly StepNode[] steps;
+
+            public NumberCode(StepNode[] steps) => this.steps = steps;
+
+            /// <summary>The body's number; throws <see cref="NumberBail"/> when it gives the call back.</summary>
+            public double Eval(ref NumberEnv env)
+            {
+                StepNode[] all = steps;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i].Run(ref env, out double value)) return value;
+                }
+                // Ran off the end: the usual way gives back null.
+                return Bail();
+            }
+
+            /// <summary>The body run for a call from outside the typed tier: false when it gives the call back.</summary>
+            public bool Run(Scope closure, ReadOnlySpan<double> values, int depth, out double value)
+            {
+                var env = new NumberEnv { Args = values, Scope = closure, Depth = depth };
+                try
+                {
+                    value = Eval(ref env);
+                    return true;
+                }
+                catch (NumberBail)
+                {
+                    value = 0;
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>The typed way to run a function body, or null when the body does anything else.</summary>
+        private NumberCode NumberBody(IReadOnlyList<MarkupNode> nodes, Lex lex, int parameters)
+        {
+            StepNode[] steps = NumberSteps(nodes.OfType<MarkupElement>().ToList(), lex, parameters);
+            return steps == null ? null : new NumberCode(steps);
+        }
+
+        private StepNode[] NumberSteps(List<MarkupElement> elements, Lex lex, int parameters)
+        {
+            var steps = new List<StepNode>();
             for (int i = 0; i < elements.Count; i++)
             {
                 MarkupElement e = elements[i];
@@ -52,7 +117,7 @@ namespace KScript.Runtime
                 {
                     case "return":
                     {
-                        NumberStep step = NumberReturn(e, lex);
+                        StepNode step = NumberReturn(e, lex, parameters);
                         if (step == null) return null;
                         steps.Add(step);
                         break;
@@ -62,7 +127,7 @@ namespace KScript.Runtime
                         // The if and the elif and else after it, which the usual way runs as statements of their own.
                         var chain = new List<MarkupElement> { e };
                         while (i + 1 < elements.Count && elements[i + 1].Name is "elif" or "else" && chain[^1].Name != "else") chain.Add(elements[++i]);
-                        NumberStep step = NumberIf(chain, lex);
+                        StepNode step = NumberIf(chain, lex, parameters);
                         if (step == null) return null;
                         steps.Add(step);
                         break;
@@ -87,25 +152,41 @@ namespace KScript.Runtime
             return (it.GetParse(module, text, Interpreter.ParseMode.Expression).Root, new EvalContext(module, text));
         }
 
-        private NumberStep NumberReturn(MarkupElement e, Lex lex)
+        private StepNode NumberReturn(MarkupElement e, Lex lex, int parameters)
         {
             if (!PlainReturn(e)) return null;
             (ExprNode node, EvalContext ctx) = NumberAttribute(e, "value");
-            Num value = node == null ? null : PureNumber(node, ctx, lex);
-            if (value == null) return null;
-            Interpreter interpreter = it;
-            Module m = module;
-            return (Env env, out double result) =>
-            {
-                Step(interpreter, m, e);
-                return value(env, out result) ? 1 : -1;
-            };
+            NumberNode value = node == null ? null : TypedNumber(node, ctx, lex, parameters);
+            return value == null ? null : new ReturnStep(it, module, e, value);
         }
 
-        private NumberStep NumberIf(List<MarkupElement> chain, Lex lex)
+        private sealed class ReturnStep : StepNode
         {
-            var tests = new Check[chain.Count];
-            var bodies = new NumberStep[chain.Count][];
+            private readonly Interpreter interpreter;
+            private readonly Module module;
+            private readonly MarkupElement element;
+            private readonly NumberNode value;
+
+            public ReturnStep(Interpreter interpreter, Module module, MarkupElement element, NumberNode value)
+            {
+                this.interpreter = interpreter;
+                this.module = module;
+                this.element = element;
+                this.value = value;
+            }
+
+            public override bool Run(ref NumberEnv env, out double result)
+            {
+                Step(interpreter, module, element);
+                result = value.Eval(ref env);
+                return true;
+            }
+        }
+
+        private StepNode NumberIf(List<MarkupElement> chain, Lex lex, int parameters)
+        {
+            var tests = new TestNode[chain.Count];
+            var bodies = new StepNode[chain.Count][];
             for (int i = 0; i < chain.Count; i++)
             {
                 MarkupElement e = chain[i];
@@ -113,44 +194,56 @@ namespace KScript.Runtime
                 if (e.Name != "else")
                 {
                     (ExprNode node, EvalContext ctx) = NumberAttribute(e, "test");
-                    tests[i] = node == null ? null : PureTest(node, ctx, lex);
+                    tests[i] = node == null ? null : TypedTest(node, ctx, lex, parameters);
                     if (tests[i] == null) return null;
                 }
                 // A block that declares nothing, so it has no slots of its own to clear.
                 Lex inner = lex.Child(e);
                 if (inner == null || inner.Slots.Count != 0) return null;
-                bodies[i] = NumberSteps(e.Children.OfType<MarkupElement>().ToList(), inner);
+                bodies[i] = NumberSteps(e.Children.OfType<MarkupElement>().ToList(), inner, parameters);
                 if (bodies[i] == null) return null;
             }
-            Interpreter interpreter = it;
-            Module m = module;
-            return (Env env, out double value) =>
+            return new IfStep(it, module, chain.ToArray(), tests, bodies);
+        }
+
+        private sealed class IfStep : StepNode
+        {
+            private readonly Interpreter interpreter;
+            private readonly Module module;
+            private readonly MarkupElement[] chain;
+            private readonly TestNode[] tests;
+            private readonly StepNode[][] bodies;
+
+            public IfStep(Interpreter interpreter, Module module, MarkupElement[] chain, TestNode[] tests, StepNode[][] bodies)
+            {
+                this.interpreter = interpreter;
+                this.module = module;
+                this.chain = chain;
+                this.tests = tests;
+                this.bodies = bodies;
+            }
+
+            public override bool Run(ref NumberEnv env, out double value)
             {
                 value = 0;
-                bool taken = false;
-                for (int i = 0; i < chain.Count; i++)
+                for (int i = 0; i < chain.Length; i++)
                 {
+                    Step(interpreter, module, chain[i]);
+                    if (tests[i] is TestNode test && !test.Eval(ref env)) continue;
+                    foreach (StepNode step in bodies[i])
+                    {
+                        if (step.Run(ref env, out value)) return true;
+                    }
                     // Every statement of the chain counts a step, as the usual way's do, run or passed over.
-                    Step(interpreter, m, chain[i]);
-                    if (taken) continue;
-                    if (tests[i] is Check test)
-                    {
-                        if (!test(env, out bool ok)) return -1;
-                        if (!ok) continue;
-                    }
-                    taken = true;
-                    foreach (NumberStep step in bodies[i])
-                    {
-                        int done = step(env, out value);
-                        if (done != 0) return done;
-                    }
+                    for (int j = i + 1; j < chain.Length; j++) Step(interpreter, module, chain[j]);
+                    return false;
                 }
-                return 0;
-            };
+                return false;
+            }
         }
 
         /// <summary>A statement's step, with a limit or a stop placed at the statement as <see cref="Guarded"/> places them.</summary>
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Step(Interpreter interpreter, Module m, MarkupElement e)
         {
             if (!interpreter.StepQuick()) StepChecked(interpreter, m, e);
@@ -174,51 +267,39 @@ namespace KScript.Runtime
             }
         }
 
+        #region Conditions
+
         /// <summary>A condition of numbers: a comparison, or comparisons joined with and, or.</summary>
-        private Check PureTest(ExprNode node, EvalContext ctx, Lex lex)
+        private TestNode TypedTest(ExprNode node, EvalContext ctx, Lex lex, int parameters)
         {
             switch (node)
             {
                 case BinaryNode { Operator: "and" or "or" } logic:
                 {
-                    Check l = PureTest(logic.Left, ctx, lex), r = PureTest(logic.Right, ctx, lex);
+                    TestNode l = TypedTest(logic.Left, ctx, lex, parameters), r = TypedTest(logic.Right, ctx, lex, parameters);
                     if (l == null || r == null) return null;
-                    bool and = logic.Operator == "and";
-                    return (Env env, out bool value) =>
-                    {
-                        value = false;
-                        if (!l(env, out bool first)) return false;
-                        if (first != and)
-                        {
-                            value = first;
-                            return true;
-                        }
-                        return r(env, out value);
-                    };
+                    return logic.Operator == "and" ? new AndTest(l, r) : new OrTest(l, r);
                 }
+                case UnaryNode { Operator: "not" } not when parameters == InLoop:
+                {
+                    TestNode inner = TypedTest(not.Operand, ctx, lex, parameters);
+                    return inner == null ? null : new NotTest(inner);
+                }
+                case IndexNode index when parameters == InLoop:
+                    return ItemOf(index, ctx, lex) is TypedItem item ? new ItemTest(item) : null;
                 case BinaryNode { Operator: "<" or "<=" or ">" or ">=" or "==" or "!=" } compare when !Interpreter.MayBeCompound(compare):
                 {
-                    Num l = PureNumber(compare.Left, ctx, lex), r = PureNumber(compare.Right, ctx, lex);
+                    NumberNode l = TypedNumber(compare.Left, ctx, lex, parameters), r = TypedNumber(compare.Right, ctx, lex, parameters);
                     if (l == null || r == null) return null;
-                    // As PlainBinary compares two numbers.
-                    Func<double, double, bool> holds = compare.Operator switch
+                    // As PlainBinary compares two numbers: CompareTo puts NaN below every number.
+                    return compare.Operator switch
                     {
-                        "<" => static (x, y) => x.CompareTo(y) < 0,
-                        "<=" => static (x, y) => x.CompareTo(y) <= 0,
-                        ">" => static (x, y) => x.CompareTo(y) > 0,
-                        ">=" => static (x, y) => x.CompareTo(y) >= 0,
-                        "==" => static (x, y) => x == y,
-                        _ => static (x, y) => x != y,
-                    };
-                    return (Env env, out bool value) =>
-                    {
-                        if (l(env, out double x) && r(env, out double y))
-                        {
-                            value = holds(x, y);
-                            return true;
-                        }
-                        value = false;
-                        return false;
+                        "<" => new LessTest(l, r),
+                        "<=" => new LessOrSameTest(l, r),
+                        ">" => new LessTest(r, l),
+                        ">=" => new LessOrSameTest(r, l),
+                        "==" => new SameTest(l, r, true),
+                        _ => new SameTest(l, r, false),
                     };
                 }
                 default:
@@ -226,118 +307,316 @@ namespace KScript.Runtime
             }
         }
 
-        /// <summary>As <see cref="CompileNumber"/>, and calls of functions whose bodies are numbers too.</summary>
-        private Num PureNumber(ExprNode node, EvalContext ctx, Lex lex)
+        private sealed class AndTest(TestNode l, TestNode r) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => l.Eval(ref env) && r.Eval(ref env);
+        }
+
+        private sealed class OrTest(TestNode l, TestNode r) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => l.Eval(ref env) || r.Eval(ref env);
+        }
+
+        private sealed class LessTest(NumberNode l, NumberNode r) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => l.Eval(ref env).CompareTo(r.Eval(ref env)) < 0;
+        }
+
+        private sealed class LessOrSameTest(NumberNode l, NumberNode r) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => l.Eval(ref env).CompareTo(r.Eval(ref env)) <= 0;
+        }
+
+        private sealed class SameTest(NumberNode l, NumberNode r, bool same) : TestNode
+        {
+            public override bool Eval(ref NumberEnv env) => (l.Eval(ref env) == r.Eval(ref env)) == same;
+        }
+
+        #endregion
+
+        #region Numbers
+
+        /// <summary>
+        /// A number from the body's parameters, number literals, the operators of <see cref="NumberOperator"/> and calls
+        /// of functions whose bodies are numbers too. Null for anything else.
+        /// </summary>
+        private NumberNode TypedNumber(ExprNode node, EvalContext ctx, Lex lex, int parameters)
         {
             switch (node)
             {
+                case LiteralNode { Kind: LiteralKind.Number, FenceTag: null } lit:
+                {
+                    object n = lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big
+                        : double.Parse(lit.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    return n is double d ? new ConstantNumber(d) : null;
+                }
+                case VariableNode v:
+                {
+                    int[] candidates = lex.Candidates(v.Name);
+                    // In a loop, a variable of the region that holds a number: the innermost block's that is set.
+                    if (parameters == InLoop && candidates.Length > 1)
+                        return loopNames.Contains(candidates[0]) ? new SlotNumber(candidates[0]) : new SlotsNumber(candidates);
+                    if (candidates.Length != 1) return null;
+                    if (parameters == InLoop) return new SlotNumber(candidates[0]);
+                    // Only the body's own parameters, which sit in the first slots: the body declares nothing.
+                    return candidates[0] < parameters ? new ParameterNumber(candidates[0]) : null;
+                }
+                case IndexNode index when parameters == InLoop:
+                {
+                    // $x[$key] may be a list's item or a map's value: whichever x holds when the loop runs.
+                    TypedItem item = ItemOf(index, ctx, lex);
+                    TypedEntry found = MapItemOf(index, ctx, lex);
+                    if (item != null && found != null) return new ItemOrMapNumber(item, found);
+                    return item != null ? new ItemNumber(item) : found != null ? new MapNumber(found) : null;
+                }
+                case BinaryNode { Operator: "??", Left: IndexNode index } orElse when parameters == InLoop:
+                {
+                    // $counts[$key] ?? 0: a map's value, or the number when the key isn't there.
+                    TypedEntry entry = MapItemOf(index, ctx, lex);
+                    NumberNode otherwise = entry == null ? null : TypedNumber(orElse.Right, ctx, lex, parameters);
+                    return otherwise == null ? null : new MapNumberOr(entry, otherwise);
+                }
                 case CommandCallNode { ArgumentList: not null } command:
-                    return NumberCall(command, ctx, lex);
+                    return TypedCall(command, ctx, lex, parameters);
                 case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):
                 {
-                    Num l = PureNumber(bin.Left, ctx, lex), r = PureNumber(bin.Right, ctx, lex);
-                    return l == null || r == null ? null : NumberBinary(code, l, r);
+                    NumberNode l = TypedNumber(bin.Left, ctx, lex, parameters), r = TypedNumber(bin.Right, ctx, lex, parameters);
+                    if (l == null || r == null) return null;
+                    return code switch
+                    {
+                        1 => new AddNumber(l, r),
+                        2 => new SubtractNumber(l, r),
+                        3 => new MultiplyNumber(l, r),
+                        5 => r is ConstantNumber { Value: double by } && Math.Abs(by) >= 2 && Math.Abs(by) < WholeNumbers.SafeLimit && Math.Truncate(by) == by
+                            ? new RemainderByNumber(l, (long)by) : new RemainderNumber(l, r),
+                        _ => new OperatorNumber(code, l, r),
+                    };
                 }
                 default:
-                    return CompileNumber(node, lex);
+                    return null;
             }
         }
 
+        private sealed class ConstantNumber(double value) : NumberNode
+        {
+            public double Value => value;
+
+            public override double Eval(ref NumberEnv env) => value;
+        }
+
+        private sealed class ParameterNumber(int index) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env) => env.Args[index];
+        }
+
+        // Sums past the safe whole numbers become big whole numbers the usual way.
+        private sealed class AddNumber(NumberNode l, NumberNode r) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double value = l.Eval(ref env) + r.Eval(ref env);
+                return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
+            }
+        }
+
+        private sealed class SubtractNumber(NumberNode l, NumberNode r) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double value = l.Eval(ref env) - r.Eval(ref env);
+                return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
+            }
+        }
+
+        private sealed class MultiplyNumber(NumberNode l, NumberNode r) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double value = l.Eval(ref env) * r.Eval(ref env);
+                return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
+            }
+        }
+
+        /// <summary>x % y, as <see cref="NumberOp"/> gives it, with whole numbers worked out as whole numbers.</summary>
+        private sealed class RemainderNumber(NumberNode l, NumberNode r) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double x = l.Eval(ref env), y = r.Eval(ref env);
+                long a = (long)x, b = (long)y;
+                // Whole numbers a long holds give the same remainder as the floating-point one, which is exact for them;
+                // -1 is left out, as long.MinValue % -1 overflows. A zero keeps x's sign.
+                if (a == x && b == y && b != 0 && b != -1)
+                {
+                    long rest = a % b;
+                    return rest == 0 && double.IsNegative(x) ? -0.0 : rest;
+                }
+                return NumberOp(5, x, y, out double value) ? value : Bail();
+            }
+        }
+
+        /// <summary>x % 7: as <see cref="RemainderNumber"/>, by a whole number written in the script (not 0, 1 or -1).</summary>
+        private sealed class RemainderByNumber(NumberNode l, long b) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double x = l.Eval(ref env);
+                long a = (long)x;
+                if (a == x)
+                {
+                    long rest = a % b;
+                    return rest == 0 && double.IsNegative(x) ? -0.0 : rest;
+                }
+                return NumberOp(5, x, b, out double value) ? value : Bail();
+            }
+        }
+
+        private sealed class OperatorNumber(int code, NumberNode l, NumberNode r) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                double x = l.Eval(ref env), y = r.Eval(ref env);
+                return NumberOp(code, x, y, out double value) ? value : Bail();
+            }
+        }
+
+        #endregion
+
+        #region Calls
+
         /// <summary>
-        /// <c>@f(...)</c> of a script function whose body is numbers too, run straight: the checks the call site makes
-        /// (the name still finds it, it can still be called straight, each value is one its parameter takes as it is).
+        /// <c>@f(...)</c> of a script function whose body is numbers too, run straight into its typed body: the checks the
+        /// call site makes (the name still finds it, it can still be called straight, each value is one its parameter
+        /// takes as it is).
         /// </summary>
-        private Num NumberCall(CommandCallNode command, EvalContext ctx, Lex lex)
+        private NumberNode TypedCall(CommandCallNode command, EvalContext ctx, Lex lex, int parameters)
         {
             string name = command.Name;
             int count = command.Arguments.Count;
             if (name.Contains('.') || lex.Region.Names.Contains(name) || count > MaxNumberArguments) return null;
-            var args = new Num[count];
+            var args = new NumberNode[count];
             for (int i = 0; i < count; i++)
             {
                 ArgumentNode a = command.Arguments[i];
                 if (a.Name != null || a.Flag || a.Value == null || Interpreter.TextAsWritten(a.Value, name) != null) return null;
-                args[i] = PureNumber(a.Value, ctx, lex);
+                args[i] = TypedNumber(a.Value, ctx, lex, parameters);
                 if (args[i] == null) return null;
             }
-            Interpreter interpreter = it;
-            var cache = new CallCache();
-            return (Env env, out double value) =>
-            {
-                value = 0;
-                Scope scope = env.Scope;
-                UserFunction function = cache.Seen is { } seen ? scope.SeenFunction(name, seen) : null;
-                if (function == null)
-                {
-                    object target;
-                    try
-                    {
-                        target = interpreter.ResolveUndotted(name, scope, ctx, command);
-                    }
-                    catch (Exception)
-                    {
-                        return false;
-                    }
-                    if (target is not UserFunction found || scope.SeeFunction(name) is not { } at || !ReferenceEquals(at.Function, found)) return false;
-                    cache.Seen = at;
-                    function = found;
-                }
-                UserFunction.DirectCall way = cache.Direct;
-                if (way == null || !ReferenceEquals(cache.DirectFor, function))
-                {
-                    way = function.Direct(interpreter, count);
-                    cache.DirectFor = function;
-                    cache.Direct = way;
-                    if (way == null) return false;
-                }
-                if (!function.StillDirect(way) || way.Compiled.Block is not RegionBlock { NumberBody: { } body } region) return false;
-                // Worked out before the callee's frame is taken: a value can call a function itself.
-                Span<double> values = stackalloc double[count];
-                PlainKind[] kinds = way.Kinds;
-                for (int i = 0; i < count; i++)
-                {
-                    if (!args[i](env, out double x)) return false;
-                    PlainKind kind = kinds[i];
-                    if (kind == PlainKind.Int ? !(Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x))
-                        : kind is not (PlainKind.Number or PlainKind.Any)) return false;
-                    values[i] = x;
-                }
-                if (interpreter.CallNumber(way, body, values, out value)) return true;
-                region.Missed();
-                return false;
-            };
+            return new CallNumber(it, name, args, ctx, command);
         }
 
-        // Values a number-only call works out on the stack.
-        private const int MaxNumberArguments = 8;
-
-        /// <summary>
-        /// The frame a number-only body runs in at <paramref name="depth"/>, kept for the next call at that depth: such a
-        /// body reads only its parameters and keeps nothing, so its frame is free again once it returns. Other slots may
-        /// hold what a call before left, which the body never reads.
-        /// </summary>
-        internal static Cell[] NumberFrame(ref Cell[][] frames, int depth, int slots, ReadOnlySpan<double> values)
+        private sealed class CallNumber : NumberNode
         {
-            if (frames == null || depth >= frames.Length) Array.Resize(ref frames, Math.Max(64, depth * 2));
-            Cell[] frame = frames[depth];
-            if (frame == null || frame.Length != slots)
+            private readonly Interpreter interpreter;
+            private readonly string name;
+            private readonly NumberNode[] args;
+            private readonly NumberNode first, second;
+            private readonly EvalContext ctx;
+            private readonly CommandCallNode command;
+            private Scope.FunctionSeen seen;
+            // What the last call found, kept while the name still finds the same function and it can still be called straight.
+            private UserFunction directFor;
+            private UserFunction.DirectCall direct;
+            private NumberCode body;
+
+            public CallNumber(Interpreter interpreter, string name, NumberNode[] args, EvalContext ctx, CommandCallNode command)
             {
-                // The last slot stays null: a call's scope that hasn't been made yet, as RunFrame leaves it.
-                frame = new Cell[slots];
-                for (int i = values.Length; i < slots - 1; i++) frame[i].O = Unset;
-                frames[depth] = frame;
+                this.interpreter = interpreter;
+                this.name = name;
+                this.args = args;
+                first = args.Length > 0 ? args[0] : null;
+                second = args.Length > 1 ? args[1] : null;
+                this.ctx = ctx;
+                this.command = command;
             }
-            for (int i = 0; i < values.Length; i++)
+
+            // Up to two values kept side by side on the stack, so a call of one or two needs no stackalloc.
+            private struct Pair
             {
-                ref Cell cell = ref frame[i];
-                // Only where it isn't one already: every write of a reference pays for the collector's barrier.
-                if (cell.O != Number) cell.O = Number;
-                cell.D = values[i];
+                public double A, B;
             }
-            return frame;
+
+            public override double Eval(ref NumberEnv env)
+            {
+                Scope scope = env.Scope;
+                UserFunction function = seen is { } was ? scope.SeenFunction(name, was) : null;
+                if (function == null) function = Find(scope);
+                UserFunction.DirectCall way = direct;
+                if (!ReferenceEquals(directFor, function) || !function.StillDirect(way)) way = Prepare(function);
+                int depth = env.Depth + 1;
+                // Too deep: the usual way says so. The stack is checked now and then: each typed call takes little of it.
+                if (depth > interpreter.Options.MaxCallDepth || (depth & 7) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
+                PlainKind[] kinds = way.Kinds;
+                // Worked out before the callee's body runs: a value can call a function itself.
+                double value;
+                if (args.Length <= 2)
+                {
+                    Pair pair = default;
+                    if (first != null) pair.A = Checked(first.Eval(ref env), kinds[0]);
+                    if (second != null) pair.B = Checked(second.Eval(ref env), kinds[1]);
+                    Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
+                    var inner = new NumberEnv
+                    {
+                        Args = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref pair.A, args.Length),
+                        Scope = function.Closure,
+                        Depth = depth,
+                    };
+                    value = body.Eval(ref inner);
+                }
+                else value = EvalMany(ref env, function, kinds, depth);
+                PlainKind result = way.Result;
+                return result is PlainKind.Any or PlainKind.Number || result == PlainKind.Int && IsWhole(value) ? value : Bail();
+            }
+
+            // Kept apart, so the usual call of one or two values doesn't pay for the stackalloc's guard.
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private double EvalMany(ref NumberEnv env, UserFunction function, PlainKind[] kinds, int depth)
+            {
+                Span<double> values = stackalloc double[args.Length];
+                for (int i = 0; i < values.Length; i++) values[i] = Checked(args[i].Eval(ref env), kinds[i]);
+                Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
+                var inner = new NumberEnv { Args = values, Scope = function.Closure, Depth = depth };
+                return body.Eval(ref inner);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private static double Checked(double x, PlainKind kind) =>
+                kind is PlainKind.Number or PlainKind.Any || kind == PlainKind.Int && IsWhole(x) ? x : Bail();
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private UserFunction.DirectCall Prepare(UserFunction function)
+            {
+                directFor = null;
+                UserFunction.DirectCall way = function.Direct(interpreter, args.Length);
+                if (way == null || !function.StillDirect(way) || way.Compiled.Block is not RegionBlock { NumberBody: { } code }) throw NumberBail.Instance;
+                directFor = function;
+                direct = way;
+                body = code;
+                return way;
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private UserFunction Find(Scope scope)
+            {
+                object target;
+                try
+                {
+                    target = interpreter.ResolveUndotted(name, scope, ctx, command);
+                }
+                catch (Exception)
+                {
+                    throw NumberBail.Instance;
+                }
+                if (target is not UserFunction found || scope.SeeFunction(name) is not { } at || !ReferenceEquals(at.Function, found)) throw NumberBail.Instance;
+                seen = at;
+                return found;
+            }
         }
 
-        /// <summary>Runs a body made by <see cref="NumberBody"/> with the call's frame.</summary>
-        internal static bool RunNumber(NumberRun body, Scope closure, Cell[] frame, out double value) => body(new Env(closure, frame), out value);
+        /// <summary>Whether a number is one an <c>int</c> parameter takes as it is.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsWhole(double x) => Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x);
+
+        #endregion
     }
 }

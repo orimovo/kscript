@@ -1,0 +1,198 @@
+// Loops over a range of numbers run typed: numbers unboxed, list items read and
+// written in place. Anything the typed loop can't answer is run the usual way,
+// one statement at a time, so each must give what the usual way gives.
+
+// The sieve of Eratosthenes: a typed list written in place.
+$limit = 100
+$composite: bool[] = []
+for _i in 0..$limit + 1 {
+  $composite += [false]
+}
+$primes = 0
+for i in 2..$limit + 1 {
+  if $composite[$i] => continue
+  $primes += 1
+  for j in $i * $i..$limit + 1 step $i {
+    $composite[$j] = true
+  }
+}
+
+// A list another variable holds too is copied before the loop writes to it.
+$first = [0, 0, 0, 0]
+$second = $first
+for i in 0..4 {
+  $second[$i] = $i * 10
+}
+
+// A sum past the safe whole numbers carries on exactly.
+$big = 9007199254740000
+for i in 0..2000 {
+  $big += $i
+}
+
+// A variable that stops being a number half way.
+$mixed = 0
+for i in 0..6 {
+  $mixed += 1
+  if $i == 3 => break
+}
+
+// Remainders of negative numbers and fractions, as the usual way gives them.
+$signs = 0
+$halves = 0
+$by_negative = 0
+for i in -3..4 {
+  $signs += $i % 2
+  $halves += ($i + 0.5) % 2
+  $by_negative += $i % -3
+}
+
+// Counting keys into a map, with keys filled in from numbers and text.
+$counts = {}
+$prefix = 'k'
+for i in 0..20 {
+  $key = "{ $prefix }{ $i % 4 }"
+  $counts[$key] = ($counts[$key] ?? 0) + 1
+}
+$found = 0
+for i in 0..8 {
+  $found += $counts["k{ $i % 4 }"]
+}
+
+// A variable used as a key reads a map when it holds text, a list when it holds
+// a number.
+$scores = { ada: 3, bo: 4 }
+$names = ['ada', 'bo']
+$order = [10, 20]
+$total = 0
+for i in 0..2 {
+  $name = $names[$i]
+  $total += $scores[$name] + $order[$i]
+  $order[$i] = $scores[$name]
+  $scores[$name] = $i
+}
+
+// Appending to a typed list, and to a list another variable holds too.
+$wholes: int[] = []
+$halves_seen: number[] = []
+$shared = [1]
+$alias = $shared
+for i in 0..5 {
+  $wholes += [$i * 2]
+  $halves_seen += [$i / 2]
+  $alias += [$i]
+}
+
+// Callbacks over numbers, including sums past the safe whole numbers.
+$picked = [-3, -2, 0, 1, 2, 9007199254740991]
+$odd = $picked->filter(fn(n) => $n % 2 != 0)
+$tripled = $picked->map(fn(n) => $n * 3)
+
+// A name the script already has is set, not declared again in the loop.
+$last = 'none'
+for i in 0..3 {
+  $last = "turn { $i }"
+}
+
+fn first_over(limit: int): int {
+  for i in 0..100 {
+    if $i * $i > $limit => return $i
+  }
+  return -1
+}
+
+fn count_down(from: int): int {
+  $steps = 0
+  for _i in 0..$from {
+    $steps += 1
+    if $steps >= 5 => break
+  }
+  return $steps
+}
+
+describe(name: 'Typed loops over a range of numbers') {
+  test(name: 'the sieve finds the primes up to 100') {
+    expect($primes, equals: 25)
+    expect($composite[97], equals: false)
+    expect($composite[91], equals: true)
+  }
+
+  test(name: 'a list two variables hold is copied, not shared') {
+    expect($first, equals: [0, 0, 0, 0])
+    expect($second, equals: [0, 10, 20, 30])
+  }
+
+  test(name: 'a sum past the safe whole numbers stays exact') {
+    expect($big, equals: 9007199256739000)
+  }
+
+  test(name: 'break stops the loop') {
+    expect($mixed, equals: 4)
+  }
+
+  test(name: 'keys filled in from numbers and text count into a map') {
+    expect($counts, equals: { k0: 5, k1: 5, k2: 5, k3: 5 })
+    expect($found, equals: 40)
+  }
+
+  test(name: 'the same index reads and writes a map or a list') {
+    expect($total, equals: 37)
+    expect($order, equals: [3, 4])
+    expect($scores, equals: { ada: 0, bo: 1 })
+  }
+
+  test(name: 'appending keeps the list to its variable and its type') {
+    expect($wholes, equals: [0, 2, 4, 6, 8])
+    expect($halves_seen, equals: [0, 0.5, 1, 1.5, 2])
+    expect($shared, equals: [1])
+    expect($alias, equals: [1, 0, 1, 2, 3, 4])
+  }
+
+  test(name: 'callbacks over numbers give what the usual way gives') {
+    expect($odd, equals: [-3, 1, 9007199254740991])
+    expect($tripled, equals: [-9, -6, 0, 3, 6, 27021597764222973])
+  }
+
+  test(name: 'text set in a loop keeps to the variable the script has') {
+    expect($last, equals: 'turn 2')
+  }
+
+  test(name: 'remainders of negative numbers and fractions') {
+    expect($signs, equals: 0)
+    expect($halves, equals: 1.5)
+    expect($by_negative, equals: 0)
+  }
+
+  test(name: 'return inside a loop in a function') {
+    expect(@first_over(50), equals: 8)
+    expect(@first_over(100000), equals: -1)
+    expect(@count_down(3), equals: 3)
+    expect(@count_down(30), equals: 5)
+  }
+
+  test(name: 'writing past the end adds to the list') {
+    $short = [1, 2, 3]
+    for i in 0..5 {
+      $short[$i] = 0
+    }
+    expect($short, equals: [0, 0, 0, 0, 0])
+  }
+
+  test(name: 'a typed list converts what is written to it') {
+    $flags: bool[] = [false, false]
+    for i in 0..2 {
+      $flags[$i] = $i
+    }
+    expect($flags, equals: [false, true])
+  }
+
+  test(name: 'reading past the end gives null, and a negative index counts from the end') {
+    $items = [5, 6, 7]
+    $seen = 0
+    for i in -3..5 {
+      if $items[$i] == null => continue
+      $seen += $items[$i]
+    }
+    expect($seen, equals: 36)
+  }
+}

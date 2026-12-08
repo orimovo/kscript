@@ -262,6 +262,7 @@
 "HkXNe_IRF3J-0S_zCIrP5j":"Ein Feld eines &lt;type&gt;, &lt;error&gt;, &lt;model&gt; oder &lt;job&gt;: in einer .kscript-Datei eine Zeile des Blocks, stars: int from…",
 "Hkm_SSjGD6gnaj19PEq5TT":"Schreibt einen Wert in eine Datei, wie @write() es tut (text unverändert, Listen und Maps im Format, das die Endung angibt)…",
 "HrQeZ7IJ4NiEIBePpUHRE2":"Die ganzen Tage, Wochen, Monate oder Jahre von other bis zu diesem Datum, negativ, wenn other später liegt. Monate und Jahre …",
+"HyElpVXgeW9zZfAKaxVGrP":"Setze 1, um Schleifen über einen Zahlenbereich auf dem allgemeinen Weg auszuführen, ohne die typisierten Anweisungen, die ihre Zahlen ungeboxt halten, um zu prüfen, ob die typisierte Schleife ändert, was ein Skript t…",
 "I-cab0SpUvmBdmwpnxc6Zt":"Führt seinen Block aus und speichert, was er ausgibt, in einer Variablen, statt es anzuzeigen. input liefert ihm Zeilen zum Lesen.",
 "I1gnK_M1camnHB4e-Pj5QH":"true oder false.",
 "I3YJaly-x2MrXIovic4g2p":"Mixin in KScript.Auth",

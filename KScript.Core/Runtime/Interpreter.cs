@@ -1472,17 +1472,19 @@ namespace KScript.Runtime
         /// As <see cref="CallDirect"/> for a body that only works out a number (see FastBlocks.NumberBody): false, with
         /// no error, when it gives the call back, too deep in calls included, so the usual way runs it and says why.
         /// </summary>
-        internal bool CallNumber(UserFunction.DirectCall direct, FastBlocks.NumberRun body, ReadOnlySpan<double> values, out double value)
+        internal bool CallNumber(UserFunction.DirectCall direct, FastBlocks.NumberCode body, ReadOnlySpan<double> values, out double value)
         {
             CallDepth box = Depth();
             int depth = box.Value + 1;
             value = 0;
             if (depth > Options.MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
-            FastBlocks.Cell[] frame = FastBlocks.NumberFrame(ref box.NumberFrames, depth, direct.Slots, values);
+            UserFunction function = direct.Function;
+            Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
+            // Calls inside the typed tier count their depth themselves (see FastBlocks.NumberEnv).
             box.Value = depth;
             try
             {
-                return direct.Function.RunNumber(body, frame, out value);
+                return body.Run(function.Closure, values, depth, out value) && function.ReturnsNumber(value);
             }
             finally
             {
@@ -1490,11 +1492,13 @@ namespace KScript.Runtime
             }
         }
 
-        /// <summary>A thread's call depth, and the frames number-only bodies use at each depth (see FastBlocks.NumberFrame).</summary>
+        /// <summary>A thread's call depth.</summary>
         internal sealed class CallDepth : StrongBox<int>
         {
-            public FastBlocks.Cell[][] NumberFrames;
         }
+
+        /// <summary>How deep in calls this thread is now.</summary>
+        internal int CurrentDepth => Depth().Value;
 
         /// <summary>This thread's call depth for this interpreter.</summary>
         private CallDepth Depth()

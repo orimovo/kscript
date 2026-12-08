@@ -804,6 +804,7 @@
 "t6JnKAVU0pMrmnb5YXEsPf":"Para las pruebas: a partir de ahora, en esta ejecución, los jobs despachados se guardan en lugar de ponerse en cola o ejecutarse. $q-&gt;pushed(SendWelcome)…",
 "t6vU1sLo8uyO-pqdJWuicO":"variable de entorno",
 "tKbkgzmTPok3vdDO-uinTh":"Un atributo por línea en etiquetas de inicio largas y etiquetas ya escritas así. Desactivado: las etiquetas nunca se parten ni se envuelven en varias líneas.",
+"tLIrqo9sqWQ0Y6czWP84xl":"Defínela como 1 para ejecutar los bucles sobre un rango de números por la vía general, sin las sentencias tipadas que mantienen sus números sin encapsular, y comprobar si el bucle tipado cambia lo que hace un scrip…",
 "tLq6T91CwK75OPxEsu6PZk":"Cambia el formato del valor. from: lee un texto escrito en un formato (json, yaml, csv, markdown o latex), y to…",
 "tM2Z7vb9vz7GY3CyxdYf_d":"Cambia la consulta solo cuando la prueba es verdadera: -&gt;when($search != null, fn(q) =&gt; $q-&gt;where(fn(u) =&gt;…",
 "tRUwbKLWJOJz8uKP3uuTAV":"Las claves de los datos que el tipo no enumera: descartarlas (por defecto), conservarlas o convertirlas en un error…",
