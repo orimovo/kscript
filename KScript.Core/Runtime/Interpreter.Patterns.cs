@@ -9,7 +9,9 @@ namespace KScript.Runtime
         // Repeated short inputs benefit most. Large strings and failed checks aren't retained.
         internal const int MaxCachedTextLength = 256;
 
-        private readonly ConditionalWeakTable<CastNode, CastSite> castSites = new();
+        // Made when first used (see statementElements).
+        private ConditionalWeakTable<CastNode, CastSite> castSitesTable;
+        private ConditionalWeakTable<CastNode, CastSite> castSites => LazyInitializer.EnsureInitialized(ref castSitesTable);
 
         private sealed class CastSite
         {
@@ -27,7 +29,8 @@ namespace KScript.Runtime
                     .GetValue(type, static _ => new RecentCast());
         }
 
-        private readonly ConditionalWeakTable<RegexValue, RecentMatch> textMatches = new();
+        private ConditionalWeakTable<RegexValue, RecentMatch> textMatchesTable;
+        private ConditionalWeakTable<RegexValue, RecentMatch> textMatches => LazyInitializer.EnsureInitialized(ref textMatchesTable);
 
         private sealed class RecentCast { internal volatile PatternLiteral Last; }
         private sealed class RecentMatch { internal volatile string Text; }

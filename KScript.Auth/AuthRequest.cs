@@ -79,7 +79,12 @@ namespace KScript.Auth
         /// </summary>
         public static AuthRequest Current(KScriptHost host)
         {
-            if (host.Items.TryGetValue(HostKey, out object value) && value is AuthRequest auth) return auth;
+            if (host.Items.TryGetValue(HostKey, out object value))
+            {
+                if (value is AuthRequest auth) return auth;
+                // A server that makes the request's sign-in state only when a script first asks for it.
+                if (value is Func<AuthRequest> make) return make();
+            }
             if (host.Items.TryGetValue(Translator.RequestKey, out object request) && request is Dictionary<string, object> map)
                 return For(map, AuthApp.ForFolder(host.FileRoot ?? host.WorkingDirectory));
             return null;

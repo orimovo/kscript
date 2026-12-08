@@ -32,7 +32,9 @@ namespace KScript.Runtime
         [ThreadStatic] private static int depthOwner;
         [ThreadStatic] private static CallDepth depthBox;
         // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
-        private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
+        // Made when first used (only with a debugger): every request a server answers makes an interpreter.
+        private ThreadLocal<Debugging.DebugStack> debugStackLocal;
+        private ThreadLocal<Debugging.DebugStack> debugStack => LazyInitializer.EnsureInitialized(ref debugStackLocal);
         private DateTime started = DateTime.UtcNow;
         // Counted by compiled code too (FastBlocks.Trees), which checks stepStop itself and calls StepCheck.
         internal long steps;
@@ -1332,7 +1334,7 @@ namespace KScript.Runtime
         /// </summary>
         private void DebugStatement(MarkupElement e, Scope scope, Module module, bool? chain)
         {
-            if (debugStack.Value is not Debugging.DebugStack stack) return;
+            if (debugStackLocal?.Value is not Debugging.DebugStack stack) return;
             if (e.Name is "import" or "else" || (e.Name == "elif" && chain == true) || IsTypeDeclaration(module, e) || IsExtension(module, e)) return;
             if (e.Parent is MarkupElement owner && (IsTypeDeclaration(module, owner) || IsExtension(module, owner))) return;
             stack.Top.At(module, e, scope);

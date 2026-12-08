@@ -28,6 +28,21 @@ public class TagDirectiveTests
     }
 
     [Fact]
+    public void ALoopRowThatReadsOnlyItsItemIsFilledTheSameAsAnyOther()
+    {
+        // A row reading only the item and its fields is filled straight from each map item; anything else (a list
+        // item, a missing field, text to escape, raw text) comes out as it would through the full evaluator.
+        using var site = new TempSite(("index.html", """
+            <let name="rows" value="[{ id: 1, name: '<b>Ada</b>' }, { id: 2.5 }, { id: -3, name: 'Bo' }]" />
+            <ul><li @each($rows, as: row) class="row">{$row.id}|{$row.name}|{! $row.name }</li></ul>
+            <ol><li @each([{ id: 1 }, 'plain'], as: row)>{$row}</li></ol>
+            """));
+        string body = site.Render("index.html").Body;
+        Assert.Contains("<ul><li class=\"row\">1|&lt;b&gt;Ada&lt;/b&gt;|<b>Ada</b></li><li class=\"row\">2.5||</li><li class=\"row\">-3|Bo|Bo</li></ul>", body);
+        Assert.Contains("<ol><li>{&quot;id&quot;:1}</li><li>plain</li></ol>", body);
+    }
+
+    [Fact]
     public void TagsInsidePreLoopAndKeepTheirSpacing()
     {
         // A <pre>'s spacing is output as written, but its tags are still read, so @each and <for> repeat.
