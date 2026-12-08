@@ -361,7 +361,20 @@ namespace KScript.Runtime
                     return candidates[0] < parameters ? new ParameterNumber(candidates[0]) : null;
                 }
                 case IndexNode index when parameters == InLoop:
-                    return ItemOf(index, ctx, lex) is TypedItem item ? new ItemNumber(item) : null;
+                {
+                    // $x[$key] may be a list's item or a map's value: whichever x holds when the loop runs.
+                    TypedItem item = ItemOf(index, ctx, lex);
+                    TypedEntry found = MapItemOf(index, ctx, lex);
+                    if (item != null && found != null) return new ItemOrMapNumber(item, found);
+                    return item != null ? new ItemNumber(item) : found != null ? new MapNumber(found) : null;
+                }
+                case BinaryNode { Operator: "??", Left: IndexNode index } orElse when parameters == InLoop:
+                {
+                    // $counts[$key] ?? 0: a map's value, or the number when the key isn't there.
+                    TypedEntry entry = MapItemOf(index, ctx, lex);
+                    NumberNode otherwise = entry == null ? null : TypedNumber(orElse.Right, ctx, lex, parameters);
+                    return otherwise == null ? null : new MapNumberOr(entry, otherwise);
+                }
                 case CommandCallNode { ArgumentList: not null } command:
                     return TypedCall(command, ctx, lex, parameters);
                 case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):

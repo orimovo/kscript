@@ -45,6 +45,37 @@ for i in -3..4 {
   $halves += ($i + 0.5) % 2
 }
 
+// Counting keys into a map, with keys filled in from numbers and text.
+$counts = {}
+$prefix = 'k'
+for i in 0..20 {
+  $key = "{ $prefix }{ $i % 4 }"
+  $counts[$key] = ($counts[$key] ?? 0) + 1
+}
+$found = 0
+for i in 0..8 {
+  $found += $counts["k{ $i % 4 }"]
+}
+
+// A variable used as a key reads a map when it holds text, a list when it holds
+// a number.
+$scores = { ada: 3, bo: 4 }
+$names = ['ada', 'bo']
+$order = [10, 20]
+$total = 0
+for i in 0..2 {
+  $name = $names[$i]
+  $total += $scores[$name] + $order[$i]
+  $order[$i] = $scores[$name]
+  $scores[$name] = $i
+}
+
+// A name the script already has is set, not declared again in the loop.
+$last = 'none'
+for i in 0..3 {
+  $last = "turn { $i }"
+}
+
 fn first_over(limit: int): int {
   for i in 0..100 {
     if $i * $i > $limit => return $i
@@ -79,6 +110,21 @@ describe(name: 'Typed loops over a range of numbers') {
 
   test(name: 'break stops the loop') {
     expect($mixed, equals: 4)
+  }
+
+  test(name: 'keys filled in from numbers and text count into a map') {
+    expect($counts, equals: { k0: 5, k1: 5, k2: 5, k3: 5 })
+    expect($found, equals: 40)
+  }
+
+  test(name: 'the same index reads and writes a map or a list') {
+    expect($total, equals: 37)
+    expect($order, equals: [3, 4])
+    expect($scores, equals: { ada: 0, bo: 1 })
+  }
+
+  test(name: 'text set in a loop keeps to the variable the script has') {
+    expect($last, equals: 'turn 2')
   }
 
   test(name: 'remainders of negative numbers and fractions') {

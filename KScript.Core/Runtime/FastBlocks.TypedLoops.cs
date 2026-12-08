@@ -77,18 +77,23 @@ namespace KScript.Runtime
         {
             public sealed override int Run(ref NumberEnv env)
             {
+                // A statement that keeps missing stays with the first tier: each miss costs a thrown exception.
+                if (misses > NumberMissesAllowed) return RunFirstTier(fallback, ref env);
                 try
                 {
                     return Fast(ref env);
                 }
                 catch (NumberBail)
                 {
+                    misses++;
                     return RunFirstTier(fallback, ref env);
                 }
             }
 
             /// <summary>The statement run typed: throws <see cref="NumberBail"/> only before it has changed anything.</summary>
-            protected abstract int Fast(ref NumberEnv env);
+            internal abstract int Fast(ref NumberEnv env);
+
+            private int misses;
         }
 
         /// <summary>The steps of a loop or if body, or null when it holds an elif or else, whose chains the typed tier doesn't keep.</summary>
@@ -166,7 +171,7 @@ namespace KScript.Runtime
         private sealed class IfLoopStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, TestNode test,
             LoopStep[] body, int[] own) : TypedStep(fallback)
         {
-            protected override int Fast(ref NumberEnv env)
+            internal override int Fast(ref NumberEnv env)
             {
                 bool ok = test.Eval(ref env);
                 Step(interpreter, module, element);
@@ -196,28 +201,45 @@ namespace KScript.Runtime
             ParseResult parsed = it.GetParse(module, content, Interpreter.ParseMode.Statements);
             if (parsed.Nodes.Count != 1 || parsed.Nodes[0] is not AssignmentNode node) return null;
             var ctx = new EvalContext(module, content);
-            if (node.Target is IndexNode index && node.Operator == "=") return TypedItemSet(e, node, index, ctx, lex, first);
+            if (node.Target is IndexNode index && node.Operator == "=")
+            {
+                // $x[$key] = v sets a list's item or a map's value: whichever x holds when the loop runs.
+                TypedStep item = TypedItemSet(e, node, index, ctx, lex, first), map = TypedMapSet(e, node, index, ctx, lex, first);
+                return item != null && map != null ? new ItemOrMapSetStep(first, item, map, ((ItemSetStep)item).Slot) : item ?? map;
+            }
             if (node.Target is not VariableNode) return null;
+            // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
+            int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
+            if (node.Operator == "=" && TypedText(node.Value, ctx, lex) is TextNode text)
+            {
+                int[] holders = lex.Candidates(node.Name);
+                // A variable the loop borrowed with a declared type goes back to its scope the usual way (see RegionAssignment).
+                int typedFact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int at) ? at : -1;
+                return holders.Length > 0 ? new TextSetStep(first, it, module, e, holders, declares, string.Intern(node.Name), text, typedFact) : null;
+            }
             // As the first tier: =, and the two-letter operators that work out a number (+=, -=, *=, /=, %=).
             string op = node.Operator;
             int code = op == "=" ? 0 : op.Length == 2 && op[1] == '=' ? NumberOperator(op[..1]) : 0;
             if (code == 0 && op != "=") return null;
             int[] candidates = lex.Candidates(node.Name);
-            if (candidates.Length != 1) return null;
+            if (candidates.Length == 0) return null;
             NumberNode value = TypedNumber(node.Value, ctx, lex, InLoop);
-            return value == null ? null : new NumberSetStep(first, it, module, e, candidates[0], code, value);
+            int declared = module.IsCode && op == "=" && lex.Slots.TryGetValue(node.Name, out int own) ? own : -1;
+            return value == null ? null : new NumberSetStep(first, it, module, e, candidates, code, value, declared, string.Intern(node.Name));
         }
 
         /// <summary>As the first tier's number assignment (see RegionAssignment).</summary>
-        private sealed class NumberSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int code,
-            NumberNode value) : TypedStep(fallback)
+        private sealed class NumberSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int code,
+            NumberNode value, int declares, string name) : TypedStep(fallback)
         {
-            protected override int Fast(ref NumberEnv env)
+            internal override int Fast(ref NumberEnv env)
             {
                 double by = value.Eval(ref env);
+                int slot = Holder(slots, env.Slots);
                 ref Cell cell = ref env.Slots[slot];
                 object held = cell.O;
-                if (held == Unset) return (int)Bail();
+                // Not set yet: a new variable of this block, unless the scope has one of the name (see AssignOutside).
+                if (held == Unset && (code != 0 || declares != slot || env.Scope.Has(name))) return (int)Bail();
                 double result;
                 if (code == 0) result = by;
                 else
@@ -239,8 +261,14 @@ namespace KScript.Runtime
             }
         }
 
+        private sealed class ItemOrMapSetStep(Statement fallback, TypedStep item, TypedStep map, int slot) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env) =>
+                env.Slots[slot].O is Dictionary<string, object> ? map.Fast(ref env) : item.Fast(ref env);
+        }
+
         /// <summary><c>$list[$i] = v</c> on a list of the region that its variable owns (see Ownership), at an index it has.</summary>
-        private LoopStep TypedItemSet(MarkupElement e, AssignmentNode node, IndexNode index, EvalContext ctx, Lex lex, Statement first)
+        private TypedStep TypedItemSet(MarkupElement e, AssignmentNode node, IndexNode index, EvalContext ctx, Lex lex, Statement first)
         {
             if (index.Target is not VariableNode list || node.Value == null) return null;
             int[] candidates = lex.Candidates(list.Name);
@@ -266,7 +294,9 @@ namespace KScript.Runtime
         private sealed class ItemSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int fact,
             NumberNode key, ItemValue value) : TypedStep(fallback)
         {
-            protected override int Fast(ref NumberEnv env)
+            public int Slot => slot;
+
+            internal override int Fast(ref NumberEnv env)
             {
                 double at = key.Eval(ref env);
                 object v = value.Constant ?? Boxes.Of(value.Number.Eval(ref env));
@@ -285,6 +315,192 @@ namespace KScript.Runtime
                 list[i] = v;
                 return Go;
             }
+        }
+
+        private sealed class TextSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int declares,
+            string name, TextNode value, int fact) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env)
+            {
+                string text = value.Eval(ref env);
+                if (fact >= 0 && env.Slots[fact].O is Lent { Type: not null }) return (int)Bail();
+                int slot = Holder(slots, env.Slots);
+                ref Cell cell = ref env.Slots[slot];
+                if (cell.O == Unset && (declares != slot || env.Scope.Has(name))) return (int)Bail();
+                Step(interpreter, module, element);
+                cell.O = text;
+                return Go;
+            }
+        }
+
+        /// <summary><c>$map[key] = n</c> on a plain map of the region that its variable owns (see Ownership).</summary>
+        private TypedStep TypedMapSet(MarkupElement e, AssignmentNode node, IndexNode index, EvalContext ctx, Lex lex, Statement first)
+        {
+            if (index.Target is not VariableNode map || node.Value == null) return null;
+            int[] candidates = lex.Candidates(map.Name);
+            if (candidates.Length != 1) return null;
+            int fact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(map.Name, out int at) ? at : -1;
+            bool local = lex.Region.Borrowed?.Contains(map.Name) != true;
+            if (!local && fact < 0) return null;
+            TextNode key = TypedText(index.Index, ctx, lex);
+            NumberNode value = key == null ? null : TypedNumber(node.Value, ctx, lex, InLoop);
+            return value == null ? null : new MapSetStep(first, it, module, e, candidates[0], fact, key, value);
+        }
+
+        private sealed class MapSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int fact,
+            TextNode key, NumberNode value) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env)
+            {
+                string k = key.Eval(ref env);
+                double v = value.Eval(ref env);
+                Cell[] slots = env.Slots;
+                if (slots[slot].O is not WritableMap map || !ReferenceEquals(map.Owner, Ownership.Variable)) return (int)Bail();
+                // A const or typed variable goes the usual way (see AssignThrough).
+                if (fact >= 0 && (slots[fact].O is not Lent lent || lent.Const || lent.Type != null)) return (int)Bail();
+                Step(interpreter, module, element);
+                map[k] = Boxes.Of(v);
+                return Go;
+            }
+        }
+
+        #endregion
+
+        #region Text and maps
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string BailText() => throw NumberBail.Instance;
+
+        /// <summary>Text worked out by a typed loop.</summary>
+        internal abstract class TextNode
+        {
+            public abstract string Eval(ref NumberEnv env);
+        }
+
+        /// <summary>Text: a literal, a variable of the region that holds text, or "...{ n }..." filled in with numbers and such text.</summary>
+        private TextNode TypedText(ExprNode node, EvalContext ctx, Lex lex)
+        {
+            switch (node)
+            {
+                case LiteralNode { Kind: LiteralKind.String, FenceTag: null, Template: null } lit:
+                    return new ConstantText(lit.Value);
+                case LiteralNode { Kind: LiteralKind.String, FenceTag: null, Template: Template template }:
+                {
+                    var parts = new List<(string Text, NumberNode Number, TextNode Inner)>();
+                    foreach (TemplateSegment segment in template.Segments)
+                    {
+                        if (segment.Kind == TemplateSegmentKind.Text)
+                        {
+                            parts.Add((segment.Text, null, null));
+                            continue;
+                        }
+                        if (segment.Kind != TemplateSegmentKind.Interpolation || segment.Node == null) return null;
+                        if (segment.Node is VariableNode v && lex.Candidates(v.Name) is { Length: > 0 } held && TypedNumber(v, ctx, lex, InLoop) is { } either)
+                        {
+                            // A variable may hold a number or text: the one it holds when the loop runs.
+                            parts.Add((null, either, new SlotText(held)));
+                            continue;
+                        }
+                        NumberNode number = TypedNumber(segment.Node, ctx, lex, InLoop);
+                        if (number == null) return null;
+                        parts.Add((null, number, null));
+                    }
+                    return new FilledText(parts.Select(p => p.Text).ToArray(), parts.Select(p => p.Number).ToArray(), parts.Select(p => p.Inner).ToArray());
+                }
+                case VariableNode v when lex.Candidates(v.Name) is { Length: > 0 } held:
+                    return new SlotText(held);
+                default:
+                    return null;
+            }
+        }
+
+        private sealed class ConstantText(string text) : TextNode
+        {
+            public override string Eval(ref NumberEnv env) => text;
+        }
+
+        private sealed class SlotText(int[] slots) : TextNode
+        {
+            /// <summary>The text the variable holds, else null.</summary>
+            public string Held(ref NumberEnv env) => env.Slots[Holder(slots, env.Slots)].O as string;
+
+            public override string Eval(ref NumberEnv env) => Held(ref env) ?? BailText();
+        }
+
+        /// <summary>
+        /// The cell of the innermost block that has the variable set (see RegionAssignment), else the innermost one's,
+        /// which holds Unset.
+        /// </summary>
+        private static int Holder(int[] slots, Cell[] cells)
+        {
+            int first = slots[0];
+            if (cells[first].O != Unset || slots.Length == 1) return first;
+            for (int i = 1; i < slots.Length; i++)
+            {
+                if (cells[slots[i]].O != Unset) return slots[i];
+            }
+            return first;
+        }
+
+        /// <summary>"k{ $i % 50 }": each part as FillIn writes it (see Values.ToStr).</summary>
+        private sealed class FilledText(string[] texts, NumberNode[] numbers, TextNode[] inner) : TextNode
+        {
+            public override string Eval(ref NumberEnv env)
+            {
+                if (texts.Length == 2) return string.Concat(Part(0, ref env), Part(1, ref env));
+                var parts = new string[texts.Length];
+                for (int i = 0; i < parts.Length; i++) parts[i] = Part(i, ref env);
+                return string.Concat(parts);
+            }
+
+            private string Part(int i, ref NumberEnv env)
+            {
+                if (texts[i] != null) return texts[i];
+                // Text the variable holds as it is; anything else must be a number.
+                if (inner[i] is SlotText held && held.Held(ref env) is string text) return text;
+                return Values.FormatNumber(numbers[i].Eval(ref env));
+            }
+        }
+
+        /// <summary><c>$map[key]</c>: a plain map in a cell of the region, at a key worked out as text.</summary>
+        private sealed record TypedEntry(int Slot, TextNode Key);
+
+        private TypedEntry MapItemOf(IndexNode index, EvalContext ctx, Lex lex)
+        {
+            if (index.Target is not VariableNode map) return null;
+            int[] candidates = lex.Candidates(map.Name);
+            if (candidates.Length != 1) return null;
+            TextNode key = TypedText(index.Index, ctx, lex);
+            return key == null ? null : new TypedEntry(candidates[0], key);
+        }
+
+        /// <summary>The value, as GetIndex reads a plain map's (a key that isn't there gives null); throws NumberBail for anything else.</summary>
+        private static object ReadMap(TypedEntry item, ref NumberEnv env)
+        {
+            string key = item.Key.Eval(ref env);
+            if (key == null || env.Slots[item.Slot].O is not Dictionary<string, object> map) return Bail();
+            return map.TryGetValue(key, out object value) ? value : null;
+        }
+
+        private sealed class ItemOrMapNumber(TypedItem item, TypedEntry entry) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env) =>
+                (env.Slots[entry.Slot].O is Dictionary<string, object> ? ReadMap(entry, ref env) : ReadItem(item, ref env)) is double d ? d : Bail();
+        }
+
+        private sealed class MapNumber(TypedEntry item) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env) => ReadMap(item, ref env) is double d ? d : Bail();
+        }
+
+        private sealed class MapNumberOr(TypedEntry item, NumberNode otherwise) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env) => ReadMap(item, ref env) switch
+            {
+                double d => d,
+                null => otherwise.Eval(ref env),
+                _ => Bail(),
+            };
         }
 
         #endregion
@@ -429,7 +645,7 @@ namespace KScript.Runtime
                 }
             }
 
-            protected override int Fast(ref NumberEnv env)
+            internal override int Fast(ref NumberEnv env)
             {
                 // As a statement of a typed loop it counts its own step; as a statement of the first tier, Guarded counts it.
                 Step(interpreter, module, element);
