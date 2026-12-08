@@ -20,7 +20,8 @@ namespace KScript.Tests;
 /// <item>a call allocates more than <see cref="ByteSlack"/> times its recorded bytes (plus <see cref="ByteFloor"/>):
 /// memory is the same on every machine, so this is close to exact;</item>
 /// <item>a call takes more than <see cref="TimeSlack"/> times its recorded time on this machine (plus
-/// <see cref="TimeFloorMicroseconds"/>), after a second look with the machine's speed measured again: time is noisy on
+/// <see cref="TimeFloorMicroseconds"/>) at every one of up to <see cref="Rechecks"/> more looks, with the machine's speed measured
+/// again each time and the garbage collector's pauses left out: time is noisy on
 /// shared runners, so only a real slowdown gets past that;</item>
 /// <item>a built-in in the catalog has no budget (it must be recorded), or a budget names one that no longer exists.</item>
 /// </list>
@@ -45,6 +46,9 @@ public class BuiltInBudgetTests
 
     /// <summary>Microseconds a call may take over its scaled budget whatever the budget, below what the timer can tell apart.</summary>
     public const double TimeFloorMicroseconds = 10;
+
+    /// <summary>How many more times the calls over their time budget are measured before the test fails.</summary>
+    public const int Rechecks = 4;
 
     /// <summary>
     /// The environment variable that turns the timing check on. It runs in a test process of its own:
@@ -270,13 +274,16 @@ public class BuiltInBudgetTests
     /// Runs every example once to warm up, then <paramref name="rounds"/> more times, each under a fresh recorder, and
     /// keeps each built-in's quickest time per call and fewest bytes per call, both scaled for this machine's speed.
     /// </summary>
-    internal static Dictionary<string, Cost> Measure(int rounds = 2)
+    internal static Dictionary<string, Cost> Measure(int rounds = 2, bool warmUp = true)
     {
         var examples = Examples().ToList();
-        RunAll(examples);
+        if (warmUp) RunAll(examples);
         var best = new Dictionary<string, Cost>(StringComparer.Ordinal);
         for (int round = 0; round < rounds; round++)
         {
+            // Start each round with the heap swept, so a collection the last round left owing doesn't land on one call.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             double slowdown = MachineSpeed.Remeasure();
             TimingRecorder recorder = new TimingRecorder(eventLimit: 0);
             TimingRecorder saved = Timings.Recorder;
@@ -292,7 +299,8 @@ public class BuiltInBudgetTests
             foreach (IGrouping<string, TimingTotal> group in recorder.Totals().GroupBy(t => Name(t.Kind, t.Name)).Where(g => g.Key != null))
             {
                 long calls = group.Sum(t => t.Count);
-                double micros = group.Sum(t => t.Self.TotalMicroseconds) / calls / slowdown;
+                // A garbage collection pauses whichever call is running: that is the heap's cost, not the call's.
+                double micros = Math.Max(0, group.Sum(t => (t.Self - t.SelfPause).TotalMicroseconds)) / calls / slowdown;
                 long bytes = group.Sum(t => t.SelfBytes) / calls;
                 best[group.Key] = best.TryGetValue(group.Key, out Cost seen)
                     ? new Cost(Math.Min(seen.Microseconds, micros), Math.Min(seen.Bytes, bytes), Math.Max(seen.MostBytes, bytes))
@@ -418,7 +426,7 @@ public class BuiltInBudgetTests
         Assert.True(OperatingSystem.IsLinux(), "The budgets were recorded on Linux; check them there.");
         SortedSet<string> catalog = CatalogNames();
         bool record = Environment.GetEnvironmentVariable(RecordVariable) == "1";
-        Dictionary<string, Cost> measured = Measure(record ? 4 : 2);
+        Dictionary<string, Cost> measured = Measure(record ? 4 : 3);
         if (record)
         {
             Save(measured.Where(m => catalog.Contains(m.Key)));
@@ -440,18 +448,21 @@ public class BuiltInBudgetTests
                 problems.Add($"{name}: one call allocated {cost.Bytes:N0} bytes, over its budget of {budget.Bytes:N0} (it may take {ByteSlack}x plus {ByteFloor}).");
             if (OverTime(cost, budget)) slow.Add(name);
         }
-        if (slow.Count > 0)
+        // More looks at the slow ones before failing: CI runners have busy moments, and a call that reads a file or
+        // hashes a password is timed over only a few calls, so one slow moment can put it over. A call fails only when
+        // every look finds it slow; the quickest look is the one that counts.
+        for (int look = 0; look < Rechecks && slow.Count > 0; look++)
         {
-            // A second look at the slow ones before failing: CI runners have busy moments.
-            Dictionary<string, Cost> again = Measure();
-            foreach (string name in slow)
+            Dictionary<string, Cost> again = Measure(1, warmUp: false);
+            slow = slow.Where(name =>
             {
-                Cost first = measured[name];
-                Cost cost = again.TryGetValue(name, out Cost second) && second.Microseconds < first.Microseconds ? second : first;
-                if (OverTime(cost, budgets[name]))
-                    problems.Add($"{name}: one call took {cost.Microseconds:0.0} µs on the reference machine's scale, over {TimeSlack}x its budget of {budgets[name].Microseconds:0.0} µs. kscript --timings on its example shows where the time goes.");
-            }
+                if (again.TryGetValue(name, out Cost next) && next.Microseconds < measured[name].Microseconds)
+                    measured[name] = next with { Bytes = measured[name].Bytes };
+                return OverTime(measured[name], budgets[name]);
+            }).ToList();
         }
+        foreach (string name in slow)
+            problems.Add($"{name}: one call took {measured[name].Microseconds:0.0} µs on the reference machine's scale at best over {Rechecks + 3} looks, over {TimeSlack}x its budget of {budgets[name].Microseconds:0.0} µs. kscript --timings on its example shows where the time goes.");
         var measurable = Unmeasured.Where(measured.ContainsKey).ToList();
         if (measurable.Count > 0) problems.Add("Something calls these now, so record their budgets and take them out of Unmeasured: " + string.Join(", ", measurable));
         Assert.True(problems.Count == 0,
