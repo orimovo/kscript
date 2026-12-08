@@ -146,6 +146,7 @@
 "wJ5NCbpYlSoZQ8xTakeoZR":"<a class=\"prev\" href=\"../../guide/graphs/drawing-a-graph.html\"><span>上一页</span>绘制图</a><a class=\"next\" href=\"../../guide/grids.html\"><span>下一页</span>网格</a>",
 "xChzaw4DVe39QRzj6H_YAQ":"<code>-&gt;walk(from:)</code> 返回从某个节点出发可到达的所有节点，顺序为搜索遇到它们的先后。<code>breadth</code> 为默认值，逐步向外扩展，由近到远；<code>depth</code> 则沿每个分支走到底，再处理下一个分支。<code>until:</code> 在遇到第一个使函数为真的节点时停止，适用于 &quot;找到最近的营业店铺&quot; 这类需求：",
 "xQUWCDRQBXmoNNuZyVcho5":"<a href=\"../guide/graphs/putting-jobs-in-order.html\">为任务排序</a>",
+"xlxUa1TdjZy7aaC8kipli7":"<code>-&gt;add()</code>、<code>-&gt;connect()</code>、<code>-&gt;disconnect()</code> 和 <code>-&gt;remove()</code> 会修改调用它们的图,就像设置映射的字段会修改映射一样,所以不需要写 <code>$network =</code>。传入 <code>new</code> 可以让图保持原样,并得到修改后的副本:<code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>。一条边一条边地构建大图仍然很快,因为每次修改都会尽量与之前的图共享内容。",
 "yyVQ7d2wEIbcStht0RmHbo":"<a href=\"../../guide/graphs/writing-a-graph.html\">编写图</a>",
 "z6W13bqM-Dtoozd1HszjqT":"<a href=\"#the-middle-of-a-graph\">图的中间部分</a>",
 "zgmRaTcAIROBlNIdUGkk0i":"编写图",
