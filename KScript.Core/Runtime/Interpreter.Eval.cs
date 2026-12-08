@@ -427,8 +427,39 @@ namespace KScript.Runtime
             if (text == null) return string.Empty;
             Template template = GetTemplate(module, text, bareReferences, literals: literals);
             if (!template.HasExpressions) return template.Segments.Count == 1 ? template.Segments[0].Text : string.Concat(template.Segments.Select(s => s.Text));
-            var ctx = new EvalContext(module, text);
             var sb = new StringBuilder(text.Value.Length + 16);
+            AppendSegments(sb, template, text, scope, module, escape, format);
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// As <see cref="Interpolate(DecodedText, Scope, Module, bool, Func{string, string})"/>, adding the text to
+        /// <paramref name="sb"/> rather than making a string of its own. If an expression fails, nothing is added.
+        /// </summary>
+        public void InterpolateInto(StringBuilder sb, DecodedText text, Scope scope, Module module, Func<string, string> escape)
+        {
+            if (text == null) return;
+            Template template = GetTemplate(module, text, bareReferences: false);
+            if (!template.HasExpressions)
+            {
+                foreach (TemplateSegment segment in template.Segments) sb.Append(segment.Text);
+                return;
+            }
+            int start = sb.Length;
+            try
+            {
+                AppendSegments(sb, template, text, scope, module, escape, Values.ToStr);
+            }
+            catch
+            {
+                sb.Length = start;
+                throw;
+            }
+        }
+
+        private void AppendSegments(StringBuilder sb, Template template, DecodedText text, Scope scope, Module module, Func<string, string> escape, Func<object, string> format)
+        {
+            var ctx = new EvalContext(module, text);
             foreach (TemplateSegment segment in template.Segments)
             {
                 switch (segment.Kind)
@@ -445,7 +476,6 @@ namespace KScript.Runtime
                         break;
                 }
             }
-            return sb.ToString();
         }
 
         /// <summary>True if the text is one value and nothing else: <c>{ $person }</c> or a bare <c>$person</c> in element text.</summary>

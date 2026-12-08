@@ -72,6 +72,34 @@ namespace KScript.Pages
             return false;
         }
 
+        private int readsLoop;
+
+        /// <summary>
+        /// False only when nothing inside this element can read <c>$loop</c>: no text or attribute names it, and
+        /// there's no other file or component inside that might. A &lt;for&gt; makes <c>$loop</c> only when this is
+        /// true. Worked out once, since a parsed template doesn't change.
+        /// </summary>
+        public bool MayReadLoop()
+        {
+            if (readsLoop == 0) readsLoop = Mentions(this, "loop") ? 1 : 2;
+            return readsLoop == 1;
+        }
+
+        private static bool Mentions(PageElement el, string word)
+        {
+            if (el.Name.Contains('-') || el.Name is "include" or "layout" or "slot" or "component" or "live" || el.Name.Length > 0 && char.IsUpper(el.SourceName?[0] ?? el.Name[0]))
+                return true;
+            foreach (PageAttribute a in el.Attributes)
+            {
+                if (a.Name.Contains(word, StringComparison.Ordinal) || a.Value?.Contains(word, StringComparison.Ordinal) == true) return true;
+            }
+            foreach (PageNode child in el.Children)
+            {
+                if (child is PageText text ? text.Text.Contains(word, StringComparison.Ordinal) : Mentions((PageElement)child, word)) return true;
+            }
+            return false;
+        }
+
         /// <summary>A copy of this element that shares its attributes and children but has lists of its own to change.</summary>
         public PageElement Copy()
         {

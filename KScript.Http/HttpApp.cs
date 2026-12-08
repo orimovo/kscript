@@ -441,7 +441,57 @@ namespace KScript.Http
 
             /// <summary>True until its first request: the route files have only just run, so their statements needn't run again.</summary>
             public bool Fresh = true;
+
+            /// <summary>When it last finished a request (System.Environment.TickCount64).</summary>
+            public long LastUsed;
         }
+
+        /// <summary>How many idle workers are always kept: a burst of requests makes more, and they go once idle.</summary>
+        internal static int KeptWorkers = Math.Max(4, System.Environment.ProcessorCount * 2);
+
+        /// <summary>How long a worker past <see cref="KeptWorkers"/> may stay idle before it is let go.</summary>
+        internal static long IdleWorkerMs = 30_000;
+
+        private System.Threading.Timer workerTrim;
+
+        /// <summary>A worker is done with a request and goes back for the next one.</summary>
+        private void ReturnWorker(Worker worker)
+        {
+            worker.LastUsed = System.Environment.TickCount64;
+            workers.Add(worker);
+            if (workers.Count > KeptWorkers && workerTrim == null)
+            {
+                var timer = new System.Threading.Timer(_ => TrimWorkers(), null, Timeout.Infinite, Timeout.Infinite);
+                if (Interlocked.CompareExchange(ref workerTrim, timer, null) == null) timer.Change(IdleWorkerMs / 3, IdleWorkerMs / 3);
+                else timer.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Lets go of workers past <see cref="KeptWorkers"/> that have been idle too long, so memory a burst of
+        /// requests took is given back rather than kept for good.
+        /// </summary>
+        internal void TrimWorkers()
+        {
+            long now = System.Environment.TickCount64;
+            var keep = new List<Worker>();
+            while (workers.TryTake(out Worker worker)) keep.Add(worker);
+            // Most recently used first: those are kept, the long idle ones past the limit go.
+            keep.Sort((a, b) => b.LastUsed.CompareTo(a.LastUsed));
+            for (int i = 0; i < keep.Count; i++)
+            {
+                if (i < KeptWorkers || now - keep[i].LastUsed < IdleWorkerMs) workers.Add(keep[i]);
+            }
+            if (workers.Count <= KeptWorkers)
+            {
+                // Nothing left to trim until the next burst.
+                System.Threading.Timer timer = Interlocked.Exchange(ref workerTrim, null);
+                timer?.Dispose();
+            }
+        }
+
+        /// <summary>How many idle workers are kept: for tests.</summary>
+        internal int IdleWorkers => workers.Count;
 
         private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
 
@@ -576,7 +626,7 @@ namespace KScript.Http
             }
             finally
             {
-                if (worker != null && keep) workers.Add(worker);
+                if (worker != null && keep) ReturnWorker(worker);
             }
         }
 

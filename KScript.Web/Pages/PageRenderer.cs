@@ -435,7 +435,8 @@ namespace KScript.Pages
                         if (text.Raw) sb.Append(t);
                         else
                         {
-                            sb.Append(Interpolate(t, scope, state, state.Markdown ? EscapeMode.Markdown : EscapeMode.Html));
+                            if (t.IndexOf('{') < 0 && t.IndexOf('}') < 0) sb.Append(t);
+                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscape);
                             if (text.Text.Trim().Length > 0) chainMatched = null;
                         }
                         continue;
@@ -779,6 +780,21 @@ namespace KScript.Pages
             var names = each.Split(',').Select(n => n.Trim().TrimStart('$')).ToArray();
 
             object source = Eval(inExpr, scope, state);
+            bool loopVariable = el.MayReadLoop();
+            if (source is List<object> plain && names.Length == 1)
+            {
+                // The usual loop, over a list's items, without making a pair for each one.
+                string name = names[0], at = indexName?.TrimStart('$');
+                for (int i = 0; i < plain.Count; i++)
+                {
+                    var itemScope = scope.Child();
+                    itemScope.Declare(name, plain[i]);
+                    if (at != null) itemScope.Declare(at, (double)i);
+                    if (loopVariable) itemScope.Declare("loop", new Dictionary<string, object> { ["index"] = (double)i, ["first"] = i == 0 });
+                    RenderNodes(el.Children, itemScope, sb, state);
+                }
+                return plain.Count > 0;
+            }
             IEnumerable<(object item, object key)> items = source switch
             {
                 null => Enumerable.Empty<(object, object)>(),
@@ -803,7 +819,7 @@ namespace KScript.Pages
                     iter.Declare(names[0], item);
                 }
                 if (indexName != null) iter.Declare(indexName.TrimStart('$'), (double)index);
-                iter.Declare("loop", new Dictionary<string, object> { ["index"] = (double)index, ["first"] = index == 0 });
+                if (loopVariable) iter.Declare("loop", new Dictionary<string, object> { ["index"] = (double)index, ["first"] = index == 0 });
                 RenderNodes(el.Children, iter, sb, state);
                 index++;
             }
