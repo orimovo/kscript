@@ -336,6 +336,7 @@
 "m1ePu5lpQiiCs2zrPRKiJl":"将文本转换为 slug:'Hello, World!' 得到 hello-world。重音符号会被去除。",
 "m4hrHLpVWXHNLfCsOTUe5J":"<a href=\"#elements\">46 <span class=\"f-xml\">个元素</span><span class=\"f-ks\">个语句</span></a><a href=\"#commands\">32 个命令</a><a href=\"#methods\">289 个方法</a><a href=\"#variables\">7 个变量</a>",
 "mM3ksZOnjyqDQjmyZO3vjj":"<a href=\"#cmd-locale\">@locale</a>",
+"mUF9dK5uWtkc5m8-ViNYHK":"<span class=\"f-xml\">在 &lt;type&gt; 内：该函数是运算符对类型记录所做的事，它的名称就是该运算符：在 .kscript 文件中写作 <code>operator +(other: Point): Point =&gt; ...</code>。</span><span class=\"f-ks\">在类型内：该函数是运算符对类型记录所做的事，它的名称就是该运算符：在 .kscript 文件中写作 <code>operator +(other: Point): Point =&gt; ...</code>。</span>",
 "m_KYjw-CSBnq3GUuxiyeRm":"命名插槽，用于页面的布局或组件。",
 "maNeddqICiskgcHoF607bR":"适用于 <a href=\"../reference/methods/password.html\">password</a> 值的方法:<a href=\"../reference/methods/password.html#m-hash\"><code>-&gt;hash()</code></a>、<a href=\"../reference/methods/password.html#m-verify\"><code>-&gt;verify()</code></a>、<a href=\"../reference/methods/password.html#m-needs-rehash\"><code>-&gt;needs_rehash()</code></a>、<a href=\"../reference/methods/password.html#m-strength\"><code>-&gt;strength()</code></a>、<a href=\"../reference/methods/password.html#m-is-strong\"><code>-&gt;is_strong()</code></a>、<a href=\"../reference/methods/password.html#m-reveal\"><code>-&gt;reveal()</code></a>",
 "moghRForhdZdVwOTTS-DI7":"<a href=\"#cmd-inject\">@inject</a>",

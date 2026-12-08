@@ -140,7 +140,8 @@ namespace KScript.Language.Analysis
                 }
             }
 
-            CheckIdentifier(e.GetAttribute("name")?.Value);
+            // operator +(other: Point) is named by its operator, which no other name may be.
+            if (e.GetAttribute("operator") == null) CheckIdentifier(e.GetAttribute("name")?.Value);
             if (e.GetAttribute("optional") is { Value: not null } optional && e.GetAttribute("signature") == null)
                 Report(optional.Value.SourceSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "Only a method signature can be optional.");
             if (e.GetAttribute("returns") is { Value: not null } returns && returns.ValueText.Trim() is not (ComponentScript.Contract or ComponentScript.StyleContract))

@@ -113,6 +113,15 @@ describe(name: 'Calls') {
     expect($box.size > 1, same: true)
   }
 
+  test(name: 'an operator of a type') {
+    $box = Box(size: 1)
+    $step = Box(size: 2)
+    budget(runs: 1000, within: 75ms, allocates: 16000) {
+      $box = $box + $step
+    }
+    expect($box.size > 1, same: true)
+  }
+
   test(name: 'built-in methods, ->! that negates one and ?-> that skips null') {
     $result = 0
     $missing: string? = null

@@ -646,6 +646,7 @@
 "hNJbU_OQ-dX__qKR--qU_X":"Job in coda: dichiarazioni di job, invio, nuovi tentativi con backoff, job falliti, il worker che li esegue e il…",
 "hSFX6DCUwKS9NqwZYN3qZG":"Come ->reduce(), ma conserva ogni totale parziale: [1, 2, 3]->scan(fn(total, n) => $total + $n) è [1, 3, 6]…",
 "hUSYU0FRgiOmVryy2wxhyN":"Le chiavi che -&gt;create() riceve e che il modello non ha: eliminarle (predefinito), mantenerle oppure renderle un errore…",
+"hViO21f6mLyRoSHbayTG-O":"Dentro un &lt;type&gt;: la funzione è ciò che fa un operatore per i record del tipo, e il suo nome è quell&#39;operatore…",
 "hW7yA1IA-fyKeO__b0Fajt":"L&#39;utente con accesso (una mappa con id, email e i campi con cui si è registrato), oppure null per un ospite. Viene dalla…",
 "hXT7Mes1D-_yDrbSUbgP2l":"Ogni percorso da un nodo a un altro che non visita mai due volte un nodo, il più economico prima. by: è quanto costa un…",
 "hg6pRnFDASxfGAf31GDGHb":"istruzione in KScript.Queue",

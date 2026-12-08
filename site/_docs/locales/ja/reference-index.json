@@ -156,6 +156,7 @@
 "AYxCVrC6ntm_6-T2n_TtTH":"許容される最大値です。基になる型によって決まります。int と float は数値、date は日付、length は長さになります…",
 "AdiP1lN44N8c_z6_5Q4Bdh":"両方のリストの要素を、それぞれ1回ずつ含むリスト。先に this のリストの要素、その後に other の新しい要素が続きます。要素の一致判定は == で行われ、by: を指定した場合は fn(item) の結果で判定されます。",
 "AdkzKF8HtcVO78GE5NxtJ4":"1 に設定すると、コンパイル済みの本体を、処理量の多いものを .NET メソッドに変換するのではなく、小さな関数の連なりとして保持します…",
+"AdxSa_Yb1jTEtznItsLcyx":"&lt;type&gt; の中: この関数は演算子が型のレコードに対して何をするかで、名前はその演算子です。.kscript ファイルでは operato…",
 "AxT_hk5dzn6ZLENhlPibRu":"値をファイルに書き込み、既存の内容を置き換えます。テキストはそのまま、base64の値はバイト列として、リストとマップは拡張子が示す形式で書き込まれ…",
 "B0B8nyoBnUEFn5Y8uMHL29":"fake_llm のメソッド",
 "B3bTBjJt2ekYEBQhJQTuAE":"-&gt;with(cookie:) に渡す cookie。特に指定しない限り HttpOnly かつ SameSite=Lax で(not http_only、same_site: str…",

@@ -295,6 +295,7 @@
 "JsdDXEYk0wPcail93T4cXu":"可选的依赖方域名,例如 example.com。默认为通行密钥源的主机名。",
 "Ju4Hj2R1MDgeLFhX9UWZON":"连接到 IPv4 回环地址上的 JSON Lines 服务，返回 action(connection)，并在结束后关闭连接。每次事务……",
 "JvY7wVUE4wXzv_J4ohsPZg":"无法连接或打开的数据库，返回 503。",
+"K1f4cWezMVzyo6DKEpGUTh":"在 &lt;type&gt; 内：该函数是运算符对类型记录所做的事，它的名称就是该运算符：在 .kscript 文件中写作 operat…",
 "K34c0KhLasJiL0AecTQrtk":"JSON Web Token：由三段 base64url 组成。其中的声明可以读取，但不校验签名。",
 "KCWzjkH6KJBnAth0FHY1Hu":"将 KScript.AI 的请求发送到其他主机,例如代理或用于测试的替身服务器。",
 "KE3ZI2Xq_hI9GtmW44k353":"按时间运行计划文件(schedule.kscript)中的任务:在当前分钟执行一次,或每分钟执行直到……",
