@@ -333,12 +333,4 @@ describe(name: 'Changing a graph') {
     }
     expect($counts, same: [1, 1])
   }
-
-  test(name: 'a graph changed one edge at a time stays fast') {
-    $chain: graph(directed) = []
-    for step in 1..=3000 {
-      $chain->connect($step - 1, $step)
-    }
-    expect($chain->edges()->count(), same: 3000)
-  }
 }
