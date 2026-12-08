@@ -28,7 +28,8 @@ internal sealed record ModelFormBinding(string Model, string Owner, HashSet<stri
             Pattern = new RoutePattern(ModelFormPath.For(name)),
             Methods = new[] { "POST" },
             Middleware = middleware,
-            Controller = new NativeFunction(name, call => binding.Submit(ctx, call)),
+            // The request answering, not the run of the route files that made the route: a warm worker answers many.
+            Controller = new NativeFunction(name, call => binding.Submit(RequestContext.Current(call.Host) ?? ctx, call)),
             ControllerName = $"{binding.Model} model form",
             Api = ctx.Api,
             Module = run.Module,

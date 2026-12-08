@@ -708,6 +708,80 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void WarmWorkersKeepTopLevelValuesButEachRequestIsItsOwn()
+    {
+        // Kyle chose warm workers: the route files run once and answer request after request, so a value at the top
+        // of a controller script lasts, while $request, the route's parameters and the step limit are each request's.
+        using var site = Site(null,
+            ("routes.kscript", """
+                import KScript.Http
+                import "controllers/counter.kscript" as counter
+
+                Routes {
+                  Get(path: /count/{name}, to: @counter.count)
+                  Get(path: /path/{name}, to: @counter.path)
+                }
+                """),
+            ("controllers/counter.kscript", """
+                import KScript.Http
+
+                $seen = []
+
+                fn count(name: string) {
+                  $seen += [$name]
+                  return { name: $name, seen: $seen->count() }
+                }
+
+                fn path() => $request.path
+                """));
+        var app = App(site);
+
+        Assert.Contains("\"seen\":1", Send(app, "GET", "/count/ada").Body);
+        Assert.Contains("\"name\":\"bob\",\"seen\":2", Send(app, "GET", "/count/bob").Body);
+        Assert.Equal("/path/ada", Send(app, "GET", "/path/ada").Body);
+        Assert.Equal("/path/bob", Send(app, "GET", "/path/bob").Body);
+    }
+
+    [Fact]
+    public void AWarmWorkerIsMadeAgainWhenAScriptChangesOrARequestFails()
+    {
+        using var site = Site(null,
+            ("routes.kscript", """
+                import KScript.Http
+                import "controllers/counter.kscript" as counter
+
+                Routes {
+                  Get(path: /count, to: @counter.count)
+                  Get(path: /fail, to: @counter.fail)
+                }
+                """),
+            ("controllers/counter.kscript", """
+                $hits = 0
+
+                fn count() {
+                  $hits += 1
+                  return "hits {$hits}"
+                }
+
+                fn fail() {
+                  $hits = 100
+                  return 1 / 'x'
+                }
+                """));
+        var app = App(site);
+
+        Assert.Equal("hits 1", Send(app, "GET", "/count").Body);
+        Assert.Equal("hits 2", Send(app, "GET", "/count").Body);
+        // A request that fails leaves its worker behind: the next one starts from the route files again.
+        Assert.Equal(500, Send(app, "GET", "/fail").Status);
+        Assert.Equal("hits 1", Send(app, "GET", "/count").Body);
+
+        site.Write("controllers/counter.kscript", "$hits = 10\n\nfn count() {\n  $hits += 1\n  return \"hits {$hits}\"\n}\n\nfn fail() => 1\n");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "controllers/counter.kscript"), DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal("hits 11", Send(app, "GET", "/count").Body);
+    }
+
+    [Fact]
     public void TypedParametersMapTheRequestOrAnswer422()
     {
         using var site = Site(null, ("api.ks.xml", """

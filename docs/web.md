@@ -43,7 +43,7 @@ kscript serve               # pages reload when you save
 kscript serve --no-reload   # they don't: refresh the browser yourself
 ```
 
-Each request runs your scripts fresh, so a save shows up on the next request without restarting the server. The server doesn't parse every script again for that, though: it parses each script once and keeps the result, and parses a script again only when its text changes. When you save one controller, that controller is the only file parsed again. The pages and route files that import it pick up the new version on the next request. The route table is built again when a route file changes, or any script or file the routes reach does, such as a controller or a config file.
+A save shows up on the next request without restarting the server: routes are answered by warm workers that keep your route files and controllers loaded (see [How it runs](http.md#how-it-runs)), and start again when one of them changes. The server doesn't parse every script again for that, though: it parses each script once and keeps the result, and parses a script again only when its text changes. When you save one controller, that controller is the only file parsed again. The pages and route files that import it pick up the new version on the next request. The route table is built again when a route file changes, or any script or file the routes reach does, such as a controller or a config file.
 
 The installed kscript hands the server to the [JIT runtime](install.md#the-jit-runtime), which runs busy routes several times faster, downloading it the first time. `kscript serve --no-jit` serves from the installed kscript instead.
 

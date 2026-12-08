@@ -256,7 +256,7 @@ namespace KScript.Http
 
             p.Variable("request", KType.Request,
                 "The HTTP request. Inside a matched route it also contains the client ip, parsed json, combined input and route name.",
-                (i, m) => RequestContext.Current(i.Host)?.Request);
+                (i, m) => RequestContext.Current(i.Host)?.Request).PerRequest();
         }
 
         private static A[] RouteAttributes() => new[]

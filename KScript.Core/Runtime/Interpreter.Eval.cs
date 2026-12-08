@@ -859,7 +859,8 @@ namespace KScript.Runtime
         private object PackageVariable(VariableDefinition variable, Module module)
         {
             object value = variable.Value(this, module);
-            if (module.Globals != null && (module.HasRun || module.Running) && !module.Globals.HasOwn(variable.Name)) module.Globals.Declare(variable.Name, value);
+            if (!variable.IsPerRequest && module.Globals != null && (module.HasRun || module.Running) && !module.Globals.HasOwn(variable.Name))
+                module.Globals.Declare(variable.Name, value);
             return value;
         }
 

@@ -33,7 +33,7 @@ namespace KScript.Runtime
         [ThreadStatic] private static CallDepth depthBox;
         // The call stack kscript debug shows. Kept only on the thread that runs the script, and only with a debugger.
         private readonly ThreadLocal<Debugging.DebugStack> debugStack = new ThreadLocal<Debugging.DebugStack>();
-        private readonly DateTime started = DateTime.UtcNow;
+        private DateTime started = DateTime.UtcNow;
         // Counted by compiled code too (FastBlocks.Trees), which checks stepStop itself and calls StepCheck.
         internal long steps;
         // The step the next check is due at: every 1024th, and the first one past Options.MaxSteps.
@@ -1380,6 +1380,20 @@ namespace KScript.Runtime
                 if (next == null) return;
                 next.Join();
             }
+        }
+
+        /// <summary>
+        /// Starts the count of steps, the clock and the cancellation again, for a server's warm worker that answers one
+        /// request after another with the same interpreter: each request gets the limits a new interpreter would.
+        /// </summary>
+        internal void BeginRequest(CancellationToken cancellation)
+        {
+            Options.Cancellation = cancellation;
+            started = DateTime.UtcNow;
+            steps = 0;
+            stepStop = 0;
+            stepDue = 1024;
+            stepLimit = long.MaxValue;
         }
 
         internal void Step()
