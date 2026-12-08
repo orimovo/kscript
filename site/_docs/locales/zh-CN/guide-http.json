@@ -454,6 +454,7 @@
 "wmYDyy5O0-eOnOGUH7JJBj":"<a href=\"#middleware\">中间件</a>",
 "wr5jCvhBz7wE6zxRcTkTTH":"每个客户端地址和每条路由默认允许每分钟 60 次请求(<code>http.throttle</code>),也可以指定其他数值:<code>throttle:30</code>。<code>throttle:user</code>(或 <code>throttle:30:user</code>)按已登录用户统计其请求,无论其来自何处,访客则按地址统计。超出限制时返回 <code>429</code>,并附带 <code>Retry-After</code>。每个响应都会包含 <code>X-RateLimit-Limit</code> 和 <code>X-RateLimit-Remaining</code>。",
 "wz8G7wyKZvvRgFUaDWfsEG":"<a href=\"../../guide/http/in-the-editor.html\">在编辑器中</a>",
+"x0Cep9om_5PTsG7oNxLOwT":"服务器用预热的工作进程响应路由。工作进程先运行一次路由文件及其导入的脚本，然后一个接一个地处理请求：对每个请求，它匹配路由、运行中间件并调用控制器。这就是路由保持快速的原因，因为处理请求时不会重新加载任何东西。服务器为同时处理的每个请求创建一个工作进程。忙碌过后，它为每个 CPU 核心保留两个工作进程（至少四个），其余的空闲 30 秒后就会释放，这样内存不会被一直占用。",
 "x54fe3trocaDzIBHPK0_8Q":"paths 与 methods",
 "xCd8CoI18YMQWgHYc6CpgR":"<a href=\"#writing-a-controller\">编写控制器</a>",
 "xDQPyugYb4BouSCyzJfaMb":"summary、description",

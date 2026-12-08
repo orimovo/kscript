@@ -186,6 +186,7 @@
 "NIrgSZ94WtU45hqGbpiyOH":"<a href=\"../../guide/http/introduction.html\" aria-current=\"page\">はじめに</a>",
 "NMP01682uhZZdP4LE9KOt7":"多くのAPIは、OAuthのトークン・エンドポイントのように、JSONではなくフォームを求めます。ファイルのアップロードにはマルチパートが必要です。マルチパートの本文では、<code>base64</code>の値はファイルとして送信され、<code>$request.files</code>からアップロードされたファイルは名前と型を保持するため、ルートはアップロードされたファイルをそのまま渡せます:",
 "NWQOpjw00-5l87EpLbrwXJ":"ミドルウェアの書き方",
+"Ne8nwswICllW-0fIPlUHyi":"サーバーはウォームワーカーでルートに応答します。ワーカーはルートファイルとそれがインポートするスクリプトを一度だけ実行し、その後はリクエストを次々に処理します。各リクエストでルートを照合し、ミドルウェアを実行し、コントローラーを呼び出します。リクエストのたびに何も読み込み直さないので、ルートが速く保たれます。サーバーは同時に処理しているリクエストごとにワーカーを作ります。忙しい時間が過ぎると、CPU コアあたり 2 つ（最低 4 つ）のワーカーを残し、30 秒間アイドルだったほかのワーカーは手放すので、メモリーを持ち続けることはありません。",
 "NgYPdC8WAj5iDpTbMCVTxJ":"<code>Group(middleware: …)</code>、グループ内のルート用です。",
 "Nkhxk5yLxUr6RYHYWJBZFM":"コントローラーの型付きパラメーター（<code>id: int</code>は整数）。それがなければ<code>where</code>のルール（<code>int</code>、<code>number</code>、<code>uuid</code>、または<code>pattern</code>と<code>slug</code>、<code>alpha</code>、正規表現用）。",
 "NyBhqFANG9wD5fqR5noF23":"<a class=\"prev\" href=\"../../guide/http/middleware.html\"><span>前へ</span>ミドルウェア</a><a class=\"next\" href=\"../../guide/http/rate-limiting.html\"><span>次へ</span>レート制限</a>",

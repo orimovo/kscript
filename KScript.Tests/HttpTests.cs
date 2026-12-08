@@ -759,6 +759,45 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void WorkersABurstMadeAreLetGoOnceIdle()
+    {
+        // Memory a burst of requests took is given back: past the workers always kept, idle ones go.
+        using var site = Site(null,
+            ("routes.kscript", """
+                import KScript.Http
+
+                fn slow() {
+                  $total = 0
+                  for n in 1..=20000 { $total += $n }
+                  return "total {$total}"
+                }
+
+                Routes {
+                  Get(path: /slow, to: @slow)
+                }
+                """));
+        var app = App(site);
+        int kept = HttpApp.KeptWorkers;
+        long idle = HttpApp.IdleWorkerMs;
+        try
+        {
+            Parallel.For(0, 16, new ParallelOptions { MaxDegreeOfParallelism = 8 }, _ => Assert.Equal("total 200010000", Send(app, "GET", "/slow").Body));
+            Assert.True(app.IdleWorkers >= 1);
+            HttpApp.KeptWorkers = 1;
+            HttpApp.IdleWorkerMs = 0;
+            app.TrimWorkers();
+            Assert.Equal(1, app.IdleWorkers);
+            // The one kept still answers.
+            Assert.Equal("total 200010000", Send(app, "GET", "/slow").Body);
+        }
+        finally
+        {
+            HttpApp.KeptWorkers = kept;
+            HttpApp.IdleWorkerMs = idle;
+        }
+    }
+
+    [Fact]
     public void AWarmWorkerIsMadeAgainWhenAScriptChangesOrARequestFails()
     {
         using var site = Site(null,
