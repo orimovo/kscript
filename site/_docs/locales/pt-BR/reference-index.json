@@ -815,6 +815,7 @@
 "tM0Voom8qUvucYjf2T77CS":"O checkout do KScript a partir do qual os arquivos Docker gerados por kscript make docker são construídos, para uma versão não publicada ou modificada…",
 "tQL_yaPA4rtV8ExWkjPYX3":"Trata erros correspondentes em um bloco try, em uma chamada de função, ou em chamadas a métodos de um tipo ou modelo. O mais próximo…",
 "tQl3-5bjmpcC1AtERoBoJ8":"Autenticação para aplicativos kscript serve: usuários, sessões, os middlewares auth e guest, CSRF, redefinição de senhas e API…",
+"tWD4q4TXv3A-MRPlvUGqyO":"Um novo map com as chaves de other adicionadas, ou combinadas por fn(mine, theirs, key) onde os dois têm uma.",
 "tWew1fenFSW9N6YGzRrUxc":"Cria um documento a partir de código-fonte Markdown ou LaTeX. Um valor cercado informa o formato. Uma string simples assume…",
 "tY249607FFMsjqGKYpF9dB":"O valor guardado sob uma chave, que é então removido; default (null) quando ela não existe.",
 "tfrgdD4LlnmMsrFrqNjaBM":"Um recurso do KScript 1 que o KScript 2 não tem.",

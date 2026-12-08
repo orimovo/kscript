@@ -249,6 +249,7 @@
 "H0TqsBCA9QxR4hUI7sdaOv":"Se ejecuta antes de cada prueba de su archivo o de su &lt;describe&gt;, en el ámbito propio de la prueba. Úsalo para restablecer las variables compartidas…",
 "HK0DXlyxDrwNjAeZb6Fso2":"Los elementos que también están en other, en el orden de este conjunto.",
 "HNGCT_4H-VG3s6gYfAeKPG":"El valor guardado bajo una clave, que después se elimina: un valor de uso único, como un código. default (null) cuando no está…",
+"HNrN77VzDF81ngbF98IM9u":"Un mapa nuevo con las claves de other añadidas, o combinadas con fn(mine, theirs, key) donde ambos tienen una.",
 "HPhkmquZs36pjeE1oKNn6Q":"método de ip",
 "HWhSE-9b8typqs8MAFNVir":"Middleware de trabajos, para fn middleware(): como máximo limit trabajos con esta clave pueden iniciarse en cada periodo, en todas las…",
 "H_bPSZrPZgnu9RLIIw4HxU":"Opera sobre los bits del número, como entero: and: conserva los bits que tienen ambos (12->bits(and: 10) es 8), or: los…",

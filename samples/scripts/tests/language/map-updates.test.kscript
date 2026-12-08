@@ -42,4 +42,30 @@ describe(name: 'Map updates') {
     expect($nearest->pluck(key), same: ['shop', 'station', 'depot'])
     expect($nearest->first(), same: { key: 'shop', value: 3 })
   }
+
+  test(name: 'merge with a function combines the values of a key both maps have') {
+    $monday = { apples: 3, pears: 1 }
+    $tuesday = { apples: 2, plums: 4 }
+    expect(
+      $monday->merge($tuesday, fn(mine, theirs) => $mine + $theirs),
+      same: { apples: 5, pears: 1, plums: 4 }
+    )
+    expect(
+      $monday->merge(
+        $tuesday,
+        fn(mine, theirs, fruit) => "{$fruit} {$mine}/{$theirs}"
+      ),
+      same: { apples: 'apples 3/2', pears: 1, plums: 4 }
+    )
+    expect($monday, same: { apples: 3, pears: 1 })
+  }
+
+  test(name: 'merge folds a list of counts into one map') {
+    $days = [{ apples: 1 }, { apples: 2, pears: 1 }, { pears: 3 }]
+    $total = $days->reduce(
+      fn(all, day) => $all->merge($day, fn(mine, theirs) => $mine + $theirs),
+      {}
+    )
+    expect($total, same: { apples: 3, pears: 4 })
+  }
 }
