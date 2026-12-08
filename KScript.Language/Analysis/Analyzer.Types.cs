@@ -21,6 +21,25 @@ namespace KScript.Language.Analysis
         [ThreadStatic]
         private static HashSet<string> analysingImports;
 
+        /// <summary>The files in <see cref="analysingImports"/>, outermost first, so a cut cycle can say how far up it reached.</summary>
+        [ThreadStatic]
+        private static List<string> importStack;
+
+        /// <summary>
+        /// The shallowest place on <see cref="importStack"/> that a cycle was cut back to while the current import was
+        /// analysed. An import is whole when no cycle inside it reached a file above it: its exports are then the same
+        /// as when it is analysed first, so they can be kept.
+        /// </summary>
+        [ThreadStatic]
+        private static int shallowestCut;
+
+        /// <summary>
+        /// How many times an import was handed exports another branch of the same analysis worked out. Those may have
+        /// had a cycle cut, and their reads aren't recorded by the import handed them, so an import that was isn't kept.
+        /// </summary>
+        [ThreadStatic]
+        private static int sharedHits;
+
         /// <summary>
         /// The exports worked out while one import is being analysed, shared by the nested analyses it starts, so a file
         /// that many others reach (a project's native types, which every file sees) is analysed once, not once per path.
@@ -222,9 +241,9 @@ namespace KScript.Language.Analysis
 
             analysingImports ??= new HashSet<string>(StringComparer.Ordinal);
             bool outermost = analysingImports.Count == 0;
-            // An import analysed first is whole, and kept: each file that imports it reuses it until the import, or
-            // anything its analysis looked at, changes. One reached through another may miss names a cycle cut.
-            bool keep = outermost && natives == null && path != null;
+            // An import analysed whole is kept: each file that imports it reuses it until the import, or anything its
+            // analysis looked at, changes. A kept entry is always whole, so an import reached through another uses it too.
+            bool keep = natives == null && path != null;
             if (keep && ImportExports.TryGetValue(path, out var known) && known.Catalog == catalog
                 && string.Equals(known.Text, text, StringComparison.Ordinal) && known.Inputs.Unchanged(files))
             {
@@ -237,13 +256,22 @@ namespace KScript.Language.Analysis
             }
             else if (nestedImportCache != null && nestedImportCache.TryGetValue(path, out var shared))
             {
+                sharedHits++;
                 importCache[path] = shared;
                 return shared;
             }
+            importStack ??= new List<string>();
             if (!analysingImports.Add(path))
             {
+                int reached = importStack.IndexOf(path);
+                if (reached >= 0) shallowestCut = Math.Min(shallowestCut, reached);
                 return null;
             }
+            int depth = importStack.Count;
+            importStack.Add(path);
+            int outerCut = shallowestCut;
+            int hitsBefore = sharedHits;
+            shallowestCut = int.MaxValue;
             try
             {
                 // Scanning callers while their own imports are being resolved can cache incomplete method uses.
@@ -269,13 +297,16 @@ namespace KScript.Language.Analysis
                     }
                 }
                 importCache[path] = exports;
-                if (inputs != null)
+                // An import analysed first is whole, and so is one reached through another when no cycle inside it was
+                // cut back to a file above it and it worked out its imports itself. Any other may miss names, so it
+                // serves this analysis only.
+                bool whole = outermost || (shallowestCut >= depth && sharedHits == hitsBefore);
+                if (inputs != null && whole)
                 {
                     ImportExports[path] = (text, catalog, inputs, exports);
                 }
-                if (natives != null && outermost)
+                if (natives != null && whole)
                 {
-                    // Only a native file analysed first is whole: one reached through another may miss names a cycle cut.
                     NativeExports[path] = (natives, catalog, exports);
                 }
                 if (nestedImportCache != null)
@@ -286,6 +317,8 @@ namespace KScript.Language.Analysis
             }
             finally
             {
+                importStack.RemoveAt(importStack.Count - 1);
+                shallowestCut = Math.Min(outerCut, shallowestCut);
                 analysingImports.Remove(path);
                 if (outermost)
                 {

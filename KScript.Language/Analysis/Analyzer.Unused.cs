@@ -105,8 +105,9 @@ namespace KScript.Language.Analysis
             // While the file doesn't parse (a bracket not closed yet, a line half typed), its declarations aren't what
             // its writer means: a type's methods read as functions of the file, say. Reading every other file for their
             // uses would cost a project's worth of analysis on each keystroke, so each counts as used elsewhere until
-            // it parses. A parameter its body never reads is still said, with the fixes only a look at the callers allows:
-            // that asks about one function, not every one.
+            // it parses. A parameter its body never reads is still said, and once the file parses, with the fixes only a
+            // look at the callers allows: a method read as a function would send that look through every file that
+            // spells its name.
             bool parses = !result.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && d.Code is DiagnosticCodes.MarkupSyntax
                 or DiagnosticCodes.MismatchedEndTag or DiagnosticCodes.UnclosedElement or DiagnosticCodes.ExpressionSyntax or DiagnosticCodes.StatementSyntax);
             ProjectUses Callers() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
@@ -115,7 +116,7 @@ namespace KScript.Language.Analysis
             CheckEntryFunction();
             HashSet<Symbol> unusedFunctions = projectWide ? CheckUnusedFunctions(Project) : new HashSet<Symbol>();
             CheckUnusedVariables(projectWide, Project);
-            CheckUnusedParameters(unusedFunctions, projectWide ? Callers : null);
+            CheckUnusedParameters(unusedFunctions, projectWide && parses ? Callers : null);
             CheckUnusedImports();
             CheckLostChanges();
         }
