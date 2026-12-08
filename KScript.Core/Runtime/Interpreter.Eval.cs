@@ -495,7 +495,9 @@ namespace KScript.Runtime
                     value = found;
                     return true;
                 case MemberNode { Target: VariableNode variable, NullSafe: false } member
-                    when member.Name.Length > 0 && PlainVariable(variable, scope, out object target) && target is Dictionary<string, object> map:
+                    when member.Name.Length > 0 && PlainVariable(variable, scope, out object target)
+                         && target is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>):
+                    // Only a plain map: a typed one (an enum, a typed record) says which fields it has.
                     Step();
                     Step();
                     value = map.TryGetValue(member.Name, out object field) ? field : null;
