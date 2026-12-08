@@ -317,11 +317,12 @@ describe(name: 'Changing a graph') {
     expect($roads->nodes(), same: ['Bath', 'Bristol'])
   }
 
-  test(name: 'every variable holding the graph sees the change, as with a map') {
+  test(name: 'a copy made with = changes on its own, as with a map') {
     $roads: graph = []
-    $same = $roads
-    $same->add('Bath')
-    expect($roads->contains('Bath'), same: true)
+    $copy = $roads
+    $copy->add('Bath')
+    expect($copy->contains('Bath'), same: true)
+    expect($roads->contains('Bath'), same: false)
   }
 
   test(name: 'a graph made in a loop starts empty each time') {

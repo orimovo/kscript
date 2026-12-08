@@ -817,6 +817,16 @@ echo "{ $day.year } { $day.weekday } { $file.name } { $file.size }"
 
 So `$response.status`, `$file.size`, `$url.host` and `$e.status` are fields, and anything that takes arguments or does work is a method: `$response->convert(from: json)`, `$file->read()`, `$day->format('yyyy')`. A name that answers true or false starts with `is_` or `has_`: `$response.is_ok`, `$ip.is_private`, `$list->is_empty()`, `$map->has(key)`.
 
+Every value belongs to the variable that holds it. `$copy = $list` gives `$copy` its own list, so `$copy[0] = 9` leaves `$list` as it was; maps, records and graphs work the same way, and so does passing a value to a function or returning one. A function that changes a value it was given changes its own copy, so it returns the changed value for the caller to keep (`$cart = @add_item($cart, 'tea')`). A type's own methods are the exception: `.name = ...` inside a method changes the record the method was called on. Nothing is copied until it changes, so this costs nothing for a value that is only read, and a change in a loop copies once and then works in place. See [Copies](lists.md#copies-each-variable-has-its-own-list).
+
+```kscript
+$first = [1, 2, 3]
+$second = $first
+$second[0] = 9
+echo $first      // [1, 2, 3] because $second changed its own copy
+echo $second     // [9, 2, 3]
+```
+
 Each kind of value has a page of its own, with examples for every idea:
 
 - [Text](text.md): case, separators, lines and blocks, numbers inside text, hashes and signatures.

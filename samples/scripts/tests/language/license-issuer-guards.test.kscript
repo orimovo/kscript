@@ -1,13 +1,11 @@
 fn issue_product(
   products: string[],
   context: string,
-  database_url: string,
-  ledger: map
+  database_url: string
 ) {
   if $products->count() != 1 => throw Validation "Supply exactly one product"
   if $context != 'portal' => throw Validation "Run through the portal"
   if $database_url->is_blank() => throw Validation "Configure the database"
-  $ledger.issued = $ledger.issued->push($products[0])
   return "License for {$products[0]}"
 }
 
@@ -18,10 +16,12 @@ fn run_issuer(
   ledger: map
 ) {
   try {
-    echo @issue_product($products, $context, $database_url, $ledger)
+    echo @issue_product($products, $context, $database_url)
+    $ledger.issued = $ledger.issued->push($products[0])
   } catch Validation as err {
     $log->error($err.message)
   }
+  return $ledger
 }
 
 describe(name: 'License issuer preconditions') {
@@ -32,7 +32,7 @@ describe(name: 'License issuer preconditions') {
 
   test(name: 'a valid request prints exactly the issued license') {
     capture(into: out) {
-      @run_issuer(['Site Pro'], 'portal', 'db', $ledger)
+      $ledger = @run_issuer(['Site Pro'], 'portal', 'db', $ledger)
     }
     expect($out, same: 'License for Site Pro')
     expect($ledger.issued, same: ['Site Pro'])
@@ -53,7 +53,7 @@ describe(name: 'License issuer preconditions') {
 
   test(name: 'two arguments fail even in a configured portal') {
     expect_error(type: Validation, contains: 'one product') {
-      @issue_product(['Site', 'Pro'], 'portal', 'db', $ledger)
+      @issue_product(['Site', 'Pro'], 'portal', 'db')
     }
     expect($ledger.issued, count: 0)
   }
@@ -72,8 +72,8 @@ describe(name: 'License issuer preconditions') {
 
   test(name: 'a blank connection reports once and a corrected retry issues once') {
     capture(into: out) {
-      @run_issuer(['Pro'], 'portal', '  ', $ledger)
-      @run_issuer(['Pro'], 'portal', 'db', $ledger)
+      $ledger = @run_issuer(['Pro'], 'portal', '  ', $ledger)
+      $ledger = @run_issuer(['Pro'], 'portal', 'db', $ledger)
     }
     expect($out, same: 'License for Pro')
     expect(

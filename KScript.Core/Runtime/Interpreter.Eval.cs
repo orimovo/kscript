@@ -625,14 +625,18 @@ namespace KScript.Runtime
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
-                    return list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
+                {
+                    List<object> items = list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
+                    Ownership.ShareItems(items);
+                    return items;
+                }
 
                 case MapNode map:
                 {
                     var dict = new Dictionary<string, object>();
                     foreach (MapEntryNode entry in map.Entries)
                     {
-                        dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Evaluate(entry.Value, scope, ctx);
+                        dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
                     }
                     return dict;
                 }
@@ -666,6 +670,9 @@ namespace KScript.Runtime
                     object target = Evaluate(method.Target, scope, ctx);
                     // $user?->name(): null for a null user, without reading the arguments.
                     if (target == null && method.NullSafe) return null;
+                    // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
+                    if (IsPlace(method.Target) && Ownership.ChangesReceiver(Values.Unwrap(target), method.Name))
+                        target = WritableThrough(AssignedThrough(method.Target), scope, ctx);
                     (List<object> args, Dictionary<string, object> named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
                     return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
                 }
@@ -1537,10 +1544,10 @@ namespace KScript.Runtime
                     if (node.Operator == "+=" && scope.TryAppend(name, value, this, ctx.Module)) return;
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    AtName(() => scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module)));
+                    AtName(() => scope.Assign(name, Ownership.Share(KeepDeclaredType(name, value, scope, ctx.Module))));
                     return;
                 }
-                if (declare) AtName(() => scope.Declare(name, value));
+                if (declare) AtName(() => scope.Declare(name, Ownership.Share(value)));
                 else
                 {
                     try
@@ -1554,6 +1561,7 @@ namespace KScript.Runtime
                         e.OffsetModule = ctx.Module;
                         throw;
                     }
+                    Ownership.Share(value);
                     AtName(() => scope.Assign(name, value));
                 }
                 return;
@@ -1566,7 +1574,7 @@ namespace KScript.Runtime
             {
                 case MemberNode member:
                 {
-                    object container = Values.Unwrap(Evaluate(AssignedThrough(member.Target), scope, ctx));
+                    object container = Values.Unwrap(WritableThrough(AssignedThrough(member.Target), scope, ctx));
                     if (container is not Dictionary<string, object> map)
                         throw Fail(member, ctx, $"Only map fields can be set, but {ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
                     GuardPrivate(map, member.Name, method: false, scope, member, ctx);
@@ -1576,7 +1584,7 @@ namespace KScript.Runtime
                 }
                 case IndexNode index:
                 {
-                    object container = Values.Unwrap(Evaluate(AssignedThrough(index.Target), scope, ctx));
+                    object container = Values.Unwrap(WritableThrough(AssignedThrough(index.Target), scope, ctx));
                     object key = Evaluate(index.Index, scope, ctx);
                     switch (container)
                     {
@@ -1595,12 +1603,14 @@ namespace KScript.Runtime
                             string typed = index.Target is VariableNode v ? v.Name : (index.Target as IdentifierNode)?.Name;
                             if (i == list.Count && node.Operator == "=")
                             {
-                                list.Add(typed == null ? value : KeepItemType(typed, value, scope, ctx.Module));
+                                list.Add(value = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module));
+                                Ownership.Share(value);
                                 return;
                             }
                             if (i < 0 || i >= list.Count) throw Fail(index, ctx, $"Index {Values.ToStr(key)} is outside the list (it has {list.Count} items).", ErrorTypes.Index);
                             if (node.Operator != "=") value = Combine(list[i], node.Operator, value, node, ctx);
-                            list[i] = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module);
+                            list[i] = value = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module);
+                            Ownership.Share(value);
                             return;
                         }
                     }
@@ -1632,17 +1642,59 @@ namespace KScript.Runtime
             _ => node,
         };
 
+        /// <summary>
+        /// The list, map or record an assignment through <paramref name="through"/> changes (<c>$grid[1]</c> for
+        /// <c>$grid[1][2] = v</c>), made changeable on the way down (see <see cref="Ownership"/>): one its variable, list,
+        /// map or record doesn't own yet is copied into place first, so no other holder sees the change. A record's
+        /// own fields inside its method (<c>.squares[0] = v</c>) change the record itself.
+        /// </summary>
+        internal object WritableThrough(ExprNode through, Scope scope, EvalContext ctx)
+        {
+            switch (through)
+            {
+                case VariableNode variable when variable.Name != "this":
+                    if (scope.WritableVariable(variable.Name, out object held)) return held;
+                    break;
+                case MemberNode member when !member.NullSafe:
+                {
+                    object parent = WritableThrough(member.Target, scope, ctx);
+                    if (parent == null) throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
+                    GuardPrivate(parent, member.Name, method: false, scope, member, ctx);
+                    if (Ownership.WritableItem(Values.Unwrap(parent), member.Name) is object item) return item;
+                    return GetMember(parent, member.Name, member, ctx);
+                }
+                case IndexNode index:
+                {
+                    object parent = WritableThrough(index.Target, scope, ctx);
+                    object key = Evaluate(index.Index, scope, ctx);
+                    if (key is string field) GuardPrivate(parent, field, method: false, scope, index, ctx);
+                    if (Ownership.WritableItem(Values.Unwrap(parent), Values.Unwrap(key)) is object item) return item;
+                    return GetIndex(parent, key, index, ctx);
+                }
+            }
+            return Evaluate(through, scope, ctx);
+        }
+
+        /// <summary>A variable, or a field or item of one (<c>$a</c>, <c>$a.b[0]</c>, <c>.b</c>): where a changed value can be put back.</summary>
+        internal static bool IsPlace(ExprNode node)
+        {
+            while (node is MemberNode { NullSafe: false } or IndexNode) node = node is MemberNode m ? m.Target : ((IndexNode)node).Target;
+            return node is VariableNode or IdentifierNode;
+        }
+
         /// <summary>Sets a map key. A record checks the key is one of its fields and converts the value.</summary>
         internal void SetKey(Dictionary<string, object> map, string key, object value, ExprNode node, EvalContext ctx)
         {
             if (map is not Record record)
             {
                 map[key] = value;
+                Ownership.Share(value);
                 return;
             }
             try
             {
                 record.Set(this, key, value);
+                if (record.TryGetValue(key, out object stored)) Ownership.Share(stored);
             }
             catch (KScriptException ex)
             {
@@ -1779,7 +1831,9 @@ namespace KScript.Runtime
                 call = ArgumentBinder.Bind(command.Info, call);
                 call.Site = site;
                 CallableInfoCheck(command.Info, call);
-                return command.Handler(call);
+                object result = command.Handler(call);
+                Ownership.AfterCall(call);
+                return result;
             }
             finally
             {
@@ -2045,13 +2099,13 @@ namespace KScript.Runtime
             if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Methods.Count)
                 found = FindCoreMethods(module);
             Type type = target.GetType();
-            if (type == typeof(List<object>))
+            if (type == typeof(List<object>) || type == typeof(WritableList))
             {
                 var list = (List<object>)target;
                 // A list whose items are all one native type looks its methods up under that type first.
                 return code == 1 && found.ListCount && ListFilters.ElementTypeOf(list) == null ? (double)list.Count : NotCore;
             }
-            if (type == typeof(Dictionary<string, object>))
+            if (type == typeof(Dictionary<string, object>) || type == typeof(WritableMap))
             {
                 var map = (Dictionary<string, object>)target;
                 if (code == 1 && found.MapCount) return (double)map.Count;
@@ -2100,7 +2154,9 @@ namespace KScript.Runtime
                 if (method.Receiver != KType.Any) target = Values.Unwrap(target);
                 if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
                 if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
-                return method.Handler(target, call);
+                object result = method.Handler(target, call);
+                Ownership.AfterMethod(target, call, result);
+                return result;
             }
             finally
             {
@@ -2136,8 +2192,8 @@ namespace KScript.Runtime
         internal static bool PlainReceiver(object target) => target switch
         {
             string or double or bool => true,
-            Dictionary<string, object> map => map.GetType() == typeof(Dictionary<string, object>),
-            List<object> list => list.GetType() == typeof(List<object>) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
+            Dictionary<string, object> map => Ownership.IsPlainMap(map),
+            List<object> list => Ownership.IsPlainList(list) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
             _ => false,
         };
 

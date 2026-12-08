@@ -12,9 +12,11 @@ fn take_stock(bin: map, count: int) {
     throw StockShortage(available: $bin.units, requested: $count)
   }
   $bin.units = $bin.units - $count
-  return $count
+  return $bin
 }
 
+// Each returns the bin with the units taken out: the bin passed in is the
+// caller's copy.
 fn fulfil(bin: map, count: int, allow_partial: bool) {
   try {
     return @take_stock($bin, $count)
@@ -27,13 +29,14 @@ fn fulfil(bin: map, count: int, allow_partial: bool) {
 describe(name: 'Fulfilling a stock reservation') {
   test(name: 'an exact reservation consumes the last unit without recovery') {
     $bin = { units: 2 }
-    expect(@fulfil($bin, 2, false), same: 2)
-    expect($bin.units, same: 0)
+    $left = @fulfil($bin, 2, false)
+    expect($left.units, same: 0)
+    expect($bin.units, same: 2)
   }
 
   test(name: 'partial fulfilment uses the available quantity reported by the error') {
     $bin = { units: 3 }
-    expect(@fulfil($bin, 8, true), same: 3)
+    $bin = @fulfil($bin, 8, true)
     expect($bin.units, same: 0)
   }
 
