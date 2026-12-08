@@ -157,8 +157,12 @@ namespace KScript.Runtime
             return Shapes.Convert(interpreter, value, type, $"The '{Node.Parameters[index].Name}' argument", Closure, Context.Module);
         }
 
-        public object Call(CallContext call)
+        public object Call(CallContext call) => Ownership.Share(CallShared(call));
+
+        private object CallShared(CallContext call)
         {
+            // What the function is given may stay with it (see Ownership), and so may what it gives back.
+            Ownership.AfterCall(call);
             IReadOnlyList<object> args = call.Named.Count == 0 && !Unbound(call.Args) ? call.Args : ArgumentBinder.BindByName(call, Parameters, out _, lenient: true);
             int count = Node.Parameters.Count;
             names ??= Node.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == count && count <= 8
@@ -222,7 +226,8 @@ namespace KScript.Runtime
                 plainFor = interpreter;
             }
             if (Unbound(args)) return false;
-            result = body.RunArgs(Closure, args, Node.Parameters.Count);
+            Ownership.ShareItems(args);
+            result = Ownership.Share(body.RunArgs(Closure, args, Node.Parameters.Count));
             return true;
         }
 
@@ -251,10 +256,10 @@ namespace KScript.Runtime
             if (frameKept == 0) frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
             int parameters = Node.Parameters.Count;
             FastBlocks.Cell[] frame = (frameKept > 0 ? Interlocked.Exchange(ref spareFrame, null) : null) ?? FastBlocks.NewFrame(body.Slots);
-            if (parameters > 0) frame[0].O = first;
-            if (parameters > 1) frame[1].O = count > 1 ? second : null;
+            if (parameters > 0) frame[0].O = Ownership.Share(first);
+            if (parameters > 1) frame[1].O = count > 1 ? Ownership.Share(second) : null;
             for (int i = 2; i < parameters; i++) frame[i].O = null;
-            result = body.RunFrame(Closure, frame);
+            result = Ownership.Share(body.RunFrame(Closure, frame));
             if (frameKept > 0)
             {
                 FastBlocks.Clear(frame);
@@ -440,13 +445,15 @@ namespace KScript.Runtime
             try
             {
                 CheckPlain(interpreter, values, plan);
+                // What the function is given may stay with it (see Ownership), and so may what it gives back.
+                Ownership.ShareItems(values);
                 // The scope is the closure's child with the parameters declared, made when something could see it.
                 ControlSignal signal = block.RunCall(Closure, plan.Names, values, out object returned);
-                if (signal == null) return Returned(returned);
-                if (signal is ReturnSignal result) return Returned(result.Value);
+                if (signal == null) return Ownership.Share(Returned(returned));
+                if (signal is ReturnSignal result) return Ownership.Share(Returned(result.Value));
                 throw signal;
             }
-            catch (ReturnSignal r) { return Returned(r.Value); }
+            catch (ReturnSignal r) { return Ownership.Share(Returned(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
             finally { timing?.Leave(); }
@@ -510,14 +517,16 @@ namespace KScript.Runtime
         internal object RunDirect(DirectCall direct, FastBlocks.Cell[] frame)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            // What the function is given may stay with it (see Ownership), and so may what it gives back.
+            for (int i = 0; i < direct.Kinds.Length; i++) Ownership.Share(frame[i].O);
             try
             {
                 ControlSignal signal = FastBlocks.RunFrame(direct.Compiled.Block, Closure, frame, out object returned);
-                if (signal == null) return ReturnedDirect(returned);
-                if (signal is ReturnSignal result) return ReturnedDirect(result.Value);
+                if (signal == null) return Ownership.Share(ReturnedDirect(returned));
+                if (signal is ReturnSignal result) return Ownership.Share(ReturnedDirect(result.Value));
                 throw signal;
             }
-            catch (ReturnSignal r) { return ReturnedDirect(r.Value); }
+            catch (ReturnSignal r) { return Ownership.Share(ReturnedDirect(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
@@ -548,7 +557,10 @@ namespace KScript.Runtime
             {
                 try
                 {
-                    return CheckReturn(InvokeWithFunctionCatches(interpreter, call, plain, scope), scope);
+                    // What the function is given may stay with it (see Ownership), and so may what it gives back.
+                    if (plain != null) Ownership.ShareItems(plain);
+                    else Ownership.AfterCall(call);
+                    return Ownership.Share(CheckReturn(InvokeWithFunctionCatches(interpreter, call, plain, scope), scope));
                 }
                 catch (KScriptException error) when (TypeCatches is { Count: > 0 })
                 {
@@ -974,7 +986,13 @@ namespace KScript.Runtime
 
         public string Name { get; }
 
-        public object Call(CallContext call) => body(call);
+        public object Call(CallContext call)
+        {
+            object result = body(call);
+            // What it was given may stay with what it gave back (see Ownership).
+            Ownership.AfterCall(call);
+            return result;
+        }
 
         public override string ToString() => "@" + Name;
     }

@@ -140,6 +140,12 @@ namespace KScript.Syntax
         /// <summary>A fn printed or filled into text as it is (<c>echo fn(a, b) =&gt; $a * $b |&gt; call(6, 7)</c>): nothing calls it, so its own code is printed.</summary>
         public const string FunctionNotCalled = "KS2006";
 
+        /// <summary>
+        /// A change made through a variable that nothing reads afterwards (<c>$state.count += 1</c> as a function's
+        /// last use of its parameter): the variable holds its own copy, so the change goes nowhere.
+        /// </summary>
+        public const string LostChange = "KS2007";
+
         public const string UnknownElement = "KS3001";
         public const string RetiredElement = "KS3002";
         public const string UnknownAttribute = "KS3003";

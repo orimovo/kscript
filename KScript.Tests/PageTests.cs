@@ -366,12 +366,12 @@ public class PageSiteTests
                 fn load(props: map) => { text: $props.title->trim() }
                 fn heading(title: string) => $title->upper()
                 """),
-            ("callbacks.kscript", "fn mark(status: map, data: map) { $status.text = $data.text }"),
+            // The callback keeps what it was given in its own script: a map passed to it would be its own copy.
+            ("callbacks.kscript", "$marked = ''\nfn mark(data: map) {\n  $marked = $data.text\n}\nfn marked() => $marked\n"),
             ("index.html", """
                 <import path="callbacks.kscript" />
-                <let name="status" value="{}" />
-                <Note title="  first  " onLoad={fn(data) => @mark($status, $data)}><b>child</b></Note>
-                <p>{$status.text}</p>
+                <Note title="  first  " onLoad={fn(data) => @mark($data)}><b>child</b></Note>
+                <p>{@marked()}</p>
                 """));
 
         string html = site.Render("index.html").Body;

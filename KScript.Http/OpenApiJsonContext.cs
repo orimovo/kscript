@@ -10,6 +10,9 @@ namespace KScript.Http
     /// </summary>
     [JsonSerializable(typeof(Dictionary<string, object>))]
     [JsonSerializable(typeof(List<object>))]
+    // The copies a script's change makes of a list or map it was given (see Ownership).
+    [JsonSerializable(typeof(KScript.Runtime.WritableList))]
+    [JsonSerializable(typeof(KScript.Runtime.WritableMap))]
     [JsonSerializable(typeof(List<string>))]
     [JsonSerializable(typeof(string[]))]
     [JsonSerializable(typeof(object[]))]

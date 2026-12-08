@@ -1,37 +1,39 @@
-fn has_error(reply: map, state: map) {
-  $state.checks = $state.checks + 1
+fn has_error(reply: map) {
+  echo 'checked'
   return $reply->has('e')
 }
 
-fn error_message(reply: map, state: map) {
-  $state.messages = $state.messages + 1
+fn error_message(reply: map) {
+  echo 'message built'
   return "Host refused: {$reply.e.message}"
 }
 
-fn result(reply: map, state: map) {
-  throw if @has_error($reply, $state) {
+fn result(reply: map) {
+  throw if @has_error($reply) {
     type: 'Network'
-    message: @error_message($reply, $state)
+    message: @error_message($reply)
     code: $reply.e.code
   }
   return $reply.r
 }
 
 test(name: 'success skips error fields and evaluates the condition once') {
-  $state = { checks: 0, messages: 0 }
-  expect(@result({ r: 'success' }, $state), equals: 'success')
-  expect($state, equals: { checks: 1, messages: 0 })
+  capture(into: out) {
+    expect(@result({ r: 'success' }), equals: 'success')
+  }
+  expect($out, same: 'checked')
 }
 
 test(name: 'the caller catches the typed error with its original code') {
-  $state = { checks: 0, messages: 0 }
   $reply = { e: { code: 'denied', message: 'No access' } }
-  expect_error(type: Network, as: err) {
-    @result($reply, $state)
+  capture(into: out) {
+    expect_error(type: Network, as: err) {
+      @result($reply)
+    }
+    expect($err.message, equals: 'Host refused: No access')
+    expect($err['code'], same: 'denied')
   }
-  expect($err.message, equals: 'Host refused: No access')
-  expect($err['code'], same: 'denied')
-  expect($state, equals: { checks: 1, messages: 1 })
+  expect($out->lines(), same: ['checked', 'message built'])
 }
 
 test(name: 'a false guard can protect an expression that would throw') {

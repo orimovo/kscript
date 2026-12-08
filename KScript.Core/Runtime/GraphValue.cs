@@ -16,8 +16,26 @@ namespace KScript.Runtime
     /// other method gives a new graph that shares what it can with the old one. Two-way graphs (<c>--</c>) keep each edge once and read it from either end; one-way graphs
     /// (<c>-&gt;</c>, or <c>graph(directed)</c>) keep the direction.
     /// </summary>
-    public sealed class GraphValue : IKObject, IEnumerable<object>
+    public sealed class GraphValue : IKObject, IEnumerable<object>, IOwned
     {
+        // Who holds the graph, so a change to one that two variables hold copies it first (see Ownership).
+        private object owner;
+
+        object IOwned.Owner
+        {
+            get => owner;
+            set => owner = value;
+        }
+
+        bool IOwned.Holds
+        {
+            get => false;
+            set { }
+        }
+
+        /// <summary>Another graph holding the same nodes and edges. The parts never change, so they are shared.</summary>
+        internal GraphValue Copy() => new GraphValue(nodeAt, nodes, nextNode, edges, edgeAt, nextEdge, positions, Directed, NodeType, EdgeType) { indexed = indexed };
+
         private static readonly IEqualityComparer<object> Same = SetValue.ItemComparer.Instance;
 
         /// <summary>The empty two-way graph each new graph starts from. Never handed out, since a script can change a graph it holds.</summary>

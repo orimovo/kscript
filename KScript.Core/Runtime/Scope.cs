@@ -325,6 +325,42 @@ namespace KScript.Runtime
             return null;
         }
 
+        /// <summary>
+        /// For <c>$name[i] = v</c> and <c>$name.key = v</c>: the list, map, record or graph the variable holds, as the
+        /// variable may change it (see <see cref="Ownership"/>). One it doesn't own yet (another variable holds it, a
+        /// method made it) is copied, and the copy put in the variable. A record's field read as a variable inside the
+        /// record's method is the record's to own. False when there is no such variable.
+        /// </summary>
+        internal bool WritableVariable(string name, out object value)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object stored)) continue;
+                    if (stored is FieldBinding field)
+                    {
+                        value = Ownership.WritableItem(field.Record, field.Name) ?? field.Value;
+                        return true;
+                    }
+                    value = ScopeVariables.Read(stored);
+                    object unwrapped = Values.Unwrap(value);
+                    // .next() inside a method runs on the record the method runs on ($this), which it changes in place.
+                    if (name == ExpressionParser.ItemParameter && TryGet("this", out object self) && ReferenceEquals(Values.Unwrap(self), unwrapped))
+                        return true;
+                    if (Ownership.Copies(unwrapped) && !Ownership.Owns(Ownership.Variable, unwrapped) && ReferenceEquals(unwrapped, value))
+                    {
+                        value = Ownership.Writable(Ownership.Variable, unwrapped);
+                        s.SetValue(name, value);
+                    }
+                    return true;
+                }
+            }
+            value = null;
+            return false;
+        }
+
         /// <summary>Updates an existing variable wherever it was declared.</summary>
         public void Assign(string name, object value)
         {
