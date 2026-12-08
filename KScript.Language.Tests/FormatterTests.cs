@@ -580,6 +580,25 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AFolderLeavesInstalledLibrariesAlone()
+        {
+            const string code = "$x=1\n";
+            Write("kscript.json", "{ \"name\": \"shop\" }\n");
+            Write("main.kscript", "$x = 1\n");
+            string installed = Write("providers/docker/docker.kscript", code);
+            Write("providers/docker/.kscript-lib.json", "{}\n");
+            Write("providers/docker/lib/steps.kscript", code);
+
+            (int checkCode, string output) = Run(dir, "--check");
+            Assert.Equal(0, checkCode);
+            Assert.DoesNotContain("docker", output);
+            Assert.Equal(code, File.ReadAllText(installed));
+
+            // Named, it is formatted like any file.
+            Assert.Equal(1, Run(installed, "--check").Code);
+        }
+
+        [Fact]
         public void CheckReportsWithoutChangingFiles()
         {
             string path = Write("a.ks.xml", Messy);
