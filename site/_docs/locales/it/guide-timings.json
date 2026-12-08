@@ -33,6 +33,7 @@
 "EX6qDDAOLhrIpQsCFW5nX7":"Il caricamento di un pacchetto usato dallo script, come <code>KScript.Data</code>, una volta per pacchetto.",
 "EtAxnGqiXlWup9Xwbb8X9O":"Dall'avvio del programma <code>kscript</code> alla sua prima riga di lavoro: l'avvio di .NET e il caricamento di kscript.",
 "F7IS45SQbBCz21bKjua87U":"Il file <code>.json</code> si presenta così, con i tempi in millisecondi (<code>_ms</code>) e gli stessi nomi del riepilogo:",
+"Fxe_ilC8b7lVgHHCFmmem6":"Il file <code>.json</code> si presenta così, con i tempi in millisecondi (<code>_ms</code>) e gli stessi nomi del riepilogo. <code>self_bytes</code> è la memoria allocata dalle chiamate di un nome stesse, senza contare le chiamate che hanno fatto:",
 "GAcW5AGyiZFx-Mark9sHH9":"<a class=\"prev\" href=\"../../guide/timings.html\"><span>Precedente</span>Tempi</a><a class=\"next\" href=\"../../guide/timings/reading-the-summary.html\"><span>Successivo</span>Leggere il riepilogo</a>",
 "GGxr0Z4-srsA37CozHQhY3":"Fase",
 "HyK9FLOmnIq9-BqDCwfOh6":"<a href=\"../../guide/timings/introduction.html\" aria-current=\"page\">Introduzione</a>",

@@ -94,6 +94,7 @@
 "n1i848N0GSEAaXie9mifTj":"<a href=\"../guide/timings/things-to-know.html\">Conviene saber</a>",
 "nq2nVT_vmEtbZxwWA-HoPs":"Conviene saber",
 "o-q6w6j59Jn71ul4IFa4zx":"Una función corta como <code>fn(word) =&gt; $word-&gt;count() &gt; 3</code>, con el lugar donde se escribió.",
+"q1v01nmGMPpHeh2qRQenDQ":"El archivo <code>.json</code> tiene este aspecto, con los tiempos en milisegundos (<code>_ms</code>) y los mismos nombres que muestra el resumen. <code>self_bytes</code> es la memoria que reservaron las propias llamadas de un nombre, sin contar las llamadas que hicieron:",
 "rM-F6PkCf6NIIQxKcv_SI6":"<a href=\"https://ui.perfetto.dev\">Perfetto</a> (arrastra el archivo dentro), o <code>chrome://tracing</code> en Chrome.",
 "ui3Q2JA68jtW_Z8EiaPMiC":"Leer el resumen",
 "v0bDJCJAYmlX6CtkV9FhAi":"<a class=\"prev\" href=\"../../guide/timings/saving-the-timings-to-a-file.html\"><span>Anterior</span>Guardar los tiempos en un archivo</a><a class=\"next\" href=\"../../guide/timings/things-to-know.html\"><span>Siguiente</span>Conviene saber</a>",

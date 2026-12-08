@@ -115,35 +115,19 @@ public class MethodGuideTests
                 (string code, List<string> lines) = Claims(fence.Groups[2].Value);
                 // Examples for a local JSON Lines service talk to port 8765: an echo service stands in for it.
                 if (type.StartsWith("loopback_json", StringComparison.Ordinal)) code = code.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-                string output;
                 // Each example runs in a folder of its own, app folders included, and as an app of its own (the app is
                 // named after the script), so the files, databases, memory queues and caches it makes don't meet
                 // another's or the computer's own. KScript.Tests runs one test at a time, so the variable
                 // can't leak into another test.
-                string id = Guid.NewGuid().ToString("N");
-                string folder = Path.Combine(Path.GetTempPath(), "kscript-method-guides", id);
-                Directory.CreateDirectory(folder);
-                foreach ((string file, string text) in files)
-                {
-                    string path = Path.Combine(folder, file);
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllText(path, text);
-                }
-                string storage = Environment.GetEnvironmentVariable(AppFolders.RootVariable);
-                Environment.SetEnvironmentVariable(AppFolders.RootVariable, Path.Combine(folder, "apps"));
+                string output;
                 try
                 {
-                    output = ScriptRunner.Run(code, path: Path.Combine(folder, $"guide-{id}.kscript"));
+                    output = RunExample(code, files);
                 }
                 catch (KScriptException e)
                 {
                     problems.Add($"->{name}(): the example stops with {e.Message}");
                     continue;
-                }
-                finally
-                {
-                    Environment.SetEnvironmentVariable(AppFolders.RootVariable, storage);
-                    try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
                 foreach (Match m in Result.Matches(output))
                 {
@@ -155,6 +139,55 @@ public class MethodGuideTests
         }
         Assert.Empty(problems);
         Assert.True(claims > 0, $"docs/methods/{MethodGuide.FileName(type)} has no checked results.");
+    }
+
+    /// <summary>
+    /// Every example of every guide, as it runs: the type and method it is under, its code, and the project files
+    /// (fences marked file=path) written beside it. <see cref="BuiltInBudgetTests"/> times them.
+    /// </summary>
+    internal static IEnumerable<(string Type, string Method, string Code, List<(string Path, string Text)> Files)> RunnableExamples()
+    {
+        foreach (string type in MethodGuide.Types.OrderBy(t => t, StringComparer.Ordinal))
+        {
+            MethodGuide guide = MethodGuide.For(type);
+            if (guide == null) continue;
+            foreach ((string name, string section) in guide.Sections)
+            {
+                var files = ProjectFile.Matches(guide.Intro + "\n" + section).Cast<Match>().Select(f => (Path: f.Groups[2].Value, Text: f.Groups[3].Value)).ToList();
+                foreach (Match fence in Fence.Matches(section))
+                {
+                    if (fence.Groups[0].Value.Split('\n')[0].Contains(" file=", StringComparison.Ordinal)) continue;
+                    string code = fence.Groups[2].Value;
+                    if (type.StartsWith("loopback_json", StringComparison.Ordinal)) code = code.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                    yield return (type, name, code, files);
+                }
+            }
+        }
+    }
+
+    /// <summary>Runs one example as <see cref="Every_example_gives_what_its_comments_say"/> does: in a folder and app of its own.</summary>
+    internal static string RunExample(string code, List<(string Path, string Text)> files)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        string folder = Path.Combine(Path.GetTempPath(), "kscript-method-guides", id);
+        Directory.CreateDirectory(folder);
+        foreach ((string file, string text) in files)
+        {
+            string path = Path.Combine(folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, text);
+        }
+        string storage = Environment.GetEnvironmentVariable(AppFolders.RootVariable);
+        Environment.SetEnvironmentVariable(AppFolders.RootVariable, Path.Combine(folder, "apps"));
+        try
+        {
+            return ScriptRunner.Run(code, path: Path.Combine(folder, $"guide-{id}.kscript"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AppFolders.RootVariable, storage);
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     private static readonly Regex Fence = new Regex(@"^(`{3,})kscript[^\n]*\n(.*?)^\1[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
