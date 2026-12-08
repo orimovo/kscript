@@ -223,6 +223,16 @@ namespace KScript.Language.Analysis
             if (methods.Count == 0 || methods.Any(m => m.Signatures.Any(sig => sig.Parameters.Any(p => p.Type == KType.Fn || p.FunctionSignature != null))))
                 return null;
             if (call.Arguments.Any(a => a.Value is LambdaNode or FunctionBlockNode)) return null;
+            // A method with a new flag (a graph's ->connect()) changes the value it is called on, unless new asks for a copy.
+            bool copies = call.Arguments.Any(a => a.Name == null && a.Value is IdentifierNode { Name: "new" } || a.Name == "new" && a.Value is not LiteralNode { Value: "false" });
+            if (methods.Any(m => m.Signatures.Any(sig => sig.Parameters.Any(p => p.Name == "new"))))
+            {
+                if (!copies) return null;
+                string copied = region.Source.Value.Substring(call.Span.Start, call.Span.Length).Trim();
+                return call.Target is VariableNode changed
+                    ? $"->{call.Name}(..., new) leaves ${changed.Name} as it is and gives a changed copy, which this line throws away. Leave out new to change ${changed.Name}, or keep the copy: $copy = {copied}."
+                    : $"->{call.Name}(..., new) gives a changed copy, which this line throws away. Keep it: $copy = {copied}.";
+            }
             if (result.Symbols.Any(s => s.Kind == SymbolKind.Function && s.Name == call.Name && s.ExtensionOf != null)) return null;
             (string values, string fresh) = kind switch
             {

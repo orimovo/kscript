@@ -77,8 +77,8 @@ describe(name: 'Making a graph') {
 
   test(name: 'an empty graph grows with add and connect') {
     $plan: graph = []
-    $plan = $plan->add('Bath', x: 1, y: 0)
-    $plan = $plan->connect('Bath', 'Leeds', 3)
+    $plan->add('Bath', x: 1, y: 0)
+    $plan->connect('Bath', 'Leeds', 3)
     expect($plan->nodes(), same: ['Bath', 'Leeds'])
     expect($plan->position(of: 'Bath'), same: { x: 1, y: 0 })
     expect($plan->edge(from: 'Bath', to: 'Leeds').weight, same: 3)
@@ -292,5 +292,45 @@ describe(name: 'Writing a graph') {
   test(name: 'json writes nodes and edges, and reads back as a graph') {
     $text = $towns->convert(to: json)
     expect($text->convert(from: json) as graph, same: $towns)
+  }
+}
+
+describe(name: 'Changing a graph') {
+  test(name: 'add, connect, disconnect and remove change the graph they are called on') {
+    $roads: graph = []
+    $roads->connect('Bath', 'Bristol', 19)
+    $roads->connect('Bristol', 'Cardiff', 44)->add('Exeter')
+    expect($roads->nodes(), same: ['Bath', 'Bristol', 'Cardiff', 'Exeter'])
+    $roads->disconnect('Bath', 'Bristol')
+    expect($roads->edges()->count(), same: 1)
+    $roads->remove(['Exeter', 'Cardiff'])
+    expect($roads->nodes(), same: ['Bath', 'Bristol'])
+  }
+
+  test(name: 'new leaves the graph as it was and gives a changed copy') {
+    $roads: graph = []
+    $roads->connect('Bath', 'Bristol')
+    $detour = $roads->connect('Bristol', 'Cardiff', new)
+    expect($roads->count(), same: 2)
+    expect($detour->count(), same: 3)
+    expect($roads->remove('Bath', new)->nodes(), same: ['Bristol'])
+    expect($roads->nodes(), same: ['Bath', 'Bristol'])
+  }
+
+  test(name: 'every variable holding the graph sees the change, as with a map') {
+    $roads: graph = []
+    $same = $roads
+    $same->add('Bath')
+    expect($roads->contains('Bath'), same: true)
+  }
+
+  test(name: 'a graph made in a loop starts empty each time') {
+    $counts = []
+    for town in ['Bath', 'York'] {
+      $roads: graph = []
+      $roads->add($town)
+      $counts = $counts->push($roads->count())
+    }
+    expect($counts, same: [1, 1])
   }
 }

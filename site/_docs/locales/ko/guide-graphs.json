@@ -26,6 +26,7 @@
 "A0T_wYoqHWvpBFfWkAKnC8":"그래프에 대해 묻기 · KScript 문서",
 "AUluTUZfQJNB_fcu9Wk6ZQ":"<a href=\"../../guide/graphs/asking-about-a-graph.html\">그래프에 대해 묻기</a>",
 "Abxo-Y5HFbvP3ztWR4kT9d":"최적 경로 찾기",
+"B1ie1rKAT0Yw7vZmpEqBje":"<code>-&gt;add()</code>, <code>-&gt;connect()</code>, <code>-&gt;disconnect()</code>, <code>-&gt;remove()</code>는 맵의 필드를 설정하면 맵이 바뀌듯이, 호출한 그래프를 바꿔요. 그래서 <code>$network =</code>를 쓸 필요가 없어요. 그래프는 그대로 두고 바뀐 복사본을 받으려면 <code>new</code>를 주세요: <code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>. 바뀔 때마다 이전 그래프와 나눌 수 있는 부분을 나누므로, 큰 그래프를 간선 하나씩 만들어도 빨라요.",
 "Bm-GzK8gqFJLmvLmQLw67V":"<a href=\"../../guide/shapes.html\">마스크</a>로 그래프를 그릴 수 있어요: 단어는 노드가 되고, <code>link</code> 문자(<code>-</code>는 가로, <code>|</code>는 세로, 기울어진 <code>/</code> 및 <code>\\</code>)가 노드들을 이어요. <code>@graph(Office)</code>는 그림을 그래프로 읽어 들이며, 각 노드는 그려진 위치에 놓여요. 목록으로 만들기보다 그리기가 쉬운 평면도나 지도에 알맞아요:",
 "BoZkiqjsoB_Nt9XgJvAB_j":"노드가 데이터베이스 행처럼 데이터에서 나오는 경우, 그래프를 한 단계씩 만드세요. graph로 선언한 변수는 빈 상태로 시작해요. ->add()는 노드를 추가하고, 원하면 위치( x: 및…",
 "C3jSRZHQXftElm83kr6OEx":"<a href=\"../guide/graphs.html\" aria-current=\"page\">그래프</a>",
