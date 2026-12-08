@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Times each benchmark in KScript, Node, Python and Go and checks they print the same answer.
+"""Times each benchmark in KScript, Node, Python, PHP and Go and checks they print the same answer.
 
     python3 benchmarks/run.py [--kscript PATH] [--runs N] [--only fib,loop] [--json out.json]
 
@@ -50,6 +50,8 @@ def main():
     if shutil.which("node"):
         runners.append(("node", lambda f: ["node", os.path.join("node", f + ".js")]))
     runners.append(("python", lambda f: [sys.executable, "-I", os.path.join("python", f + ".py")]))
+    if shutil.which("php"):
+        runners.append(("php", lambda f: ["php", os.path.join("php", f + ".php")]))
 
     names = [n for n in NAMES if not args.only or n in args.only.split(",")]
     if shutil.which("go"):
