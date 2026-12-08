@@ -468,14 +468,49 @@ namespace KScript.Runtime
                         sb.Append(segment.Text);
                         break;
                     case TemplateSegmentKind.RawInterpolation:
-                        sb.Append(format(Evaluate(segment.Node, scope, ctx)));
+                        sb.Append(format(QuickValue(segment.Node, scope, out object quick) ? quick : Evaluate(segment.Node, scope, ctx)));
                         break;
                     default:
-                        string value = format(Evaluate(segment.Node, scope, ctx));
+                        string value = format(QuickValue(segment.Node, scope, out quick) ? quick : Evaluate(segment.Node, scope, ctx));
                         sb.Append(escape != null ? escape(value) : value);
                         break;
                 }
             }
+        }
+
+        /// <summary>
+        /// <c>{ $name }</c> and <c>{ $item.field }</c> on a map, the usual pieces of a template, read without the
+        /// full evaluator: a page with a list of 100 items reads them hundreds of times. False for anything else,
+        /// or anything that isn't plain (a type, a record, a missing name), which <see cref="Evaluate"/> then reads
+        /// with its checks and errors.
+        /// </summary>
+        private bool QuickValue(ExprNode node, Scope scope, out object value)
+        {
+            value = null;
+            if (Options.Debugger != null) return false;
+            switch (node)
+            {
+                case VariableNode variable when PlainVariable(variable, scope, out object found) && found is not Record:
+                    Step();
+                    value = found;
+                    return true;
+                case MemberNode { Target: VariableNode variable, NullSafe: false } member
+                    when member.Name.Length > 0 && PlainVariable(variable, scope, out object target) && target is Dictionary<string, object> map:
+                    Step();
+                    Step();
+                    value = map.TryGetValue(member.Name, out object field) ? field : null;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool PlainVariable(VariableNode variable, Scope scope, out object value)
+        {
+            value = null;
+            string name = variable.Name;
+            return name.Length > 0 && !char.IsDigit(name[0]) && name != "this" && scope.TryGet(name, out value)
+                && value is not (IDeclaredType or RefinedValue);
         }
 
         /// <summary>True if the text is one value and nothing else: <c>{ $person }</c> or a bare <c>$person</c> in element text.</summary>
