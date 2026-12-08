@@ -175,7 +175,7 @@ namespace KScript.Lean
             string full = Full(self);
             if (full == null || !File.Exists(full))
             {
-                ErrorReport.WriteMessage(Console.Error, $"kscript-full is missing beside {self ?? "kscript"}. Install kscript again: kscript.dev/guide/install");
+                ErrorReport.WriteMessage(Console.Error, $"kscript-full is missing beside {self ?? "kscript"}. Install kscript again: https://kscript.orimovo.co.uk/guide/install/");
                 return ExitCodes.Internal;
             }
             if (!OperatingSystem.IsWindows())
