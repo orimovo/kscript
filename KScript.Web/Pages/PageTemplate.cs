@@ -18,6 +18,9 @@ namespace KScript.Pages
 
         /// <summary>Raw text (inside script/style, doctypes, comments) is copied as-is, with no { } interpolation.</summary>
         public bool Raw { get; set; }
+
+        /// <summary>The text with its parse (PageRuntime.Prepare), once a plan has filled it in.</summary>
+        internal object Prepared;
     }
 
     internal sealed class PageAttribute
@@ -73,6 +76,12 @@ namespace KScript.Pages
         }
 
         private int readsLoop;
+
+        /// <summary>This element's plan (PageRenderer.PlanFor), once worked out: a parsed template doesn't change.</summary>
+        internal object Plan;
+
+        /// <summary>The plan for this element's children (PageRenderer.PlanForChildren), once worked out.</summary>
+        internal object ChildrenPlan;
 
         /// <summary>
         /// False only when nothing inside this element can read <c>$loop</c>: no text or attribute names it, and

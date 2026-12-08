@@ -475,6 +475,11 @@ namespace KScript.Pages
                     }
 
                     chainMatched = null;
+                    if (!state.SwallowNewline && !state.Markdown && PlanFor(el) is PagePlan plan)
+                    {
+                        RenderPlan(plan, scope, sb, state);
+                        continue;
+                    }
                     RenderElement(el, scope, sb, state);
                 }
                 catch (PageException ex)
@@ -785,6 +790,17 @@ namespace KScript.Pages
             {
                 // The usual loop, over a list's items, without making a pair for each one.
                 string name = names[0], at = indexName?.TrimStart('$');
+                if (!loopVariable && at == null && !state.Markdown && !state.SwallowNewline && PlanForChildren(el) is PagePlan body)
+                {
+                    // A body of plain HTML and text: nothing in it can keep the scope, so one does for every item.
+                    var bodyScope = scope.Child();
+                    for (int i = 0; i < plain.Count; i++)
+                    {
+                        bodyScope.Declare(name, plain[i]);
+                        RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                    }
+                    return plain.Count > 0;
+                }
                 for (int i = 0; i < plain.Count; i++)
                 {
                     var itemScope = scope.Child();
