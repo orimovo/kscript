@@ -1,0 +1,16 @@
+import KScript.Data
+
+/// One copy of a book lent to a member, from `out` until it comes back.
+model Loan extends [Timestamps] {
+  book: Book
+  member: string(max: 40)
+  out: date
+  due: date
+  returned?: date
+
+  /// Days late when it came back, or 0.
+  fn days_late(): int {
+    if .returned == null or .returned <= .due => return 0
+    return ((.returned - .due).days)->to_int()
+  }
+}

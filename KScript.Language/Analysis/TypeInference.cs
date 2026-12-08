@@ -194,6 +194,7 @@ namespace KScript.Language.Analysis
                     {
                         // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
                         NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
+                        Element = lit.Kind == LiteralKind.String && lit.Template == null && StringBlock.ValueType(lit.FenceTag) == KType.Csv ? CsvRow(lit.Value) : null,
                     };
 
                 case ListNode list:
@@ -665,7 +666,12 @@ namespace KScript.Language.Analysis
             // graph(of: City): a graph whose nodes have City's shape.
             if (TypeText.Graph(text) is TypeText.GraphOptions graphOptions)
             {
-                return new TypeShape(KType.Graph) { Element = graphOptions.Of == null ? null : TypeNamed(graphOptions.Of, offset), Declared = true };
+                return new TypeShape(KType.Graph)
+                {
+                    Element = graphOptions.Of == null ? null : TypeNamed(graphOptions.Of, offset),
+                    Edge = graphOptions.Edge == null ? null : TypeNamed(graphOptions.Edge, offset),
+                    Declared = true,
+                };
             }
             if (TypeText.WithoutOptional((text ?? string.Empty).Trim()) == KType.Graph)
             {
@@ -1035,6 +1041,8 @@ namespace KScript.Language.Analysis
 
             // A map whose values are all of one kind (->group_by()'s lists): ->values() lists them, ->get() gives one,
             // and the methods that keep a map's values (->filter(), ->sort(), ->set()) keep its kind.
+            // A map's keys are text, whatever its values are.
+            if (receiver.Type == KType.Map && name == "keys") return new TypeShape(KType.List) { Element = new TypeShape(KType.String) };
             if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && receiver.Element is TypeShape mapValue)
             {
                 if (name == "values") return new TypeShape(KType.List) { Element = mapValue };
@@ -1046,7 +1054,12 @@ namespace KScript.Language.Analysis
                 // A graph's methods keep its nodes' shape: ->add() and ->only() give the same kind of graph, and
                 // ->nodes() and ->neighbours() lists of its nodes.
                 if (graphMethod.ReturnType == KType.Graph) return receiver;
-                if (name is "nodes" or "neighbours" or "order") return new TypeShape(KType.List) { Element = receiver.Element };
+                if (name is "nodes" or "neighbours" or "order" or "walk") return new TypeShape(KType.List) { Element = receiver.Element };
+                // A route's .nodes are the graph's nodes and its .edges its edges; ->groups() lists groups of nodes.
+                if (name == "path") return GraphPathShape(receiver);
+                if (name is "paths" or "cycles") return new TypeShape(KType.List) { Element = GraphPathShape(receiver) };
+                if (name == "edges") return new TypeShape(KType.List) { Element = GraphEdgeShape(receiver) };
+                if (name == "groups") return new TypeShape(KType.List) { Element = new TypeShape(KType.List) { Element = receiver.Element } };
             }
             if (receiver.Type == KType.Set && catalog.GetMethods(name, KType.Set, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Set) is CallableInfo setMethod)
             {
@@ -1086,7 +1099,8 @@ namespace KScript.Language.Analysis
             }
             if (csvCells && listResult)
             {
-                return new TypeShape(KType.List);
+                // A ```csv block's rows have its header's columns.
+                return new TypeShape(KType.List) { Element = receiver.Element };
             }
             if (method != null && ModelResult(method, receiver) is TypeShape records)
             {
@@ -1173,5 +1187,56 @@ namespace KScript.Language.Analysis
                 if (parameter != null) yield return (parameter, argument);
             }
         }
-}
+
+        /// <summary>
+        /// One edge of <paramref name="graph"/>: <c>.from</c> and <c>.to</c> are its nodes, <c>.value</c> what it carries,
+        /// and a record it carries (<c>graph(edge: Road)</c>) lends the edge its fields, as the run reads <c>$edge.minutes</c>.
+        /// </summary>
+        internal static TypeShape GraphEdgeShape(TypeShape graph)
+        {
+            TypeShape node = graph?.Element is { Type: not KType.Any } known ? known : new TypeShape(KType.Any);
+            TypeShape carried = graph?.Edge is { Type: not KType.Any } value ? value : new TypeShape(KType.Any);
+            var edge = new TypeShape(KType.GraphEdge) { Edge = graph?.Edge };
+            edge.Fields["from"] = new FieldInfo("from", node, null, "The node the edge leaves from (in a two-way graph, the end it was read from).");
+            edge.Fields["to"] = new FieldInfo("to", node, null, "The node the edge leads to.");
+            edge.Fields["value"] = new FieldInfo("value", carried, null, "What the edge carries.");
+            edge.Fields["weight"] = new FieldInfo("weight", new TypeShape(KType.Number), null, "The edge's number, when it carries a plain number.");
+            foreach (KeyValuePair<string, FieldInfo> field in carried.Fields) edge.Fields.TryAdd(field.Key, field.Value);
+            return edge;
+        }
+
+        /// <summary>A route through <paramref name="graph"/>: its nodes, its edges, what it costs and how many steps it takes.</summary>
+        internal static TypeShape GraphPathShape(TypeShape graph)
+        {
+            var path = new TypeShape(KType.GraphPath);
+            path.Fields["nodes"] = new FieldInfo("nodes", new TypeShape(KType.List) { Element = graph?.Element }, null, "The nodes the route passes through, first to last.");
+            path.Fields["edges"] = new FieldInfo("edges", new TypeShape(KType.List) { Element = GraphEdgeShape(graph) }, null, "The edges the route takes, in order.");
+            path.Fields["cost"] = new FieldInfo("cost", new TypeShape(KType.Number), null, "What the route costs: its edges' costs added up, or its steps when nothing else is counted.");
+            path.Fields["steps"] = new FieldInfo("steps", new TypeShape(KType.Number), null, "How many edges the route takes.");
+            return path;
+        }
+
+        /// <summary>
+        /// One row of a ```csv block with a header: a field per column, a number where every cell of the column is
+        /// written as one (as ->cells() reads them) and text otherwise. Null without a header or when it doesn't read.
+        /// </summary>
+        internal static TypeShape CsvRow(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text) || !KScript.Runtime.Csv.HasHeader(text)) return null;
+            List<(long Line, string[] Fields)> lines;
+            try { lines = KScript.Runtime.Csv.Lines(null, text); }
+            catch (KScript.Runtime.KScriptException) { return null; }
+            if (lines.Count == 0) return null;
+            var row = new TypeShape(KType.Map);
+            string[] header = lines[0].Fields;
+            for (int column = 0; column < header.Length; column++)
+            {
+                string name = header[column].Trim();
+                if (name.Length == 0 || row.Fields.ContainsKey(name)) continue;
+                bool numbers = lines.Count > 1 && lines.Skip(1).All(l => column >= l.Fields.Length || KScript.Runtime.Csv.IsNumber(l.Fields[column].Trim()));
+                row.Fields[name] = new FieldInfo(name, new TypeShape(numbers ? KType.Number : KType.String), null, $"The {name} column of each row.");
+            }
+            return row.Fields.Count > 0 ? row : null;
+        }
+    }
 }

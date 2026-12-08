@@ -33,6 +33,18 @@ namespace KScript.Language.Tests
         public void SignaturesKeepTheirSemicolonAndMemberLinesStartStatements(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Theory]
+        // A header that wraps after => keeps its block lined up with the statement, not with the wrapped line.
+        [InlineData("for file in @files($old) |> filter(fn(f) =>\n  $types->contains($f.extension)) {\n    echo $file.name\n  }\n",
+            "for file in @files($old) |> filter(fn(f) =>\n  $types->contains($f.extension)) {\n  echo $file.name\n}\n")]
+        // A long ternary breaks before ? and :.
+        [InlineData("$message = $remaining_items->count() > 0 ? \"There are { $remaining_items->count() } items left\" : 'Nothing is left to do'\n",
+            "$message = $remaining_items->count() > 0\n  ? \"There are { $remaining_items->count() } items left\"\n  : 'Nothing is left to do'\n")]
+        // A lone named function argument (by: fn(...) => ...) moves between the brackets, as an unnamed one does.
+        [InlineData("for category in $spent->keys()->sort(by: fn(name) => -$spent[$name].paid_out.amount * $weights[$name]) {\n  echo $category\n}\n",
+            "for category in $spent->keys()->sort(\n  by: fn(name) => -$spent[$name].paid_out.amount * $weights[$name]\n) {\n  echo $category\n}\n")]
+        public void LongHeadersTernariesAndNamedLambdasWrap(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
+        [Theory]
         // Short enums go on one line, with commas, however they were written.
         [InlineData("enum Color {\n  red\n  blue\n}\n", "enum Color { red, blue }\n")]
         [InlineData("enum Color {\n  red,\n  blue,\n}\n", "enum Color { red, blue }\n")]

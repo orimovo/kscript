@@ -1,0 +1,13 @@
+/// Where a van stops on its round, and the clock when it gets there.
+type Stop {
+  town: string
+  arrives: int
+  late: bool = false
+
+  /// The arrival time as hh:mm.
+  fn clock(): string {
+    $hours = (.arrives ~/ 60)->to_string()->pad(char: '0', width: 2, start)
+    $minutes = (.arrives % 60)->to_string()->pad(char: '0', width: 2, start)
+    return "{ $hours }:{ $minutes }"
+  }
+}

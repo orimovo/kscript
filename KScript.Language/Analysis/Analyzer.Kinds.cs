@@ -139,7 +139,10 @@ namespace KScript.Language.Analysis
             TypeShape owner = left.Name != null && HasOperators(left) ? left : left.Name == null && right.Name != null && HasOperators(right) ? right : null;
             if (owner != null)
             {
-                string declares = string.Join(", ", owner.Methods.Where(m => m.Value.DeclaringElement?.GetAttribute("operator") != null).Select(m => m.Key).Distinct());
+                List<string> operators = owner.Methods.Where(m => m.Value.DeclaringElement?.GetAttribute("operator") != null).Select(m => m.Key).Distinct().ToList();
+                // this + $step with the left side unknown: the record on the right has the operator, so nothing is wrong to name.
+                if (operators.Contains(op)) return false;
+                string declares = string.Join(", ", operators);
                 Report(region.Source.ToSource(binary.OperatorSpan), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"{owner.Name} has no operator {op}: it has {declares}. Add one to the type: operator {op}(other: {owner.Name}): {owner.Name} => ...");
                 return true;

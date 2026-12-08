@@ -54,6 +54,41 @@ namespace KScript.Language.Analysis
             return false;
         }
 
+        private Dictionary<string, List<(string Path, string Type)>> reachableTypeMethods;
+
+        /// <summary>
+        /// The methods (and fields) by name, with the file and type that declare each, of every type a script this one imports declares, however deep, and of
+        /// the project's own native types. A value whose type this file can't see, such as an item of a map another
+        /// script made, may be one of those types' records at run time: <c>$summary->net()</c> in <c>for month, summary in
+        /// @summaries(...)</c>, where only the imported script imports Summary.
+        /// </summary>
+        private Dictionary<string, List<(string Path, string Type)>> ReachableTypeMembers()
+        {
+            if (reachableTypeMethods != null) return reachableTypeMethods;
+            reachableTypeMethods = new Dictionary<string, List<(string Path, string Type)>>(StringComparer.Ordinal);
+            if (result.Path == null) return reachableTypeMethods;
+            var seen = new HashSet<string>(StringComparer.Ordinal) { System.IO.Path.GetFullPath(result.Path) };
+            var pending = new Stack<string>(ImportsOf(System.IO.Path.GetFullPath(result.Path)).Concat(ProjectNativeFiles()));
+            while (pending.Count > 0)
+            {
+                string path = pending.Pop();
+                if (!seen.Add(path) || files.ReadText(path) is not string text) continue;
+                MarkupDocument doc = MarkupParser.Parse(new SourceText(text), MarkupParser.KindFromPath(path), path);
+                foreach (MarkupElement type in doc.DescendantElements().Where(e => e.Name is "type" or "model"))
+                {
+                    string typeName = type.GetAttributeValue("name")?.Trim();
+                    foreach (MarkupElement member in type.ChildElements.Where(c => c.Name is "fn" or "field"))
+                    {
+                        if (member.GetAttributeValue("name")?.Trim() is not { Length: > 0 } name) continue;
+                        if (!reachableTypeMethods.TryGetValue(name, out var owners)) reachableTypeMethods[name] = owners = new List<(string, string)>();
+                        owners.Add((path, typeName));
+                    }
+                }
+                foreach (string next in ImportsOf(path)) pending.Push(next);
+            }
+            return reachableTypeMethods;
+        }
+
         /// <summary>The scripts a script imports by path, resolved the way the runtime does: next to the importing file.</summary>
         private IReadOnlyList<string> ImportsOf(string path)
         {

@@ -1,0 +1,8 @@
+/// `A1 = 12`: a cell that holds a number as written.
+type NumberCell with [Cell] {
+  pattern: /^[A-Z][0-9]+ = (?<number>-?[0-9]+(\.[0-9]+)?)$/
+
+  fn reads(): string[] => []
+
+  fn value(lookup: fn): number => .group('number')->to_number()
+}

@@ -1,0 +1,44 @@
+import KScript.Cache
+import "types/road.kscript"
+
+/// Reads the road table into a two-way graph whose edges carry a Road.
+fn network(): graph(of: string, edge: Road) {
+  $roads: graph(of: string, edge: Road) = []
+  $table = ```csv
+    from,to,minutes,toll,closed
+    Ashby,Brook,12,false,false
+    Ashby,Corfe,25,false,false
+    Brook,Corfe,9,true,false
+    Brook,Dunmore,30,false,false
+    Corfe,Dunmore,14,false,false
+    Corfe,Eldon,22,false,true
+    Dunmore,Eldon,11,false,false
+    Eldon,Fenwick,18,true,false
+    Dunmore,Fenwick,35,false,false
+    Fenwick,Garth,7,false,false
+    Hollin,Islay,15,false,false
+    ```
+  for row in $table->cells() {
+    $roads->connect(
+      $row.from,
+      $row.to,
+      Road(minutes: $row.minutes, toll: $row.toll, closed: $row.closed)
+    )
+  }
+  return $roads
+}
+
+/// The quickest open route, in minutes, cached per pair of towns.
+fn minutes_between(
+  roads: graph(of: string, edge: Road),
+  from: string,
+  to: string
+): int {
+  return $cache->remember("route:{ $from }:{ $to }", fn() =>
+    $roads->path(
+      from: $from,
+      to: $to,
+      by: .minutes,
+      where: fn(road) => not $road.closed
+    )?.cost ?? -1)
+}
