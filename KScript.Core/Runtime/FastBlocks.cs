@@ -1014,8 +1014,9 @@ namespace KScript.Runtime
                             lex.Region.Assign("loop");
                             body.Declare("loop");
                         }
-                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item.
-                        if (HasEcho(e)) body.Declare(DotMembers.LoopItemVariable);
+                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item;
+                        // a .name in the body reads the item's member before the record's own (see DotMembers).
+                        if (HasEcho(e) || ReadsDot(e)) body.Declare(DotMembers.LoopItemVariable);
                         if (!Declarations(e.Children, body)) return false;
                         break;
                     }
@@ -1046,6 +1047,20 @@ namespace KScript.Runtime
             DecodedText origin = e.GetAttribute("value")?.Value;
             return ComponentScript.HtmlBlock(fn, origin) is not { Error: null } && ComponentScript.StyleBlock(fn, origin) is not { Error: null }
                 && ComponentScript.SourceBlock(fn, origin) is not { Error: null };
+        }
+
+        /// <summary>True when the element's code may hold a leading-dot member (<c>.name</c>), which reads the loop's item.</summary>
+        private bool ReadsDot(MarkupElement e)
+        {
+            string text = module.Source?.Text;
+            if (text == null || e.Span.Start < 0 || e.Span.End > text.Length) return true;
+            for (int i = e.Span.Start; i < e.Span.End - 1; i++)
+            {
+                if (text[i] != '.' || !(char.IsLetter(text[i + 1]) || text[i + 1] == '_')) continue;
+                char before = i > 0 ? text[i - 1] : ' ';
+                if (!(char.IsLetterOrDigit(before) || before is '_' or ')' or ']' or '}' or '\'' or '"' or '.')) return true;
+            }
+            return false;
         }
 
         private bool ReadsLoop(MarkupElement e)
