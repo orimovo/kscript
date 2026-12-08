@@ -62,6 +62,7 @@
 "Kq-pPJ6OOrMvm5FD4nrR03":"<code>&lt;!-- kscript-fmt-ignore --&gt;</code> сохраняет в точности следующий за ним элемент (или комментарий). Всё, что идёт после <code>kscript-fmt-ignore</code> в комментарии, остаётся за вами, чтобы объяснить причину.",
 "LIbZqbDghFwUyJyLZUoxx8":"становится",
 "LamfS12i6vWQSPMBd5peKe":"<strong>Вызов, массив или словарь</strong> помещает один элемент на строку.",
+"N2OQ22fKBIy9ujyWW8zufG":"Папка охватывает те же файлы, что и <code>kscript check</code>: скрипты везде и страницы <code>.html</code> в папках, похожих на сайт (<code>_layout.html</code>, <code>_components/</code>, <code>_layouts/</code> или <code>kscript.json</code>). Внутри проекта вместо этого решают <code>format.include</code> и <code>format.exclude</code> в <code>kscript.json</code>. Страницы Markdown никогда не переформатируются, так как пробельные символы являются частью Markdown. Библиотека, установленная через <code>kscript lib add</code> (папка с её <code>.kscript-lib.json</code>, например <code>providers/docker/</code>), остаётся такой, какой её написали авторы, чтобы <code>kscript fmt --check</code> для папки не падал из‑за чужого кода; чтобы всё же отформатировать её, укажи один из её файлов.",
 "N3BFAI2R4rRHuLF2l09KWh":"Как оставить часть файла без изменений",
 "NRlDXFYCuiqmVt_vN_hz3r":"<a class=\"prev\" href=\"../../guide/formatting/what-it-changes.html\"><span>Назад</span>Что меняется</a><a class=\"next\" href=\"../../guide/formatting/settings.html\"><span>Далее</span>Настройки</a>",
 "NVoNfqnhDGPYcPVw233o5K":"Что меняется",
