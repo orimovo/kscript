@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The kscript a release installs: a small native binary that runs plain scripts itself and hands everything else
+    to kscript-full (KScriptApp), which ships beside it. Native AOT sets up every type a binary holds before main
+    runs, so a binary without the editor, web server, databases and desktop UI starts in about half the time.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>KScript.Lean</RootNamespace>
+    <AssemblyName>KScriptLean</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <!-- PackageRegistry names every built-in package; the ones left out here are kscript-full's, which runs them. -->
+    <NoWarn>$(NoWarn);IL2035</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KScript.Tests" />
+  </ItemGroup>
+
+  <!-- The packages a plain script imports most, and that bring nothing heavy with them. -->
+  <ItemGroup>
+    <ProjectReference Include="..\KScript.Core\KScript.Core.csproj" />
+    <ProjectReference Include="..\KScript.Math\KScript.Math.csproj" />
+    <ProjectReference Include="..\KScript.IO\KScript.IO.csproj" />
+    <ProjectReference Include="..\KScript.Net\KScript.Net.csproj" />
+    <ProjectReference Include="..\KScript.Terminal\KScript.Terminal.csproj" />
+  </ItemGroup>
+
+</Project>
