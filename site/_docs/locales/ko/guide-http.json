@@ -427,6 +427,7 @@
 "qUaSEy5VMYdzHidiYZnGtG":"Cache-Control",
 "qbcpBx9UuM8pyQuHCIEZM0":"라우트 테이블을 출력해요.",
 "qe73rh2tEGlCFVoHYx5jW_":"서버에 보관되는 응답",
+"qovTQK9P1JLo9potYMLUvj":"<code>--env production</code>을 쓰면 서버는 요청마다가 아니라 PHP의 opcache처럼 최대 1초에 한 번만 라우트 파일, 뷰, 페이지의 변경을 확인합니다. 저장한 파일은 1초 안에 제공됩니다.",
 "qvALMHMnt45Brqi3gpTgC8":"같은 레코드.",
 "r64Zh6uPLQVhJoDZJ6Tb89":"라우트 테이블도 요청 사이에 유지되고 라우트 파일이 바뀌면 다시 만들어지므로, 정적 파일과 페이지에 대한 요청은 라우트 파일을 실행하지 않아요. 한 요청은 평가 단계를 5,000,000번까지 쓸 수 있어서, 무한 루프가 서버를 멈추게 할 수 없어요.",
 "rUAERl5ET7jfqdZOpGLpGP":"라우트 파일은 KScript.Http를 가져오고 <code>Routes { }</code> 블록(XML에서는 <code>&lt;KScript.Routes&gt;</code>)을 포함해요. 이는 <code>Window { }</code> 블록이 데스크톱 앱을 만드는 방식과 같아요. 가져오기 구문은 블록 위, 파일 맨 위에 두어요. 가장 단순한 라우트는 자체 본문으로 응답해요:",

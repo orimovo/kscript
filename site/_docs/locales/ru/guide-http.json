@@ -243,6 +243,7 @@
 "W87vBRYpBPGuXKTbiS_D-N":"Требует CSRF-токен сессии в каждом запросе, кроме <code>GET</code>, <code>HEAD</code> и <code>OPTIONS</code>, в виде поля формы <code>_token</code> или заголовка <code>X-CSRF-Token</code>. Без него — <code>419 Page Expired</code>. Веб-маршруты в файле, который импортирует KScript.Auth, получают это автоматически (см. <a href=\"../guide/auth.html#forms-and-csrf\">Формы и CSRF</a>).",
 "WBn23X-qzTTJ0TWFZX9pcs":"@api() из KScript.Net, получая путь вместо адреса, обращается к собственным маршрутам проекта в том же процессе и без сети:",
 "WHrQw1ZjDnmu5v3JXYJEu9":"<a href=\"#cookies-and-sign-in\">Cookie и вход</a>",
+"WIO7TCSnPuoKcGA8XbBpiG":"С <code>--env production</code> сервер проверяет файлы маршрутов, представления и страницы на изменения не чаще раза в секунду, как это делает opcache в PHP, а не при каждом запросе. Сохранённый файл начинает отдаваться в течение секунды.",
 "WYM9naPDhoLpDv4xGoIkti":"Авторизация маршрута",
 "WbG3f_wo2N5REqlKN4kNMW":"Другие сайты не могут показать эту страницу во фрейме. Пропущено, когда ваш <code>Content-Security-Policy</code> имеет <code>frame-ancestors</code>, что выражает то же самое точнее.",
 "Wy0maOZPM39gyM4cw9qegK":"Параметр пути, типизированный как модель <a href=\"../guide/data.html\">KScript.Data</a>, — это запись с этим ключом, поэтому контроллер получает сам пост. Ключ без записи или ключ неверного формата получает <code>404</code>, а в документации API показан тип ключа:",

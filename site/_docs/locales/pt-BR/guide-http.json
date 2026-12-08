@@ -122,6 +122,7 @@
 "EKjtbPhNlEEm2edGSjIuRK":"Um visitante recusado pela habilidade é enviado para entrar, ou recebe <code>401</code> em uma rota de API. Uma rota que contém dois registros não consegue saber qual é o pretendido, então seu controller chama <code>@authorize(update, $post)</code> para aquele que deseja. Uma rota respondida com <code>view:</code> não tem controller para tipar o registro, então seus componentes perguntam com <code>@inject(can: read)</code>.",
 "EMzxCUv95_AhmicNm5QYct":"Autorizando uma rota",
 "ERjG6mk00ItW75oS6WQoH4":"A rota ainda roda antes de o corpo ser hasheado. Para pular esse trabalho também, um controlador pode informar sua própria versão com <code>@etag(value)</code>. O valor pode ser qualquer coisa que mude quando a resposta mudaria, como o registro ou seu <code>updated_at</code>. Quando o navegador já tem essa versão, a requisição para ali mesmo com <code>304</code>:",
+"EU88482mT33OvQ9KXNkUzC":"Com <code>--env production</code>, o servidor verifica se os arquivos de rotas, as views e as páginas mudaram no máximo uma vez por segundo, como faz o opcache do PHP, em vez de a cada requisição. Um arquivo que você salva é servido em até um segundo.",
 "EZMp67gYrDZ3zA9WD4KpU9":"<a href=\"../../guide/http/introduction.html\">Introdução</a>",
 "ElgY8Xppa2hO5ywwTMtqOM":"<a href=\"../guide/http.html\" aria-current=\"page\">Rotas e APIs</a>",
 "FG1XtfnXuS9vxRq1NNctuO":"Um <code>type</code> mapeia os dados da requisição para um registro, então o controller sempre recebe dados do formato certo:",

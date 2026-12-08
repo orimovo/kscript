@@ -107,10 +107,13 @@ namespace KScript.Runtime.Dependencies
         /// As <see cref="ReadText"/>, but keeps the text while the file's last-write time and size stay the same,
         /// so a page read on every request costs one look at the file rather than a read. Null if there's no file.
         /// </summary>
-        public static string ReadTextKept(string path)
+        public static string ReadTextKept(string path) => ReadTextKept(path, RecheckMs);
+
+        /// <summary>As <see cref="ReadTextKept(string)"/>, taking the file as unchanged for <paramref name="recheckMs"/> after a look.</summary>
+        internal static string ReadTextKept(string path, long recheckMs)
         {
-            long now = RecheckMs > 0 ? Environment.TickCount64 : 0;
-            if (now > 0 && KeptTexts.TryGetValue(path, out var known) && now < known.Checked + RecheckMs)
+            long now = recheckMs > 0 ? Environment.TickCount64 : 0;
+            if (now > 0 && KeptTexts.TryGetValue(path, out var known) && known.Checked > 0 && now < known.Checked + recheckMs)
             {
                 Read(path);
                 return known.Text;

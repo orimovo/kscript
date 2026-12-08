@@ -1,6 +1,7 @@
 {
 "-0bxmY_S7nZyXLxSon-NN4":"Una lista no tiene un único registro.",
 "-0l2aEy1FtQLDDUTJwHTs8":"Una lista de middleware es un array de nombres, como <code>[log, secure_headers, throttle:30]</code>. Cada nombre es un integrado, una función (también una de un script importado) o un nombre de grupo de <code>http.groups</code>. Un integrado recibe su argumento después de dos puntos, como en <code>throttle:30</code>. Un único nombre no necesita corchetes: <code>middleware: auth</code>.",
+"-67ocSsHG2RJ_reLUhXqVi":"Con <code>--env production</code>, el servidor comprueba si han cambiado los archivos de rutas, las vistas y las páginas como mucho una vez por segundo, como hace el opcache de PHP, en lugar de en cada petición. Un archivo que guardas se sirve en menos de un segundo.",
 "-DSluW7IGcsWK8uuuhJxZd":"Sirve la muestra y, a continuación, abre http://localhost:8080/people.",
 "-YXVXAH70JJrvcT4oJnfHi":"Un formulario que sube archivos se cuenta de otra forma: sus archivos pueden ocupar 8 MiB en total (<code>http.upload_limit</code>, consulta <a href=\"../../guide/http.html#uploaded-files\">Archivos subidos</a>) y cada campo de texto 1 MiB. Sube un límite solo hasta donde requiera la petición más grande que esperas, porque cada petición que se lea en el mismo momento puede ocupar esa cantidad.",
 "-djIkqDCgEIWDx9LstIQgo":"Archivos subidos por nombre de campo, cada uno como una lista de <code>{ name, type, size, bytes }</code>. Consulta <a href=\"#uploaded-files\">Archivos subidos</a>.",

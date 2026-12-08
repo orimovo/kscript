@@ -960,3 +960,5 @@ fn show(id: int) {
 Each request is still its own: `$request`, `$session`, the route's parameters and what the middleware adds belong to that request alone. A request that fails (a `500`) leaves its worker behind, and the next request gets a new one. When you save a route file, or a script it imports, the workers start again with the new version on the next request.
 
 The route table is also kept between requests and rebuilt when a route file changes, so requests for static files and pages never run the route files. A request may take 5,000,000 evaluation steps, so an endless loop can't hang the server.
+
+With `--env production`, the server looks at the route files, views and pages for changes at most once a second, as PHP's opcache does, rather than on every request. A file you save is served within a second.

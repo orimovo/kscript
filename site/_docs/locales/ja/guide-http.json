@@ -253,6 +253,7 @@
 "UALgyxX1woseYKM53EjgMb":"ブラウザーはサーバーが指定したファイルの種類を使用し、別の種類を推測することはありません。",
 "UFJ542Z0KA-ve2fJpVpJl5":"リクエストごとに新しいインタープリターが作られます。インタープリターはルートファイルと、それらがインポートするスクリプトを実行し、ルートを照合し、ミドルウェアを実行してから、コントローラーを呼び出します。ルートテーブルは…",
 "USMXFve-F7tEzU7gLQ_0tJ":"<a href=\"../../guide/web.html\">ページリクエストのフィールド</a>（<code>scheme</code>と<code>url</code>を含む）。一致したルートは、そのルート（名前、または<code>null</code>）の<code>ip</code>、<code>json</code>、<code>input</code>、<code>route</code>も提供します。<a href=\"../../guide/http.html#the-request\">リクエスト</a>を参照してください。",
+"UX3QB5UY4ZHmSZOfvlyfb6":"<code>--env production</code> を付けると、サーバーはルートファイル、ビュー、ページの変更を、リクエストごとではなく、PHP の opcache と同じように最大で 1 秒に 1 回だけ確認します。保存したファイルは 1 秒以内に配信されます。",
 "Utw2kgmHyeWf3duIGsYFTh":"<a class=\"prev\" href=\"../../guide/http/introduction.html\"><span>前へ</span>はじめに</a><a class=\"next\" href=\"../../guide/http/route-parameters.html\"><span>次へ</span>ルート・パラメーター</a>",
 "UwfYnsAWpMS0TpGisGZNu2":"<a href=\"../../guide/http/responses.html\" aria-current=\"page\">レスポンス</a>",
 "UyTa3FLstYWbmsYKQd4hB5":"<code>-&gt;with_header('Set-Cookie', ...)</code>は呼び出すたびに生のCookieヘッダーを追加し、前のものを置き換えません。各Cookieは、それぞれ独自の<code>Set-Cookie</code>ヘッダーとして送信されます。",

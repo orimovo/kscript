@@ -268,6 +268,7 @@
 "Z0cGS3tUCx0TuA2T6tFq-v":"<code>Middleware(use: [log, cors])</code> fügt Middleware für die nachfolgenden Routen in derselben Datei oder Gruppe hinzu. Mehr dazu unter <a href=\"../../guide/http.html#middleware\">Middleware</a>.",
 "Z2VRZEVs5kuA-sNt0RHDWu":"Dokumentationskommentare an Controllern erscheinen beim Hovern und werden außerdem zur <a href=\"../../guide/http.html#api-docs-openapi\">API-Dokumentation</a>.",
 "Z9XVGa7Z2HsPz7DtzW_lsb":"Ein Pfadparameter, der als <a href=\"../../guide/data.html\">KScript.Data</a>-Modell typisiert ist, ist der Datensatz mit diesem Schlüssel, sodass der Controller den Beitrag selbst erhält. Ein Schlüssel ohne Datensatz oder ein Wert, der kein Schlüssel ist, erhält <code>404</code>, und die API-Dokumentation zeigt den Typ des Schlüssels:",
+"ZCfhwHge_dIMygYLQFt5Fi":"Mit <code>--env production</code> prüft der Server die Routendateien, Views und Seiten höchstens einmal pro Sekunde auf Änderungen, wie es PHPs opcache tut, statt bei jeder Anfrage. Eine gespeicherte Datei wird innerhalb einer Sekunde ausgeliefert.",
 "ZD_P-qXmgc8xy6IkIeiViM":"Eigene API aufrufen",
 "ZKjhGrhvzXZDHytlGOr1K0":"Abgefragte Berechtigung",
 "ZLLvJo3bxEYZ8hkSrb01vI":"<code>kscript serve</code> lädt Routendateien aus diesen Orten im Site-Ordner:",

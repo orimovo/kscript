@@ -705,6 +705,15 @@ public class HttpAppTests
         site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\" redirect=\"/\" /><Get path=\"/b\" redirect=\"/\" /></KScript.Routes>");
         File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(1));
         Assert.Equal(2, app.Table().Routes.Count);
+
+        // In production a route file is looked at again at most once a second: a change within it waits.
+        var production = App(site);
+        production.Production = true;
+        Assert.Equal(2, production.Table().Routes.Count);
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\" redirect=\"/\" /></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(2));
+        Assert.Equal(2, production.Table().Routes.Count);
+        Assert.Single(app.Table().Routes);
     }
 
     [Fact]

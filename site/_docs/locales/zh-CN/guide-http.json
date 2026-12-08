@@ -180,6 +180,7 @@
 "Ki7-7dtVahLiZmiScdvGDQ":"控制器接收的内容",
 "KwYcs_gFeIgrmcbC0XiC6G":"为了确保某人的响应不会被发给他人,带有 <code>Authorization</code> 头或任何 Cookie(会话、登录状态)的请求始终会运行控制器,并且不会被保存。设置了 Cookie、启动了会话(表单的 CSRF 令牌就是如此)或标记为 <code>private</code> 或 <code>no-store</code> 的响应同样不会被保存。因此 <code>cache_response</code> 适用于公开页面和不带 Cookie 读取的 API 响应,而已登录访问者的页面始终会重新生成。",
 "L61ifA6DWX0SqReyZ0ByUO":"<a href=\"../../guide/http/named-routes.html\">命名路由</a>",
+"LEbKmA9Cg5vYmPLWAWwgx3":"使用 <code>--env production</code> 时，服务器最多每秒检查一次路由文件、视图和页面是否有改动，就像 PHP 的 opcache 那样，而不是每个请求都检查。保存的文件会在一秒内生效。",
 "LHipsVnec0fvswaiYEx_Ek":"<code>Group</code> 在其内部的路由之间共享路径前缀、中间件或名称前缀。分组可以嵌套：",
 "LQhUL6zE2fcUpUypRPdDr6":"用 <code>view:</code> 应答的路由只有键,因此记录会在第一次被请求时查找,没有对应记录的键在这里同样会得到 <code>404</code>。没有该模型记录的路由(例如不带 <code>id: int</code> 的 <code>/posts/{id}</code>)属于错误,并会提示你传入一个:<code>Post-&gt;find($id)</code>。",
 "LRNaZqdrcWPwKktGeZ9mT8":"路由模型绑定",

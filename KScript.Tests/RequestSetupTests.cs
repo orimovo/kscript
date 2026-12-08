@@ -193,6 +193,46 @@ public class RequestSetupTests
     }
 
     [Fact]
+    public void In_production_a_page_file_is_looked_at_again_at_most_once_a_second()
+    {
+        string folder = Directory.CreateTempSubdirectory("kept-text").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "list.html");
+            File.WriteAllText(path, "<p>one</p>");
+            Assert.Equal("<p>one</p>", KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path, 60_000));
+            // Changed within the second (here, a minute): the kept text is served without looking at the file.
+            File.WriteAllText(path, "<p>three</p>");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+            Assert.Equal("<p>one</p>", KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path, 60_000));
+            // Looked at every time (as outside production), the change is seen at once.
+            Assert.Equal("<p>three</p>", KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path, 0));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(12d, false, "12")]
+    [InlineData(-3d, false, "-3")]
+    [InlineData(-0d, false, "0")]
+    [InlineData(1.5d, false, "1.5")]
+    [InlineData("a < b & 'c'", true, "a &lt; b &amp; &#39;c&#39;")]
+    [InlineData("a < b", false, "a < b")]
+    [InlineData(true, true, "true")]
+    [InlineData(null, true, "")]
+    public void A_value_is_written_into_a_page_as_its_text_escaped(object value, bool html, string expected)
+    {
+        var sb = new System.Text.StringBuilder("[");
+        KScript.Runtime.Values.AppendText(sb, value, html);
+        string text = KScript.Runtime.Values.ToStr(value);
+        Assert.Equal("[" + expected, sb.ToString());
+        Assert.Equal(expected, html ? KScript.Runtime.Values.HtmlEscape(text) : text);
+    }
+
+    [Fact]
     public void A_page_text_is_found_again_by_the_same_string_or_an_equal_one()
     {
         PageParses parses = PageParses.For("/site/same-string.html");
