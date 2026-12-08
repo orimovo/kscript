@@ -319,7 +319,7 @@ namespace KScript.Pages
                 var props = new Dictionary<string, object>(state.Inputs ?? new Dictionary<string, object>(), StringComparer.Ordinal);
                 var exports = scope.Child();
                 if (state.Companion != null) state.Ctx.Runtime.ImportCompanion(state.Module, state.Companion, exports);
-                object data = exports.HasOwn("load") && exports.TryGet("load", out object hook) && hook is ICallable load
+                object data = exports.HasOwnFunction("load") && exports.TryGetFunction("load", out object hook, includeMethods: false) && hook is ICallable load
                     ? state.Ctx.Runtime.Call(load, props, exports, state.Module)
                     : null;
                 scope = exports.Child();

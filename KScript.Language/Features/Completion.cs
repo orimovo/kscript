@@ -1913,7 +1913,7 @@ namespace KScript.Language.Features
             return commands.Where(item =>
             {
                 string name = item.FilterText ?? item.Label;
-                Symbol fn = item.Kind == CompletionKind.Function ? scope.Lookup(name, offset) : null;
+                Symbol fn = item.Kind == CompletionKind.Function ? scope.LookupFunction(name, offset) : null;
                 string result = item.Kind == CompletionKind.Function
                     ? fn?.DeclaringElement?.GetAttributeValue("returns") : Catalog.GetCommand(name)?.ReturnType;
                 TypeRef declared = TypeRef.Parse(result);

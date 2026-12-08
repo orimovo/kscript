@@ -868,7 +868,7 @@ namespace KScript.Runtime
         private int RunEntryFunction(Module module)
         {
             string name = KScript.Projects.EntryScript.FunctionName(module.Directory);
-            if (module.Globals == null || !module.Globals.HasOwn(name) || !module.Globals.TryGet(name, out object value)
+            if (module.Globals == null || !module.Globals.HasOwnFunction(name) || !module.Globals.TryGetFunction(name, out object value, includeMethods: false)
                 || value is not UserFunction fn || fn.Module != module || fn.Element.Parent != module.Root) return 0;
             if (fn.Parameters.Count(p => !p.HasDefault) > 1)
                 throw Located(new KScriptException(KScript.Projects.EntryScript.TooManyParameters(name), ErrorTypes.Argument), module,
@@ -957,7 +957,12 @@ namespace KScript.Runtime
                 RunModule(imported);
                 foreach (KeyValuePair<string, object> export in imported.Exports)
                 {
-                    if (!scope.TryGet(export.Key, out object existing) || !ReferenceEquals(existing, export.Value))
+                    if (export.Value is UserFunction)
+                    {
+                        if (!scope.TryGetFunction(export.Key, out object known, includeMethods: false) || !ReferenceEquals(known, export.Value))
+                            scope.DeclareFunction(export.Key, export.Value);
+                    }
+                    else if (!scope.TryGet(export.Key, out object existing) || !ReferenceEquals(existing, export.Value))
                         scope.Declare(export.Key, export.Value);
                 }
             }
@@ -1001,7 +1006,10 @@ namespace KScript.Runtime
                 string name = e.GetAttributeValue("name")?.Trim().TrimStart('$');
                 if (name == null) continue;
                 bool export = Declarations.Contains(e.Name) || (e.Name == "let" && Values.ParseBool(e.GetAttributeValue("const")) == true);
-                if (export && module.Globals.TryGet(name, out object value)) module.Exports[name] = value;
+                if (!export) continue;
+                // fn run() is exported as a function; a const of the same name can't be exported beside it.
+                if (e.Name == "fn" ? module.Globals.TryGetFunction(name, out object value, includeMethods: false) : module.Globals.TryGet(name, out value))
+                    module.Exports[name] = value;
             }
         }
 
@@ -1026,6 +1034,12 @@ namespace KScript.Runtime
                         + Wording.Of($" Scripts export their top-level <fn> functions, <const> values, <enum>s, <type>s, <error>s, <model>s and <job>s."), ErrorTypes.Import);
                 }
                 // The same script imported twice (import "a" and import x from "a") gives the same things once.
+                if (value is UserFunction)
+                {
+                    if (scope.TryGetFunction(name, out object known, includeMethods: false) && ReferenceEquals(known, value)) continue;
+                    scope.DeclareFunction(name, value);
+                    continue;
+                }
                 if (scope.TryGet(name, out object existing) && ReferenceEquals(existing, value)) continue;
                 scope.Declare(name, value, isConst: value is not (ICallable or IDeclaredType) && imported.Globals.IsConst(name));
             }
@@ -1329,7 +1343,7 @@ namespace KScript.Runtime
                 TypeCatches = typeCatches,
                 Receiver = receiver,
             };
-            scope.Declare(name, fn);
+            scope.DeclareFunction(name, fn);
             return fn;
         }
 

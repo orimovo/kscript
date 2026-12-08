@@ -486,7 +486,7 @@ namespace KScript.Runtime
         {
             for (int k = 0; k < names.Length; k++)
             {
-                if (env.Scope.TryGet(names[k], out object stored, includeMethods: true) && Values.Unwrap(stored) is ICallable) return false;
+                if (env.Scope.TryGetFunction(names[k], out _)) return false;
                 if (!module.Commands.TryGetValue(names[k], out CommandDefinition found) || found != commands[k]) return false;
             }
             if (methods < 0) return true;

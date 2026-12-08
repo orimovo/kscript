@@ -425,7 +425,7 @@ namespace KScript.Language.Features
             var kept = ((string Source, DocumentAnalysis Analysis))analysis.ProjectScans.GetOrAdd("import-names|" + full, _ => (source, Analyze(source, full)));
             DocumentAnalysis imported = kept.Source == source ? kept.Analysis : Analyze(source, full);
             return imported.Symbols
-                .Where(s => s.Kind != SymbolKind.Function || (s.SourcePath == null && imported.RootScope.Lookup(s.Name, int.MaxValue) == s))
+                .Where(s => s.Kind != SymbolKind.Function || (s.SourcePath == null && imported.RootScope.LookupFunction(s.Name, int.MaxValue) == s))
                 .Where(s => (s.Kind is SymbolKind.Function or SymbolKind.Constant || s.EnumValues != null || s.Shape.Type == KType.Type) && !taken.Contains(s.Name))
                 .GroupBy(s => s.Name).Select(g => g.First())
                 .Select(s => new CompletionItem

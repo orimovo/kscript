@@ -11,6 +11,10 @@ namespace KScript.Runtime
     public sealed class Scope
     {
         private readonly ScopeVariables vars = new ScopeVariables();
+        // The functions @name calls: fn declarations, a type's methods and imported functions. They are kept apart
+        // from the $name variables, so $run = 5 never replaces fn run() and fn run() never replaces $run. Made the
+        // first time the scope gets one; written under vars' lock, read without a lock like vars.
+        private ScopeVariables functions;
         private HashSet<string> constants;
         // $count: int = 1 keeps its type: what a later $count = ... is converted to.
         private Dictionary<string, string> types;
@@ -46,18 +50,11 @@ namespace KScript.Runtime
             }
         }
 
-        public bool TryGet(string name, out object value) => TryGet(name, out value, includeMethods: false);
-
-        internal bool TryGet(string name, out object value, bool includeMethods)
+        /// <summary>The variable <c>$name</c> (or a type, or a const), never a function: <c>@name</c> is found with <see cref="TryGetFunction"/>.</summary>
+        public bool TryGet(string name, out object value)
         {
             for (Scope s = this; s != null; s = s.Parent)
             {
-                if (includeMethods && s.Normalizing is { } normalizer
-                    && normalizer.Type.TryFindMethod(name, out RefinedType owner, out var method))
-                {
-                    value = owner.Module.Interpreter.BindRefinedMethod(normalizer.Input, owner, method, normalizer.Type);
-                    return true;
-                }
                 // Reading takes no lock (see ScopeVariables).
                 if (s.vars.TryGetValue(name, out value))
                 {
@@ -99,30 +96,131 @@ namespace KScript.Runtime
             return false;
         }
 
+        /// <summary>
+        /// The function <c>@name</c> calls from here: a method of the value a normalize rule is checking, else the
+        /// innermost function declared with that name. Variables are never looked at: <c>$name</c> is a different thing.
+        /// </summary>
+        internal bool TryGetFunction(string name, out object value, bool includeMethods = true)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (includeMethods && s.Normalizing is { } normalizer
+                    && normalizer.Type.TryFindMethod(name, out RefinedType owner, out var method))
+                {
+                    value = owner.Module.Interpreter.BindRefinedMethod(normalizer.Input, owner, method, normalizer.Type);
+                    return true;
+                }
+                if (Volatile.Read(ref s.functions) is { } own && own.TryGetStored(name, out value)) return true;
+            }
+            value = null;
+            return false;
+        }
+
+        /// <summary>True if a function of this name is visible from here (see <see cref="TryGetFunction"/>).</summary>
+        public bool HasFunction(string name)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (Volatile.Read(ref s.functions) is { } own && own.ContainsKey(name)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True if this scope itself declares a function of this name.</summary>
+        public bool HasOwnFunction(string name) => Volatile.Read(ref functions) is { } own && own.ContainsKey(name);
+
+        /// <summary>True if a variable or a function of this name is visible from here.</summary>
+        public bool HasAny(string name) => Has(name) || HasFunction(name);
+
+        /// <summary>
+        /// The function <c>@name</c> if there is one, else the variable <c>$name</c>: for a name written without either
+        /// sign, such as <c>fn="report"</c>, which the caller then checks is a function.
+        /// </summary>
+        public bool TryGetAny(string name, out object value) => TryGetFunction(name, out value, includeMethods: false) || TryGet(name, out value);
+
+        /// <summary>
+        /// What an attribute or setting naming a function by its name (<c>fn="report"</c>, a route's controller) means:
+        /// the function of that name, else a variable holding one (<c>$handler = fn(x) =&gt; ...</c>).
+        /// </summary>
+        public bool TryGetCallable(string name, out object value)
+        {
+            if (TryGetFunction(name, out value, includeMethods: false)) return true;
+            if (TryGet(name, out value) && Values.Unwrap(value) is ICallable) return true;
+            value = null;
+            return false;
+        }
+
+        /// <summary>The names <see cref="TryGetCallable"/> finds from here, for a "did you mean".</summary>
+        public IEnumerable<string> CallableNames() =>
+            FunctionNames().Concat(Names().Where(n => TryGet(n, out object f) && Values.Unwrap(f) is ICallable)).Distinct(StringComparer.Ordinal);
+
+        /// <summary>Declares (or redeclares) a function in this scope: what <c>@name</c> calls.</summary>
+        public void DeclareFunction(string name, object fn)
+        {
+            lock (vars)
+            {
+                ScopeVariables own = functions;
+                if (own == null)
+                {
+                    own = new ScopeVariables();
+                    own[name] = fn;
+                    Volatile.Write(ref functions, own);
+                    return;
+                }
+                own[name] = fn;
+            }
+        }
+
+        /// <summary>The functions declared in this scope itself.</summary>
+        public IReadOnlyList<KeyValuePair<string, object>> OwnFunctions
+        {
+            get
+            {
+                if (Volatile.Read(ref functions) is not { } own) return Array.Empty<KeyValuePair<string, object>>();
+                lock (vars) return own.ToList();
+            }
+        }
+
+        /// <summary>Every visible function name, innermost first.</summary>
+        public IEnumerable<string> FunctionNames()
+        {
+            var seen = new HashSet<string>();
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (Volatile.Read(ref s.functions) is not { } own) continue;
+                List<string> keys;
+                lock (s.vars) keys = own.Keys.ToList();
+                foreach (string k in keys)
+                {
+                    if (seen.Add(k)) yield return k;
+                }
+            }
+        }
+
         /// <summary>Where <see cref="SeeFunction"/> found a script function: how many scopes up, in which set, as it was then.</summary>
         internal sealed record FunctionSeen(int Depth, ScopeVariables Vars, long Version, UserFunction Function);
 
         /// <summary>
-        /// The script function <c>TryGet(name, out value, includeMethods: true)</c> finds from here, when that is still
-        /// the one <paramref name="seen"/> found: no scope on the way has the name or a normalizer, and the one it was
-        /// found in hasn't set the name since. Null when that can't be told this way.
+        /// The script function <c>TryGetFunction(name, out value)</c> finds from here, when that is still the one
+        /// <paramref name="seen"/> found: no scope on the way has a function of the name or a normalizer, and the one it
+        /// was found in hasn't set the name since. Null when that can't be told this way.
         /// </summary>
         internal UserFunction SeenFunction(string name, FunctionSeen seen)
         {
             Scope s = this;
             for (int i = 0; i < seen.Depth; i++)
             {
-                if (s.Normalizing.HasValue || s.vars.ContainsKey(name)) return null;
+                if (s.Normalizing.HasValue || Volatile.Read(ref s.functions) is { } own && own.ContainsKey(name)) return null;
                 s = s.Parent;
                 if (s == null) return null;
             }
             // A set belongs to one scope, whose normalizer never changes; it had none when it was seen.
-            return ReferenceEquals(s.vars, seen.Vars) && s.vars.Version == seen.Version ? seen.Function : null;
+            return ReferenceEquals(Volatile.Read(ref s.functions), seen.Vars) && seen.Vars.Version == seen.Version ? seen.Function : null;
         }
 
         /// <summary>
-        /// Where <c>TryGet(name, out value, includeMethods: true)</c> finds the name, when it finds a script function
-        /// with no normalizer on the way; else null.
+        /// Where <c>TryGetFunction(name, out value)</c> finds the name, when it finds a script function with no
+        /// normalizer on the way; else null.
         /// </summary>
         internal FunctionSeen SeeFunction(string name)
         {
@@ -130,9 +228,10 @@ namespace KScript.Runtime
             for (Scope s = this; s != null; s = s.Parent, depth++)
             {
                 if (s.Normalizing.HasValue) return null;
+                if (Volatile.Read(ref s.functions) is not { } own) continue;
                 // Read before the value, so a change made in between is one SeenFunction notices.
-                long version = s.vars.Version;
-                if (s.vars.TryGetStored(name, out object value)) return value is UserFunction fn ? new FunctionSeen(depth, s.vars, version, fn) : null;
+                long version = own.Version;
+                if (own.TryGetStored(name, out object value)) return value is UserFunction fn ? new FunctionSeen(depth, own, version, fn) : null;
             }
             return null;
         }
@@ -199,6 +298,13 @@ namespace KScript.Runtime
                 // The consts before the names, which IsConst reads without the lock.
                 constants = source.constants == null ? null : new HashSet<string>(source.constants, StringComparer.Ordinal);
                 foreach (var entry in source.vars) vars[entry.Key] = entry.Value;
+                if (Volatile.Read(ref source.functions) is { } theirs)
+                {
+                    var own = new ScopeVariables();
+                    foreach (var entry in theirs) own[entry.Key] = entry.Value;
+                    Volatile.Write(ref functions, own);
+                }
+                else Volatile.Write(ref functions, null);
                 types = source.types == null ? null : new Dictionary<string, string>(source.types, StringComparer.Ordinal);
                 visiblePatterns = null;
             }

@@ -253,7 +253,7 @@ namespace KScript.Language.Features
                             }
                             case TokenKind.Command:
                             {
-                                bool builtIn = Catalog.GetCommand(t.Text) != null && analysis.RootScope.Lookup(t.Text, int.MaxValue)?.Kind != SymbolKind.Function;
+                                bool builtIn = Catalog.GetCommand(t.Text) != null && analysis.RootScope.LookupFunction(t.Text, int.MaxValue) == null;
                                 tokens.Add(new SemanticToken(span, SemanticTokenType.Function, builtIn ? SemanticTokenModifiers.DefaultLibrary : 0));
                                 break;
                             }
@@ -297,7 +297,7 @@ namespace KScript.Language.Features
                                 }
                                 else if (next.Is("("))
                                 {
-                                    tokens.Add(new SemanticToken(span, analysis.RootScope.Lookup(t.Text, int.MaxValue)?.Kind == SymbolKind.Function ? SemanticTokenType.Function : SemanticTokenType.Method, SemanticTokenModifiers.None));
+                                    tokens.Add(new SemanticToken(span, analysis.RootScope.LookupFunction(t.Text, int.MaxValue) != null ? SemanticTokenType.Function : SemanticTokenType.Method, SemanticTokenModifiers.None));
                                 }
                                 else if (next.Is("."))
                                 {

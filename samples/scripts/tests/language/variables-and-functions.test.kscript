@@ -1,0 +1,77 @@
+import KScript.Test
+
+// $name is a variable and @name is a function: the same name can be both, and
+// setting one never changes the other.
+
+fn run(): int => 7
+
+fn total(): int => 3
+
+fn label(): string => 'from the function'
+
+describe(name: 'Variables and functions with the same name') {
+  test(name: 'a variable set inside a block leaves the function alone') {
+    if true {
+      $run = 5
+      expect($run, same: 5)
+    }
+    // @run() still calls fn run(), not the 5 above.
+    expect(@run(), same: 7)
+  }
+
+  test(name: 'the next test still calls the function') {
+    // The test above set $run; @run() is untouched by it.
+    $run = @run() * 2
+    expect($run, same: 14)
+    expect(@run(), same: 7)
+  }
+
+  test(name: 'both can be read side by side') {
+    $total = 10
+    expect($total + @total(), same: 13)
+    $total += 5
+    expect($total, same: 15)
+    expect(@total(), same: 3)
+  }
+
+  test(name: 'a loop that sets the variable keeps calling the function') {
+    $seen = []
+    for step in [1, 2, 3] {
+      $total = $step * 100
+      $seen += [$total + @total()]
+    }
+    expect($seen, same: [103, 203, 303])
+  }
+
+  test(name: 'a counting loop that changes the variable keeps calling the function') {
+    $total = 0
+    for step in [1, 2, 3, 4] {
+      $total += @total() * $step
+    }
+    // 3 + 6 + 9 + 12
+    expect($total, same: 30)
+  }
+
+  test(name: 'a text variable named like a function') {
+    $label = 'from the variable'
+    $label += '!'
+    expect($label, same: 'from the variable!')
+    expect(@label(), same: 'from the function')
+  }
+
+  test(name: 'a function body can use a variable of its own name') {
+    $result = @doubled(4)
+    expect($result, same: 8)
+  }
+
+  test(name: 'a variable holding a function is called with $') {
+    $run = fn() => 1
+    expect($run(), same: 1)
+    expect(@run(), same: 7)
+  }
+}
+
+fn doubled(n: int): int {
+  $doubled = $n * 2
+  return $doubled
+}
