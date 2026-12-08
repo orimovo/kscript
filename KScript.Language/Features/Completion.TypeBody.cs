@@ -288,6 +288,22 @@ namespace KScript.Language.Features
                 items.Add(BodyRuleItem(rule, replace, "0"));
             }
             items.Add(BodyFnItem(replace));
+            if (!refined && type.Name == "type")
+            {
+                // operator +(other: Point): Point => ...: what $a + $b does for the type's records.
+                string self = type.GetAttributeValue("name")?.Trim() ?? "Self";
+                items.Add(new CompletionItem
+                {
+                    Label = CodeParser.OperatorWord,
+                    Kind = CompletionKind.Keyword,
+                    Detail = "what an operator does for this type",
+                    Documentation = $"What `$a + $b` gives when `$a` is a {self}: `operator +(other: {self}): {self} => ...`. Any of + - * / % ** works, and `operator -()` turns a value round.",
+                    InsertText = "operator ${1|+,-,*,/,%,**|}(${2:other}: ${3:" + self + "}): " + self + " => $0",
+                    IsSnippet = true,
+                    ReplaceSpan = replace,
+                    SortText = "1operator",
+                });
+            }
             if (!refined && TypeBody.Constructor(type) == null)
             {
                 items.Add(new CompletionItem

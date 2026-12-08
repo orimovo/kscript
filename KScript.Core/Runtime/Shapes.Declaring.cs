@@ -170,6 +170,7 @@ namespace KScript.Runtime
                 if (rulesAndMethods && e.Name == "fn")
                 {
                     string method = e.GetAttributeValue("name")?.Trim().TrimStart('@');
+                    if (!string.IsNullOrEmpty(method)) method = KScript.Syntax.Markup.CodeParser.MethodKey(e, method);
                     if (string.IsNullOrEmpty(method)) throw run.Error($"A method needs a name: <fn name=\"area\" value=\"$width * $height\" />.", null, ErrorTypes.Syntax);
                     if (type.Field(method) != null && !type.Bases.Any(b => b.Field(method) != null)) throw run.Error($"{name} has a field and a method both called '{method}'.", null, ErrorTypes.Syntax);
                     if (ComponentScript.IsRender(e))
@@ -247,6 +248,7 @@ namespace KScript.Runtime
                 if (e.Name == "fn")
                 {
                     string method = e.GetAttributeValue("name")?.Trim().TrimStart('@');
+                    if (!string.IsNullOrEmpty(method)) method = KScript.Syntax.Markup.CodeParser.MethodKey(e, method);
                     if (string.IsNullOrEmpty(method)) throw run.Error("A method needs a name.", null, ErrorTypes.Syntax);
                     // fn dest(): string[]; has no body: each type the factory makes writes it.
                     if (e.GetAttribute("signature") != null)

@@ -773,6 +773,7 @@
 "BK90yNorNzTrqB27rQgWNX":"iban",
 "BKZfq_DxPW44SU8awLnhg3":"URL에 맞게 이스케이프한 텍스트를 반환해요.",
 "BKacKl5U9fOJKMxIgP4ps_":"locales/ 폴더의 한 언어용 번역 파일로, 스크립트와 페이지에서 @t('key')로 사용해요",
+"BNgbFRSfrvjQhO8cpM8nKu":"직접 만든 타입의 연산자",
 "BOqqN_JGTWri0yjxc_yHMe":"전체 스크립트",
 "BQ7JZuh_5n80cr5XXfzCle":"graph->shapes()",
 "BQINeH14gxpSWkHr2SnLn_":"링크와 스크립트의 값",

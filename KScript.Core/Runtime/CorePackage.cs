@@ -365,6 +365,7 @@ namespace KScript.Runtime
                 new A("optional", K.Text, "The method may be omitted by a type implementing this signature."),
                 new A("surface", K.Enum, "For a component's render: where it draws, when its content doesn't show it.") { Type = WordUnion.Write(ComponentScript.Surfaces) },
                 new A(TypeBody.PrivateWord, K.Bool, "Inside a <type> or <model>: true keeps the method to the type's own methods. In a .kscript file, `private fn tally()`."),
+                new A("operator", K.Bool, "Inside a <type>: the function is what an operator does for the type's records, and its name is that operator: `operator +(other: Point): Point => ...` in a .kscript file."),
                 new A("override", K.Bool, "Inside <extend>: true replaces the type's built-in method of the same name. Without it, reusing a built-in method's name is an error."),
                 new A("description", K.Text, "What the function does. Shown in hover, and to a model when used as an <llm> tool."))
             {

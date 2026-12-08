@@ -191,6 +191,8 @@ namespace KScript.Language.Analysis
                     && !IsEntryFunction(s)
                     // fn area(): int; has no body to run: the types that write it are what a call runs.
                     && s.DeclaringElement.GetAttribute("signature") == null
+                    // operator +(other) runs wherever $a + $b has one of the type's records on the left.
+                    && s.DeclaringElement.GetAttribute("operator") == null
                     // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
                     && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
