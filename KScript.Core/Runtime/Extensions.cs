@@ -205,6 +205,31 @@ namespace KScript.Runtime
         private readonly Dictionary<string, ProjectExtensionSet> projectExtensions = new Dictionary<string, ProjectExtensionSet>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> projectFiles = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Modified, long Read, List<string> Files, List<string> Natives)> ProjectFileListsSeen = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// A project's extension and native type files. Each request a server answers has its own interpreter, so they
+        /// are kept: read again when kscript.json changes, and at most a second later when a file is added to or taken
+        /// from their folders. Null when kscript.json can't be read.
+        /// </summary>
+        private static (List<string> Files, List<string> Natives)? ProjectFileLists(string file)
+        {
+            DateTime modified = System.IO.File.GetLastWriteTimeUtc(file);
+            long now = Environment.TickCount64;
+            if (ProjectFileListsSeen.TryGetValue(file, out var seen) && seen.Modified == modified && now - seen.Read < 1000) return (seen.Files, seen.Natives);
+            try
+            {
+                ProjectConfig config = ProjectConfig.Load(file);
+                List<string> files = config.ExtensionFiles(), natives = config.NativeFiles();
+                ProjectFileListsSeen[file] = (modified, now, files, natives);
+                return (files, natives);
+            }
+            catch (ProjectConfigException)
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// The extension files of the project a module is in (loaded and run the first time a script in the project
         /// runs), or null outside a project or with <see cref="InterpreterOptions.ProjectExtensions"/> off.
@@ -218,17 +243,7 @@ namespace KScript.Runtime
             if (projectExtensions.TryGetValue(file, out ProjectExtensionSet set)) return set;
 
             set = projectExtensions[file] = new ProjectExtensionSet();
-            List<string> files, natives;
-            try
-            {
-                ProjectConfig config = ProjectConfig.Load(file);
-                files = config.ExtensionFiles();
-                natives = config.NativeFiles();
-            }
-            catch (ProjectConfigException)
-            {
-                return set; // the project's own commands report a broken kscript.json
-            }
+            if (ProjectFileLists(file) is not var (files, natives)) return set; // the project's own commands report a broken kscript.json
             foreach (string path in natives)
             {
                 set.Natives.Add(modulesByPath.TryGetValue(path, out Module loaded) ? loaded : Load(path));

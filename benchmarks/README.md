@@ -24,6 +24,22 @@ Give `--kscript NAME=PATH` more than once to compare builds (a release and a bui
 
 Each time is the whole process, from start to exit, so it includes starting up.
 
+## Web servers
+
+`web/` serves the same three pages from `kscript serve`, Node's `http` module (one process, and one per core), PHP behind nginx and PHP-FPM with opcache, and Go's `net/http`:
+
+| Page | What it answers |
+| --- | --- |
+| `/hello` | A short text body |
+| `/api/users/42` | A small JSON object built from the path |
+| `/page` | An HTML page listing 100 items through the language's usual templates |
+
+```bash
+python3 benchmarks/web/run.py --kscript kscript=$(which kscript)
+```
+
+It needs `wrk`; PHP needs `php-fpm` and `nginx`. Each server gets a short warm-up, then `wrk` loads each page (`--duration 10`, `--connections 64`) and the table shows requests per second, the middle and 99th-percentile response times, and the memory the server ended on. `wrk` runs on the same machine as the server, so compare servers within one run. Give `--kscript NAME=COMMAND` more than once to compare builds, and add `--no-jit` to the command to serve from the installed kscript rather than the JIT runtime.
+
 ## Budgets
 
 `budgets.json` here is different: it is what one call of each built-in cost when it was recorded, and CI fails when a call gets much slower or allocates more. See [Performance budgets](../docs/contributing.md#performance-budgets).

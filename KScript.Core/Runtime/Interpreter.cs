@@ -155,8 +155,9 @@ namespace KScript.Runtime
                 timing = Timing.Timings.Phase("check", path);
                 try
                 {
-                    CheckElement(module, root, isRoot: true);
+                    if (shared is not { Checked: true }) CheckElement(module, root, isRoot: true);
                     CheckStrict(module);
+                    if (shared != null) shared.Checked = true;
                 }
                 finally
                 {
@@ -909,10 +910,8 @@ namespace KScript.Runtime
                 {
                     DeclarePackageSources(module, package, packaged);
                 }
-                foreach (VariableDefinition v in module.Variables.Values)
-                {
-                    module.Globals.Declare(v.Name, v.Value(this, module));
-                }
+                // Package variables ($env, $os, $config, $request) are made when the script first reads one (see
+                // PackageVariable): making them all for every module was most of a small server request's time.
 
                 if (module.IsPackageRoot)
                 {

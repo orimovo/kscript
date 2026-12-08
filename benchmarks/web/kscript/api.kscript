@@ -1,0 +1,7 @@
+// JSON under /api.
+import KScript.Http
+import "controllers/bench.kscript" as bench
+
+Routes {
+  Get(path: /users/{id}, to: @bench.user, where: 'id: int')
+}
