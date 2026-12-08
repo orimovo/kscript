@@ -271,12 +271,13 @@ namespace KScript.Language.Analysis
             slot.FunctionSignature != null || slot.OptionalNativeCallback || slot.Type == null
             || slot.Type is KType.Any or KType.Fn || slot.Type.StartsWith("fn", StringComparison.Ordinal) || slot.Type.Contains("|fn", StringComparison.Ordinal);
 
-        /// <summary>A dot argument no call claimed (a callee this file can't see): the record's member in a method, else an item function.</summary>
+        /// <summary>A dot argument no call claimed (a callee this file can't see, a fn value): the record's member in a method, else an item function.</summary>
         private void FlushDot(ArgumentNode a, ExpressionRegion region)
         {
             if (!pendingDots.Remove(a, out var pending)) return;
             (LambdaNode dot, Scope scope) = pending;
-            if (dot.IsBareDot && OwnerAt(scope, region.Source.ToSource(dot.Span.Start), dot.DotName, OwnerMode.Maybe) is { } self)
+            // .group('x') in a method: the record's own method when it has one, not an item function.
+            if (OwnerAt(scope, region.Source.ToSource(dot.Span.Start), dot.DotName, dot.IsBareDot ? OwnerMode.Maybe : OwnerMode.Has) is { } self)
                 AnalyzeOnThis(dot, region, scope, self.Shape);
             else
             {

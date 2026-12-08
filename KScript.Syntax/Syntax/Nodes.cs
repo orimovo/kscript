@@ -161,6 +161,8 @@ namespace KScript.Syntax
     public sealed class MethodCallNode : ExprNode
     {
         public ExprNode Target { get; internal set; }
+        /// <summary>Written <c>?-&gt;</c>: null when the target is null, without calling the method or reading its arguments.</summary>
+        public bool NullSafe { get; internal set; }
         public string Name { get; internal set; }
         public TextSpan NameSpan { get; internal set; }
         public ArgumentList ArgumentList { get; internal set; }
@@ -369,10 +371,14 @@ namespace KScript.Syntax
 
     public sealed class MapEntryNode : ExprNode
     {
+        /// <summary>The key as written; for a computed key (<c>[$name]: 1</c>), its source with the brackets, which no written key can be.</summary>
         public string Key { get; internal set; }
         public TextSpan KeySpan { get; internal set; }
+
+        /// <summary>The expression of a computed key, <c>$name</c> in <c>{ [$name]: 1 }</c>; null for a key written out.</summary>
+        public ExprNode KeyExpr { get; internal set; }
         public ExprNode Value { get; internal set; }
-        public override IEnumerable<ExprNode> Children => new[] { Value };
+        public override IEnumerable<ExprNode> Children => KeyExpr != null ? new[] { KeyExpr, Value } : new[] { Value };
     }
 
     public sealed class MapNode : ExprNode

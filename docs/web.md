@@ -88,7 +88,7 @@ A value in a `style` can set a value, not write CSS of its own. If it holds `;`,
 
 `{! value }` is your word that a value is safe as written, so it skips the address and style checks too.
 
-Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
+Expressions are KScript's: `+ - * / %`, `==` and `!=` (loose, so `'3' == 3`), `===` and `!==` (strict: type and value), `??`, `?.`, `?->`, `a ? b : c`, `in`, lists, maps, `$p.name`, `$list[0]`, `->method()`, `|>` and `fn(x) => …`. In attributes, use the words `lt`, `le`, `gt`, `ge`, `and`, `or` and `not`, since XML can't hold a raw `<` or `&&` there.
 
 ### Comments
 

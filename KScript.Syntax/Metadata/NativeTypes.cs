@@ -69,6 +69,9 @@ namespace KScript.Metadata
         /// <summary>Arguments it takes where it is used, besides min, max, pattern, one_of and not: uuid(v: 4).</summary>
         public IReadOnlyList<string> Options { get; init; } = Array.Empty<string>();
 
+        /// <summary>What each of <see cref="Options"/> does, by name, for the editor's suggestions and hovers.</summary>
+        public IReadOnlyDictionary<string, string> OptionDescriptions { get; init; } = new Dictionary<string, string>();
+
         /// <summary>The OpenAPI / JSON Schema string format, such as uri or ipv4, when there is one.</summary>
         public string JsonFormat { get; init; }
 

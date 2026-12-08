@@ -50,6 +50,9 @@ namespace KScript.Syntax
 
         // Inside the braces of a match, where a new line ends an arm.
         private bool inMatchArms;
+
+        /// <summary>True while a braced map's entries are read: a <c>[</c> starting a line there starts a computed key, not an index.</summary>
+        private bool inMapEntries;
         private int index;
         private int lastEnd;
         private int bracketDepth;
@@ -543,7 +546,7 @@ namespace KScript.Syntax
                 VariableNode { Name: ItemParameter } => value,
                 MemberNode m => new MemberNode { Target = OnValue(m.Target, value), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = TextSpan.FromBounds(start, m.Span.End) },
                 IndexNode i => new IndexNode { Target = OnValue(i.Target, value), Index = i.Index, Span = TextSpan.FromBounds(start, i.Span.End) },
-                MethodCallNode c => new MethodCallNode { Target = OnValue(c.Target, value), Name = c.Name, NameSpan = c.NameSpan, ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
+                MethodCallNode c => new MethodCallNode { Target = OnValue(c.Target, value), Name = c.Name, NameSpan = c.NameSpan, NullSafe = c.NullSafe, ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
                 CallNode c => new CallNode { Callee = OnValue(c.Callee, value), ArgumentList = c.ArgumentList, Span = TextSpan.FromBounds(start, c.Span.End) },
                 PipeNode p => new PipeNode { Left = OnValue(p.Left, value), Right = p.Right, Span = TextSpan.FromBounds(start, p.Span.End) },
                 _ => node,
@@ -661,8 +664,9 @@ namespace KScript.Syntax
                     continue;
                 }
 
-                if (t.Is("->"))
+                if (t.Is("->") || t.Is("?->"))
                 {
+                    bool nullSafe = t.Is("?->");
                     Token bang = Peek(1);
                     bool negate = bang.Is("!") && bang.Span.Start == t.Span.End;
                     Token name = Peek(negate ? 2 : 1);
@@ -675,8 +679,8 @@ namespace KScript.Syntax
                     if (negate) Advance();
                     if (name.Kind != TokenKind.Identifier)
                     {
-                        Error(name.Span.Length > 0 ? name.Span : t.Span, "Expected a method name after '->'.");
-                        return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
+                        Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a method name after '{t.Text}'.");
+                        return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
                     }
                     Advance();
                     ArgumentList args = null;
@@ -686,13 +690,14 @@ namespace KScript.Syntax
                     }
                     else
                     {
-                        Error(name.Span, $"Expected '(' after ->{name.Text}. Methods are always called with parentheses: ->{name.Text}().");
+                        Error(name.Span, $"Expected '(' after {t.Text}{name.Text}. Methods are always called with parentheses: {t.Text}{name.Text}().");
                     }
                     node = new MethodCallNode
                     {
                         Target = node,
                         Name = name.Text,
                         NameSpan = name.Span,
+                        NullSafe = nullSafe,
                         ArgumentList = args,
                         Span = TextSpan.FromBounds(node.Span.Start, args?.Span.End ?? name.Span.End),
                     };
@@ -737,6 +742,12 @@ namespace KScript.Syntax
                     Advance();
                     node = new MemberNode { Target = node, Name = name.Text, NameSpan = name.Span, NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, name.Span.End) };
                     continue;
+                }
+
+                if (t.Is("[") && inMapEntries && StartsLine(t))
+                {
+                    // In a map, [$name]: on a new line is the next entry's key, not an index into the value above.
+                    return node;
                 }
 
                 if ((t.Is("[") || t.Is("(")) && inMatchArms && StartsLine(t))
@@ -1106,10 +1117,10 @@ namespace KScript.Syntax
             ExprNode Rebuild(ExprNode node) => node switch
             {
                 CallNode { Callee: MemberNode m } call when ReferenceEquals(m, first) =>
-                    new MethodCallNode { Target = m.Target, Name = m.Name, NameSpan = m.NameSpan, ArgumentList = call.ArgumentList, Span = call.Span },
+                    new MethodCallNode { Target = m.Target, Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, ArgumentList = call.ArgumentList, Span = call.Span },
                 MemberNode m when !ReferenceEquals(m, first) => new MemberNode { Target = Rebuild(m.Target), Name = m.Name, NameSpan = m.NameSpan, NullSafe = m.NullSafe, Span = m.Span },
                 IndexNode i => new IndexNode { Target = Rebuild(i.Target), Index = i.Index, Span = i.Span },
-                MethodCallNode c => new MethodCallNode { Target = Rebuild(c.Target), Name = c.Name, NameSpan = c.NameSpan, ArgumentList = c.ArgumentList, Span = c.Span },
+                MethodCallNode c => new MethodCallNode { Target = Rebuild(c.Target), Name = c.Name, NameSpan = c.NameSpan, NullSafe = c.NullSafe, ArgumentList = c.ArgumentList, Span = c.Span },
                 CallNode c => new CallNode { Callee = Rebuild(c.Callee), ArgumentList = c.ArgumentList, Span = c.Span },
                 _ => node,
             };
@@ -1487,6 +1498,20 @@ namespace KScript.Syntax
 
         private ExprNode ParseList()
         {
+            bool outerMap = inMapEntries;
+            inMapEntries = false;
+            try
+            {
+                return ParseListItems();
+            }
+            finally
+            {
+                inMapEntries = outerMap;
+            }
+        }
+
+        private ExprNode ParseListItems()
+        {
             Token open = Advance();
             ListNode list = new ListNode();
             while (!Peek().Is("]") && Peek().Kind != TokenKind.EndOfInput)
@@ -1505,23 +1530,63 @@ namespace KScript.Syntax
 
         private ExprNode ParseMap(string closing = "}")
         {
+            bool outerMap = inMapEntries;
+            inMapEntries = closing == "}";
+            try
+            {
+                return ParseMapEntries(closing);
+            }
+            finally
+            {
+                inMapEntries = outerMap;
+            }
+        }
+
+        private ExprNode ParseMapEntries(string closing)
+        {
             Token open = Advance();
             MapNode map = new MapNode();
             while (!Peek().Is(closing) && Peek().Kind != TokenKind.EndOfInput)
             {
                 Token key = Peek();
-                if (key.Kind != TokenKind.Identifier && key.Kind != TokenKind.String && key.Kind != TokenKind.Number)
+                if (closing == "}" && key.Is("["))
                 {
-                    if (key.Is(",")) CommaError(key.Span, Commas.Empty);
-                    else Error(key.Span, $"Expected a key such as name: or 'name':, found '{Raw(key)}'.");
-                    break;
+                    // { [$name]: 1 }: the key is worked out when the map is made.
+                    Advance();
+                    if (Peek().Is("]"))
+                    {
+                        Error(TextSpan.FromBounds(key.Span.Start, Peek().Span.End), "Write the key's value between [ and ], such as [$name]: 1.");
+                        break;
+                    }
+                    ExprNode keyExpr = ParseExpr();
+                    Token shut = Expect("]", "to close the computed key");
+                    TextSpan keySpan = TextSpan.FromBounds(key.Span.Start, Math.Max(shut.Span.End, keyExpr.Span.End));
+                    Expect(":", "after the key " + lexer.Text.Substring(keySpan.Start, Math.Min(keySpan.Length, lexer.Text.Length - keySpan.Start)));
+                    ExprNode computed = ParseExpr();
+                    map.Entries.Add(new MapEntryNode
+                    {
+                        Key = lexer.Text.Substring(keySpan.Start, Math.Min(keySpan.Length, lexer.Text.Length - keySpan.Start)),
+                        KeySpan = keySpan,
+                        KeyExpr = keyExpr,
+                        Value = computed,
+                        Span = TextSpan.FromBounds(key.Span.Start, computed.Span.End),
+                    });
                 }
-                Advance();
-                Expect(":", $"after the key '{key.Text}'");
-                ExprNode value = ParseExpr();
-                map.Entries.Add(new MapEntryNode { Key = key.Text, KeySpan = key.Span, Value = value, Span = TextSpan.FromBounds(key.Span.Start, value.Span.End) });
+                else
+                {
+                    if (key.Kind != TokenKind.Identifier && key.Kind != TokenKind.String && key.Kind != TokenKind.Number)
+                    {
+                        if (key.Is(",")) CommaError(key.Span, Commas.Empty);
+                        else Error(key.Span, $"Expected a key such as name:, 'name': or [$name]:, found '{Raw(key)}'.");
+                        break;
+                    }
+                    Advance();
+                    Expect(":", $"after the key '{key.Text}'");
+                    ExprNode value = ParseExpr();
+                    map.Entries.Add(new MapEntryNode { Key = key.Text, KeySpan = key.Span, Value = value, Span = TextSpan.FromBounds(key.Span.Start, value.Span.End) });
+                }
                 // A new key on its own line separates braced map entries. Type arguments keep their commas.
-                if (closing == "}" && StartsLine(Peek()) && Peek(1).Is(":")) continue;
+                if (closing == "}" && StartsLine(Peek()) && (Peek(1).Is(":") || Peek().Is("["))) continue;
                 if (!Peek().Is(","))
                 {
                     break;
@@ -1538,7 +1603,9 @@ namespace KScript.Syntax
             Token open = Advance(); // (
             ArgumentList list = new ArgumentList();
             bool outerTextMode = textMode;
+            bool outerMap = inMapEntries;
             textMode = false;
+            inMapEntries = false;
             try
             {
                 ParseArgumentsBody(open, list);
@@ -1546,6 +1613,7 @@ namespace KScript.Syntax
             finally
             {
                 textMode = outerTextMode;
+                inMapEntries = outerMap;
             }
             return list;
         }

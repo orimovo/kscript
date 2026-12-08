@@ -96,6 +96,12 @@ describe(name: 'Making a graph') {
     expect($typed->edge(from: 1, to: 2).value, same: 5)
   }
 
+  test(name: 'not directed is the same as leaving directed out') {
+    $both: graph(of: string, not directed) = [['a', 'b']]
+    expect($both->type(), same: 'graph(of: string)')
+    expect($both->neighbours('b'), same: ['a'])
+  }
+
   test(name: 'edge: a record type fills each edge from a map') {
     $roads: graph(edge: Road) = [['London', 'Oxford', { distance: 57 }]]
     expect($roads->edge(from: 'London', to: 'Oxford').value.lit, same: false)
@@ -105,6 +111,17 @@ describe(name: 'Making a graph') {
     expect_error(type: Type, contains: "can't be a graph: item 1 is a number") {
       echo [1, 2] as graph
     }
+  }
+
+  test(name: 'a typed graph variable built one edge at a time stays fast') {
+    // Each assignment keeps the graph as it is: it is already graph(directed),
+    // so nothing is converted again.
+    $chain: graph(directed) = []
+    for step in 1..=3000 {
+      $chain = $chain->connect($step - 1, $step)
+    }
+    expect($chain->count(), same: 3001)
+    expect($chain->walk(from: 2998), same: [2998, 2999, 3000])
   }
 }
 

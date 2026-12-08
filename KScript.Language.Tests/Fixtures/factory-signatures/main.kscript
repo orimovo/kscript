@@ -1,0 +1,4 @@
+$floors = ['square 4', 'rectangle 2x3'] as Floor[]
+for floor in $floors {
+  echo $floor->area()
+}

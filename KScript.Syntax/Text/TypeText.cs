@@ -230,9 +230,9 @@ namespace KScript.Syntax.Text
             {
                 string s = part.Trim();
                 if (s.Length == 0) continue;
-                if (s == "directed")
+                if (s == "directed" || s == "not directed")
                 {
-                    directed = true;
+                    directed = s == "directed";
                     continue;
                 }
                 int colon = s.IndexOf(':');
@@ -248,6 +248,26 @@ namespace KScript.Syntax.Text
             }
             return new GraphOptions(of, edge, directed);
         }
+
+        /// <summary>
+        /// A type's arguments with each flag given its value, <c>upper, not common, min: 4</c> read as
+        /// <c>upper: true, common: false, min: 4</c>, so a bool option is written as a bare word, as in calls. The
+        /// runtime and the editor read type arguments through it.
+        /// </summary>
+        public static string WithFlagValues(string inside)
+        {
+            if (string.IsNullOrWhiteSpace(inside)) return inside;
+            return string.Join(", ", TopLevel.Split(inside, ',').Select(part =>
+            {
+                string s = part.Trim();
+                if (IsFlagWord(s)) return s + ": true";
+                if (s.StartsWith("not ", StringComparison.Ordinal) && IsFlagWord(s.Substring(4).Trim())) return s.Substring(4).Trim() + ": false";
+                return s;
+            }));
+        }
+
+        private static bool IsFlagWord(string s) =>
+            s.Length > 0 && (char.IsLetter(s[0]) || s[0] == '_') && s.All(c => char.IsLetterOrDigit(c) || c == '_') && s is not ("true" or "false" or "null" or "not");
 
         /// <summary>The type after <c>of:</c> in the brackets of <c>set(of: string)</c>, or null when that isn't what they hold.</summary>
         public static string SetItemInside(string inside)

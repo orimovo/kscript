@@ -44,5 +44,13 @@ namespace KScript.Metadata
         /// <summary>A factory that calls its own type, which would run the factory again, forever.</summary>
         public static string CallsItself(string owner) =>
             $"{owner}'s factory calls {owner}, which runs the factory again, forever. Call the types made from {owner} instead.";
+
+        /// <summary>A method without a body (<c>fn dest(): string[];</c>) on a type made from one other type with no factory.</summary>
+        public static string SignatureNeedsFactory(string owner, string method) =>
+            $"{method} has no body, so every value of {owner} must be made as a type that writes it. Give {owner} a factory ({Example}) whose types each declare {method}, or write its body here.";
+
+        /// <summary>A type a factory makes that leaves out a method its parent declares without a body.</summary>
+        public static string MustImplement(string name, string problem, string owner) =>
+            $"{name} must {problem}, which {owner} declares without a body.";
     }
 }

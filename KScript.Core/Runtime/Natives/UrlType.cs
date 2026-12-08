@@ -25,6 +25,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "schemes", "hosts" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["schemes"] = "The schemes allowed, such as ['https'].", ["hosts"] = "The hosts allowed, such as ['api.example.com']." };
+
         public override IReadOnlyList<string> StringMethods => NativeTypes.Searchable.Concat(new[] { "split", "replace" }).ToArray();
 
         public override IReadOnlyList<string> Completions => new[] { "https://", "http://localhost" };

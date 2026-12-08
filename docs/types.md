@@ -453,7 +453,7 @@ echo "{ $weak->is_strong() }"
 | `->is_strong(...)` | True when `strength` finds no problems. |
 | `->reveal()` | The text itself, for the rare place that needs it. |
 
-`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `common: false` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
+`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `not common` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
 
 ## Arguments where a type is used
 
@@ -462,7 +462,7 @@ A type can take arguments where it is used. They are the same rules a refinement
 ```kscript
 $work: email(domains: ['example.com']) = joan@example.com
 $id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f
-$pin: password(min: 4, max: 8, common: false) = '1234'
+$pin: password(min: 4, max: 8, not common) = '1234'
 $title: string(min: 1, max: 80) = 'Hello'
 echo "{ $work } { $id } { $pin } { $title }"
 ```
@@ -959,6 +959,34 @@ A rule that fails only means "not this type", so the next one is tried. An error
 #### Making a type directly
 
 You may also call a type the factory makes. `MultiplierEntry('[*3]')` checks the parent's rules and then `MultiplierEntry`'s, and nothing else: the factory doesn't run, so `MultiplierEntry('12')` is a `Shape` error even though `12` is a fine `NumberEntry`.
+
+#### Methods each type writes
+
+When every type the factory makes needs a method but each works it out its own way, declare the method in the parent without a body: end the `fn` line with `;` where the `=>` would go. Every value of the parent then has the method, and each type the factory makes must write it, with the same parameters and return type:
+
+```kscript
+type Tile with [string] {
+  factory(label) => try each $label |> SquareTile, LongTile
+
+  /// How much floor the tile covers.
+  fn area(): int;
+}
+
+type SquareTile with [Tile] {
+  pattern: /^square (?<side>[0-9]+)$/
+  fn area(): int => .group('side')->to_int() ** 2
+}
+
+type LongTile with [Tile] {
+  pattern: /^long (?<width>[0-9]+)x(?<length>[0-9]+)$/
+  fn area(): int => .group('width')->to_int() * .group('length')->to_int()
+}
+
+$tiles = ['square 4', 'long 2x3'] as Tile[]
+echo $tiles->map(fn(tile) => $tile->area())  // [16, 6] because each tile's own area runs
+```
+
+A type that leaves the method out, or writes it with another return type, is an error where it is declared, at run time and in the editor: `SquareTile must implement fn area(): int, which Tile declares without a body.` Only a type with a factory may declare a method without a body, as a value of any other type would have no body to run. A type the factory makes that has a factory of its own may leave the method to the types it makes. `->type()` gives the type the factory picked, such as `SquareTile`.
 
 #### Types in separate files
 

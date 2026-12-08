@@ -81,6 +81,16 @@ $order = $stock->sort(by: fn(n) => $n, order: desc)->keys()  // ['apples', 'plum
 $renamed = { first_name: 'Ada' }->map_keys(fn(key) => $key->case(camel)) // { firstName: 'Ada' }
 ```
 
+A key in square brackets is worked out when the map is made, so a map can be keyed by a value you only have at run time. This saves making an empty map and setting the key on it:
+
+```kscript
+$name = 'ada'
+$scores = { [$name]: 3, bob: 2 }     // { ada: 3, bob: 2 } because [$name] is the value of $name
+$doubled = { ["{$name}-2"]: 6 }      // { 'ada-2': 6 } because any expression can be the key
+```
+
+The key is turned into text, as every map key is, and a key that is null stops the script with a `Null` error.
+
 ## Splitting a list: split
 
 When you already have a list, `->split(separator)` cuts it into lists wherever the separator item appears, and drops the separator. Give a value to match with `==`, or a check that is true for the separator:

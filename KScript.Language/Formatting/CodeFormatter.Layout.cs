@@ -286,7 +286,7 @@ namespace KScript.Language.Formatting
             return StatementLines.EndsWithContinuation(s.Text.Substring(lineStart, p + 1 - lineStart));
         }
 
-        private static readonly string[] ChainOperators = { "->", "|>", "?.", "." };
+        private static readonly string[] ChainOperators = { "->", "?->", "|>", "?.", "." };
 
         /// <summary>
         /// The line starts with a chained call or pipe: <c>->name()</c>, <c>|> step()</c> or <c>?.field</c> (not <c>..</c>).
