@@ -105,8 +105,8 @@ namespace KScript.Pages
         internal string ReadSiteFile(string path, string where)
         {
             string full = ResolveSitePath(path, where);
-            if (!File.Exists(full)) throw new PageException($"File not found: {path} ({where}).");
-            return KScript.Runtime.Dependencies.DependencyTrace.ReadText(full);
+            return KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(full)
+                ?? throw new PageException($"File not found: {path} ({where}).");
         }
 
         /// <summary>For paths the renderer builds itself (such as _components/name.html), which stay in the site.</summary>
@@ -306,7 +306,7 @@ namespace KScript.Pages
             List<PageNode> nodes;
             try
             {
-                nodes = PageTemplate.Parse(text, firstLine, state.Markdown);
+                nodes = PageTemplate.ParseKept(text, firstLine, state.Markdown);
             }
             catch (PageException ex)
             {
@@ -350,7 +350,12 @@ namespace KScript.Pages
             if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
                 nodes.All(n => n == explicitRoot || n is PageText t && string.IsNullOrWhiteSpace(t.Text)))
             {
-                if (style != null) explicitRoot.Children.Insert(0, style);
+                if (style != null)
+                {
+                    // The parsed nodes are shared between requests: the style goes on a copy.
+                    explicitRoot = explicitRoot.Copy();
+                    explicitRoot.Children.Insert(0, style);
+                }
                 RenderLive(explicitRoot, scope, sb, state, component.LiveId ?? (explicitRoot.HasAttr("id") ? null : ComponentLiveId(component, state.Ctx)), classFields);
             }
             else if (component != null && (component.LiveId != null || UsesLiveFeatures(nodes, state.Ctx)))

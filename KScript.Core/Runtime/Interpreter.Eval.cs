@@ -426,7 +426,7 @@ namespace KScript.Runtime
         {
             if (text == null) return string.Empty;
             Template template = GetTemplate(module, text, bareReferences, literals: literals);
-            if (!template.Expressions.Any()) return string.Concat(template.Segments.Select(s => s.Text));
+            if (!template.HasExpressions) return template.Segments.Count == 1 ? template.Segments[0].Text : string.Concat(template.Segments.Select(s => s.Text));
             var ctx = new EvalContext(module, text);
             var sb = new StringBuilder(text.Value.Length + 16);
             foreach (TemplateSegment segment in template.Segments)

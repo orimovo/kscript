@@ -45,6 +45,38 @@ namespace KScript.Syntax
 
         public IEnumerable<SyntaxError> Errors => Expressions.SelectMany(s => s.Expression.Errors);
 
+        private int known; // 0: not yet looked at; 1: looked at, after the parser had finished with it
+        private bool hasExpressions;
+        private SyntaxError firstError;
+
+        /// <summary>True when the text holds any expression: kept once worked out, since a page reads it on every render.</summary>
+        public bool HasExpressions
+        {
+            get
+            {
+                Know();
+                return hasExpressions;
+            }
+        }
+
+        /// <summary>The first syntax error in any of its expressions, or null: kept once worked out.</summary>
+        public SyntaxError FirstError
+        {
+            get
+            {
+                Know();
+                return firstError;
+            }
+        }
+
+        private void Know()
+        {
+            if (Volatile.Read(ref known) == 1) return;
+            hasExpressions = Expressions.Any();
+            firstError = Errors.FirstOrDefault();
+            Volatile.Write(ref known, 1);
+        }
+
         /// <summary>True if the whole string is one <c>{ expr }</c> (an HTML boolean attribute, for example).</summary>
         public bool IsSingleInterpolation =>
             Segments.Count(s => !(s.Kind == TemplateSegmentKind.Text && string.IsNullOrWhiteSpace(s.Text))) == 1

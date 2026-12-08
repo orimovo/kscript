@@ -51,7 +51,23 @@ namespace KScript.Pages
         }
 
         /// <summary>The same text object for the same source in every request, which is what the parses are kept by.</summary>
-        public DecodedText Text(int mode, string value) => texts.GetOrAdd((mode, value), key => DecodedText.Plain(key.Value, 0));
+        public DecodedText Text(int mode, string value)
+        {
+            // A cached page hands over the same string objects every request, so most lookups are found by the
+            // string's identity without hashing its characters. A string made fresh this request falls through
+            // to the text itself.
+            var byIdentity = sameStrings[mode & 3];
+            if (byIdentity.TryGetValue(value, out DecodedText known)) return known;
+            DecodedText text = texts.GetOrAdd((mode, value), key => DecodedText.Plain(key.Value, 0));
+            if (byIdentity.Count < TextLimit) byIdentity.TryAdd(value, text);
+            return text;
+        }
+
+        private readonly ConcurrentDictionary<string, DecodedText>[] sameStrings =
+        [
+            new(ReferenceEqualityComparer.Instance), new(ReferenceEqualityComparer.Instance),
+            new(ReferenceEqualityComparer.Instance), new(ReferenceEqualityComparer.Instance),
+        ];
 
         /// <summary>Forgets every file: for tests.</summary>
         internal static void Clear() => Files.Clear();
