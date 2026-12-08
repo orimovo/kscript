@@ -675,12 +675,21 @@ namespace KScript.Runtime
         /// Writes <paramref name="value"/> as text into <paramref name="sb"/>, HTML-escaped when <paramref name="html"/>
         /// is true: the same text as <see cref="ToStr"/> then <see cref="HtmlEscape"/>, without the copies between.
         /// </summary>
+        // A short value (a name, a title) is checked a character at a time: quicker than setting up a vector search.
+        private static bool NeedsEscape(string text)
+        {
+            if (text.Length >= 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
+            foreach (char c in text)
+                if (c is '<' or '>' or '&' or '"' or '\'') return true;
+            return false;
+        }
+
         public static void AppendText(StringBuilder sb, object value, bool html)
         {
             switch (value)
             {
                 case string text:
-                    if (!html || text.AsSpan().IndexOfAny(HtmlSpecials) < 0) sb.Append(text);
+                    if (!html || !NeedsEscape(text)) sb.Append(text);
                     else sb.Append(HtmlEscape(text));
                     return;
                 case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
@@ -694,6 +703,24 @@ namespace KScript.Runtime
                     sb.Append(html ? HtmlEscape(other) : other);
                     return;
             }
+        }
+
+        /// <summary>
+        /// <c>"text {$x}"</c> (or <c>"{$x} text"</c> when <paramref name="textFirst"/> is false): the text and the value's
+        /// text joined, as <c>text + ToStr(value)</c>. A whole number is written straight into the new string, so only
+        /// one string is made.
+        /// </summary>
+        public static string JoinText(string text, object value, bool textFirst)
+        {
+            if (value is double d && d == Math.Floor(d) && Math.Abs(d) < ExactWhole)
+            {
+                Span<char> digits = stackalloc char[24];
+                ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
+                ReadOnlySpan<char> number = digits[..written];
+                return textFirst ? string.Concat(text.AsSpan(), number) : string.Concat(number, text.AsSpan());
+            }
+            string other = ToStr(value);
+            return textFirst ? string.Concat(text, other) : string.Concat(other, text);
         }
 
         #endregion

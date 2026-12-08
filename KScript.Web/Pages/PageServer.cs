@@ -114,7 +114,10 @@ namespace KScript.Pages
                 policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase);
             foreach (var h in DefaultHeaders)
                 if (!(framing && h.Key == "X-Frame-Options")) headers.TryAdd(h.Key, h.Value);
-            foreach (string unset in headers.Where(h => string.IsNullOrEmpty(h.Value)).Select(h => h.Key).ToList()) headers.Remove(unset);
+            List<string> unset = null;
+            foreach (var h in headers)
+                if (string.IsNullOrEmpty(h.Value)) (unset ??= new List<string>()).Add(h.Key);
+            if (unset != null) foreach (string name in unset) headers.Remove(name);
             return headers;
         }
 
@@ -126,6 +129,9 @@ namespace KScript.Pages
         /// line go to the server log only.
         /// </summary>
         public bool HideErrorDetails { get; set; }
+
+        /// <summary>True in production: the line logged for each request is queued and written in batches.</summary>
+        public bool BatchRequestLog { get; set; }
 
         /// <summary>The folder of translation files that /fr/... prefixes are checked against.</summary>
         public string LocalesFolder { get; set; } = "locales";
@@ -433,6 +439,9 @@ namespace KScript.Pages
         public static async Task<int> RunAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, Task<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null)
         {
             CliOutput cli = log == null ? null : new CliOutput(log);
+            // Production writes the per-request lines in batches (see BatchedLog), styled as they would be here.
+            using BatchedLog batched = log != null && site.BatchRequestLog ? new BatchedLog(log) : null;
+            CliOutput requests = batched == null ? cli : new CliOutput(batched, cli.Style.Enabled, cli.Width);
 
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = site.Root });
             builder.Logging.ClearProviders();
@@ -517,13 +526,13 @@ namespace KScript.Pages
                 timings?.Detached(KScript.Runtime.Timing.TimingKind.Request, $"{http.Request.Method} {http.Request.Path}",
                     result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), timedFrom);
 
-                if (cli != null)
+                if (requests != null)
                 {
                     // As artisan serve: the time, the request, dots, then how long it took and the status.
-                    CliStyle style = cli.Style;
+                    CliStyle style = requests.Style;
                     string status = result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     string coloured = result.Status >= 500 ? style.Apply(status, "1;31") : result.Status >= 400 ? style.Apply(status, "1;33") : result.Status >= 300 ? style.Cyan(status) : style.Green(status);
-                    cli.TwoColumn($"{style.Gray(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
+                    requests.TwoColumn($"{style.Gray(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
                         $"{style.Gray($"~ {(DateTime.UtcNow - started).TotalMilliseconds:0}ms")} {coloured}");
                 }
             });
@@ -763,17 +772,29 @@ namespace KScript.Pages
                 return $"{result.Status} isn't an HTTP status. Use a status from 100 to 999, such as 200, 302 or 404.";
             if (result.Headers.TryGetValue("Location", out string location) && location != null && !location.Any(char.IsControl))
                 result.Headers["Location"] = EncodeNonAscii(location);
-            foreach (var header in result.Headers.Append(new KeyValuePair<string, string>("Content-Type", result.ContentType))
-                .Concat(result.Cookies.Select(cookie => new KeyValuePair<string, string>("Set-Cookie", cookie))))
+            foreach (var header in result.Headers)
+                if (HeaderProblem(header.Key, header.Value) is string problem) return problem;
+            if (HeaderProblem("Content-Type", result.ContentType) is string type) return type;
+            foreach (string cookie in result.Cookies)
+                if (HeaderProblem("Set-Cookie", cookie) is string problem) return problem;
+            return null;
+        }
+
+        // Written as loops: this runs for every response.
+        private static string HeaderProblem(string name, string value)
+        {
+            bool badName = name.Length == 0;
+            foreach (char c in name) badName |= c <= ' ' || c > '~' || c == ':';
+            if (badName) return $"'{name}' can't be the name of a response header. Use letters, digits and hyphens.";
+            if (value == null) return null;
+            bool control = false, wide = false;
+            foreach (char c in value)
             {
-                if (header.Key.Length == 0 || header.Key.Any(c => c <= ' ' || c > '~' || c == ':'))
-                    return $"'{header.Key}' can't be the name of a response header. Use letters, digits and hyphens.";
-                if (header.Value == null) continue;
-                if (header.Value.Any(char.IsControl))
-                    return $"The {header.Key} response header has a line break or control character in its value, which HTTP doesn't allow.";
-                if (header.Value.Any(c => c > '~'))
-                    return $"The {header.Key} response header has a character outside ASCII in its value, which HTTP doesn't allow. Encode the value first, for example with ->url_encode().";
+                control |= char.IsControl(c);
+                wide |= c > '~';
             }
+            if (control) return $"The {name} response header has a line break or control character in its value, which HTTP doesn't allow.";
+            if (wide) return $"The {name} response header has a character outside ASCII in its value, which HTTP doesn't allow. Encode the value first, for example with ->url_encode().";
             return null;
         }
 
@@ -959,7 +980,8 @@ namespace KScript.Pages
             var files = new Dictionary<string, object>(StringComparer.Ordinal);
             string body = readBody ?? string.Empty;
 
-            if (readBody == null && request.HasFormContentType && !IsUrlEncodedForm(request))
+            bool formContent = readBody == null && request.HasFormContentType;
+            if (formContent && !IsUrlEncodedForm(request))
             {
                 // A multipart post: text fields go to $request.form and files to $request.files, within http.upload_limit.
                 long wireLimit = CapMultipartBody(request, uploadLimit);
@@ -973,7 +995,7 @@ namespace KScript.Pages
                 if (f.Files.Sum(file => file.Length) > uploadLimit) throw new BadHttpRequestException("The request is too large.", 413);
                 files = await ReadFilesAsync(request, f) ?? throw new BadHttpRequestException("A file has no input name.", 400);
             }
-            else if (readBody == null && request.HasFormContentType)
+            else if (formContent)
             {
                 // An ordinary form post: $request.body keeps the text as sent, and the fields are read from it.
                 body = await ReadBodyAsync(request, bodyLimit);
@@ -985,7 +1007,8 @@ namespace KScript.Pages
                 body = await ReadBodyAsync(request, bodyLimit);
             }
 
-            var built = new Dictionary<string, object>
+            // Sized for its fields and the few the server adds (the route, the client's address), so it never grows.
+            var built = new Dictionary<string, object>(17)
             {
                 [RequestFields.Method.Name] = request.Method,
                 [RequestFields.Scheme.Name] = request.Scheme,

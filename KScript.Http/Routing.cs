@@ -292,6 +292,9 @@ namespace KScript.Http
         public string File { get; init; }
         public int Line { get; init; }
 
+        /// <summary>The route's $request.route_info, made once; each request gets a copy (see RouteCatalog.RequestInfo).</summary>
+        internal Dictionary<string, object> KeptInfo;
+
         public bool Allows(string method) =>
             Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)
             || (string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase) && Methods.Contains("GET"));

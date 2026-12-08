@@ -2241,6 +2241,18 @@ namespace KScript.Runtime
             if (parts.Length == 2)
             {
                 // The usual shapes, "text { $x }" and "{ $x } text", without a builder.
+                if (texts[0] != null && texts[1] == null)
+                {
+                    string first = texts[0];
+                    Expr value = parts[1];
+                    return env => Values.JoinText(first, value(env), textFirst: true);
+                }
+                if (texts[0] == null && texts[1] != null)
+                {
+                    string last = texts[1];
+                    Expr value = parts[0];
+                    return env => Values.JoinText(last, value(env), textFirst: false);
+                }
                 return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)));
             }
             return env =>

@@ -146,6 +146,19 @@ namespace KScript.Http
                 route.Methods.Contains("GET") && !route.Methods.Contains("HEAD") ? route.Methods.Append("HEAD") : route.Methods,
                 route.Pattern.Parameters, route.LabelKey, label, route.Methods.Count == 0, includeData ? route.Data?.Copy() : null);
 
+        /// <summary>
+        /// <see cref="HttpInfo"/> for a request the route answers: worked out once per route, then copied, lists too, so a
+        /// script that changes its copy changes no other request's.
+        /// </summary>
+        internal static Dictionary<string, object> RequestInfo(Route route)
+        {
+            Dictionary<string, object> kept = route.KeptInfo ??= HttpInfo(route, null);
+            var copy = new Dictionary<string, object>(kept);
+            copy["methods"] = new List<object>((List<object>)kept["methods"]);
+            copy["parameters"] = new List<object>((List<object>)kept["parameters"]);
+            return copy;
+        }
+
         internal static Dictionary<string, object> PageInfo(string path, IEnumerable<string> parameters, string key, Func<string, string> label = null) =>
             Info("page", path, null, Array.Empty<string>(), parameters, key, label, true, null);
 
