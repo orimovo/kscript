@@ -84,8 +84,8 @@ jobs:
           # server. A pull request with only these skips every build and test, on its own run and on its batch,
           # except that a batch changing VERSION still publishes Native AOT on Linux (release, below).
           # (site.yml tests the site and its own files on a pull request that changes them.)
-          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs|merge-queue-status)\.yml'
-          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|merge-queue-status\.sh|site-releases\.sh|check-site-art\.py|site-kscript\.sh)'
+          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs|merge-queue-status|test-map)\.yml'
+          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|merge-queue-status\.sh|site-releases\.sh|check-site-art\.py|site-kscript\.sh|test-map\.py)'
           not_dotnet_github='\.github/([^/]+\.md|dependabot\.yml|CODEOWNERS)'
           not_dotnet_root='\.mergify\.yml|VERSION|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.dockerignore'
           not_dotnet="^($not_dotnet_workflows|$not_dotnet_scripts|$not_dotnet_github|$not_dotnet_root)\$|^deploy/"
@@ -274,6 +274,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The newest test map test-map.yml saved on master: which methods each test class runs. With it, a changed C#
+      # method picks every test class that runs it, even through other code; without it (or for a change it can't
+      # place), the tests are picked by the names they mention.
+      - uses: actions/cache/restore@v5
+        with:
+          path: test-map.json.gz
+          key: test-map-none
+          restore-keys: test-map-
+
       - name: Pick the tests
         id: pick
         env:
@@ -283,7 +292,14 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py
+          map=()
+          if [ -f test-map.json.gz ]; then
+            # The map's lines are its own commit's: fetch it, so the changes can be read against it.
+            sha=$(python3 -c "import gzip,json; print(json.load(gzip.open('test-map.json.gz','rt'))['sha'])")
+            git fetch --quiet --depth=1 origin "$sha" || true
+            map=(--map test-map.json.gz)
+          fi
+          gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py "${map[@]}"
 
       - uses: actions/setup-dotnet@v5
         if: steps.pick.outputs.mode != 'none'
