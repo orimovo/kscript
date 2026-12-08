@@ -580,6 +580,7 @@
 "bnFafAuYWyxuEw0Aq6b0Gv":"Os campos numa linha, como os params de fn: order_id: int, total: number . Eventos maiores listam um por linha.",
 "c2uuKv2OLCQ17NvV2t52Xh":"Todas as formas de escolher size itens, sem importar a ordem, na ordem da lista: [1, 2, 3]-&gt;combinations(2) é [[1, 2], [1…",
 "c7vctoCmOh7p2lQF7gE7Fp":"Arquivos que kscript check analisa, como globs relativos a kscript.json. Arquivos .xml que começam com &lt;kscript&gt; são…",
+"cBg388sriYziB3f6sVlz1Y":"Defina como 1 para executar loops sobre um intervalo de números pelo caminho geral, sem as instruções tipadas que mantêm seus números sem boxing, para verificar se o loop tipado muda o que um script fa…",
 "cHhs491Doa5Bbrj_jfB65o":"Uma lista de valores: [1, 2, 3]. T[] é uma lista de T, como string[].",
 "c_6LmbSQ7pnvfVeF784Ngj":"método de error",
 "c_kTEX-S_0SySHIhAJkJjj":"Onde as requisições são contadas: memory (este processo), file (a pasta de cache do app) ou database (compartilhada por todos os…",

@@ -105,6 +105,29 @@ namespace KScript.Runtime
         {
             public object Run(Scope scope) => Body(new Env(scope, null));
 
+            // fn(n) => $n * 3, fn(n) => $n % 2 == 0: the body worked out on typed nodes when given a number (see FastBlocks.Numbers).
+            internal NumberNode Number;
+            internal TestNode Test;
+            private int misses;
+
+            /// <summary>The body given one number, run typed: false (having done nothing) when the typed nodes can't answer.</summary>
+            public bool TryNumber(Interpreter interpreter, Scope closure, double value, out object result)
+            {
+                result = null;
+                if (misses > NumberMissesAllowed || Number == null && Test == null) return false;
+                var env = new NumberEnv { Args = new ReadOnlySpan<double>(in value), Scope = closure, Depth = interpreter.CurrentDepth };
+                try
+                {
+                    result = Number != null ? Boxes.Of(Number.Eval(ref env)) : Test.Eval(ref env) ? Boxes.True : Boxes.False;
+                    return true;
+                }
+                catch (NumberBail)
+                {
+                    misses++;
+                    return false;
+                }
+            }
+
             /// <summary>Whether the body keeps its parameters in slots, so a call runs it with <see cref="RunWith"/> and makes no scope.</summary>
             public bool Slotted => Slots >= 0;
 
@@ -197,7 +220,24 @@ namespace KScript.Runtime
             {
                 return null;
             }
-            return region.Refused ? null : new LambdaBody(ctx.Origin, body, region.Count);
+            if (region.Refused) return null;
+            var made = new LambdaBody(ctx.Origin, body, region.Count);
+            if (names.Length == 1)
+            {
+                // Only a number or a comparison of numbers: anything else gives what the usual way gives.
+                try
+                {
+                    made.Number = TypedNumber(node.Body, ctx, root, 1);
+                    if (made.Number == null && node.Body is BinaryNode { Operator: "<" or "<=" or ">" or ">=" or "==" or "!=" })
+                        made.Test = TypedTest(node.Body, ctx, root, 1);
+                }
+                catch (Exception)
+                {
+                    made.Number = null;
+                    made.Test = null;
+                }
+            }
+            return made;
         }
 
         /// <summary>
@@ -392,7 +432,7 @@ namespace KScript.Runtime
             public string[] Parameters => parameters;
 
             /// <summary>The body run with numbers only, for a function's body that only works one out (see FastBlocks.Numbers).</summary>
-            public NumberRun NumberBody;
+            public NumberCode NumberBody;
             private int numberMisses;
 
             /// <summary>A call <see cref="NumberBody"/> gave back: after a few, the body runs the usual way only.</summary>
@@ -763,7 +803,7 @@ namespace KScript.Runtime
                 {
                     try
                     {
-                        block.NumberBody = NumberBody(nodes, root);
+                        block.NumberBody = NumberBody(nodes, root, region.Parameters.Length);
                     }
                     catch (Exception)
                     {
@@ -1881,7 +1921,7 @@ namespace KScript.Runtime
             int itemSlot = inner.Slots.TryGetValue(DotMembers.LoopItemVariable, out int li) ? li : -1;
             int[] outerItems = lex.Candidates(DotMembers.LoopItemVariable);
             Interpreter interpreter = it;
-            return (env, chain) =>
+            Statement firstTier = (env, chain) =>
             {
                 IReadOnlyList<object> items;
                 object[] keys = null;
@@ -1975,6 +2015,21 @@ namespace KScript.Runtime
                 }
                 return items.Count > 0;
             };
+            // A loop over a range of numbers, typed (see FastBlocks.TypedLoops).
+            TypedForStep typed = null;
+            if (!firstTierOnly)
+            {
+                try
+                {
+                    typed = TypedFor(e, def, lex, firstTier);
+                }
+                catch (Exception)
+                {
+                    typed = null;
+                }
+            }
+            if (typed == null) return firstTier;
+            return (env, chain) => typed.RunStatement(env, firstTier, chain);
         }
 
         /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>

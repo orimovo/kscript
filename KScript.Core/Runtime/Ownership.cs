@@ -101,6 +101,8 @@ namespace KScript.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static object Share(object value)
         {
+            // Numbers, text and flags first: asking an object for an interface it lacks walks its interfaces.
+            if (value is double or string or bool) return value;
             if (value is IOwned owned && owned.Owner != null) owned.Owner = Shared;
             return value;
         }
