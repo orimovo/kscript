@@ -11,6 +11,9 @@ namespace KScript.Runtime
     public sealed class Scope
     {
         private readonly ScopeVariables vars = new ScopeVariables();
+
+        /// <summary>How many names this scope holds itself, variables and functions: what a page runtime used again checks is unchanged.</summary>
+        internal int OwnCount => vars.Count + (functions?.Count ?? 0);
         // The functions @name calls: fn declarations, a type's methods and imported functions. They are kept apart
         // from the $name variables, so $run = 5 never replaces fn run() and fn run() never replaces $run. Made the
         // first time the scope gets one; written under vars' lock, read without a lock like vars.

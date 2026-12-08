@@ -194,7 +194,9 @@ namespace KScript.Runtime
             public MarkupElement Element { get; }
         }
 
-        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallNode, StatementSite> statementElements = new();
+        // Made when first used: every request a server answers makes an interpreter, and a weak table costs to make.
+        private System.Runtime.CompilerServices.ConditionalWeakTable<CallNode, StatementSite> statementElementsTable;
+        private System.Runtime.CompilerServices.ConditionalWeakTable<CallNode, StatementSite> statementElements => LazyInitializer.EnsureInitialized(ref statementElementsTable);
 
         /// <summary>
         /// Runs an event handler: statements (<c>count += 1</c>), a function or method to call (<c>$save</c>), or
