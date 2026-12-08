@@ -287,12 +287,12 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
-        public void AFileThatDoesNotParseDoesNotAnalyseOtherFilesForAParametersCallers()
+        public void ANativeTypeFilesParametersAreNotLookedUpInOtherFiles()
         {
-            // The ] not typed yet makes value() read as a function of the file, and $lookup as its unused parameter.
-            // Who calls it is only worth a look once the file parses: until then that look would read through, and
-            // analyse, every file that spells value, on each keystroke.
-            string path = At("typing", "sum-cell.kscript");
+            // Other files only see a native file's types and enums, so its functions' callers are all in it. With the ]
+            // not typed yet value() reads as such a function, and looking for its callers elsewhere would read through,
+            // and analyse, every file that spells value, on each keystroke.
+            string path = At("typing", "natives", "sum-cell.kscript");
             string text = "type SumCell with [string {\n  pattern: /^[0-9]+$/\n\n  fn value(lookup: fn): number {\n    return 1\n  }\n}\n";
             string caller = At("typing", "sheet.kscript");
             var files = new ScanCounting(new MemoryFiles()
@@ -302,7 +302,8 @@ namespace KScript.Language.Tests
             ProjectUsage.ClearCache();
             DocumentAnalysis analysis = Analyzer.Analyze(text, path, files);
             Assert.Contains(analysis.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-            Assert.Contains(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnusedParameter);
+            Diagnostic unused = Assert.Single(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnusedParameter);
+            Assert.Contains(unused.Fixes, f => f.Title.StartsWith("Rename to _lookup", StringComparison.Ordinal));
             Assert.DoesNotContain(Path.GetFullPath(caller), files.Scanned);
         }
 
