@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -1110,7 +1111,7 @@ namespace KScript.Runtime
 
         /// <summary>True when <paramref name="o"/> is a list or map of the type given that one variable owns (see Ownership).</summary>
         private static Expression Owned(Expression o,
-            [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) => Expression.AndAlso(Expression.TypeEqual(o, type),
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) => Expression.AndAlso(Expression.TypeEqual(o, type),
             Expression.ReferenceEqual(Expression.Field(Expression.Convert(o, type), type.GetField("Owner", Any)), Expression.Constant(Ownership.Variable)));
 
         /// <summary>
