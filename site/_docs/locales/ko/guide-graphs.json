@@ -56,6 +56,7 @@
 "NFmnlDtOLKuTVLtQjwh86R":"<a href=\"../guide/graphs/the-cheapest-way-to-join-everything.html\">모두를 잇는 가장 저렴한 방법</a>",
 "PWxs4ZlgYW_D2lQau45hnh":"그래프의 중간 · KScript 문서",
 "QYhRYwmTtrvjKWxEMIalJA":"<a href=\"#going-through-a-graph\">그래프 순회하기</a>",
+"QbsEthWhD8AzEi_IVqqcKR":"<code>-&gt;add()</code>, <code>-&gt;connect()</code>, <code>-&gt;disconnect()</code>, <code>-&gt;remove()</code>는 호출된 변수 안의 그래프를 바꿉니다. 맵의 필드를 설정하면 맵이 바뀌는 것과 같으므로 <code>$network =</code>를 쓸 필요가 없습니다. 맵처럼 그래프도 <code>=</code>로 복사됩니다. <code>$plan = $network</code> 뒤에 <code>$plan</code>에 추가한 도로는 <code>$network</code>에 없습니다. 그래프를 그대로 두고 바뀐 복사본을 한 번에 얻으려면 <code>new</code>을 주세요: <code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>. 큰 그래프를 간선 하나씩 만들어도 빠르고 복사도 빠릅니다. 각 변경이 이전 그래프와 공유할 수 있는 것을 공유하기 때문입니다.",
 "RCFhwCb4eu177xV6et7w_W":"그래프 · KScript 문서",
 "RdTBd73kAB6tlksm6r-lC9":"<a href=\"../../guide/graphs/operators.html\" aria-current=\"page\">연산자</a>",
 "Rq3mKbZ7nqKJw2QUuo44zi":"모두를 잇는 가장 저렴한 방법",

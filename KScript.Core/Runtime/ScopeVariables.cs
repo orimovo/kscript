@@ -108,7 +108,7 @@ namespace KScript.Runtime
         /// </summary>
         internal static List<object> ItemsOf(object value)
         {
-            if (value is List<object> list && list.GetType() == typeof(List<object>)) return list;
+            if (Ownership.IsPlainList(value)) return (List<object>)value;
             if (Values.Unwrap(value) is List<object>) return null;
             return new List<object>(1) { value };
         }
@@ -134,8 +134,15 @@ namespace KScript.Runtime
                 owned.List.AddRange(items);
                 return owned;
             }
+            // A copy the variable owns (see Ownership) takes the items in place too.
+            if (stored is WritableList own && Ownership.Owns(Ownership.Variable, own))
+            {
+                if ((long)own.Count + items.Count > Interpreter.MaxJoinedItems) return null;
+                own.AddRange(items);
+                return own;
+            }
             List<object> current = stored is OwnedList shared ? shared.List : stored as List<object>;
-            if (current == null || current.GetType() != typeof(List<object>) || (long)current.Count + items.Count > Interpreter.MaxJoinedItems) return null;
+            if (current == null || !Ownership.IsPlainList(current) || (long)current.Count + items.Count > Interpreter.MaxJoinedItems) return null;
             var grown = new List<object>(Math.Max(4, (current.Count + items.Count) * 2));
             grown.AddRange(current);
             grown.AddRange(items);

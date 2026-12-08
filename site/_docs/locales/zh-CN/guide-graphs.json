@@ -49,6 +49,7 @@
 "K5CJRSzuaGh8Mr4O82hScX":"编写图 · KScript 文档",
 "KXjuCLWGhqT3GHyzyhnt5N":"查找最佳路线",
 "KtAev6EY3rQFHl-MbaklNR":"图是由节点及其之间的边组成的集合：城镇与连接它们的道路、任务与每个任务所等待的任务、房间与房间之间的门、灯与灯之间的电线…",
+"LYuMOwwSppuWkSApvBivig":"<code>-&gt;add()</code>、<code>-&gt;connect()</code>、<code>-&gt;disconnect()</code> 和 <code>-&gt;remove()</code> 会修改调用它们的那个变量中的图，就像设置映射的字段会修改映射一样，所以不需要写 <code>$network =</code>。和映射一样，图会被 <code>=</code> 复制：执行 <code>$plan = $network</code> 之后，添加到 <code>$plan</code> 的道路不会出现在 <code>$network</code> 中。给它们传入 <code>new</code> 可以保持图不变，并一步得到修改后的副本：<code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>。逐条边构建大图依然很快，复制图也一样，因为每次修改都会尽可能与之前的图共享内容。",
 "M5W_4ae1TqAsPgb-AJOrHz":"<a class=\"prev\" href=\"../../guide/graphs/putting-jobs-in-order.html\"><span>上一页</span>为任务排序</a><a class=\"next\" href=\"../../guide/graphs/the-cheapest-way-to-join-everything.html\"><span>下一页</span>以最低成本连接所有节点</a>",
 "MVQBRhdwIWpjrNNste1xl5":"<a class=\"prev\" href=\"../../guide/graphs/asking-about-a-graph.html\"><span>上一页</span>关于图的提问</a><a class=\"next\" href=\"../../guide/graphs/going-through-a-graph.html\"><span>下一页</span>遍历图</a>",
 "MbUScAO2KstLuHvOo1jNo6":"<a href=\"#finding-the-best-route\">查找最佳路线</a>",

@@ -13,6 +13,7 @@
 "683yyGPffkARNzhOBzTIGg":"図形からのグラフ作成 · KScript ドキュメント",
 "6msrFFD-zeuFvrXU04iYIe":"<a href=\"#the-cheapest-way-to-join-everything\">すべてを最小コストで結合する方法</a>",
 "7S-IDZ-LNA6xd2C7-Td-qJ":"<code>-&gt;path(from:, to:)</code> は、2つのノード間で最もコストの低い経路を返します。経路がない場合は <code>null</code> を返します。数値のエッジはその数値をコストとし、それ以外のエッジは1ステップあたりコスト1とします。<code>by:</code> は、エッジのコストを別に指定する方法を示します。経路は <code>.nodes</code>、<code>.edges</code>、<code>.cost</code>、<code>.steps</code> を持ちます:",
+"7_JoDnacP2nyXWUa3tZU1_":"<code>-&gt;add()</code>、<code>-&gt;connect()</code>、<code>-&gt;disconnect()</code>、<code>-&gt;remove()</code> は、呼び出された変数の中のグラフを変更します。マップのフィールドを設定するとマップが変わるのと同じなので、<code>$network =</code> と書く必要はありません。マップと同じく、グラフは <code>=</code> でコピーされます。<code>$plan = $network</code> のあとで <code>$plan</code> に追加した道路は <code>$network</code> にはありません。グラフをそのままにして、変更したコピーを一度に得るには <code>new</code> を渡します: <code>$plan = $network-&gt;connect('Hull', 'Whitby', new)</code>。大きなグラフを辺ごとに組み立てても速く、コピーも速いままです。変更のたびに、前のグラフと共有できる部分を共有するためです。",
 "7n9_vU-F9lT1TZfxDIz2yZ":"<a href=\"../../guide/graphs/drawing-a-graph.html\">グラフの描画</a>",
 "7rDhoQHYhxPfwZnk_2sKjE":"グリッドからのグラフ作成 · KScript ドキュメント",
 "8LvygekZngWAQ0JureXRAM":"<a class=\"prev\" href=\"../../guide/graphs/going-through-a-graph.html\"><span>前へ</span>グラフの走査</a><a class=\"next\" href=\"../../guide/graphs/groups-and-loops.html\"><span>次へ</span>グループとループ</a>",

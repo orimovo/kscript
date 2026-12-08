@@ -147,6 +147,21 @@ echo (fn(width, height) => $width * $height)->call(6, 7)      // right: 42
 echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the brackets end the fn
 ```
 
+## KS2007
+
+**A change nothing reads is lost.** Every variable holds its own copy of a list, map, record or graph, and a function's parameters are its own copies of what the caller passed (see [Copies](lists.md#copies-each-variable-has-its-own-list)). So when the last thing a function does with a variable is change a field or an item of it, the change goes nowhere: the caller's value never has it. Return the changed value and keep it where the function is called.
+
+```kscript wrong KS2007
+fn add_point(score: map) {
+  $score.points += 1               // warning: the caller's map never gets the point
+}
+
+fn with_point(score: map): map {
+  $score.points += 1
+  return $score                    // right: the caller keeps it, $score = @with_point($score)
+}
+```
+
 ## Statements
 
 ## KS3001
