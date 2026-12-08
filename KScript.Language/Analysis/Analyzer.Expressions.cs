@@ -1074,8 +1074,11 @@ namespace KScript.Language.Analysis
         /// A value of no known type calling a method that several types have (a declared type's ->without(name, tie:)
         /// and a url's ->without(query, fragment)): which one runs isn't known until it runs, so neither one's parameters,
         /// nor a rename of one of them, is held against the call. The declared types' methods are linked as references.
-        /// Returns true when the call is left alone.
+        /// Returns true when the call is held to none of them.
         /// </summary>
+        /// <summary>True while checking the arguments of a call whose method several types have (see <see cref="UnknownOwner"/>).</summary>
+        private bool looseOwner;
+
         private bool UnknownOwner(string name, TypeShape receiver, List<CallableInfo> candidates, TextSpan nameSpan)
         {
             if (receiver.Type != KType.Any || receiver.Declared || receiver == TypeShape.ExplicitAny || candidates.Any(m => m.ReceiverType == KType.Any))
@@ -1200,11 +1203,13 @@ namespace KScript.Language.Analysis
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
             List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
-            if (UnknownOwner(name, receiver, candidates, nameSpan))
+            // A method several types have, on a value of no known type: which one runs isn't known yet.
+            bool loose = UnknownOwner(name, receiver, candidates, nameSpan);
+            if (loose && candidates.Count == 0)
             {
                 return;
             }
-            if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
+            if (!loose && !pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {
                 return;
             }
@@ -1293,7 +1298,8 @@ namespace KScript.Language.Analysis
             {
                 CheckUserFields(users, args, region);
             }
-            if (ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
+            // A declared type's method of the same name needs no package.
+            if (!(loose && TypeMethodsNamed(name).Count > 0) && ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {
                 RequirePackage(applicable[0].Package, nameSpan, $"{arrow}{name}()");
                 return;
@@ -1303,11 +1309,19 @@ namespace KScript.Language.Analysis
             {
                 ReportDeprecatedCall(applicable[0], $"->{name}", nameSpan, count >= 0 ? args : null, 0, region);
             }
-            if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(applicable, receiver.Type != KType.Any), region, nameSpan))
+            looseOwner = loose;
+            try
             {
-                return;
+                if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(applicable, receiver.Type != KType.Any), region, nameSpan))
+                {
+                    return;
+                }
             }
-            if (count >= 0 && !applicable.Any(m => count >= m.MinArgs && count <= m.MaxArgs))
+            finally
+            {
+                looseOwner = false;
+            }
+            if (!loose && count >= 0 && !applicable.Any(m => count >= m.MinArgs && count <= m.MaxArgs))
             {
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
                     $"{arrow}{name}() doesn't take {count} argument{(count == 1 ? string.Empty : "s")}. Use {string.Join(" or ", applicable.SelectMany(m => m.Labels).Distinct())}.");
