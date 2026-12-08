@@ -444,7 +444,13 @@ namespace KScript.Language.Analysis
         /// <summary>A parameter's declared type as written (<c>Repo?</c>), or null when it has none.</summary>
         internal string ParameterType { get; set; }
 
-        private string MethodOwner => ExtensionOf ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name") : null);
+        /// <summary>
+        /// The type a method belongs to: an extension's type, the type or model its fn is declared in, or for a method a
+        /// type gets from its own rules (<c>.group()</c> from a pattern), the type itself.
+        /// </summary>
+        private string MethodOwner => ExtensionOf
+            ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name")
+                : Kind == SymbolKind.Function && DeclaringElement?.Name == "type" ? DeclaringElement.GetAttributeValue("name") : null);
 
         public string Signature => Kind == SymbolKind.Function
             ? $"{(MethodOwner != null ? MethodOwner + "->" : Alias != null ? "@" + Alias.Name + "." : "@")}{Name}({FunctionParameter.Labels(Parameters)})"
