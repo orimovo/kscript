@@ -37,6 +37,8 @@ namespace KScript.Language.Formatting
             // The line each code line's statement started on: a line carried on from the one before (after =>, an
             // operator or a chain) belongs to the same statement as it.
             int[] statementLines = new int[s.LineStarts.Count];
+            // Lines inside brackets that carry on the line before (key: cond\n  ? one\n  : other).
+            bool[] carriedInBrackets = new bool[s.LineStarts.Count];
 
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
@@ -122,6 +124,14 @@ namespace KScript.Language.Formatting
                             // Inside brackets, a callback's body broken after its => goes one level past the fn line:
                             // ->filter(\n  fn(item) =>\n    body\n).
                             indent = lineColumns[lastCodeLine] + options.IndentSize;
+                        }
+                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line
+                            && s.States[first] == State.Code && StartsWithContinuation(text, first) && !EndsWithComma(s, lastCodeLine))
+                        {
+                            // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
+                            // level past the line it carries on, and the lines after it stay there.
+                            indent = lineColumns[lastCodeLine] + (carriedInBrackets[lastCodeLine] ? 0 : options.IndentSize);
+                            carriedInBrackets[line] = true;
                         }
                         columns = options.Indent ? indent : Columns(raw, options);
                         statementLines[line] = closesKnown ? statementLines[openerLine]
@@ -292,6 +302,10 @@ namespace KScript.Language.Formatting
             return HeaderWords.Any(w => string.CompareOrdinal(s.Text, p, w, 0, w.Length) == 0
                 && p + w.Length < s.Text.Length && s.Text[p + w.Length] is ' ' or '\t' or '(');
         }
+
+        /// <summary>The code on <paramref name="line"/> ends with a comma, so the next line starts a new item (not flag).</summary>
+        private static bool EndsWithComma(Scan s, int line) =>
+            LastCodeChar(s, s.LineStarts[line], s.LineEnd(line)) is int l && s.Text[l] == ',';
 
         /// <summary>The code on <paramref name="line"/> ends with a function's <c>=&gt;</c>, its body on the next line.</summary>
         private static bool EndsWithArrow(Scan s, int line)

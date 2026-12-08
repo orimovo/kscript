@@ -183,10 +183,14 @@ namespace KScript.LanguageServer
         {
             bool site = SiteMarkers.Any(m => Directory.Exists(Path.Combine(folder, m)) || File.Exists(Path.Combine(folder, m)));
             var projectByDir = new Dictionary<string, ProjectConfig>(StringComparer.Ordinal);
+            var installedByDir = new Dictionary<string, bool>(StringComparer.Ordinal);
 
             foreach (string f in Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
             {
                 string dir = Path.GetDirectoryName(Path.GetFullPath(f));
+                // A library kscript lib add installed is its authors' code, kept as they wrote it: a folder's format
+                // leaves it alone (name its file to format it anyway).
+                if (InInstalledLibrary(dir, folder, installedByDir)) continue;
                 if (!projectByDir.TryGetValue(dir, out ProjectConfig config))
                 {
                     projectByDir[dir] = config = ConfigFor(dir, configs, output);
@@ -211,6 +215,20 @@ namespace KScript.LanguageServer
                     yield return f;
                 }
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="dir"/> is inside a folder kscript lib add installed (it holds a .kscript-lib.json
+        /// receipt), looking up to the project's kscript.json or the folder being formatted.
+        /// </summary>
+        private static bool InInstalledLibrary(string dir, string root, Dictionary<string, bool> cache)
+        {
+            if (cache.TryGetValue(dir, out bool known)) return known;
+            bool installed = File.Exists(Path.Combine(dir, LibraryDependency.ReceiptFileName))
+                || (!File.Exists(Path.Combine(dir, ProjectConfig.FileName))
+                    && !string.Equals(dir, Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), StringComparison.Ordinal)
+                    && Path.GetDirectoryName(dir) is string parent && InInstalledLibrary(parent, root, cache));
+            return cache[dir] = installed;
         }
 
         private static ProjectConfig ConfigFor(string path, Dictionary<string, ProjectConfig> cache, TextWriter output)

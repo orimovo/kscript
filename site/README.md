@@ -48,7 +48,7 @@ KScript release the image runs.
 ```sh
 kscript deploy --plan                          # what a deploy would do
 kscript deploy                                 # build, push, swap, check
-kscript deploy --upload dist --to v/0.64.0     # a release's files
+kscript deploy --upload dist --to v/0.65.0     # a release's files
 kscript deploy --rollback                      # the image before
 ```
 
