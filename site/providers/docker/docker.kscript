@@ -198,9 +198,8 @@ type Docker extends Provider {
         $published = $published + $service.ports
       }
       // The project starts once a service with a ready check passes it.
-      $ready = ($service.ready ?? null) != null
       $needs[$service.name] = {
-        condition: $ready ? 'service_healthy' : 'service_started',
+        condition: $service.ready ? 'service_healthy' : 'service_started',
       }
       if ($service.data ?? null) != null {
         $volumes["{$service.name}_data"] = {}
@@ -316,7 +315,7 @@ type Docker extends Provider {
       $service.read_only ?? false,
       $service.memory ?? null
     )
-    if ($service.ready ?? null) != null {
+    if $service.ready {
       $entry.healthcheck = {
         test: ['CMD-SHELL', $service.ready],
         interval: '5s',
