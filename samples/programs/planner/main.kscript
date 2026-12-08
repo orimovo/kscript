@@ -17,9 +17,14 @@ fn main() {
   $steps: Step[] = $plan->lines()
   echo "Build order: { @build_order($steps)->join(' > ') }"
   $path = @critical_path($steps)
-  echo "Fastest build: { $path.hours } hours, along { $path.chain->join(' > ') }"
+  echo "Fastest build: { $path.hours } hours, along \
+    { $path.chain->join(' > ') }"
 
-  $looped: Step[] = ['lint takes 1 after format', 'format takes 1 after lint', 'ship takes 1']
+  $looped: Step[] = [
+    'lint takes 1 after format',
+    'format takes 1 after lint',
+    'ship takes 1'
+  ]
   try {
     @build_order($looped)
   } catch Validation as problem {
@@ -47,6 +52,8 @@ fn main() {
     ->map(fn(cluster) => $cluster->join('/'))
     ->sort()
   echo "{ $joined } links joined something: { $clusters->join(', ') }"
-  echo "ash and elm connected: { $machines->root('ash') == $machines->root('elm') }"
-  echo "ash and gum connected: { $machines->root('ash') == $machines->root('gum') }"
+  echo "ash and elm connected: \
+    { $machines->root('ash') == $machines->root('elm') }"
+  echo "ash and gum connected: \
+    { $machines->root('ash') == $machines->root('gum') }"
 }

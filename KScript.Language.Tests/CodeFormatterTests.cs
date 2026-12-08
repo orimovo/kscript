@@ -757,6 +757,23 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AnOperatorLineAfterAChainLinesUpWithTheOperatorLineBeforeIt()
+        {
+            // Inside brackets, the second `and` sits under the first, not one level past the chain between them.
+            string text = Lines(
+                "$ok = $digits->all(fn(index) =>",
+                "  $index > 0",
+                "    and $digits",
+                "      ->map(fn(digit) => $digit * 2)",
+                "      ->count() == 9",
+                "    and $digits",
+                "      ->unique()",
+                "      ->count() == 9",
+                ")");
+            Assert.Equal(text, Fmt(text));
+        }
+
+        [Fact]
         public void ALongCallbackMovesBetweenItsCallsBracketsInOnePiece()
         {
             // The callback stays whole on its own line rather than breaking after its =>.

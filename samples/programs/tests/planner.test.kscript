@@ -21,8 +21,8 @@ describe(name: 'Build planner') {
   test(name: 'stays quick ordering a long plan') {
     $lines = (1..=150)->map(fn(number) =>
       $number == 1
-      ? 'step-1 takes 1'
-      : "step-{ $number } takes 2 after step-{ $number - 1 }"
+        ? 'step-1 takes 1'
+        : "step-{ $number } takes 2 after step-{ $number - 1 }"
     )
     $steps: Step[] = $lines
     budget(runs: 3, within: 300ms) {

@@ -4,7 +4,9 @@ import "types/step.kscript"
 /// topological sort), taking ready steps alphabetically. Throws when steps
 /// wait on each other in a loop.
 fn build_order(steps: Step[]): string[] {
-  $waiting = $steps->to_map(fn(step) => $step->name())->map(fn(step) => $step->after()->count())
+  $waiting = $steps
+    ->to_map(fn(step) => $step->name())
+    ->map(fn(step) => $step->after()->count())
   $unlocks: map = {}
   for step in $steps {
     for before in $step->after() {
@@ -51,7 +53,10 @@ fn critical_path(steps: Step[]): map {
     $finish[$name] = $start + $step->hours()
     $through[$name] = $before
   }
-  $last = $finish->keys()->sort(by: fn(name) => [-$finish[$name], $name])->first()
+  $last = $finish
+    ->keys()
+    ->sort(by: fn(name) => [-$finish[$name], $name])
+    ->first()
   $chain = [$last]
   while $through[$chain->first()] != null {
     $chain = $chain->prepend($through[$chain->first()])

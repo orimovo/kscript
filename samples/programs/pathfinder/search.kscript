@@ -48,7 +48,11 @@ fn draw(ground: Terrain, path: int[][]): string[] {
   $on_path = $path->map(fn(square) => "{ $square[0] },{ $square[1] }") as set
   return (0..$ground->height())->map(fn(row) =>
     (0..$ground->width())
-      ->map(fn(column) => "{ $row },{ $column }" in $on_path ? '*' : $ground.rows[$row][$column])
+      ->map(
+        fn(column) => "{ $row },{ $column }" in $on_path
+          ? '*'
+          : $ground.rows[$row][$column]
+      )
       ->join('')
   )
 }

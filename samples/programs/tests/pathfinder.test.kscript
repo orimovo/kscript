@@ -40,8 +40,8 @@ describe(name: 'Pathfinder') {
         ->map(
           fn(column) =>
             ($row * 7 + $column * 3) % 11 == 0
-          ? '#'
-          : "{ ($row + $column) % 9 + 1 }"
+              ? '#'
+              : "{ ($row + $column) % 9 + 1 }"
         )
         ->join('')
     )

@@ -16,7 +16,12 @@ type Terrain {
   }
 
   /// The squares one step away that can be entered.
-  fn steps_from(row: int, column: int): int[][] => [[-1, 0], [1, 0], [0, -1], [0, 1]]
+  fn steps_from(row: int, column: int): int[][] => [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1]
+  ]
     ->map(fn(step) => [$row + $step[0], $column + $step[1]])
     ->filter(fn(next) => .cost($next[0], $next[1]) != null)
 }

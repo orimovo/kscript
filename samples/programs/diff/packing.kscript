@@ -11,8 +11,9 @@ fn pack(parcels: Parcel[], capacity: int): Parcel[] {
     $best = $best->push(
       (0..=$capacity)->map(fn(kilos) =>
         $parcel.kilos > $kilos
-        ? $last[$kilos]
-        : [$last[$kilos], $last[$kilos - $parcel.kilos] + $parcel.worth]->max()
+          ? $last[$kilos]
+          : [$last[$kilos], $last[$kilos - $parcel.kilos] + $parcel.worth]
+            ->max()
       )
     )
   }

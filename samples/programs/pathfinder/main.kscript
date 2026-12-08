@@ -27,12 +27,15 @@ fn main() {
   $goal = [6, 9]
   $plain = @cheapest($ground, $start, $goal, false)
   $guided = @cheapest($ground, $start, $goal, true)
-  echo "Cheapest crossing: { $guided.cost } over { $guided.path->count() - 1 } steps"
-  echo "Squares settled: { $plain.settled } without a guide, { $guided.settled } with A*"
+  echo "Cheapest crossing: { $guided.cost } over { $guided.path->count() - 1 } \
+    steps"
+  echo "Squares settled: { $plain.settled } without a guide, \
+    { $guided.settled } with A*"
   echo "Both find the same cost: { $plain.cost == $guided.cost }"
   for line in @draw($ground, $guided.path) {
     echo "  { $line }"
   }
   $walled = Terrain(rows: ['1#1', '##1', '111'])
-  echo "Walled in: { @cheapest($walled, [0, 0], [2, 2], true).cost ?? 'no way through' }"
+  echo "Walled in: \
+    { @cheapest($walled, [0, 0], [2, 2], true).cost ?? 'no way through' }"
 }
