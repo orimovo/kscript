@@ -47,8 +47,8 @@ jobs:
   # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
   #
   # - train: a batch of the merge queue, the draft pull request Mergify opens from mergify/merge-queue/... (see
-  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations and the tests
-  #   its changes affect (affected-tests), and reports as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
+  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations, the tests
+  #   its changes affect (affected-tests) and the KScript samples (kscript-samples), and reports as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
   #   requests in it, and reports as "Train result". Mergify merges them when that passes. So a pull request merges
   #   only after a batch has tested it, and a broken build never joins one.
   #   A train/... branch counts too: that is the retired merge train (.github/scripts/merge-queue.sh), kept so that
@@ -229,6 +229,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }} || true
 
+  # A pull request's own run: every KScript sample and the whole programs in samples/programs through kscript itself
+  # (run, check --warnings-as-errors, fmt --check, test, the data sample's migrations, kscript make), as the batch
+  # does in train-linux. The C# tests alone don't run a sample's .test.kscript files or check its formatting, so a
+  # change that breaks one would otherwise first fail on a batch. About a minute once the build is there.
+  kscript-samples:
+    name: KScript samples (linux)
+    needs: [ changes, build-linux ]
+    if: needs.changes.outputs.train != 'true' && needs.changes.outputs.dotnet == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Check, format-check and test the samples and programs
+        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
+
   # A pull request's own run: only the C# test classes its changes are likely to affect (.github/scripts/affected-tests.py
   # says which and why), so a pull request that breaks its own tests fails here, before it joins a batch. It is a
   # quick early check, not the gate: the batch runs every test on every system, so a test missed here is still caught
@@ -321,7 +351,7 @@ jobs:
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
     # actions: read, to name the step that failed (below).
     permissions:
       actions: read
@@ -356,7 +386,7 @@ jobs:
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:
