@@ -18,7 +18,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>How long, in milliseconds, <see cref="NoneNow"/> goes without looking at the file again.</summary>
-        private const long SeenFor = 250;
+        internal const long SeenFor = 250;
 
         private static readonly ConcurrentDictionary<string, Entry> Cache = new ConcurrentDictionary<string, Entry>(StringComparer.Ordinal);
 

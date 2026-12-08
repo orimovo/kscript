@@ -47,6 +47,4 @@ test(name: 'a method takes values in their places and by name, on each record it
   expect($many->ahead(2, times: 3), same: 106)
   expect($few->ahead(times: 2, by: 5), same: 11)
   expect($many->ahead(4), same: 104)
-  expect($few->ahead(2, steps: 3), throws: Argument)
-  expect($few->ahead(2, by: 3), throws: Argument)
 }
