@@ -105,7 +105,7 @@ namespace KScript.Language.Analysis
         private bool IsUnknownReference(ExprNode node, Scope scope, ExpressionRegion region) =>
             node is CommandCallNode { ArgumentList: null } c && !c.Name.Contains('.')
             && catalog.GetCommand(c.Name) == null && catalog.GetRetiredCommand(c.Name) == null
-            && scope.Lookup(c.Name, region.Source.ToSource(c.Span.Start))?.Kind != SymbolKind.Function;
+            && scope.LookupFunction(c.Name, region.Source.ToSource(c.Span.Start)) == null;
 
         private void CheckTypeConstraint(ExprNode value, ParameterSlot slot, ExpressionRegion region)
         {

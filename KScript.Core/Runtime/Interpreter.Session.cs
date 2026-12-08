@@ -60,6 +60,7 @@ namespace KScript.Runtime
 
         /// <summary>The names declared so far (variables without their $, functions, types), for completion.</summary>
         public IEnumerable<string> Names => (globals?.OwnVariables.Select(v => v.Key) ?? Enumerable.Empty<string>())
+            .Concat(globals?.OwnFunctions.Select(v => v.Key) ?? Enumerable.Empty<string>())
             .Concat(packaged?.OwnVariables.Select(v => v.Key) ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal);
 
         /// <summary>

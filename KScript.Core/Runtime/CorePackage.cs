@@ -373,7 +373,7 @@ namespace KScript.Runtime
             }, run =>
             {
                 // Declared when the block it is in starts (so it can be called before it's written).
-                if (!run.Scope.HasOwn(run.VariableName("name"))) run.Interpreter.DeclareFunction(run.Element, run.Scope, run.Module);
+                if (!run.Scope.HasOwnFunction(run.VariableName("name"))) run.Interpreter.DeclareFunction(run.Element, run.Scope, run.Module);
                 return null;
             });
 
@@ -855,7 +855,7 @@ namespace KScript.Runtime
         private static ICallable FindFunction(ElementRun run, string name)
         {
             name = name.Trim().TrimStart('@', '$');
-            if (run.Scope.TryGet(name, out object v) && Values.Unwrap(v) is ICallable fn) return fn;
+            if (run.Scope.TryGetCallable(name, out object v)) return (ICallable)Values.Unwrap(v);
             if (run.Module.Commands.TryGetValue(name, out CommandDefinition cmd))
                 return new NativeFunction(cmd.Name, call => run.Interpreter.InvokeCommand(cmd, call));
             int dot = name.IndexOf('.');
@@ -864,7 +864,7 @@ namespace KScript.Runtime
                 if (Values.Unwrap(member) is ICallable c) return c;
                 if (member is CommandDefinition d) return new NativeFunction(d.Name, call => run.Interpreter.InvokeCommand(d, call));
             }
-            string close = Spelling.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
+            string close = Spelling.Closest(name, run.Scope.CallableNames());
             throw run.Error(Wording.Of($"There is no function called {name}.") + (close != null ? $" Did you mean {close}?" : Wording.Of($" Declare it with <fn name=\"{name}\">.")), "fn", ErrorTypes.Name);
         }
 

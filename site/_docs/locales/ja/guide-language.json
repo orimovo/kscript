@@ -50,6 +50,7 @@
 "4iL6w-yQlwnunCDbFCT-Tp":"ポータブルなスクリプトの書き方",
 "4jcdA3EIkZYrpfnC__B69u":"データに値がない場合の値。この場合、フィールドは省略可能になります。",
 "4mFwJS4zj8QoIgRdm1wRKt":"<a href=\"../guide/language/introduction.html\">はじめに</a>",
+"4o-qh1eNRo8z5fCZKBAKuV":"関数と変数は同じ名前を共有できます。<code>@total()</code> は <code>fn total()</code> を呼び出し、<code>$total</code> は変数です。そのため <code>$total = 5</code> で関数が変わることはなく、関数を宣言しても変数は変わりません。",
 "4qAPwxrMDSgdeZy3FqA5Yi":"<code>.priority</code>は<code>fn(order) =&gt; $order.priority</code>です。また、<code>-&gt;trim()</code>は<code>fn(line) =&gt; $line-&gt;trim()</code>です。短い関数は、フィールドとメソッド呼び出しの連鎖ひとつで構成されます。<code>$order.price &gt; 10</code>のような、それ以上の処理が必要な場合は、<code>fn(order) =&gt; …</code>と記述してください。",
 "4zsQOXChyR-oJLcGoMXbE3":"<code>-&gt;next()</code> は 0 から 4294967295 までの整数を返し、<code>-&gt;float()</code> は 1 未満の小数を返します。ジェネレーターは sfc32 で、シードの最初の 16 バイトを、ビッグエンディアンの 32 ビット語4つとして読み込み、最初に 15 回実行します。そのため、同じ方法でシードされた JavaScript の sfc32 は同じ数値を返します。高速で分散も良好ですが、十分な数の値を見た者は残りを推測できます。秘密には <code>@random_bytes()</code> を使ってください。",
 "59IF5WAOExXpgi772YjulY":"text (<code>string</code>)",

@@ -195,7 +195,7 @@ namespace KScript.Runtime
             Scope methodScope = method.Closure.Child();
             methodScope.Declare("this", target);
             interpreter.DeclareFunction(method.Element, methodScope, method.Module);
-            methodScope.TryGet(method.Name, out object fn);
+            methodScope.TryGetFunction(method.Name, out object fn, includeMethods: false);
             return interpreter.Call((ICallable)fn, args, named, scope, caller);
         }
     }

@@ -98,7 +98,7 @@ namespace KScript.Language.Analysis
                             }
                             TextSpan at = new TextSpan(span.Start, bare.Length);
                             if (a.Options.Count > 0 && !bare.Contains('.') && catalog.GetCommand(bare) == null
-                                && scope.Lookup(bare, int.MaxValue, includeMethods: true)?.Kind != SymbolKind.Function)
+                                && scope.LookupFunction(bare, int.MaxValue, includeMethods: true) == null)
                             {
                                 // A middleware name that is neither a built-in, a group nor a function: most often a typo of a built-in.
                                 List<string> known = a.Options.Concat(MiddlewareGroups()).Concat(result.VisibleFunctions(at.Start).Select(s => s.Name)).Distinct().ToList();

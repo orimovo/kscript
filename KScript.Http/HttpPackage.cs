@@ -479,10 +479,10 @@ namespace KScript.Http
                 throw run.Error($"{ns.Display} has no function '{member}'." + (suggestion != null ? $" Did you mean {alias}.{suggestion}?" : $" It exports: {string.Join(", ", ns.Names)}."), attribute, ErrorTypes.Http);
             }
 
-            if (run.Scope.TryGet(name, out object value) && value is ICallable callable) return Check(callable);
+            if (run.Scope.TryGetCallable(name, out object value)) return Check((ICallable)Values.Unwrap(value));
             if (run.Module.Commands.TryGetValue(name, out CommandDefinition command))
                 return Check(Command(run.Interpreter, command), command.Info.Signatures);
-            string near = Spelling.Closest(name, run.Scope.Names().Where(n => run.Scope.TryGet(n, out object f) && f is ICallable));
+            string near = Spelling.Closest(name, run.Scope.CallableNames());
             throw run.Error(Wording.Of($"No function named '{name}'. Declare it with <fn name=\"{name}\"> or import a controller (<import path=\"...\" as=\"people\" /> then people.{name}).")
                 + (near != null ? $" Did you mean {near}?" : string.Empty), attribute, ErrorTypes.Http);
 
@@ -517,7 +517,7 @@ namespace KScript.Http
                     continue;
                 }
                 // A <fn> of the same name replaces a built-in; a variable such as $log does not.
-                if (BuiltInMiddleware.Contains(name) && !(run.Scope.TryGet(name, out object own) && own is ICallable))
+                if (BuiltInMiddleware.Contains(name) && !run.Scope.HasFunction(name))
                 {
                     result.Add(new MiddlewareRef(name, argument, null));
                     continue;

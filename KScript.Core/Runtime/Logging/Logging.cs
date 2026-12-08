@@ -547,7 +547,7 @@ namespace KScript.Runtime
             if (fn is string name)
             {
                 string clean = name.Trim().TrimStart('@', '$');
-                if (c.Module?.Globals == null || !c.Module.Globals.TryGet(clean, out fn))
+                if (c.Module?.Globals == null || !c.Module.Globals.TryGetAny(clean, out fn))
                     throw new KScriptException($"{c.Where}: there is no function called {clean}. Declare it with <fn name=\"{clean}\" params=\"entry\" ...>.", ErrorTypes.Config);
             }
             function = Values.Unwrap(fn) as ICallable ?? throw new KScriptException($"{c.Where}: fn should be a function, such as fn(entry) => ..., but got {Values.Describe(fn)}.", ErrorTypes.Config);

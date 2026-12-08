@@ -281,9 +281,9 @@ public class CompiledBlockTests
         """, "aen.bxn.cen.axn.benfcxngaen.bxn.cen.\n")]
     [InlineData("""
         fn apply(f) {
-            @f()
-            @f()
-            @f()
+            $f()
+            $f()
+            $f()
         }
         fn run() {
             $count = 0

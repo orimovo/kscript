@@ -158,7 +158,7 @@ namespace KScript.Language.Features
                 string name = call.Name.Substring(call.Name.LastIndexOf('.') + 1);
                 int source = region.Source.ToSource(call.NameSpan.Start);
                 if (!DataTables.IsDb(Catalog.GetCommand(name))
-                    || (!call.Name.Contains('.') && analysis.ScopeAt(source).Lookup(name, source, includeMethods: true)?.Kind == SymbolKind.Function))
+                    || (!call.Name.Contains('.') && analysis.ScopeAt(source).LookupFunction(name, source, includeMethods: true) != null))
                     return null;
                 if (DataTables.TableArgument(args.Arguments) is not { Value: LiteralNode { Kind: LiteralKind.String } tableName } || !tableName.Span.Contains(index)) return null;
                 literal = tableName;

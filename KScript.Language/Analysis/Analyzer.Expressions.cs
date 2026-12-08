@@ -759,8 +759,8 @@ namespace KScript.Language.Analysis
             TypeShape normalizerInput = c.ArgumentList == null ? NormalizerInput(c, region) : null;
             int count = normalizerInput != null ? 1 : c.ArgumentList == null && piped == 0 ? -1 : c.Arguments.Count + piped;
 
-            Symbol fn = scope.Lookup(c.Name, nameSpan.Start, includeMethods: true);
-            if (fn != null && fn.Kind == SymbolKind.Function)
+            Symbol fn = scope.LookupFunction(c.Name, nameSpan.Start, includeMethods: true);
+            if (fn != null)
             {
                 result.References.Add(new SymbolReference(fn, nameSpan, false, false));
                 ReportIfDeprecated(fn, nameSpan);

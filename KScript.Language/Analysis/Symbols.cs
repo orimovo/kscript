@@ -566,6 +566,28 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>
+        /// The function <c>@name</c> calls at the offset (a normalize rule's method too, with
+        /// <paramref name="includeMethods"/>), past any variable of the same name: $run = 5 doesn't hide fn run().
+        /// </summary>
+        public Symbol LookupFunction(string name, int offset, bool includeMethods = false)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (includeMethods && s.Normalizing != null && s.Normalizing.Methods.TryGetValue(name, out Symbol method))
+                    return method;
+                for (int i = s.Symbols.Count - 1; i >= 0; i--)
+                {
+                    (Symbol sym, int from) = s.Symbols[i];
+                    if (sym.Name == name && from <= offset && sym.Kind == SymbolKind.Function)
+                    {
+                        return sym;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// The variable <c>$name</c> visible at the offset, past any function or import of the same name: a function
         /// size() and a variable $size are two different things.
         /// </summary>
