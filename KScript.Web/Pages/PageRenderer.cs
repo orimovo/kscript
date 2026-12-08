@@ -814,8 +814,16 @@ namespace KScript.Pages
                 {
                     // A body of plain HTML and text: nothing in it can keep the scope, so one does for every item.
                     var bodyScope = scope.Child();
+                    Interpreter interpreter = state.Ctx.Runtime.Interpreter;
+                    // A row that reads only the item's fields is filled straight from each plain map item.
+                    object[] row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
                     for (int i = 0; i < plain.Count; i++)
                     {
+                        if (row != null && plain[i] is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>))
+                        {
+                            RenderRow(row, map, sb, interpreter);
+                            continue;
+                        }
                         bodyScope.Declare(name, plain[i]);
                         RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                     }
