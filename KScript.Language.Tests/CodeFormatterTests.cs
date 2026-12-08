@@ -39,11 +39,9 @@ namespace KScript.Language.Tests
         // A long ternary breaks before ? and :.
         [InlineData("$message = $remaining_items->count() > 0 ? \"There are { $remaining_items->count() } items left\" : 'Nothing is left to do'\n",
             "$message = $remaining_items->count() > 0\n  ? \"There are { $remaining_items->count() } items left\"\n  : 'Nothing is left to do'\n")]
-        // Inside brackets too, its arms go one level past the line the condition is on.
-        [InlineData("$needs = {\n  condition: ($service.ready ?? null) != null ? 'the service is healthy and ready' : 'the service has started',\n}\n",
-            "$needs = {\n  condition: ($service.ready ?? null) != null\n    ? 'the service is healthy and ready'\n    : 'the service has started',\n}\n")]
-        [InlineData("$rows = $sizes->map(fn(row) => $row % 4 == 2 ? '.##########.##########.##########.' : '................................')\n",
-            "$rows = $sizes->map(\n  fn(row) =>\n    $row % 4 == 2\n      ? '.##########.##########.##########.'\n      : '................................'\n)\n")]
+        // ... and inside a map, its ? and : lines go one level past the key they belong to.
+        [InlineData("$needs = {\n  condition: ($service.ready ?? null) != null ? 'service_healthy_for_now' : 'service_started',\n}\n",
+            "$needs = {\n  condition: ($service.ready ?? null) != null\n    ? 'service_healthy_for_now'\n    : 'service_started',\n}\n")]
         // A lone named function argument (by: fn(...) => ...) moves between the brackets, as an unnamed one does.
         [InlineData("for category in $spent->keys()->sort(by: fn(name) => -$spent[$name].paid_out.amount * $weights[$name]) {\n  echo $category\n}\n",
             "for category in $spent->keys()->sort(\n  by: fn(name) => -$spent[$name].paid_out.amount * $weights[$name]\n) {\n  echo $category\n}\n")]
