@@ -115,7 +115,7 @@ namespace KScript.Runtime
                     Drawing drawing = Read(call, call.Arg(0, "mask"), "@graph()");
                     if (drawing.Words.FirstOrDefault(w => drawing.Symbols.ContainsKey(w.Text)) is Word placeholder)
                         throw call.Error($"@graph({drawing.Kind}) makes the nodes it draws, so '{placeholder.Text}' can't stand for another node in symbols. Write the node's own name, or find the shape in a graph with $graph->shapes({drawing.Kind}).", ErrorTypes.Argument);
-                    GraphValue graph = GraphValue.Empty;
+                    GraphValue graph = GraphValue.Of();
                     foreach (Word word in drawing.Words) graph = graph.Place(NodeOf(word.Text), new GraphValue.Position(word.Column, word.Row));
                     foreach ((int a, int b) in drawing.Links) graph = graph.Connect(NodeOf(drawing.Words[a].Text), NodeOf(drawing.Words[b].Text), null);
                     return graph;
@@ -134,7 +134,7 @@ namespace KScript.Runtime
                         _ => throw call.Error($"grid: each row is a list of cells or a line of text, not {Values.Describe(row)}.", ErrorTypes.Argument),
                     });
                 Dictionary<string, object> Point(int r, int c) => new Dictionary<string, object>(StringComparer.Ordinal) { ["row"] = (double)r, ["column"] = (double)c };
-                GraphValue result = GraphValue.Empty;
+                GraphValue result = GraphValue.Of();
                 for (int r = 0; r < rows.Count; r++)
                     for (int c = 0; c < rows[r].Count; c++)
                         if (Open(rows[r][c])) result = result.Place(Point(r, c), new GraphValue.Position(c, r));
