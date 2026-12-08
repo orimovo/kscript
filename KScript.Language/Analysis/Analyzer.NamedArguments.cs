@@ -415,6 +415,8 @@ namespace KScript.Language.Analysis
                     ArgumentNode a = NodeAt(problem.Argument);
                     // A removed argument has its own error where the call is checked, with a fix: ->shapes(like: Tree) in CheckShapesCall.
                     if (KScript.Runtime.RetiredMembers.Argument(display, a.Name) != null) continue;
+                    // A value of no known type whose method several types have: a name one of them lacks may be another's.
+                    if (looseOwner) continue;
                     TextSpan span = region.Source.ToSource(a.NameSpan);
                     string suggestion = Spelling.Closest(a.Name, known);
                     Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
