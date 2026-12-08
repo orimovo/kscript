@@ -10,7 +10,7 @@ describe(name: 'Building graphs') {
     $step = 0
     budget(runs: 500, within: 15ms, allocates: 5200) {
       $step = $step + 1
-      $jobs = $jobs->connect("job {$step}", "job {$step + 1}")
+      $jobs->connect("job {$step}", "job {$step + 1}")
     }
     expect($jobs->count() > 500, same: true)
   }
@@ -20,7 +20,7 @@ describe(name: 'Building graphs') {
     $step = 0
     budget(runs: 500, within: 15ms, allocates: 5200) {
       $step = $step + 1
-      $roads = $roads->connect("town {$step}", "town {$step + 1}", $step)
+      $roads->connect("town {$step}", "town {$step + 1}", $step)
     }
     expect($roads->count() > 500, same: true)
   }

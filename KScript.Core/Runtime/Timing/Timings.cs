@@ -63,6 +63,9 @@ namespace KScript.Runtime.Timing
         // Bytes this thread had allocated when the span started, and what the calls inside it allocated.
         internal long StartBytes;
         internal long ChildBytes;
+        // The garbage collector's pauses so far when the span started (TimeSpan ticks), and those inside its calls.
+        internal long StartPause;
+        internal long ChildPause;
         internal TimingFrame Parent;
         internal bool Outermost;
         internal bool Done;
@@ -95,6 +98,7 @@ namespace KScript.Runtime.Timing
         internal long Self;
         internal long Max;
         internal long SelfBytes;
+        internal long SelfPause;
         // How many spans of this key are open on each thread: a recursive call's time is already in the outermost one.
         internal readonly ThreadLocal<int> Open = new ThreadLocal<int>();
     }
@@ -125,7 +129,11 @@ namespace KScript.Runtime.Timing
 
     /// <summary>The totals for one name, as <see cref="TimingRecorder.Totals"/> gives them.</summary>
     /// <param name="SelfBytes">The memory its calls allocated on their own thread, leaving out the calls they made.</param>
-    public sealed record TimingTotal(TimingKind Kind, string Name, string Where, long Count, TimeSpan Total, TimeSpan Self, TimeSpan Max, long SelfBytes = 0)
+    /// <param name="SelfPause">
+    /// How much of <paramref name="Self"/> the garbage collector spent paused. A pause lands on whichever call is
+    /// running, so leaving it out gives a call's own cost.
+    /// </param>
+    public sealed record TimingTotal(TimingKind Kind, string Name, string Where, long Count, TimeSpan Total, TimeSpan Self, TimeSpan Max, long SelfBytes = 0, TimeSpan SelfPause = default)
     {
         /// <summary>The memory one call allocated in itself, on average.</summary>
         public long BytesPerCall => Count == 0 ? 0 : SelfBytes / Count;
@@ -253,6 +261,7 @@ namespace KScript.Runtime.Timing
             var frame = new TimingFrame { Recorder = this, Key = key, Detail = detail, Parent = open.Value, Outermost = depth == 0 };
             open.Value = frame;
             frame.StartBytes = bytes;
+            frame.StartPause = GC.GetTotalPauseDuration().Ticks;
             frame.Start = Stopwatch.GetTimestamp();
             return frame;
         }
@@ -261,6 +270,7 @@ namespace KScript.Runtime.Timing
         {
             long end = Stopwatch.GetTimestamp();
             long endBytes = GC.GetAllocatedBytesForCurrentThread();
+            long endPause = GC.GetTotalPauseDuration().Ticks;
             if (frame.Done) return;
             frame.Done = true;
             long duration = end - frame.Start;
@@ -281,6 +291,9 @@ namespace KScript.Runtime.Timing
             long bytes = Math.Max(0, endBytes - frame.StartBytes);
             if (frame.Parent != null) frame.Parent.ChildBytes += bytes;
             Interlocked.Add(ref frame.Key.SelfBytes, Math.Max(0, bytes - frame.ChildBytes));
+            long pause = Math.Max(0, endPause - frame.StartPause);
+            if (frame.Parent != null) frame.Parent.ChildPause += pause;
+            Interlocked.Add(ref frame.Key.SelfPause, Math.Max(0, pause - frame.ChildPause));
             Add(frame.Key, frame.Detail, frame.Start - Origin, duration, Math.Max(0, duration - frame.Children), frame.Outermost);
         }
 
@@ -323,7 +336,7 @@ namespace KScript.Runtime.Timing
         /// <summary>The totals for every name, most time first.</summary>
         public IReadOnlyList<TimingTotal> Totals() => keys.Values
             .Where(k => Interlocked.Read(ref k.Count) > 0)
-            .Select(k => new TimingTotal(k.Kind, k.Name, k.Where, Interlocked.Read(ref k.Count), ToTime(Interlocked.Read(ref k.Total)), ToTime(Interlocked.Read(ref k.Self)), ToTime(Interlocked.Read(ref k.Max)), Interlocked.Read(ref k.SelfBytes)))
+            .Select(k => new TimingTotal(k.Kind, k.Name, k.Where, Interlocked.Read(ref k.Count), ToTime(Interlocked.Read(ref k.Total)), ToTime(Interlocked.Read(ref k.Self)), ToTime(Interlocked.Read(ref k.Max)), Interlocked.Read(ref k.SelfBytes), TimeSpan.FromTicks(Interlocked.Read(ref k.SelfPause))))
             .OrderByDescending(t => t.Total).ThenBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
