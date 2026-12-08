@@ -650,7 +650,7 @@ namespace KScript.Runtime
             if (module.IsCode && quoted && OldSpellings.InQuotedTemplate(template, text.Value).FirstOrDefault() is OldSpelling bare)
                 throw Located(new KScriptException(bare.Message, ErrorTypes.Syntax), module, text.ToSource(bare.Span.Start));
             RefuseOldSpelling(module, text);
-            SyntaxError error = template.Errors.FirstOrDefault();
+            SyntaxError error = template.FirstError;
             if (error != null)
             {
                 throw Located(new KScriptException(error.Words, ErrorTypes.Syntax), module, text.ToSource(error.Span.Start));

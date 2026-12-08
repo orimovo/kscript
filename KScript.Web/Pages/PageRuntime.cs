@@ -216,8 +216,18 @@ namespace KScript.Pages
             return create();
         }
 
-        public object Evaluate(string expression, Scope scope, Module module) =>
-            Run(module, () => Interpreter.EvaluateText(Text(module, 0, expression), scope, module));
+        public object Evaluate(string expression, Scope scope, Module module)
+        {
+            // The hot paths catch here rather than through Run, so a call makes no closure.
+            try
+            {
+                return Interpreter.EvaluateText(Text(module, 0, expression), scope, module);
+            }
+            catch (KScriptException error)
+            {
+                throw PageError(error, module);
+            }
+        }
 
         public List<object> EvaluateList(string expressions, Scope scope, Module module) =>
             (List<object>)Run(module, () => Interpreter.EvaluateList(Text(module, 1, expressions), scope, module));
@@ -236,8 +246,17 @@ namespace KScript.Pages
                 return null;
             });
 
-        public string Interpolate(string text, Scope scope, Module module, Func<string, string> escape) =>
-            (string)Run(module, () => Interpreter.Interpolate(Text(module, 3, text), scope, module, bareReferences: false, escape));
+        public string Interpolate(string text, Scope scope, Module module, Func<string, string> escape)
+        {
+            try
+            {
+                return Interpreter.Interpolate(Text(module, 3, text), scope, module, bareReferences: false, escape);
+            }
+            catch (KScriptException error)
+            {
+                throw PageError(error, module);
+            }
+        }
 
         public object Combine(object current, string op, object value, Module module) =>
             Run(module, () => Interpreter.Combine(current, op, value));
@@ -271,12 +290,17 @@ namespace KScript.Pages
             }
             catch (KScriptException error)
             {
-                KScriptException ex = Interpreter.WithLocation(error, module);
-                // Errors inside an imported script keep that script's file and line; errors in the page itself get
-                // the page's line from the renderer.
-                bool inPage = ex.File == null || string.Equals(ex.File, module.Path ?? module.DisplayName, StringComparison.Ordinal);
-                throw new PageException(inPage ? ex.Message : $"{ex.Location}: {ex.Message}", ex);
+                throw PageError(error, module);
             }
+        }
+
+        private static PageException PageError(KScriptException error, Module module)
+        {
+            KScriptException ex = Interpreter.WithLocation(error, module);
+            // Errors inside an imported script keep that script's file and line; errors in the page itself get
+            // the page's line from the renderer.
+            bool inPage = ex.File == null || string.Equals(ex.File, module.Path ?? module.DisplayName, StringComparison.Ordinal);
+            return new PageException(inPage ? ex.Message : $"{ex.Location}: {ex.Message}", ex);
         }
     }
 

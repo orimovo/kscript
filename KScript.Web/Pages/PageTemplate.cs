@@ -53,8 +53,33 @@ namespace KScript.Pages
         public bool SelfClosing { get; set; }
         public bool Void { get; set; }
 
-        public string Attr(string name) => Attributes.FirstOrDefault(a => a.Name == name)?.Value;
-        public bool HasAttr(string name) => Attributes.Any(a => a.Name == name);
+        // Loops rather than LINQ: the renderer asks these several times for every element of every page it draws.
+        public string Attr(string name)
+        {
+            foreach (PageAttribute a in Attributes)
+            {
+                if (a.Name == name) return a.Value;
+            }
+            return null;
+        }
+
+        public bool HasAttr(string name)
+        {
+            foreach (PageAttribute a in Attributes)
+            {
+                if (a.Name == name) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A copy of this element that shares its attributes and children but has lists of its own to change.</summary>
+        public PageElement Copy()
+        {
+            var copy = new PageElement { Name = Name, SourceName = SourceName, Offset = Offset, SelfClosing = SelfClosing, Void = Void, Line = Line };
+            copy.Attributes.AddRange(Attributes);
+            copy.Children.AddRange(Children);
+            return copy;
+        }
     }
 
     /// <summary>
@@ -123,6 +148,26 @@ namespace KScript.Pages
                 }
                 nodes[n] = replacement;
             }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Text, int FirstLine, bool Markdown), List<PageNode>> Parsed = new();
+
+        /// <summary>
+        /// The nodes of a template, parsed once for its text and kept: every request draws the same views, layouts and
+        /// components. The renderer only reads them (a change goes on a <see cref="PageElement.Copy"/>), so they are
+        /// shared; the list itself is a copy for the caller.
+        /// </summary>
+        public static List<PageNode> ParseKept(string text, int firstLine = 1, bool markdown = false)
+        {
+            var key = (text, firstLine, markdown);
+            if (!Parsed.TryGetValue(key, out List<PageNode> nodes))
+            {
+                nodes = Parse(text, firstLine, markdown);
+                // A server that draws many different texts (a page made from data) starts its keeping again.
+                if (Parsed.Count >= 2000) Parsed.Clear();
+                Parsed[key] = nodes;
+            }
+            return new List<PageNode>(nodes);
         }
 
         public static List<PageNode> Parse(string text, int firstLine = 1, bool markdown = false)

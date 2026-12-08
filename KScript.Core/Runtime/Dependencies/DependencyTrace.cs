@@ -100,6 +100,27 @@ namespace KScript.Runtime.Dependencies
             return File.ReadAllText(path);
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text)> KeptTexts =
+            new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// As <see cref="ReadText"/>, but keeps the text while the file's last-write time and size stay the same,
+        /// so a page read on every request costs one look at the file rather than a read. Null if there's no file.
+        /// </summary>
+        public static string ReadTextKept(string path)
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists) return null;
+            Read(path);
+            DateTime written = info.LastWriteTimeUtc;
+            long length = info.Length;
+            if (KeptTexts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length) return kept.Text;
+            string text = File.ReadAllText(path);
+            if (KeptTexts.Count >= 2000) KeptTexts.Clear();
+            KeptTexts[path] = (written, length, text);
+            return text;
+        }
+
         /// <summary>Reads a file's lines, noting that it was read.</summary>
         public static string[] ReadLines(string path)
         {
