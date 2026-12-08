@@ -241,6 +241,10 @@ namespace KScript.Language.Tests.Editor
             int lineStart = 0;
             bool inBlock = false;
             List<Token> all = Tokens(text);
+            // The editor has the file open, and analysed, before a line of it is broken: that first look (the imports,
+            // the project's types, the code it runs for the first time) isn't the cost of an edit, so it isn't timed.
+            var opened = new OverlayFiles(SnapshotFiles.Shared, path, text);
+            new LanguageService(files: opened).Analyze(text, path, rules: DocumentRules.ForProject(Root, opened));
             for (int n = 0; n < lines.Length; lineStart += lines[n].Length + 1, n++)
             {
                 string line = lines[n];
