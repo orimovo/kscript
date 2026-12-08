@@ -1527,7 +1527,7 @@ namespace KScript.Runtime
             if (scope.TryGet(name, out object outer))
             {
                 object combined = Combined(outer, v, binary, node, ctx);
-                if (scope.TryAssignPlain(name, combined)) return;
+                if (scope.TryAssignKept(name, combined)) return;
             }
             it.AssignValue(node, v, Materialize(env, lex), ctx, false);
         }
@@ -2029,7 +2029,7 @@ namespace KScript.Runtime
         /// <summary>A name's value from the slots, else the scope, else null: for names that may not be there at all.</summary>
         private static Expr Lookup(string name, Lex lex)
         {
-            int[] candidates = lex.Candidates(name);
+            int[] candidates = lex?.Candidates(name) ?? Array.Empty<int>();
             return env =>
             {
                 foreach (int c in candidates)
@@ -2175,7 +2175,7 @@ namespace KScript.Runtime
                     };
                 }
 
-                case LambdaNode { DotName: not null } dot when lex != null && DotField(dot) is (string field, ExprNode at):
+                case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, ExprNode at):
                 {
                     // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
                     // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
@@ -2195,7 +2195,7 @@ namespace KScript.Runtime
                                 if (i >= 0 && i < list.Count) return list[i];
                             }
                         }
-                        return interpreter.Evaluate(dot, Materialize(env, lex), ctx);
+                        return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
                     };
                 }
 

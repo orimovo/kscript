@@ -39,13 +39,16 @@ type Board {
   /// True when every row, column and box holds each digit once.
   fn valid(): bool => (0..9)->all(fn(index) =>
     .row($index)->unique()->count() == 9
-      and (0..9)->map(fn(row) => .squares[$row * 9 + $index])->unique()->count() == 9
-      and (0..9)
-        ->map(fn(step) =>
-          .squares[($index ~/ 3) * 27 + ($index % 3) * 3 + ($step ~/ 3) * 9 + $step % 3]
-        )
-        ->unique()
-        ->count() == 9
+    and (0..9)
+      ->map(fn(row) => .squares[$row * 9 + $index])
+      ->unique()
+      ->count() == 9
+    and (0..9)
+      ->map(fn(step) =>
+        .squares[($index ~/ 3) * 27 + ($index % 3) * 3 + ($step ~/ 3) * 9 + $step % 3]
+      )
+      ->unique()
+      ->count() == 9
   )
 
   /// The board as nine lines of digits.
@@ -59,5 +62,8 @@ type Board {
   fn without(at: int): Board => .with($at, 0)
 
   /// The same board with one square set.
-  fn with(at: int, digit: int): Board => Board(squares: .squares->replace_at($at, $digit))
+  fn with(at: int, digit: int): Board => Board(squares: .squares->replace_at(
+    $at,
+    $digit
+  ))
 }

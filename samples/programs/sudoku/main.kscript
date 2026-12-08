@@ -14,16 +14,16 @@ fn main() {
       ...419..5
       ....8..79
       ```,
-    fiendish: ```text
-      8........
-      ..36.....
-      .7..9.2..
-      .5...7...
-      ....457..
-      ...1...3.
-      ..1....68
-      ..85...1.
-      .9....4..
+    tricky: ```text
+      1....7.9.
+      .3..2...8
+      ..96..5..
+      ..53..9..
+      .1..8...2
+      6....4...
+      3......1.
+      .4......7
+      ..7...3..
       ```,
     broken: ```text
       55.......
@@ -41,7 +41,8 @@ fn main() {
     $board = @read_board($text)
     $answer = @solve($board)
     echo "{ $name }: { $board->filled() } given, \
-      { $answer.solved ? 'solved' : 'no solution' } after { $answer.guesses } guesses"
+      { $answer.solved ? 'solved' : 'no solution' } after { $answer.guesses } \
+      guesses"
     if $answer.solved {
       for row in $answer.board->rows() {
         echo "  { $row }"
