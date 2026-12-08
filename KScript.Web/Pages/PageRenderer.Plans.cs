@@ -167,7 +167,7 @@ namespace KScript.Pages
                 {
                     PageRuntime runtime = state.Ctx.Runtime;
                     if (text.Prepared is not PageRuntime.PreparedText prepared) text.Prepared = prepared = runtime.Prepare(text.Text, state.Module);
-                    runtime.FillInto(sb, prepared, scope, state.Module, Values.HtmlEscape, loopName, loopItem);
+                    runtime.FillInto(sb, prepared, scope, state.Module, Values.HtmlEscaper, loopName, loopItem);
                 }
                 catch (PageException ex)
                 {

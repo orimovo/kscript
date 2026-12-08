@@ -100,7 +100,7 @@ namespace KScript.Runtime.Dependencies
             return File.ReadAllText(path);
         }
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text)> KeptTexts =
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Written, long Length, string Text, long Checked)> KeptTexts =
             new(StringComparer.Ordinal);
 
         /// <summary>
@@ -109,17 +109,34 @@ namespace KScript.Runtime.Dependencies
         /// </summary>
         public static string ReadTextKept(string path)
         {
+            long now = RecheckMs > 0 ? Environment.TickCount64 : 0;
+            if (now > 0 && KeptTexts.TryGetValue(path, out var known) && now < known.Checked + RecheckMs)
+            {
+                Read(path);
+                return known.Text;
+            }
             var info = new FileInfo(path);
             if (!info.Exists) return null;
             Read(path);
             DateTime written = info.LastWriteTimeUtc;
             long length = info.Length;
-            if (KeptTexts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length) return kept.Text;
+            if (KeptTexts.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length)
+            {
+                if (now > 0) KeptTexts[path] = kept with { Checked = now };
+                return kept.Text;
+            }
             string text = File.ReadAllText(path);
             if (KeptTexts.Count >= 2000) KeptTexts.Clear();
-            KeptTexts[path] = (written, length, text);
+            KeptTexts[path] = (written, length, text, now);
             return text;
         }
+
+        /// <summary>
+        /// How long a file looked at is taken as unchanged before it is looked at again, in milliseconds. 0, the
+        /// default, looks every time; a production server sets a second, as PHP's opcache does, since looking at
+        /// every file on every request costs more than the request.
+        /// </summary>
+        public static long RecheckMs { get; set; }
 
         /// <summary>Reads a file's lines, noting that it was read.</summary>
         public static string[] ReadLines(string path)

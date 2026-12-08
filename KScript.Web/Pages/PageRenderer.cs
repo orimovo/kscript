@@ -230,9 +230,11 @@ namespace KScript.Pages
         /// <summary>Live blocks and passkey buttons share one delegated browser runtime.</summary>
         private static string AddLiveRuntime(string html)
         {
-            if (!html.Contains("data-ks-live=\"", StringComparison.Ordinal) && !html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
-                && !html.Contains("data-ks-autosave=\"", StringComparison.Ordinal) &&
-                !html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase)) return html;
+            // Most pages have no data-ks- attribute at all: one quick look rules out all three.
+            bool marked = html.Contains("data-ks-", StringComparison.Ordinal) &&
+                          (html.Contains("data-ks-live=\"", StringComparison.Ordinal) || html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
+                           || html.Contains("data-ks-autosave=\"", StringComparison.Ordinal));
+            if (!marked && !html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase)) return html;
             const string tag = "<script src=\"/_ks/live.js\" defer></script>";
             int body = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
             return body >= 0 ? html.Insert(body, tag + "\n") : html + "\n" + tag;
@@ -436,7 +438,7 @@ namespace KScript.Pages
                         else
                         {
                             if (t.IndexOf('{') < 0 && t.IndexOf('}') < 0) sb.Append(t);
-                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscape);
+                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscaper);
                             if (text.Text.Trim().Length > 0) chainMatched = null;
                         }
                         continue;

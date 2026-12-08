@@ -439,22 +439,7 @@ namespace KScript.Runtime
         public void InterpolateInto(StringBuilder sb, DecodedText text, Scope scope, Module module, Func<string, string> escape)
         {
             if (text == null) return;
-            Template template = GetTemplate(module, text, bareReferences: false);
-            if (!template.HasExpressions)
-            {
-                foreach (TemplateSegment segment in template.Segments) sb.Append(segment.Text);
-                return;
-            }
-            int start = sb.Length;
-            try
-            {
-                AppendSegments(sb, template, text, scope, module, escape, Values.ToStr);
-            }
-            catch
-            {
-                sb.Length = start;
-                throw;
-            }
+            FillInto(sb, GetTemplate(module, text, bareReferences: false), text, scope, module, escape, null, null);
         }
 
         private void AppendSegments(StringBuilder sb, Template template, DecodedText text, Scope scope, Module module, Func<string, string> escape, Func<object, string> format,
@@ -495,14 +480,17 @@ namespace KScript.Runtime
                     Step();
                     value = found;
                     return true;
-                case MemberNode { Target: VariableNode variable, NullSafe: false } member
-                    when member.Name.Length > 0 && PlainVariable(variable, scope, loopName, loopItem, out object target)
-                         && target is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>):
+                case MemberNode { Target: VariableNode variable, NullSafe: false } member when member.Name.Length > 0:
+                {
+                    object target = loopName != null && variable.Name == loopName ? loopItem
+                        : PlainVariable(variable, scope, null, null, out object found) ? found : null;
                     // Only a plain map: a typed one (an enum, a typed record) says which fields it has.
+                    if (target is not Dictionary<string, object> map || map.GetType() != typeof(Dictionary<string, object>)) return false;
                     Step();
                     Step();
                     value = map.TryGetValue(member.Name, out object field) ? field : null;
                     return true;
+                }
                 default:
                     return false;
             }
@@ -539,7 +527,25 @@ namespace KScript.Runtime
             int start = sb.Length;
             try
             {
-                AppendSegments(sb, template, text, scope, module, escape, Values.ToStr, loopName, loopItem);
+                if (escape != null && !ReferenceEquals(escape, Values.HtmlEscaper))
+                {
+                    AppendSegments(sb, template, text, scope, module, escape, Values.ToStr, loopName, loopItem);
+                    return;
+                }
+                // No escape, or HTML's: each value is written straight into the page.
+                bool html = escape != null;
+                var ctx = new EvalContext(module, text);
+                foreach (TemplateSegment segment in template.Segments)
+                {
+                    if (segment.Kind == TemplateSegmentKind.Text)
+                    {
+                        sb.Append(segment.Text);
+                        continue;
+                    }
+                    if (!QuickValue(segment.Node, scope, loopName, loopItem, out object value))
+                        value = Evaluate(segment.Node, scope, ctx);
+                    Values.AppendText(sb, value, html && segment.Kind != TemplateSegmentKind.RawInterpolation);
+                }
             }
             catch
             {
