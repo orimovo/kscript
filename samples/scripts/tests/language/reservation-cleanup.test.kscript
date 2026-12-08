@@ -3,12 +3,13 @@ fn with_slot(slot: map, action: fn) {
     type: 'Conflict'
     message: 'Slot in use'
   }
+  // The action gets the slot marked busy; the caller's slot is its own copy and
+  // stays as it was.
   $slot.busy = true
   try {
     return $action($slot)
   } finally {
-    $slot.busy = false
-    $slot.releases = $slot.releases + 1
+    echo "released {$slot.name}"
   }
 }
 
@@ -18,49 +19,59 @@ fn validate_batch(slot: map) {
 
 describe(name: 'Releasing a reserved processing slot') {
   before_each {
-    $slot = { name: 'intake', busy: false, releases: 0 }
+    $slot = { name: 'intake', busy: false }
   }
 
   test(name: 'normal return keeps the callback result and releases exactly once') {
-    expect(@with_slot($slot, .busy), same: true)
+    capture(into: out) {
+      expect(@with_slot($slot, .busy), same: true)
+    }
     expect($slot.busy, same: false)
-    expect($slot.releases, same: 1)
+    expect($out, same: 'released intake')
   }
 
   test(name: 'a callback failure unwinds before the caller sees the original error') {
-    expect_error(type: Validation, as: err) {
-      @with_slot($slot, @validate_batch)
+    capture(into: out) {
+      expect_error(type: Validation, as: err) {
+        @with_slot($slot, @validate_batch)
+      }
+      expect($err.message, same: 'Invalid batch in intake')
     }
-    expect($err.message, same: 'Invalid batch in intake')
     expect($slot.busy, same: false)
-    expect($slot.releases, same: 1)
+    expect($out, same: 'released intake')
   }
 
   test(name: 'a retry can reacquire the same slot after a rejected batch') {
-    try {
-      @with_slot($slot, @validate_batch)
-    } catch Validation as err {
-      expect($err.message, contains: 'Invalid batch')
+    capture(into: out) {
+      try {
+        @with_slot($slot, @validate_batch)
+      } catch Validation as err {
+        expect($err.message, contains: 'Invalid batch')
+      }
+      expect(
+        @with_slot($slot, .name),
+        same: 'intake'
+      )
     }
-    expect(
-      @with_slot($slot, .name),
-      same: 'intake'
-    )
-    expect($slot.releases, same: 2)
+    expect($out->lines(), same: ['released intake', 'released intake'])
   }
 
   test(name: 'an already held slot is left in the hands of its original owner') {
     $slot.busy = true
-    expect(@with_slot($slot, @validate_batch), throws: Conflict)
+    capture(into: out) {
+      expect(@with_slot($slot, @validate_batch), throws: Conflict)
+    }
     expect($slot.busy, same: true)
-    expect($slot.releases, same: 0)
+    expect($out, same: '')
   }
 
   test(name: 'nested acquisition unwinds only the outer reservation') {
-    expect_error(type: Conflict, contains: 'Slot in use') {
-      @with_slot($slot, fn(current) => @with_slot($current, @validate_batch))
+    capture(into: out) {
+      expect_error(type: Conflict, contains: 'Slot in use') {
+        @with_slot($slot, fn(current) => @with_slot($current, @validate_batch))
+      }
     }
     expect($slot.busy, same: false)
-    expect($slot.releases, same: 1)
+    expect($out, same: 'released intake')
   }
 }

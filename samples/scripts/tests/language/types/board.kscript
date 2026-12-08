@@ -1,0 +1,26 @@
+type Board {
+  squares: list = [1, 2, 3, 4]
+  name: string = 'start'
+
+  fn cleared_copy(): list {
+    $copy = .squares
+    $copy[0] = 0
+    return $copy
+  }
+
+  fn rename(to: string) {
+    .name = $to
+  }
+
+  fn bump(): int {
+    .squares[0] += 1
+    return .squares[0]
+  }
+
+  // Both bumps change this record: 1 becomes 2, then 3.
+  fn two_steps(): int {
+    $first = .bump()
+    .bump()
+    return .squares[0] * 10 + $first
+  }
+}
