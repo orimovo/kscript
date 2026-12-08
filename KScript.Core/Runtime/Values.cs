@@ -648,6 +648,8 @@ namespace KScript.Runtime
         public static string HtmlEscape(string s)
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
+            // Most text has nothing to escape: give it back as it is, without copying it.
+            if (s.AsSpan().IndexOfAny("<>&\"'") < 0) return s;
             var sb = new StringBuilder(s.Length + 8);
             foreach (char c in s)
             {

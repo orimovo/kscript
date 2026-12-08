@@ -1,5 +1,6 @@
 using KScript.Pages;
 using KScript.Runtime;
+using KScript.Syntax.Markup;
 
 namespace KScript.Tests;
 
@@ -159,6 +160,47 @@ public class RequestSetupTests
         Assert.Equal(1, PageParses.Count("/site/page-0.html"));
         PageParses.For("/site/one-more.html");
         Assert.Equal(0, PageParses.Count("/site/page-0.html"));
+        PageParses.Clear();
+    }
+
+    [Fact]
+    public void A_page_file_is_read_again_only_when_it_changes()
+    {
+        string folder = Directory.CreateTempSubdirectory("kept-text").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "list.html");
+            File.WriteAllText(path, "<p>one</p>");
+            string first = KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path);
+            Assert.Equal("<p>one</p>", first);
+            // Unchanged: the same text object, not a new read.
+            Assert.Same(first, KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path));
+
+            // A new size, or the same size written later, is read again.
+            File.WriteAllText(path, "<p>three</p>");
+            Assert.Equal("<p>three</p>", KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path));
+            File.WriteAllText(path, "<p>seven</p>");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+            Assert.Equal("<p>seven</p>", KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path));
+
+            File.Delete(path);
+            Assert.Null(KScript.Runtime.Dependencies.DependencyTrace.ReadTextKept(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_page_text_is_found_again_by_the_same_string_or_an_equal_one()
+    {
+        PageParses parses = PageParses.For("/site/same-string.html");
+        string text = "{ $item.name }";
+        DecodedText first = parses.Text(3, text);
+        Assert.Same(first, parses.Text(3, text));
+        // A string built this request with the same characters finds the same text object.
+        Assert.Same(first, parses.Text(3, new string(text.AsSpan())));
         PageParses.Clear();
     }
 }
