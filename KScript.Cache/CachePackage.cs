@@ -296,6 +296,13 @@ namespace KScript.Caching
         private readonly object pruning = new object();
 
         /// <summary>
+        /// At least as many entries as the store holds: every write that may add one adds 1, and a real count resets it.
+        /// ConcurrentDictionary.Count takes every one of its locks, which past a few thousand entries costs tens of
+        /// microseconds, far more than the write; so the store is only counted when this says it may be over.
+        /// </summary>
+        private int atMost;
+
+        /// <summary>
         /// Past <see cref="MaxEntries"/>, drops the entries that ran out, then the ones that end soonest, down to
         /// <see cref="KeptAfterPrune"/>. Pruning reads every entry, so it makes room for many puts at once: pruning to
         /// exactly the limit made every put past it read and sort the whole store, and a script that kept more than
@@ -303,15 +310,18 @@ namespace KScript.Caching
         /// </summary>
         private void Prune(string kept)
         {
-            if (entries.Count <= MaxEntries) return;
+            if (Interlocked.Increment(ref atMost) <= MaxEntries) return;
             lock (pruning)
             {
-                if (entries.Count <= MaxEntries) return;
+                int count = entries.Count;
+                Volatile.Write(ref atMost, count);
+                if (count <= MaxEntries) return;
                 DateTime now = Clock();
                 foreach (var old in entries.Where(e => e.Value.Expires <= now).ToList()) entries.TryRemove(old);
                 int over = entries.Count - KeptAfterPrune;
                 if (over <= 0) return;
                 foreach (var old in entries.Where(e => e.Key != kept).OrderBy(e => e.Value.Expires ?? DateTime.MaxValue).Take(over).ToList()) entries.TryRemove(old);
+                Volatile.Write(ref atMost, entries.Count);
             }
         }
 
