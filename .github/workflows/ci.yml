@@ -93,22 +93,31 @@ jobs:
           # Docs and site text: only the Linux build, its tests and the docs translations read them.
           docs='^(docs/|site/|README\.md$|AGENTS\.md$|\.github/release-notes/)'
 
+          # Each filter reads the whole list into a variable. A reader that stops early (grep -q) makes the grep
+          # feeding it die of a broken pipe, which pipefail turns into "no match": a 104-file batch once skipped
+          # every build and test that way.
+          lines=$(printf '%s\n' "$files" | grep . || true)
+          code=$(printf '%s\n' "$lines" | grep -Ev "$not_dotnet" | grep . || true)
+          code_outside_vscode=$(printf '%s\n' "$code" | grep -Ev '^editors/vscode/' | grep . || true)
+          vscode_code=$(printf '%s\n' "$lines" | grep -E "$not_dotnet_vscode" || true)
+          not_docs=$(printf '%s\n' "$code" | grep -Ev "$docs" | grep . || true)
+          vscode_files=$(printf '%s\n' "$lines" | grep -E '^editors/vscode/' || true)
+          version_file=$(printf '%s\n' "$lines" | grep -x 'VERSION' || true)
+
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ]; then
             dotnet=true
-          elif printf '%s\n' "$files" | grep . | grep -Ev "$not_dotnet" | grep -E -v '^editors/vscode/' | grep -q . ||
-               printf '%s\n' "$files" | grep -Eq "$not_dotnet_vscode"; then
+          elif [ -n "$code_outside_vscode" ] || [ -n "$vscode_code" ]; then
             dotnet=true
           else
             dotnet=false
           fi
-          if [ "$dotnet" = true ] && [ "$count" -gt 0 ] && [ "$count" -lt 300 ] &&
-             ! printf '%s\n' "$files" | grep . | grep -Ev "$not_dotnet" | grep -Evq "$docs"; then
+          if [ "$dotnet" = true ] && [ "$count" -gt 0 ] && [ "$count" -lt 300 ] && [ -z "$not_docs" ]; then
             full=false
           else
             full=$dotnet
           fi
-          if [ "$full" = true ] || printf '%s\n' "$files" | grep -q '^editors/vscode/'; then vscode=true; else vscode=false; fi
-          if printf '%s\n' "$files" | grep -qx 'VERSION'; then release=true; else release=false; fi
+          if [ "$full" = true ] || [ -n "$vscode_files" ]; then vscode=true; else vscode=false; fi
+          if [ -n "$version_file" ]; then release=true; else release=false; fi
 
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
