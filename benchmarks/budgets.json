@@ -2637,6 +2637,10 @@
       "microseconds": 259.9,
       "bytes": 510119
     },
+    "statement fn": {
+      "microseconds": 1,
+      "bytes": 1220
+    },
     "statement for": {
       "microseconds": 23.3,
       "bytes": 17780

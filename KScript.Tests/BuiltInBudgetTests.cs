@@ -223,7 +223,6 @@ public class BuiltInBudgetTests
         "statement event",
         "statement field",
         "statement finally",
-        "statement fn",
         "statement item",
         "statement kscript",
         "statement listener",
