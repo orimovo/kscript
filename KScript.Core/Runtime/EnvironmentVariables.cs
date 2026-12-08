@@ -39,6 +39,7 @@ namespace KScript.Runtime
         public const string FastPasswordHashing = "KSCRIPT_FAST_PASSWORD_HASHING";
         public const string NoRegions = "KSCRIPT_NO_REGIONS";
         public const string NoTrees = "KSCRIPT_NO_TREES";
+        public const string BudgetShow = "KSCRIPT_BUDGET_SHOW";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
@@ -151,6 +152,13 @@ namespace KScript.Runtime
             new Variable("GITHUB_TOKEN", "Installing and updating", "requests go without a token",
                 "A GitHub token `kscript update` and `kscript ide install` send with their requests, so they aren't limited the way requests without one are, such as on a shared CI runner.",
                 "GITHUB_TOKEN=ghp_... kscript update", "/guide/install"),
+
+            new Variable(Timing.MachineSpeed.Variable, "Running scripts", "`budget` blocks in tests measure this machine's speed and scale their time limits by it",
+                "Set to `off` to check only the bytes a `budget` block allocates, not its time, such as on a machine too busy to time anything. Set to a number to use it as the slowdown instead of measuring one: `2` gives every block twice its `within:` time.",
+                "KSCRIPT_PERF_SCALE=off kscript test", "/guide/testing"),
+            new Variable(BudgetShow, "Running scripts", "a `budget` block prints nothing unless it fails",
+                "Set to `1` and every `budget` block in a test prints the time and bytes each call took, with the limits it was checked against, to help choose a block's `within:` and `allocates:`.",
+                "KSCRIPT_BUDGET_SHOW=1 kscript test tests/performance", "/guide/testing"),
 
             new Variable("CI", "Running scripts", "`kscript test` in a project runs only the tests a change since the last run can affect",
                 "Set by CI services such as GitHub Actions. When it is set (and not `false` or `0`), `kscript test` runs every test, as `--all` does.",

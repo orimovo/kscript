@@ -23,3 +23,7 @@ python3 benchmarks/run.py --kscript kscript=$(which kscript)
 Give `--kscript NAME=PATH` more than once to compare builds (a release and a build of your branch, say). `--only fib,loop` runs some of them, `--runs 5` takes the best of five runs, and `--json results.json` saves the times. Node and Go are used when they are installed; each Go program is built before it is timed, so its time leaves out the build. The runner checks that every language printed the same answer, so a faster run that gives a wrong one is reported.
 
 Each time is the whole process, from start to exit, so it includes starting up.
+
+## Budgets
+
+`budgets.json` here is different: it is what one call of each built-in cost when it was recorded, and CI fails when a call gets much slower or allocates more. See [Performance budgets](../docs/contributing.md#performance-budgets).

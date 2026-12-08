@@ -16,6 +16,19 @@ namespace KScript.Language.Tests
 
         private static MarkupElement Root(string text) => Assert.Single(Code(text).RootElements);
 
+        [Theory]
+        [InlineData("error TooBig extends Validation {}\n")]
+        [InlineData("error TooBig {}\n")]
+        [InlineData("model Box {}\n")]
+        public void AnEmptyBlockKeepsItsContentBetweenTheBraces(string source)
+        {
+            // The formatter and the checker find a block's '{' from its content; an empty {} used to report its
+            // content at the end of the line, as if there were no block.
+            MarkupElement e = Assert.Single(Root(source).ChildElements);
+            int open = source.IndexOf('{');
+            Assert.Equal(new KScript.Syntax.Text.TextSpan(open + 1, 0), e.ContentSpan);
+        }
+
         [Fact]
         public void ConditionalThrowKeepsTheGuardAndErrorFieldsAtTheirOriginalPositions()
         {
