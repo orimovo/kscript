@@ -247,6 +247,45 @@ namespace KScript.Language.Tests
             Assert.Equal(new[] { "KS6002:hidden" }, Unused(Analyzer.Analyze(files.ReadText(path), path, files)));
         }
 
+        [Theory]
+        // Each of these only shares the word: a variable, members, a named argument, a field, another file's own
+        // function of that name, a comment and a string.
+        [InlineData("$value = 1\necho $value + $row.value\n", false)]
+        [InlineData("echo $row->value()\necho @paint(value: 2)\n", false)]
+        [InlineData("type Box {\n  value: int\n\n  fn value() => .value\n}\n", false)]
+        [InlineData("// The value of it.\necho 'value' + \"no value here\"\n", false)]
+        // These use it: a call, a call through an alias, one in a callback and one put into a string.
+        [InlineData("echo value()\n", true)]
+        [InlineData("echo @lib.value()\n", true)]
+        [InlineData("echo [1, 2]->map(fn(n) => value($n))\n", true)]
+        [InlineData("echo \"{ value() } left\"\n", true)]
+        public void AFunctionIsOnlyLookedForWhereItsNameCanBeAUse(string other, bool used)
+        {
+            string path = At("common", "lib.kscript");
+            string text = "/// @public\nfn value(n: int = 1): int => $n\n";
+            MemoryFiles files = new MemoryFiles()
+                .Add(At("common", "kscript.json"), "{}")
+                .Add(path, text)
+                .Add(At("common", "main.kscript"), "import \"lib.kscript\" as lib\nimport \"lib.kscript\"\n" + other);
+            ProjectUsage.ClearCache();
+            Assert.Equal(used, ProjectUsage.Find(path, text, files).Uses("value", function: true));
+        }
+
+        [Fact]
+        public void AFileThatDoesNotParseIsNotCheckedForFunctionsOtherFilesDontCall()
+        {
+            // The ] not typed yet makes the type's methods read as the file's own functions: that is no time to say so.
+            string path = At("broken", "cell.kscript");
+            string text = "type Cell with [string {\n  fn reads(): string[] => []\n}\n";
+            MemoryFiles files = new MemoryFiles()
+                .Add(At("broken", "kscript.json"), "{}")
+                .Add(path, text)
+                .Add(At("broken", "main.kscript"), "echo 'reads'\n");
+            DocumentAnalysis analysis = Analyzer.Analyze(text, path, files);
+            Assert.Contains(analysis.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnusedFunction);
+        }
+
         [Fact]
         public void OneImporterIsNamed()
         {

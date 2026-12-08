@@ -101,6 +101,11 @@ namespace KScript.Language.Analysis
             // A library added with kscript lib add is someone else's code: what it exports is for whoever uses it, so
             // its functions and constants aren't reported as unused in the project that installed it.
             projectWide &= !InInstalledLibrary();
+            // While the file doesn't parse (a bracket not closed yet, a line half typed), its declarations aren't what
+            // its writer means: a type's methods read as functions of the file, say. Reading every other file for their
+            // uses costs a project's worth of analysis on each keystroke and finds nothing worth saying.
+            projectWide &= !result.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && d.Code is DiagnosticCodes.MarkupSyntax
+                or DiagnosticCodes.MismatchedEndTag or DiagnosticCodes.UnclosedElement or DiagnosticCodes.ExpressionSyntax or DiagnosticCodes.StatementSyntax);
 
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
@@ -281,7 +286,7 @@ namespace KScript.Language.Analysis
             foreach (Symbol fn in candidates)
             {
                 ProjectUses uses = project();
-                if (uses.Uses(fn.ProjectUseName))
+                if (uses.Uses(fn.ProjectUseName, function: true))
                 {
                     continue;
                 }
@@ -487,7 +492,7 @@ namespace KScript.Language.Analysis
                     (int, string) key = (fn.Span.Start, p.Name);
                     bool nested = fn.Parent?.Name == "fn";
                     bool callsKnown = nested || ((fn.Parent == null || fn.Parent.Name == "kscript")
-                        && project != null && !project().Uses(fn.GetAttributeValue("name")?.Trim()));
+                        && project != null && !project().Uses(fn.GetAttributeValue("name")?.Trim(), function: true));
                     List<QuickFix> fixes = new List<QuickFix>();
                     if (callsKnown && i == parameters.Count - 1 && !callArguments.ContainsKey(key))
                     {
