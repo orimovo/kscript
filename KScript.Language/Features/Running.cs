@@ -163,7 +163,7 @@ namespace KScript.Language.Features
                 int uses = analysis.ReferencesTo(fn).Count(r => !r.IsDeclaration);
                 // Other files are only read for a function this file never calls, as the unused check does.
                 bool elsewhere = uses == 0
-                    && (project ??= ProjectUsage.Find(analysis.Path, analysis.Source.Text, Files, Catalog)).Uses(fn.ProjectUseName);
+                    && (project ??= ProjectUsage.Find(analysis.Path, analysis.Source.Text, Files, Catalog)).Uses(fn.ProjectUseName, function: true);
                 string title = uses == 1 ? "1 use" : uses > 1 ? uses + " uses" : elsewhere ? "used in other files" : null;
                 if (title != null)
                 {

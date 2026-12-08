@@ -680,6 +680,14 @@ namespace KScript.Syntax
                     if (name.Kind != TokenKind.Identifier)
                     {
                         Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a method name after '{t.Text}'.");
+                        // $names->‸($key, 1) while the name is being written: its arguments are still read, so the
+                        // names in them and around them stay known.
+                        if (name.Is("(") && name.Span.Start == nameStart)
+                        {
+                            ArgumentList pending = ParseArguments();
+                            node = new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, ArgumentList = pending, Span = TextSpan.FromBounds(node.Span.Start, pending.Span.End) };
+                            continue;
+                        }
                         return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
                     }
                     Advance();
@@ -728,15 +736,21 @@ namespace KScript.Syntax
                 if (t.Is(".") || t.Is("?."))
                 {
                     Token name = Peek(1);
-                    if (name.Kind != TokenKind.Identifier || (textMode && name.Span.Start != t.Span.End))
+                    // The name goes on the dot's line: `$row.` at a line's end doesn't read the next line's first word.
+                    bool nameOnLine = name.Span.Start == t.Span.End || !source.AsSpan(t.Span.End, Math.Max(0, Math.Min(name.Span.Start, source.Length) - t.Span.End)).Contains('\n');
+                    if (name.Kind != TokenKind.Identifier || !nameOnLine || (textMode && name.Span.Start != t.Span.End))
                     {
                         if (textMode)
                         {
                             return node;
                         }
                         Advance();
-                        Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a field name after '{t.Text}'.");
-                        return new MemberNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(t.Span.End, 0), NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, t.Span.End) };
+                        Error(name.Span.Length > 0 && nameOnLine ? name.Span : t.Span, $"Expected a field name after '{t.Text}'.");
+                        node = new MemberNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(t.Span.End, 0), NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, t.Span.End) };
+                        // $robot.‸->blocks_to(...) while the name is being written: the chain after it still reads
+                        // from the member, so the editor keeps knowing what $robot is.
+                        if (name.Is("->") || name.Is("?->")) continue;
+                        return node;
                     }
                     Advance();
                     Advance();

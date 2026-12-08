@@ -60,7 +60,7 @@ namespace KScript.Language.Analysis
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);
                     // .name in a script loop's body reads the item (the value, in each="key, value").
-                    if (i == names.Count - 1 && names.Count <= 2 && Kind == DocumentKind.Script) loopItems[e] = (e.ContentSpan, symbol);
+                    if (i == names.Count - 1 && names.Count <= 2 && Kind == DocumentKind.Script) { loopItems[e] = (e.ContentSpan, symbol); result.LoopItems.Add((e.ContentSpan, symbol)); }
                 }
             }
 

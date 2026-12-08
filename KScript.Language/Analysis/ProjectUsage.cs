@@ -11,29 +11,35 @@ namespace KScript.Language.Analysis
     /// </summary>
     public sealed class ProjectUses
     {
-        private readonly Func<string, bool> uses;
+        private readonly Func<string, bool, bool> uses;
         private readonly Func<List<string>> importers;
         private readonly Dictionary<string, bool> answers = new Dictionary<string, bool>(StringComparer.Ordinal);
         private List<string> importerList;
 
-        internal ProjectUses(Func<string, bool> uses, Func<List<string>> importers)
+        internal ProjectUses(Func<string, bool, bool> uses, Func<List<string>> importers)
         {
             this.uses = uses;
             this.importers = importers;
         }
 
-        internal static ProjectUses None { get; } = new ProjectUses(_ => false, () => new List<string>());
+        internal static ProjectUses None { get; } = new ProjectUses((_, _) => false, () => new List<string>());
+
+        /// <summary>Every name counts as used elsewhere, and nothing imports the script: for a file that doesn't parse yet.</summary>
+        internal static ProjectUses All { get; } = new ProjectUses((_, _) => true, () => new List<string>());
 
         /// <summary>
         /// True when another file in the project uses the function, constant or method of the script that
         /// <paramref name="name"/> names (its <c>ProjectUseName</c>: <c>slugify</c>, <c>Entry-&gt;describe</c>, <c>Entry.value</c>).
+        /// With <paramref name="function"/>, the name is a function's: a <c>$name</c> variable, a <c>.name</c> or
+        /// <c>-&gt;name</c> member or a <c>name:</c> argument spells the word without using it.
         /// </summary>
-        public bool Uses(string name)
+        public bool Uses(string name, bool function = false)
         {
             if (string.IsNullOrEmpty(name)) return false;
-            if (!answers.TryGetValue(name, out bool used))
+            string key = function ? name + "\0fn" : name;
+            if (!answers.TryGetValue(key, out bool used))
             {
-                answers[name] = used = uses(name);
+                answers[key] = used = uses(name, function);
             }
             return used;
         }
@@ -111,7 +117,7 @@ namespace KScript.Language.Analysis
                 }
             }
 
-            bool Uses(string name)
+            bool Uses(string name, bool function)
             {
                 // A file can only use a name it spells: a call, a method call or a field read writes the name. The one
                 // exception is a <Resource> route, which reaches a controller's index, store, show, update and destroy.
@@ -121,10 +127,25 @@ namespace KScript.Language.Analysis
                 System.Text.RegularExpressions.Regex call = name.Contains("->", StringComparison.Ordinal)
                     ? new System.Text.RegularExpressions.Regex(@"(->|\.|\|>)\s*" + System.Text.RegularExpressions.Regex.Escape(word) + @"(?![A-Za-z0-9_])", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
                     : null;
+                // A function of the script is used by its bare name (value(), @value, @alias.value(), |> value). A $value
+                // variable, a .value, $row.value or ->value member, a value: argument or field, another fn value()
+                // declared, a comment line and a string's text share the word without using it. Without this, a script
+                // whose function has a common name (value, reads) has every file that writes the word analysed. Only
+                // .kscript files are read this way, where a name is spelled as written.
+                System.Text.RegularExpressions.Regex bare = call == null && function && name.IndexOf('.') < 0
+                    ? new System.Text.RegularExpressions.Regex(@"(?<![A-Za-z0-9_$>])(?<!\$[A-Za-z0-9_.]*\.)(?<!(^|[\s(\[{,])\.)(?<!\bfn[ \t]+)" + System.Text.RegularExpressions.Regex.Escape(word) + @"(?![A-Za-z0-9_:])", System.Text.RegularExpressions.RegexOptions.Multiline)
+                    : null;
                 foreach ((string file, string other, _) in candidates)
                 {
-                    bool mentions = other.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0 && (call == null || call.IsMatch(other));
+                    bool mentions = other.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
                     files.Scanned(file, word, mentions);
+                    if (mentions && ((call != null && !call.IsMatch(other))
+                        || (bare != null && file.EndsWith(".kscript", StringComparison.OrdinalIgnoreCase) && !bare.IsMatch(WithoutWording(other)))))
+                    {
+                        // The word is there but not as a use: kept as an answer only while the file's text stays the same.
+                        files.Used(file, other);
+                        mentions = false;
+                    }
                     if (!mentions && resource != null)
                     {
                         mentions = other.IndexOf(resource, StringComparison.OrdinalIgnoreCase) >= 0;
@@ -161,6 +182,16 @@ namespace KScript.Language.Analysis
 
             return new ProjectUses(Uses, Importers);
         }
+
+        /// <summary>A line that is only a comment, a single-quoted string, or a double-quoted one with nothing put in it.</summary>
+        private static readonly System.Text.RegularExpressions.Regex Wording =
+            new System.Text.RegularExpressions.Regex(@"^[ \t]*//.*$|'[^'\n]*'|""[^""{}\n]*""", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// A script's text with its wording emptied: each line that holds only a comment (a doc comment, say), and the
+        /// text of each string that runs no code. A string with { } in it is kept whole, since what it puts in is code.
+        /// </summary>
+        private static string WithoutWording(string text) => Wording.Replace(text, string.Empty);
 
         /// <summary>The name as another file writes it: a method's or field's own name, without its type.</summary>
         private static string SpelledName(string name)
