@@ -1,0 +1,41 @@
+type Point {
+  x: number
+  y: number
+  /// The two points added together.
+  operator +(other: Point): Point => Point(x: .x + $other.x, y: .y + $other.y)
+  /// The point moved back by another.
+  operator -(other: Point): Point => Point(x: .x - $other.x, y: .y - $other.y)
+  /// The point scaled.
+  operator *(times: number): Point => Point(x: .x * $times, y: .y * $times)
+  /// The point turned round.
+  operator -(): Point => Point(x: -.x, y: -.y)
+}
+
+describe(name: 'Operators on your own types') {
+  test(name: 'a type says what + and * do for its records') {
+    $a = Point(x: 1, y: 2)
+    $b = Point(x: 3, y: 4)
+    expect($a + $b, same: Point(x: 4, y: 6))
+    expect($a * 3, same: Point(x: 3, y: 6))
+    expect(($a + $b) * 2, same: Point(x: 8, y: 12))
+  }
+
+  test(name: 'unary minus runs operator -() and binary minus runs operator -(other)') {
+    $a = Point(x: 1, y: 2)
+    expect(-$a, same: Point(x: -1, y: -2))
+    expect($a - Point(x: 1, y: 1), same: Point(x: 0, y: 1))
+  }
+
+  test(name: '+= and a fold use the operator too') {
+    $sum = Point(x: 0, y: 0)
+    for step in 1..=3 {
+      $sum += Point(x: $step, y: 1)
+    }
+    expect($sum, same: Point(x: 6, y: 3))
+    $points = [Point(x: 1, y: 1), Point(x: 2, y: 2)]
+    expect(
+      $points->reduce(fn(all, point) => $all + $point),
+      same: Point(x: 3, y: 3)
+    )
+  }
+}

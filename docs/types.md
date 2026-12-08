@@ -1186,6 +1186,36 @@ echo $counter->total()
 
 `private` is about what other code may use. It isn't secrecy: the state of a [live component](components.md) travels to the browser and back, signed, whether it is private or not.
 
+## Operators on your own types
+
+A type can say what `+`, `-`, `*`, `/`, `%` and `**` do for its values. Write `operator` and the symbol where a method's `fn` and name would go. The value on the left of the operator is the record the method runs on, and the value on the right is its one argument.
+
+```kscript
+type Point {
+  x: number
+  y: number
+
+  operator +(other: Point): Point => Point(x: .x + $other.x, y: .y + $other.y)
+  operator *(times: number): Point => Point(x: .x * $times, y: .y * $times)
+  operator -(): Point => Point(x: -.x, y: -.y)
+}
+
+$start = Point(x: 1, y: 2)
+$step = Point(x: 3, y: 4)
+
+echo $start + $step // { x: 4, y: 6 } because + runs Point's operator +
+echo $step * 2 // { x: 6, y: 8 } because the number goes to times
+echo -$start // { x: -1, y: -2 } because a minus with nothing on its left runs operator -()
+```
+
+- `+=`, `-=` and the other short assignments use the operator too, so `$total += $step` adds the two points.
+- The parameter's type is checked like any method's. `$start + 'north'` is an error that says `Point's operator + takes a Point`.
+- The record has to be on the left. `2 * $step` is an error that suggests `$step * 2`, because the number has no operator for a Point.
+- An operator the type doesn't declare is an error that lists the ones it does, such as `Point has no operator /: it has +, *, -()`.
+- `operator -()` takes nothing and runs for `-$point`. A type can declare it next to `operator -(other: Point)`, which runs for `$a - $b`.
+- Comparisons (`==`, `<`) and `and`/`or` can't be declared. Two records are equal when their fields are, and sorting takes a `by:` function.
+- Hover on an operator in the editor shows the operator's doc comment, and Go to Definition jumps to it.
+
 ## Types read from text
 
 A type with fields and a `pattern` can be made from text. The pattern's named groups fill the fields of the same name, and each one is converted to its field's type. `fn` inside a type adds a method, which sees the fields:
