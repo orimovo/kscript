@@ -195,7 +195,8 @@ namespace KScript.Language.Analysis
                 case MapNode map:
                 {
                     TypeShape shape = new TypeShape(KType.Map);
-                    foreach (MapEntryNode entry in map.Entries)
+                    // A computed key ({ [$name]: 1 }) isn't known until the map is made, so only written keys are fields.
+                    foreach (MapEntryNode entry in map.Entries.Where(entry => entry.KeyExpr == null))
                     {
                         shape.Fields.TryAdd(entry.Key, new FieldInfo(entry.Key, Infer(entry.Value, region), region.Source.ToSource(entry.KeySpan)));
                     }
