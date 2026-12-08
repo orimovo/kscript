@@ -646,6 +646,7 @@
 "iR3ZIbSwpwsyuAMgNpKwIq":"метод logger",
 "iYTmbtheEtH4Cz_rW5TjXa":"Установленные исходные библиотеки по имени папки. kscript lib add записывает точную ревизию; kscript lib restore…",
 "iYVksZFtVrdATbkruaBrHX":"инструкция",
+"iZlKoR4tMrsBzRXBuQPN9g":"Новый словарь с добавленными ключами other; ключи, которые есть в обоих, объединяются через fn(mine, theirs, key).",
 "i_vKiI2wTLIdP3CnoaERFn":"обработчик страницы",
 "ibA75Yk8FKTBumpzF6YyQ6":"Запускает другой скрипт отдельно и возвращает результат: { output, code, error }. output — это то, что он вывел…",
 "ic7ZM_K1m-jUtDPNoZJ96Y":"команда в KScript.Net",
