@@ -101,19 +101,21 @@ namespace KScript.Language.Analysis
             // A library added with kscript lib add is someone else's code: what it exports is for whoever uses it, so
             // its functions and constants aren't reported as unused in the project that installed it.
             projectWide &= !InInstalledLibrary();
+            ProjectUses project = null;
             // While the file doesn't parse (a bracket not closed yet, a line half typed), its declarations aren't what
             // its writer means: a type's methods read as functions of the file, say. Reading every other file for their
-            // uses costs a project's worth of analysis on each keystroke and finds nothing worth saying.
-            projectWide &= !result.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && d.Code is DiagnosticCodes.MarkupSyntax
+            // uses would cost a project's worth of analysis on each keystroke, so each counts as used elsewhere until
+            // it parses. A parameter its body never reads is still said, with the fixes only a look at the callers allows:
+            // that asks about one function, not every one.
+            bool parses = !result.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && d.Code is DiagnosticCodes.MarkupSyntax
                 or DiagnosticCodes.MismatchedEndTag or DiagnosticCodes.UnclosedElement or DiagnosticCodes.ExpressionSyntax or DiagnosticCodes.StatementSyntax);
-
-            ProjectUses project = null;
-            ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
+            ProjectUses Callers() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
+            ProjectUses Project() => parses ? Callers() : ProjectUses.All;
 
             CheckEntryFunction();
             HashSet<Symbol> unusedFunctions = projectWide ? CheckUnusedFunctions(Project) : new HashSet<Symbol>();
             CheckUnusedVariables(projectWide, Project);
-            CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
+            CheckUnusedParameters(unusedFunctions, projectWide ? Callers : null);
             CheckUnusedImports();
             CheckLostChanges();
         }

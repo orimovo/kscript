@@ -24,6 +24,9 @@ namespace KScript.Language.Analysis
 
         internal static ProjectUses None { get; } = new ProjectUses((_, _) => false, () => new List<string>());
 
+        /// <summary>Every name counts as used elsewhere, and nothing imports the script: for a file that doesn't parse yet.</summary>
+        internal static ProjectUses All { get; } = new ProjectUses((_, _) => true, () => new List<string>());
+
         /// <summary>
         /// True when another file in the project uses the function, constant or method of the script that
         /// <paramref name="name"/> names (its <c>ProjectUseName</c>: <c>slugify</c>, <c>Entry-&gt;describe</c>, <c>Entry.value</c>).

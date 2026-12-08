@@ -61,8 +61,11 @@ namespace KScript.Language.Features
                     ReplaceSpan = replace,
                     SortText = n.ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
                 }));
-                // A name the enum hasn't is the record's own (fn current(): NoteColor => .color), so its members follow.
-                if (self == null || slot.Enum == null) return items;
+                // The slot's words win (@mark(s: .‸) offers Status's). Once what is typed starts none of them, the name
+                // is the record's own (fn current(): NoteColor => .co‸ reads .color), so its members are offered.
+                string typed = text.Substring(wordStart, offset - wordStart);
+                if (self == null || slot.Enum == null || typed.Length == 0
+                    || slot.Words.Any(w => w.StartsWith(typed, StringComparison.OrdinalIgnoreCase))) return items;
                 slot = new DotSlot(null, null, self);
             }
             if (slot.Owner == null) return items;
