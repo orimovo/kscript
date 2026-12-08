@@ -24,7 +24,8 @@ namespace KScript.Language.Features
             MatchNode match = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MatchNode>()
                 .Where(m => m.Subject != null && m.Subject.Span.End < lineStart && m.Span.Start < index && (index < m.Span.End || m.Span.End == text.Length))
                 .OrderBy(m => m.Span.Length).FirstOrDefault();
-            if (match == null || InferAt(analysis, region, match.Subject) is not { ValueChoices: { Count: > 0 } choices }) return null;
+            if (match == null || InsideArmBrackets(text, match.Subject.Span.End, lineStart)) return null;
+            if (InferAt(analysis, region, match.Subject) is not { ValueChoices: { Count: > 0 } choices }) return null;
             var used = match.Arms.SelectMany(a => a.Patterns).OfType<LiteralNode>().Where(l => !(l.Span.Start <= index && index <= l.Span.End))
                 .Select(l => l.Value).ToHashSet(StringComparer.Ordinal);
             int end = index;
@@ -41,6 +42,30 @@ namespace KScript.Language.Features
                 ReplaceSpan = replace,
                 SortText = "000" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
             }).ToList();
+        }
+
+        /// <summary>
+        /// True when <paramref name="lineStart"/> is inside brackets an arm opened (<c>.north =&gt; Point(</c> then a
+        /// new line), where the arm's value goes on rather than a new arm starting.
+        /// </summary>
+        private static bool InsideArmBrackets(string text, int from, int lineStart)
+        {
+            int depth = 0;
+            char quote = '\0';
+            for (int i = from; i < lineStart && i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quote != '\0')
+                {
+                    if (c == quote) quote = '\0';
+                    continue;
+                }
+                if (c is '\'' or '"' or '`') quote = c;
+                else if (c is '(' or '[' or '{') depth++;
+                else if (c is ')' or ']' or '}') depth--;
+            }
+            // The match's own { is one level.
+            return depth > 1;
         }
     }
 }

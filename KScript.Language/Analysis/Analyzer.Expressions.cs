@@ -621,8 +621,13 @@ namespace KScript.Language.Analysis
                 if (lambdaParameters != null && arg.Value is LambdaNode lambda)
                 {
                     // ->map(.name): each item's field.
+                    // Where a value fits too (->index_of(.facing)), a name the item hasn't is the record's or loop item's.
                     if (lambda.DotName != null && lambdaParameters.Length > 0)
-                        result.DotSlots[region.Source.ToSource(lambda.Span.Start)] = new DotSlot(null, null, lambdaParameters[0], Item: true);
+                    {
+                        int dotAt = region.Source.ToSource(lambda.Span.Start);
+                        result.DotSlots[dotAt] = new DotSlot(null, null, lambdaParameters[0], Item: true,
+                            Others: valueOrFunction ? OwnersAt(scope, dotAt) : null);
+                    }
                     AnalyzeLambda(lambda, region, scope, lambdaParameters);
                     continue;
                 }

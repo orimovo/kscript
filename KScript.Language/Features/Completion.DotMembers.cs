@@ -31,33 +31,52 @@ namespace KScript.Language.Features
             // $post.title, @f().x, [1].y, 'a'.b, 1..5: a dot after a value reads from that value. After a word and a
             // space (echo .id, return .name, in .tags) it starts its own value.
             if (Lexer.IsIdentChar(previous) && (before == dot || !AfterKeyword(text, before))
-                || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '?' or '$' or '@') return null;
+                || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '$' or '@'
+                // $user?.‸ reads from the value; a ternary's ? .‸ with a space starts a value of its own.
+                || previous == '?' && before == dot) return null;
             int wordEnd = offset;
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
 
             // A dot in text (a mask's ```text rows, 'a.b') is a character, not a member.
             if (InStringToken(analysis, dot)) return null;
-            DotSlot slot = SlotOfDot(analysis, dot, wordStart == wordEnd);
+            DotSlot slot = SlotOfDot(analysis, dot, wordStart == wordEnd, out DocumentAnalysis read);
+            TypeShape self = read.ScopeAt(dot)?.Lookup("this", dot)?.Shape ?? analysis.ScopeAt(dot)?.Lookup("this", dot)?.Shape;
+            // Nothing says yet what the dot reads (.‸ = 1, .‸[$at], an item function of no known type): in a method or
+            // a loop, a name the record or the loop's item has is theirs, as it runs.
+            if (slot == null || slot.Words == null && slot.Owner == null || slot.Item && slot.Others == null && IsUnknown(slot.Owner))
+            {
+                List<TypeShape> around = OwnersAround(read, dot, self);
+                if (around.Count > 0) slot = new DotSlot(null, null, around[0], Others: around.Skip(1).ToList());
+            }
             if (slot == null) return null;
+            var items = new List<CompletionItem>();
             if (slot.Words != null)
-                return slot.Words.Select((w, n) => new CompletionItem
+            {
+                items.AddRange(slot.Words.Select((w, n) => new CompletionItem
                 {
                     Label = w,
                     Kind = CompletionKind.Value,
                     Detail = slot.Enum != null ? $"{slot.Enum.Name}.{w}" : null,
                     ReplaceSpan = replace,
                     SortText = n.ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
-                }).ToList();
-            if (slot.Owner == null) return new List<CompletionItem>();
-            var items = new List<CompletionItem>();
-            // In a loop: the item's members first, then the outer loops' and the record's that it hasn't (what .name would read).
-            IEnumerable<TypeShape> owners = new[] { slot.Owner }.Concat(slot.Item ? Enumerable.Empty<TypeShape>() : slot.Others ?? Array.Empty<TypeShape>());
+                }));
+                // The slot's words win (@mark(s: .‸) offers Status's). Once what is typed starts none of them, the name
+                // is the record's own (fn current(): NoteColor => .co‸ reads .color), so its members are offered.
+                string typed = text.Substring(wordStart, offset - wordStart);
+                if (self == null || slot.Enum == null || typed.Length == 0
+                    || slot.Words.Any(w => w.StartsWith(typed, StringComparison.OrdinalIgnoreCase))) return items;
+                slot = new DotSlot(null, null, self);
+            }
+            if (slot.Owner == null) return items;
+            // In a loop: the item's members first, then the outer loops' and the record's that it hasn't (what .name
+            // would read). An item function where a value fits too (->index_of(.facing)) also takes the record's.
+            IEnumerable<TypeShape> owners = new[] { slot.Owner }.Concat(slot.Others ?? (IEnumerable<TypeShape>)Array.Empty<TypeShape>())
+                .Where(o => !IsUnknown(o)).Distinct();
             int after = wordEnd;
             while (after < text.Length && text[after] is ' ' or '\t') after++;
             bool existingArguments = after < text.Length && text[after] == '(';
-            int rank = 0;
-            TypeShape self = analysis.ScopeAt(dot)?.Lookup("this", dot)?.Shape;
+            int rank = items.Count > 0 ? 1 : 0;
             foreach (TypeShape owner in owners)
             {
                 foreach (FieldInfo field in owner.Fields.Values)
@@ -67,10 +86,11 @@ namespace KScript.Language.Features
                 }
                 // Then its methods: .upper() calls the item's method as ->upper() does, so a loop over text, numbers or
                 // dates offers theirs, and a record's own methods come with the built-in ones.
-                IEnumerable<Symbol> own = slot.Item ? Enumerable.Empty<Symbol>() : owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
+                IEnumerable<Symbol> own = slot.Item && ReferenceEquals(owner, slot.Owner) ? Enumerable.Empty<Symbol>() : owner.Methods.Values.Concat(analysis.ExtensionMethodsFor(owner));
                 foreach (Symbol method in own.GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First()))
                 {
-                    if (items.Any(i => i.Label == method.Name)) continue;
+                    // operator +(other) is called by writing +, never .+().
+                    if (method.Name.Length == 0 || !Lexer.IsIdentStart(method.Name[0]) || items.Any(i => i.Label == method.Name)) continue;
                     items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = $"{rank}1{method.Name}" });
                 }
                 if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
@@ -97,6 +117,19 @@ namespace KScript.Language.Features
             return items;
         }
 
+        private static bool IsUnknown(TypeShape shape) =>
+            shape == null || ReferenceEquals(shape, TypeShape.Unknown) || shape.Type == KType.Any && shape.Fields.Count == 0 && shape.Methods.Count == 0 && shape.Kind == null && !shape.Declared;
+
+        /// <summary>What a <c>.name</c> at <paramref name="dot"/> can read when no slot says: the items of the loops around it, innermost first, then the record.</summary>
+        private static List<TypeShape> OwnersAround(DocumentAnalysis analysis, int dot, TypeShape self)
+        {
+            var owners = analysis.LoopItems
+                .Where(l => l.Body.Start <= dot && dot <= l.Body.End).OrderBy(l => l.Body.Length)
+                .Select(l => l.Item.Shape).Where(s => !IsUnknown(s) && (s.Fields.Count > 0 || s.Methods.Count > 0)).ToList();
+            if (!IsUnknown(self)) owners.Add(self);
+            return owners;
+        }
+
         /// <summary>True when the word ending at <paramref name="end"/> is a keyword (echo, return, in, and), not a value's name.</summary>
         private static bool AfterKeyword(string text, int end)
         {
@@ -121,14 +154,15 @@ namespace KScript.Language.Features
         }
 
         /// <summary>What the checker read the dot at <paramref name="dot"/> as. With no name after it yet, the dot reads as a placeholder name would.</summary>
-        private DotSlot SlotOfDot(DocumentAnalysis analysis, int dot, bool empty)
+        private DotSlot SlotOfDot(DocumentAnalysis analysis, int dot, bool empty, out DocumentAnalysis read)
         {
+            read = analysis;
             if (Slot(analysis, dot) is DotSlot slot) return slot;
             if (!empty) return null;
             const string placeholder = "dot_member_placeholder";
             string text = analysis.Source.Text.Insert(dot + 1, placeholder);
-            DocumentAnalysis filled = Analyzer.Analyze(text, analysis.Path, Files, Catalog, null, projectWide: false);
-            return Slot(filled, dot);
+            read = Analyzer.Analyze(text, analysis.Path, Files, Catalog, null, projectWide: false);
+            return Slot(read, dot);
         }
 
         /// <summary>

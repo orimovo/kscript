@@ -1525,6 +1525,10 @@ namespace KScript.Language.Features
             }
 
             TypeShape receiver = target == null ? TypeShape.Unknown : InferAt(analysis, region, target);
+            // $authors[$name]->books()->‸: a value the editor can't type, but the method's name is one of the
+            // program's own types': what that method gives, when every such method gives the same.
+            if (target is MethodCallNode { Name.Length: > 0 } called && IsUnknownValue(receiver) && OwnMethodResult(analysis, called.Name, replace.Start) is TypeShape given)
+                receiver = given;
             TextChange sigil = null;
             if (target is IdentifierNode bare && BareVariable(analysis, region, bare) is Symbol variable)
             {
@@ -1542,6 +1546,12 @@ namespace KScript.Language.Features
                 // A call whose result the editor can't type (@sql(...), $x->first()): only the methods every value
                 // has, rather than every type's, which would offer ->start_of() on a row.
                 items.RemoveAll(i => i.Kind == CompletionKind.Method && Catalog.GetMethods(i.Label).ToList() is { Count: > 0 } found && found.All(m => m.ReceiverType != KType.Any));
+            }
+            if (IsUnknownValue(receiver))
+            {
+                // A value the editor can't type ($cells[$at], an untyped fn's item) may be any of the program's own
+                // types, so their methods are offered too, after the built-in ones, as hover finds them by name.
+                items.AddRange(OwnTypeMethods(analysis, replace, existingArguments).Where(i => !items.Any(o => o.Label == i.Label)));
             }
 
             if (target is IdentifierNode named && analysis.ScopeAt(region.Source.ToSource(named.Span.Start))
@@ -1591,6 +1601,43 @@ namespace KScript.Language.Features
         /// True when <paramref name="target"/> is a call whose result has no known type. A variable of no known type
         /// keeps every method, since what it holds comes from the script; a call's result is what its method gives.
         /// </summary>
+        private static bool IsUnknownValue(TypeShape receiver) =>
+            receiver.Type == KType.Any && receiver.Kind == null && !receiver.Declared && receiver.Fields.Count == 0 && receiver.Methods.Count == 0;
+
+        /// <summary>The methods of the types this file can see (its own, imported, the project's natives and models).</summary>
+        private static IEnumerable<CompletionItem> OwnTypeMethods(DocumentAnalysis analysis, TextSpan replace, bool existingArguments)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Symbol type in analysis.ScopeAt(replace.Start).VisibleAt(replace.Start))
+            {
+                if (type.Shape?.Instance is not TypeShape instance) continue;
+                foreach (Symbol m in instance.Methods.Values)
+                {
+                    if (m.Name.Length == 0 || !Lexer.IsIdentStart(m.Name[0]) || !seen.Add(m.Name)) continue;
+                    yield return new CompletionItem
+                    {
+                        Label = m.Name,
+                        Kind = CompletionKind.Method,
+                        Detail = type.Name + "->" + m.TypedSignature,
+                        Documentation = m.Description,
+                        InsertText = existingArguments ? m.Name : m.Name + (m.Parameters.Count == 0 ? "()" : "($1)"),
+                        IsSnippet = !existingArguments,
+                        ReplaceSpan = replace,
+                        SortText = "9" + m.Name,
+                    };
+                }
+            }
+        }
+
+        /// <summary>What the program's own types' methods called <paramref name="name"/> give, when they all give the same known shape.</summary>
+        private static TypeShape OwnMethodResult(DocumentAnalysis analysis, string name, int offset)
+        {
+            List<TypeShape> results = analysis.ScopeAt(offset).VisibleAt(offset)
+                .Select(t => t.Shape?.Instance?.Methods is { } methods && methods.TryGetValue(name, out Symbol m) ? m.ReturnShape : null)
+                .Where(r => r != null).Distinct().ToList();
+            return results.Count == 1 && !IsUnknownValue(results[0]) ? results[0] : null;
+        }
+
         private static bool UntypedResult(ExprNode target, TypeShape receiver) =>
             target is MethodCallNode or CommandCallNode or CallNode && receiver.Type == KType.Any && receiver.Kind == null && !receiver.Declared;
 
@@ -1605,6 +1652,8 @@ namespace KScript.Language.Features
             var extensions = analysis.ExtensionMethodsFor(receiver);
             List<Symbol> added = (receiver.RefinementBase != null ? receiver.Methods.Values.Concat(extensions) : extensions.Concat(receiver.Methods.Values))
                 .GroupBy(m => m.Name, StringComparer.Ordinal).Select(g => g.First())
+                // operator +(other) is called by writing +, never ->+().
+                .Where(m => m.Name.Length > 0 && Lexer.IsIdentStart(m.Name[0]))
                 .Where(m => InsideType(analysis, Analyzer.PrivateOwner(receiver, m.Name, method: true), replace.Start)).ToList();
             var names = new HashSet<string>(added.Select(m => m.Name), StringComparer.OrdinalIgnoreCase);
             List<CompletionItem> items = added.Select(m => new CompletionItem
@@ -1879,7 +1928,11 @@ namespace KScript.Language.Features
                     break;
                 }
             }
-            if (expected is not ExpectedValueSlot slot || (!quoted && typed.Length > 0 && typed[0] is '$' or '@')) return null;
+            // $total, @sum(...) and -$total are values of their own, whose names or members are being typed.
+            string signed = typed.TrimStart('-', '+', '!', ' ');
+            if (expected is not ExpectedValueSlot slot || (!quoted && signed.Length > 0 && signed[0] is '$' or '@')) return null;
+            // .items->‸ and $list |> ‸: a method of the value is due, which the arrow's completion gives.
+            if (!quoted && (typed.Contains("->", StringComparison.Ordinal) || typed.Contains("|>", StringComparison.Ordinal))) return null;
             List<CompletionItem> items = ValueItems(analysis, slot, typed, replace, quoted);
             if (quoted) return items;
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);

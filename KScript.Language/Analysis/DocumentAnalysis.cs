@@ -115,6 +115,9 @@ namespace KScript.Language.Analysis
         /// <summary>What each leading dot was read as, by where the dot is: the words, the record or the item it picks a member of. Completion offers what fits.</summary>
         internal Dictionary<int, DotSlot> DotSlots { get; } = new Dictionary<int, DotSlot>();
 
+        /// <summary>Each script <c>for</c> loop's body and its item variable: <c>.name</c> in the body may read the item.</summary>
+        internal List<(TextSpan Body, Symbol Item)> LoopItems { get; } = new List<(TextSpan Body, Symbol Item)>();
+
         /// <summary>Each <c>.red</c> that is an enum's value, with what it stands for (<c>NoteColor.red</c>), for hover.</summary>
         internal List<(TextSpan Span, string Shown, Symbol Enum)> DotTargets { get; } = new List<(TextSpan, string, Symbol)>();
 
