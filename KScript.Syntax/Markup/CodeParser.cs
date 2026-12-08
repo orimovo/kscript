@@ -27,6 +27,13 @@ namespace KScript.Syntax.Markup
             "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default", "strict",
         };
 
+        /// <summary>
+        /// The statement words that end an if's condition. <see cref="DispatchedWords"/> without the words that only
+        /// continue a statement (catch, finally, else...), which never start the one statement of a one-line if.
+        /// </summary>
+        private static readonly HashSet<string> OneLineStatementWords = new HashSet<string>(
+            DispatchedWords.Except(new[] { "catch", "finally", "case", "when", "default", "strict", "else", "elif" }), StringComparer.Ordinal);
+
         static CodeParser()
         {
             string[] missing = Lexicon.Statements.Select(s => s.Word).Where(w => !DispatchedWords.Contains(w)).ToArray();
