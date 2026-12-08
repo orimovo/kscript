@@ -287,7 +287,7 @@ namespace KScript.Caching
         public override void Put(string key, object value, DateTime? expires)
         {
             entries[key] = (Copy(value), expires);
-            Prune();
+            Prune(key);
         }
 
         /// <summary>Entries a prune leaves, below <see cref="MaxEntries"/>, so the next prune is thousands of puts away.</summary>
@@ -299,9 +299,9 @@ namespace KScript.Caching
         /// Past <see cref="MaxEntries"/>, drops the entries that ran out, then the ones that end soonest, down to
         /// <see cref="KeptAfterPrune"/>. Pruning reads every entry, so it makes room for many puts at once: pruning to
         /// exactly the limit made every put past it read and sort the whole store, and a script that kept more than
-        /// 10,000 keys (a sheet's cells, say) slowed to a crawl.
+        /// 10,000 keys (a sheet's cells, say) slowed to a crawl. The key just written is never the one dropped.
         /// </summary>
-        private void Prune()
+        private void Prune(string kept)
         {
             if (entries.Count <= MaxEntries) return;
             lock (pruning)
@@ -311,7 +311,7 @@ namespace KScript.Caching
                 foreach (var old in entries.Where(e => e.Value.Expires <= now).ToList()) entries.TryRemove(old);
                 int over = entries.Count - KeptAfterPrune;
                 if (over <= 0) return;
-                foreach (var old in entries.OrderBy(e => e.Value.Expires ?? DateTime.MaxValue).Take(over).ToList()) entries.TryRemove(old);
+                foreach (var old in entries.Where(e => e.Key != kept).OrderBy(e => e.Value.Expires ?? DateTime.MaxValue).Take(over).ToList()) entries.TryRemove(old);
             }
         }
 
@@ -320,7 +320,7 @@ namespace KScript.Caching
             var replacement = (Copy(value), expires);
             while (true)
             {
-                if (entries.TryAdd(key, replacement)) { Prune(); return true; }
+                if (entries.TryAdd(key, replacement)) { Prune(key); return true; }
                 if (!entries.TryGetValue(key, out var current)) continue;
                 if (current.Expires == null || current.Expires > Clock()) return false;
                 if (entries.TryUpdate(key, replacement, current)) return true;
@@ -333,7 +333,7 @@ namespace KScript.Caching
             var entry = entries.AddOrUpdate(key, _ => (by, expires), (_, old) => old.Expires == null || old.Expires > now
                 ? (Number(key, old.Value) + by, expires ?? old.Expires)
                 : (by, expires));
-            Prune();
+            Prune(key);
             return (double)entry.Value;
         }
 
@@ -345,7 +345,7 @@ namespace KScript.Caching
             var entry = entries.AddOrUpdate(key, _ => (1d, expiresIfNew), (_, old) => old.Expires == null || old.Expires > now
                 ? (Number(key, old.Value) + 1, old.Expires)
                 : (1d, expiresIfNew));
-            Prune();
+            Prune(key);
             return ((double)entry.Value, entry.Expires);
         }
 
