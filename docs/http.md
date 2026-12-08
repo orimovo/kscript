@@ -938,7 +938,7 @@ Route files get the same checking and completion as scripts:
 
 ## How it runs
 
-The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server makes a worker for each request it is answering at the same moment. After a busy spell it keeps two workers per CPU core (at least four), and lets the others go once they have been idle for 30 seconds, so memory isn't held for good.
+The server answers routes with warm workers. A worker runs the route files and the scripts they import once, then answers one request after another: for each, it matches the route, runs the middleware and calls the controller. That is what keeps a route fast, because nothing is loaded again for a request. The server answers up to two requests a CPU core at the same moment, each with a worker of its own. More wait their turn, because more at once would only share the cores, unless the busy ones are only waiting (on a database, say): then more start. After a busy spell it keeps two workers per CPU core (at least four), and lets the others go once they have been idle for 30 seconds, so memory isn't held for good.
 
 A worker keeps a script's `const` values from one request to the next, so put anything slow to build, such as data read from a file, in a `const`. Every `$name` at the top of a script is made again for each request, so a value one request changes is never seen by the next:
 
@@ -960,3 +960,5 @@ fn show(id: int) {
 Each request is still its own: `$request`, `$session`, the route's parameters and what the middleware adds belong to that request alone. A request that fails (a `500`) leaves its worker behind, and the next request gets a new one. When you save a route file, or a script it imports, the workers start again with the new version on the next request.
 
 The route table is also kept between requests and rebuilt when a route file changes, so requests for static files and pages never run the route files. A request may take 5,000,000 evaluation steps, so an endless loop can't hang the server.
+
+With `--env production`, the server looks at the route files, views and pages for changes at most once a second, as PHP's opcache does, rather than on every request. A file you save is served within a second.
