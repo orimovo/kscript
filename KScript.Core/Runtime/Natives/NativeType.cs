@@ -51,6 +51,9 @@ namespace KScript.Runtime
         /// <summary>Arguments it takes where it is used, besides min, max, pattern, one_of and not: uuid(v: 4).</summary>
         public virtual IReadOnlyList<string> Options => Array.Empty<string>();
 
+        /// <summary>What each of <see cref="Options"/> does, by name: one sentence the editor shows where the option is written.</summary>
+        public virtual IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string>();
+
         /// <summary>Why a value breaks the options given where the type is used, such as ip(version: 4).</summary>
         public virtual IEnumerable<string> OptionProblems(object value, IReadOnlyDictionary<string, object> options) => Enumerable.Empty<string>();
 
@@ -160,6 +163,7 @@ namespace KScript.Runtime
             TakesBareWords = TakesBareWords,
             HasLiteralForm = HasLiteralForm,
             Options = Options,
+            OptionDescriptions = OptionDescriptions,
             JsonFormat = JsonFormat,
             Article = Article,
             Operators = Operators.Infos,

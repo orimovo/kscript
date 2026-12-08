@@ -29,6 +29,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "version" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["version"] = "4 or 6: the kind of address allowed." };
+
         public override IReadOnlyList<string> StringMethods => NativeTypes.Searchable.Concat(new[] { "split" }).ToArray();
 
         public override IReadOnlyList<string> Completions => new[] { "127.0.0.1", "0.0.0.0", "192.168.0.1", "::1" };

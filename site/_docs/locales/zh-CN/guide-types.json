@@ -357,6 +357,7 @@
 "daKv8D6TfJ9otqNFyeCvQl":"<a href=\"../guide/types/more-native-types.html\">更多原生类型</a>",
 "dclhuc7GysoiTEdvOPqXPt":"<a href=\"../guide/types/constructors.html\">构造函数</a>",
 "duPj6MDJ7uYPY3aLFKQmcI":"KScript 内置了一些有明确含义的文本类型，称为原生类型：<code>email</code>、<code>url</code>、<code>ip</code>、<code>country</code>、<code>duration</code>、<code>color</code>，以及<a href=\"../../guide/types.html#more-native-types\">其他二十多种</a>。这些类型的值在创建时会被检查和规范化，并且仍然可以当作文本使用。你也可以基于它们创建自己的类型。细化类型会为某一个类型添加规则，例如<code>type Age with [int] { min: 0; max: 150 }</code>。组合类型会把其他类型组合在一起，例如<code>type Admin with [User, Auditable]</code>。通过某个类型规则检查的值，可以用在任何需要该类型的地方。",
+"dxiah0SEo3CzpaKXTjlzaj":"<code>strength</code>和<code>strong</code>接受命名规则:<code>min</code>(默认为8)、<code>max</code>(长度)、<code>upper</code>、<code>lower</code>、<code>digit</code>和<code>symbol</code>(各自都必须满足)、<code>not common</code>(允许最常见的密码)、<code>not: [...]</code>(不得包含的单词,例如用户的名字)以及<code>score</code>(通过的最低分数,默认为3)。同样的规则也可以赋予类型,如<code>password(min: 12)</code>所示,这样就无法创建违反这些规则的密码。",
 "eNzi1cVih4ilNzqvHgynG8":"日期格式 · KScript 文档",
 "ePUs0HGCcel-fA_jsRAZDU":"<code>@read</code> 读取文件,因此它需要 <code>file_path</code>。若向其传入 csv 文本,如 <code>@read($prices)</code>,则会报错:&quot;The 'path' argument needs a file_path, but this is csv text, not a file.&quot; 其快速修复方式是改为直接读取该 csv:",
 "e_D_UB0MqfPCMuvTxXq8Ih":"<a class=\"prev\" href=\"../../guide/types/slash-paths.html\"><span>上一页</span>斜杠路径</a><a class=\"next\" href=\"../../guide/types/csv.html\"><span>下一页</span>CSV</a>",

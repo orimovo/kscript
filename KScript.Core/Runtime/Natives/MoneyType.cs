@@ -47,6 +47,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "rates" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["rates"] = "A map from incoming currency codes to the rates they convert at when added, such as { EUR: 0.85 }." };
+
         public override IReadOnlyList<string> StringMethods => Array.Empty<string>();
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

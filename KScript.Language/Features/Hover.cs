@@ -46,6 +46,10 @@ namespace KScript.Language.Features
             {
                 return headerWord;
             }
+            if (TypeArgumentHover(analysis, offset) is HoverResult typeArgument)
+            {
+                return typeArgument;
+            }
             if (TypeNameHover(analysis, offset) is HoverResult typeName)
             {
                 return typeName;
