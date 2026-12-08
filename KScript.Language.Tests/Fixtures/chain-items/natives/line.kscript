@@ -1,0 +1,13 @@
+import "../types/sum.kscript"
+
+/// One line of the day 7 input: a named point and how to find where it is.
+type Line with [string] {
+  pattern: /^(?<name>[A-Z]+) is .+$/
+  factory: try each $value |> AtLine, OffsetLine, BetweenLine
+
+  /// The point this line places: the name before `is`.
+  fn source(): string => .group('name')
+
+  /// Where the point is, given a way to find the points it is placed from.
+  fn sum(find: fn): Sum => Sum(x: 0, y: 0)
+}

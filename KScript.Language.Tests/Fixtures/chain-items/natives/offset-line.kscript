@@ -1,0 +1,9 @@
+import "../types/sum.kscript"
+
+/// `B is +17,-161 from A`: a point moved from another one.
+type OffsetLine with [Line] {
+  pattern: /^(?<name>[A-Z]+) is (?<dx>[+-]\d+),(?<dy>[+-]\d+) from (?<from>[A-Z]+)$/
+
+  fn sum(find: fn): Sum =>
+    $find(.group('from'))->moved(.group('dx')->to_int(), .group('dy')->to_int())
+}
