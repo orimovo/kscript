@@ -145,8 +145,14 @@ jobs:
           # On .NET 10 the publish has no trim or AOT warnings at all, so any warning fails the job.
           grep -o "warning IL[0-9]*: [^[]*" aot.log | sort -u > warnings.txt || true
           if [ -s warnings.txt ]; then echo "New trim or AOT warnings:"; cat warnings.txt; exit 1; fi
+          # Laid out as release.yml ships it: the lean kscript runs plain scripts and hands the rest to kscript-full,
+          # so every step below goes through the hand-over too.
+          dotnet publish KScriptLean/KScriptLean.csproj --configuration Release --runtime ${{ matrix.rid }} \
+            -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output lean > /dev/null
+          mv "aot/KScript${{ matrix.ext }}" "aot/kscript-full${{ matrix.ext }}"
+          cp "lean/KScriptLean${{ matrix.ext }}" "aot/kscript${{ matrix.ext }}"
           ls -l aot
-          echo "K=$PWD/aot/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
+          echo "K=$PWD/aot/kscript${{ matrix.ext }}" >> "$GITHUB_ENV"
 
       - name: Publish the single-file runtime
         run: |
