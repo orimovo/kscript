@@ -638,7 +638,7 @@ namespace KScript.Runtime
                 {
                     try
                     {
-                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of {Shown}").ToArray())[i];
                         TypeRef declared = plan.Types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                         Shapes.CheckText(value, declared, what);
                         // As Shapes.Convert, which asks the same of a built-in type before anything else; a value that
@@ -764,6 +764,9 @@ namespace KScript.Runtime
             return (args, given);
         }
 
+        /// <summary>How errors name the function: @name(), or operator + for a type's operator.</summary>
+        private string Shown => Name.Length > 0 && !KScript.Syntax.Lexer.IsIdentStart(Name[0]) ? $"operator {Name}" : $"@{Name}()";
+
         // "The 'n' argument of @f()" for each parameter, for errors: written once rather than on every call.
         private string[] argumentWords;
 
@@ -794,10 +797,10 @@ namespace KScript.Runtime
                 else if (value is DotMember { OnThis: true } own) value = own.Resolve();
                 try
                 {
-                    if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
+                    if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of {Shown}");
                     else if (p.Type != null)
                     {
-                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of {Shown}").ToArray())[i];
                         TypeRef declared = types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                         Shapes.CheckText(value, declared, what);
                         value = Shapes.Convert(interpreter, value, declared, what, Closure, Module);
@@ -958,7 +961,8 @@ namespace KScript.Runtime
         public KScriptHost Host => Interpreter.Host;
 
         /// <summary>How the call is shown in errors: @name() or ->name().</summary>
-        public string Display => display ??= IsMethod ? $"->{Name}()" : $"@{Name}()";
+        public string Display => display ??= Name.Length > 0 && !KScript.Syntax.Lexer.IsIdentStart(Name[0]) ? $"operator {Name}"
+            : IsMethod ? $"->{Name}()" : $"@{Name}()";
         private string display;
 
         public object Arg(int i) => i < Args.Count ? Args[i] : null;

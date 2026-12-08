@@ -322,6 +322,11 @@ namespace KScript.Language.Analysis
                 }
 
                 case UnaryNode unary:
+                    if (unary.Operator == "-" && result.DeclaredMethod(Infer(unary.Operand, region), CodeParser.NegateKey) is Symbol negate
+                        && negate.DeclaringElement?.GetAttribute("operator") != null)
+                    {
+                        return negate.ReturnShape; // operator -(): Point
+                    }
                     if (unary.Operator == "-" && NativeNegation(Infer(unary.Operand, region)) is NativeOperatorInfo negation)
                     {
                         return ShapeOfTypeName(negation.Result); // -1h is a duration
@@ -347,6 +352,11 @@ namespace KScript.Language.Analysis
                         // Each side once: a long chain of + would otherwise be inferred again and again.
                         TypeShape l = Infer(binary.Left, region);
                         TypeShape r = Infer(binary.Right, region);
+                        // operator +(other: Point): Point in a type: $a + $b gives what the left record's operator returns.
+                        if (result.DeclaredMethod(l, binary.Operator) is Symbol own && own.DeclaringElement?.GetAttribute("operator") != null)
+                        {
+                            return own.ReturnShape;
+                        }
                         if (NativeBinary(binary.Operator, l, r) is NativeOperatorInfo native)
                         {
                             // 1h + 30m is a duration, @now() + 1h a date, 1h / 15m a number: as the native type declares.

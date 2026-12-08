@@ -211,7 +211,7 @@ namespace KScript.Language.Analysis
                     scopeDeclarations[scope] = method;
                     continue;
                 }
-                shape.Methods[fnName] = method;
+                shape.Methods[CodeParser.MethodKey(fn, fnName)] = method;
             }
             if (refined) AddPatternGroups(e, shape);
             if (refined) AddNeighbours(e, shape);

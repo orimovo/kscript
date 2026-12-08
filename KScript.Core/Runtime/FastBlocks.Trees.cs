@@ -2026,6 +2026,7 @@ namespace KScript.Runtime
             if (o is double d && d != 0) return Boxes.Of(-d);
             try
             {
+                if (it.TryNegateRecord(o, unary, ctx, out object turned)) return turned;
                 if (NativeTypeRegistry.TryNegate(o, out object negated)) return negated;
                 if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
                 return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");

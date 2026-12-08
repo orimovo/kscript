@@ -567,6 +567,7 @@
 "gBZ9LdiRW05qwAp9cJ0cR1":"<a href=\"guide/errors/ks6013.html\">KS6013</a>",
 "gECmEe8u4ppca9KssK20Y7":"<a href=\"guide/queues.html#queued-listeners\">队列化监听器</a>",
 "gIBSyqJXCZdgSmE5cdDDQr":"<a href=\"guide/language.html#working-through-sequences\">逐个处理序列</a>",
+"gJg3x7q-qlGul2c1A60G1Y":"<a href=\"guide/types/operators-on-your-own-types.html\">自定义类型上的运算符</a>",
 "gKv57ONnMmO6MssLcjhW3E":"<a href=\"guide/types.html#project-defaults-in-kscriptjson\">kscript.json 中的项目默认值</a>",
 "gL15TPGiHYld_kU9WgIVWH":"<a href=\"guide/environments.html#installing-a-provider\">安装 provider</a>",
 "gOnjRL-aNHxG389pOnhYuG":"<a href=\"guide/language.html#types-from-types\">由类型派生类型</a>",

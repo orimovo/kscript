@@ -222,6 +222,16 @@ namespace KScript.Syntax.Markup
                     pos += 2;
                     ParseFn(parent, fnStart, fnDoc);
                 }
+                else if (fields && parent.Name == "type" && StartsOperator())
+                {
+                    // operator +(other: Sum): Sum => ...: what $a + $b does when $a is one of the type's records.
+                    int operatorStart = pos;
+                    string operatorDoc = TakeDoc();
+                    pos += OperatorWord.Length;
+                    ParseFn(parent, operatorStart, operatorDoc, keywordLength: OperatorWord.Length, isOperator: true);
+                    if (parent.Children.LastOrDefault() is MarkupElement { Name: "fn" } declared)
+                        AddAttribute(declared, "operator", DecodedText.Plain("yes", operatorStart), new TextSpan(operatorStart, 0));
+                }
                 else if (fields && ComponentScript.IsComponentType(parent) && Lookahead("override") && StartsOverride())
                 {
                     ParseFn(parent, pos, TakeDoc(), isOverride: true);

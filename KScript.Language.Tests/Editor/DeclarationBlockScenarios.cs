@@ -28,7 +28,7 @@ namespace KScript.Language.Tests.Editor
                 new[] { "min", "max", "pattern", "one_of", "not", "validate", "normalize", "factory", "value", "fn" }, "min"),
             new("native-string", "natives/sku.kscript", "type Sku with [string]", "pattern: /^[A-Z]{3}$/",
                 new[] { "min", "max", "pattern", "one_of", "not", "validate", "normalize", "factory", "value", "fn" }, "pattern"),
-            new("record", "types/point.kscript", "type Point", "x: int", new[] { "pattern", "parse", "validate", "fn", "construct" }),
+            new("record", "types/point.kscript", "type Point", "x: int", new[] { "pattern", "parse", "validate", "fn", "operator", "construct" }),
             new("model", "models/note.kscript", "import KScript.Data\n\nmodel Note", "title: string",
                 new[] { "validate", "fn", "fn saving", "fn saved", "fn creating", "fn created", "fn deleting", "fn deleted" }),
             new("job", "lib/send.kscript", "import KScript.Queue\n\njob Send", "fn handle() { }", new[] { "fn handle", "fn failed", "fn middleware" }, "fn handle"),

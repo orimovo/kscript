@@ -708,6 +708,7 @@ namespace KScript.Runtime
                     switch (unary.Operator)
                     {
                         case "not": return !Values.Truthy(operand);
+                        case "-" when TryNegateRecord(operand, unary, ctx, out object turned): return turned;
                         case "-" when NativeTypeRegistry.TryNegate(operand, out object negated): return negated;
                         case "-" when operand is System.Numerics.BigInteger big: return WholeNumbers.Settle(-big);
                         case "-": return -Values.ToNumber(operand, $"'-'{Where(unary, ctx)}");
@@ -1142,11 +1143,25 @@ namespace KScript.Runtime
             return Binary(bin.Operator, other, handle, bin, ctx);
         }
 
+        /// <summary><c>-$a</c> for a record whose type declares <c>operator -()</c>: what that operator gives.</summary>
+        internal bool TryNegateRecord(object operand, UnaryNode node, EvalContext ctx, out object result)
+        {
+            result = null;
+            if (operand is not Record own || !own.Type.OwnMethods.ContainsKey(KScript.Syntax.Markup.CodeParser.NegateKey)) return false;
+            result = InvokeMethod(operand, KScript.Syntax.Markup.CodeParser.NegateKey, new List<object>(), null, new Scope(), ctx, node);
+            return true;
+        }
+
         internal object Binary(string op, object a, object b, ExprNode node, EvalContext ctx)
         {
             a = Values.Unwrap(a);
             b = Values.Unwrap(b);
             if (a is double x0 && b is double y0 && PlainNumbers(op, x0, y0) is object plain) return plain;
+            // operator +(other: Sum) in a type: what $a + $b gives when $a is one of its records.
+            if (a is Record own && own.Type.OwnMethods.ContainsKey(op))
+                return InvokeMethod(a, op, new List<object>(1) { b }, null, new Scope(), ctx, node);
+            if (b is Record onRight && onRight.Type.OwnMethods.ContainsKey(op) && op is "+" or "-" or "*" or "/" or "%" or "**" && a is not Record)
+                throw Fail(node, ctx, $"{Values.Describe(a)} {op} a {onRight.Type.Name} doesn't work: the {onRight.Type.Name}'s operator {op} runs when the {onRight.Type.Name} is on the left. Write it the other way round, such as $value {op} {Values.Describe(a)}.", ErrorTypes.Type);
             // An operator a native type declares (duration + duration, date - duration, ip in cidr) runs as it says.
             if (NativeOperators.BinaryOperators.Contains(op))
             {
