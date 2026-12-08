@@ -198,8 +198,9 @@ type Docker extends Provider {
         $published = $published + $service.ports
       }
       // The project starts once a service with a ready check passes it.
+      $ready = ($service.ready ?? null) != null
       $needs[$service.name] = {
-        condition: ($service.ready ?? null) != null ? 'service_healthy' : 'service_started',
+        condition: $ready ? 'service_healthy' : 'service_started',
       }
       if ($service.data ?? null) != null {
         $volumes["{$service.name}_data"] = {}
