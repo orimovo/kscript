@@ -12,8 +12,8 @@ type Sheet {
   /// The value of the cell at `address`. A cell nothing fills in is 0.
   fn value(address: string): number => $cache->remember("{ .name }:{ $address }", fn() =>
     .cells->has($address)
-    ? .cells[$address]->value(fn(other) => .value($other))
-    : 0
+      ? .cells[$address]->value(fn(other) => .value($other))
+      : 0
   )
 
   /// Which cell reads which: an edge from each cell to every cell that
