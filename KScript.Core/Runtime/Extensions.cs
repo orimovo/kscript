@@ -215,7 +215,7 @@ namespace KScript.Runtime
         private static (List<string> Files, List<string> Natives)? ProjectFileLists(string file)
         {
             long now = Environment.TickCount64;
-            long recheck = Dependencies.DependencyTrace.RecheckMs;
+            long recheck = Dependencies.DependencyTrace.RecheckMs(file);
             if (recheck > 0 && ProjectFileListsSeen.TryGetValue(file, out var known) && now - known.Read < recheck) return (known.Files, known.Natives);
             DateTime modified = System.IO.File.GetLastWriteTimeUtc(file);
             if (ProjectFileListsSeen.TryGetValue(file, out var seen) && seen.Modified == modified && now - seen.Read < 1000) return (seen.Files, seen.Natives);
@@ -234,10 +234,10 @@ namespace KScript.Runtime
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string File, long Checked)> ProjectsFound = new(StringComparer.Ordinal);
 
-        /// <summary>The kscript.json a folder is in, kept for <see cref="Dependencies.DependencyTrace.RecheckMs"/> when that is set.</summary>
+        /// <summary>The kscript.json a folder is in, kept for <see cref="Dependencies.DependencyTrace.RecheckMs"/> when that is set for it.</summary>
         private static string FindProject(string dir)
         {
-            long recheck = Dependencies.DependencyTrace.RecheckMs;
+            long recheck = Dependencies.DependencyTrace.RecheckMs(dir);
             if (recheck <= 0) return ProjectConfig.Find(dir);
             long now = Environment.TickCount64;
             if (ProjectsFound.TryGetValue(dir, out var known) && now - known.Checked < recheck) return known.File;

@@ -21,7 +21,7 @@ namespace KScript.Http
         {
             var app = new HttpApp(siteFolder, project, log) { Production = production };
             // In production, files read again on each request (views, pages) are looked at again at most once a second.
-            if (production) KScript.Runtime.Dependencies.DependencyTrace.RecheckMs = 1000;
+            if (production) KScript.Runtime.Dependencies.DependencyTrace.RecheckUnder(app.SiteRoot, 1000);
             app.LoadStartupConfig();
             PageSite site = app.PageSite;
             // In production a visitor is not shown an error's message, file and line; the log has them.

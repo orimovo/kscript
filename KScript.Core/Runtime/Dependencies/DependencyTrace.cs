@@ -107,7 +107,7 @@ namespace KScript.Runtime.Dependencies
         /// As <see cref="ReadText"/>, but keeps the text while the file's last-write time and size stay the same,
         /// so a page read on every request costs one look at the file rather than a read. Null if there's no file.
         /// </summary>
-        public static string ReadTextKept(string path) => ReadTextKept(path, RecheckMs);
+        public static string ReadTextKept(string path) => ReadTextKept(path, RecheckMs(path));
 
         /// <summary>As <see cref="ReadTextKept(string)"/>, taking the file as unchanged for <paramref name="recheckMs"/> after a look.</summary>
         internal static string ReadTextKept(string path, long recheckMs)
@@ -135,11 +135,36 @@ namespace KScript.Runtime.Dependencies
         }
 
         /// <summary>
-        /// How long a file looked at is taken as unchanged before it is looked at again, in milliseconds. 0, the
-        /// default, looks every time; a production server sets a second, as PHP's opcache does, since looking at
-        /// every file on every request costs more than the request.
+        /// How long a file under <paramref name="folder"/> that was looked at is taken as unchanged before it is looked
+        /// at again, in milliseconds. Files are looked at every time unless a folder of theirs is set here: a
+        /// production server sets a second for its site, as PHP's opcache does, since looking at every file on every
+        /// request costs more than the request.
         /// </summary>
-        public static long RecheckMs { get; set; }
+        public static void RecheckUnder(string folder, long ms)
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            lock (RecheckLock)
+            {
+                var folders = new List<(string, long)>(recheckFolders.Where(f => f.Folder != root));
+                if (ms > 0) folders.Add((root, ms));
+                recheckFolders = folders.ToArray();
+            }
+        }
+
+        private static readonly object RecheckLock = new();
+        private static (string Folder, long Ms)[] recheckFolders = Array.Empty<(string, long)>();
+
+        /// <summary>How long a file at <paramref name="path"/> is taken as unchanged after a look (see <see cref="RecheckUnder"/>): 0 for not at all.</summary>
+        public static long RecheckMs(string path)
+        {
+            var folders = recheckFolders;
+            if (folders.Length == 0 || path == null) return 0;
+            foreach (var (folder, ms) in folders)
+            {
+                if (path.StartsWith(folder, StringComparison.Ordinal) || path.Length + 1 == folder.Length && folder.StartsWith(path, StringComparison.Ordinal)) return ms;
+            }
+            return 0;
+        }
 
         /// <summary>Reads a file's lines, noting that it was read.</summary>
         public static string[] ReadLines(string path)
