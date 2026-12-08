@@ -7,7 +7,7 @@ namespace KScript.Storage
 {
     /// <summary>
     /// One of an app's folders (config, data, cache, state or logs), with methods to read and write the files in it:
-    /// <c>@storage(config)->write_json('settings.json', $settings)</c>. Names are paths inside the folder; a name that
+    /// <c>@storage(config)->write('settings.json', $settings)</c>. Names are paths inside the folder; a name that
     /// would leave it (an absolute path, or ..) is refused.
     /// </summary>
     public sealed class StorageFolder : IKObject
@@ -69,16 +69,11 @@ namespace KScript.Storage
             {
                 "path_of" => Resolve(call.Str(0)),
                 "exists" => call.Has(0) && call.Arg(0) != null ? Exists(Resolve(call.Str(0))) : Directory.Exists(Path),
-                "read" => Read(call, File.ReadAllText),
-                "read_json" => Read(call, path => Shapes.MapJson(call, Values.ParseJson(File.ReadAllText(path)), 2)),
-                "read_bytes" => Read(call, path => Base64Type.EncodeBytes(File.ReadAllBytes(path))),
-                "write_bytes" => WriteBytes(call),
+                "read" => Read(call),
                 "file" => new KScript.IO.FileValue(Resolve(call.Str(0)), Path),
                 "move" => Transfer(call, move: true),
                 "copy" => Transfer(call, move: false),
-                "write" => Write(call, call.Str(1), append: false),
-                "append" => Write(call, call.Str(1), append: true),
-                "write_json" => Write(call, Values.ToJson(call.Arg(1), indented: true), append: false),
+                "write" => Write(call),
                 "delete" => Delete(call),
                 "list" => List(call),
                 "folder" => new StorageFolder(App, Kind, Resolve(call.Str(0))),
@@ -97,54 +92,23 @@ namespace KScript.Storage
 
         private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
-        /// <summary>A file's contents, or the default (null) when the file isn't there yet.</summary>
-        private object Read(CallContext call, Func<string, object> read)
+        /// <summary>A file read in the format its extension names, or the default (null) when the file isn't there yet.</summary>
+        private object Read(CallContext call)
         {
             string path = Resolve(call.Str(0));
-            return File.Exists(path) ? read(path) : call.Arg(1);
+            return File.Exists(path) ? KScript.IO.FileData.Read(call, path, 2, call.Bool(3, true)) : call.Arg(1);
         }
 
-        private object Write(CallContext call, string text, bool append)
+        /// <summary>
+        /// Writes a value as <c>@write()</c> does. A file is written beside itself and then moved over the old one, so a crash
+        /// never leaves half a settings file; append adds text to the end instead.
+        /// </summary>
+        private object Write(CallContext call)
         {
-            call.Host.CheckWrite($"->{call.Name}()");
+            call.Host.CheckWrite("->write()");
             string path = Resolve(call.Str(0));
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-            if (append)
-            {
-                // No encoding argument: naming UTF-8 here would start a new file with a byte order mark, which ->write() never does.
-                File.AppendAllText(path, text);
-                return null;
-            }
-            // Written beside the file and then moved over it, so a crash never leaves half a settings file.
-            string temp = path + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            try
-            {
-                File.WriteAllText(temp, text);
-                File.Move(temp, path, overwrite: true);
-            }
-            finally
-            {
-                File.Delete(temp);
-            }
-            return null;
-        }
-
-        private object WriteBytes(CallContext call)
-        {
-            call.Host.CheckWrite("->write_bytes()");
-            if (!Base64Type.TryDecodeBytes(call.Need(1), out byte[] bytes)) throw call.Error("bytes must be a base64 value, such as an upload's .bytes or @read_bytes(path).", ErrorTypes.Type);
-            string path = Resolve(call.Str(0));
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-            string temp = path + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            try
-            {
-                File.WriteAllBytes(temp, bytes);
-                File.Move(temp, path, overwrite: true);
-            }
-            finally
-            {
-                File.Delete(temp);
-            }
+            bool append = call.Bool(4);
+            KScript.IO.FileData.Save(path, KScript.IO.FileData.Encode(call, path, call.Need(1), call.Has(2) ? call.Arg(2) : null, call.Has(3) ? call.List(3) : null, append), append, atomic: !append);
             return null;
         }
 
@@ -245,16 +209,11 @@ namespace KScript.Storage
         {
             ("path_of", "name", "The full path of a file in the folder. The folder's own path is the field .path.", KType.String),
             ("exists", "name?", "True if the file (or, without a name, the folder) is there.", KType.Bool),
-            ("read", "name, default?", "A file's text, or default (null) when it isn't there yet.", KType.String),
-            ("read_json", "name, default?, as?: type", "Reads JSON and checks it against the optional as type, mapping a list item by item. A missing file returns default (null if omitted) as supplied.", KType.Any),
-            ("read_bytes", "name, default?", "Every byte of a file as a base64 value, or default (null) when it isn't there yet.", "base64"),
-            ("write_bytes", "name, bytes: base64", "Writes the exact bytes of a base64 value (an upload's .bytes, say) to a file, replacing it safely.", KType.Null),
+            ("read", "name, default?, " + KScript.IO.FileData.ReadAs + ", header?: bool", "A file read in the format its extension names, as @read() reads it (settings.json as JSON, notes.txt as text), or default (null) when it isn't there yet. as: names the format, or a type the data is checked against.", KType.Any),
             ("file", "name", "A file in the folder as a file value, with .size, .modified, .mime and the file methods.", KType.File),
             ("move", "from, to, overwrite?: bool", "Moves (or renames) a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
             ("copy", "from, to, overwrite?: bool", "Copies a file or folder inside the folder. overwrite replaces what is at to.", KType.Null),
-            ("write", "name, text", "Writes text to a file, replacing it safely. Folders are created as needed.", KType.Null),
-            ("append", "name, text", "Adds text to the end of a file.", KType.Null),
-            ("write_json", "name, value", "Writes a value to a file as indented JSON, replacing it safely.", KType.Null),
+            ("write", "name, value, " + KScript.IO.FileData.WriteAs + ", headers?: list, append?: bool", "Writes a value to a file as @write() does (text as it is, lists and maps in the format the extension names), replacing it safely: a crash never leaves half a file. append adds text to the end instead. Folders are created as needed.", KType.Null),
             ("delete", "name", "Deletes a file, or a folder and everything in it. True if something was deleted.", KType.Bool),
             ("list", "pattern?, recursive?: bool", "The names of the files in the folder, such as ['notes/a.txt', 'settings.json']. pattern is a wildcard like '*.json', or a regex like /^notes\\/.*\\.md$/ matched against the whole name.", KType.List),
             ("folder", "name", "A folder inside this one, with the same methods.", KType.Storage),
@@ -298,7 +257,7 @@ namespace KScript.Storage
             p.Command("storage", "kind?: config|data|cache|state|logs, app?",
                 "One of the app's folders, in the right place for this platform: config (settings), data (the app's files), cache (files that can be made again), state (history, recent files) or logs. The default is data. The app is app.name in kscript.json, else the script's name.",
                 KType.Storage, c => Folder(c, 0, 1),
-                "<do>@storage(config)->write_json('settings.json', { theme: 'dark' })</do>\n<echo>{ @storage(config)->read_json('settings.json').theme }</echo>");
+                "<do>@storage(config)->write('settings.json', { theme: 'dark' })</do>\n<echo>{ @storage(config)->read('settings.json').theme }</echo>");
             p.Command("app_name", "", "The name the app's folders are named after: app.name in kscript.json, else name, else the script's name.", KType.String, c => AppName(c, 99),
                 "<echo>{ @app_name() }</echo>");
             p.Command("app_folders", "app?", "Every folder of the app, by kind: { config: ..., data: ..., cache: ..., state: ..., logs: ... }.", KType.Map, c =>
@@ -312,17 +271,12 @@ namespace KScript.Storage
             p.Examples(
                 ("storage->path_of", "<echo>{ @storage(data)->path_of('notes/today.txt') }</echo>"),
                 ("storage->exists", "<echo>{ @storage(config)->exists('settings.json') }</echo>"),
-                ("storage->read", "<echo>{ @storage(data)->read('notes.txt', default: '') }</echo>"),
-                ("storage->read_json", "<type name=\"Settings\" fields=\"theme: string\" />\n<let name=\"settings\" value=\"@storage(config)->read_json('settings.json', as: Settings)\" />\n<echo>{ $settings?.theme ?? 'light' }</echo>"),
-                ("storage->write", "<do>@storage(data)->write('notes/today.txt', 'Buy milk')</do>"),
-                ("storage->append", "<do>@storage(logs)->append('app.log', 'Started' + @char_of(10))</do>"),
-                ("storage->write_json", "<do>@storage(config)->write_json('settings.json', { theme: 'dark', size: 14 })</do>"),
+                ("storage->read", "<!-- '' until notes.txt is written -->\n<echo>{ @storage(data)->read('notes.txt', default: '') }</echo>\n<type name=\"Settings\" fields=\"theme: string\" />\n<!-- settings.json read as JSON and checked against Settings -->\n<let name=\"settings\" value=\"@storage(config)->read('settings.json', as: Settings)\" />\n<echo>{ $settings?.theme ?? 'light' }</echo>"),
+                ("storage->write", "<!-- a map written to settings.json is written as JSON -->\n<do>@storage(config)->write('settings.json', { theme: 'dark', size: 14 })</do>\n<!-- append adds a line to the log -->\n<do>@storage(logs)->write('app.log', 'Started' + @char_of(10), append)</do>"),
                 ("storage->delete", "<do>@storage(cache)->delete('thumbnails')</do>"),
                 ("storage->list", "<for each=\"name\" in=\"@storage(data)->list('*.txt', recursive)\"><echo>{ $name }</echo></for>"),
                 ("storage->folder", "<let name=\"notes\" value=\"@storage(data)->folder('notes')\" />\n<do>$notes->write('today.txt', 'Buy milk')</do>"),
                 ("storage->clear", "<echo>{ @storage(cache)->clear() } files removed</echo>"),
-                ("storage->read_bytes", "<do>@storage(data)->write('logo.txt', 'hi')</do>\n<echo>{ @storage(data)->read_bytes('logo.txt') }</echo>"),
-                ("storage->write_bytes", "<do>@storage(data)->write_bytes('avatars/1.bin', 'hi'->to_base64())</do>"),
                 ("storage->file", "<do>@storage(data)->write('notes.txt', 'Buy milk')</do>\n<echo>{ @storage(data)->file('notes.txt').size } bytes</echo>"),
                 ("storage->move", "<do>@storage(data)->write('draft.txt', 'hi'); @storage(data)->move('draft.txt', 'final.txt')</do>\n<echo>{ @storage(data)->exists('final.txt') }</echo>"),
                 ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"));

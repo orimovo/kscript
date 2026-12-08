@@ -126,6 +126,7 @@ namespace KScript.Language.Formatting
 
                 if (options.WrapComments && !keepComment[line] && WrapComment(s, line, keepComment, options, edits)) continue;
                 if (!joined && options.WrapBodies && WrapBody(s, start, end, edits)) continue;
+                if (!joined && options.WrapBodies && WrapTernary(s, start, end, edits)) continue;
                 if (!joined && options.WrapChains && WrapChain(s, start, end, options, edits)) continue;
 
                 bool wrapped = false;
@@ -138,6 +139,17 @@ namespace KScript.Language.Formatting
                     // Only a list that itself runs past the width: wrapping (a, b) "long text" wouldn't help.
                     if (Columns(text.Substring(start, end - start), options) + (close + 1 - start) - LeadingWidth(text, start, end) <= options.PrintWidth) continue;
                     List<int> commas = TopLevelCommas(s, i, close);
+                    if (commas.Count == 0 && c == '(' && IsLoneLambda(s, i, close))
+                    {
+                        // $list->filter(fn(item) => ...) moves the whole callback down a level, between the brackets,
+                        // like dart format: the callback reads in one piece, and its body only breaks if it still doesn't fit.
+                        edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
+                        int last = close - 1;
+                        while (last > i && (text[last] == ' ' || text[last] == '\t')) last--;
+                        edits.Replace(last + 1, close - last - 1, "\n");
+                        wrapped = true;
+                        break;
+                    }
                     if (commas.Count == 0 || commas.Any(k => !Editable(s, k))) continue;
 
                     edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
@@ -161,6 +173,27 @@ namespace KScript.Language.Formatting
                 }
             }
             return edits.Apply(text);
+        }
+
+        /// <summary>
+        /// The brackets from <paramref name="open"/> to <paramref name="close"/> hold just one lambda,
+        /// <c>fn(item) =&gt; body</c>, written on one line.
+        /// </summary>
+        private static bool IsLoneLambda(Scan s, int open, int close)
+        {
+            string text = s.Text;
+            int p = SkipAllSpaces(text, open + 1);
+            // by: fn(name) => ...: a lambda given by name moves down the same way.
+            int name = p;
+            while (name < close && (char.IsLetterOrDigit(text[name]) || text[name] == '_')) name++;
+            if (name > p && name < close && text[name] == ':' && !(name + 1 < close && text[name + 1] == ':')) p = SkipAllSpaces(text, name + 1);
+            if (p + 2 >= close || text[p] != 'f' || text[p + 1] != 'n' || !Editable(s, p)) return false;
+            int head = p + 2;
+            while (head < close && text[head] is ' ' or '\t') head++;
+            if (head >= close || text[head] != '(' || s.Match[head] < 0 || s.Match[head] >= close) return false;
+            int arrow = SkipAllSpaces(text, s.Match[head] + 1);
+            return arrow + 1 < close && text[arrow] == '=' && text[arrow + 1] == '>' && Editable(s, arrow)
+                && text.IndexOf('\n', open, close - open) < 0;
         }
 
         /// <summary>
@@ -301,6 +334,46 @@ namespace KScript.Language.Formatting
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// <c>cond ? one : other</c> at a too-long line's own level: <c>? one</c> and <c>: other</c> start lines of their
+        /// own, one level in, as Prettier breaks a conditional, before a chain or a string inside it is broken.
+        /// </summary>
+        private static bool WrapTernary(Scan s, int start, int end, Edits edits)
+        {
+            string text = s.Text;
+            bool[] top = TopLevel(s, start, end, out int from);
+            bool Spaced(int i) => i > start && i + 1 < end && text[i - 1] == ' ' && text[i + 1] == ' ' && top[i - start] && Editable(s, i) && s.IsCode(i);
+            int question = -1;
+            for (int i = Math.Max(from, start); i < end; i++)
+            {
+                if (text[i] == '?' && Spaced(i))
+                {
+                    question = i;
+                    break;
+                }
+            }
+            if (question < 0) return false;
+            int depth = 0, colon = -1;
+            for (int i = question + 1; i < end && colon < 0; i++)
+            {
+                if (text[i] == '?' && Spaced(i)) depth++;
+                else if (text[i] == ':' && Spaced(i))
+                {
+                    if (depth == 0) colon = i;
+                    else depth--;
+                }
+            }
+            if (colon < 0) return false;
+            int before = question - 1;
+            while (before > start && text[before - 1] == ' ') before--;
+            if (before <= start + LeadingWidth(text, start, end)) return false;
+            edits.Replace(before, question - before, "\n");
+            int beforeColon = colon - 1;
+            while (beforeColon > question && text[beforeColon - 1] == ' ') beforeColon--;
+            edits.Replace(beforeColon, colon - beforeColon, "\n");
+            return true;
         }
 
         /// <summary>

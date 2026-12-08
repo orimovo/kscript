@@ -225,11 +225,30 @@ Use `@has_passkeys()` from KScript.Auth to show the controls when the site has e
 
 ### Your own browser code
 
-For a custom browser UI, POST `{}` as `application/json` to `/_ks/passkeys/signup/options` for a new account, `/_ks/passkeys/register/options` to add a credential, or `/_ks/passkeys/login/options` to sign in. Use the returned public-key options with the browser's credentials API. POST the resulting credential JSON to `verify` in the same path, from the same origin and session. Verification returns `{"ok":true}` on success and includes the destination in `redirect` for sign-in. Each challenge expires after five minutes and can be verified once, on the process that issued it. Restarting a server discards pending ceremonies. When using several workers, route both steps to the same worker. Accounts and completed credentials persist in the auth store.
+For a custom browser UI, POST `{}` as `application/json` to `/_ks/passkeys/signup/options` for a new account, `/_ks/passkeys/register/options` to add a credential, or `/_ks/passkeys/login/options` to sign in. Use the returned public-key options with the browser's credentials API. POST the resulting credential JSON to `verify` in the same path, from the same origin and session. Verification returns `{"ok":true}` on success and includes the destination in `redirect` for sign-in. Each challenge expires after five minutes and can be verified once, on the process that issued it.
+
+```js
+// Sign in with a passkey from your own button.
+const options = await fetch('/_ks/passkeys/login/options', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+}).then((answer) => answer.json());
+const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
+const result = await fetch('/_ks/passkeys/login/verify', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credential),
+}).then((answer) => answer.json());
+if (result.ok) location.href = result.redirect;
+```
+
+Restarting a server discards pending ceremonies. When using several workers, route both steps to the same worker. Accounts and completed credentials persist in the auth store.
 
 ### Deploying passkeys
 
 For deployment, set `passkey_origin` to the exact public HTTPS origin, including a non-default port. The relying party ID defaults to its hostname. To keep credentials scoped to a parent domain you control, set `passkey_rp_id` before enrolling users. Changing the relying party ID requires enrolling new credentials. Back up the `_passkeys` folder alongside your auth user data. Use `@users()->delete(id)` to remove a stored account and its passkeys. If a separate system manages your users, give each account an immutable ID that is never reused.
+
+```jsonc
+// kscript.production.json
+{ "http": { "auth": { "passkey_origin": "https://shop.example.com", "passkey_rp_id": "example.com" } } }
+```
 
 ### Passkeys in the database
 
@@ -780,6 +799,11 @@ Guests work the same way. `Guest`'s key is `id: uuid = @uuid()`, made in the bro
 ### Keeping a guest's rows when they sign up
 
 With `"adopt_guest": true` in `http.auth`, signing in (with `@login`, `@attempt` or a passkey) moves the guest's rows to their account. It happens once per model, the first time each model is used after sign-in, and includes soft-deleted rows. The guest cookie is cleared. With it off (the default), a guest's rows stay theirs, and the account starts empty.
+
+```jsonc
+// kscript.json: a guest's basket comes with them when they sign in
+{ "http": { "auth": { "adopt_guest": true } } }
+```
 
 ### Testing as a guest
 

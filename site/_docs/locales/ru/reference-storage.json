@@ -1,5 +1,6 @@
 {
 "1kKHy8-Psq_Btsthq-DPQF":"Вместе с ним поставляется <a href=\"../reference/io.html\">KScript.IO</a>.",
+"3y2s6H56zUJtrKf5yi3MLJ":"<a href=\"#commands\">3 команды</a><a href=\"#methods\">11 методов</a>",
 "GmmnrmEkSV54cfLbzfGDvn":"Одна из папок приложения, в правильном месте для этой платформы: config (настройки), data (файлы приложения), cache (файлы, которые можно создать заново), state (история, недавние файлы) или logs. По умолчанию используется data. Приложение задаётся через app.name в kscript.json, иначе через имя скрипта.",
 "H3j3A4PbJIMtv1a2IucTSd":"KScript.Storage · документация KScript",
 "K-3oTzJZYgU5XMVAzah_zi":"Папки приложения для конфигурации, данных, кэша, состояния и журналов, в нужном месте на каждой платформе.",
@@ -10,6 +11,7 @@
 "dR1EQ-9cS-FUhYpJF9PXTB":"KScript.Storage",
 "e4RucgKOlKXSBCDd3bG5q0":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "gtrCk8bkqnXNWAoZohUGDf":"<a href=\"#cmd-app-folders\">@app_folders</a>",
+"kJuWijRfGRDTYt1URoTDv8":"У значений <a href=\"../reference/methods/storage.html\">storage</a>: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
 "ljSTT_yF1x6G5z5XsEUhtv":"<a class=\"prev\" href=\"../reference/style.html\"><span>Назад</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>Далее</span>KScript.Document</a>",
 "psnKkwgGsxzdNZKHACXT24":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "qK_pY1HSEBnjFYWoegqHY1":"<a href=\"#cmd-storage\">@storage</a>",

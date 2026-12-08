@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,13 +12,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.2">
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
-    <PackageReference Include="xunit" Version="2.9.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +35,7 @@
   <ItemGroup>
     <None Include="..\samples\xml\**\*" Exclude="..\samples\xml\**\.kscript\**" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\samples\scripts\**\*" Exclude="..\samples\scripts\**\.kscript\**" LinkBase="samples\scripts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\samples\programs\**\*" Exclude="..\samples\programs\**\.kscript\**" LinkBase="samples\programs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- parallelAlgorithm "aggressive": the test classes run on xUnit's own threads, as many as there are cores, and
          leave the thread pool to the async work the tests start (language servers, the debug adapter). -->

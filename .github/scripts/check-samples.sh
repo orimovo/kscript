@@ -2,7 +2,7 @@
 # Runs the samples and a new project of each kind through kscript: run, check, fmt --check, test, the data sample's
 # migrations and seeder, and the kscript make generators. The test jobs run it on every OS after the unit tests.
 #
-#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 set -euo pipefail
 
 k="$1"
@@ -13,14 +13,14 @@ $k samples/scripts/oldest.kscript
 
 group "Check KScript 2 samples"
 $k check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage samples/documents \
-  samples/queue-app samples/data samples/task-board --warnings-as-errors
+  samples/queue-app samples/data samples/task-board samples/programs --warnings-as-errors
 
 group "Check KScript formatting"
 $k fmt --check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage \
-  samples/documents samples/queue-app samples/data samples/task-board samples/types "Example Sites/team"
+  samples/documents samples/queue-app samples/data samples/task-board samples/types samples/programs "Example Sites/team"
 
 group "Run KScript tests"
-$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board --compact
+$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board samples/programs --compact
 
 group "Run the data sample's migrations and seeder"
 $k db migrate --seed --project samples/data --no-ansi < /dev/null

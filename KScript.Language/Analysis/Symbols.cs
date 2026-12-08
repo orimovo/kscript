@@ -159,6 +159,9 @@ namespace KScript.Language.Analysis
 
         private TypeShape element;
 
+        /// <summary>For graphs: the shape of what each edge carries (<c>graph(of: string, edge: Road)</c>'s Road).</summary>
+        public TypeShape Edge { get; set; }
+
         /// <summary>
         /// The shape written like a type, as the source would: <c>string</c>, <c>number[]</c>,
         /// <c>{ name: string, age: number }</c> or <c>{ name: string }[]</c>. Deep or wide maps are cut short with <c>…</c>.
@@ -180,6 +183,13 @@ namespace KScript.Language.Analysis
             if (Type == KType.Set)
             {
                 return Element == null || Element.Type == KType.Any ? KType.Set : $"set(of: {Element.Display(depth + 1)})";
+            }
+            if (Type == KType.Graph && (Element is { Type: not KType.Any } || Edge is { Type: not KType.Any }))
+            {
+                var parts = new List<string>();
+                if (Element is { Type: not KType.Any }) parts.Add("of: " + Element.Display(depth + 1));
+                if (Edge is { Type: not KType.Any }) parts.Add("edge: " + Edge.Display(depth + 1));
+                return $"graph({string.Join(", ", parts)})";
             }
             if (Type == KType.Map && Fields.Count > 0)
             {
@@ -444,7 +454,13 @@ namespace KScript.Language.Analysis
         /// <summary>A parameter's declared type as written (<c>Repo?</c>), or null when it has none.</summary>
         internal string ParameterType { get; set; }
 
-        private string MethodOwner => ExtensionOf ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name") : null);
+        /// <summary>
+        /// The type a method belongs to: an extension's type, the type or model its fn is declared in, or for a method a
+        /// type gets from its own rules (<c>.group()</c> from a pattern), the type itself.
+        /// </summary>
+        private string MethodOwner => ExtensionOf
+            ?? (DeclaringElement?.Parent?.Name is "type" or "model" ? DeclaringElement.Parent.GetAttributeValue("name")
+                : Kind == SymbolKind.Function && DeclaringElement?.Name == "type" ? DeclaringElement.GetAttributeValue("name") : null);
 
         public string Signature => Kind == SymbolKind.Function
             ? $"{(MethodOwner != null ? MethodOwner + "->" : Alias != null ? "@" + Alias.Name + "." : "@")}{Name}({FunctionParameter.Labels(Parameters)})"
@@ -555,6 +571,28 @@ namespace KScript.Language.Analysis
                 Scope root = this;
                 while (root.Parent != null) root = root.Parent;
                 return root.Derived?.Lookup(name, offset);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The function <c>@name</c> calls at the offset (a normalize rule's method too, with
+        /// <paramref name="includeMethods"/>), past any variable of the same name: $run = 5 doesn't hide fn run().
+        /// </summary>
+        public Symbol LookupFunction(string name, int offset, bool includeMethods = false)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (includeMethods && s.Normalizing != null && s.Normalizing.Methods.TryGetValue(name, out Symbol method))
+                    return method;
+                for (int i = s.Symbols.Count - 1; i >= 0; i--)
+                {
+                    (Symbol sym, int from) = s.Symbols[i];
+                    if (sym.Name == name && from <= offset && sym.Kind == SymbolKind.Function)
+                    {
+                        return sym;
+                    }
+                }
             }
             return null;
         }

@@ -157,8 +157,12 @@ namespace KScript.Runtime
             return Shapes.Convert(interpreter, value, type, $"The '{Node.Parameters[index].Name}' argument", Closure, Context.Module);
         }
 
-        public object Call(CallContext call)
+        public object Call(CallContext call) => Ownership.Share(CallShared(call));
+
+        private object CallShared(CallContext call)
         {
+            // What the function is given may stay with it (see Ownership), and so may what it gives back.
+            Ownership.AfterCall(call);
             IReadOnlyList<object> args = call.Named.Count == 0 && !Unbound(call.Args) ? call.Args : ArgumentBinder.BindByName(call, Parameters, out _, lenient: true);
             int count = Node.Parameters.Count;
             names ??= Node.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == count && count <= 8
@@ -222,7 +226,8 @@ namespace KScript.Runtime
                 plainFor = interpreter;
             }
             if (Unbound(args)) return false;
-            result = body.RunArgs(Closure, args, Node.Parameters.Count);
+            Ownership.ShareItems(args);
+            result = Ownership.Share(body.RunArgs(Closure, args, Node.Parameters.Count));
             return true;
         }
 
@@ -251,10 +256,10 @@ namespace KScript.Runtime
             if (frameKept == 0) frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
             int parameters = Node.Parameters.Count;
             FastBlocks.Cell[] frame = (frameKept > 0 ? Interlocked.Exchange(ref spareFrame, null) : null) ?? FastBlocks.NewFrame(body.Slots);
-            if (parameters > 0) frame[0].O = first;
-            if (parameters > 1) frame[1].O = count > 1 ? second : null;
+            if (parameters > 0) frame[0].O = Ownership.Share(first);
+            if (parameters > 1) frame[1].O = count > 1 ? Ownership.Share(second) : null;
             for (int i = 2; i < parameters; i++) frame[i].O = null;
-            result = body.RunFrame(Closure, frame);
+            result = Ownership.Share(body.RunFrame(Closure, frame));
             if (frameKept > 0)
             {
                 FastBlocks.Clear(frame);
@@ -324,6 +329,52 @@ namespace KScript.Runtime
             body = catches.Length == 0 ? element.Children : element.Children.Where(n => n is not MarkupElement { Name: "catch" }).ToArray();
         }
 
+        /// <summary>
+        /// What a function works out about itself on its first calls: kept apart so a method bound afresh to each
+        /// record it runs on (see <see cref="Rebound"/>) shares it rather than working it out again on every call.
+        /// </summary>
+        private sealed class Learned
+        {
+            public string returns;
+            public IReadOnlyList<string> generics;
+            public string returnsParameter;
+            public bool returnsRead;
+            // For a return type Values.ConvertTo handles alone (int, string, ...), the values it gives back unchanged.
+            public PlainKind returnKind;
+            public bool plainValue;
+            public ParameterPlan parameterPlan;
+            // "The 'n' argument of @f()" for each parameter, for errors: written once rather than on every call.
+            public string[] argumentWords;
+            public FastBlocks.Compiled compiledBody;
+        }
+
+        private readonly Learned shared = new Learned();
+
+        /// <summary>
+        /// This function's declaration over another closure and receiver: a type's method bound to the record or value it
+        /// is called on. It shares what this one has learned (its parameters' plan, its return type, its compiled body),
+        /// which hold for every receiver, since each is the same declaration in the same type.
+        /// </summary>
+        internal UserFunction Rebound(Scope closure, object receiver) =>
+            new UserFunction(this, closure, receiver);
+
+        private UserFunction(UserFunction declared, Scope closure, object receiver)
+        {
+            Name = declared.Name;
+            Parameters = declared.Parameters;
+            Element = declared.Element;
+            ValueExpression = declared.ValueExpression;
+            ValueContext = declared.ValueContext;
+            Closure = closure;
+            Module = declared.Module;
+            Description = declared.Description;
+            catches = declared.catches;
+            body = declared.body;
+            TypeCatches = declared.TypeCatches;
+            Receiver = receiver;
+            shared = declared.shared;
+        }
+
         public string Name { get; }
         public IReadOnlyList<Parameter> Parameters { get; }
         public Signature PositionalSignature => new Signature(Parameters.Select(p => new ParameterInfo(p.Name, optional: p.HasDefault || p.InGroup, type: p.Type) { Group = p.Group, GroupOptional = p.GroupOptional }).ToArray());
@@ -354,7 +405,7 @@ namespace KScript.Runtime
         /// </summary>
         internal bool TakesPlain(object[] args)
         {
-            ParameterPlan plan = parameterPlan;
+            ParameterPlan plan = shared.parameterPlan;
             if (plan is null || !plan.Plain || plan.TypesVersion != KScript.Metadata.NativeTypes.Version || args.Length > Parameters.Count) return false;
             for (int i = 0; i < args.Length; i++)
                 if (args[i] is BareWord or BareList or LatePositional or DotMember) return false;
@@ -363,7 +414,7 @@ namespace KScript.Runtime
 
         internal bool TakesPlain(List<object> args)
         {
-            ParameterPlan plan = parameterPlan;
+            ParameterPlan plan = shared.parameterPlan;
             if (plan is null || !plan.Plain || plan.TypesVersion != KScript.Metadata.NativeTypes.Version || args.Count > Parameters.Count) return false;
             for (int i = 0; i < args.Count; i++)
                 if (args[i] is BareWord or BareList or LatePositional or DotMember) return false;
@@ -375,9 +426,9 @@ namespace KScript.Runtime
         {
             // Once a call has read the function's return type and compiled its body, a function with nothing but its
             // parameters and that body skips the layers between.
-            if (catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null && returnsRead && (returns == null || returnKind != PlainKind.None)
-                && parameterPlan is { Names: string[] names } plan && args.Length == names.Length && plan.TypesVersion == KScript.Metadata.NativeTypes.Version
-                && interpreter.CompiledBody(body, Module, compiledBody) is FastBlocks.Block block)
+            if (catches.Length == 0 && TypeCatches is not { Count: > 0 } && ValueExpression == null && shared.returnsRead && (shared.returns == null || shared.returnKind != PlainKind.None)
+                && shared.parameterPlan is { Names: string[] names } plan && args.Length == names.Length && plan.TypesVersion == KScript.Metadata.NativeTypes.Version
+                && interpreter.CompiledBody(body, Module, shared.compiledBody) is FastBlocks.Block block)
                 return CallCompiled(interpreter, args, plan, block);
             return Call(interpreter, null, args);
         }
@@ -394,13 +445,15 @@ namespace KScript.Runtime
             try
             {
                 CheckPlain(interpreter, values, plan);
+                // What the function is given may stay with it (see Ownership), and so may what it gives back.
+                Ownership.ShareItems(values);
                 // The scope is the closure's child with the parameters declared, made when something could see it.
                 ControlSignal signal = block.RunCall(Closure, plan.Names, values, out object returned);
-                if (signal == null) return Returned(returned);
-                if (signal is ReturnSignal result) return Returned(result.Value);
+                if (signal == null) return Ownership.Share(Returned(returned));
+                if (signal is ReturnSignal result) return Ownership.Share(Returned(result.Value));
                 throw signal;
             }
-            catch (ReturnSignal r) { return Returned(r.Value); }
+            catch (ReturnSignal r) { return Ownership.Share(Returned(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
             finally { timing?.Leave(); }
@@ -433,10 +486,10 @@ namespace KScript.Runtime
             if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return null;
             // A recursive function is called many times over before its first call has returned and read the type.
             ReadReturns();
-            if (catches.Length != 0 || TypeCatches is { Count: > 0 } || ValueExpression != null || (returns != null && returnKind == PlainKind.None)) return null;
-            if (parameterPlan is not { Plain: true, Names: string[] names } plan || names.Length != count || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) return null;
+            if (catches.Length != 0 || TypeCatches is { Count: > 0 } || ValueExpression != null || (shared.returns != null && shared.returnKind == PlainKind.None)) return null;
+            if (shared.parameterPlan is not { Plain: true, Names: string[] names } plan || names.Length != count || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) return null;
             var kinds = new PlainKind[count];
-            bool typed = returns != null;
+            bool typed = shared.returns != null;
             for (int i = 0; i < count; i++)
             {
                 if (Parameters[i].Type == null) kinds[i] = PlainKind.Any;
@@ -447,14 +500,14 @@ namespace KScript.Runtime
                 }
                 else return null;
             }
-            FastBlocks.Compiled compiled = compiledBody;
+            FastBlocks.Compiled compiled = shared.compiledBody;
             if (compiled == null || interpreter.CompiledBody(body, Module, compiled) is not FastBlocks.Block block || !FastBlocks.TakesFrame(block, names, out int slots)) return null;
             return new DirectCall { Function = this, Compiled = compiled, Slots = slots, Kinds = kinds, TypesVersion = plan.TypesVersion, Typed = typed };
         }
 
         /// <summary>Whether <paramref name="direct"/> still calls this function as <see cref="CallPlain"/> would.</summary>
         internal bool StillDirect(DirectCall direct) =>
-            ReferenceEquals(compiledBody, direct.Compiled) && direct.TypesVersion == KScript.Metadata.NativeTypes.Version
+            ReferenceEquals(shared.compiledBody, direct.Compiled) && direct.TypesVersion == KScript.Metadata.NativeTypes.Version
             && Timing.Timings.Recorder == null && (!direct.Typed || TypeDefaults.NoneNow(Module));
 
         /// <summary>
@@ -464,14 +517,16 @@ namespace KScript.Runtime
         internal object RunDirect(DirectCall direct, FastBlocks.Cell[] frame)
         {
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
+            // What the function is given may stay with it (see Ownership), and so may what it gives back.
+            for (int i = 0; i < direct.Kinds.Length; i++) Ownership.Share(frame[i].O);
             try
             {
                 ControlSignal signal = FastBlocks.RunFrame(direct.Compiled.Block, Closure, frame, out object returned);
-                if (signal == null) return ReturnedDirect(returned);
-                if (signal is ReturnSignal result) return ReturnedDirect(result.Value);
+                if (signal == null) return Ownership.Share(ReturnedDirect(returned));
+                if (signal is ReturnSignal result) return Ownership.Share(ReturnedDirect(result.Value));
                 throw signal;
             }
-            catch (ReturnSignal r) { return ReturnedDirect(r.Value); }
+            catch (ReturnSignal r) { return Ownership.Share(ReturnedDirect(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
         }
@@ -482,8 +537,8 @@ namespace KScript.Runtime
             Dependencies.DependencyTrace.Reached(Module, Element.Span.Start);
             if (!FastBlocks.RunNumber(body, Closure, frame, out value)) return false;
             // The result as the return type takes it unchanged; anything else the usual way checks.
-            return returns == null || returnKind is PlainKind.Number or PlainKind.Any
-                || returnKind == PlainKind.Int && (Math.Abs(value) < 4503599627370496.0 ? (double)(long)value == value : !double.IsNaN(value));
+            return shared.returns == null || shared.returnKind is PlainKind.Number or PlainKind.Any
+                || shared.returnKind == PlainKind.Int && (Math.Abs(value) < 4503599627370496.0 ? (double)(long)value == value : !double.IsNaN(value));
         }
 
         /// <summary>
@@ -491,7 +546,7 @@ namespace KScript.Runtime
         /// as the call began, so a value already of the built-in return type is given back as it is.
         /// </summary>
         private object ReturnedDirect(object value) =>
-            returns == null || returnKind.Holds(value) && value is not DotMember ? value : CheckReturn(value, null);
+            shared.returns == null || shared.returnKind.Holds(value) && value is not DotMember ? value : CheckReturn(value, null);
 
         private object Call(Interpreter interpreter, CallContext call, object[] plain)
         {
@@ -502,7 +557,10 @@ namespace KScript.Runtime
             {
                 try
                 {
-                    return CheckReturn(InvokeWithFunctionCatches(interpreter, call, plain, scope), scope);
+                    // What the function is given may stay with it (see Ownership), and so may what it gives back.
+                    if (plain != null) Ownership.ShareItems(plain);
+                    else Ownership.AfterCall(call);
+                    return Ownership.Share(CheckReturn(InvokeWithFunctionCatches(interpreter, call, plain, scope), scope));
                 }
                 catch (KScriptException error) when (TypeCatches is { Count: > 0 })
                 {
@@ -520,15 +578,8 @@ namespace KScript.Runtime
             finally { timing?.Leave(); }
         }
 
-        private string returns;
-        private IReadOnlyList<string> generics;
-        private string returnsParameter;
-        private bool returnsRead;
-        // For a return type Values.ConvertTo handles alone (int, string, ...), the values it gives back unchanged.
-        private PlainKind returnKind;
-
         // The result of a call CallCompiled ran, which has a return type only when it is one of returnKind's.
-        private object Returned(object value) => returns == null ? value : CheckReturn(value, null);
+        private object Returned(object value) => shared.returns == null ? value : CheckReturn(value, null);
 
         /// <summary>The type a call gave a type parameter: that of the first argument declared with it, and that argument's name.</summary>
         private (string Type, string From)? BoundType(string typeParameter, Scope scope)
@@ -540,31 +591,30 @@ namespace KScript.Runtime
         }
 
         private static string Article(string type) => (type.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(type[0])) ? "an " : "a ") + type;
-        private bool plainValue;
 
         /// <summary>Reads the return type, once.</summary>
         private void ReadReturns()
         {
-            if (returnsRead) return;
-            returns = Element.GetAttributeValue("returns")?.Trim();
-            generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
-            returnsParameter = Generics.Bare(returns, generics);
-            returns = Generics.Erase(returns, generics);
-            TypeRef parsed = returns != null && returnsParameter == null ? TypeRef.Parse(returns) : null;
-            returnKind = parsed is { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } ? PlainKinds.Of(parsed.Name) : PlainKind.None;
-            returnsRead = true;
+            if (shared.returnsRead) return;
+            shared.returns = Element.GetAttributeValue("returns")?.Trim();
+            shared.generics = Generics.Names(Element.GetAttributeValue("generics"), out _);
+            shared.returnsParameter = Generics.Bare(shared.returns, shared.generics);
+            shared.returns = Generics.Erase(shared.returns, shared.generics);
+            TypeRef parsed = shared.returns != null && shared.returnsParameter == null ? TypeRef.Parse(shared.returns) : null;
+            shared.returnKind = parsed is { IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null } ? PlainKinds.Of(parsed.Name) : PlainKind.None;
+            shared.returnsRead = true;
         }
 
         private object CheckReturn(object value, Scope scope)
         {
             ReadReturns();
-            string type = returns;
+            string type = shared.returns;
             if (type == null) return value;
             // Already of its built-in type, with no project default for it: every check below would give it back as it is.
-            if (returnKind != PlainKind.None && value is not DotMember && returnKind.Holds(value)
-                && (TypeDefaults.NoneNow(Module) || TypeDefaults.For(Module, returns) == null)) return value;
-            if (returnsParameter != null && value != null && BoundType(returnsParameter, scope) is (string bound, string from) && Values.TypeOf(value) != bound)
-                throw new KScriptException($"@{Name}() returns {returnsParameter}, and this call made {returnsParameter} {Article(bound)} ('{from}' is one), but it returned {Values.Describe(value)}.", ErrorTypes.Type);
+            if (shared.returnKind != PlainKind.None && value is not DotMember && shared.returnKind.Holds(value)
+                && (TypeDefaults.NoneNow(Module) || TypeDefaults.For(Module, shared.returns) == null)) return value;
+            if (shared.returnsParameter != null && value != null && BoundType(shared.returnsParameter, scope) is (string bound, string from) && Values.TypeOf(value) != bound)
+                throw new KScriptException($"@{Name}() returns {shared.returnsParameter}, and this call made {shared.returnsParameter} {Article(bound)} ('{from}' is one), but it returned {Values.Describe(value)}.", ErrorTypes.Type);
             if (type == ComponentScript.Contract)
                 return value is ComponentTemplate ? value : throw new KScriptException($"{Name} must return a fenced HTML Component.", ErrorTypes.Type);
             if (type == ComponentScript.StyleContract)
@@ -587,8 +637,8 @@ namespace KScript.Runtime
 
         private object Invoke(Interpreter interpreter, CallContext call, object[] plain, Scope scope)
         {
-            ParameterPlan plan = parameterPlan;
-            if (plan is null || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) parameterPlan = plan = PlanParameters();
+            ParameterPlan plan = shared.parameterPlan;
+            if (plan is null || plan.TypesVersion != KScript.Metadata.NativeTypes.Version) shared.parameterPlan = plan = PlanParameters();
             Dictionary<string, EnumType> enums = plan.Enums, enumLists = plan.EnumLists;
             Dictionary<string, string> rawItems = plan.RawItems;
             IReadOnlyList<object> args;
@@ -601,9 +651,14 @@ namespace KScript.Runtime
                 args = call.Args;
                 given = new Given(null, call.Args.Count);
             }
+            else if (BindNamedPlain(call, plan) is (object[] byName, HashSet<int> set))
+            {
+                // Values in their places, then values by name (@move(from, by: 2)): each name lands on its parameter.
+                (args, given) = (byName, new Given(set, 0));
+            }
             else
             {
-                (object[] bound, HashSet<int> named) = BindArguments(call, enums, enumLists, rawItems);
+                (object[] bound, HashSet<int> named) = BindArguments(call, plan);
                 (args, given) = (bound, new Given(named, 0));
             }
             if (plain != null && plan.Names != null && plain.Length == plan.Names.Length && catches.Length == 0)
@@ -638,7 +693,7 @@ namespace KScript.Runtime
                 {
                     try
                     {
-                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        string what = (shared.argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of {Shown}").ToArray())[i];
                         TypeRef declared = plan.Types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                         Shapes.CheckText(value, declared, what);
                         // As Shapes.Convert, which asks the same of a built-in type before anything else; a value that
@@ -675,10 +730,13 @@ namespace KScript.Runtime
             // Each parameter's type, parsed (null when it has none), for the native types registered when the plan was made.
             public TypeRef[] Types { get; init; }
             public int TypesVersion { get; init; }
+
+            // The binding order (one-of group members last) and the slots BindArguments binds by, made on first use.
+            public int[] Order;
+            public IReadOnlyList<ArgumentBinder.Slot> Slots;
         }
 
         // What the parameters' types mean doesn't change between calls (the closure is fixed), so it is worked out once.
-        private ParameterPlan parameterPlan;
 
         private ParameterPlan PlanParameters()
         {
@@ -733,6 +791,35 @@ namespace KScript.Runtime
             };
         }
 
+        /// <summary>
+        /// A call of values in their places and values by name, and nothing else, to a function whose parameters take
+        /// values as they are (<see cref="ParameterPlan.Plain"/>): each value on its parameter, without the binder that
+        /// handles bare words, groups and the rest. Null when anything else is there, or a name isn't a parameter or
+        /// gives one twice, so the binder runs and says what is wrong.
+        /// </summary>
+        private (object[] Args, HashSet<int> Given)? BindNamedPlain(CallContext call, ParameterPlan plan)
+        {
+            if (!plan.Plain || call.Skipped.Count > 0 || call.Named.Count == 0 || call.Args.Count > Parameters.Count) return null;
+            var args = new object[Parameters.Count];
+            var given = new HashSet<int>();
+            for (int i = 0; i < call.Args.Count; i++)
+            {
+                if (call.Args[i] is BareWord or BareList or LatePositional or DotMember) return null;
+                args[i] = call.Args[i];
+                given.Add(i);
+            }
+            foreach (KeyValuePair<string, object> pair in call.Named)
+            {
+                if (pair.Value is BareWord or BareList or LatePositional or DotMember) return null;
+                int at = -1;
+                for (int i = 0; i < Parameters.Count; i++)
+                    if (Parameters[i].Name == pair.Key) { at = i; break; }
+                if (at < 0 || !given.Add(at)) return null;
+                args[at] = pair.Value;
+            }
+            return (args, given);
+        }
+
         private static bool IsPlainCall(CallContext call, ParameterPlan plan, int parameterCount)
         {
             if (plan.HasGroups || plan.Enums.Count > 0 || plan.EnumLists.Count > 0 || plan.RawItems != null || call.Named.Count > 0 || call.Skipped.Count > 0 || call.Args.Count > parameterCount) return false;
@@ -741,16 +828,17 @@ namespace KScript.Runtime
             return true;
         }
 
-        private (object[] Args, HashSet<int> Given) BindArguments(CallContext call, Dictionary<string, EnumType> enums,
-            Dictionary<string, EnumType> enumLists, Dictionary<string, string> rawItems)
+        private (object[] Args, HashSet<int> Given) BindArguments(CallContext call, ParameterPlan plan)
         {
             // Members of a one-of group are named only: they bind after the others, so a positional argument never lands on one.
-            int[] order = Enumerable.Range(0, Parameters.Count).OrderBy(i => Parameters[i].InGroup ? 1 : 0).ToArray();
-            IReadOnlyList<object> bound = ArgumentBinder.BindByName(call,
-                order.Select(i => Parameters[i]).Select(p => new ArgumentBinder.Slot(p.Name, false, Values: enums.TryGetValue(p.Name, out EnumType e) ? e.Names : null,
-                    TypeName: e?.Noun ?? enumLists.GetValueOrDefault(p.Name)?.Noun, ItemValues: enumLists.GetValueOrDefault(p.Name)?.Names,
+            int[] order = plan.Order ??= Enumerable.Range(0, Parameters.Count).OrderBy(i => Parameters[i].InGroup ? 1 : 0).ToArray();
+            // What each parameter takes depends only on the plan, so the slots are made once, not on every call.
+            IReadOnlyList<ArgumentBinder.Slot> slots = plan.Slots ??= order.Select(i => Parameters[i]).Select(p => new ArgumentBinder.Slot(p.Name, false,
+                    Values: plan.Enums.TryGetValue(p.Name, out EnumType e) ? e.Names : null,
+                    TypeName: e?.Noun ?? plan.EnumLists.GetValueOrDefault(p.Name)?.Noun, ItemValues: plan.EnumLists.GetValueOrDefault(p.Name)?.Names,
                     RawText: p.Type == null || e != null ? null : Shapes.RawTextKind(TypeRef.Parse(p.Type), Closure, Module))
-                    { RawItemText = rawItems?.GetValueOrDefault(p.Name), NamedOnly = p.InGroup }).ToList(), out HashSet<int> boundGiven);
+                    { RawItemText = plan.RawItems?.GetValueOrDefault(p.Name), NamedOnly = p.InGroup }).ToList();
+            IReadOnlyList<object> bound = ArgumentBinder.BindByName(call, slots, out HashSet<int> boundGiven);
             var args = new object[Parameters.Count];
             var given = new HashSet<int>();
             for (int k = 0; k < order.Length; k++)
@@ -764,8 +852,8 @@ namespace KScript.Runtime
             return (args, given);
         }
 
-        // "The 'n' argument of @f()" for each parameter, for errors: written once rather than on every call.
-        private string[] argumentWords;
+        /// <summary>How errors name the function: @name(), or operator + for a type's operator.</summary>
+        private string Shown => Name.Length > 0 && !KScript.Syntax.Lexer.IsIdentStart(Name[0]) ? $"operator {Name}" : $"@{Name}()";
 
         /// <summary>Which parameters the call gave: the first <c>Count</c> of a plain call, otherwise those in <c>Set</c>.</summary>
         private readonly record struct Given(HashSet<int> Set, int Count)
@@ -794,10 +882,10 @@ namespace KScript.Runtime
                 else if (value is DotMember { OnThis: true } own) value = own.Resolve();
                 try
                 {
-                    if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of @{Name}()");
+                    if (enums.TryGetValue(p.Name, out EnumType type)) value = type.Check(value, $"The '{p.Name}' argument of {Shown}");
                     else if (p.Type != null)
                     {
-                        string what = (argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of @{Name}()").ToArray())[i];
+                        string what = (shared.argumentWords ??= Parameters.Select(q => $"The '{q.Name}' argument of {Shown}").ToArray())[i];
                         TypeRef declared = types[i] ?? throw new KScriptException($"'{p.Type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
                         Shapes.CheckText(value, declared, what);
                         value = Shapes.Convert(interpreter, value, declared, what, Closure, Module);
@@ -819,13 +907,12 @@ namespace KScript.Runtime
             return RunBody(scope, interpreter);
         }
 
-        private FastBlocks.Compiled compiledBody;
 
         private object RunBody(Scope scope, Interpreter interpreter)
         {
             if (ValueExpression != null)
             {
-                if (plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
+                if (shared.plainValue) return interpreter.Evaluate(ValueExpression, scope, ValueContext);
                 var origin = Element.GetAttribute("value").Value;
                 if (ComponentScript.HtmlBlock(Element, origin) is { Error: null } html)
                     return new ComponentTemplate(html, scope, Module, origin);
@@ -833,11 +920,11 @@ namespace KScript.Runtime
                     return new ComponentStyle(style.Value, style.Language, Module);
                 if (ComponentSource.From(Element, origin, scope, Module) is ComponentSource source) return source;
                 // An ordinary expression (fn id(v) => $v): later calls skip the questions above.
-                plainValue = true;
+                shared.plainValue = true;
                 return interpreter.Evaluate(ValueExpression, scope, ValueContext);
             }
 
-            ControlSignal signal = interpreter.ExecuteBody(body, scope, Module, ref compiledBody, out object returned, parameterPlan?.Names);
+            ControlSignal signal = interpreter.ExecuteBody(body, scope, Module, ref shared.compiledBody, out object returned, shared.parameterPlan?.Names);
             if (signal == null) return returned;
             if (signal is ReturnSignal result) return result.Value;
             throw signal;
@@ -899,7 +986,13 @@ namespace KScript.Runtime
 
         public string Name { get; }
 
-        public object Call(CallContext call) => body(call);
+        public object Call(CallContext call)
+        {
+            object result = body(call);
+            // What it was given may stay with what it gave back (see Ownership).
+            Ownership.AfterCall(call);
+            return result;
+        }
 
         public override string ToString() => "@" + Name;
     }
@@ -958,7 +1051,8 @@ namespace KScript.Runtime
         public KScriptHost Host => Interpreter.Host;
 
         /// <summary>How the call is shown in errors: @name() or ->name().</summary>
-        public string Display => display ??= IsMethod ? $"->{Name}()" : $"@{Name}()";
+        public string Display => display ??= Name.Length > 0 && !KScript.Syntax.Lexer.IsIdentStart(Name[0]) ? $"operator {Name}"
+            : IsMethod ? $"->{Name}()" : $"@{Name}()";
         private string display;
 
         public object Arg(int i) => i < Args.Count ? Args[i] : null;

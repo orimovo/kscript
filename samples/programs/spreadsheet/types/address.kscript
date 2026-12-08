@@ -1,0 +1,20 @@
+/// A cell's address, such as B3: a column letter and a row number.
+type Address {
+  pattern: /^(?<column>[A-Z])(?<row>[0-9]+)$/
+  column: string
+  row: int
+
+  /// The address written the way a sheet writes it.
+  fn label(): string => "{ .column }{ .row }"
+
+  /// Every address in the rectangle from this one to `corner`, row by row.
+  fn through(corner: Address): Address[] {
+    $letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    $first = $letters->index_of(.column)
+    $last = $letters->index_of($corner.column)
+    return (.row..=$corner.row)->flat_map(fn(row) =>
+      ($first..=$last)
+        ->map(fn(column) => Address(column: $letters[$column], row: $row))
+    )
+  }
+}

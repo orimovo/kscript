@@ -47,8 +47,8 @@ jobs:
   # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
   #
   # - train: a batch of the merge queue, the draft pull request Mergify opens from mergify/merge-queue/... (see
-  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations and the tests
-  #   its changes affect (affected-tests), and reports as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
+  #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations, the tests
+  #   its changes affect (affected-tests) and the KScript samples (kscript-samples), and reports as "PR check". Every other job runs only on the batch that carries the pull request, once for all the pull
   #   requests in it, and reports as "Train result". Mergify merges them when that passes. So a pull request merges
   #   only after a batch has tested it, and a broken build never joins one.
   #   A train/... branch counts too: that is the retired merge train (.github/scripts/merge-queue.sh), kept so that
@@ -83,9 +83,9 @@ jobs:
           # Files no job here reads: configuration and scripts for other workflows, the release and the site's
           # server. A pull request with only these skips every build and test, on its own run and on its batch,
           # except that a batch changing VERSION still publishes Native AOT on Linux (release, below).
-          # (site.yml tests deploy/server and its own files on a pull request that changes them.)
-          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs|test-map)\.yml'
-          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|site-releases\.sh|check-site-art\.py|test-map\.py)'
+          # (site.yml tests the site and its own files on a pull request that changes them.)
+          not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs|merge-queue-status|test-map)\.yml'
+          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|merge-queue-status\.sh|site-releases\.sh|check-site-art\.py|site-kscript\.sh|test-map\.py)'
           not_dotnet_github='\.github/([^/]+\.md|dependabot\.yml|CODEOWNERS)'
           not_dotnet_root='\.mergify\.yml|VERSION|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.dockerignore'
           not_dotnet="^($not_dotnet_workflows|$not_dotnet_scripts|$not_dotnet_github|$not_dotnet_root)\$|^deploy/"
@@ -93,22 +93,31 @@ jobs:
           # Docs and site text: only the Linux build, its tests and the docs translations read them.
           docs='^(docs/|site/|README\.md$|AGENTS\.md$|\.github/release-notes/)'
 
+          # Each filter reads the whole list into a variable. A reader that stops early (grep -q) makes the grep
+          # feeding it die of a broken pipe, which pipefail turns into "no match": a 104-file batch once skipped
+          # every build and test that way.
+          lines=$(printf '%s\n' "$files" | grep . || true)
+          code=$(printf '%s\n' "$lines" | grep -Ev "$not_dotnet" | grep . || true)
+          code_outside_vscode=$(printf '%s\n' "$code" | grep -Ev '^editors/vscode/' | grep . || true)
+          vscode_code=$(printf '%s\n' "$lines" | grep -E "$not_dotnet_vscode" || true)
+          not_docs=$(printf '%s\n' "$code" | grep -Ev "$docs" | grep . || true)
+          vscode_files=$(printf '%s\n' "$lines" | grep -E '^editors/vscode/' || true)
+          version_file=$(printf '%s\n' "$lines" | grep -x 'VERSION' || true)
+
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ]; then
             dotnet=true
-          elif printf '%s\n' "$files" | grep . | grep -Ev "$not_dotnet" | grep -E -v '^editors/vscode/' | grep -q . ||
-               printf '%s\n' "$files" | grep -Eq "$not_dotnet_vscode"; then
+          elif [ -n "$code_outside_vscode" ] || [ -n "$vscode_code" ]; then
             dotnet=true
           else
             dotnet=false
           fi
-          if [ "$dotnet" = true ] && [ "$count" -gt 0 ] && [ "$count" -lt 300 ] &&
-             ! printf '%s\n' "$files" | grep . | grep -Ev "$not_dotnet" | grep -Evq "$docs"; then
+          if [ "$dotnet" = true ] && [ "$count" -gt 0 ] && [ "$count" -lt 300 ] && [ -z "$not_docs" ]; then
             full=false
           else
             full=$dotnet
           fi
-          if [ "$full" = true ] || printf '%s\n' "$files" | grep -q '^editors/vscode/'; then vscode=true; else vscode=false; fi
-          if printf '%s\n' "$files" | grep -qx 'VERSION'; then release=true; else release=false; fi
+          if [ "$full" = true ] || [ -n "$vscode_files" ]; then vscode=true; else vscode=false; fi
+          if [ -n "$version_file" ]; then release=true; else release=false; fi
 
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
@@ -140,7 +149,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The NuGet packages, from the cache ci-caches.yml keeps on master: a pull request's own copy would be seen by
       # no other run, so nothing is saved here.
@@ -163,7 +172,7 @@ jobs:
             --exclude='*/runtimes/ios*' --exclude='*/runtimes/tvos*' --exclude='*/runtimes/android*' \
             --exclude='*/runtimes/browser*' --exclude='*/runtimes/linux-arm*' --exclude='*/runtimes/linux-musl*' \
             --exclude='*/runtimes/linux-x86' --exclude='*/runtimes/linux-bionic*' \
-            KScriptApp/bin/Release/net8.0 KScript.Tests/bin/Release/net8.0 KScript.Language.Tests/bin/Release/net8.0
+            KScriptApp/bin/Release/net10.0 KScript.Tests/bin/Release/net10.0 KScript.Language.Tests/bin/Release/net10.0
           ls -lh "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - uses: actions/upload-artifact@v6
@@ -197,7 +206,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         with:
@@ -209,7 +218,7 @@ jobs:
 
       - name: Every piece of the docs is translated
         env:
-          KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net8.0/KScript.dll
+          KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net10.0/KScript.dll
         run: site/_tools/docs-translations.sh check
 
       # It answers within about 2 minutes, long before the tests: when it fails, stop the rest of the run rather
@@ -219,6 +228,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }} || true
+
+  # A pull request's own run: every KScript sample and the whole programs in samples/programs through kscript itself
+  # (run, check --warnings-as-errors, fmt --check, test, the data sample's migrations, kscript make), as the batch
+  # does in train-linux. The C# tests alone don't run a sample's .test.kscript files or check its formatting, so a
+  # change that breaks one would otherwise first fail on a batch. About a minute once the build is there.
+  kscript-samples:
+    name: KScript samples (linux)
+    needs: [ changes, build-linux ]
+    if: needs.changes.outputs.train != 'true' && needs.changes.outputs.dotnet == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Check, format-check and test the samples and programs
+        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 
   # A pull request's own run: only the C# test classes its changes are likely to affect (.github/scripts/affected-tests.py
   # says which and why), so a pull request that breaks its own tests fails here, before it joins a batch. It is a
@@ -265,7 +304,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         if: steps.pick.outputs.mode != 'none'
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         if: steps.pick.outputs.mode != 'none'
@@ -285,8 +324,8 @@ jobs:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
           FILTER: ${{ steps.pick.outputs.mode == 'some' && steps.pick.outputs.filter || '' }}
         run: >-
-          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
-          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          dotnet test KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           ${FILTER:+--filter "$FILTER"} -- RunConfiguration.MaxCpuCount=0
 
       - name: List the failed tests
@@ -328,24 +367,42 @@ jobs:
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
+    # actions: read, to name the step that failed (below).
+    permissions:
+      actions: read
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
+      # A job that fails stops the rest of the run (.github/scripts/stop-run.sh), and GitHub then marks that job
+      # "cancelled" too, as the cancel lands while it is still finishing. So every job of a failed run can read
+      # "cancelled". The steps keep their real result: name each step that failed, so the reason is on this check.
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "Job results: $RESULTS"
+          passed=true
           for r in $RESULTS; do
-            case "$r" in success|skipped) ;; *) echo "::error::A job didn't pass ($r)"; exit 1 ;; esac
+            case "$r" in success|skipped) ;; *) passed=false ;; esac
           done
+          if $passed; then exit 0; fi
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | .name as $job | .steps[]? | select(.conclusion == "failure")
+              | "\($job): \(.name)"' || true)
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do echo "::error title=Failed::$line"; done <<< "$failed"
+          else
+            echo "::error title=Cancelled::No step failed: the run was cancelled from outside before it finished."
+          fi
+          exit 1
 
   # The same verdict under the one name the organization's "Merge queue" ruleset requires (orimovo/mergify-config).
   # On a pull request it is the quick gate, on a batch the full CI. .mergify.yml asks for "PR check" and
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:

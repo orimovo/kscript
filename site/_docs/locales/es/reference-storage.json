@@ -2,6 +2,7 @@
 "-A_hNcpQcsqV34xApGmoz6":"Carpetas de la aplicación para configuración, datos, caché, estado y registros, en el lugar correcto de cada plataforma.",
 "6Y6Y1Ocq5MvfVdjBSMfLRv":"Una de las carpetas de la aplicación, en el lugar correcto para esta plataforma: config (ajustes), data (los archivos de la aplicación), cache (archivos que se pueden volver a generar), state (historial, archivos recientes) o logs. El valor por defecto es data. La aplicación es app.name en kscript.json; si no existe, el nombre del script.",
 "8e7VovsXb__AAf49KiomM_":"<code>app</code> <span class=\"opt\">opcional</span>",
+"BlfJwO5E49rNT3Pd1o3snG":"En los valores de <a href=\"../reference/methods/storage.html\">almacenamiento</a>: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
 "Fwwb3IatPMKSIFbKdg4cs9":"<a href=\"#cmd-app-name\">@app_name</a>",
 "IIwjHNugCv35cM6ChE9IuK":"<a href=\"#cmd-app-folders\">@app_folders</a>",
 "LtwH0c-52rF4vTCY_TtVPq":"KScript.Storage",
@@ -18,5 +19,6 @@
 "p9y_5c9_f_179N7aLBM_xc":"<a class=\"anchor\" href=\"#cmd-storage\">#</a><code>@<span class=\"name\">storage</span>(<span class=\"param\">kind?: config|data|cache|state|logs</span>, <span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/storage.html\">storage</a></span>",
 "qhO-1Fi5j10nOOidhbaG0B":"El nombre en el que se basan las carpetas de la aplicación: app.name en kscript.json; si no existe, name; si tampoco, el nombre del script.",
 "t1xbWNY_rBxqfRw9QUSiHy":"Los argumentos pueden tener nombre: <code>@storage(…, app: …)</code>.",
-"xK8ZtLwA6Epj11bS1KRW2a":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>"
+"xK8ZtLwA6Epj11bS1KRW2a":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"xdO_zWc1BelDyM6lfo19rm":"<a href=\"#commands\">3 comandos</a><a href=\"#methods\">11 métodos</a>"
 }

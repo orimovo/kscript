@@ -222,7 +222,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void TypeBlocksSuggestTheirRules()
         {
-            Assert.Equal(new[] { "pattern", "parse", "validate", "fn", "construct" }, Labels("type Note {\n  p‸\n  title: string\n}\n"));
+            Assert.Equal(new[] { "pattern", "parse", "validate", "fn", "operator", "construct" }, Labels("type Note {\n  p‸\n  title: string\n}\n"));
             List<CompletionItem> refined = Complete("type Age with [int] {\n  min: 0\n  ‸\n}\n");
             Assert.Equal(new[] { "max", "pattern", "one_of", "not", "validate", "normalize", "factory", "value", "fn" }, refined.Select(i => i.Label));
             Assert.Equal("one_of: [$1]", refined.Single(i => i.Label == "one_of").InsertText);
@@ -237,7 +237,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void InheritedTypesOfferMembersOfTheirResolvedKind()
         {
-            Assert.Equal(new[] { "pattern", "parse", "validate", "fn", "construct" },
+            Assert.Equal(new[] { "pattern", "parse", "validate", "fn", "operator", "construct" },
                 Labels("type Base { title: string }\ntype Note with [Base] {\n  ‸\n}"));
             var refined = Labels("type Key with [string] {}\ntype LoginKey with [Key] {\n  ‸\n}");
             Assert.Contains("normalize", refined);
@@ -275,11 +275,11 @@ namespace KScript.Language.Tests
             Assert.StartsWith("**auto_create** (model setting)", setting.Markdown);
             Assert.Contains("table and indexes", setting.Markdown);
             Assert.StartsWith("**min** (rule)", Hover("type Age with [int] {\n  m‸in: 0\n}\n").Markdown);
-            Assert.StartsWith("**min** (rule)", Hover(Model("  title: string(m‸in: 1)")).Markdown);
-            Assert.Equal("**v** (uuid option)", Hover(Model("  ref: uuid(‸v: 4)")).Markdown);
-            Assert.Equal("**rates** (money option)", Hover(Model("  price: money(ra‸tes: { EUR: 0.8 })")).Markdown);
+            // A type's arguments hover with the type's arguments and what this one does.
+            Assert.StartsWith("```kscript-code\nstring(min?: value)\n```\nThe smallest", Hover(Model("  title: string(m‸in: 1)")).Markdown);
+            Assert.Contains("uuid(v?: 4 | 7 | 8 | any)", Hover(Model("  ref: uuid(‸v: 4)")).Markdown);
+            Assert.Contains("currency codes", Hover(Model("  price: money(ra‸tes: { EUR: 0.8 })")).Markdown);
             Assert.Null(Hover(Model("  ref: uuid(no‸pe: 4)")));
-            Assert.Null(Hover(Model("  title: string(min‸)")));
         }
 
         [Fact]

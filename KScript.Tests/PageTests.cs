@@ -87,7 +87,7 @@ public class PageExpressionTests
         Assert.Equal("Simon", Eval("$people[-1]['name']", ("people", people)));
         Assert.Equal(2d, Eval("{ a: 1, b: { c: 2 } }.b.c"));
         Assert.Equal("HELLO", Eval("'hello' |> fn(s) => $s->upper()"));
-        Assert.Equal(8d, Eval("@double(4)", ("double", Eval("fn(x) => $x * 2"))));
+        Assert.Equal(8d, Eval("$double(4)", ("double", Eval("fn(x) => $x * 2"))));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class PageExpressionTests
     {
         var scope = new Scope();
         var ctx = new PageContext(Path.GetTempPath());
-        scope.Declare("f", PageEvaluator.Evaluate("fn(n) => @f($n + 1)", scope, ctx));
+        scope.DeclareFunction("f", PageEvaluator.Evaluate("fn(n) => @f($n + 1)", scope, ctx));
         var ex = Assert.Throws<PageException>(() => PageEvaluator.Evaluate("@f(0)", scope, ctx));
         Assert.Contains("recursion", ex.Message);
     }
@@ -366,12 +366,12 @@ public class PageSiteTests
                 fn load(props: map) => { text: $props.title->trim() }
                 fn heading(title: string) => $title->upper()
                 """),
-            ("callbacks.kscript", "fn mark(status: map, data: map) { $status.text = $data.text }"),
+            // The callback keeps what it was given in its own script: a map passed to it would be its own copy.
+            ("callbacks.kscript", "$marked = ''\nfn mark(data: map) {\n  $marked = $data.text\n}\nfn marked() => $marked\n"),
             ("index.html", """
                 <import path="callbacks.kscript" />
-                <let name="status" value="{}" />
-                <Note title="  first  " onLoad={fn(data) => @mark($status, $data)}><b>child</b></Note>
-                <p>{$status.text}</p>
+                <Note title="  first  " onLoad={fn(data) => @mark($data)}><b>child</b></Note>
+                <p>{@marked()}</p>
                 """));
 
         string html = site.Render("index.html").Body;
@@ -421,7 +421,7 @@ public class PageSiteTests
         using var site = new TempSite(
             ("_layout.html", "<title>{$title}</title>\n<slot />"),
             ("data/people.json", "[{\"name\":\"Joan\"},{\"name\":\"Ellie\"}]"),
-            ("about.md", "---\ntitle: About\nlayout: _layout.html\n---\n<let name=\"people\" value=\"@read_json('data/people.json')\" />\n\n# Team of {$people->count()}\n\n<for each=\"p\" in=\"$people\">\n- {$p.name}\n</for>\n"));
+            ("about.md", "---\ntitle: About\nlayout: _layout.html\n---\n<let name=\"people\" value=\"@read('data/people.json')\" />\n\n# Team of {$people->count()}\n\n<for each=\"p\" in=\"$people\">\n- {$p.name}\n</for>\n"));
 
         string html = site.Render("about.md").Body;
         Assert.StartsWith("<title>About</title>", html);
@@ -457,7 +457,7 @@ public class PageSiteTests
     {
         using var site = new TempSite(
             ("posts/hello.md", "---\ntitle: Hello\ntags: [a, b]\n---\nSome *text*."),
-            ("index.html", "<let name=\"post\" value=\"@read_markdown('posts/hello.md')\" /><h1>{$post.title}</h1>{! $post.html }{$post.meta.tags->join('+')}"));
+            ("index.html", "<let name=\"post\" value=\"@markdown(@read('posts/hello.md'))\" /><h1>{$post.title}</h1>{! $post.html }{$post.meta.tags->join('+')}"));
         Assert.Equal("<h1>Hello</h1><p>Some <em>text</em>.</p>\na+b", site.Render("index.html").Body);
     }
 
@@ -497,7 +497,7 @@ public class PageSiteTests
     [Fact]
     public void Files_outside_the_site_cannot_be_read()
     {
-        using var site = new TempSite(("index.html", "{ @read_text('../secret.txt') }"));
+        using var site = new TempSite(("index.html", "{ @read('../secret.txt') }"));
         var ex = Assert.Throws<PageException>(() => site.Render("index.html"));
         Assert.Contains("outside the site folder", ex.Message);
     }
@@ -1059,7 +1059,7 @@ public class PageRuntimeTests
     [Fact]
     public void Pages_cannot_write_files_or_import_scripts_outside_the_site()
     {
-        using var site = new TempSite(("write.html", "{ @write_text('x.txt', text: 'hi') }"), ("import.html", "<import path=\"../lib.ks.xml\" />"), ("file.html", "{ @file('.')->join('..', 'x')->read_text() }"));
+        using var site = new TempSite(("write.html", "{ @write('x.txt', 'hi') }"), ("import.html", "<import path=\"../lib.ks.xml\" />"), ("file.html", "{ @file('.')->join('..', 'x')->read() }"));
         Assert.Contains("read-only", Assert.Throws<PageException>(() => site.Render("write.html")).Message);
         Assert.False(File.Exists(Path.Combine(site.Root, "x.txt")));
         Assert.Contains("outside the site folder", Assert.Throws<PageException>(() => site.Render("import.html")).Message);

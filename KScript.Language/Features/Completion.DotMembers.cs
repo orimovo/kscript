@@ -22,7 +22,7 @@ namespace KScript.Language.Features
             while (wordStart > 0 && Lexer.IsIdentChar(text[wordStart - 1])) wordStart--;
             if (wordStart == 0 || text[wordStart - 1] != '.') return null;
             int dot = wordStart - 1;
-            // @read_lines(.‸) or (..‸): the start of a file path, which the slot's own values complete.
+            // @read(.‸, as: lines) or (..‸): the start of a file path, which the slot's own values complete.
             if (wordStart == offset && RawValueStart(text, offset) is int rawStart && text.Substring(rawStart, offset - rawStart) is "." or ".."
                 && ExpectedSlotAt(analysis, rawStart) is { } fileSlot && SplitType(fileSlot.Type).Name == "file_path") return null;
             int before = dot;

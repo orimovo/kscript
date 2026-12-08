@@ -68,11 +68,6 @@ namespace KScript.Language.Features
             string text = analysis.Source.Text;
             int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
 
-            if (TypeArgumentAt(analysis, offset) is (string typeName, TextSpan replace, HashSet<string> written))
-            {
-                return TypeArgumentCompletions(typeName, replace, written);
-            }
-
             MarkupElement owner = DeclarationBlockAt(analysis, offset);
             if (owner == null)
             {
@@ -293,6 +288,22 @@ namespace KScript.Language.Features
                 items.Add(BodyRuleItem(rule, replace, "0"));
             }
             items.Add(BodyFnItem(replace));
+            if (!refined && type.Name == "type")
+            {
+                // operator +(other: Point): Point => ...: what $a + $b does for the type's records.
+                string self = type.GetAttributeValue("name")?.Trim() ?? "Self";
+                items.Add(new CompletionItem
+                {
+                    Label = CodeParser.OperatorWord,
+                    Kind = CompletionKind.Keyword,
+                    Detail = "what an operator does for this type",
+                    Documentation = $"What `$a + $b` gives when `$a` is a {self}: `operator +(other: {self}): {self} => ...`. Any of + - * / % ** works, and `operator -()` turns a value round.",
+                    InsertText = "operator ${1|+,-,*,/,%,**|}(${2:other}: ${3:" + self + "}): " + self + " => $0",
+                    IsSnippet = true,
+                    ReplaceSpan = replace,
+                    SortText = "1operator",
+                });
+            }
             if (!refined && TypeBody.Constructor(type) == null)
             {
                 items.Add(new CompletionItem
@@ -502,113 +513,7 @@ namespace KScript.Language.Features
             }).ToList();
         }
 
-        /// <summary>
-        /// The argument name being typed in a type used with rules, <c>string(m‸</c> or <c>uuid(min: 1, ‸</c>: the type,
-        /// the name typed so far, and the names already given. Null elsewhere.
-        /// </summary>
-        private (string Type, TextSpan Replace, HashSet<string> Written)? TypeArgumentAt(DocumentAnalysis analysis, int offset)
-        {
-            string text = analysis.Source.Text;
-            int wordStart = WordStart(text, offset);
-            int p = wordStart;
-            while (p > 0 && text[p - 1] is ' ' or '\t')
-            {
-                p--;
-            }
-            if (p == 0 || text[p - 1] is not ('(' or ','))
-            {
-                return null;
-            }
-            // Back to the '(' this argument list opened with, on the same line.
-            int depth = 0;
-            int open = -1;
-            for (int i = p - 1; i >= 0 && text[i] != '\n'; i--)
-            {
-                char c = text[i];
-                if (c is ')' or ']' or '}')
-                {
-                    depth++;
-                }
-                else if (c is '(' or '[' or '{')
-                {
-                    if (depth == 0)
-                    {
-                        open = c == '(' ? i : -1;
-                        break;
-                    }
-                    depth--;
-                }
-                else if (c is '\'' or '"')
-                {
-                    return null;
-                }
-            }
-            if (open <= 0)
-            {
-                return null;
-            }
-            int nameEnd = open;
-            int nameStart = nameEnd;
-            while (nameStart > 0 && Lexer.IsIdentChar(text[nameStart - 1]))
-            {
-                nameStart--;
-            }
-            string type = text.Substring(nameStart, nameEnd - nameStart);
-            int q = nameStart;
-            while (q > 0 && text[q - 1] is ' ' or '\t')
-            {
-                q--;
-            }
-            // A type is written after ':' (a field, a parameter) or in a with [...] list; a call never is.
-            if (type.Length == 0 || q == 0 || text[q - 1] is not (':' or '[' or ',') || !IsRuleType(analysis, type))
-            {
-                return null;
-            }
-            string args = text.Substring(open + 1, wordStart - open - 1);
-            HashSet<string> written = new HashSet<string>(Regex.Matches(args, @"(\w+)[ \t]*:").Select(m => m.Groups[1].Value), StringComparer.Ordinal);
-            return (type, TextSpan.FromBounds(wordStart, offset), written);
-        }
-
-        private bool IsRuleType(DocumentAnalysis analysis, string type) =>
-            (Catalog.GetElement("field")?.GetAttribute("type")?.Options ?? Array.Empty<string>()).Contains(type)
-            || NativeTypes.IsNative(type)
-            || TypeNames(analysis).Contains(type);
-
-        /// <summary>The rules every type takes (min, max...), then the options of a native type (a uuid's v).</summary>
-        private List<CompletionItem> TypeArgumentCompletions(string type, TextSpan replace, HashSet<string> written)
-        {
-            ElementInfo field = Catalog.GetElement("field");
-            List<CompletionItem> items = KScript.Runtime.TypeRules.Attributes.Where(r => !written.Contains(r)).Select(r => new CompletionItem
-            {
-                Label = r,
-                Kind = CompletionKind.Parameter,
-                Detail = "rule",
-                Documentation = field?.GetAttribute(r)?.Description,
-                InsertText = r + ": ",
-                FilterText = r,
-                ReplaceSpan = replace,
-                SortText = "0" + r,
-            }).ToList();
-            foreach (string option in NativeTypes.Get(type)?.Options ?? Array.Empty<string>())
-            {
-                if (!written.Contains(option))
-                {
-                    items.Add(new CompletionItem
-                    {
-                        Label = option,
-                        Kind = CompletionKind.Parameter,
-                        Detail = type + " option",
-                        InsertText = option + ": ",
-                        FilterText = option,
-                        ReplaceSpan = replace,
-                        SortText = "1" + option,
-                    });
-                }
-            }
-            return items;
-        }
-
-        /// <summary>Hover for a setting or rule line in a type or model block (<c>hidden:</c>, <c>min:</c>) and a rule given to a type (<c>string(min: 1)</c>).</summary>
+        /// <summary>Hover for a setting or rule line in a type or model block (<c>hidden:</c>, <c>min:</c>). A rule given to a type (<c>string(min: 1)</c>) is TypeArgumentHover's.</summary>
         private HoverResult TypeBodyHover(DocumentAnalysis analysis, int offset)
         {
             if (analysis.Markup.Syntax != SourceSyntax.Code)
@@ -623,29 +528,7 @@ namespace KScript.Language.Features
                 return new HoverResult($"**{a.Name}** ({what})\n\n{a.Description}{OptionsLine(a)}{DocsLink(owner.Name)}", line.NameSpan);
             }
 
-            string text = analysis.Source.Text;
-            int start = WordStart(text, offset);
-            int end = offset;
-            while (end < text.Length && Lexer.IsIdentChar(text[end]))
-            {
-                end++;
-            }
-            int colon = end;
-            while (colon < text.Length && text[colon] is ' ' or '\t')
-            {
-                colon++;
-            }
-            if (start == end || colon >= text.Length || text[colon] != ':' || TypeArgumentAt(analysis, start) is not (string type, _, _))
-            {
-                return null;
-            }
-            string name = text.Substring(start, end - start);
-            TextSpan span = TextSpan.FromBounds(start, end);
-            if (KScript.Runtime.TypeRules.Attributes.Contains(name))
-            {
-                return new HoverResult($"**{name}** (rule)\n\n{Catalog.GetElement("field")?.GetAttribute(name)?.Description}{DocsLink("type")}", span);
-            }
-            return NativeTypes.Get(type)?.Options.Contains(name) == true ? new HoverResult($"**{name}** ({type} option)", span) : null;
+            return null;
         }
     }
 }

@@ -1,0 +1,27 @@
+// Performance budgets for the memory cache. A store keeps at most 10,000 keys,
+// and once it is full each new key must still cost about the same: a store that
+// read and sorted every key to make room for each new one (as it once did) made
+// a script that kept more than 10,000 keys crawl. Counting the store on every
+// write cost more than the write: 500 new keys take about 3 ms on the reference
+// machine, and took 8 ms while each one counted it.
+import KScript.Cache
+import KScript.Test
+
+describe(name: 'The memory cache') {
+  test(name: 'keeping new keys once the store is full') {
+    $store = @cache(memory, name: 'budget-full')
+    for key in 1..=10000 {
+      $store->set("filler { $key }", $key)
+    }
+    $next = 0
+    budget(runs: 500, within: 7ms) {
+      $next += 1
+      $store->remember("new { $next }", fn() => $next)
+    }
+    // The newest key is kept and the oldest filler made room. (Not ->keys():
+    // the built-in budgets time every call these tests make, and listing 10,000
+    // keys is not what ->keys() is budgeted for.)
+    expect($store->has("new { $next }"), same: true)
+    expect($store->has('filler 1'), same: false)
+  }
+}

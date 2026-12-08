@@ -18,7 +18,7 @@ todo=docs-translations.todo.json
 
 if [ -z "${KSCRIPT:-}" ]; then
   dotnet build KScriptApp/KScriptApp.csproj --configuration Release --nologo -v quiet > /dev/null
-  KSCRIPT="dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+  KSCRIPT="dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 fi
 out=${DOCS_OUT:-${TMPDIR:-/tmp}/kscript-docs-translations}
 rm -rf "$out"

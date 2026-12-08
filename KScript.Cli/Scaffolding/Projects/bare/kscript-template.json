@@ -25,9 +25,9 @@
       "description": "Add an empty desktop app: desktop.kscript (a Window block) and the kscript.json app settings."
     },
     "docker": {
-      "question": "Add a Dockerfile and Compose for the site?",
+      "question": "Run it in Docker, through an environment?",
       "default": false,
-      "description": "Add a Linux ARM64 and AMD64 container with persistent private storage."
+      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the site in Docker, and install the providers it uses with kscript lib add."
     },
     "port": {
       "question": "Which port should kscript serve use?",
@@ -43,7 +43,7 @@
     "{{#if api}}{{#unless web}}kscript serve           serve the API at http://localhost:{{ port }}/api/hello{{/unless}}{{/if}}",
     "{{#if api}}kscript routes          list the routes in routes/api{{ ext }}{{/if}}",
     "{{#if desktop}}kscript desktop{{ ext }}  open the desktop app; kscript compile builds it as a program{{/if}}",
-    "{{#if docker}}docker compose up --build    build and serve the site in a container{{/if}}",
+    "{{#if docker}}kscript run --env docker  run the site in Docker{{/if}}",
     "kscript test            run the tests in tests/",
     "kscript check           check every {{#if web}}page and {{/if}}script",
     "kscript ide install     add the KScript extension to VS Code (the project also recommends it)"

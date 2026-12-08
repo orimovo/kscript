@@ -23,12 +23,12 @@ const $ragged = ```csv
   ```
 
 describe(name: 'csv text is not a file') {
-  test(name: '@read_csv takes a path, not csv text') {
+  test(name: '@read takes a path, not csv text') {
     expect_error(
       type: Type,
       contains: "The 'path' argument needs a file_path, but this is csv text, not a file. Read its cells with ->cells()."
     ) {
-      echo @read_csv($readings)
+      echo @read($readings, as: csv)
     }
   }
 

@@ -23,9 +23,16 @@ namespace KScript.Syntax.Markup
         internal static readonly IReadOnlySet<string> DispatchedWords = new HashSet<string>(StringComparer.Ordinal)
         {
             "import", "const", "let", "set", "var", "echo", "if", "guard", "while", "for", "match", "fn", "function", "def", "func",
-            "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "try", "return", "exit", "wait", "throw",
+            "override", "extend", "type", "model", "enum", "error", "job", "event", "listener", "policy", "environment", "try", "return", "exit", "wait", "throw",
             "break", "continue", "elif", "else", "catch", "finally", "case", "when", "default", "strict",
         };
+
+        /// <summary>
+        /// The statement words that end an if's condition. <see cref="DispatchedWords"/> without the words that only
+        /// continue a statement (catch, finally, else...), which never start the one statement of a one-line if.
+        /// </summary>
+        private static readonly HashSet<string> OneLineStatementWords = new HashSet<string>(
+            DispatchedWords.Except(new[] { "catch", "finally", "case", "when", "default", "strict", "else", "elif" }), StringComparer.Ordinal);
 
         static CodeParser()
         {
@@ -222,6 +229,16 @@ namespace KScript.Syntax.Markup
                     pos += 2;
                     ParseFn(parent, fnStart, fnDoc);
                 }
+                else if (fields && parent.Name == "type" && StartsOperator())
+                {
+                    // operator +(other: Sum): Sum => ...: what $a + $b does when $a is one of the type's records.
+                    int operatorStart = pos;
+                    string operatorDoc = TakeDoc();
+                    pos += OperatorWord.Length;
+                    ParseFn(parent, operatorStart, operatorDoc, keywordLength: OperatorWord.Length, isOperator: true);
+                    if (parent.Children.LastOrDefault() is MarkupElement { Name: "fn" } declared)
+                        AddAttribute(declared, "operator", DecodedText.Plain("yes", operatorStart), new TextSpan(operatorStart, 0));
+                }
                 else if (fields && ComponentScript.IsComponentType(parent) && Lookahead("override") && StartsOverride())
                 {
                     ParseFn(parent, pos, TakeDoc(), isOverride: true);
@@ -410,6 +427,7 @@ namespace KScript.Syntax.Markup
                 case "policy" when StartsPolicy(): ParsePolicy(parent, start, doc); return;
                 case "event" when StartsDeclaration(5): ParseType(parent, start, doc, "event"); return;
                 case "listener" when StartsPolicy("listener"): ParsePolicy(parent, start, doc, "listener"); return;
+                case "environment" when StartsDeclaration(11): ParseEnvironment(parent, start, doc); return;
                 case "try": ParseTry(parent, start); return;
                 case "return": ParseOptionalValue(parent, start, "return", "value"); return;
                 case "exit": ParseOptionalValue(parent, start, "exit", "code"); return;
@@ -1019,7 +1037,9 @@ namespace KScript.Syntax.Markup
             if (e.Children.Count == 0 && e.ContentSpan.Length == 0)
             {
                 e.SelfClosing = true;
-                e.ContentSpan = new TextSpan(e.Span.End, 0);
+                // An empty block (error TooBig extends Validation {}) keeps its place between the braces, where the
+                // formatter and the checker find its '{'; with no block at all the content sits at the end.
+                if (e.ContentSpan.Equals(default(TextSpan))) e.ContentSpan = new TextSpan(e.Span.End, 0);
             }
         }
 

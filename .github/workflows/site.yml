@@ -1,18 +1,20 @@
 name: Site
 
-# kscript.orimovo.co.uk. Two images, both deployed on every run:
-#   - the website (site/), which kscript serve runs (site/Dockerfile)
-#   - nginx in front of it (deploy/server), which serves every release's
-#     files at /v/<version>/ (the platform builds, SHA256SUMS,
-#     kscript-vscode.vsix and its language files under languages/), with
-#     /v/latest/ and /v/index.json, and every release's docs at
-#     /docs/<version>/ (kscript docs --export-to), with /docs/ the newest
+# kscript.orimovo.co.uk, deployed by kscript deploy from site/'s production
+# environment (site/environments/production.kscript): the website, which
+# kscript serve runs, behind nginx, which serves every release's files at
+# /v/<version>/ (the platform builds, SHA256SUMS, kscript-vscode.vsix and its
+# language files under languages/), with /v/latest/ and /v/index.json, and
+# every release's docs at /docs/<version>/ (kscript docs --export-to), with
+# /docs/ the newest. kscript deploy --upload puts a release's files and docs
+# on the server, and the environment's on_upload (site/_deploy/index.kscript)
+# rewrites the indexes.
 # release.yml calls this after publishing a release, which also publishes
 # that release's files and docs; run it by hand with a version to publish an
 # older one (its docs only if that kscript has docs --export-to, 0.55.0 on). A
-# pull request that touches the site builds both images and checks the site
-# answers. Each run reads GitHub's releases first, for the /releases page
-# (.github/scripts/site-releases.sh).
+# pull request that touches the site runs the environment here and checks the
+# site answers. Each run reads GitHub's releases first, for the /releases page
+# (.github/scripts/site-releases.sh). kscript itself is this checkout's.
 #
 # Needs the DROPLET_SSH_KEY secret and the DROPLET_HOST and DROPLET_KNOWN_HOSTS
 # variables (the same values as FlowIDE's and Outcoded's).
@@ -26,7 +28,6 @@ on:
   push:
     branches: [master]
     paths:
-      - 'deploy/server/**'
       - 'site/**'
       # Used only when a release's docs are published; every release has them all (CI checks).
       - '!site/_docs/locales/**'
@@ -34,7 +35,6 @@ on:
       - '.github/scripts/site-releases.sh'
   pull_request:
     paths:
-      - 'deploy/server/**'
       - 'site/**'
       - '.github/workflows/site.yml'
       - '.github/scripts/site-releases.sh'
@@ -61,27 +61,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/site-releases.sh "${{ github.repository }}"
 
-      # site/Dockerfile runs kscript check on the site.
-      - name: Build the images
-        run: |
-          docker build -t kscript-web:check site
-          docker build -t kscript-site:check deploy/server
+      # This checkout's kscript, as kscript on the PATH.
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build kscript
+        run: .github/scripts/site-kscript.sh
 
+      - name: Check the site
+        run: kscript check site
+
+      # The production environment, as kscript deploy puts it on the server
+      # (the website read-only in 256 MB behind nginx), started here.
       - name: Serve the site behind nginx
         run: |
-          docker network create kscript
-          # The website as deploy/server/compose.yml runs it: read-only, 256 MB, with a /tmp nothing can run from.
-          docker run -d --name kscript-web --network kscript --read-only --tmpfs /tmp --cap-drop ALL \
-            --security-opt no-new-privileges:true --memory 256m -e KSCRIPT_ENV=production -e HOME=/tmp -e KSCRIPT_JIT=0 \
-            -e KSCRIPT_STORAGE_ROOT=/tmp/storage -e KSCRIPT_PROJECT_DATA_ROOT=/tmp/project kscript-web:check
+          docker network create orimovo-edge
           # Two versions of stand-in docs, one of them with a French copy, for the checks of /docs/ below.
           for page in 1.0.0/index.html 1.0.0/404.html 1.0.0/guide/web.html 1.0.0/fr/index.html 1.0.0/fr/404.html 1.0.0/fr/guide/web.html 0.9.0/index.html 0.9.0/404.html; do
-            mkdir -p "docs-check/$(dirname "$page")" && echo "<!doctype html><title>$page</title>" > "docs-check/$page"
+            mkdir -p "site/docs/$(dirname "$page")" && echo "<!doctype html><title>$page</title>" > "site/docs/$page"
           done
-          ln -s 1.0.0 docs-check/latest
-          docker run -d --name kscript-site --network kscript -p 8080:8080 -v "$PWD/docs-check:/usr/share/nginx/html/docs:ro" kscript-site:check
+          ln -s 1.0.0 site/docs/latest
+          mkdir -p site/v
+          (cd site && kscript run --env production > "$RUNNER_TEMP/site.log" 2>&1 &)
           for path in / /download /releases /assets/site.css /assets/docs-theme.css /healthz; do
-            curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://localhost:8080$path"
+            curl -fsS --retry 60 --retry-delay 5 --retry-all-errors -o /dev/null "http://localhost:8080$path"
             echo "ok $path"
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
@@ -135,16 +138,16 @@ jobs:
 
       - name: Logs
         if: failure()
-        run: docker logs kscript-web; docker logs kscript-site
+        run: cat "$RUNNER_TEMP/site.log"; docker ps -a
 
   deploy:
     if: github.event_name != 'pull_request'
     runs-on: ${{ vars.DEPLOY_RUNNER && fromJSON(vars.DEPLOY_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
-      IMAGE: ghcr.io/${{ github.repository }}-site:${{ github.sha }}
-      WEB_IMAGE: ghcr.io/${{ github.repository }}-web:${{ github.sha }}
       VERSION: ${{ inputs.version }}
+      # For the production environment's Server: where it deploys, and the
+      # registry the website's image goes through.
       DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
       DROPLET_HOST: ${{ vars.DROPLET_HOST }}
       DROPLET_KNOWN_HOSTS: ${{ vars.DROPLET_KNOWN_HOSTS }}
@@ -161,18 +164,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/site-releases.sh "${{ github.repository }}"
 
-      - name: Build and push the images
-        run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin > /dev/null
-          labels=(--label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
-                  --label "org.opencontainers.image.revision=${{ github.sha }}")
-          docker build "${labels[@]}" -t "$WEB_IMAGE" site
-          docker build "${labels[@]}" -t "$IMAGE" deploy/server
-          docker push "$WEB_IMAGE"
-          docker push "$IMAGE"
+      # This checkout's kscript, as kscript on the PATH: it deploys, and
+      # translates the docs.
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build kscript
+        run: .github/scripts/site-kscript.sh
 
+      # Builds the website's image, pushes it, and swaps the server to it once
+      # it answers (the image before comes back if it doesn't).
       - name: Deploy
-        run: deploy/server/ship.sh up "$IMAGE" "$WEB_IMAGE"
+        working-directory: site
+        run: kscript deploy
 
       - name: Gather the release's files
         if: env.VERSION != ''
@@ -190,10 +194,11 @@ jobs:
 
       - name: Publish
         if: env.VERSION != ''
-        run: deploy/server/ship.sh publish "${VERSION#v}" dist
+        working-directory: site
+        run: kscript deploy --upload ../dist --to "v/${VERSION#v}"
 
       # The release's own kscript writes its docs, so they match it exactly. It
-      # runs in the website's image, which has what kscript needs.
+      # runs in .NET's runtime image, which has what kscript needs.
       - name: Write the release's docs
         if: env.VERSION != ''
         run: |
@@ -204,7 +209,7 @@ jobs:
           # Exits 78 for a kscript from before docs --export-to (0.54.0 and older).
           status=0
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" -v "$PWD/site/_docs:/site-docs:ro" --entrypoint sh "$WEB_IMAGE" -c '
+            -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" -v "$PWD/site/_docs:/site-docs:ro" --entrypoint sh mcr.microsoft.com/dotnet/runtime-deps:10.0 -c '
               help=$(/opt/k/kscript docs --help)
               printf "%s" "$help" | grep -q -- --export-to || exit 78
               # site/_docs/export.json makes them a published copy (no playground or edit links) with
@@ -224,20 +229,16 @@ jobs:
       # Pull requests add the translations for what they change (CI's "Docs translations" check).
       # This checkout's kscript translates (kscript docs --translate), so a release from before it
       # had --translate is translated too.
-      - uses: actions/setup-dotnet@v5
-        if: env.DOCS != ''
-        with:
-          dotnet-version: 8.0.x
       - name: Translate the docs
         if: env.DOCS != ''
         run: |
-          dotnet build KScriptApp/KScriptApp.csproj --configuration Release --nologo -v quiet
           langs=$(ls site/locales | sed -n 's/\.json$//p' | grep -vx en | paste -sd, -)
-          dotnet KScriptApp/bin/Release/net8.0/KScript.dll docs --translate "$DOCS" --locales site/_docs/locales --langs "$langs"
+          kscript docs --translate "$DOCS" --locales site/_docs/locales --langs "$langs"
 
       - name: Publish the docs
         if: env.DOCS != ''
-        run: deploy/server/ship.sh docs "${VERSION#v}" "$DOCS"
+        working-directory: site
+        run: kscript deploy --upload "../$DOCS" --to "docs/${VERSION#v}"
 
       - name: Check the public site
         run: |

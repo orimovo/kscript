@@ -4,7 +4,7 @@ KScript is open source, and contributions are welcome. This page covers building
 
 ## Building from source
 
-KScript targets .NET 8 and runs on Windows, Linux and macOS. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download), then:
+KScript targets .NET 10 and runs on Windows, Linux and macOS. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then:
 
 ```sh
 dotnet build KScript.sln
@@ -37,7 +37,8 @@ dotnet publish KScriptApp -c Release -r osx-arm64 --self-contained \
 | `KScriptApp/` | The `kscript` command line app. |
 | `KScript.Language/`, `KScript.LanguageServer/` | The analyzer and editor features, and the LSP server behind `kscript lsp` and `kscript check`. They read what each package registers, so the editor always matches the interpreter. |
 | `KScript.Tests/`, `KScript.Language.Tests/` | xUnit tests for the interpreter and packages, and for the language tools (including contract tests that keep them in step with the packages). |
-| `libraries/` | KScript source libraries published by `orimovo/kscript`. The Isolink SDK lives in a separate repository under the trusted publisher `waggr-gb`. See [orimovo/isolink-connect](https://github.com/orimovo/isolink-connect). |
+| `libraries/` | KScript source libraries published by `orimovo/kscript`. Libraries and providers kept outside this repository, such as the Isolink SDK, live in the repositories [`library-sources.json`](../library-sources.json) lists. |
+| `library-sources.json` | The one list of repositories `kscript lib add` takes libraries and providers from. When a library moves, change it here. |
 | `editors/vscode/` | The VS Code extension. |
 | `samples/scripts/` | Sample scripts. Every sample is a `.kscript` file. |
 | `samples/xml/` | The scripts of `samples/scripts/` in the XML form: the one set of samples kept in XML. |
@@ -64,8 +65,8 @@ After a Release build, run the editor suites from `editors/vscode`.
 ```sh
 npm ci
 npm test
-npm run smoke -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
-npm run test:vscode -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+npm run smoke -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
+npm run test:vscode -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
 ```
 
 `smoke` starts the server and sends JSON-RPC requests. `test:vscode` runs the extension in VS Code. On headless Linux, prefix the latter command with `xvfb-run -a`.
@@ -75,6 +76,18 @@ npm run test:vscode -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
 Changes to user-facing language syntax, component directives, fields and package APIs require editor regression tests alongside the runtime tests. Test completion on an unfinished example at the caret where a developer would type. Assert the suggestions that belong there, the edit made by accepting one, and a nearby position where those suggestions must be absent. Cover each supported source form, including fenced component HTML when applicable.
 
 For fields with a declared or inferred type, check that incompatible values stay out of the list. For enum fields, assert the exact allowed choices. When a change affects trigger characters, embedded languages, snippets or highlighting, exercise it through the VS Code extension too.
+
+### Performance budgets
+
+Every built-in method, command and statement has a performance budget in [`benchmarks/budgets.json`](../benchmarks/budgets.json): what one call cost when it was recorded, as its own time on the reference machine and the bytes it allocated itself. `BuiltInBudgetTests` times the same calls again in CI's `Budgets (linux)` job, in a test process of its own, from the method guides' examples, the docs' runnable examples and the samples' tests, and fails when a call allocates more than 1.25 times its bytes, or takes more than 3 times its time once the time is scaled to how fast the runner is (`MachineSpeed`). A new built-in fails the same test until it has a budget, so give it an example that calls it and record the budgets:
+
+```sh
+KSCRIPT_RECORD_BUDGETS=1 dotnet test KScript.Tests -c Release --filter BuiltInBudgetTests
+```
+
+Commit the file: its diff shows every budget that moved. `KSCRIPT_CHECK_BUDGETS=1` in place of `KSCRIPT_RECORD_BUDGETS=1` checks them as CI does. When one moves because a built-in is slower or bigger on purpose, say why in the pull request.
+
+The language's syntax is held to `budget(...)` blocks in [`samples/scripts/tests/performance/`](../samples/scripts/tests/performance) instead (see [Performance budgets](testing.md#performance-budgets)). `BudgetSyntaxTests` fails while any kind of expression, operator or flow statement runs in none of them, so new syntax comes with a budget too.
 
 ### CI jobs
 
@@ -88,7 +101,9 @@ A pull request that changes only docs or site text (`docs/`, `site/`, `README.md
 
 ### The merge queue
 
-A pull request's own CI is a quick gate, the Linux build and the docs translations, shown as `PR check`. The full CI runs on a batch of the merge queue ([`.mergify.yml`](../.mergify.yml), on top of the shared [orimovo/mergify-config](https://github.com/orimovo/mergify-config)): Mergify puts up to ten queued pull requests onto one branch, opened as a draft pull request from `mergify/merge-queue/...`, and the full CI runs once on that, shown as `Train result`. When it passes they are squash-merged in order. When a batch of several fails, Mergify splits it to find which pull request broke it and takes that one out of the queue. Open a pull request as a draft; marking it ready is what queues it, once `PR check` has passed. `gh pr ready --undo` or the `do-not-merge` label holds it. Don't merge by hand: that skips the full CI. Auto-merge is switched off for the repository, so `gh pr merge --auto` fails; mark the pull request ready instead. Pull requests from forks and from bots are not queued on their own; a maintainer comments `@mergifyio queue`.
+A pull request's own CI is a quick gate, the Linux build and the docs translations, shown as `PR check`. The full CI runs on a batch of the merge queue ([`.mergify.yml`](../.mergify.yml), on top of the shared [orimovo/mergify-config](https://github.com/orimovo/mergify-config)): Mergify puts up to ten queued pull requests onto one branch, opened as a draft pull request from `mergify/merge-queue/...`, and the full CI runs once on that, shown as `Train result`. When it passes they are squash-merged in order. When a batch of several fails, Mergify splits it to find which pull request broke it and takes that one out of the queue, and that pull request gets a failing `Merge queue` status naming the jobs that failed and linking to the batch's run ([`merge-queue-status.yml`](../.github/workflows/merge-queue-status.yml)). The status goes back to pending when the pull request is queued again and to passed when it merges; it isn't required, so it never stops a requeue. Open a pull request as a draft; marking it ready is what queues it, once `PR check` has passed. `gh pr ready --undo` or the `do-not-merge` label holds it. Don't merge by hand: that skips the full CI. Auto-merge is switched off for the repository, so `gh pr merge --auto` fails; mark the pull request ready instead. Pull requests from forks and from bots are not queued on their own; a maintainer comments `@mergifyio queue`.
+
+Pull requests that build on each other can be stacked: base each one on the branch of the one below it, so the bottom one targets `master`, then register them as a stack, bottom first: `gh api -X POST repos/orimovo/kscript/stacks --input - <<<'{"pull_requests":[621,622]}'`. GitHub doesn't group chained pull requests by itself, and Mergify treats them as a stack only once it does. Each pull request is tested against `master`, and they go in bottom first. Open them all as drafts and mark them ready together once every one's `PR check` has passed: a pull request is queued as soon as it is ready and its check passes, so one that is ready first goes in a batch on its own. When the bottom one merges on its own, GitHub moves the next one onto `master` and rebases it, and its `PR check` runs again.
 
 ### Docs translations
 
@@ -130,7 +145,7 @@ p.Command("sql", "text, as?, connection?", "...", KType.Any, RunSql).Info.Role =
 To retire something, deprecate it first, so scripts keep working while they move off it:
 
 ```csharp
-p.Deprecate("@read_file", "Reading text has a clearer name", "@read_text");   // a command
+p.Deprecate("@read_file", "Reading text has a clearer name", "@read");   // a command
 p.Deprecate("@api(retries)", "Requests are retried for you");                // one of its parameters
 p.Deprecate("string->shout", "", "->upper");                                   // a method
 p.Deprecate("<beep>", "", "<sound>");                                          // an element
@@ -206,7 +221,7 @@ Every package follows the same rules, so what you learn in one works in the next
 
 **A name that answers true or false starts with `is_` or `has_`.** `$ip.is_private`, `$response.is_ok`, `$password->is_strong()`, `@is_signed_in()`, `$cache->has(key)`. The only other names allowed are verbs that ask a question about an argument, such as `->contains(x)`, `->starts_with(x)`, `->matches(x)` and `@exists(path)`, and actions that report whether they worked, such as `->remove(key)`. Both lists are short and are written out in `Conventions`. Descriptions say "True when ...".
 
-**A plain fact is a field; a method takes arguments or does work.** A field is read with a dot and no brackets: `$response.status`, `$file.name`, `$file.size`, `$date.year`, `$e.status`. A method is called with `->`: `$response->convert(from: json)`, `$file->read_text()`, `$date->format('yyyy')`. A package adds a field with `p.Field(receiver, name, type, description)`. Calling a field (`$response->status()`) is an error that says to drop the brackets. A value whose fields are the user's own (a record's columns, a map's keys, `$config`'s settings) keeps its own facts as methods, so they can't clash with a column or setting of the same name.
+**A plain fact is a field; a method takes arguments or does work.** A field is read with a dot and no brackets: `$response.status`, `$file.name`, `$file.size`, `$date.year`, `$e.status`. A method is called with `->`: `$response->convert(from: json)`, `$file->read()`, `$date->format('yyyy')`. A package adds a field with `p.Field(receiver, name, type, description)`. Calling a field (`$response->status()`) is an error that says to drop the brackets. A value whose fields are the user's own (a record's columns, a map's keys, `$config`'s settings) keeps its own facts as methods, so they can't clash with a column or setting of the same name.
 
 **Counting is `->count()` everywhere.** A list, a text and a map have no fields of their own (a map's are the user's keys), so "how many" is the method on all three, and on a query, a range and a fake queue too: `$list->count()`, `$name->count()`, `$map->count()`. It takes no arguments. "How many match" is `->count_of(match)`. There is no `->length()` and no `.count` or `.length` field.
 

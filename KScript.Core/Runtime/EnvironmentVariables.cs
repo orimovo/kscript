@@ -39,6 +39,7 @@ namespace KScript.Runtime
         public const string FastPasswordHashing = "KSCRIPT_FAST_PASSWORD_HASHING";
         public const string NoRegions = "KSCRIPT_NO_REGIONS";
         public const string NoTrees = "KSCRIPT_NO_TREES";
+        public const string BudgetShow = "KSCRIPT_BUDGET_SHOW";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
@@ -50,7 +51,13 @@ namespace KScript.Runtime
         {
             new Variable(Environment, "Running scripts", "`config.environment` in kscript.json, else none",
                 "The environment a script or server runs in, such as `staging` or `production`. Its settings files (`kscript.staging.json`, `.env.staging`) are layered over the base ones, and the database connection for it is used. `kscript --env` wins over it, and sets it for the scripts it starts.",
-                "KSCRIPT_ENV=production kscript serve", "/guide/language"),
+                "KSCRIPT_ENV=production kscript serve", "/guide/environments"),
+            new Variable(KScript.Projects.RunEnvironments.InsideVariable, "Running scripts", "unset",
+                "Set to `1` by an environment (KScript.Run) in the container or service it starts, so the kscript there runs the project as it is instead of picking and starting the environment again.",
+                "KSCRIPT_ENVIRONMENT_INSIDE=1 kscript run", "/guide/environments"),
+            new Variable(KScript.Projects.RunEnvironments.ConfigVariable, "Running scripts", "unset",
+                "The settings an environment's providers and `->config()` give, as JSON, which `$config` lays over `kscript.<env>.json` and under `config.kscript`. kscript sets it when it runs a project in an environment; you don't set it yourself.",
+                "kscript run --plan", "/guide/environments"),
             new Variable(StackTrace, "Running scripts", "off",
                 "Set to `1` to show the .NET exception and stack trace under an error, as `kscript --stack-trace` does. `0` and `false` leave it off.",
                 "KSCRIPT_STACK_TRACE=1 kscript app.kscript", "/guide/errors"),
@@ -145,6 +152,13 @@ namespace KScript.Runtime
             new Variable("GITHUB_TOKEN", "Installing and updating", "requests go without a token",
                 "A GitHub token `kscript update` and `kscript ide install` send with their requests, so they aren't limited the way requests without one are, such as on a shared CI runner.",
                 "GITHUB_TOKEN=ghp_... kscript update", "/guide/install"),
+
+            new Variable(Timing.MachineSpeed.Variable, "Running scripts", "`budget` blocks in tests measure this machine's speed and scale their time limits by it",
+                "Set to `off` to check only the bytes a `budget` block allocates, not its time, such as on a machine too busy to time anything. Set to a number to use it as the slowdown instead of measuring one: `2` gives every block twice its `within:` time.",
+                "KSCRIPT_PERF_SCALE=off kscript test", "/guide/testing"),
+            new Variable(BudgetShow, "Running scripts", "a `budget` block prints nothing unless it fails",
+                "Set to `1` and every `budget` block in a test prints the time and bytes each call took, with the limits it was checked against, to help choose a block's `within:` and `allocates:`.",
+                "KSCRIPT_BUDGET_SHOW=1 kscript test tests/performance", "/guide/testing"),
 
             new Variable("CI", "Running scripts", "`kscript test` in a project runs only the tests a change since the last run can affect",
                 "Set by CI services such as GitHub Actions. When it is set (and not `false` or `0`), `kscript test` runs every test, as `--all` does.",

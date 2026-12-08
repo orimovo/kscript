@@ -58,4 +58,16 @@ describe(name: 'Collections and equality') {
     expect($releases, count: 2)
     expect($releases->latest()->to_string(), equals: '1.10.0')
   }
+
+  test(name: 'lists sort item by item, numbers as numbers') {
+    $scores = [['bea', 9], ['al', 10], ['cy', -18], ['di', -12], ['al', 9]]
+    $ranked = $scores->sort(by: fn(score) => [$score[1], $score[0]])
+    expect(
+      $ranked,
+      equals: [['cy', -18], ['di', -12], ['al', 9], ['bea', 9], ['al', 10]]
+    )
+    // A shorter list that matches so far comes first.
+    expect([[1, 2], [1], [0, 5]]->sort(), equals: [[0, 5], [1], [1, 2]])
+    expect([[2, 'b'], [10, 'a']]->max(), equals: [10, 'a'])
+  }
 }

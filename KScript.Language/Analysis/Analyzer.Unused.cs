@@ -98,6 +98,10 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            // A library added with kscript lib add is someone else's code: what it exports is for whoever uses it, so
+            // its functions and constants aren't reported as unused in the project that installed it.
+            projectWide &= !InInstalledLibrary();
+
             ProjectUses project = null;
             ProjectUses Project() => project ??= ProjectUsage.Find(result.Path, source.Text, files, catalog);
 
@@ -106,6 +110,80 @@ namespace KScript.Language.Analysis
             CheckUnusedVariables(projectWide, Project);
             CheckUnusedParameters(unusedFunctions, projectWide ? Project : null);
             CheckUnusedImports();
+            CheckLostChanges();
+        }
+
+        /// <summary>
+        /// KS2007: a function's last use of a parameter or local is a change through it (<c>$state.count += 1</c>,
+        /// <c>$items[0] = 1</c>). Every variable holds its own copy of a list, map, record or graph, so a change nothing
+        /// reads afterwards is lost: the caller's value never had it. Returning the value is the fix.
+        /// </summary>
+        private void CheckLostChanges()
+        {
+            foreach (Symbol s in result.Symbols)
+            {
+                if (s.Kind is not (SymbolKind.Variable or SymbolKind.Parameter) || s.SourcePath != null || s.DeclaringElement == null
+                    || s.DeclarationSpan.Length == 0 || Ignored(s) || s.Name == "this")
+                {
+                    continue;
+                }
+                MarkupElement fn = s.DeclaringElement.Name == "fn" ? s.DeclaringElement : s.DeclaringElement.Ancestors().FirstOrDefault(a => a.Name == "fn");
+                if (fn == null || boundVariables.Contains(s) || mentionedInText.Contains(s))
+                {
+                    continue;
+                }
+                bool parameter = s.Kind == SymbolKind.Parameter;
+                if (parameter ? !(functionParameters.TryGetValue(fn, out List<Symbol> own) && own.Contains(s)) : !IsRead(s))
+                {
+                    continue;
+                }
+                List<SymbolReference> refs = SameDeclaration(s).SelectMany(x => uses[x]).Where(r => !r.InDocComment).OrderBy(r => r.Span.Start).ToList();
+                // The value of $a.b = $a.b + 1 is read before the change, so the change is the statement's last use.
+                int lastIndex = refs.FindLastIndex(r => r.IsWrite && ChangesThrough(r));
+                if (lastIndex < 0 || refs.Skip(lastIndex + 1).Any(r => r.IsWrite || !SameStatement(refs[lastIndex], r)))
+                {
+                    continue;
+                }
+                SymbolReference last = refs[lastIndex];
+                // In a loop, the next turn may read what this one changed.
+                MarkupElement at = result.Markup.FindElementAt(last.Span.Start);
+                bool inLoop = at == null ? false : new[] { at }.Concat(at.Ancestors()).TakeWhile(a => a != fn).Any(a => catalog.GetElement(a.Name)?.IsLoop == true
+                    && refs.Any(r => r != last && a.Span.Contains(r.Span.Start)));
+                if (inLoop)
+                {
+                    continue;
+                }
+                string message = parameter
+                    ? $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and ${s.Name} is this function's own copy of what the caller passed. Return ${s.Name} to keep the change."
+                    : $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and changing ${s.Name} doesn't change the value it was copied from.";
+                Report(last.Span, DiagnosticSeverity.Warning, DiagnosticCodes.LostChange, message);
+            }
+        }
+
+        /// <summary>True when nothing between the two references ends a statement (a line break or a ;).</summary>
+        private bool SameStatement(SymbolReference first, SymbolReference later) =>
+            source.Text.AsSpan(first.Span.End, Math.Max(0, later.Span.Start - first.Span.End)).IndexOfAny('\n', ';') < 0;
+
+        /// <summary>True for a write that changes a field or item of the variable (<c>$a.b = 1</c>, <c>$a[0] += 1</c>), not the variable itself.</summary>
+        private bool ChangesThrough(SymbolReference r)
+        {
+            int end = r.Span.End;
+            return end < source.Text.Length && source.Text[end] is '.' or '[';
+        }
+
+        /// <summary>
+        /// True for a script inside a folder kscript lib add installed (it holds a .kscript-lib.json receipt), up to the
+        /// project's kscript.json.
+        /// </summary>
+        private bool InInstalledLibrary()
+        {
+            if (result.Path == null) return false;
+            for (string dir = Path.GetDirectoryName(Path.GetFullPath(result.Path)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                if (files.FileExists(Path.Combine(dir, LibraryDependency.ReceiptFileName))) return true;
+                if (files.FileExists(Path.Combine(dir, "kscript.json"))) return false;
+            }
+            return false;
         }
 
         /// <summary>True if anything reads the symbol (or a symbol declared at the same place). A function calling itself doesn't count.</summary>
@@ -136,6 +214,26 @@ namespace KScript.Language.Analysis
             return false;
         }
 
+        /// <summary>
+        /// True for a method a contract asks for (<c>fn provide</c> in a type that extends Provider), and for the methods
+        /// KScript.Run calls on a provider (start, deploy...): whatever uses the contract calls them.
+        /// </summary>
+        private bool ImplementsContract(Symbol s) => ImplementsContract(s.DeclaringElement, s.Name);
+
+        private bool ImplementsContract(MarkupElement fn, string name)
+        {
+            if (fn?.Parent is not { Name: "type" } type || name == null) return false;
+            // type AtLine with [Line]: its point() is the one Line's callers reach, whatever it reads of what they pass.
+            if (WithNames(type) is [string parent] && result.RootScope.Lookup(TypeInference.WithoutTypeArguments(parent), type.Span.Start)?.Shape is TypeShape made
+                && (made.Instance ?? made) is TypeShape parentShape && (parentShape.Methods.ContainsKey(name) || result.DeclaredMethod(parentShape, name) != null))
+                return true;
+            if (type.GetAttributeValue("extends")?.Trim() is not string contract) return false;
+            // A provider is a library other providers and environments call into ($docker->build_image() from a deploy
+            // provider), and a project adds it whole: none of its methods is dead because this project doesn't call it.
+            if (contract == KScript.Projects.RunEnvironments.ProviderContract) return true;
+            return result.RootScope.Lookup(contract, type.Span.Start)?.Shape.Instance?.Signatures.ContainsKey(name) == true;
+        }
+
         private HashSet<Symbol> CheckUnusedFunctions(Func<ProjectUses> project)
         {
             HashSet<Symbol> unused = new HashSet<Symbol>();
@@ -150,6 +248,12 @@ namespace KScript.Language.Analysis
                     && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
                     // The entry function (fn main) runs by itself when the script runs.
                     && !IsEntryFunction(s)
+                    // fn area(): int; has no body to run: the types that write it are what a call runs.
+                    && s.DeclaringElement.GetAttribute("signature") == null
+                    // operator +(other) runs wherever $a + $b has one of the type's records on the left.
+                    && s.DeclaringElement.GetAttribute("operator") == null
+                    // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
+                    && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
                     && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
                 .ToList();
             if (candidates.Count == 0)
@@ -365,14 +469,16 @@ namespace KScript.Language.Analysis
             {
                 // An unused function is reported once, not once more for each of its parameters.
                 // A policy's abilities are always handed the user and the record, whichever of them one reads.
-                if (fn.GetAttribute("signature") != null || fn.Parent?.Name is "policy" or "listener" || unusedFunctions.Any(f => f.DeclaringElement == fn))
+                // A contract's method (fn provide(setup: Setup)) and an environment's build take what their caller passes.
+                if (fn.GetAttribute("signature") != null || fn.Parent?.Name is "policy" or "listener" or "environment" || unusedFunctions.Any(f => f.DeclaringElement == fn)
+                    || ImplementsContract(fn, fn.GetAttributeValue("name")?.Trim()))
                 {
                     continue;
                 }
                 for (int i = 0; i < parameters.Count; i++)
                 {
                     Symbol p = parameters[i];
-                    if (Ignored(p) || IsRead(p))
+                    if (Ignored(p) || IsRead(p) || uses[p].Any(r => r.IsWrite && ChangesThrough(r)))
                     {
                         continue;
                     }

@@ -96,7 +96,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void PagesDontNeedImports()
         {
-            Assert.DoesNotContain(Analyze("<p>{ @read_text('x.txt') }</p>", "page.html").Diagnostics, d => d.Code == DiagnosticCodes.MissingImport);
+            Assert.DoesNotContain(Analyze("<p>{ @read('x.txt') }</p>", "page.html").Diagnostics, d => d.Code == DiagnosticCodes.MissingImport);
         }
     }
 }

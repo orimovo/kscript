@@ -411,7 +411,20 @@ namespace KScript.Syntax.Markup
                             WriteBlock(e.Name + " for " + model.Trim(), e, indent, chained);
                             return;
                         }
-                    case "fn" when Only("name", "generics", "params", "value", "description", "override", "returns", "signature", "optional", "surface", TypeBody.PrivateWord) && Attr("name") != null
+                    case "environment" when Attr("name") is string envName && IsName(envName.Trim())
+                        && (Attr("extends") == null || IsName(Attr("extends").Trim()))
+                        && e.Children.All(n => n is MarkupComment || (n is MarkupText t && t.IsWhitespace) || n is MarkupElement { Name: "fn" }):
+                        {
+                            if (!chained)
+                            {
+                                WriteDoc(e, indent);
+                            }
+                            string envOptions = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")).Select(a => FormatAttribute(e, a)));
+                            WriteBlock("environment " + envName.Trim() + (envOptions.Length > 0 ? "(" + envOptions + ")" : string.Empty)
+                                + (Attr("extends") is string envParent ? " extends " + envParent.Trim() : string.Empty), e, indent, chained);
+                            return;
+                        }
+                    case "fn" when Only("name", "generics", "params", "value", "description", "override", "returns", "signature", "optional", "surface", "operator", TypeBody.PrivateWord) && Attr("name") != null
                         && (Attr(TypeBody.PrivateWord) == null || (TypeBody.IsPrivate(e) && e.Parent?.Name is "type" or "model"))
                         && (Attr("override") == null || (e.Parent?.Name == "extend" && IsYes(Attr("override"))))
                         && (Attr("surface") == null || (Attr("params") == null && ComponentScript.IsRender(e) && ComponentScript.Surfaces.Contains(Attr("surface").Trim()))):
@@ -420,7 +433,7 @@ namespace KScript.Syntax.Markup
                             {
                                 WriteDoc(e, indent);
                             }
-                            string header = (TypeBody.IsPrivate(e) ? "private " : string.Empty) + (Attr("override") != null ? "override fn " : "fn ") + Attr("name").Trim()
+                            string header = (TypeBody.IsPrivate(e) ? "private " : string.Empty) + (Attr("override") != null ? "override fn " : Attr("operator") != null ? CodeParser.OperatorWord + " " : "fn ") + Attr("name").Trim()
                                 + (Attr("optional") != null ? "?" : "") + (Attr("generics") is string generics ? "<" + generics.Trim() + ">" : string.Empty) + "(" + (Attr("surface")?.Trim() ?? Attr("params")?.Trim() ?? string.Empty) + ")";
                             if (Attr("returns") is string returns) header += ": " + returns.Trim();
                             if (Attr("signature") != null)

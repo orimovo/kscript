@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>KScript</RootNamespace>
     <AssemblyName>KScript.Core</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -20,6 +20,7 @@
     <InternalsVisibleTo Include="KScript.Language" />
     <InternalsVisibleTo Include="KScript.Data" />
     <InternalsVisibleTo Include="KScript.Auth" />
+    <InternalsVisibleTo Include="KScript.Run" />
   </ItemGroup>
 
   <ItemGroup>

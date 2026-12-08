@@ -407,6 +407,7 @@
 "wSUyevu6QeItsMEJTn5vEb":"ページを構成する<a href=\"../guide/components.html\">コンポーネント</a>：サインイン、サインアップ、パスワードのフォーム、アカウントの詳細、パスキーの一覧、APIトークン。",
 "wcNeQNr1RByd4cSSFTz6y8":"<code>@users()</code>はアプリのユーザーです。アプリのデータフォルダ（<a href=\"../guide/storage.html\">アプリのフォルダ</a>を参照）のJSONファイル、<code>http.auth.folder</code>、またはモデル（<a href=\"#users-in-a-model\">モデル内のユーザー</a>を参照）に保存されます。",
 "wdz7Z5LpUNUFQmO6dgX6Ep":"コンポーネントで構成されるページ · KScriptドキュメント",
+"weMhwgy8_hHcNevG3MARZH":"カスタムのブラウザーUIの場合、新規アカウントは <code>/_ks/passkeys/signup/options</code> に対して <code>{}</code> を <code>application/json</code> として POST し、資格情報を追加するには <code>/_ks/passkeys/register/options</code>、サインインするには <code>/_ks/passkeys/login/options</code> を使用します。返された公開鍵オプションは、ブラウザーの資格情報 API で使用します。得られた資格情報の JSON は、同じパス上で、同じオリジンとセッションから <code>verify</code> に POST します。成功すると検証は <code>{&quot;ok&quot;:true}</code> を返し、サインインの場合は移動先を <code>redirect</code> に含めます。各チャレンジの有効期限は5分で、1回だけ検証でき、発行したプロセス上でのみ検証できます。",
 "wfxaHW14Y0GB5aBnVxH9Dw":"<code>401</code>、「先にサインインしてください。」と表示されます。",
 "wr3w4sfCkgdxels3yFOrB0":"セッション、APIトークン、リセットトークン、パスキーのチャレンジを保存する場所。<code>file</code>はアプリの状態フォルダーに保存するため、再起動後も残ります。<code>memory</code>はkscriptが停止するまで保持します。<code>database</code>はプロジェクトのデータベースに保存するため、すべてのサーバーで共有されます。<a href=\"#sessions-on-several-servers\">複数サーバーでのセッション</a>を参照してください。",
 "x857cXY0k6CcAaPxR7kPFd":"KScript.Authの<code>@has_passkeys()</code>を使うと、サイトで有効になっている場合にコントロールが表示されます。サインイン後、ブラウザはそれを促した保護済みURL、または<code>http.auth.home</code>に戻ります。オプションの<code>passkey-redirect</code>を指定すると、同じオリジンのページを移動先として上書きできます。サインイン中のアカウントページでは、<code>@passkeys()</code>がそのユーザーの資格情報IDと作成日を一覧表示します。<code>@revoke_passkey($id)</code>は、<code>&lt;passkey-list&gt;</code>のようにライブアクションから、またはCSRF保護されたPOSTから呼び出して、1つのパスキーを削除できます。",
@@ -426,5 +427,6 @@
 "zj4dkyD4QdPmA5n0W_HIFe":"リレーションはモデルに従います。ユーザーモデル（<code>User</code>）にuuidのキーを設定すると、Ownableの<code>user</code>もuuidとして保存されます。",
 "zo4fsG59LROhvtgJcCHjXl":"<a href=\"#the-session\">セッション</a>",
 "zuL1teR42ypIzus4MJKeFB":"ルートの保護 · KScriptドキュメント",
+"zvdz6wmnsKq73R3DPIz6nH":"サーバーを再起動すると、保留中のセレモニーは破棄されます。複数のワーカーを使う場合は、両方のステップを同じワーカーに送ってください。アカウントと完了した認証情報は認証ストアに残ります。",
 "zws81k8cH7qrF8nlV-CKcN":"<a href=\"#asking-a-policy\">ポリシーに問い合わせる</a>"
 }

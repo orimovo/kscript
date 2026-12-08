@@ -193,6 +193,7 @@
 "RM5G1gL5HmR3-jUJJqo7ep":"숫자만 담긴 경로(예: <code>/posts/{id}</code>에서 <code>fn show(id: int)</code>와 함께 사용하는 경우)에는 <code>Post</code>가 없습니다. 모델의 매개변수 이름을 지정하거나 레코드를 전달하세요: <code>&lt;post-card post=&quot;{Post-&gt;find($id)}&quot; /&gt;</code>. 키가 레코드로 자동 변환되지 않으므로 모든 쿼리는 실행되는 위치에 작성됩니다.",
 "RMfi24TC2xd6PKkkt-ZBgZ":"click 핸들러 덕분에 각 카운터가 동작해요. 각 인스턴스는 자신만의 루트를 가지고 클릭 사이의 <code>count</code> 값을 유지해요. <code>&lt;click-counter count=&quot;{5}&quot; /&gt;</code>를 전달하면 인스턴스가 5에서 시작해요.",
 "RSEJ8CscApclmavu_Z7-LS":"컴포넌트는 페이지에 묶여 있지 않아요. 컴포넌트가 그려질 수 있는 모든 위치에는 각각 고유한 render가 있으며, 각 내용을 보면 어떤 render인지 알 수 있어요.",
+"RaH25KLnmaKgbq8p1BHQ6-":"답은 처음에는 숨겨져 있습니다. <strong>Opening hours</strong>를 클릭하면 <code>$open</code>이(가) <code>true</code>로 바뀌고, 블록이 다시 그려지면서 답이 표시됩니다. 한 번 더 클릭하면 다시 숨겨집니다.",
 "Rm_aDRpspkpxpSPz0mBAn5":"상태와 바인딩 · KScript 문서",
 "RtsXDFHKHp_v_dl8g8JYvG":"이 요소들에 대한 누르기는 드래그가 아니라 각 요소의 것으로 처리됩니다. 필드, 버튼, 링크, 레이블은 항상 건너뜁니다.",
 "Rvp3fvbdT3TvRchMI37Dtb":"사용자에게 먼저 묻고, 사용자가 동의한 경우에만 실행합니다.",

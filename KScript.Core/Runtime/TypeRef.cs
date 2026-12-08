@@ -66,7 +66,24 @@ namespace KScript.Runtime
         private string ArgsText { get; }
 
         /// <summary>A built-in type such as string or int, rather than an &lt;enum&gt; or a &lt;type&gt;.</summary>
-        public bool IsBuiltIn => Inline == null && Args == null && Values.IsDeclarable(Name);
+        public bool IsBuiltIn
+        {
+            get
+            {
+                // Asked on every typed call and assignment, and finding a native type takes a lock: worked out once for
+                // each set of native types (a project's own can be added while it runs). One field holds the version it
+                // was worked out for and the answer, so threads never see one without the other.
+                long stamp = KScript.Metadata.NativeTypes.Version + 1L;
+                long known = Volatile.Read(ref builtIn);
+                if (known >> 1 == stamp) return (known & 1) == 1;
+                bool answer = Inline == null && Args == null && Values.IsDeclarable(Name);
+                Volatile.Write(ref builtIn, (stamp << 1) | (answer ? 1L : 0L));
+                return answer;
+            }
+        }
+
+        // The native types' version plus one, shifted up a bit, and the answer in the lowest bit; 0 when not worked out yet.
+        private long builtIn;
 
         /// <summary>Just a name: no <c>[]</c> and no <c>?</c>.</summary>
         public bool IsSimple => ListDepth == 0 && !Optional;
@@ -167,7 +184,15 @@ namespace KScript.Runtime
         {
             string t = (text ?? string.Empty).Trim();
             // draft|int[]: each member of a union has its own [] and ?, so (draft|int)[] is a list of the union.
-            if (DerivedTypes.IsUnion(t)) return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, false, null) : null;
+            // A member that may be null lets the whole union be null: red|blue? is (red|blue)?, so a word union can
+            // have null as its default.
+            if (DerivedTypes.IsUnion(t))
+            {
+                List<string> members = DerivedTypes.TopLevel(t, '|').Select(m => m.Trim()).ToList();
+                bool optional = members.Any(m => m.EndsWith('?'));
+                if (optional) t = string.Join("|", members.Select(m => m.EndsWith('?') ? m.Substring(0, m.Length - 1).TrimEnd() : m));
+                return DerivedTypes.Canonical(t) is string union ? new TypeRef(union, 0, optional, null) : null;
+            }
             // string(min: 1)[] is a list of such strings, string[](max: 5) a short list.
             if (TypeText.Read(t) is not TypeText written) return null;
             string head = written.Head;
@@ -219,7 +244,8 @@ namespace KScript.Runtime
         /// <summary><c>v: 4, domains: ['example.com']</c> as plain values by name, or null if they aren't plain.</summary>
         internal static IReadOnlyDictionary<string, object> ParseArgs(string text)
         {
-            ParseResult parsed = ExpressionParser.ParseExpression("{" + text + "}");
+            // password(upper, not common): a flag is a bare word, as in a call.
+            ParseResult parsed = ExpressionParser.ParseExpression("{" + TypeText.WithFlagValues(text) + "}");
             if (!parsed.Success || parsed.Root is not MapNode map) return null;
             var options = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (MapEntryNode entry in map.Entries)

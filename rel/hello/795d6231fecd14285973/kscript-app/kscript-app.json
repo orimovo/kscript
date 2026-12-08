@@ -1,0 +1,10 @@
+{
+  "name": "hello",
+  "version": "1.0.0",
+  "kind": "script",
+  "main": "app/hello.ks.xml",
+  "packages": [
+    "KScript.Core",
+    "KScript.Math"
+  ]
+}

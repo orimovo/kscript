@@ -50,6 +50,7 @@
 "a40FE2D3pwql7DCgq8Zl6U":"<a href=\"../../guide/cache/http-caching.html\" aria-current=\"page\">HTTP キャッシュ</a>",
 "aEsaMrGTEUx7fmyHE_ewUF":"<a class=\"prev\" href=\"../../guide/cache/using-the-cache.html\"><span>前へ</span>キャッシュの使い方</a><a class=\"next\" href=\"../../guide/cache/time-limits.html\"><span>次へ</span>時間制限</a>",
 "ayceIUnkPqe9L96pk48Vwa":"<a href=\"#time-limits\">時間制限</a>",
+"bDofjetLzK5_hIj_G_S5Hu":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>前へ</span>時間制限</a><a class=\"next\" href=\"../../guide/testing.html\"><span>次へ</span>スクリプトのテスト: kscript test</a>",
 "bIM75aYfe9v_AMMqDTI5fs":"<a href=\"../../guide/cache/http-caching.html\">HTTP キャッシュ</a>",
 "bL9VXEt5gM5gFSBX2cY-_2":"ストア · KScript docs",
 "bjqUMLBUaUsCo3eYP4S5wM":"<code>@cache(database)</code> はプロジェクトの<a href=\"../guide/data.html\">データベース</a>内の <code>kscript_cache</code> テーブルに値を保持するため、そのデータベースを使うすべてのサーバーがそれを共有します。カウント、ロック、レート制限はすべてのサーバーをまたいで機能します。テーブルは初めて必要になったときに作成されます:",

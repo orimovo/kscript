@@ -1,0 +1,9 @@
+/// One instruction of a robot's script: L or R turns it, F and a number drives
+/// it.
+type Move with [string] {
+  pattern: /^(?<turn>[LR])$|^F(?<steps>\d+)$/
+
+  fn turns(): bool => .group('turn') != null
+  fn is_left(): bool => .group('turn') == 'L'
+  fn steps(): int => .group('steps')?->to_int() ?? 0
+}

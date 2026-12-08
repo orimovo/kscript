@@ -378,7 +378,7 @@ namespace KScript.Runtime
 
             /// <summary>
             /// Adds notes for coding agents to commands, methods and elements registered above, keyed like
-            /// <see cref="Examples"/> (<c>"@read_json"</c>, <c>"list->map"</c>) or <c>"&lt;each&gt;"</c> for an element.
+            /// <see cref="Examples"/> (<c>"@read"</c>, <c>"list->map"</c>) or <c>"&lt;each&gt;"</c> for an element.
             /// <c>kscript agents</c> writes them into AGENTS.md and .kscript/agents. Keep each note to one short line:
             /// agents read every one, so they cost tokens. A key that names nothing is an error here.
             /// </summary>
@@ -419,7 +419,7 @@ namespace KScript.Runtime
             /// warn where it is used, completion shows it struck through, and the reference labels it. <paramref name="key"/>
             /// names a command (<c>@name</c>), a method (<c>string->name</c>), an element (<c>&lt;name&gt;</c>), or one of
             /// their parameters or attributes: <c>@name(param)</c>, <c>string->name(param)</c>, <c>&lt;name attr&gt;</c>.
-            /// <paramref name="replacement"/> is what to use instead, as written in a script (<c>@read_text</c>, <c>path</c>).
+            /// <paramref name="replacement"/> is what to use instead, as written in a script (<c>@read</c>, <c>path</c>).
             /// A key that names nothing is an error here, so a removed parameter can't leave a stale deprecation behind.
             /// </summary>
             public void Deprecate(string key, string message, string replacement = null)
@@ -525,6 +525,7 @@ namespace KScript.Runtime
             ("KScript.Document", "KScript.Documents.DocumentPackage, KScript.Document", "Scientific and professional documents (papers, reports, letters, invoices) with LaTeX maths, citations and tables, saved as PDF, Word, LaTeX, Markdown or HTML."),
             ("KScript.Data", "KScript.Data.DataPackage, KScript.Data", "Databases: models, a query builder, transactions and raw SQL, on SQLite, Postgres, MySQL and MariaDB."),
             ("KScript.Cache", "KScript.Caching.CachePackage, KScript.Cache", "A cache of values by key, with time limits: in memory, or in files in the app's cache folder."),
+            ("KScript.Run", "KScript.Running.RunPackage, KScript.Run", "Run environments: where and how a project runs (here, in Docker, as a service), the providers that come with it, deploying, and @run() for other programs."),
             ("KScript.Queue", "KScript.Queueing.QueuePackage, KScript.Queue", "Queued jobs: job declarations, dispatch, retries with backoff, failed jobs, and the worker that runs them."),
             ("KScript.Mail", "KScript.Mail.MailPackage, KScript.Mail", "Email: @send_mail over SMTP, to the log or to a fake, now or on a queue, with HTML, text or a view, and @fake_mail for tests."),
             ("KScript.Http", "KScript.Http.HttpPackage, KScript.Http", "Routes, controllers and middleware: <KScript.Routes> files served by kscript serve."),
@@ -632,6 +633,7 @@ namespace KScript.Runtime
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Storage.StoragePackage", "KScript.Storage")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Caching.CachePackage", "KScript.Cache")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Data.DataPackage", "KScript.Data")]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Running.RunPackage", "KScript.Run")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Queueing.QueuePackage", "KScript.Queue")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Mail.MailPackage", "KScript.Mail")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Http.HttpPackage", "KScript.Http")]

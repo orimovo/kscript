@@ -20,7 +20,7 @@ const problems = [];
 // A wide window and a laptop's: the page's column is narrowest at the second.
 // Several tabs at once: one tab a page at a time took minutes for every page twice.
 const jobs = [1600, 1100].flatMap(width => pages.map(path => ({ width, path })));
-// The site allows a visitor 20 requests a second (deploy/server/nginx.conf) and answers 429 past that, to a page or
+// The site allows a visitor 20 requests a second (site/_deploy/nginx.conf) and answers 429 past that, to a page or
 // to its stylesheet, which would look like a broken layout. So the tabs share one cache, page loads start 200ms
 // apart, and a page that met a 429 anywhere is loaded again after a wait.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

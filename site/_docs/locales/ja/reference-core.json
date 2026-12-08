@@ -230,6 +230,7 @@
 "WVRAS_oUfkx6dg-hMnyGCE":"条件が真のときにブロックを実行します。<code>if $ready { ... }</code> と書くか、同じ行に 1 つの文を書く場合は <code>if $ready =&gt; @start()</code> を使います。必要に応じて <code>elif condition { ... }</code> と <code>else { ... }</code> の分岐を続けられます。",
 "WiCrICv5e5dtpPtFe5AvN6":"列挙型の用途です。ホバー時に表示されます。",
 "X75F02wg-5fswt7J3xvRxA":"翻訳ファイルのフォルダ(既定のロケール): locales/en.json、locales/fr.yaml、または locales/fr/*.json。",
+"XDPOPPQT8ea63D4fgTyW60":"<span class=\"f-xml\">&lt;type&gt; の中: この関数は演算子が型のレコードに対して何をするかで、名前はその演算子です。.kscript ファイルでは <code>operator +(other: Point): Point =&gt; ...</code> と書きます。</span><span class=\"f-ks\">型の中: この関数は演算子が型のレコードに対して何をするかで、名前はその演算子です。.kscript ファイルでは <code>operator +(other: Point): Point =&gt; ...</code> と書きます。</span>",
 "XFbZNZUfwUbNS_V65Sn3km":"新しい値です。代わりに要素のテキストとして書くこともできます。",
 "XG83_qoIyqykGrbLJHiq-j":"カンマ区切りの式",
 "XVLVWUmreHT_SPudxmIl0c":"スクリプトで strict な型を有効にします。すべての値にチェッカーが証明できる型が必要で、型の誤りは実行前にスクリプトを停止するエラーになります。スクリプトの先頭、import 以外のすべてより前に置きます。kscript.json の <code>&quot;strict&quot;: true</code> は、プロジェクトのすべてのスクリプトに同じことをします。",

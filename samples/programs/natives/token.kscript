@@ -1,0 +1,14 @@
+/// One piece of a calculator program: a number, a name, an operator or
+/// punctuation, read from its text.
+type Token with [string] {
+  factory(text) => try each $text |>
+    NumberToken,
+    NameToken,
+    OperatorToken,
+    MarkToken,
+    _ => throw Validation "Unexpected '{$text}'"
+
+  /// How tightly the token joins the values either side of it: 0 for a
+  /// token that joins nothing.
+  fn binds(): int => 0
+}

@@ -29,6 +29,39 @@ namespace KScript.Runtime
             throw new KScriptException($".{node.DotName} needs a type here: nothing around it says what {node.DotName} belongs to. Write it on a value, such as $row.{node.DotName}, or inside a for loop or a type's method.", ErrorTypes.Name);
         }
 
+        /// <summary>
+        /// The enum the value <paramref name="node"/> reads is declared as, when a record's field says so (<c>.kind</c> in
+        /// the record's method, or <c>$node.kind</c>), else null. A match on it, or a comparison with it, is a slot of
+        /// that enum: <c>match .kind { .number => ... }</c> reads <c>.number</c> as the enum's word even when the record
+        /// has a field called <c>number</c> too, as the checker reads it.
+        /// </summary>
+        internal static EnumType EnumOf(Interpreter interpreter, ExprNode node, Scope scope, EvalContext ctx)
+        {
+            Record record;
+            string field;
+            switch (node)
+            {
+                case LambdaNode { IsBareDot: true } dot when Owner(interpreter, scope, dot.DotName, out object owner) && Values.Unwrap(owner) is Record own:
+                    (record, field) = (own, dot.DotName);
+                    break;
+                case MemberNode { NullSafe: false, Target: VariableNode variable } member when scope.TryGet(variable.Name, out object value) && Values.Unwrap(value) is Record other:
+                    (record, field) = (other, member.Name);
+                    break;
+                default:
+                    return null;
+            }
+            TypeRef type = record.Type.Field(field)?.Type;
+            if (type == null || type.ListDepth != 0 || type.IsBuiltIn || type.Inline != null) return null;
+            return Shapes.TryResolve(type, scope, ctx.Module) as EnumType;
+        }
+
+        /// <summary>True when <paramref name="node"/> is a bare <c>.name</c> that <paramref name="slot"/> has as a word.</summary>
+        internal static bool IsWordOf(ExprNode node, EnumType slot, out string word)
+        {
+            word = node is LambdaNode { IsBareDot: true } dot && slot != null && slot.ContainsKey(dot.DotName) ? dot.DotName : null;
+            return word != null;
+        }
+
         /// <summary>The hidden variable a <c>for</c> loop's turn declares for <c>.name</c>: its item, and the loop around it.</summary>
         internal const string LoopItemVariable = " loop item";
 
@@ -53,30 +86,30 @@ namespace KScript.Runtime
         internal static bool Owner(Interpreter interpreter, Scope scope, string name, out object owner)
         {
             LoopItem loop = scope.TryGet(LoopItemVariable, out object found) ? found as LoopItem : null;
-            for (LoopItem l = loop; l != null; l = l.Outer)
-            {
-                if (Holds(interpreter, l.Value, name) == true)
-                {
-                    owner = l.Value;
-                    return true;
-                }
-            }
-            if (scope.TryGet("this", out object self) && self != null && (self is not Record record || HasMember(interpreter, record, name)))
-            {
-                owner = self;
-                return true;
-            }
-            for (LoopItem l = loop; l != null; l = l.Outer)
-            {
-                if (Holds(interpreter, l.Value, name) == null)
-                {
-                    owner = l.Value;
-                    return true;
-                }
-            }
+            scope.TryGet("this", out object self);
+            owner = OwnerOf(interpreter, loop, self, name);
+            if (owner != NoOwner) return true;
             owner = null;
             return false;
         }
+
+        /// <summary>What <see cref="Owner"/> finds, from the loop item and the record already read: <see cref="NoOwner"/> for none.</summary>
+        internal static object OwnerOf(Interpreter interpreter, LoopItem loop, object self, string name)
+        {
+            for (LoopItem l = loop; l != null; l = l.Outer)
+            {
+                if (Holds(interpreter, l.Value, name) == true) return l.Value;
+            }
+            if (self != null && (self is not Record record || HasMember(interpreter, record, name))) return self;
+            for (LoopItem l = loop; l != null; l = l.Outer)
+            {
+                if (Holds(interpreter, l.Value, name) == null) return l.Value;
+            }
+            return NoOwner;
+        }
+
+        /// <summary>No loop item or record has the member.</summary>
+        internal static readonly object NoOwner = new();
 
         /// <summary>True when the value has the member, false when it is a record or a map without it, null for any other value.</summary>
         private static bool? Holds(Interpreter interpreter, object value, string name) => Values.Unwrap(value) switch
@@ -101,8 +134,12 @@ namespace KScript.Runtime
         {
             Scope inner = scope.Child();
             inner.Declare(ExpressionParser.ItemParameter, self);
-            return interpreter.Evaluate(ExpressionParser.DotMethodCalls(node.Body), inner, ctx);
+            return interpreter.Evaluate(OnRecordBodies.GetValue(node, dot => ExpressionParser.DotMethodCalls(dot.Body)), inner, ctx);
         }
+
+        // The chain each .name runs on its record, rebuilt once per node: a fresh tree on every read missed every cache
+        // the interpreter keeps by node, which made .squares[$at] in a method about five times slower than $squares[$at].
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LambdaNode, ExprNode> OnRecordBodies = new();
 
         /// <summary>A <see cref="DotMember"/> given to a typed slot: the function for <c>fn</c>, the enum's word when the type has it, else resolved.</summary>
         internal static object ForType(object value, TypeRef type, Scope scope, Module module)

@@ -1,0 +1,4 @@
+/// Punctuation: brackets, commas, = and the ; that ends a statement.
+type MarkToken with [Token] {
+  one_of: ['(', ')', ',', '=', ';']
+}

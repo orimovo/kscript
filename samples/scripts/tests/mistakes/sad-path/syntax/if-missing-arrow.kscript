@@ -1,0 +1,10 @@
+// expect check: error KS1001 at 8:17: Did you mean =>? Write => before what the one-line if does (if $done => return), or put it in a block.
+// expect fix: Add =>
+// expect run: Syntax at 8:17: Did you mean =>? Write => before what the one-line if does (if $done => return), or put it in a block.
+
+$shares = [3, 5, 8]
+// The => between the condition and break is missing.
+for share in $shares {
+  if $share > 4 break
+  echo $share
+}

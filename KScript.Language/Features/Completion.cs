@@ -180,6 +180,10 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            // graph(of: City, ‸): the arguments the type takes.
+            if (TypeArgumentCompletions(analysis, offset, trigger) is List<CompletionItem> typeArguments) return typeArguments;
+            // $line->type() == ‸ and match $line->type() { ‸ }: only types fit.
+            if (TypeNameSlotCompletions(analysis, offset, trigger) is List<CompletionItem> typeNames) return typeNames;
             // A key of a mask's symbols: the layout's characters it doesn't list yet.
             if (MaskSymbolCompletions(analysis, offset) is List<CompletionItem> symbols) return symbols;
             if (MaskValueCompletions(analysis, offset) is List<CompletionItem> maskValues) return maskValues;
@@ -1505,7 +1509,9 @@ namespace KScript.Language.Features
                 // to the current arrow instead of relying on the recovered method name's position.
                 target = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
                     .FirstOrDefault(m => m.NameSpan.Start >= operatorIndex + 2 && m.Target.Span.End <= operatorIndex
-                        && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim().IsEmpty)?.Target;
+                        && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim() is var gap
+                        // $user?->‸: the ? of the null-safe arrow sits between the value and the -> found.
+                        && (gap.IsEmpty || m.NullSafe && gap.SequenceEqual("?")))?.Target;
                 // $x -> ‸ past the region's end: nothing of the name is written yet, so the replace span stays as it is.
                 if (replace.End <= region.SourceSpan.End)
                 {
@@ -1907,7 +1913,7 @@ namespace KScript.Language.Features
             return commands.Where(item =>
             {
                 string name = item.FilterText ?? item.Label;
-                Symbol fn = item.Kind == CompletionKind.Function ? scope.Lookup(name, offset) : null;
+                Symbol fn = item.Kind == CompletionKind.Function ? scope.LookupFunction(name, offset) : null;
                 string result = item.Kind == CompletionKind.Function
                     ? fn?.DeclaringElement?.GetAttributeValue("returns") : Catalog.GetCommand(name)?.ReturnType;
                 TypeRef declared = TypeRef.Parse(result);

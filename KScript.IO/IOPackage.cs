@@ -8,7 +8,7 @@ using K = KScript.Metadata.AttributeKind;
 
 namespace KScript.IO
 {
-    /// <summary>A file or folder path with fields (<c>$file.name</c>, <c>.extension</c>, <c>.size</c>) and methods (<c>->read_text()</c>).</summary>
+    /// <summary>A file or folder path with fields (<c>$file.name</c>, <c>.extension</c>, <c>.size</c>) and methods (<c>->read()</c>).</summary>
     public sealed class FileValue : IKObject
     {
         public FileValue(string path) => Path = System.IO.Path.GetFullPath(path);
@@ -72,14 +72,11 @@ namespace KScript.IO
             Check(call.Host);
             result = name switch
             {
-                "read_text" => KScript.Runtime.Dependencies.DependencyTrace.ReadText(Path),
-                "read_lines" => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(Path).Cast<object>().ToList(),
+                "read" => FileData.Read(call, Path, 0, call.Bool(1, true)),
                 "join" => Checked(call, new FileValue(IOPackage.JoinPath(call.Args.Prepend(Path)), Root)),
                 "relative_to" => System.IO.Path.GetRelativePath(IOPackage.PathOf(call.Arg(0), call), Path),
-                "read_bytes" => Base64Type.EncodeBytes(KScript.Runtime.Dependencies.DependencyTrace.ReadBytes(Path)),
-                "read_json" => Shapes.MapJson(call, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(Path)), 0),
                 "sha256" => Sha256(),
-                "write_text" => WriteText(call),
+                "write" => Write(call),
                 "copy_to" => IOPackage.Transfer(call, Path, IOPackage.PathOf(call.Need(0), call), call.Bool(1), move: false),
                 "move_to" => IOPackage.Transfer(call, Path, IOPackage.PathOf(call.Need(0), call), call.Bool(1), move: true),
                 "delete" => Delete(call),
@@ -103,13 +100,12 @@ namespace KScript.IO
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
         }
 
-        private object WriteText(CallContext call)
+        private object Write(CallContext call)
         {
-            call.Host.CheckWrite("->write_text()");
-            string dir = System.IO.Path.GetDirectoryName(Path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            // No encoding argument, as for @write_text: a new file never starts with a byte order mark.
-            File.WriteAllText(Path, call.Str(0));
+            call.Host.CheckWrite("->write()");
+            bool append = call.Bool(3), atomic = call.Bool(4);
+            if (append && atomic) throw call.Error("append adds to the file and atomic replaces it, so give one of them.", ErrorTypes.Argument);
+            FileData.Save(Path, FileData.Encode(call, Path, call.Need(0), call.Has(1) ? call.Arg(1) : null, call.Has(2) ? call.List(2) : null, append), append, atomic);
             return this;
         }
 
@@ -150,14 +146,11 @@ namespace KScript.IO
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
-            ("read_text", "", "The file's text.", KType.String),
-            ("read_lines", "", "The file's lines.", KType.List),
+            ("read", FileData.ReadAs + ", header?: bool", "The file read in the format its extension names (JSON, YAML, CSV, .env, bytes for images and pdf, else text). as: names the format (text, lines, json, yaml, csv, env or bytes), or a type the data is checked against.", KType.Any),
             ("join", "parts...", "A file value for the joined path. Parts can be separate arguments or a list, as in $dir->join(['a', 'b.txt']).", KType.File),
             ("relative_to", "folder", "The path relative to a folder.", KType.String),
-            ("read_bytes", "", "Every byte of the file as a base64 value, including binary data.", "base64"),
-            ("read_json", "as?: type", "The file read as JSON. With as: a type, the data is checked and turned into records.", KType.Any),
             ("sha256", "", "The SHA-256 hash of the file's bytes, in hex.", KType.String),
-            ("write_text", "text", "Writes text to the file, replacing it. Folders are created as needed. Returns the file.", KType.File),
+            ("write", "value, " + FileData.WriteAs + ", headers?: list, append?: bool, atomic?: bool", "Writes a value to the file, as @write() does: text as it is, lists and maps in the format the extension names, as: to name it, append to add text to the end, atomic to replace it in one step. Returns the file.", KType.File),
             ("copy_to", "to, overwrite?: bool", "Copies the file or folder and returns the copy. to is a full path, or an existing folder to copy it into.", KType.File),
             ("move_to", "to, overwrite?: bool", "Moves (or renames) the file or folder and returns it at its new place. to is a full path, or an existing folder to move it into.", KType.File),
             ("delete", "", "Deletes the file, or the folder and everything in it. True if something was deleted.", KType.Bool),
@@ -203,28 +196,24 @@ namespace KScript.IO
             foreach (var m in FileValue.Methods)
                 p.Method(KType.File, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((FileValue)t).TryCallMethod(c, m.Name, out object r) ? r : null);
 
-            p.Command("file", "path: file_path", "A file value for a path, with fields like .name, .extension and .size, and methods like ->read_text().", KType.File, c => new FileValue(PathOf(c.Need(0), c)),
+            p.Command("file", "path: file_path", "A file value for a path, with fields like .name, .extension and .size, and methods like ->read().", KType.File, c => new FileValue(PathOf(c.Need(0), c)),
                 "<let name=\"report\" value=\"@file('out/report.pdf')\" />");
-            p.Command("read_text", "path: file_path", "The text of a file. Relative paths are from the script's folder.", KType.String, c => KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c)),
-                "<do>@write_text('config.json', '{ \"port\": 8080 }')</do>\n<let name=\"settings\" value=\"@read_text('config.json')->convert(from: json)\" />\n<echo>$settings.port</echo>");
-            p.Command("read_lines", "path: file_path", "The lines of a file.", KType.List, c => KScript.Runtime.Dependencies.DependencyTrace.ReadLines(PathOf(c.Need(0), c)).Cast<object>().ToList());
-            p.Command("read_json", "path: file_path, as?: type", "A JSON file read into maps and lists. With as: a <type>, the data is checked and turned into records.", KType.Any, c => Shapes.MapJson(c, Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(PathOf(c.Need(0), c))), 1));
-            p.Command("read_yaml", "path: file_path", "A YAML file read into maps and lists.", KType.Any, c =>
-            {
-                string path = PathOf(c.Need(0), c);
-                return Yaml.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path), System.IO.Path.GetFileName(path));
-            });
-            p.Command("read_env", "path: file_path", "A .env file (NAME=value lines) read into a map. ${NAME} uses earlier lines or the environment.", KType.Map, c =>
-            {
-                string path = PathOf(c.Need(0), c);
-                var map = new Dictionary<string, object>();
-                foreach (var pair in DotEnv.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(path), c.Host.EnvironmentVariable, System.IO.Path.GetFileName(path))) map[pair.Key] = pair.Value;
-                return map;
-            });
-            p.Command("write_text", "path: file_path, text", "Writes text to a file, replacing it. Folders are created as needed.", KType.Null, c => Write(c, c.Str(1), append: false));
-            p.Command("append_text", "path: file_path, text", "Adds text to the end of a file.", KType.Null, c => Write(c, c.Str(1), append: true));
-            p.Command("write_json", "path: file_path, value", "Writes a value to a file as indented JSON.", KType.Null, c => Write(c, Values.ToJson(c.Arg(1), indented: true), append: false));
-            p.Command("write_yaml", "path: file_path, value", "Writes a value to a file as YAML.", KType.Null, c => Write(c, Yaml.Write(c.Arg(1)), append: false));
+            p.Command("read", "path: file_path, " + FileData.ReadAs + ", header?: bool",
+                "Reads a file in the format its extension names: JSON, YAML and CSV into maps and lists, .env into a map, images, pdf and zip as a base64 value of their bytes, and anything else as text. "
+                + "as: names the format when the extension doesn't (text, lines, json, yaml, csv, env or bytes), or a type the JSON, YAML or CSV is checked against and turned into records. `not header` reads a csv with no header line. Relative paths are from the script's folder.",
+                KType.Any, c => FileData.Read(c, PathOf(c.Need(0), c), 1, c.Bool(2, true)));
+            p.Command("write", "path: file_path, value, " + FileData.WriteAs + ", headers?: list, append?: bool, atomic?: bool",
+                "Writes a value to a file, replacing it. Text is written as it is, a base64 value as its bytes, and lists and maps in the format the extension names (json, yaml or csv). "
+                + "as: names the format (text, lines, json, yaml, csv or bytes), headers: picks and orders a csv's columns, append adds text to the end instead, and atomic replaces the file in one step so a reader never sees half of it. Folders are created as needed.",
+                KType.Null, c =>
+                {
+                    c.Host.CheckWrite("@write()");
+                    string path = PathOf(c.Need(0), c);
+                    bool append = c.Bool(4), atomic = c.Bool(5);
+                    if (append && atomic) throw c.Error("append adds to the file and atomic replaces it, so give one of them.", ErrorTypes.Argument);
+                    FileData.Save(path, FileData.Encode(c, path, c.Need(1), c.Has(2) ? c.Arg(2) : null, c.Has(3) ? c.List(3) : null, append), append, atomic);
+                    return null;
+                });
             p.Command("exists", "path: file_path", "True if a file or folder is at the path.", KType.Bool, c =>
             {
                 string path = PathOf(c.Need(0), c);
@@ -262,12 +251,13 @@ namespace KScript.IO
                 Directory.CreateDirectory(path);
                 return new FileValue(path);
             });
+            p.Command("link", "to: string, at: file_path", "Makes a link at at: that points to another file or folder, and returns it as a file value. to is kept as written, so a relative one is from the link's own folder ('0.62.0' beside latest). A link already at at: is replaced in one step, so a reader never finds it missing; a file or folder there is left alone and is an error.", KType.File,
+                c => Link(c, c.Str(0), PathOf(c.Need(1), c)));
             FileFormats.Register(p);
             RegisterExamples(p);
             p.AgentNotes(
                 ("@join_path", new AgentNotes(prefer: "@join_path(base: $dir, ['reports', 'a.txt']) over joining text with / or \\.")),
-                ("@read_json", new AgentNotes(prefer: "@read_json($path, as: Type) checks the data's shape.", pitfall: "A missing file throws FileNotFound: check @exists($path) or catch it.")),
-                ("@read_text", new AgentNotes(pitfall: "A missing file throws FileNotFound: check @exists($path) or catch it.")),
+                ("@read", new AgentNotes(prefer: "@read($path, as: Type) checks a JSON file's shape; the format comes from the extension.", pitfall: "A missing file throws FileNotFound: check @exists($path) or catch it.")),
                 ("@known_folder", new AgentNotes(prefer: "@known_folder(downloads) over building paths from $env.HOME.")));
         }
 
@@ -275,22 +265,19 @@ namespace KScript.IO
         private static void RegisterExamples(PackageBuilder p)
         {
             p.Examples(
-                ("@read_lines", "<do>@write_text('todo.txt', 'milk' + @char_of(10) + 'eggs')</do>\n<echo>{ @read_lines('todo.txt') }</echo>"),
-                ("@read_json", "<do>@write_json('people.json', [{ name: 'Joan', age: 82 }])</do>\n<echo>{ @read_json('people.json')->first().name }</echo>"),
-                ("@read_yaml", "<do>@write_text('app.yaml', 'name: Shop' + @char_of(10) + 'port: 8080')</do>\n<echo>{ @read_yaml('app.yaml').port }</echo>"),
-                ("@read_env", "<do>@write_text('.env', 'PORT=8080' + @char_of(10) + 'URL=http://localhost:${PORT}')</do>\n<echo>{ @read_env('.env').URL }</echo>"),
-                ("@write_text", "<do>@write_text('hello.txt', 'Hello!')</do>\n<echo>{ @read_text('hello.txt') }</echo>"),
-                ("@append_text", "<do>@write_text('log.txt', 'one;'); @append_text('log.txt', 'two;')</do>\n<echo>{ @read_text('log.txt') }</echo>"),
-                ("@write_json", "<do>@write_json('settings.json', { theme: 'dark', size: 14 })</do>\n<echo>{ @read_text('settings.json') }</echo>"),
-                ("@write_yaml", "<do>@write_yaml('settings.yaml', { theme: 'dark', size: 14 })</do>\n<echo>{ @read_text('settings.yaml') }</echo>"),
-                ("@exists", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @exists('a.txt') } { @exists('b.txt') }</echo>"),
-                ("@is_file", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @is_file('a.txt') } { @is_file('.') }</echo>"),
+                ("@read", "<!-- people.json is read as JSON because of its extension: 'Joan' -->\n<do>@write('people.json', [{ name: 'Joan', age: 82 }])</do>\n<echo>{ @read('people.json')->first().name }</echo>\n"
+                    + "<!-- as: lines reads a text file a line at a time: ['milk', 'eggs'] -->\n<do>@write('todo.txt', ['milk', 'eggs'], as: lines)</do>\n<echo>{ @read('todo.txt', as: lines) }</echo>"),
+                ("@write", "<!-- a map written to settings.json is written as JSON -->\n<do>@write('settings.json', { theme: 'dark', size: 14 })</do>\n<echo>{ @read('settings.json', as: text) }</echo>\n"
+                    + "<!-- append adds text to the end: 'one;two;' -->\n<do>@write('log.txt', 'one;')</do>\n<do>@write('log.txt', 'two;', append)</do>\n<echo>{ @read('log.txt') }</echo>"),
+                ("@exists", "<do>@write('a.txt', 'a')</do>\n<echo>{ @exists('a.txt') } { @exists('b.txt') }</echo>"),
+                ("@is_file", "<do>@write('a.txt', 'a')</do>\n<echo>{ @is_file('a.txt') } { @is_file('.') }</echo>"),
                 ("@is_folder", "<do>@create_folder('photos')</do>\n<echo>{ @is_folder('photos') }</echo>"),
                 ("@folders", "<do>@create_folder('2025'); @create_folder('2026')</do>\n<echo>{ @folders('.')->map(fn(f) => $f.name)->sort() }</echo>"),
-                ("@move", "<do>@write_text('report.txt', 'Q3')</do>\n<do>@create_folder('archive')</do>\n<let name=\"file\" value=\"@file('report.txt')\" />\n<do>@move($file, @join_path('archive', $file.name))</do>\n<echo>{ @exists('archive/report.txt') } { @exists('report.txt') }</echo>"),
-                ("@copy", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @copy('a.txt', 'b.txt').name }</echo>"),
-                ("@delete", "<do>@write_text('old.txt', 'x')</do>\n<do>@delete('old.txt')</do>\n<echo>{ @exists('old.txt') }</echo>"),
+                ("@move", "<do>@write('report.txt', 'Q3')</do>\n<do>@create_folder('archive')</do>\n<let name=\"file\" value=\"@file('report.txt')\" />\n<do>@move($file, @join_path('archive', $file.name))</do>\n<echo>{ @exists('archive/report.txt') } { @exists('report.txt') }</echo>"),
+                ("@copy", "<do>@write('a.txt', 'a')</do>\n<echo>{ @copy('a.txt', 'b.txt').name }</echo>"),
+                ("@delete", "<do>@write('old.txt', 'x')</do>\n<do>@delete('old.txt')</do>\n<echo>{ @exists('old.txt') }</echo>"),
                 ("@create_folder", "<echo>{ @create_folder('out/reports').name }</echo>"),
+                ("@link", "<!-- latest points at the newest release's folder: its notes read through it -->\n<do>@write('releases/0.62.0/notes.txt', 'Faster serve')</do>\n<do>@link('0.62.0', at: 'releases/latest')</do>\n<echo>{ @read('releases/latest/notes.txt') }</echo>"),
                 ("@join_path", "@join_path('reports', '2026', 'november.pdf')"),
                 ("@full_path", "@full_path('notes.txt')->ends_with('notes.txt')"),
                 ("@cwd", "@cwd()->count() > 0"),
@@ -303,34 +290,20 @@ namespace KScript.IO
                 ("file.extension", "@file('reports/q3.pdf').extension"),
                 ("file.directory", "@file('reports/q3.pdf').directory.name"),
                 ("file.exists", "@file('missing.txt').exists"),
-                ("file.is_file", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @file('a.txt').is_file }</echo>"),
+                ("file.is_file", "<do>@write('a.txt', 'a')</do>\n<echo>{ @file('a.txt').is_file }</echo>"),
                 ("file.is_folder", "<do>@create_folder('photos')</do>\n<echo>{ @file('photos').is_folder }</echo>"),
-                ("file.size", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').size } bytes</echo>"),
-                ("file.modified", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').modified.year ge 2026 }</echo>"),
-                ("file.created", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').created.year ge 2000 }</echo>"),
-                ("file->read_text", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt')->read_text() }</echo>"),
-                ("file->read_lines", "<do>@write_text('a.txt', 'one' + @char_of(10) + 'two')</do>\n<echo>{ @file('a.txt')->read_lines() }</echo>"),
+                ("file.size", "<do>@write('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').size } bytes</echo>"),
+                ("file.modified", "<do>@write('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').modified.year ge 2026 }</echo>"),
+                ("file.created", "<do>@write('a.txt', 'hello')</do>\n<echo>{ @file('a.txt').created.year ge 2000 }</echo>"),
+                ("file->read", "<!-- 'dark': settings.json is read as JSON -->\n<do>@write('settings.json', { theme: 'dark' })</do>\n<echo>{ @file('settings.json')->read().theme }</echo>"),
                 ("file->join", "@file('reports')->join('2026', 'q3.pdf').name"),
                 ("file->relative_to", "@file('reports/2026/q3.pdf')->relative_to('reports')"),
                 ("file.mime", "@file('photos/cat.png').mime"),
-                ("file->read_bytes", "<do>@write_text('a.txt', 'hi')</do>\n<echo>{ @file('a.txt')->read_bytes() }</echo>"),
-                ("file->read_json", "<do>@write_json('settings.json', { theme: 'dark' })</do>\n<echo>{ @file('settings.json')->read_json().theme }</echo>"),
-                ("file->sha256", "<do>@write_text('a.txt', 'hello')</do>\n<echo>{ @file('a.txt')->sha256() }</echo>"),
-                ("file->write_text", "<echo>{ @file('notes/today.txt')->write_text('Buy milk')->read_text() }</echo>"),
-                ("file->copy_to", "<do>@write_text('a.txt', 'a')</do>\n<echo>{ @file('a.txt')->copy_to('b.txt').name }</echo>"),
-                ("file->move_to", "<do>@write_text('draft.txt', 'a')</do>\n<echo>{ @file('draft.txt')->move_to('final.txt').name } { @exists('draft.txt') }</echo>"),
-                ("file->delete", "<do>@write_text('old.txt', 'x')</do>\n<echo>{ @file('old.txt')->delete() } { @exists('old.txt') }</echo>"));
-        }
-
-        private static object Write(CallContext c, string text, bool append)
-        {
-            c.Host.CheckWrite($"@{c.Name}()");
-            string path = PathOf(c.Need(0), c);
-            EnsureFolder(path);
-            // No encoding argument: naming UTF-8 here would start a new file with a byte order mark, which @write_text never does.
-            if (append) File.AppendAllText(path, text);
-            else File.WriteAllText(path, text);
-            return null;
+                ("file->sha256", "<do>@write('a.txt', 'hello')</do>\n<echo>{ @file('a.txt')->sha256() }</echo>"),
+                ("file->write", "<!-- 'Buy milk': ->write returns the file, so it can be read back -->\n<echo>{ @file('notes/today.txt')->write('Buy milk')->read() }</echo>"),
+                ("file->copy_to", "<do>@write('a.txt', 'a')</do>\n<echo>{ @file('a.txt')->copy_to('b.txt').name }</echo>"),
+                ("file->move_to", "<do>@write('draft.txt', 'a')</do>\n<echo>{ @file('draft.txt')->move_to('final.txt').name } { @exists('draft.txt') }</echo>"),
+                ("file->delete", "<do>@write('old.txt', 'x')</do>\n<echo>{ @file('old.txt')->delete() } { @exists('old.txt') }</echo>"));
         }
 
         private static void EnsureFolder(string path)
@@ -379,6 +352,44 @@ namespace KScript.IO
             }
             return new FileValue(to);
         }
+
+        /// <summary>@link(to, at:): a symbolic link at <paramref name="at"/> to <paramref name="target"/>, replacing a link already there in one rename.</summary>
+        private static object Link(CallContext c, string target, string at)
+        {
+            c.Host.CheckWrite("@link()");
+            if (string.IsNullOrWhiteSpace(target)) throw c.Error("@link() needs to: what the link points to, such as @link('0.62.0', at: 'releases/latest').", ErrorTypes.Argument);
+            var existing = new FileInfo(at);
+            if (existing.Exists || Directory.Exists(at))
+            {
+                if (existing.LinkTarget == null && new DirectoryInfo(at).LinkTarget == null)
+                    throw new KScriptException($"'{at}' is a {(Directory.Exists(at) ? "folder" : "file")}, not a link, so @link() won't replace it. Delete it first if it should go.", ErrorTypes.IO);
+            }
+            EnsureFolder(at);
+            string temporary = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(at)!, "." + System.IO.Path.GetFileName(at) + ".link-" + Guid.NewGuid().ToString("N")[..8]);
+            File.CreateSymbolicLink(temporary, target);
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    if (File.Exists(at) || Directory.Exists(at)) { if (Directory.Exists(at)) Directory.Delete(at); else File.Delete(at); }
+                    File.Move(temporary, at);
+                }
+                else if (rename(temporary, at) != 0)
+                {
+                    throw new KScriptException($"Couldn't make the link at '{at}' (error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}).", ErrorTypes.IO);
+                }
+            }
+            catch
+            {
+                File.Delete(temporary);
+                throw;
+            }
+            return new FileValue(at);
+        }
+
+        /// <summary>rename(2): replaces a link in one step, which File.Move won't do when the old link points at a folder.</summary>
+        [System.Runtime.InteropServices.DllImport("libc", SetLastError = true)]
+        private static extern int rename(string from, string to);
 
         private static void CopyFolder(string from, string to, bool overwrite)
         {

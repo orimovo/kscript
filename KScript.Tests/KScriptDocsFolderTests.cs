@@ -62,9 +62,9 @@ public sealed class KScriptDocsFolderTests : IDisposable
             }
         }
         Assert.Empty(broken);
-        // A guide's own links (http.md, methods/set.md) and the reference's site paths both reach their files.
+        // A guide's own links (http.md, and sets.md to methods/set.md) and the reference's site paths both reach their files.
         Assert.Contains("](components.md", files["guide/http.md"]);
-        Assert.Matches(@"\]\(\.\./reference/methods/set\.md", files["guide/language.md"]);
+        Assert.Matches(@"\]\(\.\./reference/methods/set\.md", files["guide/sets.md"]);
         // Files of the repository that aren't docs still go to GitHub.
         Assert.Contains("](" + DocsSite.Repository + "/blob/master/", files["guide/testing.md"]);
     }
@@ -145,16 +145,16 @@ public sealed class KScriptDocsFolderTests : IDisposable
         Assert.Equal(0, method.Code);
         Assert.Contains("->map(", method.Output);
 
-        var command = RunDocs(false, "@read_json", "--print");
+        var command = RunDocs(false, "@read", "--print");
         Assert.Equal(0, command.Code);
-        Assert.Contains("read_json", command.Output);
+        Assert.Contains("@read(path: file_path", command.Output);
 
         var search = RunDocs(false, "read", "a", "json", "file", "--print");
         Assert.Equal(0, search.Code);
         Assert.StartsWith("No page or name is called 'read a json file'.", search.Output);
-        Assert.Contains("kscript docs @read_json --print", search.Output);
+        Assert.Contains("kscript docs @read --print", search.Output);
         // A name with > in it is quoted, so it can be pasted into a shell.
-        Assert.Contains("kscript docs 'file->read_json' --print", search.Output);
+        Assert.Contains("kscript docs 'file->read' --print", search.Output);
 
         var nothing = RunDocs(false, "zzzqqqxx", "--print");
         Assert.Equal(1, nothing.Code);

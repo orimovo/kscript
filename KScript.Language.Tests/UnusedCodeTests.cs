@@ -199,6 +199,24 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AnInstalledLibrarysFunctionsAndConstantsAreNotReportedAsUnused()
+        {
+            // providers/docker came from kscript lib add: what it exports is for whoever uses it, even if this project doesn't.
+            string library = "type Docker { fn build_image(tag: string): int => $tag->length() }\nfn helper() => 1\nconst $default_tag = 'latest'\n";
+            string path = At("lib-app", "providers", "docker", "docker.kscript");
+            var files = new MemoryFiles()
+                .Add(At("lib-app", "kscript.json"), "{}")
+                .Add(At("lib-app", "providers", "docker", ".kscript-lib.json"), "{}")
+                .Add(path, library)
+                .Add(At("lib-app", "main.kscript"), "import \"providers/docker/docker.kscript\"\necho 'hi'\n");
+            Assert.Empty(Unused(Analyzer.Analyze(library, path, files)));
+            // The same code written in the project itself is reported.
+            string own = At("lib-app", "lib", "docker.kscript");
+            files.Add(own, library);
+            Assert.Contains("KS6002:helper", Unused(Analyzer.Analyze(library, own, files)));
+        }
+
+        [Fact]
         public void AnImportedMethodCallMarksOnlyItsOwnDeclarationAsUsed()
         {
             string path = At("p", "account.kscript");

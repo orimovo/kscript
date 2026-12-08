@@ -1,0 +1,54 @@
+import "distance.kscript"
+import "lines.kscript"
+import "packing.kscript"
+import "types/parcel.kscript"
+
+fn main() {
+  for pair in [['kitten', 'sitting'], ['flaw', 'lawn'], ['same', 'same']] {
+    echo "{ $pair[0] } to { $pair[1] }: { @edit_distance($pair[0], $pair[1]) } \
+      edits"
+  }
+
+  $commands = ['build', 'check', 'format', 'release', 'test']
+  for typed in ['chekc', 'relase', 'tset', 'deploy'] {
+    echo "{ $typed }: did you mean \
+      { @closest($typed, $commands) ?? 'nothing close' }?"
+  }
+
+  $before = ```text
+    Preheat the oven
+    Mix the flour and sugar
+    Add two eggs
+    Bake for 20 minutes
+    Leave to cool
+    ```
+  $after = ```text
+    Preheat the oven
+    Mix the flour, sugar and salt
+    Add two eggs
+    Add the milk
+    Bake for 25 minutes
+    Leave to cool
+    ```
+  $changes = @diff_lines($before->lines(), $after->lines())
+  echo 'Recipe changes:'
+  for change in $changes {
+    echo "  { $change->line() }"
+  }
+  echo "{ $changes->count_of(fn(change) => $change.kind != .kept) } lines \
+    changed"
+
+  $parcels: Parcel[] = [
+    Parcel(label: 'books', kilos: 12, worth: 40),
+    Parcel(label: 'lamp', kilos: 7, worth: 30),
+    Parcel(label: 'rug', kilos: 15, worth: 45),
+    Parcel(label: 'clock', kilos: 4, worth: 25),
+    Parcel(label: 'mirror', kilos: 9, worth: 35),
+    Parcel(label: 'chair', kilos: 11, worth: 38),
+  ]
+  for capacity in [20, 35] {
+    $load = @pack($parcels, $capacity)
+    echo "Van for { $capacity } kg: { $load->map(.label)->join(', ') } \
+      ({ $load->sum(.kilos) } kg, worth { $load->sum(.worth) })"
+  }
+}

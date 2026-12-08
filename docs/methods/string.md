@@ -21,7 +21,7 @@ Positions count from 0, and a negative position counts from the end. A character
 
 **Break it into a list:** [split](#-split) · [lines](#-lines) · [blocks](#-blocks) · [words](#-words) · [chars](#-chars) · [numbers](#-numbers) · [grid](#-grid) · [shapes](#-shapes)
 
-**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../language.md#converting-between-formats-convert)
+**Read it as another value:** [to_number](#-to_number) · [to_int](#-to_int) · [to_bool](#-to_bool) · [to_date](#-to_date), or another format with [->convert()](../convert.md)
 
 **Make it safe to send:** [escape](#-escape) · [url_encode](#-url_encode) · [url_decode](#-url_decode) · [to_base64](#-to_base64) · [from_base64](#-from_base64) · [md5](#-md5) · [sha1](#-sha1) · [sha256](#-sha256) · [sha512](#-sha512) · [hmac](#-hmac)
 
@@ -36,6 +36,7 @@ echo $file->after('.', last)    // 'gz' because it cuts at the last dot
 echo 'no-at-sign'->after('@')   // 'no-at-sign' because there is no @ to cut at
 ```
 
+
 ## ->before()
 
 `->before(text, last?)` gives the text before the first time `text` occurs, or before the last time with `last`. When `text` isn't there, you get the whole text back:
@@ -45,6 +46,7 @@ $email = 'joan@example.com'
 echo $email->before('@')                 // 'joan'
 echo 'archive.tar.gz'->before('.', last) // 'archive.tar' because it cuts at the last dot
 ```
+
 
 ## ->blocks()
 
@@ -65,25 +67,28 @@ echo $shelves->count()                  // 2 because one blank line splits the t
 echo $shelves->map(.lines()->count())   // [2, 3] because the first block has 2 lines and the second 3
 ````
 
+
 ## ->capitalize()
 
-`->capitalize()` makes the first letter upper case and leaves the rest as it is:
+`->capitalize()` makes the first letter upper case and leaves the rest as it is, so it suits the start of a sentence or a name typed in lower case. It doesn't lower the other letters; use [`->title()`](#-title) to capitalise every word:
 
 ```kscript
 echo 'élan and style'->capitalize()   // 'Élan and style' because only the first letter changes
-echo 'iPhone'->capitalize()           // 'IPhone'
+echo 'iPhone'->capitalize()           // 'IPhone' because the rest is left exactly as it was
 ```
+
 
 ## ->case()
 
 `->case(style)` rewrites text as a name in one style: `snake` (user_id), `kebab` (user-id), `camel` (userId) or `pascal` (UserId). It finds the words in spaces, separators and changes of case alike, so you can go from any style to any other:
 
 ```kscript
-echo 'Order Total'->case(snake)   // 'order_total'
-echo 'order_total'->case(camel)   // 'orderTotal'
-echo 'orderTotal'->case(kebab)    // 'order-total'
-echo 'order-total'->case(pascal)  // 'OrderTotal'
+echo 'Order Total'->case(snake)   // 'order_total' because snake joins lower-case words with _
+echo 'order_total'->case(camel)   // 'orderTotal' because camel capitalises every word but the first
+echo 'orderTotal'->case(kebab)    // 'order-total' because the change of case marks a new word
+echo 'order-total'->case(pascal)  // 'OrderTotal' because pascal capitalises every word
 ```
+
 
 ## ->chars()
 
@@ -94,52 +99,60 @@ echo 'tea'->chars()   // ['t', 'e', 'a']
 echo '👍🏽x'->chars()->count()   // 2 because the thumb and its skin tone are one character
 ```
 
+
 ## ->contains()
 
-`->contains(text, ignore_case?)` is true when the text holds `text` anywhere. With `ignore_case`, upper and lower case match:
+`->contains(text, ignore_case?)` is true when the text holds `text` anywhere. Case matters unless you pass `ignore_case`, which suits a search box, where people type in any case:
 
 ```kscript
-echo 'Green tea'->contains('tea')                // true
+echo 'Green tea'->contains('tea')                // true because tea is at the end
 echo 'Green tea'->contains('TEA')                // false because case matters
-echo 'Green tea'->contains('TEA', ignore_case)   // true
+echo 'Green tea'->contains('TEA', ignore_case)   // true because ignore_case matches tea and TEA alike
 ```
+
 
 ## ->count()
 
-`->count()` gives how many characters the text has:
+`->count()` gives how many characters the text has. Use it to check a length limit, such as a username that must be at least 3 characters. A character such as an emoji counts as two:
 
 ```kscript
-echo 'tea'->count()   // 3
-echo ''->count()      // 0
+echo 'tea'->count()       // 3 because t, e and a are three characters
+echo ''->count()          // 0 because empty text has no characters
+echo 'tea'->count() >= 3  // true because a three-letter name is long enough
 ```
+
 
 ## ->count_of()
 
-`->count_of(match)` counts how many times a piece of text occurs. Occurrences don't overlap:
+`->count_of(match)` counts how many times a piece of text occurs. Occurrences don't overlap: once a match is counted, the search carries on after it. Case matters:
 
 ```kscript
 echo 'banana'->count_of('an')   // 2 because b-an-an-a has two
-echo 'banana'->count_of('x')    // 0
+echo 'banana'->count_of('x')    // 0 because there is no x
+echo 'aaaa'->count_of('aa')     // 2 because matches don't overlap
 ```
+
 
 ## ->ends_with()
 
-`->ends_with(text, ignore_case?)` is true when the text ends with `text`:
+`->ends_with(text, ignore_case?)` is true when the text ends with `text`. It is the usual check for a file's extension or a domain, and case matters unless you pass `ignore_case`:
 
 ```kscript
 echo 'photo.JPG'->ends_with('.jpg')                // false because case matters
-echo 'photo.JPG'->ends_with('.jpg', ignore_case)   // true
+echo 'photo.JPG'->ends_with('.jpg', ignore_case)   // true because ignore_case matches JPG and jpg alike
 ```
+
 
 ## ->escape()
 
 `->escape()` makes text safe to put in HTML: `<`, `>`, `&` and quotes become entities, so what a user typed shows as text rather than becoming markup:
 
 ```kscript
-echo '<b>Tea & milk</b>'->escape()   // '&lt;b&gt;Tea &amp; milk&lt;/b&gt;'
+echo '<b>Tea & milk</b>'->escape()   // '&lt;b&gt;Tea &amp; milk&lt;/b&gt;' because <, > and & would otherwise be read as HTML
 ```
 
 Pages escape what they print already; this is for HTML you build yourself.
+
 
 ## ->find_all()
 
@@ -151,22 +164,27 @@ echo 'tea 12, milk 7'->find_all(/\d+/)   // ['12', '7'] because those are the ru
 
 [`->numbers()`](#-numbers) gives the numbers themselves, as numbers.
 
+
 ## ->first()
 
-`->first()` gives the first character, or `''` for empty text:
+`->first()` gives the first character, or `''` for empty text, so it never stops the script on empty input. It is handy for initials and for sorting words by letter:
 
 ```kscript
-echo 'tea'->first()   // 't'
-echo ''->first()      // ''
+echo 'tea'->first()                                 // 't' because t is the first character
+echo ''->first()                                    // '' because empty text has no first character
+echo ['Ada', 'Lovelace']->map(.first())->join('')   // 'AL' because each name gives its first letter
 ```
+
 
 ## ->from_base64()
 
-`->from_base64()` decodes base64 text back into the text it was made from. Text that isn't base64 is an error:
+`->from_base64()` decodes base64 text back into the text it was made from. Base64 is how binary data and some tokens travel in JSON and email. Text that isn't base64 is an error:
 
 ```kscript
-echo 'dGVh'->from_base64()   // 'tea'
+echo 'dGVh'->from_base64()                  // 'tea' because dGVh is tea written in base64
+echo 'Z3JlZW4gdGVh'->from_base64()          // 'green tea' because the space is encoded too
 ```
+
 
 ## ->grid()
 
@@ -186,6 +204,20 @@ echo $plot[1][2]    // '#' because row 1 is ..# and column 2 is its last
 
 To go through the rows or the columns, read the grid with [`->cells(rows)` or `->cells(columns)`](list.md#-cells).
 
+
+## ->highlight()
+
+`->highlight(lang?)` gives code as highlighted HTML for a `<pre>`, coloured the way the VS Code extension colours it. Each token is wrapped in a `<span>` with a class, such as `hl-kw` for a keyword or `hl-str` for a string, so a stylesheet decides the colours. `lang` is `kscript` (the default), `ks.xml`, `html`, `ks.css`, `text`, or a language VS Code knows, such as `css`, `js`, `json`, `sql`, `sh` or `python`. It comes from KScript.Markdown:
+
+```kscript
+import KScript.Markdown
+
+$html = 'if $ready => echo 42'->highlight()
+echo $html->contains('<span class="hl-kw">if</span>')     // true because if is a keyword
+echo $html->contains('<span class="hl-num">42</span>')    // true because 42 is coloured as a number
+```
+
+
 ## ->hmac()
 
 `->hmac(key, algorithm?)` signs the text with a secret key and gives the signature in hex, SHA-256 unless you pass `sha1` or `sha512`. It is how webhooks prove where a message came from. Compare signatures with `@secure_equals()`, which takes the same time however much of the two matches:
@@ -197,6 +229,7 @@ echo $signature->count()                                    // 64 because SHA-25
 echo @secure_equals($signature, $body->hmac('whsec_test'))  // true because the same key signs the same text the same way
 ```
 
+
 ## ->index_of()
 
 `->index_of(text, ignore_case?, last?)` gives the position where `text` first occurs, or with `last`, where it last occurs. It gives `-1` when `text` isn't there:
@@ -206,6 +239,7 @@ echo 'banana'->index_of('an')         // 1 because positions start at 0
 echo 'banana'->index_of('an', last)   // 3
 echo 'banana'->index_of('x')          // -1
 ```
+
 
 ## ->is_blank()
 
@@ -217,6 +251,7 @@ echo '   '->is_blank()    // true because spaces alone count as blank
 echo ' tea '->is_blank()  // false
 ```
 
+
 ## ->is_empty()
 
 `->is_empty()` is true when the text has no characters at all. Spaces count as characters, so `'   '` isn't empty; use [`->is_blank()`](#-is_blank) for that:
@@ -226,23 +261,27 @@ echo ''->is_empty()      // true
 echo '   '->is_empty()   // false because it has three spaces
 ```
 
+
 ## ->is_numeric()
 
-`->is_numeric()` is true when the whole text is a number, such as `'42'`, `'-3.5'` or `'1e3'`. Spaces around it are allowed:
+`->is_numeric()` is true when the whole text is a number, such as `'42'`, `'-3.5'` or `'1e3'`. Spaces around it are allowed. Check it before `->to_number()` when the text came from a person:
 
 ```kscript
-echo '42'->is_numeric()      // true
+echo '42'->is_numeric()      // true because 42 is a whole number
 echo ' -3.5 '->is_numeric()  // true because the spaces around it are fine
 echo '42 cats'->is_numeric() // false because cats isn't part of a number
 ```
 
+
 ## ->last()
 
-`->last()` gives the last character, or `''` for empty text:
+`->last()` gives the last character, or `''` for empty text. It suits checks on how text ends, such as whether a sentence has its full stop:
 
 ```kscript
-echo 'tea'->last()   // 'a'
+echo 'tea'->last()              // 'a' because a is the last character
+echo 'Done.'->last() == '.'     // true because the sentence ends with a full stop
 ```
+
 
 ## ->lines()
 
@@ -262,13 +301,28 @@ echo $note->lines()->count() // 4 because the blank line is a line too
 
 [`->blocks()`](#-blocks) splits at the blank lines instead.
 
+
 ## ->lower()
 
-`->lower()` gives the text in lower case:
+`->lower()` gives the text in lower case. Use it before comparing or storing text people typed, such as an email address, so `Ada@Example.com` and `ada@example.com` are the same:
 
 ```kscript
-echo 'Green TEA'->lower()   // 'green tea'
+echo 'Green TEA'->lower()                          // 'green tea' because every letter goes lower case
+echo 'Ada@Example.com'->lower() == 'ada@example.com'  // true because both are lower case now
 ```
+
+
+## ->markdown_escape()
+
+`->markdown_escape()` escapes the text so Markdown shows it exactly as written, rather than reading `*`, `_` or `#` in it as formatting. Use it on anything a person typed before you put it into Markdown you build, such as a product name in a report. It comes from KScript.Markdown:
+
+```kscript
+import KScript.Markdown
+
+echo '*nearly* done'->markdown_escape()     // '\*nearly\* done' because each * is escaped, so it isn't read as emphasis
+echo 'plain words'->markdown_escape()       // 'plain words' because there is nothing to escape
+```
+
 
 ## ->mask()
 
@@ -279,6 +333,7 @@ echo '4242424242424242'->mask('*', keep_end: 4)   // '************4242' because 
 echo 'secret'->mask()                             // '******'
 ```
 
+
 ## ->matches()
 
 `->matches(pattern)` is true when a regular expression finds a match in the text. Anchor it with `^` and `$` to test the whole text:
@@ -287,6 +342,7 @@ echo 'secret'->mask()                             // '******'
 echo 'Tea'->matches(/^[a-z]+$/i)   // true because i ignores case
 echo 'Tea2'->matches(/^[a-z]+$/i)  // false because 2 isn't a letter
 ```
+
 
 ## ->md5()
 
@@ -297,6 +353,7 @@ echo 'tea'->md5()           // '7239ea2b5dc943f61f3c0a0276c20974'
 echo 'tea'->md5()->count()  // 32 because MD5 in hex is 32 characters
 ```
 
+
 ## ->normalize_unicode()
 
 `->normalize_unicode(form?)` makes text that looks the same compare the same. `é` can be stored as one character or as `e` plus an accent; NFC (the default) joins them, NFD splits them:
@@ -305,6 +362,7 @@ echo 'tea'->md5()->count()  // 32 because MD5 in hex is 32 characters
 echo 'café'->normalize_unicode(NFD)->count()   // 5 because NFD stores é as e and an accent
 echo 'café'->normalize_unicode()->count()      // 4
 ```
+
 
 ## ->numbers()
 
@@ -316,6 +374,7 @@ echo 'pages 4-9'->numbers()                   // [4, 9] because the minus joins 
 echo 'price 2.50, qty 4'->numbers()           // [2.5, 4]
 ```
 
+
 ## ->pad()
 
 `->pad(width, char?, start?)` adds a character, a space unless you give another, until the text is `width` characters long. It pads at the end, or at the start with `start`. Text already that long is left alone:
@@ -326,14 +385,17 @@ echo 'tea'->pad(5, '.')        // 'tea..'
 echo 'teapot'->pad(3)          // 'teapot' because it is already longer than 3
 ```
 
+
 ## ->repeat()
 
-`->repeat(count)` gives the text `count` times over:
+`->repeat(count)` gives the text `count` times over, joined together. It draws lines and bars in the terminal, and pads text out:
 
 ```kscript
-echo 'ha'->repeat(3)    // 'hahaha'
-echo '-'->repeat(10)    // '----------'
+echo 'ha'->repeat(3)    // 'hahaha' because ha is written three times
+echo '-'->repeat(10)    // '----------' because a dash ten times makes a rule
+echo 'x'->repeat(0)     // '' because no copies is empty text
 ```
+
 
 ## ->replace()
 
@@ -346,21 +408,26 @@ echo 'too   many  spaces'->replace(/\s+/, ' ')    // 'too many spaces'
 echo '2026-12-01'->replace(/(\d+)-(\d+)-(\d+)/, '$3/$2/$1')   // '01/12/2026' because the groups swap places
 ```
 
+
 ## ->reverse()
 
-`->reverse()` gives the characters in the opposite order, keeping each character whole:
+`->reverse()` gives the characters in the opposite order, keeping each character whole, so an emoji or an accented letter isn't split. It is how you check for a palindrome:
 
 ```kscript
-echo 'stressed'->reverse()   // 'desserts'
+echo 'stressed'->reverse()              // 'desserts' because the letters are read from the end
+echo 'level'->reverse() == 'level'      // true because level reads the same both ways
 ```
+
 
 ## ->sha1()
 
-`->sha1()` gives the SHA-1 hash of the text in hex, 40 characters. Prefer [`->sha256()`](#-sha256) for anything new:
+`->sha1()` gives the SHA-1 hash of the text in hex, 40 characters. Some older services still ask for it, but it is no longer safe against attack, so prefer [`->sha256()`](#-sha256) for anything new:
 
 ```kscript
-echo 'tea'->sha1()->count()   // 40
+echo 'tea'->sha1()->count()                  // 40 because a SHA-1 hash is 40 hex characters
+echo 'tea'->sha1() == 'tea'->sha1()          // true because the same text always gives the same hash
 ```
+
 
 ## ->sha256()
 
@@ -372,17 +439,20 @@ echo 'tea'->sha256() == 'tea'->sha256()        // true because the same text giv
 echo 'tea'->sha256() == 'Tea'->sha256()        // false because one letter changed
 ```
 
+
 ## ->sha512()
 
-`->sha512()` gives the SHA-512 hash of the text in hex, 128 characters:
+`->sha512()` gives the SHA-512 hash of the text in hex, 128 characters. Use it when a service asks for SHA-512; the same text always gives the same hash, and a change of one character changes all of it:
 
 ```kscript
-echo 'tea'->sha512()->count()   // 128
+echo 'tea'->sha512()->count()                // 128 because a SHA-512 hash is 128 hex characters
+echo 'tea'->sha512() == 'Tea'->sha512()      // false because one changed letter changes the hash
 ```
+
 
 ## ->shapes()
 
-`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. A mask's layout can be a regex, which reads along each line, any length. `repeated` stamps the mask over the whole text and gives the first copy, and `blank: '?'` lets the `?`s fit anything. See [list ->shapes()](list.md#-shapes) for every argument, and [masks](../language.md#shapes-of-your-own-masks) for the guide.
+`->shapes(mask?, square?, rectangle?, line?, circle?, of?, rotated?, size?, radius?, distance?, repeated?, blank?)` finds shapes drawn in text. Each line is a row and each character a cell, so the text doesn't need `->grid()` first, and a blank line starts the next layer of a 3D input. It works as the list method does: name a mask first (a type that `extends Mask`, or a list of them), or one of the built-in shapes with `of:` to say which cells make it. Each match comes back as `{ kind, points }`, and each point says its `row`, `column`, `value` and the mask's `symbol` drawn over it. A mask's layout can be a regex, which reads along each line, any length. `repeated` stamps the mask over the whole text and gives the first copy, and `blank: '?'` lets the `?`s fit anything. See [list ->shapes()](list.md#-shapes) for every argument, and [masks](../shapes.md#shapes-of-your-own-masks) for the guide.
 
 ````kscript
 $orchard = ```text
@@ -412,6 +482,7 @@ echo 'rgbrgbrgbr'->shapes(Instructions, repeated)->first().points->count()   // 
 echo '?rv'->shapes(Instructions, repeated, blank: '?')->first().points->count() // 2 because vr fits: the ? is a v
 ````
 
+
 ## ->slice()
 
 `->slice(start, end?)` gives the characters from position `start` up to, but not including, `end`, or to the end of the text. Negative positions count from the end:
@@ -423,6 +494,7 @@ echo $word->slice(3)      // 'pot'
 echo $word->slice(-3)     // 'pot' because -3 is three from the end
 ```
 
+
 ## ->split()
 
 `->split(separator?)` cuts the text at each separator and gives the parts as a list. Without a separator it cuts at spaces. The separator can be a regular expression:
@@ -433,22 +505,26 @@ echo 'tea milk'->split()                // ['tea', 'milk']
 echo 'a, b,c'->split(/\s*,\s*/)         // ['a', 'b', 'c'] because the spaces around each comma go too
 ```
 
+
 ## ->squish()
 
-`->squish()` trims the text and makes every run of spaces, tabs and line breaks inside it one space:
+`->squish()` trims the text and makes every run of spaces, tabs and line breaks inside it one space. Use it on text pasted into a form or copied from a web page:
 
 ```kscript
-echo '  too   many    spaces '->squish()   // 'too many spaces'
+echo '  too   many    spaces '->squish()   // 'too many spaces' because the ends are trimmed and each gap becomes one space
+echo ' tea   and   milk '->squish() == 'tea and milk'   // true because squished text compares as tidy text
 ```
+
 
 ## ->starts_with()
 
-`->starts_with(text, ignore_case?)` is true when the text begins with `text`:
+`->starts_with(text, ignore_case?)` is true when the text begins with `text`. It is the usual check for a prefix, such as a URL's scheme or a command's name. Case matters unless you pass `ignore_case`:
 
 ```kscript
-echo 'https://example.com'->starts_with('https://')   // true
+echo 'https://example.com'->starts_with('https://')   // true because the address is https
 echo 'HTTP://x'->starts_with('http', ignore_case)     // true because case is ignored
 ```
+
 
 ## ->strip()
 
@@ -461,13 +537,16 @@ echo '[tea]'->strip(prefix: '[', suffix: ']')   // 'tea'
 echo 'tea'->strip(prefix: 'x')                  // 'tea' because there is no x to take off
 ```
 
+
 ## ->title()
 
-`->title()` gives the text in Title Case: the first letter of each word upper case:
+`->title()` gives the text in Title Case: the first letter of each word upper case. It suits headings and names built from words typed in lower case:
 
 ```kscript
-echo 'the tea party'->title()   // 'The Tea Party'
+echo 'the tea party'->title()   // 'The Tea Party' because each word starts with a capital
+echo 'ada lovelace'->title()    // 'Ada Lovelace' because both names get a capital
 ```
+
 
 ## ->to_base64()
 
@@ -480,14 +559,16 @@ echo 'tea?'->to_base64(url)             // 'dGVhPw' because url leaves off the p
 echo 'tea'->to_base64()->decode()       // 'tea' because the base64 value decodes back to the text
 ```
 
+
 ## ->to_bool()
 
-`->to_bool()` reads text such as `'true'`, `'false'`, `'yes'`, `'no'`, `'1'` or `'0'` as a bool. Any other text is a Type error:
+`->to_bool()` reads text such as `'true'`, `'false'`, `'yes'`, `'no'`, `'1'` or `'0'` as a bool, the way settings and form fields write them. Any other text is a Type error, so a typo doesn't quietly read as false:
 
 ```kscript
-echo 'yes'->to_bool()    // true
-echo '0'->to_bool()      // false
+echo 'yes'->to_bool()    // true because yes means true
+echo '0'->to_bool()      // false because 0 means false
 ```
+
 
 ## ->to_date()
 
@@ -499,6 +580,7 @@ echo $day.year                                // 2026
 echo '22-11-2026'->to_date(dd-MM-yyyy).month  // 11 because the pattern says the month is in the middle
 ```
 
+
 ## ->to_int()
 
 `->to_int(default?)` reads text as a whole number, dropping anything after the decimal point. When the text isn't a number, you get `default`; without one, that is a Type error, so pass a default for text you aren't sure of:
@@ -508,6 +590,7 @@ echo '42'->to_int()        // 42
 echo '3.7'->to_int()       // 3 because the .7 is dropped
 echo 'abc'->to_int(-1)     // -1 because abc isn't a number
 ```
+
 
 ## ->to_number()
 
@@ -519,6 +602,7 @@ echo 'x'->to_number(0)       // 0 because x isn't a number, so the default is us
 echo 'x'->to_number(null)    // null
 ```
 
+
 ## ->trim()
 
 `->trim(characters?, start?, end?)` takes spaces, tabs and line breaks off both ends, or the characters you give. With `start` or `end` it trims only that end:
@@ -528,6 +612,7 @@ echo '  tea  '->trim()           // 'tea'
 echo '//path//'->trim('/')       // 'path'
 echo '  tea  '->trim(start)      // 'tea  ' because only the start is trimmed
 ```
+
 
 ## ->truncate()
 
@@ -539,29 +624,34 @@ echo 'Hello there, friend'->truncate(10, '...')   // 'Hello ther...'
 echo 'Hi'->truncate(10)                           // 'Hi' because it already fits
 ```
 
+
 ## ->upper()
 
-`->upper()` gives the text in upper case:
+`->upper()` gives the text in upper case. It suits codes that are always shown in capitals, such as currency codes, postcodes and flight numbers:
 
 ```kscript
-echo 'Green tea'->upper()   // 'GREEN TEA'
+echo 'Green tea'->upper()   // 'GREEN TEA' because every letter goes upper case
+echo 'gbp'->upper()         // 'GBP' because currency codes are written in capitals
 ```
+
 
 ## ->url_decode()
 
-`->url_decode()` turns URL escapes such as `%20` back into the characters they stand for:
+`->url_decode()` turns URL escapes such as `%20` back into the characters they stand for. Use it on a piece of an address you read yourself; a route's parameters arrive decoded already:
 
 ```kscript
-echo 'tea%20%26%20milk'->url_decode()   // 'tea & milk'
+echo 'tea%20%26%20milk'->url_decode()   // 'tea & milk' because %20 is a space and %26 is &
 ```
+
 
 ## ->url_encode()
 
-`->url_encode()` escapes text so it is safe inside a URL, such as a search term in a query string:
+`->url_encode()` escapes text so it is safe inside a URL, such as a search term in a query string. Without it, a space or an `&` in the term would break the address or start a new parameter:
 
 ```kscript
 echo 'tea & milk'->url_encode()   // 'tea%20%26%20milk' because spaces and & have a meaning in URLs
 ```
+
 
 ## ->words()
 
@@ -572,6 +662,7 @@ echo 'Hello, world!'->words()           // ['Hello', 'world']
 echo "Don't stop"->words()->count()     // 2 because don't is one word
 ```
 
+
 ## ->wrap()
 
 `->wrap(width)` puts line breaks between words so that no line is longer than `width`, unless a single word is. It suits text for a terminal, such as one `@terminal_width()` wide:
@@ -580,4 +671,3 @@ echo "Don't stop"->words()->count()     // 2 because don't is one word
 $lines = 'Ann went home early'->wrap(width: 9)->lines()
 echo $lines   // ['Ann went', 'home', 'early'] because home early would be 10 characters
 ```
-

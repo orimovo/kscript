@@ -6,7 +6,7 @@ import "../types/person.kscript"
 
 const $file = 'data/people.json'
 
-fn all() => @read_json($file)
+fn all() => @read($file)
 
 fn find(id: int) {
   return @all()->find(fn(p) => $p.id == $id)
@@ -62,7 +62,7 @@ fn store(json: NewPerson) {
     age: $json.age ?? 0,
     role: $json.role ?? 'Member'
   }
-  @write_json($file, $people->push($person))
+  @write($file, $people->push($person))
   return @response(
     $person,
     status: 201,
@@ -75,13 +75,13 @@ fn store(json: NewPerson) {
 fn update(id: int, json: map?) {
   $person = @find($id) ?? @abort(404)
   $changed = $person->merge($json ?? {})->merge({ id: $person.id })
-  @write_json($file, @all()->map(fn(p) => $p.id == $person.id ? $changed : $p))
+  @write($file, @all()->map(fn(p) => $p.id == $person.id ? $changed : $p))
   return $changed
 }
 
 /// Removes a person.
 fn destroy(id: int) {
   $person = @find($id) ?? @abort(404)
-  @write_json($file, @all()->reject(fn(p) => $p.id == $person.id))
+  @write($file, @all()->reject(fn(p) => $p.id == $person.id))
   return @response(null, status: 204)
 }

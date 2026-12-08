@@ -11,7 +11,7 @@ import "../lib/tasks{{ ext }}"
 const $file = 'data/tasks.json'
 
 /// The saved tasks, or the starter tasks before anything is saved.
-fn load() => @exists($file) ? @read_json($file) : @starter_tasks()
+fn load() => @exists($file) ? @read($file) : @starter_tasks()
 
 /// GET /api/tasks
 fn index() => @load()
@@ -19,12 +19,12 @@ fn index() => @load()
 /// POST /api/tasks with a JSON title
 fn store(json: map) {
   $tasks = @add_task(@load(), title: $json.title ?? '')
-  @write_json($file, $tasks)
+  @write($file, $tasks)
   return @response($tasks->last(), status: 201)
 }
 
 /// DELETE /api/tasks/:id
 fn destroy(id: int) {
-  @write_json($file, @remove_task(@load(), id: $id))
+  @write($file, @remove_task(@load(), id: $id))
   return null
 }

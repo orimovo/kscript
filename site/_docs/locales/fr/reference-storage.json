@@ -1,4 +1,5 @@
 {
+"7IqGJm3GatiksxKLiSbxPD":"<a href=\"#commands\">3 commandes</a><a href=\"#methods\">11 méthodes</a>",
 "BXmkjXCc1ACpMGkGvGA9W8":"l'un de ces mots : <code>config|data|cache|state|logs</code>",
 "D958YS_1EiQpxELfliGShq":"KScript.Storage écrit dans les dossiers propres à votre application, donc ses exemples ne peuvent pas être exécutés dans la documentation. Copiez-en un dans un fichier <code>.ks.xml</code> et exécutez-le avec <code>kscript</code>.",
 "F8TqMMSstft_d80sKXbchR":"<a class=\"anchor\" href=\"#cmd-app-name\">#</a><code>@<span class=\"name\">app_name</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
@@ -7,6 +8,7 @@
 "K8ZGzMYMIArCO8qNWFSL6I":"Le nom dont sont nommés les dossiers de l'application : app.name dans kscript.json, sinon name, sinon le nom du script.",
 "LYKBxFJMxwi8VOn-d7_UkJ":"<code>app</code> <span class=\"opt\">facultatif</span>",
 "M0GHG4BrD9nMbDI8HwBDX_":"Il apporte <a href=\"../reference/io.html\">KScript.IO</a> avec lui.",
+"SkVVrpoDPwo1Ai2nnwVjbA":"Sur les valeurs <a href=\"../reference/methods/storage.html\">storage</a> : <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
 "XiRkHkOui_SfpxS19WJEak":"KScript.Storage · Documentation KScript",
 "cUBo8MihU2-cxAeqJo5Z1k":"<a href=\"#cmd-app-folders\">@app_folders</a>",
 "cXDSv_-aD5ftz45K5KIoFQ":"<a href=\"#cmd-app-name\">@app_name</a>",

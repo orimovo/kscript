@@ -27,7 +27,7 @@ public sealed class EditorDocsTests
 
         fn load(path: string): Repo {
           try {
-            return @read_json($path, as: Repo)
+            return @read($path, as: Repo)
           } catch Shape {
             throw Validation(message: "{ $path } doesn't fit Repo")
           }
@@ -113,7 +113,7 @@ public sealed class EditorDocsTests
     public void Built_ins_have_docs_where_they_are_written_and_the_scripts_own_names_do_not()
     {
         // What a Cmd-click shows docs for, and what the KScript Docs pane follows the caret onto.
-        string[] builtIns = { "Shape", "Validation", "echo", "@read_json", "upper", "try", "catch", "throw", "string" };
+        string[] builtIns = { "Shape", "Validation", "echo", "@read", "upper", "try", "catch", "throw", "string" };
         string[] own = { "Repo", "load", "@load", "path", "repo", "name", "message", "err" };
         JsonObject At(string word)
         {
@@ -211,7 +211,7 @@ public sealed class EditorDocsTests
         var answers = Ask(Source(),
             Req(2, "kscript/docsForSuggestion", Suggest("upper()", "lower()")),
             Req(3, "kscript/docsForSuggestion", Suggest("load", "load", 1)),
-            Req(4, "kscript/docsForSuggestion", Suggest("@read_json", "@now")),
+            Req(4, "kscript/docsForSuggestion", Suggest("@read", "@now")),
             Req(5, "kscript/docsForSuggestion", Suggest("upper()", "")));
         Assert.Equal("string->lower", answers[2]["name"].GetValue<string>());
         // The script's own function: where it is declared, for the pane to show its doc comment and first lines.
@@ -242,7 +242,7 @@ public sealed class EditorDocsTests
 
     [Theory]
     [InlineData("echo", "echo", "statement", null)]
-    [InlineData("@read_json", "@read_json()", "function", "@read_json(")]
+    [InlineData("@read", "@read()", "function", "@read(")]
     [InlineData("string->upper", "->upper()", "method", "->upper(")]
     [InlineData("string", "string", "type", null)]
     [InlineData("email", "email", "type", null)]
@@ -259,6 +259,28 @@ public sealed class EditorDocsTests
         Assert.False(string.IsNullOrWhiteSpace(entry["markdown"]!.GetValue<string>()));
         // The retired @string doesn't stand in for the string type.
         Assert.DoesNotContain("retired", entry["markdown"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_method_entry_is_its_full_guide_section_with_returns_and_related_methods()
+    {
+        // The pane shows what the reference page shows: the method guide's worked examples, not the catalog's one line.
+        JsonObject entry = Docs.Value.Entry("number[]->type");
+        Assert.NotNull(entry);
+        string markdown = entry["markdown"]!.GetValue<string>();
+        Assert.Contains("'number[]' because every item is a number", markdown);
+        Assert.Contains("'any[]' because the items are of different types", markdown);
+        Assert.Matches(@"Returns \[?`string`", markdown);
+        Assert.Contains("->is_a()", markdown);
+        // The guide replaces the catalog's single example, so it isn't shown twice.
+        Assert.DoesNotContain("\nExample:\n", markdown);
+        string html = entry["html"]!.GetValue<string>();
+        Assert.Contains("href=\"/reference/methods/any#m-is-a\"", html);
+
+        // A section that names other methods lists them as related; a guide link points at the guide, not GitHub.
+        string convert = Docs.Value.Entry("any->convert")!["html"]!.GetValue<string>();
+        Assert.Contains("href=\"/guide/convert\"", convert);
+        Assert.DoesNotContain("github.com", convert);
     }
 
     [Fact]

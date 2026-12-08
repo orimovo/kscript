@@ -216,7 +216,7 @@ The `kscript-runtime-<platform>` archives are what [`kscript compile`](compile.m
 
 ### Building from source
 
-To build kscript yourself, you need the .NET 8 SDK and a C++ toolchain for Native AOT: `clang` and `zlib1g-dev` on Linux, Xcode on macOS, or Visual Studio's C++ tools on Windows. Then publish for your platform:
+To build kscript yourself, you need the .NET 10 SDK and a C++ toolchain for Native AOT: `clang` and `zlib1g-dev` on Linux, Xcode on macOS, or Visual Studio's C++ tools on Windows. Then publish for your platform:
 
 ```sh
 dotnet publish KScriptApp -c Release -r osx-arm64 -p:PublishAot=true -o out

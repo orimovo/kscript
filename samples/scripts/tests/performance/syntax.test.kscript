@@ -1,0 +1,237 @@
+// Performance budgets for the language's own syntax. Each test runs a piece of
+// code many times in budget(...) and fails when it gets slower than `within`
+// (scaled to the machine running it) or allocates more than `allocates` bytes
+// a run. BudgetSyntaxTests checks that every kind of expression, operator and
+// flow statement runs inside one of these, so new syntax comes with a budget.
+import KScript.Test
+import "types/box.kscript"
+import "errors/too-big.kscript"
+
+fn double(number: int) => $number * 2
+
+fn positive(number: int) =>
+  $number > 0 ? $number : throw TooBig "{$number} isn't positive"
+
+fn first_positive(numbers: int[]) {
+  for number in $numbers {
+    if $number > 0 {
+      return $number
+    }
+  }
+  return 0
+}
+
+describe(name: 'Arithmetic and comparisons') {
+  test(name: 'maths operators on numbers') {
+    $total = 0
+    budget(runs: 2000, within: 8ms, allocates: 700) {
+      $total = (7 + 3 - 2) * 4 / 2 % 5 + 17 %% 5 + 17 ~/ 5 + 2 ** 3 + -$total
+    }
+    expect($total->type(), same: 'number')
+  }
+
+  test(name: 'compound assignments') {
+    $count = 1
+    budget(runs: 2000, within: 16ms, allocates: 700) {
+      $count += 6
+      $count -= 1
+      $count *= 2
+      $count /= 2
+      $count %= 1000
+      $count %%= 999
+      $count ~/= 1
+      $count **= 1
+      $count ??= 3
+    }
+    expect($count > 0, same: true)
+  }
+
+  test(name: 'equality, ordering, chains and logic') {
+    $hits = 0
+    budget(runs: 2000, within: 15ms, allocates: 1100) {
+      $score = 42
+      if 0 <= $score < 100 and ($score == 42 or $score != 7) and not ($score === '42') and $score !== 41 {
+        $hits = $hits + 1
+      }
+      if !($score > 50) and $score >= 42 and $score <= 42 or $score in [1, 2] {
+        $hits = $hits + 1
+      }
+    }
+    expect($hits > 0, same: true)
+  }
+}
+
+describe(name: 'Values') {
+  test(name: 'lists, maps, ranges, indexes and fields') {
+    $seen = 0
+    budget(runs: 1000, within: 16ms, allocates: 2500) {
+      $list = [1, 2, 3]
+      $map = { name: 'tea', sizes: { small: 1 } }
+      $range = 1..=4
+      $steps = 0..10 step 5
+      $seen = $list[0] + $map.sizes.small + $range->count() + $steps->count() + ($map?.missing ?? 0)
+    }
+    expect($seen, same: 1 + 1 + 4 + 2)
+  }
+
+  test(name: 'conditional values, casts and match') {
+    $label = ''
+    budget(runs: 1000, within: 10ms, allocates: 1400) {
+      $size = '12' as int
+      $label = $size > 10 ? 'big' : 'small'
+      $label = match $size {
+        12 => 'dozen'
+        _ => $label
+      }
+    }
+    expect($label, same: 'dozen')
+  }
+
+  test(name: 'a copy made by = is copied once, on its first change') {
+    $grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    $copy = []
+    budget(runs: 1000, within: 8ms, allocates: 700) {
+      $copy = $grid
+      $copy[1][1] = 5
+      $copy[1][2] = 6
+      $copy[0][0] += 1
+    }
+    expect($grid[1][1], same: 0)
+    expect($copy[1], same: [0, 5, 6])
+  }
+}
+
+describe(name: 'Calls') {
+  test(name: 'a function call') {
+    $result = 0
+    budget(runs: 2000, within: 10ms, allocates: 800) {
+      $result = @double(21)
+    }
+    expect($result, same: 42)
+  }
+
+  test(name: 'a function with a loop and an early return') {
+    $result = 0
+    budget(runs: 1000, within: 13ms, allocates: 1700) {
+      $result = @first_positive([-1, 4])
+    }
+    expect($result, same: 4)
+  }
+
+  test(name: 'a method of a type, and making a record') {
+    $box = Box(size: 1)
+    budget(runs: 1000, within: 25ms, allocates: 7000) {
+      $box = $box->grown(by: 2)
+    }
+    expect($box.size > 1, same: true)
+  }
+
+  test(name: 'an operator of a type') {
+    $box = Box(size: 1)
+    $step = Box(size: 2)
+    budget(runs: 1000, within: 75ms, allocates: 16000) {
+      $box = $box + $step
+    }
+    expect($box.size > 1, same: true)
+  }
+
+  test(name: 'built-in methods, ->! that negates one and ?-> that skips null') {
+    $result = 0
+    $missing: string? = null
+    budget(runs: 2000, within: 13ms, allocates: 900) {
+      $result = ('  x '->trim() == 'x' ? 1 : 0) + ([1]->!is_empty() ? 1 : 0) + ($missing?->count() ?? 1)
+    }
+    expect($result, same: 3)
+  }
+
+  test(name: 'pipes') {
+    $result = 0
+    budget(runs: 2000, within: 27ms, allocates: 1300) {
+      $result = 5 |> double()
+    }
+    expect($result, same: 10)
+  }
+
+  test(name: 'lambdas and block functions') {
+    $result = []
+    budget(runs: 1000, within: 37ms, allocates: 6800) {
+      $doubled = [1, 2]->map(fn(number) => $number * 2)
+      $result = $doubled->map(fn(number) {
+        $tripled = $number * 3
+        return $tripled
+      })
+    }
+    expect($result, same: [6, 12])
+  }
+}
+
+describe(name: 'Flow') {
+  test(name: 'loops, guards, early exits and echo') {
+    $total = 0
+    budget(runs: 500, within: 21ms, allocates: 5700) {
+      $n = 3
+      while $n > 0 {
+        $n = $n - 1
+        if $n == 2 {
+          continue
+        }
+        if $n == 7 {
+          break
+        }
+        $total = $total + 1
+      }
+      if $total == 1 {
+        $total = $total + 2
+      } elif $total == 0 {
+        $total = $total + 1
+      } else {
+        $total = $total - 1
+      }
+      for item in [1, 2] {
+        guard $item > 1 else {
+          continue
+        }
+        $total = $total + $item
+      }
+      match $n {
+        0 => {
+          $total = $total + 1
+        }
+        _ => {
+          $total = $total - 1
+        }
+      }
+    }
+    expect($total > 0, same: true)
+  }
+
+  test(name: 'errors thrown, caught and finally run') {
+    $caught = 0
+    budget(runs: 500, within: 70ms, allocates: 22000) {
+      try {
+        throw TooBig "too big"
+      } catch TooBig as err {
+        $caught = $caught + $err.message->count()
+      } finally {
+        $caught = $caught + 0
+      }
+      $fallback = @positive(-1) catch => 0
+      $value = null ?? 1
+      $picked = try each 'abc' |> fn(text) =>
+        $text->count() > 5 ? 1 : throw Validation "short", _ => -1
+      $caught = $caught + $fallback + $value + $picked
+    }
+    expect($caught > 0, same: true)
+  }
+
+  test(name: 'echo inside capture') {
+    $said = 0
+    budget(runs: 500, within: 6ms, allocates: 2000) {
+      capture(into: out) {
+        echo 'hello'
+      }
+      $said = $out->count()
+    }
+    expect($said, same: 5)
+  }
+}

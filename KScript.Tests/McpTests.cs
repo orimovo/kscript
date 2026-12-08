@@ -345,10 +345,10 @@ public sealed class McpTests : IDisposable
         McpServer server = Server();
         var (text, error) = Call(server, "search_docs", new { query = "read a json file" });
         Assert.False(error);
-        // The command and a file value's ->read_json() both answer it; both come first.
-        string[] top = text.Split('\n').Where(line => line.StartsWith("- ")).Take(2).ToArray();
-        Assert.Contains("- @read_json() (command, KScript.IO): kscript://docs/reference/io#cmd-read-json [lookup: @read_json]", top);
-        Assert.Contains(top, line => line.Contains("read_json") && line.Contains("file"));
+        // The command, a file value's ->read() and an app folder's ->read() all answer it; they come first.
+        string[] top = text.Split('\n').Where(line => line.StartsWith("- ")).Take(3).ToArray();
+        Assert.Contains("- @read() (command, KScript.IO): kscript://docs/reference/io#cmd-read [lookup: @read]", top);
+        Assert.Contains(top, line => line.Contains("file->read()"));
 
         // Guide sections are searched by their text, not only their headings.
         var (sections, _) = Call(server, "search_docs", new { query = "early returns", limit = 50 });
@@ -389,7 +389,7 @@ public sealed class McpTests : IDisposable
         McpServer server = Server();
         Assert.StartsWith("# <for>", Call(server, "lookup", new { name = "<for each>", format = "xml" }).Text);
         Assert.StartsWith("# for", Call(server, "lookup", new { name = "</for>", format = "kscript" }).Text);
-        Assert.StartsWith("# @read_text(", Call(server, "lookup", new { name = "@read_text()" }).Text);
+        Assert.StartsWith("# @read(", Call(server, "lookup", new { name = "@read()" }).Text);
         Assert.StartsWith("# string->replace(", Call(server, "lookup", new { name = "string->replace" }).Text);
         Assert.StartsWith("# string->replace(", Call(server, "lookup", new { name = "->replace", type = "string" }).Text);
         Assert.StartsWith("# $args", Call(server, "lookup", new { name = "$args.count" }).Text);

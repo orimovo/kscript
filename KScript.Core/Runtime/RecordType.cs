@@ -162,6 +162,13 @@ namespace KScript.Runtime
 
         public string Name { get; }
         public string Description { get; }
+
+        /// <summary>
+        /// True for a type whose records are handles a package passes around to be filled in, such as the Setup an
+        /// environment's build is given: every variable holding one sees the same record, so a builder's methods
+        /// change it wherever it was passed. Every other record is a value, copied on its first change (see Ownership).
+        /// </summary>
+        public bool IsHandle { get; set; }
         public ExtraKeys Extra { get; }
         public IReadOnlyList<FieldDefinition> Fields => fields;
         internal int? DeclarationOffset { get; init; }
@@ -348,6 +355,19 @@ namespace KScript.Runtime
         /// </summary>
         internal object Construct(Interpreter interpreter, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named)
         {
+            // Docker(mount) and Docker(not mount): a bare word naming a true/false field sets it, as a flag does for a function.
+            if (args.Any(a => a is BareWord w && IsFlagField(w.Name)))
+            {
+                var flags = new Dictionary<string, object>(named, StringComparer.Ordinal);
+                var rest = new List<object>();
+                foreach (object a in args)
+                {
+                    if (a is BareWord w && IsFlagField(w.Name)) flags[w.Name] = !w.Negated;
+                    else rest.Add(a);
+                }
+                args = rest;
+                named = flags;
+            }
             if (args.Count > 1 || (args.Count == 1 && named.Count > 0))
             {
                 throw new KScriptException($"{Name}() takes the data to check ({Name}($data)) or its fields by name ({Name}({Example()})).", ErrorTypes.Argument);
@@ -380,6 +400,8 @@ namespace KScript.Runtime
             }
             return data;
         }
+
+        private bool IsFlagField(string name) => fields.Any(f => f.Name == name && f.Type is { } t && t.IsSimple && t.Name == KType.Bool);
 
         private string Example() => fields.Count == 0 ? "..." : string.Join(", ", fields.Take(2).Select(f => f.Name + ": ..."));
 
@@ -498,8 +520,33 @@ namespace KScript.Runtime
     /// A map made by a &lt;type&gt;. It is still a map, so map methods, loops and JSON work, but reading a field the
     /// type doesn't have is an error, and setting a field converts the value to the field's type.
     /// </summary>
-    public sealed class Record : Dictionary<string, object>
+    public sealed class Record : Dictionary<string, object>, IOwned
     {
+        // Who holds the record, so a change to one that two variables hold copies it first (see Ownership).
+        private object owner;
+        private bool holds;
+
+        object IOwned.Owner
+        {
+            get => owner;
+            set => owner = value;
+        }
+
+        bool IOwned.Holds
+        {
+            get => holds;
+            set => holds = value;
+        }
+
+        /// <summary>The same fields holding the same values, as a change to a shared record copies it (see <see cref="Ownership"/>).</summary>
+        internal Record ShallowCopy()
+        {
+            var copy = new Record(Type) { Tag = Tag };
+            copy.EnsureCapacity(Count);
+            foreach (KeyValuePair<string, object> field in this) copy.Add(field.Key, field.Value);
+            return copy;
+        }
+
         internal Record(RecordType type) : base(StringComparer.Ordinal)
         {
             Type = type;

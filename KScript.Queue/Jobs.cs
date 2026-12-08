@@ -182,7 +182,7 @@ namespace KScript.Queueing
             scope.Declare("this", job);
             scope.Declare("job", context);
             interpreter.DeclareFunction(method, scope, Module);
-            scope.TryGet(name, out object fn);
+            scope.TryGetFunction(name, out object fn, includeMethods: false);
             ICallable callable = (ICallable)fn;
             int wanted = method.GetAttributeValue("params") is string p && p.Trim().Length > 0 ? Parameter.SplitTopLevel(p, ',').Count(x => x.Trim().Length > 0) : 0;
             return interpreter.Call(callable, args.Take(wanted).ToList(), null, scope, Module);

@@ -90,8 +90,9 @@ public class CompiledCallTests
     }
 
     [Fact]
-    public void RedefinedFunctionIsCalledAfterwards()
+    public void AVariableNamedLikeAFunctionLeavesItAlone()
     {
+        // $f and @f are two things: setting $f, here or in another function, never changes what @f() calls.
         Expect("""
             fn f(x) { return $x + 1 }
             fn use() {
@@ -104,11 +105,13 @@ public class CompiledCallTests
             echo @use()
             fn swap() {
                 $f = fn(x) => $x * 10
-                return @f(2)
+                return $f(2) + @f(2)
             }
             echo @swap()
             echo @use()
-            """, "1, 2\n-1, 0\n20\n0, 10\n");
+            // swap() changed the script's $f, as setting a variable from a function does.
+            echo $f(5)
+            """, "1, 2\n1, 2\n23\n1, 2\n50\n");
     }
 
     [Fact]
@@ -474,7 +477,8 @@ public class CompiledCallTests
             """);
     }
 
-    // Parameters are read from the call's scope as before: set in the body, read after a call, read many times.
+    // Parameters are read from the call's scope as before: set in the body, read after a call, read many times. A list
+    // parameter set in the body is the callee's own copy, so the caller's $l stays [0].
     [Fact]
     public void ParametersReadAndSetInCompiledCallees()
     {
@@ -494,7 +498,7 @@ public class CompiledCallTests
                 return "{$t} {$l[0]}"
             }
             echo @run()
-            """, "81100 200\n");
+            """, "61200 0\n");
     }
 
     // The slow paths of a compiled callee are calls out of its method; each still fails where the interpreter does,
@@ -604,7 +608,7 @@ public class CompiledCallTests
             echo @use(100)
             fn shadow(f) {
                 $t = 0
-                for i in 0..100 { $t += @f($i) }
+                for i in 0..100 { $t += $f($i) + @f($i) }
                 return $t
             }
             echo @shadow(@g)
@@ -618,7 +622,7 @@ public class CompiledCallTests
             echo @use(100)
             $f = 5
             echo @use(100)
-            """, "5050\n9900\n0\n9900\n300\n0\n", "Name: Unknown command @f(). Did you mean @t? @5:28");
+            """, "5050\n5050\n5050\n14950\n300\n5050\n5050\n");
     }
 
     // A function made anew by each call of its maker keeps its own closure, however often it is called.
@@ -794,13 +798,13 @@ public class CompiledCallTests
             }
             echo @fib(15)
             fn update(t: map, node: number, lo: number, hi: number, l: number, r: number, d: number) {
-                if $r <= $lo or $hi <= $l { return null }
+                if $r <= $lo or $hi <= $l { return $t }
                 if $l <= $lo and $hi <= $r {
                     $t.cover[$node] = $t.cover[$node] + $d
                 } else {
                     $mid = ($lo + $hi) ~/ 2
-                    @update($t, $node * 2, $lo, $mid, $l, $r, $d)
-                    @update($t, $node * 2 + 1, $mid, $hi, $l, $r, $d)
+                    $t = @update($t, $node * 2, $lo, $mid, $l, $r, $d)
+                    $t = @update($t, $node * 2 + 1, $mid, $hi, $l, $r, $d)
                 }
                 if $t.cover[$node] > 0 {
                     $t.len[$node] = $t.ys[$hi] - $t.ys[$lo]
@@ -809,7 +813,7 @@ public class CompiledCallTests
                 } else {
                     $t.len[$node] = $t.len[$node * 2] + $t.len[$node * 2 + 1]
                 }
-                return null
+                return $t
             }
             $t = { ys: [], cover: [], len: [] }
             for i in 0..33 { $t.ys[$i] = $i * 3 }
@@ -818,8 +822,8 @@ public class CompiledCallTests
                 $t.len[$i] = 0
             }
             for k in 0..60 {
-                @update($t, 1, 0, 32, $k % 29, $k % 29 + 3, 1)
-                if $k % 7 == 0 { @update($t, 1, 0, 32, $k % 23, $k % 23 + 5, 1) }
+                $t = @update($t, 1, 0, 32, $k % 29, $k % 29 + 3, 1)
+                if $k % 7 == 0 { $t = @update($t, 1, 0, 32, $k % 23, $k % 23 + 5, 1) }
             }
             echo $t.len[1]
             """, "610\n93\n");

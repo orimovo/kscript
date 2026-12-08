@@ -128,7 +128,7 @@ kscript --timings timings.speedscope.json fib.kscript
 
 The file name may come straight after `--timings`, as above, or after `=`, as in `--timings=timings.json`. The word after `--timings` is taken as the file only when it ends in `.json`, because a script never does. kscript makes the file's folder when it isn't there.
 
-The `.json` file reads like this, with times in milliseconds (`_ms`) and the same names the summary shows:
+The `.json` file reads like this, with times in milliseconds (`_ms`) and the same names the summary shows. `self_bytes` is the memory a name's calls allocated themselves, leaving out the calls they made:
 
 ```json
 {
@@ -141,7 +141,7 @@ The `.json` file reads like this, with times in milliseconds (`_ms`) and the sam
     { "name": "parse", "count": 1, "total_ms": 40.5, "self_ms": 40.5, "max_ms": 40.5 }
   ],
   "calls": [
-    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 103.3, "self_ms": 103.3, "average_ms": 0.005, "max_ms": 103.3 }
+    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 103.3, "self_ms": 103.3, "average_ms": 0.005, "max_ms": 103.3, "self_bytes": 1400640 }
   ],
   "slowest": [
     { "kind": "function", "name": "fib", "where": "fib.kscript:2", "thread": 2, "start_ms": 481.1, "duration_ms": 103.3 }
@@ -156,7 +156,7 @@ Since it is JSON, a KScript script can read it. This one lists the five names th
 // slowest.kscript: kscript slowest.kscript timings.json
 import KScript.IO
 
-$timings = @read_json($args[0])
+$timings = @read($args[0])
 for call in $timings.calls->take(5) {
   echo "{$call.name}: {$call.self_ms} ms in {$call.count} calls"
 }
@@ -185,3 +185,8 @@ kscript serve --timings serve.trace.json
 - Timing every call makes the run a little slower than it would otherwise be, so compare runs that were both timed.
 - A statement such as `if` or a loop is part of the function it is in: its time is that function's own time.
 - Use the numbers to find what to make faster in KScript itself, as well as in your scripts: a slow `parse` or `check` is worth reporting with the `.trace.json` file attached.
+
+```sh
+kscript --timings report.kscript > report.txt     # the report goes to report.txt, the timings to the terminal
+kscript --timings timings.json report.kscript     # also saves timings.json and timings.trace.json
+```

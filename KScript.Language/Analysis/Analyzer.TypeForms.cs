@@ -56,9 +56,13 @@ namespace KScript.Language.Analysis
                 return false;
             }
             result.References.Add(new SymbolReference(symbol, span, false, false));
-            int positional = call.Arguments.Count(a => a.Name == null) + (piped ? 1 : 0);
-            bool named = call.Arguments.Any(a => a.Name != null);
             TypeShape instance = symbol.Shape.Type == KType.Type ? symbol.Shape.Instance : null;
+            // Docker(mount) and Docker(not mount): a bare word naming a true/false field sets it, as a flag does.
+            var flags = call.Arguments.Where(a => a.Name == null && BareWord(a) is var (word, _, _)
+                && instance?.Fields.TryGetValue(word, out FieldInfo flag) == true && flag.Shape.Type == KType.Bool && flag.PrivateTo == null && !flag.OwnState).ToList();
+            foreach (ArgumentNode flag in flags) pendingBare.Remove(flag);
+            int positional = call.Arguments.Count(a => a.Name == null && !flags.Contains(a)) + (piped ? 1 : 0);
+            bool named = call.Arguments.Any(a => a.Name != null) || flags.Count > 0;
             bool record = instance?.Type == KType.Map && instance.RefinementBase == null;
             if (positional > 1 || (positional == 1 && named) || (!record && symbol.SourcePath == null && positional != 1))
             {
@@ -67,7 +71,7 @@ namespace KScript.Language.Analysis
                     : $"{id.Name}() takes one value to check: {id.Name}($value).");
                 return true;
             }
-            foreach (ArgumentNode argument in call.Arguments)
+            foreach (ArgumentNode argument in call.Arguments.Except(flags))
             {
                 string expected = symbol.Name;
                 if (argument.Name != null)
@@ -86,6 +90,18 @@ namespace KScript.Language.Analysis
                         continue;
                     }
                     expected = field.ValueType;
+                    // Payment(category: .income) or (category: $paid ? .income : .food): the field's enum says what each word is.
+                    if (expected != null && pendingDots.ContainsKey(argument)
+                        && (EnumOf(expected, scope, span.Start) ?? field.Shape?.Enum) is Symbol { EnumValues: not null } fieldEnum)
+                    {
+                        pendingDots.Remove(argument, out var pending);
+                        foreach (LambdaNode dot in pending.Dots)
+                        {
+                            claimedDots.Add(region.Source.ToSource(dot.Span.Start));
+                            CheckDotWord(dot, fieldEnum.Name, fieldEnum.EnumValues, fieldEnum, region.Source, null);
+                        }
+                        continue;
+                    }
                     if (expected != null && !ExpectsShapeError(region.Element))
                         CheckTypedLiteral(argument.Value, expected, region.Source, scope, span.Start);
                 }

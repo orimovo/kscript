@@ -126,7 +126,7 @@ public sealed class ConfigTests : IDisposable
               return {
                 timeout: $environment == 'production' ? 8s : 30s
                 label: @env('{{key}}')
-                limits: @read_json('limits.json')
+                limits: @read('limits.json')
               }
             }
             """);
@@ -145,7 +145,7 @@ public sealed class ConfigTests : IDisposable
         FileOf("config.kscript", "fn configure(environment: string) => { value: 42 }");
         Assert.Equal("42\n", Run("""
             <import package="KScript.IO" />
-            <do>@write_text('config.kscript', "fn configure(environment: string) => 'invalid'")</do>
+            <do>@write('config.kscript', "fn configure(environment: string) => 'invalid'")</do>
             <try><do>$config->reload()</do><catch type="Config"><echo>{$config.value}</echo></catch></try>
             """));
     }
@@ -230,7 +230,7 @@ public sealed class ConfigTests : IDisposable
         FileOf("kscript.json", """{ "config": { "servers": [{ "name": "a" }, { "name": "b" }], "zero": 0 } }""");
         string output = Run("<import package=\"KScript.IO\" />" +
             "<echo>{$config->get('servers.1.name')} {$config->get('servers.5.name', 'none')} {$config->get('servers.x', 'bad')} {$config->has('zero')} {$config->has('nope')} {$config->require('zero')} {$config->all()->keys()->count()} {$config.nothing ?? 'null'}</echo>" +
-            "<do>@write_text('kscript.json', '{ \"config\": { \"servers\": [] } }')</do><echo>{$config->reload()->get('servers')->count()}</echo>");
+            "<do>@write('kscript.json', '{ \"config\": { \"servers\": [] } }')</do><echo>{$config->reload()->get('servers')->count()}</echo>");
         Assert.Equal("b none bad true false 0 2 null\n0\n", output);
     }
 
@@ -419,8 +419,8 @@ public sealed class ConfigTests : IDisposable
 
         FileOf("data.yaml", "items: [a, b]\n");
         FileOf("vars.env", "A=1\nB=${A}2\n");
-        Assert.Equal("b 12\nx: 1\n", Run("<import package=\"KScript.IO\" /><echo>{ @read_yaml('data.yaml').items[1] } { @read_env('vars.env').B }</echo>" +
-            "<do>@write_yaml('out.yaml', { x: 1 })</do><echo>{ @read_text('out.yaml') }</echo>"));
+        Assert.Equal("b 12\nx: 1\n", Run("<import package=\"KScript.IO\" /><echo>{ @read('data.yaml').items[1] } { @read('vars.env').B }</echo>" +
+            "<do>@write('out.yaml', { x: 1 })</do><echo>{ @read('out.yaml', as: text) }</echo>"));
     }
 
     [Fact]

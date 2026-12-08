@@ -90,7 +90,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
                 """Get(path: "/edit/{id}", view: "editor", middleware: [auth:session, cache_response:1m])""",
                 """Get(path: "/edit/{id}", middleware: [auth:session]) { return @view('editor') }"""));
         Write("_components/counter.html", "<import package='KScript.IO' />" + Read("_components/counter.html")
-            .Replace("count += 1", "@write_text('saved.txt', 'saved')"));
+            .Replace("count += 1", "@write('saved.txt', 'saved')"));
         var browser = new Browser(App());
         browser.Get("/sign-in");
         var page = browser.Get("/edit/7");

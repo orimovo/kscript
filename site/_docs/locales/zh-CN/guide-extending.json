@@ -1,0 +1,17 @@
+{
+"65tR08EIK9M_CBCEVQt4Bv":"在 XML 中,<code>extend</code> 是包含 <code>&lt;fn&gt;</code> 元素的 <code>&lt;extend type=&quot;date&quot;&gt;</code>,而 <code>override fn</code> 则是 <code>&lt;fn override=&quot;true&quot;&gt;</code>。",
+"8SisAG4hLFqdsyHZa1pnk3":"<a class=\"prev\" href=\"../guide/types/ideas-for-later.html\"><span>上一篇</span>以后的想法</a><a class=\"next\" href=\"../guide/extending/introduction.html\"><span>下一篇</span>简介</a>",
+"DuoQR7UcdN8Q58UUNtvjjP":"你可以扩展 <code>string</code>、<code>number</code>(或 <code>int</code> 和 <code>float</code>)、<code>bool</code>、<code>list</code>、<code>set</code>、<code>map</code>、<code>fn</code>、<code>date</code>、<code>email</code>、<code>password</code>、<code>handle</code>、<code>uuid</code> 和 <code>regex</code>,也可以扩展包中的值,例如 <code>file</code> 或 <code>response</code>,以及你自己的 <code>type</code>,其方法中可通过 <code>$this.name</code> 访问 <code>$this</code>(即一条记录)及其字段。方法和其他 <code>fn</code> 一样,可以有参数、默认值和命名实参。",
+"Hrbk5hvR_TZ-ACHTu3jGC6":"extend 可以为某个类型添加你自己的方法，无论该类型是内置的还是你自定义的。在其中，每个 fn 即为一个方法，$this 则是调用该方法的那个值：",
+"LlLmDBIRE64sYm-nxPw1Xm":"<a href=\"../guide/extending.html\" aria-current=\"page\">扩展类型</a>",
+"MLECgJ75T0C9r94WRG-xpl":"<code>extend</code> 可为某个类型添加你自己的方法,无论该类型是内置的还是你自定义的。在其中,每个 <code>fn</code> 是一个方法,<code>$this</code> 是被调用该方法的值:",
+"Vt1PEfP2TSVVm7J-wNcjch":"<a href=\"../../guide/extending/introduction.html\" aria-current=\"page\">简介</a>",
+"XVhst1R4GwSAXX6lHuBtrQ":"<code>kscript make extension date --methods api_date,is_payday</code> 会写入 <code>extensions/date.kscript</code> 作为起始内容。若要将它们放在其他位置,可在 <code>kscript.json</code> 中列出文件夹或通配符,这会替换默认文件夹:<code>&quot;extensions&quot;: [&quot;extensions&quot;, &quot;shared/**/*.kscript&quot;]</code>。两个扩展文件为同一类型添加同名方法会报错,错误信息会同时指出两个文件。脚本自身的 <code>extend</code>(或导入文件中的)优先于项目中的定义。",
+"Y9UcoShVqPaKTrbc9QerQ-":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>上一篇</span>扩展类型</a><a class=\"next\" href=\"../../guide/text.html\"><span>下一篇</span>文本</a>",
+"YoJSk0dVPUs1vADE97ZbZG":"<a href=\"../guide/extending/introduction.html\">简介</a>",
+"gnhkCMf95oHFD5zmLTUF9e":"编辑器只在扩展方法适用的范围内提供补全和检查:在既未声明、也未导入(或通过项目获得)<code>-&gt;api_date()</code> 的文件中,日期上的方法 <code>@today()-&gt;api_date()</code> 仍会被视为未知方法。悬停时会显示该方法的 <code>///</code> 文档以及添加它的文件,跳转到定义则会打开该文件。",
+"gvDSgY3BdhTkgBOXiMf2SG":"扩展类型",
+"juyERUMkj9J-RVCS2kQWQe":"扩展类型 · KScript 文档",
+"nqKNqjXb7l1Ug37An6M69e":"<strong>扩展的适用范围。</strong>文件中自身的 <code>extend</code> 代码块仅适用于该文件以及导入它的每个文件。在项目中(即含有 <code>kscript.json</code> 的文件夹),<code>extensions/</code> 文件夹中的每个文件都会应用于项目中的每个脚本、测试和页面,无需导入。你可以按需拆分,例如每个类型一个文件:",
+"sf2vNrs3Wv_LSrN1L1VSXG":"方法不能与该类型已有方法同名,因此拼写错误或命名冲突不会改变内置方法的行为。若要有意替换某个方法,请编写 <code>override</code>:"
+}

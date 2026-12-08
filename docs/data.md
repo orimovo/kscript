@@ -197,9 +197,39 @@ A guarded field may still be set directly on the record, as in `$account.role = 
 
 When `->create()` is given a key the model doesn't have, it drops that key. The `extra:` option changes this: it may keep the keys or make them an error instead.
 
+```kscript
+import KScript.Data
+
+model Signup(extra: error) {
+  email: email
+}
+
+$db->create_table(Signup)
+$form = { email: 'joan@example.com', coupon: 'TEA10' }
+try {
+  Signup->create($form)
+} catch err {
+  echo $err.type          // 'Shape' because the form has a coupon the model doesn't
+}
+echo Signup->count()      // 0 because nothing was saved
+```
+
+With `extra: keep`, the coupon is kept on the record but not stored, and with the default, `extra: drop`, it is left out.
+
 #### Connections and creating tables
 
 `connection:` puts the model's table in another [connection](#connections), such as `connection: reports`. `auto_create` creates the table and its indexes the first time the model is used, if the table isn't there yet. It suits small apps. For tables that change over time, use [migrations](#migrations).
+
+```kscript
+import KScript.Data
+
+model Visit(auto_create) {
+  page: string
+}
+
+Visit->create(page: '/menu')    // makes the visits table first, because it isn't there yet
+echo Visit->count()             // 1 because one visit was saved
+```
 
 Every option is also listed in the reference: [Models and mixins](/reference/models).
 
@@ -278,6 +308,19 @@ Each field type is stored in the column type that suits it, so you rarely need t
 - Lists, maps and any other type are stored as JSON.
 
 A computed field, such as `label => $first + ' ' + $last`, isn't stored at all. It is worked out each time a record is read.
+
+```kscript
+import KScript.Data
+
+model Customer {
+  email: email                // text, matched without minding case
+  joined: date                // ISO text, so it sorts by date
+  points: int = 0             // an integer
+  vip: bool = false           // 0 or 1
+  tags: string[] = []         // JSON
+  password: password          // its Argon2id hash
+}
+```
 
 ## Built-in models and mixins
 
@@ -642,6 +685,21 @@ Order->chunk(100, @send)
 
 `->sql()` gives the SQL a query would run, and its parameters, without running it. It's a quick way to check what a condition turns into.
 
+```kscript
+import KScript.Data
+
+model Article {
+  title: string
+  views: int = 0
+  published: bool = false
+}
+
+$db->create_table(Article)
+$query = Article->where(published: true)->order_by(views: desc)
+echo $query->sql().sql        // SELECT * FROM "articles" WHERE "published" = @p1 ORDER BY "views" DESC
+echo $query->sql().params     // [1] because true is stored as 1, and sent as a parameter
+```
+
 ## Relations
 
 ### Defining relations
@@ -786,6 +844,33 @@ $mine = Post->where(author: $ada)->get()
 ### Scopes on relations
 
 A [scope](#scopes) works on a relation too, and keeps to the relation's records: `$ada->posts()->live()->count()` counts only Ada's live posts.
+
+```kscript
+import KScript.Data
+
+model Author {
+  name: string
+  posts: Post[]
+}
+
+model Post {
+  title: string
+  author: Author
+  published: bool = false
+
+  fn live(query) => $query->where(published: true)
+}
+
+$db->create_table(Author)
+$db->create_table(Post)
+$ada = Author->create(name: 'Ada')
+$joan = Author->create(name: 'Joan')
+$ada->posts()->create(title: 'Engines', published: true)
+$ada->posts()->create(title: 'Notes')
+$joan->posts()->create(title: 'Codes', published: true)
+echo $ada->posts()->live()->count()    // 1 because only Engines is both Ada's and live
+echo Post->live()->count()             // 2 because Codes is live too
+```
 
 ## Transactions
 
@@ -1013,7 +1098,7 @@ Migration {
 }
 ```
 
-A `Run` block may use anything a script can, such as `@read_json()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
+A `Run` block may use anything a script can, such as `@read()` to read rows from files or a model's `->create()`. Its queries run in the migration's transaction, so when it fails the migration's other steps are undone with it.
 
 `Migration { }` and `Down { }` hold only steps, and `CreateTable { }` holds only its `Field`, `Index` and `Key` lines. Any other code there, such as `@db('posts')->update(...)` or a variable, is an error that points you to `Run`, and the editor suggests only the steps that fit where you're typing. That's because kscript reads a migration's steps before any of them run, and for `db status` and `db diff` too, so code beside them would run at the wrong time.
 

@@ -1,0 +1,27 @@
+// Performance budgets for building graphs. A graph grows one edge at a time
+// in a loop, so each ->connect() has to cost the same however big the graph
+// already is: one that copied or re-read the whole graph (as graph(directed)
+// once did on every connect) makes the later runs slower and fails here.
+import KScript.Test
+
+describe(name: 'Building graphs') {
+  test(name: 'connecting edges one at a time to a one-way graph') {
+    $jobs: graph(directed) = []
+    $step = 0
+    budget(runs: 500, within: 15ms, allocates: 5200) {
+      $step = $step + 1
+      $jobs->connect("job {$step}", "job {$step + 1}")
+    }
+    expect($jobs->count() > 500, same: true)
+  }
+
+  test(name: 'connecting edges one at a time to a two-way graph') {
+    $roads: graph = []
+    $step = 0
+    budget(runs: 500, within: 15ms, allocates: 5200) {
+      $step = $step + 1
+      $roads->connect("town {$step}", "town {$step + 1}", $step)
+    }
+    expect($roads->count() > 500, same: true)
+  }
+}

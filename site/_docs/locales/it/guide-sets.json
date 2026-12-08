@@ -1,0 +1,13 @@
+{
+"0HP3XuQa5C2jTcByytGTrb":"Un insieme è un gruppo di elementi in cui ogni elemento compare una sola volta. Aggiungere un elemento già presente non fa nulla, e verificare se un elemento è nell'insieme è rapido, per quanto grande diventi l'insieme…",
+"C4G32qKiGTxYZGfDERWIMQ":"<a href=\"../guide/sets/introduction.html\">Introduzione</a>",
+"EYLHES-r-_i9dlaHD26YGu":"<code>+</code> unisce due insiemi, <code>-</code> toglie degli elementi e <code>-&gt;intersect()</code> tiene gli elementi presenti in entrambi. Il lato destro può essere una semplice lista. <code>set(of: string)</code> è un insieme di un solo tipo, e ogni elemento viene convertito in quel tipo al suo ingresso, come in una lista tipizzata. <code>$set as list</code> restituisce gli elementi come lista. Ogni metodo degli insiemi, con esempi, si trova in <a href=\"https://github.com/orimovo/kscript/blob/master/docs/methods/set.md\">Insiemi</a>.",
+"EfQTwYuDaavutlWWv7wpCk":"Un insieme è un gruppo di elementi in cui ogni elemento compare una sola volta. Aggiungere un elemento già presente non fa nulla, e verificare se un elemento è in un insieme è veloce qualunque sia la sua dimensione. Un insieme si scrive come una lista e si rende insieme con <code>as set</code>, oppure dichiarando una variabile o un campo come <code>set</code>:",
+"JffEgpUraCNduz6wkvEjxV":"Insiemi",
+"Qt2-qcUxu_TiciUpeMKzzT":"<a href=\"../../guide/sets/introduction.html\" aria-current=\"page\">Introduzione</a>",
+"UO1tn-EK-Zp2vU2Qbr9X9h":"<a href=\"../guide/sets.html\" aria-current=\"page\">Insiemi</a>",
+"Up5uyEpqJ3ss5vOyAPdpoA":"Insiemi · Documentazione di KScript",
+"kOYcce2aTemxwJVtM4OKk4":"<a class=\"prev\" href=\"../../guide/sets.html\"><span>Precedente</span>Insiemi</a><a class=\"next\" href=\"../../guide/graphs.html\"><span>Successivo</span>Grafi</a>",
+"y-oWFGJpC8IoodyKZEyRWN":"Gli insiemi sono utilissimi per ricordare ciò che hai già visto. <code>$seen: set = []</code> ne crea uno vuoto, <code>+=</code> aggiunge un elemento e <code>in</code> verifica la presenza, e restano entrambi veloci man mano che l'insieme cresce:",
+"zB0Jhk7Ie9PaMqIwc4jytU":"<a class=\"prev\" href=\"../guide/lists/splitting-a-list-split.html\"><span>Precedente</span>Dividere una lista: split</a><a class=\"next\" href=\"../guide/sets/introduction.html\"><span>Successivo</span>Introduzione</a>"
+}

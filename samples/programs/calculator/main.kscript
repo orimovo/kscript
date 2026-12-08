@@ -1,0 +1,35 @@
+import "parser.kscript"
+import "evaluator.kscript"
+
+const $program = ```text
+  rate = 0.04;
+  years = 10;
+  start = 2500;
+  grown = start * (1 + rate) ^ years;
+  spread = max(grown, start * 1.5) - min(grown, start * 1.5);
+  middle = avg(start, grown, 3000);
+  check = -2 ^ 2 + 2 ^ 3 ^ 2 % 7;
+  sqrt(spread * spread) + check - -1;
+  ```
+
+fn main() {
+  $tokens = @tokenize($program)
+  echo "{ $tokens->count() } tokens, \
+    { $tokens->filter(fn(token) => $token->is_a(OperatorToken))->count() } \
+    operators"
+  $statements = Parser(tokens: $tokens)->statements()
+  for statement in $statements {
+    echo $statement->show()
+  }
+  $names = @run($statements)
+  for name in $names->keys()->sort() {
+    echo "{ $name } = { $names[$name]->round(3) }"
+  }
+  for broken in ['x = (1 + 2;', 'y = 1 / 0;', 'z = nope(1);', 'w = 3 $ 4;'] {
+    try {
+      @run(Parser(tokens: @tokenize($broken))->statements())
+    } catch err {
+      echo "{ $broken } fails: { $err.message }"
+    }
+  }
+}

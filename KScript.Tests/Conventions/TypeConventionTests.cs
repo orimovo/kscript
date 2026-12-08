@@ -14,7 +14,7 @@ public sealed class TypeConventionTests
 {
     private static readonly string Root = ScriptRunner.RepoFile();
 
-    private static readonly Regex Fence = new Regex(@"^```kscript[^\n]*\n(.*?)^```[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
+    private static readonly Regex Fence = new Regex(@"^```kscript([^\n]*)\n(.*?)^```[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
 
     /// <summary>The header a template starts with (--- make ... ---), which isn't KScript.</summary>
     private static readonly Regex TemplateHeader = new Regex(@"\A--- make\n.*?\n---\n", RegexOptions.Singleline);
@@ -47,7 +47,9 @@ public sealed class TypeConventionTests
             string markdown = Read(file);
             foreach (Match m in Fence.Matches(markdown))
             {
-                yield return (Relative(file), markdown.Substring(0, m.Groups[1].Index).Count(c => c == '\n') + 1, m.Groups[1].Value);
+                // The error page's example of the long way on purpose (```kscript wrong KS6014) shows what this test forbids.
+                if (Regex.IsMatch(m.Groups[1].Value, @"\bwrong\s+KS6014\b")) continue;
+                yield return (Relative(file), markdown.Substring(0, m.Groups[2].Index).Count(c => c == '\n') + 1, m.Groups[2].Value);
             }
         }
     }

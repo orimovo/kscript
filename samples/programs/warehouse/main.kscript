@@ -1,0 +1,56 @@
+import "types/floor.kscript"
+import "types/move.kscript"
+import "types/point.kscript"
+import "types/robot.kscript"
+
+fn main() {
+  $plan = ```text
+    ..........
+    .##.##.##.
+    .##.##.##.
+    ..........
+    .##.##.##.
+    ..........
+    ```
+  $floor = Floor(rows: $plan->lines())
+  echo "Floor { $floor->width() } by { $floor->height() }, \
+    { $floor.shelves->count() } shelf places"
+
+  $dock = Point(row: 5, column: 0)
+  $scripts = {
+    picker: 'F2 R F3 L F2',
+    sorter: 'R F9 L F5 L F2',
+    loader: 'F5 R F1 R F4',
+  }
+  $robots: Robot[] = []
+  for name, script in $scripts {
+    $moves: Move[] = $script->split(' ')
+    $robot = Robot(name: $name, at: $dock, trail: [$dock])->run($moves, $floor)
+    $robots = $robots->push($robot)
+    echo "{ $name } ends at { $robot.at->label() } facing { $robot.facing }, \
+      { $robot.trail->count() } places, { $robot.bumps } bumps"
+  }
+
+  $visited = $robots->reduce(fn(seen, robot) => $seen + $robot.trail, [] as set)
+  echo "Floor covered: { $visited->count() } places"
+  $furthest = $robots
+    ->sort(by: fn(robot) => $robot.at->blocks_to($dock), order: desc)
+    ->first()
+  echo "Furthest from the dock: { $furthest.name } \
+    ({ $furthest.at->blocks_to($dock) } blocks)"
+
+  $aisles = @graph(grid: $plan->lines(), open: '.')
+  for robot in $robots {
+    $home = $aisles->path(
+      from: { row: $robot.at.row, column: $robot.at.column },
+      to: { row: 5, column: 0 }
+    )
+    echo "{ $robot.name } drives home in { $home.steps } steps"
+  }
+
+  $spread = $floor->spill(from: Point(row: 3, column: 3), ticks: 6)
+  echo "Spill from (3, 3), wet places each tick: { $spread->join(', ') }"
+  echo "Whole floor wet after \
+    { $floor->spill(from: Point(row: 3, column: 3), ticks: 100)->count() - 1 } \
+    ticks"
+}

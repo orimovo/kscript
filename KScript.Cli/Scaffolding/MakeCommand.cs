@@ -138,19 +138,22 @@ namespace KScript.Scaffolding
 
                 if (string.Equals(type, "docker", StringComparison.OrdinalIgnoreCase))
                 {
-                    const string description = "Add Dockerfile, compose.yaml and .dockerignore for a Linux ARM64 or AMD64 web app.";
                     if (help)
                     {
                         output.WriteLine(DockerMaker.Help);
-                        output.WriteLine(description);
-                        output.WriteLine(DockerMaker.SourceHint);
+                        output.WriteLine(DockerMaker.Description);
                         return 0;
                     }
                     if (positional.Count != 1 || options.Count != 0) return Fail(error, DockerMaker.Help);
                     var cli = new CliOutput(output);
-                    foreach (string path in DockerMaker.Make(root, force, dryRun))
-                        cli.Info($"{(dryRun ? "Would create" : "Created")} {cli.Style.Bold(path)}");
-                    NextSteps(cli, new[] { "docker compose up --build", DockerMaker.SourceHint });
+                    var made = DockerMaker.Make(root, force, dryRun);
+                    cli.Info($"{(dryRun ? "Would create" : "Created")} {cli.Style.Bold(DockerMaker.File)}");
+                    var missing = new List<string>();
+                    if (dryRun) cli.Info("Would install the providers it uses: " + string.Join(", ", made.Providers));
+                    else missing = DockerMaker.Install(made.Root, made.Providers);
+                    foreach (string install in missing)
+                        cli.Warn($"Couldn't install a provider it uses. Run {install} once GitHub can be reached.");
+                    NextSteps(cli, missing.Append(DockerMaker.Run).ToArray());
                     return 0;
                 }
 
@@ -597,7 +600,7 @@ namespace KScript.Scaffolding
             {
                 ("project <folder>", "Start a new web app, with a desktop app unless --no-desktop (--bare for a bare project)"),
                 ("auth", "Sign-in pages built from components, routes and a controller. Use --passkeys for passwordless accounts or --api for token routes"),
-                ("docker", "Add Docker and Compose to an existing KScript project"),
+                ("docker", "Run an existing KScript project in Docker, beside its database"),
                 ("templates [type…]", "Copy the built-in templates to _templates/ to customise them"),
                 ("templates project", "Copy the project template to customise new projects (--global for all)"),
             };

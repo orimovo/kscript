@@ -49,7 +49,21 @@ namespace KScript.Language.Tests.Editor
             yield return Script("null-or", "$repo = @find('x')\necho $repo == null or $repo.name == ''\n", DoesNotReport("KS5018"));
             yield return Script("null-conditional", "$repo = @find('x')\necho $repo ? $repo.name : 'none'\n", DoesNotReport("KS5018"));
             yield return Script("null-safe-dot", "$repo = @find('x')\necho $repo?.name ?? 'none'\n", DoesNotReport("KS5018"));
+            yield return Script("null-safe-call", "$repo = @find('x')\necho $repo?.license?->upper() ?? 'none'\n", DoesNotReport("KS5018"));
+            yield return Script("null-safe-call-no-space", "$name = @find('x')?.license\necho $name?->upper()\n", DoesNotReport("KS5018"));
+            yield return Script("null-after-safe-call", "$name = @find('x')?.license\n$loud = $name?->upper()\necho $loud->lower()‸\n", Warns("?->upper() gives null"));
             yield return Script("null-field-checked", "$repo = Repo(name: 'a')\n$other = $repo\nif $other.license != null {\n  echo $other.license->upper()\n}\n", DoesNotReport("KS5018"));
+
+            // ?-> in every spacing: no warning, methods of the value after it, as VS Code shows them once '>' is typed.
+            foreach ((string spacing, string before, string after) in new[] { ("tight", "", ""), ("spaced", " ", " "), ("wide", "   ", "   "), ("tab", "\t", "\t") })
+            {
+                string call = "$name = @find('x')?.license\necho $name" + before + "?->" + after;
+                yield return Script($"null-safe-call-{spacing}-clean", call + "upper() ?? 'none'\n", ReportsNoErrors());
+                yield return Script($"null-safe-call-{spacing}-warns-nothing", call + "upper() ?? 'none'\n", DoesNotReport("KS5018"));
+                yield return Script($"null-safe-call-{spacing}-suggests", call + "‸\n", ShowsAfterTyping(">", "upper", "lower"));
+                yield return Script($"null-safe-call-{spacing}-no-name", call + "‸\n", ReportsError("Expected a method name after '?->'"));
+            }
+            yield return Script("null-safe-call-space-inside", "$name = @find('x')?.license\necho $name?- >upper()‸\n", ReportsError());
 
             // A check that doesn't cover the use.
             yield return Script("null-if-without-exit", "$repo = @find('x')\nif $repo == null {\n  echo 'none'\n}\necho $repo.name‸\n", Warns("$repo may be null"));

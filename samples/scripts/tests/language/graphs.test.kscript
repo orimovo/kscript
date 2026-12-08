@@ -67,10 +67,18 @@ describe(name: 'Making a graph') {
     )
   }
 
+  test(name: 'as takes a typed graph, flags and named values in brackets') {
+    $recipe = [['boil', 'tea'], ['tea', 'pour']] as graph(directed)
+    expect($recipe->is_directed(), same: true)
+    expect($recipe->order(), same: ['boil', 'tea', 'pour'])
+    $wired = [['1', '2', '5']] as graph(of: int, edge: int, directed)
+    expect($wired->type(), same: 'graph(of: int, edge: int, directed)')
+  }
+
   test(name: 'an empty graph grows with add and connect') {
     $plan: graph = []
-    $plan = $plan->add('Bath', x: 1, y: 0)
-    $plan = $plan->connect('Bath', 'Leeds', 3)
+    $plan->add('Bath', x: 1, y: 0)
+    $plan->connect('Bath', 'Leeds', 3)
     expect($plan->nodes(), same: ['Bath', 'Leeds'])
     expect($plan->position(of: 'Bath'), same: { x: 1, y: 0 })
     expect($plan->edge(from: 'Bath', to: 'Leeds').weight, same: 3)
@@ -88,6 +96,12 @@ describe(name: 'Making a graph') {
     expect($typed->edge(from: 1, to: 2).value, same: 5)
   }
 
+  test(name: 'not directed is the same as leaving directed out') {
+    $both: graph(of: string, not directed) = [['a', 'b']]
+    expect($both->type(), same: 'graph(of: string)')
+    expect($both->neighbours('b'), same: ['a'])
+  }
+
   test(name: 'edge: a record type fills each edge from a map') {
     $roads: graph(edge: Road) = [['London', 'Oxford', { distance: 57 }]]
     expect($roads->edge(from: 'London', to: 'Oxford').value.lit, same: false)
@@ -97,6 +111,17 @@ describe(name: 'Making a graph') {
     expect_error(type: Type, contains: "can't be a graph: item 1 is a number") {
       echo [1, 2] as graph
     }
+  }
+
+  test(name: 'a typed graph variable built one edge at a time stays fast') {
+    // Each assignment keeps the graph as it is: it is already graph(directed),
+    // so nothing is converted again.
+    $chain: graph(directed) = []
+    for step in 1..=3000 {
+      $chain = $chain->connect($step - 1, $step)
+    }
+    expect($chain->count(), same: 3001)
+    expect($chain->walk(from: 2998), same: [2998, 2999, 3000])
   }
 }
 
@@ -267,5 +292,46 @@ describe(name: 'Writing a graph') {
   test(name: 'json writes nodes and edges, and reads back as a graph') {
     $text = $towns->convert(to: json)
     expect($text->convert(from: json) as graph, same: $towns)
+  }
+}
+
+describe(name: 'Changing a graph') {
+  test(name: 'add, connect, disconnect and remove change the graph they are called on') {
+    $roads: graph = []
+    $roads->connect('Bath', 'Bristol', 19)
+    $roads->connect('Bristol', 'Cardiff', 44)->add('Exeter')
+    expect($roads->nodes(), same: ['Bath', 'Bristol', 'Cardiff', 'Exeter'])
+    $roads->disconnect('Bath', 'Bristol')
+    expect($roads->edges()->count(), same: 1)
+    $roads->remove(['Exeter', 'Cardiff'])
+    expect($roads->nodes(), same: ['Bath', 'Bristol'])
+  }
+
+  test(name: 'new leaves the graph as it was and gives a changed copy') {
+    $roads: graph = []
+    $roads->connect('Bath', 'Bristol')
+    $detour = $roads->connect('Bristol', 'Cardiff', new)
+    expect($roads->count(), same: 2)
+    expect($detour->count(), same: 3)
+    expect($roads->remove('Bath', new)->nodes(), same: ['Bristol'])
+    expect($roads->nodes(), same: ['Bath', 'Bristol'])
+  }
+
+  test(name: 'a copy made with = changes on its own, as with a map') {
+    $roads: graph = []
+    $copy = $roads
+    $copy->add('Bath')
+    expect($copy->contains('Bath'), same: true)
+    expect($roads->contains('Bath'), same: false)
+  }
+
+  test(name: 'a graph made in a loop starts empty each time') {
+    $counts = []
+    for town in ['Bath', 'York'] {
+      $roads: graph = []
+      $roads->add($town)
+      $counts = $counts->push($roads->count())
+    }
+    expect($counts, same: [1, 1])
   }
 }

@@ -63,7 +63,7 @@ namespace KScript.Metadata
 
         /// <summary>
         /// Text that is content already (a <c>```csv</c> block, json, Markdown, a fenced file) where a parameter wants a
-        /// different native type, such as a file path: <c>@read_csv($data)</c> with csv in $data. Its text would be read
+        /// different native type, such as a file path: <c>@read($data)</c> with csv in $data. Its text would be read
         /// as a path, so it is an error rather than a file that can't be found. Null when it fits.
         /// </summary>
         private static string ContentProblem(string declared, string kind)

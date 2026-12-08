@@ -139,6 +139,7 @@ namespace KScript.Testing
             try
             {
                 string folder = Path.GetDirectoryName(path);
+                ProjectIgnore.BeforeGeneratedFolder(projectRoot);
                 Directory.CreateDirectory(folder);
                 // The cache is this machine's alone: it ignores itself, so it never shows up in git.
                 string ignore = Path.Combine(folder, ".gitignore");

@@ -12,13 +12,23 @@ public sealed class RepoCommandTests : IDisposable
 
     [Theory]
     [InlineData("orimovo/kscript")]
-    [InlineData("orimovo/isolink-connect")]
     [InlineData("waggr-gb/new-library")]
     [InlineData("orimovo/another-repository")]
     public void OfficialRepositoriesAreAvailableWithoutWritingARegistry(string repository)
     {
         Assert.True(LibraryRepositories.Contains(root, repository));
         Assert.Equal(0, Add($"https://github.com/{repository.ToUpperInvariant()}.git"));
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+    }
+
+    public static TheoryData<string> LibrarySourceRepositories => new(LibrarySources.Repositories);
+
+    [Theory]
+    [MemberData(nameof(LibrarySourceRepositories))]
+    public void LibrarySourcesAreAvailableWithoutWritingARegistry(string repository)
+    {
+        Assert.True(LibraryRepositories.Contains(root, repository));
+        Assert.Equal(0, Add(repository));
         Assert.Empty(Directory.GetFileSystemEntries(root));
     }
 

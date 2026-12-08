@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>KScript.Syntax</RootNamespace>
     <AssemblyName>KScript.Syntax</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -11,6 +11,11 @@
     <Product>KScript</Product>
     <Description>The KScript 2 parsers (markup, expressions, { } templates) and the vocabulary that describes elements and commands. Shared by the runtime and the language server, with no other dependencies.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The one list of repositories libraries come from (see LibrarySources). -->
+    <EmbeddedResource Include="..\library-sources.json" LogicalName="library-sources.json" WithCulture="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="KScript.Core" />

@@ -72,7 +72,8 @@ public sealed class TestServer : IDisposable
 
     public void Dispose()
     {
-        listener.Stop();
+        // Close alone, which stops too. Stop then Close removes the port twice, and the second removal can open a new
+        // listener on it whose first accept runs before its constructor finishes (ArgumentNullException in Monitor.Enter).
         listener.Close();
         try { loop.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
     }

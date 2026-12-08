@@ -362,7 +362,7 @@ namespace KScript.Runtime
                 {
                     for (int i = 0; i < names.Length; i++)
                     {
-                        if (owners[i] == null || !borrowing.Assigned[i]) continue;
+                        if (owners[i] == null || !borrowing.Assigned[i] && !borrowing.Changed[i]) continue;
                         Cell cell = frame[borrowing.Cells[i]];
                         // Given back already, part way (see RegionAssignment).
                         if (cell.O == Unset) continue;
@@ -600,6 +600,8 @@ namespace KScript.Runtime
             public string[] Names;
             public int[] Cells;
             public bool[] Assigned;
+            // Changed through an item ($counts[$i] = v), which may copy it into its slot: given back too.
+            public bool[] Changed;
             // Set only by += [...], so a list declared with a type of item can be borrowed (see Scope.TryBorrow).
             public bool[] Appends;
             // Where each one's Lent is kept, for an item set in it to be checked without asking the scope.
@@ -620,9 +622,10 @@ namespace KScript.Runtime
             var names = new HashSet<string>(StringComparer.Ordinal);
             var assigned = new HashSet<string>(StringComparer.Ordinal);
             var appended = new HashSet<string>(StringComparer.Ordinal);
+            var changed = new HashSet<string>(StringComparer.Ordinal);
             try
             {
-                if (!Sealed(e, names, assigned, appended) || names.Count == 0) return null;
+                if (!Sealed(e, names, assigned, appended, changed) || names.Count == 0) return null;
                 string[] borrowed = names.ToArray();
                 if (CompileRegion(nodes, null, borrowed) is not RegionBlock block || block.Borrowed == null) return null;
                 return new Borrowing
@@ -631,6 +634,7 @@ namespace KScript.Runtime
                     Names = borrowed,
                     Cells = block.Borrowed,
                     Assigned = borrowed.Select(n => assigned.Contains(n) || appended.Contains(n)).ToArray(),
+                    Changed = borrowed.Select(n => changed.Contains(n)).ToArray(),
                     Appends = borrowed.Select(n => appended.Contains(n) && !assigned.Contains(n)).ToArray(),
                     Facts = block.Facts,
                 };
@@ -647,29 +651,29 @@ namespace KScript.Runtime
         };
 
         // Whether the loop's code can only reach its own variables (see Borrowing), and the names it uses.
-        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended)
+        private bool Sealed(MarkupElement e, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed)
         {
             if (!SealedStatements.Contains(e.Name)) return false;
             foreach (MarkupAttribute attribute in e.Attributes)
             {
                 if (attribute.Value == null) return false;
                 if (e.Name == "for" && attribute.Name is "each" or "at") continue;
-                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended)) return false;
+                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended, changed)) return false;
             }
             if (e.Name == "do")
             {
                 DecodedText content = it.ContentOf(module, e);
                 if (content != null && content.Value.Trim().Length > 0
-                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended)) return false;
+                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended, changed)) return false;
             }
             foreach (MarkupNode child in e.Children)
             {
-                if (child is MarkupElement inner && !Sealed(inner, names, assigned, appended)) return false;
+                if (child is MarkupElement inner && !Sealed(inner, names, assigned, appended, changed)) return false;
             }
             return true;
         }
 
-        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended)
+        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed)
         {
             if (parsed.Errors.Count > 0) return false;
             foreach (ExprNode root in parsed.Nodes)
@@ -687,7 +691,7 @@ namespace KScript.Runtime
                             {
                                 if (segment.Kind == TemplateSegmentKind.Text) continue;
                                 if (segment.Kind != TemplateSegmentKind.Interpolation || segment.Expression == null
-                                    || !SealedCode(segment.Expression, names, assigned, appended)) return false;
+                                    || !SealedCode(segment.Expression, names, assigned, appended, changed)) return false;
                             }
                             break;
                         case VariableNode v:
@@ -697,7 +701,9 @@ namespace KScript.Runtime
                             names.Add(a.Name);
                             (a.Operator == "+=" && a.Value is ListNode ? appended : assigned).Add(a.Name);
                             break;
-                        case AssignmentNode { Target: IndexNode }:
+                        // $counts[$i] = v: a change may copy the list into the slot (see Ownership), so it is given back.
+                        case AssignmentNode { Target: IndexNode } through when Root(through.Target) is VariableNode or IdentifierNode:
+                            changed.Add(through.Name);
                             break;
                         default:
                             return false;
@@ -1014,8 +1020,9 @@ namespace KScript.Runtime
                             lex.Region.Assign("loop");
                             body.Declare("loop");
                         }
-                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item.
-                        if (HasEcho(e)) body.Declare(DotMembers.LoopItemVariable);
+                        // An <echo> runs in a scope made from the slots, and its text may read .name of the item;
+                        // a .name in the body reads the item's member before the record's own (see DotMembers).
+                        if (HasEcho(e) || ReadsDot(e)) body.Declare(DotMembers.LoopItemVariable);
                         if (!Declarations(e.Children, body)) return false;
                         break;
                     }
@@ -1046,6 +1053,20 @@ namespace KScript.Runtime
             DecodedText origin = e.GetAttribute("value")?.Value;
             return ComponentScript.HtmlBlock(fn, origin) is not { Error: null } && ComponentScript.StyleBlock(fn, origin) is not { Error: null }
                 && ComponentScript.SourceBlock(fn, origin) is not { Error: null };
+        }
+
+        /// <summary>True when the element's code may hold a leading-dot member (<c>.name</c>), which reads the loop's item.</summary>
+        private bool ReadsDot(MarkupElement e)
+        {
+            string text = module.Source?.Text;
+            if (text == null || e.Span.Start < 0 || e.Span.End > text.Length) return true;
+            for (int i = e.Span.Start; i < e.Span.End - 1; i++)
+            {
+                if (text[i] != '.' || !(char.IsLetter(text[i + 1]) || text[i + 1] == '_')) continue;
+                char before = i > 0 ? text[i - 1] : ' ';
+                if (!(char.IsLetterOrDigit(before) || before is '_' or ')' or ']' or '}' or '\'' or '"' or '.')) return true;
+            }
+            return false;
         }
 
         private bool ReadsLoop(MarkupElement e)
@@ -1251,10 +1272,11 @@ namespace KScript.Runtime
             };
         }
 
-        private Action<Env> Assignment(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, bool declareNew)
+        private Action<Env> Assignment(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, bool declareNew, Expr stored = null)
         {
             Interpreter interpreter = it;
-            Expr value = Compile(node.Value, ctx, lex);
+            // What is put in a variable, a list or a map is held there as well as wherever it came from (see Ownership).
+            Expr value = stored ?? Shared(node.Value, Compile(node.Value, ctx, lex));
             ExprNode target = node.Target;
             string name = node.Name;
             string op = node.Operator;
@@ -1304,7 +1326,7 @@ namespace KScript.Runtime
             ExprNode root = Root(target);
             if (target is IndexNode or MemberNode && root is VariableNode or IdentifierNode && !(root is IdentifierNode { Name: "this", Span.Length: 0 }))
             {
-                Expr container = Compile(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
+                Expr container = WritableThrough(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
                 Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
                 // A variable of the region is never const.
                 bool local = lex != null && lex.Candidates(name).Length > 0 && lex.Region.Borrowed?.Contains(name) != true;
@@ -1321,9 +1343,79 @@ namespace KScript.Runtime
             return env => interpreter.AssignValue(node, value(env), env.Scope, ctx, declare);
         }
 
+        /// <summary>
+        /// A value an assignment stores, marked as held by one more place when it is a list, map, record or graph that
+        /// had one holder (see <see cref="Ownership.Share"/>). A literal of text or a number never is, so it is left as compiled.
+        /// </summary>
+        private static Expr Shared(ExprNode node, Expr value) =>
+            node is LiteralNode or UnaryNode or BinaryNode { Operator: "*" or "/" or "%" or "**" or "%%" or "~/" or "==" or "!=" or "<" or ">" or "<=" or ">=" }
+                ? value : env => Ownership.Share(value(env));
+
+        /// <summary>
+        /// What <c>$grid[1][2] = v</c> sets an item of (<c>$grid[1]</c>), made changeable on the way down as
+        /// Interpreter.WritableThrough makes it (see <see cref="Ownership"/>): a list, map, record or graph its variable,
+        /// list, map or record doesn't own yet is copied into place first. A variable of the region is copied into its slot.
+        /// </summary>
+        private Expr WritableThrough(ExprNode through, EvalContext ctx, Lex lex)
+        {
+            Interpreter interpreter = it;
+            switch (through)
+            {
+                case VariableNode v when v.Name != "this":
+                {
+                    string name = string.Intern(v.Name);
+                    int[] candidates = lex?.Candidates(name) ?? Array.Empty<int>();
+                    Expr read = Compile(v, ctx, lex);
+                    return env =>
+                    {
+                        Cell[] slots = env.Slots;
+                        foreach (int c in candidates)
+                        {
+                            object held = slots[c].O;
+                            if (held == Unset) continue;
+                            if (held == Number) return Boxes.Of(slots[c].D);
+                            object value = ScopeVariables.Read(held);
+                            if (Ownership.Copies(value) && !Ownership.Owns(Ownership.Variable, value))
+                            {
+                                value = Ownership.Writable(Ownership.Variable, value);
+                                slots[c].O = value;
+                            }
+                            return value;
+                        }
+                        return env.Scope.WritableVariable(name, out object found) ? found : read(env);
+                    };
+                }
+                case MemberNode member when !member.NullSafe:
+                {
+                    Expr parent = WritableThrough(member.Target, ctx, lex);
+                    string name = member.Name;
+                    return env =>
+                    {
+                        object p = parent(env);
+                        if (p == null) return interpreter.GetMember(p, name, member, ctx);
+                        interpreter.GuardPrivate(p, name, method: false, env.Scope, member, ctx);
+                        return Ownership.WritableItem(Values.Unwrap(p), name) ?? interpreter.GetMember(p, name, member, ctx);
+                    };
+                }
+                case IndexNode index:
+                {
+                    Expr parent = WritableThrough(index.Target, ctx, lex);
+                    Expr key = Compile(index.Index, ctx, lex);
+                    return env =>
+                    {
+                        object p = parent(env);
+                        object k = key(env);
+                        if (k is string field) interpreter.GuardPrivate(p, field, method: false, env.Scope, index, ctx);
+                        return Ownership.WritableItem(Values.Unwrap(p), Values.Unwrap(k)) ?? interpreter.GetIndex(p, k, index, ctx);
+                    };
+                }
+            }
+            return Compile(through, ctx, lex);
+        }
+
         /// <summary>$list[i] = v, $map.name = v: the container and key worked out, then set as the interpreter would.</summary>
         private void AssignThrough(Env env, object v, AssignmentNode node, ExprNode target, Expr container, Expr key, bool local, string typedItems,
-            EvalContext ctx, Lex lex, Num keyNumber = null, int fact = -1)
+            EvalContext ctx, Lex lex, Num keyNumber = null, int fact = -1, bool keyGiven = false, object keyValue = null)
         {
             // A borrowed variable's const and type, as the loop started (see Borrowing), else the scope's.
             Lent lent = fact >= 0 ? env.Slots[fact].O as Lent : null;
@@ -1342,7 +1434,7 @@ namespace KScript.Runtime
                 }
                 // The usual case, an item of a list that is already there, of the type the list was declared with, if any:
                 // first with a number key worked out unboxed, then with any key.
-                if (keyNumber != null && c is List<object> items && node.Operator == "=" && keyNumber(env, out double at))
+                if (!keyGiven && keyNumber != null && c is List<object> items && node.Operator == "=" && keyNumber(env, out double at))
                 {
                     int i = (int)at;
                     if (i == at && i >= 0 && i < items.Count && ItemFits(env, typedItems, lent, v, ctx))
@@ -1351,7 +1443,7 @@ namespace KScript.Runtime
                         return;
                     }
                 }
-                object k = key(env);
+                object k = keyGiven ? keyValue : key(env);
                 if (c is List<object> list && k is double d && node.Operator == "=")
                 {
                     int i = (int)d;
@@ -1527,7 +1619,7 @@ namespace KScript.Runtime
             if (scope.TryGet(name, out object outer))
             {
                 object combined = Combined(outer, v, binary, node, ctx);
-                if (scope.TryAssignPlain(name, combined)) return;
+                if (scope.TryAssignKept(name, combined)) return;
             }
             it.AssignValue(node, v, Materialize(env, lex), ctx, false);
         }
@@ -1561,7 +1653,7 @@ namespace KScript.Runtime
                     if (i < 0) i += list.Count;
                     if (i == list.Count && node.Operator == "=")
                     {
-                        list.Add(typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module));
+                        list.Add(Ownership.Share(typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module)));
                         return;
                     }
                     if (i < 0 || i >= list.Count)
@@ -1573,7 +1665,7 @@ namespace KScript.Runtime
                             && Interpreter.PlainNumbers(op.Substring(0, 1), x, y) is object plain
                             ? plain : it.Combine(list[i], op, value, node, ctx);
                     }
-                    list[i] = typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module);
+                    list[i] = Ownership.Share(typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module));
                     return;
                 }
                 case Dictionary<string, object> map:
@@ -1608,7 +1700,11 @@ namespace KScript.Runtime
             if (op != null && op.Contains('{')) return null;
             bool hasValue = e.GetAttribute("value") != null;
             Expr value;
-            if (hasValue) value = Attribute(e, "value", lex);
+            if (hasValue)
+            {
+                Expr attribute = Attribute(e, "value", lex);
+                value = env => Ownership.Share(attribute(env));
+            }
             else
             {
                 DecodedText content = it.ContentOf(module, e);
@@ -1791,7 +1887,7 @@ namespace KScript.Runtime
                 object[] keys = null;
                 int count = names.Length;
                 object walked = naming != null ? source(env) : null;
-                if (walked?.GetType() == typeof(List<object>))
+                if (Ownership.IsPlainList(walked))
                 {
                     // A list is copied here: the loop walks it as it was, whatever the body then does to it.
                     items = ((List<object>)walked).ToArray();
@@ -1925,7 +2021,8 @@ namespace KScript.Runtime
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
-            if (lex != null && node is LambdaNode && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
+            if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
+                && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
             Expr core;
             try
             {
@@ -2025,6 +2122,29 @@ namespace KScript.Runtime
             };
         }
 
+        /// <summary>A name's value from the slots, else the scope, else null: for names that may not be there at all.</summary>
+        private static Expr Lookup(string name, Lex lex)
+        {
+            int[] candidates = lex?.Candidates(name) ?? Array.Empty<int>();
+            return env =>
+            {
+                foreach (int c in candidates)
+                {
+                    object value = env.Slots[c].Value;
+                    if (value != Unset) return value;
+                }
+                return env.Scope.TryGet(name, out object found) ? found : null;
+            };
+        }
+
+        /// <summary>The field a <c>.name</c> or <c>.name[...]</c> reads, and the index, when it is only that.</summary>
+        private static (string, ExprNode)? DotField(LambdaNode dot) => dot.Body switch
+        {
+            MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m => (m.Name, null),
+            IndexNode { Target: MemberNode { NullSafe: false, Target: VariableNode { Name: ExpressionParser.ItemParameter } } m } i => (m.Name, i.Index),
+            _ => null,
+        };
+
         private Expr Variable(VariableNode v, EvalContext ctx, Lex lex)
         {
             Interpreter interpreter = it;
@@ -2118,7 +2238,8 @@ namespace KScript.Runtime
                     return env =>
                     {
                         var result = new List<object>(items.Length);
-                        foreach (Expr item in items) result.Add(item(env));
+                        // Each item is held by the list now as well (see Ownership).
+                        foreach (Expr item in items) result.Add(Ownership.Share(item(env)));
                         return result;
                     };
                 }
@@ -2127,11 +2248,51 @@ namespace KScript.Runtime
                 {
                     string[] keys = map.Entries.Select(entry => entry.Key).ToArray();
                     Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
+                    if (map.Entries.Any(entry => entry.KeyExpr != null))
+                    {
+                        // { [$name]: 1 }: a computed key is worked out before its value, in the order written.
+                        MapEntryNode[] entries = map.Entries.ToArray();
+                        Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
+                        return env =>
+                        {
+                            var dict = new Dictionary<string, object>();
+                            for (int i = 0; i < keys.Length; i++)
+                            {
+                                string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
+                                dict[key] = Ownership.Share(values[i](env));
+                            }
+                            return dict;
+                        };
+                    }
                     return env =>
                     {
                         var dict = new Dictionary<string, object>();
-                        for (int i = 0; i < keys.Length; i++) dict[keys[i]] = values[i](env);
+                        for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
                         return dict;
+                    };
+                }
+
+                case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, ExprNode at):
+                {
+                    // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
+                    // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
+                    // with every slot copied into it, which made each read cost as much as a dozen statements.
+                    Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
+                    Expr key = at == null ? null : Compile(at, ctx, lex);
+                    return env =>
+                    {
+                        object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
+                        if (owner is Dictionary<string, object> map && map.TryGetValue(field, out object value))
+                        {
+                            if (key == null) return value;
+                            object k = key(env);
+                            if (value is List<object> list && k is double d && d == Math.Floor(d))
+                            {
+                                int i = d < 0 ? (int)d + list.Count : (int)d;
+                                if (i >= 0 && i < list.Count) return list[i];
+                            }
+                        }
+                        return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
                     };
                 }
 
@@ -2142,7 +2303,7 @@ namespace KScript.Runtime
                     return env =>
                     {
                         object t = target(env);
-                        if (t != null && t.GetType() == typeof(Dictionary<string, object>))
+                        if (Ownership.IsPlainMap(t))
                             return ((Dictionary<string, object>)t).TryGetValue(name, out object found) ? found : null;
                         return MemberSlow(t, env, member, ctx);
                     };
@@ -2179,11 +2340,16 @@ namespace KScript.Runtime
                     Expr target = Compile(method.Target, ctx, lex);
                     string name = method.Name;
                     Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
+                    // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
+                    Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
                     if (args == null)
                     {
+                        bool nullSafe = method.NullSafe;
                         return env =>
                         {
                             object t = target(env);
+                            if (t == null && nullSafe) return null;
+                            if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
                             try
                             {
                                 Scope scope = Materialize(env, lex);
@@ -2200,9 +2366,12 @@ namespace KScript.Runtime
                     MethodSite found_ = null;
                     // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
                     Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
+                    bool safe = method.NullSafe;
                     return env =>
                     {
                         object t = (peek ?? target)(env);
+                        // $user?->name(): null for a null user, without reading the arguments.
+                        if (t == null && safe) return null;
                         var a = new List<object>(args.Length);
                         foreach (Expr arg in args) a.Add(arg(env));
                         // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
@@ -2210,6 +2379,7 @@ namespace KScript.Runtime
                             return found;
                         // Any other method may keep the value, so the variable hands it out.
                         if (peek != null) t = target(env);
+                        if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
                         try
                         {
                             // The method this place found last time, while the value is of the same kind and nothing could
@@ -2372,6 +2542,7 @@ namespace KScript.Runtime
                                 if (o is double d && d != 0) return Boxes.Of(-d);
                                 try
                                 {
+                                    if (it.TryNegateRecord(o, unary, ctx, out object turned)) return turned;
                                     if (NativeTypeRegistry.TryNegate(o, out object negated)) return negated;
                                     if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
                                     return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");

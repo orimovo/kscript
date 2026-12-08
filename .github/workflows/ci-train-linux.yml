@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         with:
@@ -48,8 +48,8 @@ jobs:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
         run: >-
-          dotnet test KScript.Language.Tests/bin/Release/net8.0/KScript.Language.Tests.dll
-          KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          dotnet test KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
+          KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           -- RunConfiguration.MaxCpuCount=0
 
       - name: List the tests over 500 ms
@@ -63,7 +63,47 @@ jobs:
         run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Test (linux)"
 
       - name: Check the samples and new projects
-        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+        run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
+
+      # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
+
+  # Every built-in's performance budget (benchmarks/budgets.json, KScript.Tests/BuiltInBudgetTests.cs): each one's
+  # calls are timed from the examples and sample tests in a test process of their own, as they were recorded, so the
+  # caches and files other tests leave behind don't change what a call costs. Memory per call is checked to 1.25x;
+  # time to 3x, scaled to how fast this runner is (MachineSpeed). The KScript budget(...) blocks in the samples run
+  # in Test (linux) above, with the samples' other tests.
+  budgets:
+    name: Budgets (linux)
+    if: inputs.dotnet
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Check every built-in's budget
+        env:
+          KSCRIPT_CHECK_BUDGETS: '1'
+        run: >-
+          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=normal"
+          --filter "FullyQualifiedName~BuiltInBudgetTests"
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
@@ -86,7 +126,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         with:
@@ -97,7 +137,7 @@ jobs:
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Make, check, test and serve every template
-        run: .github/scripts/check-templates.sh "dotnet $PWD/KScriptApp/bin/Release/net8.0/KScript.dll"
+        run: .github/scripts/check-templates.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
@@ -148,7 +188,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
         with:
@@ -163,7 +203,7 @@ jobs:
           KSCRIPT_TEST_DATABASE_URL: ${{ matrix.url }}
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
         run: >-
-          dotnet test KScript.Tests/bin/Release/net8.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           --filter "FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.DatabaseServer|FullyQualifiedName~KScript.Tests.QueueTests"
 
       # Each failed test once more, together at the end of the log, as annotations on the test's line, and as a
@@ -193,7 +233,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/setup-node@v5
         with:
@@ -222,10 +262,10 @@ jobs:
         run: npm run package
 
       - name: Language server smoke test
-        run: npm run smoke -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+        run: npm run smoke -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
 
       - name: Run in VS Code
-        run: xvfb-run -a npm run test:vscode -- ../../KScriptApp/bin/Release/net8.0/KScript.dll
+        run: xvfb-run -a npm run test:vscode -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
 
       - uses: actions/upload-artifact@v6
         with:

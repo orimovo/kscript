@@ -26,6 +26,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "domains" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["domains"] = "The domains allowed after the @, such as ['example.com']." };
+
         public override IReadOnlyList<string> StringMethods => NativeTypes.Searchable.Concat(new[] { "lower", "upper", "split", "replace" }).ToArray();
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

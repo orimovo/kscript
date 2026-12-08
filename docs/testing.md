@@ -53,7 +53,14 @@ The exit code is 0 when every test passed. It is 1 when a test failed, a test fi
 
 A test file is a normal script named `name.test.kscript` or `name.test.ks.xml`. The examples here use the `.kscript` format: switch them to XML to see `<describe>`, `<test>` and `<expect>`. Test files may use KScript.Test without an `import`, and so may the editor.
 
-`kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`). `kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
+`kscript make test checkout` creates `tests/checkout.test.kscript` in the project (`--syntax xml` for `.test.ks.xml`).
+
+```sh
+kscript make test checkout    # tests/checkout.test.kscript
+kscript test                  # runs every test file in the project
+```
+
+`kscript make project` starts new projects with the rules of a small to-do app in `lib/`, a script, and tests for both.
 
 ### How a test file runs
 
@@ -63,6 +70,23 @@ Each file runs in its own interpreter, in two steps:
 2. Each test then runs on its own, in a new scope inside the one it was written in. It sees the file's variables and functions, and the variables of the `describe` blocks around it.
 
 A test passes if its body finishes. It fails at the first check that doesn't hold, or at any error, and the remaining tests still run. Variables a test declares belong to that test. Variables declared outside the tests are shared, so reset them in `before_each`.
+
+```kscript
+$basket = []
+
+before_each {
+  $basket = []
+}
+
+test(name: 'adding a scone') {
+  $basket = $basket->push('scone')
+  expect($basket->count(), equals: 1)
+}
+
+test(name: 'the basket starts empty again') {
+  expect($basket->count(), equals: 0)    // passes because before_each emptied it
+}
+```
 
 What a test prints with `echo` is kept, and shown under the test only when it fails.
 
@@ -107,6 +131,27 @@ test(name: 'sends the weekly email', skip: 'the mail server is down') {
   expect(true, equals: true)
 }
 ```
+
+### Performance budgets
+
+`budget` inside a test says how fast a piece of code has to stay. It runs its body `runs` times in a round, a few rounds over, and fails the test when the quickest round took longer than `within`, or when one run allocated more than `allocates` bytes of memory:
+
+```kscript
+test(name: 'adding a road stays quick however big the map is') {
+  $roads: graph = []
+  $step = 0
+  budget(runs: 500, within: 12ms, allocates: 5200) {
+    $step += 1
+    $roads = $roads->connect("town {$step}", "town {$step + 1}", $step)
+  }
+}
+```
+
+Because every run adds to the same graph, a `->connect()` that copied the whole graph would get slower as it grew, and the budget would fail.
+
+`within` is the time on the reference machine, the one the budgets were written on. Before it judges a round, KScript times a fixed piece of work to see how much slower or faster the machine running the test is right now, and scales `within` to match, so one budget holds on a laptop and on a busy CI runner. A round over budget is timed again, with the machine measured again beside it, before the test fails. Memory needs none of that: the bytes a run allocates are the same on every machine, so `allocates` is checked as written.
+
+To choose the numbers, run the file with `KSCRIPT_BUDGET_SHOW=1`, which prints what each budget measured, and give yourself some room above that. `KSCRIPT_PERF_SCALE=off` turns the time checks off (under a debugger, say); a number such as `KSCRIPT_PERF_SCALE=2` uses that slowdown instead of measuring it. Under `kscript --timings` the recorder is paused while a budget runs, so the budget measures the code and not the recorder.
 
 ## Checks
 
@@ -477,7 +522,7 @@ Use `kscript check path/to/script.kscript --output json` for the diagnostic code
 From the repository root, after building KScript in Release mode and installing the extension's npm dependencies, run the same protocol checks as CI:
 
 ```sh
-node editors/vscode/test/smoke.js KScriptApp/bin/Release/net8.0/KScript.dll
+node editors/vscode/test/smoke.js KScriptApp/bin/Release/net10.0/KScript.dll
 ```
 
 The test opens every language suite and helper. For the [diagnostic fixtures](../editors/vscode/test/fixtures/diagnostics), it checks the expected source spans, compares the server's messages and severities to the CLI report, and verifies that a correction clears the old diagnostics before saving the file.

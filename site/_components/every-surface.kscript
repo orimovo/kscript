@@ -13,7 +13,7 @@ type EverySurface extends Component {
   fn render() {
     $surfaces = ['web', 'app', 'term', 'doc']
     // Cut at blank lines: one block per render.
-    $blocks = @read_text('_examples/recipe-card.kscript')->blocks()
+    $blocks = @read('_examples/recipe-card.kscript')->blocks()
     $blocks = $blocks->replace_at(
       $blocks->count() - 1,
       $blocks->last()->trim('}', end)->trim(end)
@@ -26,7 +26,7 @@ type EverySurface extends Component {
       ->map(fn(part) =>
         $part->lines()->first()->trim()->highlight(lang: 'kscript'))
     // Each render's line numbers in the file, for the editor's gutter.
-    $file_lines = @read_text('_examples/recipe-card.kscript')->lines()
+    $file_lines = @read('_examples/recipe-card.kscript')->lines()
     $starts = $parts->map(fn(part) =>
       $file_lines->index_of($part->lines()->first()) + 1)
     $gutters = $parts
@@ -44,7 +44,7 @@ type EverySurface extends Component {
     $typo_time = 1950
     $calls = []
     $typed = []
-    for n, block in @read_text('_examples/recipe-card-calls.txt')->blocks() {
+    for n, block in @read('_examples/recipe-card-calls.txt')->blocks() {
       $at = 250
       $lines = []
       $popup = null

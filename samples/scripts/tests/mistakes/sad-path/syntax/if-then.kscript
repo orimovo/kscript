@@ -1,0 +1,7 @@
+// expect check: error KS1001 at 7:16: Did you mean =>? A one-line if writes => where other languages write then (if $done => return).
+// expect fix: Change then to =>
+// expect run: Syntax at 7:16: Did you mean =>? A one-line if writes => where other languages write then (if $done => return).
+
+$stock = 0
+// then is another language's word: KScript writes => there.
+if $stock == 0 then echo 'Sold out'

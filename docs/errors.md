@@ -21,6 +21,14 @@ A missing quote is taken to end with its line, so the lines after it are still c
 
 **An end tag doesn't match its start tag.** In an XML script, `<if>` must end with `</if>`. Check the spelling and the order the tags close in.
 
+```xml wrong KS1002
+<kscript>
+  <for each="tea" in="['Earl Grey', 'Sencha']">
+    <echo>{ $tea }</echo>
+  </if>        <!-- wrong: the open tag is <for>, so this is </for> -->
+</kscript>
+```
+
 ## KS1003
 
 **A block is never closed.** Every `{` needs a `}`, and in XML every start tag needs its end tag.
@@ -33,11 +41,25 @@ for i in 0..3 {
 
 ## KS1004
 
-**An argument is written wrongly.** Arguments in brackets are `name: value`, separated by commas: `wait(duration: 2s)`.
+**An argument is written wrongly.** Arguments in brackets are `name: value`, separated by commas: `wait(duration: 2s)`. A name with a colon needs a value after it; a yes/no option given on its own is a flag, with no colon.
+
+```kscript wrong KS1004
+import KScript.Document
+
+Document(to: 'paper.pdf') {
+  Section(title: 'Results', numbered:) { }     // wrong: a colon with no value
+  Section(title: 'Results', numbered) { }      // right: a flag on its own means true
+}
+```
 
 ## KS1005
 
 **The same argument is given twice.** Keep one of them.
+
+```kscript wrong KS1005
+wait(duration: 2s, duration: 3s)    // wrong: duration is given twice
+wait(duration: 2s)                  // right
+```
 
 ## Values
 
@@ -66,6 +88,12 @@ if $count == 1 { }   // right
 ## KS2003
 
 **Two statements run together, or a statement does nothing.** Put each statement on its own line, or separate them with `;`. A statement on its own must do something: assign, call or return. `$total + 1`, or `@boards.max_file_size` on its own line, reads a value and drops it, and `@greet` without brackets names the function without calling it. The quick fixes call it (`@greet()`) or remove the line.
+
+```kscript wrong KS2003
+$total = 4
+$total + 1           // wrong: the sum is worked out and dropped
+$total += 1          // right: $total is now 5
+```
 
 ## KS2004
 
@@ -119,6 +147,21 @@ echo (fn(width, height) => $width * $height)->call(6, 7)      // right: 42
 echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the brackets end the fn
 ```
 
+## KS2007
+
+**A change nothing reads is lost.** Every variable holds its own copy of a list, map, record or graph, and a function's parameters are its own copies of what the caller passed (see [Copies](lists.md#copies-each-variable-has-its-own-list)). So when the last thing a function does with a variable is change a field or an item of it, the change goes nowhere: the caller's value never has it. Return the changed value and keep it where the function is called.
+
+```kscript wrong KS2007
+fn add_point(score: map) {
+  $score.points += 1               // warning: the caller's map never gets the point
+}
+
+fn with_point(score: map): map {
+  $score.points += 1
+  return $score                    // right: the caller keeps it, $score = @with_point($score)
+}
+```
+
 ## Statements
 
 ## KS3001
@@ -133,13 +176,28 @@ echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the 
 | `switch $x { }` | `match $x { }` |
 | `x++` | `$x += 1` |
 
+```kscript wrong KS3001
+print 'Hello'        // wrong: KScript has no print
+echo 'Hello'         // right
+```
+
 ## KS3002
 
 **A word that isn't needed, or that KScript 2 removed.** In a `.kscript` file, `$x = 3` declares `$x` the first time and changes it after that, so `let`, `set` and `var` are dropped. In an XML script, the message names what replaced a KScript 1 element. A statement that was renamed says its new name in both formats (`before-each is now before_each.`), and `kscript check --fix` renames it.
 
+```kscript wrong KS3002
+let $name = 'Joan'   // wrong: let isn't needed
+$name = 'Joan'       // right
+```
+
 ## KS3003
 
 **A statement has no argument with this name.** The message lists the ones it has.
+
+```kscript wrong KS3003
+wait(duration: 2s, length: 2s)    // wrong: wait has no length argument
+wait(duration: 2s)                // right
+```
 
 ## KS3004
 
@@ -149,13 +207,32 @@ echo (fn(width, height) => $width * $height) |> call(6, 7)    // right: 42, the 
 
 **A required argument is missing.** For example `for` needs something to loop over: `for item in $list { }`.
 
+```kscript wrong KS3005
+wait()               // wrong: wait needs to know how long
+wait(duration: 2s)   // right
+```
+
 ## KS3006
 
 **An argument has a value it can't take.** The message lists the values it accepts.
 
+```kscript wrong KS3006
+type Price {
+  amount: numbr      // wrong: the type is number
+}
+echo Price(amount: 3).amount
+```
+
 ## KS3007
 
 **A statement is in the wrong place.** `return` only works inside `fn`, `break` and `continue` inside a loop, `case` inside `match`, and `elif` and `else` straight after the `}` of an `if`.
+
+```kscript wrong KS3007
+break                 // wrong: break is only for loops
+for item in ['tea', 'milk'] {
+  if $item == 'milk' { break }    // right: inside the loop
+}
+```
 
 ## KS3008
 
@@ -178,12 +255,17 @@ An `extend` block holds `fn` methods only. In an XML script, loose text is ignor
 ```kscript
 import KScript.IO
 
-$text = @read_text(./notes.txt)
+$text = @read(./notes.txt)
 ```
 
 ## KS3010
 
 **An import names a package that doesn't exist.** Check the spelling: packages are named like `KScript.IO` and `KScript.Math`.
+
+```kscript wrong KS3010
+import KScript.Maths    // wrong: the package is KScript.Math
+import KScript.Math     // right
+```
 
 ## KS3011
 
@@ -218,29 +300,77 @@ echo "Hello { $name }"   // right
 
 **A variable is updated before it has a value.** `$count += 1` needs `count` to exist. Give it a starting value first: `$count = 0`.
 
+```kscript wrong KS4002
+$count += 1          // wrong: $count has no value yet
+$total = 0
+$total += 1          // right: $total is now 1
+```
+
 ## KS4003
 
 **A constant is given a new value.** A `const` can't change. Use a plain variable if it needs to.
+
+```kscript wrong KS4003
+const $tax_rate = 0.2
+$tax_rate = 0.25     // wrong: a const can't change
+```
 
 ## KS4004
 
 **The same name is declared twice.** Two functions, types or parameters share a name. Rename one of them.
 
+```kscript wrong KS4004
+fn greet(who: string) => "Hello { $who }"
+fn greet(who: string) => "Hi { $who }"     // wrong: greet is declared twice
+echo @greet('Joan')
+```
+
 ## KS4005
 
 **A function that doesn't exist is named.** Check the spelling, or declare it: `fn greet(who: string) { }`.
+
+```kscript wrong KS4005
+fn send_welcome(user_id: int) {
+  echo "Welcome, user { $user_id }"
+}
+
+spawn(fn: @send_welcom)     // wrong: the function is send_welcome
+spawn(fn: @send_welcome)    // right
+```
 
 ## KS4006
 
 **A KScript 1 way of naming a variable.** Variables are always written `$name`.
 
+```kscript wrong KS4006
+$count = 3
+$total = ~count      // wrong: KScript 1 read a variable with ~
+$total = $count      // right
+```
+
 ## KS4007
 
 **A doc comment describes a parameter the function doesn't have.** Match the name after `@param` to a parameter.
 
+```kscript wrong KS4007
+/// Says hello.
+/// @param name Who to greet.
+fn greet(who: string) => "Hello { $who }"    // wrong: the parameter is who, not name
+echo @greet('Joan')
+```
+
 ## KS4008
 
 **Something marked `@deprecated` is used.** Its doc comment says what to use instead.
+
+```kscript wrong KS4008
+/// Says hello.
+/// @deprecated Use @welcome instead.
+fn greet(who: string) => "Hello { $who }"
+fn welcome(who: string) => "Welcome, { $who }"
+echo @greet('Joan')      // warning: greet is deprecated
+echo @welcome('Joan')    // right
+```
 
 ## Calls
 
@@ -248,9 +378,21 @@ echo "Hello { $name }"   // right
 
 **A command that doesn't exist is called.** Commands start with `@`, including your own functions: `@greet('World')`. Some things are methods in KScript and not commands: the length of a list is `$list->count()`.
 
+```kscript wrong KS5001
+$name = 'Joan'
+echo @shout($name)          // wrong: there is no @shout
+echo $name->upper()         // right: 'JOAN'
+```
+
 ## KS5002
 
 **A command KScript 2 removed.** The message names what replaced it.
+
+```kscript wrong KS5002
+$fruit = ['apple', 'pear']
+echo @length($fruit)        // wrong: @length was removed
+echo $fruit->count()        // right: 2
+```
 
 ## KS5003
 
@@ -258,9 +400,21 @@ echo "Hello { $name }"   // right
 
 A method that was renamed says what to write instead: `->json() is no longer part of KScript. Use ->convert(from: json)`. Where the new spelling takes the same arguments, the error has a quick fix and `kscript check --fix` applies it, so `$text->json(as: Order)` becomes `$text->convert(from: json, as: Order)` and `$fruit->length()` becomes `$fruit->count()`. A method whose arguments changed too, such as `->sort_by(fn)` to `->sort(by: fn)`, is left for you to rewrite.
 
+```kscript wrong KS5003
+$name = 'Joan'
+echo $name->shout()         // wrong: text has no ->shout()
+echo $name->upper()         // right: 'JOAN'
+```
+
 ## KS5004
 
 **A call has too few or too many arguments.** The message shows what the function takes. An argument with `?` or a default can be left out. For a [one-of group](language.md#one-of-a-group) such as `add|remove: file`, pass one of its names: `@file(4, add: $f)`.
+
+```kscript wrong KS5004
+fn area(width: number, height: number) => $width * $height
+echo @area(6)               // wrong: area takes two arguments
+echo @area(6, 7)            // right: 42
+```
 
 ## KS5005
 
@@ -283,19 +437,40 @@ Text that reads as a number is converted (`'5' - 1` is 4), `+` joins text and `'
 
 **A planned feature is used.** `render`, `on` and `@dom()` (scripts that run in the browser) are described in the reference but no package runs them yet, so a script that uses one stops there. The check reports each use.
 
+```kscript wrong KS5006
+render(target: '#app') { }    // wrong: nothing runs render yet
+```
+
 ## KS5007
 
 **A call names an argument the function doesn't have.** The message lists its parameters.
 
+```kscript wrong KS5007
+fn greet(who: string) => "Hello { $who }"
+echo @greet(name: 'Joan')   // wrong: greet has no name argument
+echo @greet(who: 'Joan')    // right
+```
+
 ## KS5008
 
 **A named argument is given twice, a word is used as a flag on a parameter that isn't true/false, or a call passes two members of a [one-of group](language.md#one-of-a-group).** Give each argument once, and give other parameters a value: `name: value`. A group's members are passed by name, one at a time: `@file(4, add: $f)`, not `@file(4, add: $f, remove: $g)`. The quick fix removes the second.
+
+```kscript wrong KS5008
+fn greet(who: string) => "Hello { $who }"
+echo @greet(who: 'Joan', who: 'Ada')   // wrong: who is given twice
+echo @greet(who: 'Joan')               // right
+```
 
 ## KS5009
 
 **An argument takes one of a fixed set of words, and this isn't one of them.** The message lists them.
 
 The same code reports an ability a [policy](auth.md#policies) doesn't have, as in `@can(publsh, $post)`.
+
+```kscript wrong KS5009
+$prices = [3, 1, 2]
+echo $prices->sort(order: sideways)    // wrong: not one of its words
+```
 
 ## KS5010
 
@@ -319,15 +494,36 @@ The same code reports a [private](types.md#private-fields-and-methods) field or 
 
 A built-in type that was renamed is an error, with a fix that writes the new name: `QueryError` is now `Query`, and `ConnectionError` is now `Connection`.
 
+```kscript wrong KS5011
+throw Missing "No such order"       // wrong: Missing isn't declared
+throw NotFound "No such order"      // right: a built-in error type
+```
+
 ## KS5012
 
 **A value doesn't fit its declared type.** For example an `email` without an `@`, or a number outside the range a type allows.
+
+```kscript wrong KS5012
+$contact: email = 'joan.example.com'    // wrong: an email needs an @
+$contact: email = 'joan@example.com'    // right
+```
 
 ## KS5013
 
 **A column the model doesn't have**, named in a [KScript.Data](data.md) query, `->create()` or `->update()`: `User->where(nmae: 'Joan')` or `->order_by(agee)`. The message suggests the closest field.
 
 `@db('pots')` naming a table that none of the project's migrations or models make is a warning with the same code, since the database may hold tables made some other way. A blank name, `@db('')`, is an error.
+
+```kscript wrong KS5013
+import KScript.Data
+
+model Author {
+  name: string
+}
+
+$found = Author->where(nmae: 'Joan')    // wrong: the field is name
+$found = Author->where(name: 'Joan')    // right
+```
 
 ## KS5014
 
@@ -342,6 +538,14 @@ A built-in type that was renamed is an error, with a fix that writes the new nam
 **A known error can escape the script.** The checker reports the error types at the top-level statement that can raise them. A helper may pass an error to its caller. Add a matching `catch` at the level that can handle it. A catch on a function, method or type propagates the error when it falls through or returns `null`. Ordinary `try` blocks can handle an error and continue.
 
 The checker follows resolved function and method calls and their documented `@throws` types. Calls through dynamically selected callbacks may raise additional errors. Test bodies run under the test runner, and `expect_error` handles errors while checking the expected outcome.
+
+```kscript wrong KS5016
+fn find_order(id: int) {
+  throw NotFound "No order { $id }"
+}
+
+@find_order(42)      // warning: NotFound can escape the script
+```
 
 ## KS5017
 
@@ -424,29 +628,72 @@ The KS6xxx codes come in two kinds.
 
 **An `else` where an early `return`, `continue` or `break` reads better.** See [Early returns instead of else](language.md#early-returns-instead-of-else).
 
+```kscript wrong KS6001
+fn label(stock: int): string {
+  if $stock == 0 {
+    return 'Sold out'
+  } else {           // warning: the if already returned
+    return 'In stock'
+  }
+}
+echo @label(3)
+```
+
 ## KS6002
 
 **A function nothing calls.** Remove it, or start its name with `_` to keep it on purpose.
+
+```kscript wrong KS6002
+fn greet(who: string) => "Hello { $who }"    // warning: nothing calls greet
+echo 'Hello'
+```
 
 ## KS6003
 
 **A variable whose value is never read.** Remove it, or start its name with `_`.
 
+```kscript wrong KS6003
+$unused = 'Joan'     // warning: $unused is never read
+echo 'Hello'
+```
+
 ## KS6004
 
 **A parameter the function never reads.** Remove it, or start its name with `_`.
+
+```kscript wrong KS6004
+fn greet(who: string, mood: string) => "Hello { $who }"    // warning: mood is never read
+echo @greet('Joan', 'happy')
+```
 
 ## KS6005
 
 **An import nothing uses.** Remove it.
 
+```kscript wrong KS6005
+import KScript.Math     // warning: nothing from KScript.Math is used
+echo 'Hello'
+```
+
 ## KS6006
 
 **A list written as one string.** An error in a `.kscript` file. Write an array: `use: [log, cors]` for names, `to: ['paper.pdf', 'paper.md']` for text, `fields: [x: int, y: int]` for fields. `kscript check --fix` rewrites it.
 
+```kscript wrong KS6006
+import KScript.Document
+
+Document(to: 'paper.pdf, paper.md') { }        // wrong: two files in one string
+Document(to: ['paper.pdf', 'paper.md']) { }    // right
+```
+
 ## KS6007
 
 **A function parameter with no type.** Write one, so callers and the editor know what it takes: `fn cached(key: string, compute: fn)`. When every call in the file passes the same type, the editor shows it beside the name and the quick fix writes it in. A parameter with a default (`$count = 0`) takes its type from the default, and functions inside a `job` are left alone, because the queue calls them. In a [strict](language.md#strict-types) file this is an error, whatever the standard says.
+
+```kscript wrong KS6007
+fn greet(who) => "Hello { $who }"     // warning: who has no type
+echo @greet('Joan')
+```
 
 ## KS6008
 
@@ -456,21 +703,57 @@ The KS6xxx codes come in two kinds.
 
 **Text written as a bare word.** An error in a `.kscript` file. In an argument list, quotes make text and everything else is code, so text goes in quotes: `Section(title: 'Results')`, `Document(to: 'paper.pdf')`. A bare word is a name: a variable to fill (`to: answer`), a function, a type or one of a fixed set of words (`align: right`). `kscript check --fix` adds the quotes.
 
+```kscript wrong KS6009
+import KScript.Document
+
+Document(to: paper.pdf) {     // wrong: the file name is text, so it needs quotes
+  Paragraph "Hello"
+}
+```
+
 ## KS6010
 
 **A variable set without its `$`, or a parameter declared with one.** An error in a `.kscript` file, and a warning in XML. A variable has its `$` everywhere: where it is declared, where it is changed and where it is read. Write `$total = 3`, `$total += 1`, `$count: int = $raw` and `const $tax = 0.2`, not `total = 3` or `const tax = 0.2`. A parameter is a name being introduced, not a variable being read, so it is written bare: `fn(n) => $n * 2`, not `fn($n) => $n * 2`, and `fn double(n) => $n * 2`, not `fn double($n)`. This holds in XML too (`<do>$total += 1</do>`). `kscript check --fix` rewrites both.
+
+```kscript wrong KS6010
+total = 3            // wrong: a variable keeps its $
+$total = 3           // right
+echo $total
+```
 
 ## KS6011
 
 **yes/no where true/false is meant.** An error in a `.kscript` file. Booleans are `true` and `false` everywhere in `.kscript`, and a yes/no option is a flag: `Section(numbered)` means true and `Section(not numbered)` means false. `kscript check --fix` rewrites it.
 
+```kscript wrong KS6011
+import KScript.Document
+
+Document(to: 'paper.pdf') {
+  Section(title: 'Results', numbered: no) { }     // wrong: write false
+}
+```
+
 ## KS6012
 
 **A second spelling.** An error in a `.kscript` file. Each of these has one form to write: `elif` (not `else if`), `key: value` in arguments (not `key = value`), `catch NotFound | Conflict` (not a comma), and symbols for comparisons in `.kscript` (`<`, `>=`, `==`, not `lt`, `ge`, `eq`; XML keeps the words). Logic stays as words: `and`, `or`, `not`. A function is named as `@name` in an argument, as it is in an expression: `spawn(fn: @job)`, `llm(tools: [@lookup])`, `Get(to: @people.show)`, not a bare `job`. `kscript check --fix` rewrites each one.
 
+```kscript wrong KS6012
+$stock = 3
+if $stock == 0 {
+  echo 'Sold out'
+} else if $stock < 5 {       // wrong: write elif
+  echo 'Low'
+}
+```
+
 ## KS6013
 
 **A name that breaks the naming rules.** A warning: the script runs. Functions, variables, fields and arguments are `snake_case`; types, models, enums and error types are `PascalCase`. The editor renames a variable everywhere the file uses it with the quick fix; a function, a parameter, a field or a type has no quick fix, because other files and callers may name it, so use the editor's rename. `kscript check --fix` leaves names alone.
+
+```kscript wrong KS6013
+$totalPrice = 30     // warning: variables are snake_case
+echo $totalPrice
+```
 
 ## KS6014
 
@@ -482,25 +765,63 @@ The KS6xxx codes come in two kinds.
 
 Calling the name makes a value of every kind of type: `Repo($data)`, `Repo(name: 'x')`, `Age(7)`, `Size('small')`, `NotFound(id: 42)`, `SendWelcome(user_id: 7)`. `->from()` and `->new()` are gone, and using one is an error (KS5003) whose fix writes the call.
 
+```kscript wrong KS6014
+type Repo {
+  name: string
+  stars: int?        // wrong: mark an optional field on its name
+}
+echo Repo(name: 'kscript').name
+```
+
 ## KS6018
 
 **A length of time without its unit.** A length of time is a duration: a number and a unit, with no quotes. Write `timeout: 30s`, `ttl: 10m` and `wait(duration: 500ms)`, not `timeout: 30` or `ttl: '10m'`. The units are `ms`, `s`, `m`, `h`, `d` and `w`, and they can be joined: `1h30m`. A plain number still means seconds, so this is a warning and the fix adds `s`. `wait(500ms)` takes its one argument without the name. The check reads arguments written with their name: a time given without it (`wait(5)`) or as a key of a map (`options: { timeout: 30 }`) is not flagged, and is still seconds.
+
+```kscript wrong KS6018
+wait(duration: 30)     // warning: 30 is seconds, but the unit isn't written
+wait(duration: 30s)    // right
+```
 
 ## KS6019
 
 **An unbraced reference inside double quotes.** This is a syntax error. In a `.kscript` file, write `"Hi { $name }"` to mark where an expression starts and ends. Use **Wrap in interpolation braces** or run `kscript check --fix` to update older scripts. Use single quotes to keep characters such as `$` literally.
 
+```kscript wrong KS6019
+$name = 'Joan'
+echo "Hello $name"         // wrong: braces mark the expression
+echo "Hello { $name }"     // right
+```
+
 ## KS6020
 
 **Text in double quotes with nothing to fill in.** Double quotes say that something in the text is filled in (`"Hi { $name }"`), so a reader looks for it. Text kept as written goes in single quotes: `CreateTable(name: 'orders')`, `$title = 'Report'`. The script still runs, so this is a warning; **Write 'text'** or `kscript check --fix` changes the quotes. Double quotes stay where only they are read: an import's file (`import "lib/x.kscript"`), an element's text (`Paragraph "..."`) and a `throw` message.
+
+```kscript wrong KS6020
+$title = "Report"     // warning: nothing to fill in
+echo $title
+```
 
 ## KS6021
 
 **A number wrapped round the long way.** `($hour + 24) % 24` and `(($hour % 24) + 24) % 24` keep a number inside 0 to 23 by adding the divisor before taking the remainder. `$hour %% 24` does the same in one step, and it works for any negative number, not only those above -24. This is a warning; **Use %%** rewrites it.
 
+```kscript wrong KS6021
+$hour = -3
+echo ($hour + 24) % 24     // warning: write $hour %% 24
+echo $hour %% 24           // right: 21
+```
+
 ## KS6022
 
 **Whole-number division written as a comment.** `$hours = $minutes // $per_hour` looks like division, but `//` starts a comment, so `hours` is just `$minutes` and `$per_hour` is never used. Whole-number division is `~/`: `$hours = $minutes ~/ $per_hour`. The warning comes when a comment straight after a value holds only a variable, or only a number written against the slashes (`$minutes //60`). A spaced number such as `// 35` is how a comment shows a value, so it isn't flagged. **Use ~/ for whole-number division** rewrites it.
+
+```kscript wrong KS6022
+$minutes = 135
+$per_hour = 60
+// The next line warns: // starts a comment, so $hours is just $minutes.
+$hours = $minutes // $per_hour
+echo $hours
+```
 
 ## KS6023
 
@@ -555,3 +876,13 @@ The mask still works, so this is a warning. **Remove '#'** takes the entry out, 
 ## KS6026
 
 **A mask's symbol the layout doesn't use.** `symbols: { 'x': any }` says what `x` matches, but no `x` is drawn in the layout, so it changes nothing. The editor shows it faded. Usually the layout was changed and the symbol was left behind, or the key has a typo. **Remove 'x'** takes the entry out.
+
+```kscript wrong KS6026
+type Block extends Mask {
+  layout: ```text
+    ##
+    ```
+  symbols: { 'x': any }    // warning: no x in the layout
+}
+```
+

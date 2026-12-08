@@ -11,6 +11,9 @@ namespace KScript.AI
     [JsonSerializable(typeof(Dictionary<string, object>))]
     [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
     [JsonSerializable(typeof(List<object>))]
+    // The copies a script's change makes of a list or map it was given (see Ownership).
+    [JsonSerializable(typeof(KScript.Runtime.WritableList))]
+    [JsonSerializable(typeof(KScript.Runtime.WritableMap))]
     [JsonSerializable(typeof(List<string>))]
     [JsonSerializable(typeof(string))]
     [JsonSerializable(typeof(bool))]

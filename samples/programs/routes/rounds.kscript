@@ -1,0 +1,35 @@
+import "network.kscript"
+import "types/road.kscript"
+import "types/drop.kscript"
+import "types/stop.kscript"
+
+/// Plans a van's round: from the depot, always drive to the drop with the
+/// earliest deadline among those still to visit, breaking ties by distance.
+fn plan_round(
+  roads: graph(of: string, edge: Road),
+  depot: string,
+  drops: Drop[],
+  leaves: int
+): Stop[] {
+  $stops: Stop[] = []
+  $left = $drops
+  $here = $depot
+  $clock = $leaves
+  while $left->count() > 0 {
+    $next = $left
+      ->sort(
+        by: fn(drop) =>
+          [$drop->deadline(), @minutes_between($roads, $here, $drop->town())]
+      )
+      ->first()
+    $clock += @minutes_between($roads, $here, $next->town()) + $next->crates() * 2
+    $stops = $stops->push(Stop(
+      town: $next->town(),
+      arrives: $clock,
+      late: $clock > $next->deadline()
+    ))
+    $here = $next->town()
+    $left = $left->filter(fn(drop) => $drop != $next)
+  }
+  return $stops
+}

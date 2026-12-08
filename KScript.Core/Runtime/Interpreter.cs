@@ -60,6 +60,12 @@ namespace KScript.Runtime
         /// <summary>Every script loaded so far, imports included, such as what kscript compile embeds.</summary>
         public IEnumerable<Module> LoadedModules => modulesByPath.Values;
 
+        /// <summary>
+        /// The first script this interpreter made: the one that was run, before any it imports. Without a kscript.json,
+        /// its folder is the project folder for every file it imports too.
+        /// </summary>
+        public Module EntryModule { get; internal set; }
+
         public Module Load(string path)
         {
             string full = System.IO.Path.GetFullPath(path);
@@ -862,7 +868,7 @@ namespace KScript.Runtime
         private int RunEntryFunction(Module module)
         {
             string name = KScript.Projects.EntryScript.FunctionName(module.Directory);
-            if (module.Globals == null || !module.Globals.HasOwn(name) || !module.Globals.TryGet(name, out object value)
+            if (module.Globals == null || !module.Globals.HasOwnFunction(name) || !module.Globals.TryGetFunction(name, out object value, includeMethods: false)
                 || value is not UserFunction fn || fn.Module != module || fn.Element.Parent != module.Root) return 0;
             if (fn.Parameters.Count(p => !p.HasDefault) > 1)
                 throw Located(new KScriptException(KScript.Projects.EntryScript.TooManyParameters(name), ErrorTypes.Argument), module,
@@ -928,17 +934,19 @@ namespace KScript.Runtime
 
         /// <summary>
         /// Runs the scripts a package ships (once per interpreter) and declares what they export in
-        /// <paramref name="scope"/>. A package's own script doesn't see its scripts this way, or it would import itself.
+        /// <paramref name="scope"/>. A package's own script sees only the scripts listed before it that a project
+        /// can't replace (Host extends Provider, which comes first), or it would import itself; a replaceable one is
+        /// found in the project, where its copy may be.
         /// </summary>
         internal void DeclarePackageSources(Module module, KScriptPackage package, Scope scope)
         {
             if (package.Sources.Count == 0) return;
-            if (PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
             List<string> modelFiles = ProjectModelFiles(module.Directory);
             // The project's own copy of a package script (kscript publish) is one of the package's scripts too.
             string self = module.Path != null ? System.IO.Path.GetFullPath(module.Path) : null;
-            if (self != null && package.Sources.Any(s => s.ProjectCopy(modelFiles) == self)) return;
-            foreach (PackageSource source in package.Sources)
+            int own = package.Sources.ToList().FindIndex(s => s.Path == module.Path || (self != null && s.ProjectCopy(modelFiles) == self));
+            if (own < 0 && PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
+            foreach (PackageSource source in own < 0 ? package.Sources : package.Sources.Take(own).Where(s => !s.Replaceable))
             {
                 string copy = source.ProjectCopy(modelFiles);
                 if (!modulesByPath.TryGetValue(copy ?? source.Path, out Module imported))
@@ -949,7 +957,12 @@ namespace KScript.Runtime
                 RunModule(imported);
                 foreach (KeyValuePair<string, object> export in imported.Exports)
                 {
-                    if (!scope.TryGet(export.Key, out object existing) || !ReferenceEquals(existing, export.Value))
+                    if (export.Value is UserFunction)
+                    {
+                        if (!scope.TryGetFunction(export.Key, out object known, includeMethods: false) || !ReferenceEquals(known, export.Value))
+                            scope.DeclareFunction(export.Key, export.Value);
+                    }
+                    else if (!scope.TryGet(export.Key, out object existing) || !ReferenceEquals(existing, export.Value))
                         scope.Declare(export.Key, export.Value);
                 }
             }
@@ -993,7 +1006,10 @@ namespace KScript.Runtime
                 string name = e.GetAttributeValue("name")?.Trim().TrimStart('$');
                 if (name == null) continue;
                 bool export = Declarations.Contains(e.Name) || (e.Name == "let" && Values.ParseBool(e.GetAttributeValue("const")) == true);
-                if (export && module.Globals.TryGet(name, out object value)) module.Exports[name] = value;
+                if (!export) continue;
+                // fn run() is exported as a function; a const of the same name can't be exported beside it.
+                if (e.Name == "fn" ? module.Globals.TryGetFunction(name, out object value, includeMethods: false) : module.Globals.TryGet(name, out value))
+                    module.Exports[name] = value;
             }
         }
 
@@ -1018,6 +1034,12 @@ namespace KScript.Runtime
                         + Wording.Of($" Scripts export their top-level <fn> functions, <const> values, <enum>s, <type>s, <error>s, <model>s and <job>s."), ErrorTypes.Import);
                 }
                 // The same script imported twice (import "a" and import x from "a") gives the same things once.
+                if (value is UserFunction)
+                {
+                    if (scope.TryGetFunction(name, out object known, includeMethods: false) && ReferenceEquals(known, value)) continue;
+                    scope.DeclareFunction(name, value);
+                    continue;
+                }
                 if (scope.TryGet(name, out object existing) && ReferenceEquals(existing, value)) continue;
                 scope.Declare(name, value, isConst: value is not (ICallable or IDeclaredType) && imported.Globals.IsConst(name));
             }
@@ -1321,7 +1343,7 @@ namespace KScript.Runtime
                 TypeCatches = typeCatches,
                 Receiver = receiver,
             };
-            scope.Declare(name, fn);
+            scope.DeclareFunction(name, fn);
             return fn;
         }
 

@@ -73,18 +73,57 @@ namespace KScript.Syntax.Markup
         /// The body of an if, elif or else: a <c>{ block }</c>, or one statement after <c>=&gt;</c> on the same line
         /// (<c>if $done =&gt; return</c>). The one-line body is the element's only child, and
         /// <see cref="MarkupElement.IsArrowBody"/> is set so the formatter and converter keep it on one line.
+        /// Without the arrow (<c>if $tie == null break</c>, or <c>then</c> in its place) it is an error with a fix that
+        /// writes the arrow, and the statement is still read as the body, so the rest of the line is checked.
         /// </summary>
         private void ParseIfBody(MarkupElement e)
         {
             SkipSpaces();
-            if (!Lookahead("=>"))
+            bool missingArrow = !Lookahead("=>") && (Lexer.IsIdentStart(Peek(0)) || Peek(0) is '$' or '@' or '.') && !AtStatementEnd();
+            if (!Lookahead("=>") && !missingArrow)
             {
                 ParseBlock(e);
                 return;
             }
             int arrow = pos;
-            pos += 2;
-            SkipSpaces();
+            if (missingArrow && Lexer.IsIdentStart(Peek(0)) && PeekName() == "then")
+            {
+                // if $done then return: then is another language's spelling of =>.
+                int then = pos;
+                pos += 4;
+                SkipSpaces();
+                if (Peek(0) == '{')
+                {
+                    Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax,
+                        $"Drop then: a block follows the {e.Name} straight away ({OneLineIfForms}).",
+                        new QuickFix("Remove then", new TextChange(TextSpan.FromBounds(then, pos), string.Empty)));
+                    ParseBlock(e);
+                    return;
+                }
+                Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax,
+                    $"Did you mean =>? A one-line {e.Name} writes => where other languages write then ({MissingArrowExample(e.Name)}).",
+                    new QuickFix("Change then to =>", new TextChange(new TextSpan(then, 4), "=>")));
+                if (AtStatementEnd())
+                {
+                    Error(new TextSpan(then, 4), DiagnosticCodes.MarkupSyntax, $"Write what to do after =>, on the same line ({OneLineIfForms}).");
+                    return;
+                }
+            }
+            else if (missingArrow)
+            {
+                // if $tie == null break: the condition is whole and a statement follows it, so only the arrow is
+                // missing. Say so, offer to add it, and read the statement as the one-line body it was meant to be.
+                string gap = text.Substring(e.Span.Start, pos - e.Span.Start);
+                string arrowText = gap.EndsWith(' ') || gap.EndsWith('\t') ? "=> " : " => ";
+                Error(new TextSpan(pos, StatementStartLength()), DiagnosticCodes.MarkupSyntax,
+                    $"Did you mean =>? Write => before what the one-line {e.Name} does ({MissingArrowExample(e.Name)}), or put it in a block.",
+                    new QuickFix("Add =>", new TextChange(new TextSpan(pos, 0), arrowText)));
+            }
+            else
+            {
+                pos += 2;
+                SkipSpaces();
+            }
             e.StartTagSpan = TextSpan.FromBounds(e.Span.Start, pos);
             e.IsArrowBody = Peek(0) != '{';
             if (Peek(0) == '{')
@@ -148,13 +187,28 @@ namespace KScript.Syntax.Markup
             return text.Substring(at, end - at);
         }
 
+        /// <summary>The length of the word (with its $, @ or .) that starts the statement at pos, for the squiggle under it.</summary>
+        private int StatementStartLength()
+        {
+            int end = Peek(0) is '$' or '@' or '.' ? pos + 1 : pos;
+            while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
+            return Math.Max(1, end - pos);
+        }
+
+        private static string MissingArrowExample(string name) => name switch
+        {
+            "else" => "else => return",
+            "elif" => "elif $done => return",
+            _ => "if $done => return",
+        };
+
         private const string OneLineIfForms = "if $done => return for one statement, if $done { } for a block";
 
         /// <summary>Statements that open blocks or declare things, which a one-line if can't hold.</summary>
         private static readonly HashSet<string> OneLineIfRefuses = new HashSet<string>(StringComparer.Ordinal)
         {
             "if", "elif", "else", "guard", "while", "for", "match", "fn", "try", "import", "const", "type", "model", "enum",
-            "error", "job", "policy", "event", "listener", "extend", "override",
+            "error", "job", "policy", "environment", "event", "listener", "extend", "override",
         };
 
         /// <summary>
@@ -241,7 +295,21 @@ namespace KScript.Syntax.Markup
         private void ParseMatch(MarkupElement parent, int start)
         {
             MarkupElement e = Begin(parent, "match", start);
-            AddExpressionAttribute(e, "value", Stop.Header);
+            (int valueStart, int valueEnd) = ReadExpression(Stop.Header);
+            if (TrailingEquality(valueStart, valueEnd) is (int opStart, string op))
+            {
+                // match $line->type() == { AtLine => ... }: each arm is already compared with the value, so the == is left over.
+                int kept = opStart;
+                while (kept > valueStart && text[kept - 1] is ' ' or '\t') kept--;
+                string value = text.Substring(valueStart, kept - valueStart);
+                Error(new TextSpan(opStart, op.Length), DiagnosticCodes.ExpressionSyntax, MatchComparesItself(op, value),
+                    new QuickFix($"Remove the {op}", new TextChange(TextSpan.FromBounds(kept, opStart + op.Length), string.Empty)));
+                valueEnd = kept;
+            }
+            if (valueEnd == valueStart)
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the value for this match.");
+            else
+                AddRawAttribute(e, "value", TextSpan.FromBounds(valueStart, valueEnd));
             SkipSpaces();
             if (Peek(0) != '{')
             {
@@ -280,6 +348,29 @@ namespace KScript.Syntax.Markup
             inArm = wasArm;
             e.ContentSpan = TextSpan.FromBounds(open + 1, Math.Max(open + 1, pos - 1));
             Finish(e, start);
+        }
+
+        /// <summary>
+        /// The wording for <c>match $line->type() == { ... }</c>: a match compares its value with each arm's pattern
+        /// itself, so an equality operator before the { has nothing on its right.
+        /// </summary>
+        public static string MatchComparesItself(string op, string value) =>
+            $"A match compares {value} with each arm's pattern itself, so leave out the {op}: match {value} {{ pattern => ... }}.";
+
+        /// <summary>Where a match's value ends with ==, !=, === or !== and nothing after it, the operator's start and text.</summary>
+        private (int Start, string Op)? TrailingEquality(int start, int end)
+        {
+            int last = end;
+            while (last > start && text[last - 1] is ' ' or '\t') last--;
+            foreach (string op in new[] { "===", "!==", "==", "!=" })
+            {
+                int at = last - op.Length;
+                if (at <= start || string.CompareOrdinal(text, at, op, 0, op.Length) != 0) continue;
+                // $a <== isn't an operator this reads; only a whole ==, !=, === or !==.
+                if (op.Length == 2 && text[at - 1] is '=' or '!' or '<' or '>') continue;
+                return (at, op);
+            }
+            return null;
         }
 
         /// <summary>True while reading the single statement of a match arm, which a comma ends.</summary>

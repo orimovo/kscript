@@ -52,7 +52,7 @@ namespace KScript.Language.Analysis
 
         public SourceText Source { get; }
 
-        /// <summary>Reads a JSON file named in the document (e.g. by @read_json) and returns its shape, or null.</summary>
+        /// <summary>Reads a JSON file named in the document (e.g. by @read) and returns its shape, or null.</summary>
         internal Func<string, TypeShape> JsonFileShape { get; set; }
 
         /// <summary>The file path, or null for unsaved text.</summary>
@@ -160,6 +160,9 @@ namespace KScript.Language.Analysis
         /// native type files: what a factory's <c>try each $value |&gt; ‸</c> offers.
         /// </summary>
         internal Func<string, IEnumerable<string>> FactoryCandidates { get; set; } = _ => Enumerable.Empty<string>();
+
+        /// <summary>A type and every type made from it, however far down: what <c>->type()</c> can give for a value of it.</summary>
+        internal Func<string, IEnumerable<string>> TypeFamily { get; set; } = type => new[] { type };
 
         /// <summary>The fields an option can name, with explicitly declared fields first.</summary>
         internal IEnumerable<FieldInfo> ModelOptionFields(MarkupElement model, string option)

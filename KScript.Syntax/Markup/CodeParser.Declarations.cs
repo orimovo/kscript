@@ -26,7 +26,10 @@ namespace KScript.Syntax.Markup
             return p < text.Length && text[p] == '(';
         }
 
-        private void ParseFn(MarkupElement parent, int start, string doc, bool isOverride = false, int keywordLength = 2)
+        /// <summary>The operators a type can give its values: <c>operator +(other: Sum): Sum =&gt; ...</c>, longest first.</summary>
+        public static readonly string[] TypeOperators = { "**", "+", "-", "*", "/", "%" };
+
+        private void ParseFn(MarkupElement parent, int start, string doc, bool isOverride = false, int keywordLength = 2, bool isOperator = false)
         {
             int fnStart = start;
             if (isOverride)
@@ -38,8 +41,17 @@ namespace KScript.Syntax.Markup
             }
             MarkupElement e = Begin(parent, "fn", start, new TextSpan(fnStart, keywordLength));
             SkipSpaces();
-            TextSpan name = ReadNameSpan(allowDash: false);
-            if (name.Length == 0)
+            TextSpan name = isOperator ? ReadOperatorSpan() : ReadNameSpan(allowDash: false);
+            if (name.Length == 0 && isOperator)
+            {
+                // operator ^(...): read past what was written, so the rest of the declaration still reads.
+                int from = pos;
+                while (pos < text.Length && text[pos] is not ('(' or ' ' or '\t' or '\n' or '\r' or '{' or '=')) pos++;
+                Error(TextSpan.FromBounds(from, Math.Max(pos, from)), DiagnosticCodes.MissingAttribute,
+                    $"Write the operator after operator: +, -, *, /, % or **, such as operator +(other: Point): Point => ...");
+                if (pos > from) AddRawAttribute(e, "name", TextSpan.FromBounds(from, pos));
+            }
+            else if (name.Length == 0)
             {
                 Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the function's name: fn greet(who) { }.");
             }
@@ -125,6 +137,40 @@ namespace KScript.Syntax.Markup
             ParseHandlers(e);
             Finish(e, start);
         }
+
+        /// <summary>The operator after <c>operator</c>, one of <see cref="TypeOperators"/>, or an empty span.</summary>
+        private TextSpan ReadOperatorSpan()
+        {
+            foreach (string op in TypeOperators)
+            {
+                if (string.CompareOrdinal(text, pos, op, 0, op.Length) != 0) continue;
+                int from = pos;
+                pos += op.Length;
+                return new TextSpan(from, op.Length);
+            }
+            return new TextSpan(pos, 0);
+        }
+
+        /// <summary>True at <c>operator</c> starting a type's operator: <c>operator +(</c>, <c>operator -()</c>.</summary>
+        private bool StartsOperator()
+        {
+            if (!Lookahead(OperatorWord)) return false;
+            int p = pos + OperatorWord.Length;
+            if (p < text.Length && Lexer.IsIdentChar(text[p])) return false;
+            while (p < text.Length && text[p] is ' ' or '\t') p++;
+            // operator: string is a field named operator; anything else after the word is an operator being declared.
+            return p < text.Length && !Lexer.IsIdentChar(text[p]) && text[p] is not (':' or '?' or '\n' or '\r' or '=' or ';' or '}' or ',');
+        }
+
+        /// <summary>The word that starts a type's operator.</summary>
+        public const string OperatorWord = "operator";
+
+        /// <summary>The key <c>operator -()</c> (minus with nothing on its left) is kept under, apart from <c>operator -(other)</c>.</summary>
+        public const string NegateKey = "-()";
+
+        /// <summary>The key a type keeps its method under: its name, or <see cref="NegateKey"/> for <c>operator -()</c>.</summary>
+        public static string MethodKey(MarkupElement fn, string name) =>
+            name == "-" && fn.GetAttribute("operator") != null && string.IsNullOrWhiteSpace(fn.GetAttributeValue("params")) ? NegateKey : name;
 
         /// <summary>True at <c>override fn</c>.</summary>
         private bool StartsOverride()
@@ -242,6 +288,7 @@ namespace KScript.Syntax.Markup
             "policy" => StartsPolicy(),
             "event" => StartsDeclaration(5),
             "listener" => StartsPolicy("listener"),
+            "environment" => StartsDeclaration(11),
             _ => false,
         };
 
@@ -475,6 +522,49 @@ namespace KScript.Syntax.Markup
             {
                 // error Timeout extends Network needs no block.
                 pos = save;
+                e.StartTagSpan = TextSpan.FromBounds(start, pos);
+            }
+            Finish(e, start);
+        }
+
+        /// <summary>
+        /// <c>environment stage(default) extends production { fn build(setup: Setup) => ... }</c>: an &lt;environment&gt;
+        /// (KScript.Run) whose block holds its <c>fn build</c>. The options and <c>extends</c> are optional.
+        /// </summary>
+        private void ParseEnvironment(MarkupElement parent, int start, string doc)
+        {
+            MarkupElement e = Begin(parent, "environment", start);
+            SkipSpaces();
+            AddRawAttribute(e, "name", ReadNameSpan(allowDash: false));
+            ParseDeclarationOptions(e);
+            if (doc != null)
+            {
+                AddAttribute(e, "description", DecodedText.Plain(doc, pendingDocStart), new TextSpan(e.NameSpan.Start, 0));
+            }
+            int save = pos;
+            SkipSpaces();
+            int clauseStart = pos;
+            if (TryWord("extends"))
+            {
+                TextSpan clause = TextSpan.FromBounds(clauseStart, pos);
+                SkipSpaces();
+                TextSpan parentName = ReadNameSpan(allowDash: false);
+                if (parentName.Length == 0)
+                {
+                    Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the environment it builds on after 'extends', such as production.");
+                }
+                AddRawAttribute(e, "extends", parentName, clause);
+                save = pos;
+                SkipSpaces();
+            }
+            if (Peek(0) == '{')
+            {
+                ParseBlock(e);
+            }
+            else
+            {
+                pos = save;
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MarkupSyntax, "An environment needs a block with its build function: environment local { fn build(setup: Setup) => $setup }.");
                 e.StartTagSpan = TextSpan.FromBounds(start, pos);
             }
             Finish(e, start);

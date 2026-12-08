@@ -1,0 +1,47 @@
+/// A point placed as far as the lines allow: x and y, plus a share of each
+/// point no line places, by name. With no shares left, it is a plain point.
+type Sum {
+  x: number
+  y: number
+  shares: map = {}
+
+  /// This sum plus `times` lots of another.
+  fn plus(other: Sum, times: number = 1): Sum => Sum(
+    x: .x + $other.x * $times,
+    y: .y + $other.y * $times,
+    shares: $other.shares
+      ->reduce(
+        fn(all, share, name) =>
+          $all->set($name, ($all[$name] ?? 0) + $share * $times),
+        .shares
+      )
+      ->reject(fn(share) => $share == 0)
+  )
+
+  /// Moved by an offset.
+  fn moved(dx: int, dy: int): Sum => Sum(
+    x: .x + $dx,
+    y: .y + $dy,
+    shares: .shares
+  )
+
+  /// Halfway to another sum, rounded down once both are placed.
+  fn halfway(to: Sum): Sum {
+    $middle = .plus($to)
+    if $middle.shares->is_empty() {
+      return Sum(x: ($middle.x / 2)->floor(), y: ($middle.y / 2)->floor())
+    }
+    return Sum(
+      x: $middle.x / 2,
+      y: $middle.y / 2,
+      shares: $middle.shares->map(fn(share) => $share / 2)
+    )
+  }
+
+  /// Without the named share, using a tie (a sum that is zero) that has it.
+  fn without(name: string, tie: Sum): Sum =>
+    .shares->has($name) ? .plus(
+      $tie,
+      times: -.shares[$name] / $tie.shares[$name]
+    ) : $this
+}

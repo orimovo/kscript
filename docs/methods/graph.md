@@ -33,8 +33,8 @@ echo $road.lit        // true because a bare flag is true
 
 ```kscript
 $plan: graph = []
-$plan = $plan->add('Bath', x: 1, y: 0)
-$plan = $plan->connect('Bath', 'Leeds', 3)
+$plan->add('Bath', x: 1, y: 0)
+$plan->connect('Bath', 'Leeds', 3)
 echo $plan->nodes()                   // ['Bath', 'Leeds'] because connect added Leeds
 echo $plan->position(of: 'Bath')      // { x: 1, y: 0 } because add placed it there
 ```
@@ -55,6 +55,13 @@ echo $typed->nodes()                         // [1, 2] because each node was con
 echo $typed->type()                          // 'graph(of: int, edge: int, directed)'
 ```
 
+`as` takes the same type, so a list of pairs becomes a one-way graph in one step:
+
+```kscript
+$recipe = [['boil', 'tea'], ['tea', 'pour']] as graph(directed)
+echo $recipe->order()    // ['boil', 'tea', 'pour'] because each edge says what comes first
+```
+
 **Operators.** `in` asks whether a node is in the graph. `+` joins two graphs or adds a list of nodes, and `-` takes a list of nodes away with their edges. `+=` adds one node and `-=` takes one away. `==` is true when two graphs have the same nodes and edges. A `for` loop walks the nodes in the order they were added:
 
 ````kscript
@@ -69,7 +76,7 @@ for town in $roads {
 }
 ````
 
-Graph methods never change the graph they are called on. A method such as `->connect()` or `->remove()` gives a new graph, so you keep the result or chain the next method onto it. The new graph shares what it can with the old one, so building a big graph a step at a time stays quick.
+`->add()`, `->connect()`, `->disconnect()` and `->remove()` change the graph they are called on, as setting a map's field changes the map, so `$plan->connect('Bath', 'Leeds')` needs no `$plan =` in front. Each gives the graph back too, so they chain. Give them `new` to leave the graph as it is and get a changed copy instead: `$detour = $plan->connect('Bath', 'York', new)`. Every other method gives a new graph. A new graph shares what it can with the old one, so building a big graph a step at a time stays quick.
 
 **Edges.** An edge has `.from`, `.to` and `.value`, `.weight` when its value is a number, and its value's own fields when it carries a map or a record. In a two-way graph an edge is read from the node you asked about, so `->edges(from: 'Bath')` gives edges whose `.from` is Bath.
 
@@ -87,15 +94,18 @@ Graph methods never change the graph they are called on. A method such as `->con
 
 ## ->add()
 
-`->add(node, x:, y:)` gives a new graph with the node added and no edges yet. With `x:` and `y:` the node is placed there too, which [`->position()`](#-position) reads back. A node the graph has already stays as it is:
+`->add(node, x:, y:, new)` adds the node to the graph, with no edges yet. With `x:` and `y:` the node is placed there too, which [`->position()`](#-position) reads back. A node the graph has already stays as it is:
 
 ```kscript
 $stops: graph = []
-$stops = $stops->add('Leeds')->add('York', x: 4, y: 2)
-echo $stops->nodes()                 // ['Leeds', 'York']
+$stops->add('Leeds')->add('York', x: 4, y: 2)
+echo $stops->nodes()                 // ['Leeds', 'York'] because each add changed $stops
 echo $stops->position(of: 'York')    // { x: 4, y: 2 } because add placed York there
 echo $stops->add('Leeds')->count()   // 2 because Leeds is in the graph already
+echo $stops->add('Hull', new)->count()   // 3 because new added Hull to a copy
+echo $stops->count()                 // 2 because new left $stops as it was
 ```
+
 
 ## ->arrange()
 
@@ -118,24 +128,29 @@ echo $laid->position(of: 9)   // { x: 12, y: 12 } because 9 is two steps across 
 
 `->arrange(Office)` places each node where a [mask](../types.md) draws it instead. The drawing names every node, and its links must be edges of the graph. A graph made with `@graph(Office)` is placed already.
 
+
 ## ->connect()
 
-`->connect(from, to, value)` gives a new graph with an edge from one node to the other, adding either node when it's new. `value` is what the edge carries: a number, text, a map or a record. Connecting two nodes again replaces their edge:
+`->connect(from, to, value, new)` adds an edge from one node to the other, adding either node when it's new. `value` is what the edge carries: a number, text, a map or a record. Connecting two nodes again replaces their edge:
 
 ```kscript
 $roads: graph = []
-$roads = $roads->connect('London', 'Oxford', 57)->connect('Oxford', 'Bath', 70)
+$roads->connect('London', 'Oxford', 57)->connect('Oxford', 'Bath', 70)
 echo $roads->nodes()                                             // ['London', 'Oxford', 'Bath']
 echo $roads->connect('London', 'Oxford', 60)->edge(from: 'London', to: 'Oxford').weight   // 60 because the new edge replaced the old one
+$detour = $roads->connect('Bath', 'Bristol', 19, new)
+echo $roads->count()                                             // 3 because new left $roads as it was
+echo $detour->count()                                            // 4 because the copy has Bristol
 ```
 
 In a one-way graph, `both` adds the edge back the other way too:
 
 ```kscript
 $jobs: graph(directed) = []
-$jobs = $jobs->connect('a', 'b', both)
+$jobs->connect('a', 'b', both)
 echo $jobs->neighbours(of: 'b')   // ['a'] because both added b -> a as well
 ```
+
 
 ## ->contains()
 
@@ -147,18 +162,20 @@ echo $wires->contains(1)     // true
 echo $wires->contains('1')   // false because '1' is text and the node is the number 1
 ```
 
+
 ## ->count()
 
-`->count()` is how many nodes the graph has. `->edges()->count()` counts its edges:
+`->count()` is how many nodes the graph has: the towns on a map, the jobs in a plan, the people in a network. To count the connections instead, count `->edges()`:
 
 ````kscript
 $roads = ```graph
   London -- Oxford
   Oxford -- Bath
   ```
-echo $roads->count()            // 3
-echo $roads->edges()->count()   // 2
+echo $roads->count()            // 3 because London, Oxford and Bath are the nodes
+echo $roads->edges()->count()   // 2 because two lines join them
 ````
+
 
 ## ->cycles()
 
@@ -171,16 +188,18 @@ echo $net->cycles()->first().nodes       // ['A', 'B', 'C', 'A']
 echo $net->cycles(limit: 1)->count()     // 1
 ```
 
+
 ## ->disconnect()
 
-`->disconnect(from, to)` gives a new graph without the edge between the two nodes. Both nodes stay:
+`->disconnect(from, to, new)` takes away the edge between the two nodes, as if a road were closed. Both nodes stay in the graph, even if nothing else joins them now, so you can still ask how far apart they are:
 
 ```kscript
 $wires = [['a', 'b'], ['b', 'c']] as graph
-$cut = $wires->disconnect('a', 'b')
-echo $cut->edges()->count()   // 1
-echo $cut->count()            // 3 because a stays, with no edges
+$wires->disconnect('a', 'b')
+echo $wires->edges()->count()   // 1 because only the b-c wire is left
+echo $wires->count()            // 3 because a stays, with no edges
 ```
+
 
 ## ->distances()
 
@@ -197,6 +216,7 @@ echo $roads->distances(from: 'London')               // { London: 0, Reading: 40
 echo $roads->distances(from: 'London', within: 60)   // { London: 0, Reading: 40, Oxford: 57 } because Bath is further than 60
 ````
 
+
 ## ->edge()
 
 `->edge(from, to)` gives the edge between two nodes, or `null` when there's none. In a two-way graph it doesn't matter which way round you ask, and the edge is read from `from:`'s end:
@@ -210,6 +230,7 @@ echo $road.from       // 'Oxford' because the edge is read from the end asked ab
 echo $road.distance   // 57
 echo $roads->edge(from: 'London', to: 'Bath')   // null because there's no such road
 ````
+
 
 ## ->edges()
 
@@ -226,6 +247,7 @@ echo $roads->edges(from: 'London')->map(fn(road) => $road.to)         // ['Oxfor
 echo $roads->edges(where: fn(road) => $road.weight > 50)->count()     // 2 because only Reading's road is 50 or less
 ````
 
+
 ## ->groups()
 
 `->groups()` splits the graph into the groups of nodes that are joined to each other, each a list. In a one-way graph, `strong` gives the groups where every node can reach every other along the arrows:
@@ -235,27 +257,30 @@ $parts = [['a', 'b'], ['b', 'c'], ['x', 'y']] as graph
 echo $parts->groups()   // [['a', 'b', 'c'], ['x', 'y']] because nothing joins x and y to the others
 ```
 
+
 ## ->is_directed()
 
-`->is_directed()` is true when the graph's edges go one way: a ```` ```graph ```` block of `->` lines, or a graph declared `graph(directed)`:
+`->is_directed()` is true when the graph's edges go one way, as in a list of jobs where one must finish before another starts. A ```` ```graph ```` block of `->` lines is directed, and so is a graph declared `graph(directed)`; `--` lines and a list read `as graph` go both ways:
 
 ````kscript
 $jobs = ```graph
   install -> test
   ```
-echo $jobs->is_directed()                       // true
+echo $jobs->is_directed()                       // true because -> lines go one way
 echo ([['a', 'b']] as graph)->is_directed()     // false because a list makes a two-way graph
 ````
 
+
 ## ->is_empty()
 
-`->is_empty()` is true when the graph has no nodes:
+`->is_empty()` is true when the graph has no nodes. A graph built up from nothing starts empty, so this is the check before asking for paths or layouts:
 
 ```kscript
 $plan: graph = []
-echo $plan->is_empty()                 // true
-echo $plan->add('Bath')->is_empty()    // false
+echo $plan->is_empty()                 // true because nothing has been added yet
+echo $plan->add('Bath')->is_empty()    // false because Bath is a node now
 ```
+
 
 ## ->middle()
 
@@ -280,6 +305,7 @@ echo $roads->middle(measure: between)   // 'Leeds' because most routes go throug
 echo $roads->middle(all)                // ['Leeds', 'Bradford'] because each is two steps at most from every town
 ````
 
+
 ## ->neighbours()
 
 `->neighbours(of:)` gives the nodes one edge away from a node, in the order their edges were added. In a one-way graph, `direction:` says which edges count: `outgoing` (the default), `incoming` or `both`. `where:` keeps only the edges a function is true for:
@@ -295,26 +321,29 @@ echo $jobs->neighbours(of: 'test', direction: incoming)       // ['install'] bec
 echo $jobs->neighbours(of: 'test', direction: both)           // ['install', 'deploy']
 ````
 
+
 ## ->nodes()
 
-`->nodes()` gives the nodes in the order they were added. `where:` keeps those a function is true for:
+`->nodes(where?)` gives the nodes in the order they were first added, so the list reads the way the graph was written. `where:` keeps only the nodes a function is true for, such as the towns over a certain size:
 
 ```kscript
 $wires = [[1, [2, 3]], [3, [4]]] as graph
-echo $wires->nodes()                               // [1, 2, 3, 4]
-echo $wires->nodes(where: fn(light) => $light > 2)   // [3, 4]
+echo $wires->nodes()                                 // [1, 2, 3, 4] because that is the order they first appear
+echo $wires->nodes(where: fn(light) => $light > 2)   // [3, 4] because only 3 and 4 are above 2
 ```
+
 
 ## ->only()
 
-`->only(nodes:)` gives the graph with only those nodes and the edges between them:
+`->only(nodes:)` gives a smaller graph with only those nodes and the edges between them, such as one floor of a building or one team in an organisation. Edges that lead out to a node you left out go too:
 
 ```kscript
 $wires = [['a', 'b'], ['b', 'c'], ['c', 'd']] as graph
 $middle = $wires->only(nodes: ['b', 'c'])
-echo $middle->nodes()             // ['b', 'c']
+echo $middle->nodes()             // ['b', 'c'] because only those were asked for
 echo $middle->edges()->count()    // 1 because only the b-c edge has both ends kept
 ```
+
 
 ## ->order()
 
@@ -329,6 +358,7 @@ $jobs = ```graph
   ```
 echo $jobs->order()   // ['install', 'test', 'lint', 'deploy'] because deploy waits for both test and lint
 ````
+
 
 ## ->path()
 
@@ -367,6 +397,7 @@ echo $roads->path(from: 'London', to: 'Bath', avoid: ['Oxford'], by: .distance).
 echo $roads->path(from: 'London', to: 'Bath', by: .distance, within: 100)          // null because every route costs more than 100
 ````
 
+
 ## ->paths()
 
 `->paths(from:, to:)` gives every route between two nodes that doesn't pass through a node twice, cheapest first. It takes `by:`, `where:`, `avoid:` and `within:` as [`->path()`](#-path) does, and `limit:` stops after that many:
@@ -383,6 +414,7 @@ echo $routes->count()                        // 2
 echo $routes->map(fn(route) => $route.cost)   // [113, 127] because the cheapest comes first
 ````
 
+
 ## ->position()
 
 `->position(of:)` gives where a node was placed, `{ x, y }`, or `null` when it has no place. Nodes are placed by `->add(x:, y:)`, by [`->arrange()`](#-arrange), and by `@graph()`, which puts each node where it's drawn:
@@ -393,16 +425,20 @@ echo $plan->position(of: 'Bath')    // { x: 3, y: 1 }
 echo $plan->position(of: 'Leeds')   // null because Leeds was added without a place
 ```
 
+
 ## ->remove()
 
-`->remove(nodes...)` gives the graph without those nodes and every edge that touches them:
+`->remove(nodes, new)` takes away a node, or each node of a list or set, and every edge that touches them, as if a station closed and took its lines with it. Use [`->disconnect()`](#-disconnect) to take away one edge and keep the nodes:
 
 ```kscript
 $wires = [['a', 'b'], ['b', 'c'], ['c', 'd']] as graph
-$cut = $wires->remove('b')
-echo $cut->nodes()              // ['a', 'c', 'd']
+$cut = $wires->remove('b', new)
+echo $cut->nodes()              // ['a', 'c', 'd'] because b is gone from the copy
 echo $cut->edges()->count()     // 1 because only c-d doesn't touch b
+$wires->remove(['a', 'd'])
+echo $wires->nodes()            // ['b', 'c'] because a list removes each of its nodes
 ```
+
 
 ## ->reverse()
 
@@ -415,6 +451,7 @@ $jobs = ```graph
   ```
 echo $jobs->reverse()->neighbours(of: 'test')   // ['install'] because test -> deploy is now deploy -> test
 ````
+
 
 ## ->shapes()
 
@@ -447,6 +484,7 @@ $triangle = ```graph
 echo $net->shapes($triangle)->count()   // 2 because it finds the same triangles as the mask
 ````
 
+
 ## ->tree()
 
 `->tree()` gives the cheapest set of edges that still joins every node of a two-way graph: the cheapest way to wire every town together. Edges cost their number, or what `by:` says, and `largest` keeps the most costly edges instead:
@@ -462,6 +500,7 @@ $tree = $cables->tree()
 echo $tree->edges()->count()                                   // 3 because four towns need three cables
 echo $tree->edges()->map(fn(cable) => $cable.weight)->sum()    // 167 because 40 + 57 + 70 is the cheapest
 ````
+
 
 ## ->walk()
 

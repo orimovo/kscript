@@ -8,6 +8,7 @@
 "JlYSv6pG_JMYJKCRO_lxzF":"Lit un fichier Markdown : $doc.html, $doc.title, $doc.meta (front matter) et $doc.text. Les chemins relatifs sont relatifs au dossier du script.",
 "Kxk61ohz9qrjImH_P7io9y":"<a href=\"#commands\">2 commandes</a><a href=\"#methods\">2 méthodes</a>",
 "LktOS-rgGodasHluBniDID":"<a class=\"prev\" href=\"../reference/net.html\"><span>Précédent</span>KScript.Net</a><a class=\"next\" href=\"../reference/web.html\"><span>Suivant</span>KScript.Web</a>",
+"Lx489fPQNoROeUB4-oCHxN":"<a href=\"#commands\">1 commande</a><a href=\"#methods\">2 méthodes</a>",
 "Va80EJ1DiHtJl6cSR5Q0So":"<a class=\"anchor\" href=\"#cmd-markdown\">#</a><code>@<span class=\"name\">markdown</span>(<span class=\"param\">text</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "XmJCBKfM10qglgyc5KcjIb":"Markdown vers HTML, avec front matter.",
 "Y4AXqb5N3G6hZZwLop6Vrm":"KScript.Markdown · Documentation KScript",

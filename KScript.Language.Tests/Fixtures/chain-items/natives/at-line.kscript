@@ -1,0 +1,9 @@
+import "../types/sum.kscript"
+
+/// `A is at 10606,13707`: a point at fixed coordinates.
+type AtLine with [Line] {
+  pattern: /^(?<name>[A-Z]+) is at (?<x>-?\d+),(?<y>-?\d+)$/
+
+  fn sum(find: fn): Sum =>
+    Sum(x: .group('x')->to_int(), y: .group('y')->to_int())
+}

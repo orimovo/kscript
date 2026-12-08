@@ -147,7 +147,7 @@ echo "{ $pay } { $pay.brand }"
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
 | `json` | Text that holds valid JSON. | | `->convert(from: json)` |
-| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](#csv). | | `.headers`, `->cells()` with `row:` or `rows`, `column:` or `columns`, `header?`, `as?`, `->save(path)` |
+| `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](convert.md#csv-values). | | `.headers`, `->cells()` with `row:` or `rows`, `column:` or `columns`, `header?`, `as?`, `->save(path)` |
 
 ### People and places
 
@@ -168,44 +168,7 @@ echo "{ $pay } { $pay.brand }"
 | `cron` | A cron schedule of five fields, or `@daily`, `@hourly` and the like. | Lowercased. | `->next(after?)`, `->next_times(count, after?)` |
 | `color` | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` or a CSS colour name. | `#rrggbb`, or `#rrggbbaa` with transparency. | `->rgb()`, `->hex()`, `->css()`, `->mix(other, amount?)`, `->lighten(amount?)`, `->darken(amount?)`, `.luminance`, `->contrast_ratio(other)` |
 
-### Money
-
-| Type | What it holds | Tidied | Methods |
-| --- | --- | --- | --- |
-| `iban` | A bank account number, checked with its mod-97 digits. | Capitals without spaces. | `.country`, `->formatted()`, `.bban` |
-| `card` | A payment card number, checked with the Luhn digit. Like a password, it prints masked: `•••• 4242`, in logs and JSON too. | Spaces and dashes are dropped. | `.last4`, `.brand`, `->reveal()` |
-| `money` | An amount in a currency: `GBP 9.50`, `9.50 GBP`, `£9.50`, `$12` (USD), `€3.50`, `¥1200` (JPY). The decimal point is always `.`. | The code, a space and the currency's decimal places: `£9.5` is `GBP 9.50`. | `.amount`, `.currency`, `->format(locale?)`, `->add(other, rate?)`, `->subtract(other, rate?)`, `->split(parts)`, `->allocate(ratios)` |
-
-A compact amount such as `GBP1.0` is a money literal. Use an uppercase ISO currency code followed immediately by an amount. It works in assignments, lists and function arguments. For a negative amount, write `-GBP1.0`. An explicitly typed variable also accepts text such as `$price: money = 'GBP 1.00'`.
-
-Addition returns the left amount's currency. To add euros to pounds, supply the number of pounds per euro. You can set the rate once for the running host.
-
-```kscript
-@set_exchange_rate(from: 'EUR', to: 'GBP', rate: 0.80)
-$price = GBP1.00
-$extra = EUR0.75
-echo $price + $extra                  // GBP 1.60
-echo $price->add($extra, rate: 0.92)  // GBP 1.69
-```
-
-To share rates across fresh runs, put them under `money.exchange_rates` in the `config` section of `kscript.json`. The outer key names the incoming currency and the inner key names the receiving currency.
-
-```json
-{
-  "config": {
-    "money": { "exchange_rates": { "EUR": { "GBP": 0.80 } } }
-  }
-}
-```
-
-You can also attach a quote to a particular balance with `$price: money(rates: { EUR: 0.85 }) = GBP1.00`. For each addition, KScript uses the first available rate in this order.
-
-1. An explicit `rate:` in `->add()`, for one call.
-2. The receiving value's `money(rates: ...)` table.
-3. A rate registered with `@set_exchange_rate()` for this run.
-4. The project's `$config.money.exchange_rates` setting.
-
-`+`, `+=`, `->add()`, `->subtract()` and `money[]->total()` use the same rule. A list accumulates in its first amount's currency. Each incoming amount rounds to the receiving currency's smallest unit before addition, with ties rounded away from zero. A missing direction raises `Type`, even when the reverse or an indirect pair exists. Subtraction, comparison and division between two money amounts still require the same currency.
+Money has a page of its own: [Money](money.md).
 
 ### Arguments for the newer types
 
@@ -406,18 +369,18 @@ Every command that reads or writes files takes one, so a script that reads its p
 ```kscript
 import KScript.IO
 
-$lines = @read_lines(./data/input.txt)
+$lines = @read(./data/input.txt, as: lines)
 echo $lines->map(.to_number())->sum()
 
 $day = 3
-$notes = @read_text(./days/day{ $day }.txt)
-$settings = @read_json(../shared/settings.json)
-@write_text(./out/report.txt, $notes)
+$notes = @read(./days/day{ $day }.txt)
+$settings = @read(../shared/settings.json)
+@write(./out/report.txt, $notes)
 ```
 
 As you type a path, the editor lists the files and folders that are there: after `./` it shows what is next to the script, folders first, and picking a folder such as `./data/` shows what is inside it. Names that start with a dot, such as `.env`, show once you type the dot.
 
-Quote a path that is absolute or has spaces in it: `@read_text('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
+Quote a path that is absolute or has spaces in it: `@read('/var/log/app.log')`, `@file('C:\Reports\May 2026.pdf')`. Quoted text and text in a variable work wherever a `file_path` is expected, and relative text such as `'data/input.txt'` is read from the script's folder too.
 
 A file path is kept as written, so it prints the way you wrote it. Its fields read its parts without touching the disk:
 
@@ -440,97 +403,6 @@ echo ./reports + 'may/summary.pdf'
 | `+ 'name'` | The path with more names added after a `/`: `./reports + 'may'` is `./reports/may`. |
 
 To find out about the file itself (its size, when it changed, whether it is there), use `@file(./reports/may/summary.pdf)`, `@exists(...)` and `@is_folder(...)`.
-
-## CSV
-
-A `csv` value is text that holds valid CSV: rows of cells split by commas, one row per line. Write it as a ```` ```csv ```` block, or give a variable the `csv` type and quoted text. Either way, a line that doesn't read as CSV (a quote that never closes, say) is an error where it is written, in the editor and when the script runs.
-
-````kscript
-const $prices = ```csv
-  fruit,price
-  apple,3
-  plum,5
-  ```
-
-$totals: csv = 'month,total'
-````
-
-The first line usually names the columns. `.headers` reads them:
-
-```kscript
-echo $prices.headers // ['fruit', 'price']: the first line names the columns
-```
-
-### Reading cells
-
-`->cells()` reads the cells of the csv. On its own, or with the `rows` flag, it gives every row; with `columns`, every column. `row:` picks one row and `column:` one column. Rows count from 0 (-1 is the last), and a column is named by its header or counted from 0:
-
-```kscript
-echo $prices->cells() // [{ fruit: 'apple', price: 3 }, { fruit: 'plum', price: 5 }]: every row
-echo $prices->cells(columns) // { fruit: ['apple', 'plum'], price: [3, 5] }: every column, by its header
-echo $prices->cells(row: 0).fruit // 'apple': the header line names each row's keys
-echo $prices->cells(column: 'price') // [3, 5]: the cells under the price header
-echo $prices->cells(row: 1, column: 'price') // 5: where plum's row meets the price column
-```
-
-`row:` and `rows` are one choice, and so are `column:` and `columns`: giving both of a pair is an error. One from each pair works together: `->cells(rows, column: 'price')` is every row's price, the same as `->cells(column: 'price')`. A one row and every column can't go together, because a row's cells are already one a column, so `->cells(row: 0, columns)` is an error that says to use `->cells(row: 0)`.
-
-Cells written as numbers come out as numbers, so they add up straight away. Other cells are text, and so are codes such as `007`, whose leading zero would be lost.
-
-The first line is a header unless every cell on it is a number, because then it is data. Puzzle input and readings usually have no header, so every line is a row of numbers. Say `header` or `not header` when the first line could be either:
-
-````kscript
-const $readings = ```csv
-  387
-  942
-  945
-  ```
-
-echo $readings->cells(column: 0)->sum() // 2274: every line is a number, so there's no header
-echo $prices->cells(not header)->count() // 3: the fruit,price line is a row too
-````
-
-Cells are split by commas. When a csv has no commas, tabs or semicolons split them instead, and so do spaces between numbers. Rows can hold different numbers of cells:
-
-````kscript
-const $numbers = ```csv
-  -903 -642 -518 -585 446
-  692 853
-  ```
-
-echo $numbers->cells(row: 0) // [-903, -642, -518, -585, 446]: spaces split the numbers
-echo $numbers->cells(row: -1)->sum() // 1545: the last row, 692 + 853
-echo $numbers->cells(column: 2) // [-518]: the third number of each row long enough to have one
-echo $numbers->cells(columns) // [[-903, 692], [-642, 853], [-518], [-585], [446]]
-````
-
-Without a header, a column skips the rows too short to reach it, so `column: 2` gives the third number of every row that has one, and `columns` gives shorter lists for the later columns. A column no row reaches is an error. Under a header every row has every column, so a short row there is an error.
-
-Give `as:` a type and the result is checked and turned into it. Rows become records of the type, with their cells turned into its field types:
-
-```kscript
-type Price {
-  fruit: string
-  price: int
-}
-
-$cheapest = $prices->cells(as: Price)->min(by: fn(row) => $row.price)
-echo $cheapest.fruit // 'apple': 3 is the lowest price
-```
-
-### It isn't a file
-
-`@read_csv` reads a file, so it takes a `file_path`. Passing it csv text, as in `@read_csv($prices)`, is an error: "The 'path' argument needs a file_path, but this is csv text, not a file." Its quick fix reads the csv itself instead:
-
-```kscript
-echo $prices->cells() // the rows, read from the text itself
-```
-
-`->save()` writes it to a file, adding `.csv` when the name has no extension, and `@read_csv` reads that file back:
-
-```kscript
-$prices->save('prices') // writes prices.csv
-```
 
 ## Date formats
 
@@ -581,7 +453,7 @@ echo "{ $weak->is_strong() }"
 | `->is_strong(...)` | True when `strength` finds no problems. |
 | `->reveal()` | The text itself, for the rare place that needs it. |
 
-`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `common: false` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
+`strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `not common` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
 
 ## Arguments where a type is used
 
@@ -590,7 +462,7 @@ A type can take arguments where it is used. They are the same rules a refinement
 ```kscript
 $work: email(domains: ['example.com']) = joan@example.com
 $id: uuid(v: 4) = 3f2a8c1e-9b7d-4c2a-8e1f-0a9b8c7d6e5f
-$pin: password(min: 4, max: 8, common: false) = '1234'
+$pin: password(min: 4, max: 8, not common) = '1234'
 $title: string(min: 1, max: 80) = 'Hello'
 echo "{ $work } { $id } { $pin } { $title }"
 ```
@@ -1088,6 +960,34 @@ A rule that fails only means "not this type", so the next one is tried. An error
 
 You may also call a type the factory makes. `MultiplierEntry('[*3]')` checks the parent's rules and then `MultiplierEntry`'s, and nothing else: the factory doesn't run, so `MultiplierEntry('12')` is a `Shape` error even though `12` is a fine `NumberEntry`.
 
+#### Methods each type writes
+
+When every type the factory makes needs a method but each works it out its own way, declare the method in the parent without a body: end the `fn` line with `;` where the `=>` would go. Every value of the parent then has the method, and each type the factory makes must write it, with the same parameters and return type:
+
+```kscript
+type Tile with [string] {
+  factory(label) => try each $label |> SquareTile, LongTile
+
+  /// How much floor the tile covers.
+  fn area(): int;
+}
+
+type SquareTile with [Tile] {
+  pattern: /^square (?<side>[0-9]+)$/
+  fn area(): int => .group('side')->to_int() ** 2
+}
+
+type LongTile with [Tile] {
+  pattern: /^long (?<width>[0-9]+)x(?<length>[0-9]+)$/
+  fn area(): int => .group('width')->to_int() * .group('length')->to_int()
+}
+
+$tiles = ['square 4', 'long 2x3'] as Tile[]
+echo $tiles->map(fn(tile) => $tile->area())  // [16, 6] because each tile's own area runs
+```
+
+A type that leaves the method out, or writes it with another return type, is an error where it is declared, at run time and in the editor: `SquareTile must implement fn area(): int, which Tile declares without a body.` Only a type with a factory may declare a method without a body, as a value of any other type would have no body to run. A type the factory makes that has a factory of its own may leave the method to the types it makes. `->type()` gives the type the factory picked, such as `SquareTile`.
+
 #### Types in separate files
 
 Each type may live in its own file. Put the parent and the types made from it in the project's `natives/` folder: every script sees them without an import, so the parent may come before or after them. The project's `kscript check` and the editor check the factory the same way:
@@ -1285,6 +1185,36 @@ echo $counter->total()
 - There is no `public`, because it is what every other member already is.
 
 `private` is about what other code may use. It isn't secrecy: the state of a [live component](components.md) travels to the browser and back, signed, whether it is private or not.
+
+## Operators on your own types
+
+A type can say what `+`, `-`, `*`, `/`, `%` and `**` do for its values. Write `operator` and the symbol where a method's `fn` and name would go. The value on the left of the operator is the record the method runs on, and the value on the right is its one argument.
+
+```kscript
+type Point {
+  x: number
+  y: number
+
+  operator +(other: Point): Point => Point(x: .x + $other.x, y: .y + $other.y)
+  operator *(times: number): Point => Point(x: .x * $times, y: .y * $times)
+  operator -(): Point => Point(x: -.x, y: -.y)
+}
+
+$start = Point(x: 1, y: 2)
+$step = Point(x: 3, y: 4)
+
+echo $start + $step // { x: 4, y: 6 } because + runs Point's operator +
+echo $step * 2 // { x: 6, y: 8 } because the number goes to times
+echo -$start // { x: -1, y: -2 } because a minus with nothing on its left runs operator -()
+```
+
+- `+=`, `-=` and the other short assignments use the operator too, so `$total += $step` adds the two points.
+- The parameter's type is checked like any method's. `$start + 'north'` is an error that says `Point's operator + takes a Point`.
+- The record has to be on the left. `2 * $step` is an error that suggests `$step * 2`, because the number has no operator for a Point.
+- An operator the type doesn't declare is an error that lists the ones it does, such as `Point has no operator /: it has +, *, -()`.
+- `operator -()` takes nothing and runs for `-$point`. A type can declare it next to `operator -(other: Point)`, which runs for `$a - $b`.
+- Comparisons (`==`, `<`) and `and`/`or` can't be declared. Two records are equal when their fields are, and sorting takes a `by:` function.
+- Hover on an operator in the editor shows the operator's doc comment, and Go to Definition jumps to it.
 
 ## Types read from text
 

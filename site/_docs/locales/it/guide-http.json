@@ -1,6 +1,7 @@
 {
 "-4OMn9yTnYrazxPxghIgY7":"Un testo modificato, o cifrato con un altro <code>KSCRIPT_SECRET</code>, genera un errore <code>Format</code>. Mantieni il segreto invariato tra riavvii e server, altrimenti nulla di cifrato in precedenza potrà essere letto.",
 "-88clNO5x9nVYuzo1sDGt-":"I commenti di documentazione sui controller appaiono al passaggio del mouse e diventano anche la <a href=\"#api-docs-openapi\">documentazione API</a>.",
+"-LcBC-fP9NKLhR8Ew1qCcK":"Qui un controller salva la scelta del tema del visitatore, risponde <code>201</code> con un'intestazione propria e conserva la scelta in un cookie di 30 giorni che il JavaScript della pagina può leggere:",
 "-Q57ecJ2b-sAH0vLgo5Gsd":"<a href=\"../../guide/http/how-it-runs.html\" aria-current=\"page\">Come funziona</a>",
 "-YNnczm4DdKQZ6yfs33haZ":"Una richiesta fatta mentre si risponde a un'altra, ad esempio una pagina che chiama l'API o una route che ne chiama un'altra, inoltra le intestazioni <code>Cookie</code> e <code>Authorization</code> della richiesta che si sta servendo, così l'API vede la stessa persona con l'accesso. Passa un tuo <code>headers</code> per inviarne altri. Un'intestazione <code>Cookie</code> che fornisci viene letta nel <code>$cookies</code> della route, come la legge <code>kscript serve</code>. I cookie impostati da una risposta non vengono mai riportati in una richiesta successiva:",
 "-bh3LKXwyRAeZEF80QbTHX":"PUT, PATCH",
@@ -150,6 +151,7 @@
 "HQp5pP49UGhsiprE9fLnHw":"@response(), @view() e @redirect() forniscono un valore di risposta, e il middleware ne riceve uno da $next($request). Puoi leggerlo e modificarlo:",
 "HRZuW0P5OY8_6ASyLjZ4bg":"<a href=\"../../guide/http/caching-and-etags.html\" aria-current=\"page\">Cache ed ETag</a>",
 "HUedupL7Avqf6EQZn9LSyS":"Regole per i parametri",
+"HVunyQD87oG79bsLd3oYIV":"La prima richiesta per <code>/today</code> esegue <code>today()</code> e risponde con <code>X-Cache: MISS</code>. Per i successivi cinque minuti, la stessa richiesta riceve risposta dalla memoria con <code>X-Cache: HIT</code>, e <code>today()</code> non viene eseguito.",
 "H_mEVBfR_ms14YfMQAsOuW":"Aggiunge <code>Authorization: Bearer …</code> alle intestazioni.",
 "HmRzhEflzJYmiLL6f9EzDB":"<a href=\"#what-a-controller-is-given\">Cosa riceve un controller</a>",
 "I4fe-XxRrq-6XmrFUJZRTU":"<code>GET</code> tagga le risposte con un ETag, e risponde <code>If-None-Match</code> con <code>304 Not Modified</code> (vedi <a href=\"../../guide/http.html#caching-and-etags\">Caching and ETags</a>). <code>etag:weak</code> restituisce tag deboli.",
@@ -209,6 +211,7 @@
 "QswYJ8jSXDP3tfKDsGn7nM":"<code>-&gt;with_cookie(name, value)</code> imposta un cookie, e <code>-&gt;without_cookie(name)</code> ne elimina uno. Un cookie è <code>HttpOnly</code> e <code>SameSite=Lax</code> se non indichi altro, <code>Secure</code> su https, e dura finché il browser non viene chiuso, a meno che <code>expires:</code> non indichi per quanto tempo: <code>-&gt;with_cookie('theme', 'dark', expires: 30d, not http_only)</code>. Ci sono anche <code>path:</code>, <code>domain:</code>, <code>secure</code> e <code>same_site: lax|strict|none</code>.",
 "R1EImLzxFAVZDV0GxHcej0":"Nel documento",
 "RAkXqE3cE0tQazdF5QM-UO":"Un <a href=\"../guide/language.html#error-types\">tipo di errore</a> può portare uno stato. Quando un controller, o qualcosa che chiama, ne lancia uno e nulla lo cattura, la richiesta riceve quello stato e il messaggio dell'errore, senza il file e la riga. Le route API rispondono con JSON che contiene anche il tipo e i campi dell'errore:",
+"RFKXSsvOAfKu3CHTKhNqeP":"Una richiesta per <code>/people/7</code> esegue <code>show(7)</code>, che popola la vista e risponde <code>200</code> con <code>&lt;h1&gt;Joan Clarke&lt;/h1&gt;</code>.",
 "RFqeFyq2HT6XWAmduaXOum":"Puoi generare una route e il suo controller con <code>kscript make</code> (vedi <a href=\"../../guide/projects.html#generating-files-kscript-make\">Generazione dei file</a>):",
 "RKWonlvHN8_ds9fqxZxduT":"Chiamare la propria API · Documentazione KScript",
 "RalG95Zir7GIQ-_32aA09A":"<a href=\"../../guide/http/controllers.html\" aria-current=\"page\">Controller</a>",
@@ -460,5 +463,6 @@
 "zYS5bNnQ6P1NoJQwJArHj9":"In XML, gli attributi sono testo, quindi la stessa lista si scrive <code>use=&quot;secure_headers, json_only&quot;</code>. Nei file <code>.kscript</code>, una lista scritta come una sola stringa (<code>use: &quot;log, cors&quot;</code>) è un errore (KS6006), e <code>kscript check --fix</code> la riscrive come array. Lo stesso vale per ogni lista di nomi: <code>only</code>, <code>except</code>, <code>methods</code> e <code>&lt;llm tools&gt;</code>.",
 "zn-Kw_qy09BqJKW85WpyQS":"Ogni impostazione è anche nel <a href=\"../reference/settings.html\">riferimento di kscript.json</a>.",
 "zqhd3PBukxi-J4GAmhJz1P":"Vero quando l'URL contiene una firma di <a href=\"../../guide/http.html#signed-urls\"><code>@signed_url()</code></a> che corrisponde e non è scaduta.",
+"zwOOxTsYhMosi69D6utsT-":"Un corpo <code>base64</code>, come <code>@response(@read(./logo.png, as: bytes), type: 'image/png')</code>, invia i bytes originali. Il suo tipo di contenuto è <code>application/octet-stream</code>, a meno che tu non ne indichi uno.",
 "zwkg7pLxKw3B_nwuP-ZQuY":"Come funziona"
 }

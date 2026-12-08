@@ -30,6 +30,7 @@
 "PN_pYGbnb5AFuLYt4EsTPV":"Was gesagt werden soll, wenn der Pfad nicht existiert.",
 "PtbArT6Jljvs_8x-GysAiT":"<a href=\"#el-input\"><span class=\"f-xml\">&lt;input&gt;</span><span class=\"f-ks\">input</span></a>",
 "QM0NNxG5vCG7qNfBpVrsuf":"<a href=\"#cmd-color\">@color</a>",
+"QZMbpl2wfEx7N2r_exyBuT":"<code>rows</code> <span class=\"req\">erforderlich</span>",
 "Rkj9tosDhwObebXCnvNH3M":"<a class=\"anchor\" href=\"#cmd-color\">#</a><code>@<span class=\"name\">color</span>(<span class=\"param\">text</span>, <span class=\"param\">color</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "SR8qL4xyglp4nEhmfxn3xh":"no akzeptiert Pfade, die noch nicht existieren.",
 "Tjf8N2SLyGjrtrtw_-wTA4":"<a href=\"#el-detail\"><span class=\"f-xml\">&lt;detail&gt;</span><span class=\"f-ks\">detail</span></a>",

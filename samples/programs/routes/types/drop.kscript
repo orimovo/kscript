@@ -1,0 +1,11 @@
+/// One line of a delivery list: "4 crates to Wexley by 11:30".
+type Drop with [string] {
+  pattern: /^(?<crates>\d+) crates? to (?<town>[A-Z][a-z]+) by (?<hour>\d\d):(?<minute>\d\d)$/
+
+  fn crates(): int => .group('crates')->to_int()
+  fn town(): string => .group('town')
+
+  /// Minutes after midnight the crates must arrive by.
+  fn deadline(): int => .group('hour')
+    ->to_int() * 60 + .group('minute')->to_int()
+}

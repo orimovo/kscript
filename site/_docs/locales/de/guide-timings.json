@@ -25,6 +25,8 @@
 "Fuwd0xienmk22Loxh7YIBC":"<code>Times</code> gibt an, wie oft der Schritt vorkam: Ein Skript, das zwei andere importiert, liest drei Dateien. <code>Share</code> ist der Anteil des Schritts an der gesamten Zeit. Weil <code>imports</code> das Lesen, Parsen und Prüfen der importierten Skripte enthält, können die Anteile zusammen mehr als 100 % ergeben.",
 "G9RHtENGQr4whQ2QZNzwcu":"Gut zu wissen",
 "GSjtnhMaYOMCsxjVwnXnmL":"jede andere <code>.json</code>",
+"HELhWUjR3gVu2Fq8wMqmON":"<a class=\"prev\" href=\"../../guide/timings/timing-tests-checks-and-servers.html\"><span>Zurück</span>Tests, Prüfungen und Server zeitlich messen</a><a class=\"next\" href=\"../../guide/environments.html\"><span>Weiter</span>Umgebungen: KScript.Run</a>",
+"I4E7N6T9AwQ8M-jXn_o-0c":"Die <code>.json</code>-Datei sieht so aus, mit Zeiten in Millisekunden (<code>_ms</code>) und denselben Namen wie in der Zusammenfassung. <code>self_bytes</code> ist der Speicher, den die Aufrufe eines Namens selbst belegt haben, ohne die Aufrufe, die sie gemacht haben:",
 "ItVjTDeiNYZtayrzuqnlmJ":"Tests, Prüfungen und Server messen",
 "J1fbUGFqyrUYU7QPulr-Bu":"Eine in KScript geschriebene Funktion, etwa <code>fn fib(n: int)</code>, mit der Datei und Zeile, in der sie deklariert wurde. Methoden eines Typs und Erweiterungsmethoden zählen hier ebenfalls.",
 "JO19NaMdnr0N_WU_blJmc8":"Die Messwerte gehen an stderr. <code>kscript --timings app.kscript &gt; out.txt</code> speichert, was das Skript ausgegeben hat, und zeigt trotzdem die Messwerte.",
@@ -67,6 +69,7 @@
 "e495RYfn4H7jMmoxH4Z8Yf":"<a href=\"../guide/timings.html\" aria-current=\"page\">Zeitmessung</a>",
 "f2WcMHhOl5RfidguSugVDR":"<code>kscript test</code> misst jeden Test als <code>test</code>, benannt wie im Test-Runner, mit Datei und Zeile. Seine Funktionen und Built-ins erscheinen wie in einem Skript.",
 "g48rsnueH3XEjwXTMQDLZw":"Eine eingebaute Anweisung, etwa <code>echo</code> oder <code>expect</code>. <code>statements</code> sind die einfachen Zeilen einer .kscript-Datei mit Zuweisungen und Aufrufen.",
+"hs8tF5fCZePwj8qnGWCv5D":"Speichert außerdem timings.json und timings.trace.json.",
 "iLHbf6QDGBmibK4rEGwP7e":"<code>kscript serve</code> misst jede Anfrage als <code>request</code>, benannt nach Methode und Pfad, etwa <code>GET /about</code>. Die Übersicht erscheint, wenn der Server mit Strg+C stoppt. Anfragen können sich überschneiden, daher liegen sie in einer <code>.trace.json</code>-Datei auf einer eigenen Zeitleiste namens <code>requests</code>.",
 "jrZ8kW1oKqTltasRapQgba":"<code>Own</code>: <code>Total</code> ohne die Zeit in den Aufrufen, die es gemacht hat. Im Beispiel brauchte <code>list-&gt;filter</code> insgesamt 14,7 ms, davon waren aber 8,57 ms das Lambda, das es aufrief, also beträgt seine eigene Zeit 6,01 ms.",
 "js6MK3YipOst-bfShTQ8zY":"Ein eingebauter Befehl, etwa <code>@read_file</code> oder <code>@max</code>.",
@@ -101,5 +104,6 @@
 "xcmKPQp99zAOXoyZFEDsuS":"<a href=\"../../guide/timings/things-to-know.html\" aria-current=\"page\">Gut zu wissen</a>",
 "xxcAz6nPHDvFTvCGocgrdw":"<a href=\"../../guide/timings/introduction.html\" aria-current=\"page\">Einführung</a>",
 "yoUmWh_RfHBCfxu9APjWRX":"<a href=\"../guide/timings/introduction.html\">Einführung</a>",
-"z8ObXYDDpW4L2fT1xZPvLw":"<a href=\"../../guide/timings/reading-the-summary.html\" aria-current=\"page\">Die Übersicht lesen</a>"
+"z8ObXYDDpW4L2fT1xZPvLw":"<a href=\"../../guide/timings/reading-the-summary.html\" aria-current=\"page\">Die Übersicht lesen</a>",
+"zHXoWf1EQhSBRn26J03_eh":"Der Bericht landet in report.txt, die Zeitmessungen im Terminal."
 }

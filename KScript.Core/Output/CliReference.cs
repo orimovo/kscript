@@ -60,17 +60,32 @@ namespace KScript
 
         public static readonly IReadOnlyList<CliCommand> Commands = new[]
         {
-            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
-                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. -r runs code written on the command line instead, and - runs code piped in.",
+            new CliCommand("run", "kscript [run] [--env name] [--jit | --no-jit] [--debug [--break line]...] [script-or-folder] [script arguments]\nkscript run --plan [folder]\nkscript -r 'code' [arguments]\nkscript - [arguments]",
+                "Run a script ($args holds the arguments; --env picks kscript.staging.json, .env.staging...). The word run can be left out. With no script, or a folder, it runs the main script: app.main in kscript.json, then main.kscript, then index.kscript. In a project with environments (KScript.Run), it runs the project the way the picked environment says: in Docker, as a site or a service, with its variables and settings; a script named runs once inside it. -r runs code written on the command line instead, and - runs code piped in.",
                 new[]
                 {
                     O("-r, --run code", "Run this code instead of a script, as if it were a .kscript file in the current folder. Quote it with single quotes, so the shell leaves $names alone."),
-                    O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
+                    O("--env name", "The environment: runs the project as environments/<name>.kscript says, lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV. --env none runs it on this machine as it is, without one."),
+                    O("--plan", "Show what running the project would do in its environment, step by step, without doing any of it."),
                     O("--debug", "Run the script in the terminal debugger: it pauses before the first statement (or at each --break line), then steps a line at a time and prints variables."),
                     O("--break line", "Run the script in the debugger and pause at this line of it, or at file:line in another script. Give it once for each breakpoint."),
                     O("--jit | --no-jit", "Run the script on the JIT runtime, which makes long loops and number work several times faster but starts about a third of a second slower. The release kscript downloads it the first time. \"jit\": true in kscript.json or KSCRIPT_JIT=1 does the same for every script; --no-jit turns it off."),
                 },
-                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+                Ex(("kscript hello.kscript Joan", "Runs hello.kscript with Joan as its first argument ($args[0])."), ("kscript run hello.kscript Joan", "The same, with the command written out."), ("kscript run", "Runs the project's main script: app.main in kscript.json, or main.kscript, or index.kscript."), ("kscript . Joan", "Runs this folder's main script with Joan as $args[0]."), ("kscript --env staging deploy.kscript", "Runs deploy.kscript with the staging settings (kscript.staging.json and .env.staging)."), ("kscript run --plan", "Shows what kscript run would do in the picked environment: its checks, providers, services, steps and settings."), ("kscript --debug --break 12 basket.kscript", "Runs basket.kscript in the debugger, pausing at line 12."), ("kscript --jit solve.kscript", "Runs solve.kscript on the JIT runtime, for a script that spends seconds in loops."), ("kscript --timings timings.trace.json basket.kscript", "Runs basket.kscript, shows where the time went, and saves a trace to open in Perfetto."), ("kscript -r 'echo 1 + 2'", "Runs the code in the quotes and prints 3."), ("kscript -r 'echo \"Hello, {$args[0]}\"' Joan", "Prints Hello, Joan: words after the code are its $args."), ("kscript - < notes.kscript", "Runs the code piped in, here a file's, as kscript notes.kscript would.")), "language") { Group = "run" },
+            new CliCommand("env", "kscript env [folder] [--env name]",
+                "List the project's environments (KScript.Run): each one's file, whether it is the default, what it extends and whether its .env.<name> file is here, with the one kscript run would use marked and why it was picked.",
+                Array.Empty<CliOption>(),
+                Ex(("kscript env", "Lists the environments in environments/ and says which one kscript run uses."), ("kscript env --env stage", "The same, as kscript --env stage would pick.")), "environments") { Group = "run" },
+            new CliCommand("deploy", "kscript deploy [environment] [--plan | --rollback | --upload folder --to path]",
+                "Put the project where its environment's deploy provider says (->deploy(to: Server(...)) in environments/): build it, ship it, start it, wait for its ->check() and put the previous version back if the check fails. With no environment named, it deploys the one environment that has a deploy provider, or the one --env picks.",
+                new[]
+                {
+                    O("--plan", "Show what deploying would do, step by step, without doing any of it."),
+                    O("--rollback", "Start the version that ran before the last deploy again."),
+                    O("--upload folder", "Copy a folder's files to the deploy target instead of deploying, into the path --to names below its deploy folder, replacing what is there in one step. The provider's upload steps run after it."),
+                    O("--to path", "Where --upload puts the files, below the deploy folder: v/0.63.0."),
+                },
+                Ex(("kscript deploy", "Deploys the environment that has a deploy provider, such as production."), ("kscript deploy stage", "Deploys the stage environment."), ("kscript deploy --plan", "Lists the steps a deploy would take: the image it builds, where it goes and the check it waits for."), ("kscript deploy --rollback", "Starts the version that ran before the last deploy again."), ("kscript deploy --upload dist --to v/0.63.0", "Copies dist/ to v/0.63.0 in the deploy folder, then runs the provider's upload steps.")), "environments") { Group = "run" },
             new CliCommand("shell", "kscript shell [--env name]",
                 "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
                 Array.Empty<CliOption>(),
@@ -218,7 +233,7 @@ namespace KScript
                 "Open these docs: a local website with every package, element, command and method, and examples you can run.",
                 new[]
                 {
-                    O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read_json, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
+                    O("--print", "Print the docs as Markdown instead of opening a browser: a page (http, KScript.IO, /guide/types), everything about a name (->map, @read, <for>), or else the best matches for the words. With no words, every page. On when kscript's output goes to another program, such as a coding agent's shell; --no-print serves the website anyway."),
                     O("--port, -p N", "The port to serve the docs on (default 4180, or a free port if that one is taken). Without it, docs this kscript already serves (kscript docs, or kscript serve --with-docs) open where they are instead of starting another server."),
                     O("--syntax kscript|xml", "Show examples as .kscript or XML (default: the project's make.syntax, else .kscript)."),
                     O("--no-open", "Don't open a browser; just print the address."),
@@ -272,15 +287,15 @@ namespace KScript
                 Ex(("kscript repo add acme/kscript-libraries", "Adds a GitHub repository that publishes libraries to this project."), ("kscript lib add acme/kscript-libraries@slugs", "Installs the slugs library from it.")), "projects")
             {
                 Group = "build",
-                Details = "Give a custom publisher as owner/repo or its HTTPS GitHub URL. The command records the repository in .kscript/repos/ beside the nearest kscript.json, or in the current folder outside a project. The built-in catalog " + GitHubProject.Repository + " and public repositories under the trusted GitHub owners waggr-gb and " + GitHubProject.Owner + " are available in every project.",
+                Details = "Give a custom publisher as owner/repo or its HTTPS GitHub URL. The command records the repository in .kscript/repos/ beside the nearest kscript.json, or in the current folder outside a project. The library sources in " + LibrarySources.FileName + " (" + string.Join(", ", LibrarySources.Repositories) + ") and public repositories under the trusted GitHub owners waggr-gb and " + GitHubProject.Owner + " are available in every project.",
             },
             new CliCommand("lib", "kscript lib add <library|owner/repo@library|owner/repo|github-url>\nkscript lib restore",
                 "Install a KScript source library or restore the project's pinned libraries.",
                 Array.Empty<CliOption>(),
-                Ex(("kscript lib add isolink-connect", "Finds a library by name and installs it."), ("kscript lib add " + GitHubProject.Owner + "/isolink-connect@isolink-connect", "Installs a library from one repository, without searching."), ("kscript lib restore", "Installs the libraries kscript.json lists, at their recorded commits.")), "projects")
+                Ex(("kscript lib add isolink-connect", "Finds a library by name and installs it."), ("kscript lib add " + GitHubProject.Repository + "@integer-math", "Installs a library from one repository, without searching."), ("kscript lib restore", "Installs the libraries kscript.json lists, at their recorded commits.")), "projects")
             {
                 Group = "build",
-                Details = "A bare name searches " + GitHubProject.Repository + ", all public repositories under " + GitHubProject.Owner + " and waggr-gb, and repositories registered in this project. Each repository can publish libraries/<name>/ or a matching library manifest at its root. One match installs immediately. For multiple matches, the CLI prints the count and each distinct owner/repo@library name. Rerun lib add with owner/repo@library to install your choice. A qualified name avoids the catalog search and uses GitHub API quota only for the selected publisher. Register another publisher with kscript repo add owner/repo. You can also install a GitHub repository or tree URL directly. The installer prints the import path and records the source and commit in the project's kscript.json. Commit that file so kscript lib restore fetches directly from the recorded repository at that commit.",
+                Details = "A bare name searches the library sources KScript's " + LibrarySources.FileName + " lists (" + string.Join(", ", LibrarySources.Repositories) + "), then repositories registered in this project. Each repository can publish libraries/<name>/ or a matching library manifest at its root, or a provider for run environments in providers/<name>/, which installs into the project's providers folder with no import needed. One match installs immediately. For multiple matches, the CLI prints the count and each distinct owner/repo@library name. Rerun lib add with owner/repo@library to install your choice. A qualified name avoids the catalog search and uses GitHub API quota only for the selected publisher. Register another publisher with kscript repo add owner/repo. You can also install a GitHub repository or tree URL directly. The installer prints the import path and records the source and commit in the project's kscript.json. Commit that file so kscript lib restore fetches directly from the recorded repository at that commit.",
             },
             new CliCommand("compile", "kscript compile [script or folder] [--target mac-arm64,win-x64,linux-x64|all] [--out dist] [--to exe]",
                 "Build programs that run without kscript.",
@@ -309,7 +324,7 @@ namespace KScript
                     O("--model Name", "kscript make controller: fill the resource actions in with the model's records (Post->paginate, ->find_or_fail, ->create, ->update, ->delete)."),
                     O("--policy, --migration, --controller, --seeder, --all", "kscript make model: also make its policy, the migration for its table (with kscript db diff), a resource controller for it, a seeder, or all of them with --component."),
                 },
-                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with Docker files."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions."), ("kscript make model Post --fields \"title: string\" --all", "Makes the Post model with its policy, migration, controller, seeder and component."), ("kscript make mail welcome --vars name", "Makes views/mail/welcome.html, an email's view for @send_mail.")), "projects") { Group = "build" },
+                Ex(("kscript make project my-site", "Makes a new project in my-site, asking what it needs."), ("kscript make project shop --template api --db postgres --docker", "Makes an API project on Postgres, with an environment that runs it in Docker beside Postgres."), ("kscript make route users --api", "Adds an API route for users and its controller."), ("kscript make controller people --resource", "Makes a controller with the index, show, store, update and destroy actions."), ("kscript make model Post --fields \"title: string\" --all", "Makes the Post model with its policy, migration, controller, seeder and component."), ("kscript make mail welcome --vars name", "Makes views/mail/welcome.html, an email's view for @send_mail.")), "projects") { Group = "build" },
             new CliCommand("publish", "kscript publish [model...|queue|sessions] [--syntax kscript|xml] [--force] [--dry-run] [--dir <folder>] [--connection <name>]",
                 "Copy a model a package ships, such as User, Guest or Ownable, into your models folder to change it, or write the migration for the database queue's tables or the database sessions table.",
                 new[]
@@ -371,7 +386,7 @@ namespace KScript
         /// <summary>The headings of kscript --help, in order, with the commands under each.</summary>
         public static readonly IReadOnlyList<(string Group, string[] Commands)> Groups = new[]
         {
-            ("run", new[] { "run", "shell", "test", "watch" }),
+            ("run", new[] { "run", "env", "deploy", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
             ("data", new[] { "db" }),
@@ -386,7 +401,7 @@ namespace KScript
         {
             O("-h, --help", "Show help: kscript help <command> (or kscript <command> --help) shows one command."),
             O("--version", "Show the version of kscript."),
-            O("--env name", "The environment for $config: lays kscript.<name>.json over kscript.json, reads .env.<name> and sets KSCRIPT_ENV."),
+            O("--env name", "The environment: lays kscript.<name>.json over kscript.json, reads .env.<name>, sets KSCRIPT_ENV and, with environments/<name>.kscript, runs the project the way it says. --env none means no environment."),
             O("--ansi | --no-ansi", "Force colours on, or turn them off. NO_COLOR and FORCE_COLOR do the same."),
             O("--stack-trace", "Show the .NET exception and stack trace behind an error (also KSCRIPT_STACK_TRACE=1)."),
             O("--timings [file.json]", "Time the command and show where the time went: each phase, the calls that took longest and how often each ran. A file also saves them: timings.json for the numbers, timings.trace.json for Perfetto or chrome://tracing, timings.speedscope.json for speedscope."),

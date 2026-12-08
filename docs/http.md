@@ -174,7 +174,7 @@ kscript {
   import KScript.IO
   import KScript.Http
 
-  fn all() => @read_json(./data/people.json)
+  fn all() => @read(./data/people.json)
   fn find(id: int) => @all()->find(fn(p) => $p.id == $id)
 
   fn index(query: map) {
@@ -249,7 +249,7 @@ import KScript.Storage
 fn store(files: map) {
   $avatar = ($files.avatar ?? [])->first() ?? @abort(422, message: 'Choose a picture.')
   if !$avatar.type->starts_with('image/') => return @redirect_back('/profile')
-  @storage(data)->write_bytes("avatars/{ @uuid() }.png", $avatar.bytes)
+  @storage(data)->write("avatars/{ @uuid() }.png", $avatar.bytes)
   return @redirect('/profile')
 }
 ```
@@ -347,7 +347,7 @@ kscript {
 }
 ```
 
-A `base64` body, such as `@response(@read_bytes(./logo.png), type: 'image/png')`, sends the original bytes. Its content type is `application/octet-stream` unless you give one.
+A `base64` body, such as `@response(@read(./logo.png, as: bytes), type: 'image/png')`, sends the original bytes. Its content type is `application/octet-stream` unless you give one.
 
 To stop a request from anywhere, call `@abort()`: `@abort(404)` or `@abort(403, message: 'Admins only')`. It works in a controller, a function it calls, or middleware, and `try` doesn't catch it.
 
@@ -394,6 +394,23 @@ A request whose body can't be read answers `413` when it is over a size or field
 ## Views
 
 `@view('people/show', person: $p)` renders `views/people/show.html` (or `.md`). If that file doesn't exist, it renders `people/show.html` in the site folder. You may leave off the extension. The named values become the view's variables, and `$request` is there too. Views are ordinary pages, so layouts, components, `<include>` and `<live>` all work in them.
+
+```kscript
+// controllers/people.kscript
+import KScript.Http
+
+fn show(id: int) {
+  $person = { id: $id, name: 'Joan Clarke' }
+  return @view('people/show', person: $person)
+}
+```
+
+```html
+<!-- views/people/show.html -->
+<h1>{ $person.name }</h1>
+```
+
+A request for `/people/7` runs `show(7)`, which fills the view in and answers `200` with `<h1>Joan Clarke</h1>`.
 
 The `views` folder is never served as pages, because a view needs its controller's data.
 
@@ -548,7 +565,7 @@ kscript {
   import KScript.IO
 
   fn show(id: int) {
-    $person = @read_json(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
+    $person = @read(./data/people.json)->find(fn(p) => $p.id == $id) ?? @abort(404)
     @etag($person.updated_at)
     return @view('people/show', person: $person)
   }
@@ -567,9 +584,32 @@ To tag every route at once, put `etag` in `http.middleware`, or in a group:
 
 `cache:` on a route, or the `cache_control` middleware, sets `Cache-Control` on successful `GET` answers and on `304`s. A number alone is a public max-age in seconds, so `cache: 300` gives `public, max-age=300`. Otherwise, list the directives: `public`, `private`, `no-cache`, `no-store`, `no-transform`, `must-revalidate`, `proxy-revalidate`, `must-understand`, `immutable`, `max-age=`, `s-maxage=`, `stale-while-revalidate=` and `stale-if-error=`. A directive the browser wouldn't understand is an error when the route file loads. A header the controller sets itself, with `->with(cache: 'no-store')`, wins.
 
+```kscript
+// routes.kscript
+import KScript.Http
+import "controllers/menu.kscript" as menu
+
+Routes {
+  Get(path: /prices, to: @menu.prices, cache: 300)                     // Cache-Control: public, max-age=300
+  Get(path: /basket, to: @menu.basket, cache: 'private, no-cache')     // only the visitor's browser keeps it, and asks again each time
+}
+```
+
 ### Answers kept on the server
 
 `cache_response:5m` keeps whole `200` answers to `GET` in KScript.Cache's memory store for that long, by URL, and answers again from memory without running the controller. Answers carry `X-Cache: HIT` or `MISS`.
+
+```kscript
+// routes.kscript
+import KScript.Http
+import "controllers/menu.kscript" as menu
+
+Routes {
+  Get(path: /today, to: @menu.today, middleware: 'cache_response:5m')
+}
+```
+
+The first request for `/today` runs `today()` and answers with `X-Cache: MISS`. For the next five minutes, the same request is answered from memory with `X-Cache: HIT`, and `today()` doesn't run.
 
 So that one person's answer is never given to another, a request with an `Authorization` header or any cookie (a session, a login) always runs the controller and is never kept. Neither is an answer that sets a cookie, starts a session (a form's CSRF token does) or is marked `private` or `no-store`. That makes `cache_response` right for public pages and API answers read without cookies, while a signed-in visitor's page is always made fresh.
 
@@ -679,6 +719,21 @@ fn show(report: map) {
 - `@response($answer)` given a response returns it as it is, with its status, and `@response($answer, status: 410)` changes the status.
 
 `kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with(headers: { Server: 'my-app' })`.
+
+Here a controller saves a visitor's choice of theme, answers `201` with a header of its own, and keeps the choice in a cookie for 30 days that the page's own JavaScript may read:
+
+```kscript
+// controllers/settings.kscript
+import KScript.Http
+
+fn theme() {
+  return @response({ theme: 'dark' })->with(
+    status: 201,                                               // .status is 201
+    headers: { 'X-Shop': 'tea-room' },                         // ->header('X-Shop') is 'tea-room'
+    cookie: @cookie('theme', 'dark', expires: 30d, not http_only),   // Set-Cookie: theme=dark; Path=/; Max-Age=2592000; SameSite=Lax
+  )
+}
+```
 
 ## Calling your own API
 

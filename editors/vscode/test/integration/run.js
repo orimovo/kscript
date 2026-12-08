@@ -8,7 +8,7 @@ const os = require('os');
 const { runTests } = require('@vscode/test-electron');
 
 (async () => {
-  const server = path.resolve(process.argv[2] || path.join(__dirname, '../../../../KScriptApp/bin/Release/net8.0/KScript.dll'));
+  const server = path.resolve(process.argv[2] || path.join(__dirname, '../../../../KScriptApp/bin/Release/net10.0/KScript.dll'));
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'kscript-vscode-'));
   fs.mkdirSync(path.join(workspace, '.vscode'));
   fs.writeFileSync(path.join(workspace, '.vscode', 'settings.json'), JSON.stringify({ 'kscript.server.path': server }));
@@ -19,7 +19,7 @@ const { runTests } = require('@vscode/test-electron');
     "import KScript.Data\nmodel License(key: 'key_hash', hidden: [key_hash,]) {\n  key_hash: string\n  owner_id: string\n}\n");
   fs.writeFileSync(path.join(workspace, 'snippets.txt'), '\n');
   // Scripts for the Run command: one that works, one that stops on its second line, and a test file.
-  fs.writeFileSync(path.join(workspace, 'writes.kscript'), "import KScript.IO\n@write_text('ran.txt', 'it ran')\n");
+  fs.writeFileSync(path.join(workspace, 'writes.kscript'), "import KScript.IO\n@write('ran.txt', 'it ran')\n");
   fs.writeFileSync(path.join(workspace, 'stops here.kscript'), "import KScript.IO\n@files('missing folder')\n");
   fs.writeFileSync(path.join(workspace, 'cart.test.kscript'),
     "test(name: \"starts empty\") {\n  expect(0, equals: 0)\n}\ntest(name: \"fails\") {\n  expect(1, equals: 2)\n}\n");

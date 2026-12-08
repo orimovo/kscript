@@ -31,9 +31,9 @@
       "description": "Add KScript.Cache configuration and cache helpers."
     },
     "docker": {
-      "question": "Add Docker (a Dockerfile and compose.yaml)?",
+      "question": "Run it in Docker, through an environment?",
       "default": false,
-      "description": "Add a Dockerfile and compose.yaml (with the database server, for postgres and mysql)."
+      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the app in Docker, beside its database when it has one, and install the providers it uses with kscript lib add."
     },
     "port": {
       "question": "Which port should kscript serve use?",
@@ -42,10 +42,10 @@
     }
   },
   // kscript make kits run in the new project once its files are written.
-  "make": ["{{#if auth}}auth{{/if}}"],
+  "make": ["{{#if auth}}auth{{/if}}", "{{#if docker}}docker{{/if}}"],
   // Printed after the project is made. Lines that come out empty are left out.
   "notes": [
-    "{{#if db in postgres, mysql}}the app connects to {{ db }} using the settings in kscript.json (DATABASE_URL can override them, through config{{ ext }}){{#if docker}}, and docker compose up starts the database too{{/if}}. kscript test uses SQLite in memory, so tests need no database server.{{/if}}"
+    "{{#if db in postgres, mysql}}the app connects to {{ db }} using the settings in kscript.json (DATABASE_URL can override them, through config{{ ext }}){{#if docker}}, and kscript run --env docker starts the database too{{/if}}. kscript test uses SQLite in memory, so tests need no database server.{{/if}}"
   ],
   // Printed after the project is made, under "Next:". Lines that come out empty are left out.
   "next": [
@@ -53,7 +53,7 @@
     "kscript routes          list the routes in routes/",
     "kscript test            run the tests in tests/",
     "kscript check           check every page and script",
-    "{{#if docker}}docker compose up       run the app{{#unless db in sqlite, none}} and its database{{/unless}} in containers{{/if}}",
+    "{{#if docker}}kscript run --env docker  run the app{{#unless db in sqlite, none}} and its database{{/unless}} in Docker{{/if}}",
     "kscript ide install     add the KScript extension to VS Code (the project also recommends it)"
   ]
 }

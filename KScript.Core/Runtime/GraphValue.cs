@@ -11,16 +11,35 @@ namespace KScript.Runtime
     /// A graph: nodes joined by edges, each edge carrying a value (a plain weight, a record, or nothing). Written as a
     /// <c>```graph</c> block, made from pairs with <c>$pairs as graph</c>, or built with <c>-&gt;add()</c> and
     /// <c>-&gt;connect()</c>. Nodes are any values and match with <c>===</c>, as set items do, and keep the order they
-    /// were added in, as edges do. A graph never changes: every method gives a new graph that shares what it can with
-    /// the old one. Two-way graphs (<c>--</c>) keep each edge once and read it from either end; one-way graphs
+    /// were added in, as edges do. <c>-&gt;add()</c>, <c>-&gt;connect()</c>, <c>-&gt;disconnect()</c> and <c>-&gt;remove()</c>
+    /// change the graph they are called on, as setting a map's field changes the map (see <see cref="Become"/>); every
+    /// other method gives a new graph that shares what it can with the old one. Two-way graphs (<c>--</c>) keep each edge once and read it from either end; one-way graphs
     /// (<c>-&gt;</c>, or <c>graph(directed)</c>) keep the direction.
     /// </summary>
-    public sealed class GraphValue : IKObject, IEnumerable<object>
+    public sealed class GraphValue : IKObject, IEnumerable<object>, IOwned
     {
+        // Who holds the graph, so a change to one that two variables hold copies it first (see Ownership).
+        private object owner;
+
+        object IOwned.Owner
+        {
+            get => owner;
+            set => owner = value;
+        }
+
+        bool IOwned.Holds
+        {
+            get => false;
+            set { }
+        }
+
+        /// <summary>Another graph holding the same nodes and edges. The parts never change, so they are shared.</summary>
+        internal GraphValue Copy() => new GraphValue(nodeAt, nodes, nextNode, edges, edgeAt, nextEdge, positions, Directed, NodeType, EdgeType) { indexed = indexed };
+
         private static readonly IEqualityComparer<object> Same = SetValue.ItemComparer.Instance;
 
-        /// <summary>The empty two-way graph.</summary>
-        public static readonly GraphValue Empty = new GraphValue(
+        /// <summary>The empty two-way graph each new graph starts from. Never handed out, since a script can change a graph it holds.</summary>
+        private static readonly GraphValue Empty = new GraphValue(
             ImmutableDictionary.Create<object, long>(Same), ImmutableSortedDictionary<long, object>.Empty, 0,
             ImmutableSortedDictionary<long, GraphEdge>.Empty, ImmutableDictionary.Create<EdgeKey, long>(EdgeKey.Comparer), 0,
             ImmutableDictionary.Create<object, Position>(Same), false, null, null);
@@ -36,13 +55,13 @@ namespace KScript.Runtime
             public Dictionary<string, object> ToValue() => new Dictionary<string, object>(StringComparer.Ordinal) { ["x"] = X, ["y"] = Y };
         }
 
-        private readonly ImmutableDictionary<object, long> nodeAt;
-        private readonly ImmutableSortedDictionary<long, object> nodes;
-        private readonly long nextNode;
-        private readonly ImmutableSortedDictionary<long, GraphEdge> edges;
-        private readonly ImmutableDictionary<EdgeKey, long> edgeAt;
-        private readonly long nextEdge;
-        private readonly ImmutableDictionary<object, Position> positions;
+        private ImmutableDictionary<object, long> nodeAt;
+        private ImmutableSortedDictionary<long, object> nodes;
+        private long nextNode;
+        private ImmutableSortedDictionary<long, GraphEdge> edges;
+        private ImmutableDictionary<EdgeKey, long> edgeAt;
+        private long nextEdge;
+        private ImmutableDictionary<object, Position> positions;
         private Indexed indexed;
 
         private GraphValue(ImmutableDictionary<object, long> nodeAt, ImmutableSortedDictionary<long, object> nodes, long nextNode,
@@ -87,9 +106,28 @@ namespace KScript.Runtime
         public IEnumerable<GraphEdge> Edges => edges.Values;
 
         /// <summary>An empty graph of the given kind.</summary>
-        public static GraphValue Of(bool directed, string nodeType = null, string edgeType = null) =>
-            directed == Empty.Directed && nodeType == null && edgeType == null ? Empty
-                : new GraphValue(Empty.nodeAt, Empty.nodes, 0, Empty.edges, Empty.edgeAt, 0, Empty.positions, directed, nodeType, edgeType);
+        public static GraphValue Of(bool directed = false, string nodeType = null, string edgeType = null) =>
+            new GraphValue(Empty.nodeAt, Empty.nodes, 0, Empty.edges, Empty.edgeAt, 0, Empty.positions, directed, nodeType, edgeType);
+
+        /// <summary>
+        /// This graph changed to hold what <paramref name="next"/> holds (made from it by a method that gives a new
+        /// graph), for <c>$graph-&gt;connect(a, b)</c>: every variable holding this graph sees the change, as with a map.
+        /// The parts are shared with <paramref name="next"/>, which never changes, so this costs nothing to copy.
+        /// </summary>
+        internal GraphValue Become(GraphValue next)
+        {
+            if (ReferenceEquals(next, this)) return this;
+            if (ReferenceEquals(this, Empty)) throw new InvalidOperationException("The shared empty graph can't change.");
+            nodeAt = next.nodeAt;
+            nodes = next.nodes;
+            nextNode = next.nextNode;
+            edges = next.edges;
+            edgeAt = next.edgeAt;
+            nextEdge = next.nextEdge;
+            positions = next.positions;
+            indexed = null;
+            return this;
+        }
 
         /// <summary>The same nodes and edges, remembered with these types (each already converted).</summary>
         public GraphValue WithTypes(string nodeType, string edgeType) => nodeType == NodeType && edgeType == EdgeType ? this

@@ -16,6 +16,19 @@ namespace KScript.Language.Tests
 
         private static MarkupElement Root(string text) => Assert.Single(Code(text).RootElements);
 
+        [Theory]
+        [InlineData("error TooBig extends Validation {}\n")]
+        [InlineData("error TooBig {}\n")]
+        [InlineData("model Box {}\n")]
+        public void AnEmptyBlockKeepsItsContentBetweenTheBraces(string source)
+        {
+            // The formatter and the checker find a block's '{' from its content; an empty {} used to report its
+            // content at the end of the line, as if there were no block.
+            MarkupElement e = Assert.Single(Root(source).ChildElements);
+            int open = source.IndexOf('{');
+            Assert.Equal(new KScript.Syntax.Text.TextSpan(open + 1, 0), e.ContentSpan);
+        }
+
         [Fact]
         public void ConditionalThrowKeepsTheGuardAndErrorFieldsAtTheirOriginalPositions()
         {
@@ -170,10 +183,45 @@ namespace KScript.Language.Tests
         [InlineData("if $ready => for x in $xs { echo $x }", "A one-line if does one simple statement")]
         [InlineData("if $ready => if $other => echo 'both'", "A one-line if does one simple statement")]
         [InlineData("if $ready => echo 'a' else => echo 'b'", "Put else on a new line")]
+        // The arrow left out, or then in its place: did you mean =>?
+        [InlineData("if $tie == null break", "Did you mean =>?")]
+        [InlineData("if $x return 5", "Did you mean =>?")]
+        [InlineData("if $done $count = 0", "Did you mean =>?")]
+        [InlineData("if $done @start()", "Did you mean =>?")]
+        [InlineData("if not $ok throw NotFound \"gone\"", "Did you mean =>?")]
+        [InlineData("if $a and $b echo 'both'", "Did you mean =>?")]
+        [InlineData("if $kind == model return", "Did you mean =>?")]
+        [InlineData("if $names->any(fn(n) => $n == 'ada') echo 'found'", "Did you mean =>?")]
+        [InlineData("if $a => echo 'a'\nelse echo 'b'", "Did you mean =>? Write => before what the one-line else does")]
+        [InlineData("if $ready then echo 'yes'", "A one-line if writes => where other languages write then")]
+        [InlineData("if $ready then { echo 'yes' }", "Drop then")]
         public void OneLineIfMistakes(string source, string message)
         {
             MarkupDocument doc = CodeParser.Parse(source);
             Assert.Contains(doc.Diagnostics, d => d.Message.Contains(message, StringComparison.Ordinal));
+        }
+
+        [Theory]
+        // Words that join a condition take the next word as theirs, so no arrow is missing.
+        [InlineData("if $kind == model => return", "kscript { if(test: $kind == model) { return } }")]
+        [InlineData("if $a and $b => break", "kscript { if(test: $a and $b) { break } }")]
+        [InlineData("if $a and not $b => break", "kscript { if(test: $a and not $b) { break } }")]
+        [InlineData("if $x is error => continue", "kscript { if(test: $x is error) { continue } }")]
+        [InlineData("if $name in $names => continue", "kscript { if(test: $name in $names) { continue } }")]
+        [InlineData("if $a ?? $b => echo 'set'", "kscript { if(test: $a ?? $b) { echo(value: 'set') } }")]
+        [InlineData("if $a and\n  $b {\n  break\n}", "kscript { if(test: $a and\n  $b) { break } }")]
+        public void ConditionsThatJoinWordsStayWhole(string source, string shape)
+        {
+            Assert.Equal(shape, Shape(Root(source)));
+        }
+
+        [Fact]
+        public void MissingArrowStillReadsTheStatement()
+        {
+            // The statement is read as the one-line body, so the rest of the line is checked as usual.
+            MarkupDocument doc = CodeParser.Parse("if $tie == null break");
+            Assert.Single(doc.Diagnostics);
+            Assert.Equal("kscript { if(test: $tie == null) { break } }", Shape(Assert.Single(doc.RootElements)));
         }
 
         [Fact]

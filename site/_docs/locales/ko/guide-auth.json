@@ -165,6 +165,8 @@
 "MZgs8zdpkbT48imoZ8HNBJ":"페이지",
 "M_ypkRPtVITQ1a-x_JDC5f":"앱",
 "Mbj0XhUAwrKfCvCU5cLw-2":"리소스",
+"MiP9YeBty4a2HYWFgU0eMD":"서버를 다시 시작하면 대기 중인 세리머니는 버려집니다. 워커를 여러 개 쓰면 두 단계를 같은 워커로 보내세요. 계정과 완료된 자격 증명은 인증 저장소에 남습니다.",
+"MkmgQnTNj-Ei-LHeX8lyLS":"커스텀 브라우저 UI에서는 새 계정을 만들 때 <code>{}</code>을 <code>application/json</code> 형식으로 <code>/_ks/passkeys/signup/options</code>에 POST하고, 자격 증명을 추가할 때는 <code>/_ks/passkeys/register/options</code>, 로그인할 때는 <code>/_ks/passkeys/login/options</code>를 사용합니다. 반환된 공개 키 옵션은 브라우저의 credentials API와 함께 사용하세요. 생성된 자격 증명 JSON은 같은 경로, 같은 origin과 세션에서 <code>verify</code>로 POST합니다. 검증에 성공하면 <code>{&quot;ok&quot;:true}</code>을 반환하며, 로그인의 경우 이동할 대상이 <code>redirect</code>에 포함됩니다. 각 챌린지는 5분 후에 만료되며, 한 번만 검증할 수 있고 발급한 프로세스에서만 검증할 수 있습니다.",
 "NXDh5WUec0m-qTK91dX8Yn":"세션으로 로그인한 사용자만.",
 "NkLMt1mgjzpdi4eVWDdokz":"<a href=\"#failed-sign-ins\">실패한 로그인</a>",
 "NnZYmRQ7njwZqRG5vh5393":"이 이메일과 비밀번호를 가진 사용자, 또는 <code>null</code>. <code>@attempt</code>와 달리 로그인시키거나 실패를 세지 않아요.",

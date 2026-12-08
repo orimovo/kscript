@@ -131,8 +131,24 @@ namespace KScript.Language.Agents
             return Directory.Exists(full) ? full : Path.GetDirectoryName(full);
         }
 
-        /// <summary>True when the project has agent docs, so the editor should keep them up to date.</summary>
-        public static bool IsEnabled(string root) => root != null && Directory.Exists(Path.Combine(root, Folder));
+        /// <summary>
+        /// True when the project has agent docs, so the editor should keep them up to date: a .kscript/agents folder, or
+        /// an AGENTS.md that kscript wrote (a fresh clone has only that, since .kscript is gitignored).
+        /// </summary>
+        public static bool IsEnabled(string root)
+        {
+            if (root == null) return false;
+            if (Directory.Exists(Path.Combine(root, Folder))) return true;
+            try
+            {
+                string agents = Path.Combine(root, AgentsFile);
+                return File.Exists(agents) && File.ReadAllText(agents).Contains("<!-- kscript agents: begin", StringComparison.Ordinal);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
 
         #region Reading the project
 
@@ -533,7 +549,7 @@ namespace KScript.Language.Agents
               return $tasks->filter(fn(t) => not $t.done)->take($limit)
             }
 
-            $tasks = @exists('tasks.json') ? @read_json('tasks.json', as: Task[]) : []
+            $tasks = @exists('tasks.json') ? @read('tasks.json', as: Task[]) : []
             $count = 0 // declare, and change, with $ on the left
             for task in @open_tasks($tasks) {
               $count += 1
@@ -544,7 +560,7 @@ namespace KScript.Language.Agents
               _ => echo "{$count} open"
             }
             try {
-              @write_json('done.json', $tasks->filter(fn(t) => $t.done))
+              @write('done.json', $tasks->filter(fn(t) => $t.done))
             } catch err when $err.type == 'IO' {
               throw Validation "Could not save: { $err.message }"
             }
@@ -572,7 +588,7 @@ namespace KScript.Language.Agents
         internal const string Mistakes = """
             - Leaving out `$` when reading (`$count`, not `count`), or adding it when setting (`count = 1`, not `$count = 1`).
             - Write `and` and `or` for Boolean combinations. Use `not` or `!` to negate a condition, or `->!method()` to negate a method result.
-            - Calling your own fn without `@`, or calling a package command without its `import` (`@read_json` needs `import KScript.IO`).
+            - Calling your own fn without `@`, or calling a package command without its `import` (`@read` needs `import KScript.IO`).
             - Inventing methods from other languages (`.length`, `.push()` on a string, `len()`): methods use `->` and are listed per package.
             - `else` after a branch that returns, breaks or continues: return early instead (KS6001).
             - Declaring a type in the file that uses it, or several in one file: each type, model, enum and error type gets its own file (`types/`, `models/`, `errors/`, request bodies in `requests/`), named after it in kebab-case, and the files that use it import it (KS6008).
@@ -839,8 +855,13 @@ namespace KScript.Language.Agents
             project = Read(root, catalog, format, skip);
             IReadOnlyDictionary<string, string> files = Render(project, catalog);
             var changed = new List<string>();
+            // The first time .kscript is made, the project's .gitignore gets the editor and kscript folders.
+            if (!check && ProjectIgnore.BeforeGeneratedFolder(project.Root)) changed.Add(".gitignore");
+            // When .kscript is gitignored, each machine writes its own .kscript/agents, so --check (CI) looks at AGENTS.md alone.
+            bool local = check && ProjectIgnore.Lists(project.Root, ProjectConfig.GeneratedFolder);
             foreach (var (relative, text) in files)
             {
+                if (local && relative.StartsWith(ProjectConfig.GeneratedFolder + "/", StringComparison.Ordinal)) continue;
                 string path = Path.Combine(project.Root, relative);
                 string old = File.Exists(path) ? File.ReadAllText(path) : null;
                 if (relative != AgentsFile) old = old?.Replace("\r\n", "\n");
@@ -857,7 +878,7 @@ namespace KScript.Language.Agents
             }
 
             string packagesFolder = Path.Combine(project.Root, Folder, "packages");
-            if (Directory.Exists(packagesFolder))
+            if (!local && Directory.Exists(packagesFolder))
             {
                 foreach (string stale in Directory.GetFiles(packagesFolder, "KScript.*.md").OrderBy(path => path, StringComparer.Ordinal))
                 {

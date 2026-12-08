@@ -31,6 +31,7 @@ namespace KScript.Runtime
         private static readonly FieldInfo StepLimitField = typeof(Interpreter).GetField(nameof(Interpreter.stepLimit), Any);
         private static readonly MethodInfo ImportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ImportNumber), Any);
         private static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
+        private static readonly MethodInfo OwnListMethod = typeof(FastBlocks).GetMethod(nameof(OwnList), Any);
         private static readonly MethodInfo ItemsFitMethod = typeof(FastBlocks).GetMethod(nameof(ItemsFit), Any);
         private static readonly MethodInfo WritableMethod = typeof(FastBlocks).GetMethod(nameof(Writable), Any);
         private static readonly MethodInfo ExportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ExportNumber), Any);
@@ -477,6 +478,31 @@ namespace KScript.Runtime
             return (kinds & ~allowed) == 0;
         }
 
+        /// <summary>A list as plain as the copy takes one: made by a script, or a copy a change made (see Ownership).</summary>
+        private static Expression PlainList(Expression o) =>
+            Expression.OrElse(Expression.TypeEqual(o, typeof(List<object>)), Expression.TypeEqual(o, typeof(WritableList)));
+
+        /// <summary>A map as plain as a script makes one, or a copy a change made (see Ownership).</summary>
+        private static Expression PlainMap(Expression o) =>
+            Expression.OrElse(Expression.TypeEqual(o, typeof(Dictionary<string, object>)), Expression.TypeEqual(o, typeof(WritableMap)));
+
+        /// <summary>
+        /// Before a copy that sets items of a list variable starts: the list made the variable's own (see Ownership),
+        /// in the first of its cells that holds it, else in the scope, so the copy can set its items in place.
+        /// </summary>
+        private static void OwnList(Env env, int[] slots, string name)
+        {
+            Cell[] cells = env.Slots;
+            foreach (int slot in slots)
+            {
+                if (slot < 0 || slot >= cells.Length || ReferenceEquals(cells[slot].O, Unset)) continue;
+                object value = ScopeVariables.Read(cells[slot].O);
+                if (Ownership.Copies(value) && !Ownership.Owns(Ownership.Variable, value)) cells[slot].O = Ownership.Writable(Ownership.Variable, value);
+                return;
+            }
+            env.Scope.WritableVariable(name, out _);
+        }
+
         private static object ImportObject(Env env, string name) =>
             env.Scope.TryGet(name, out object value) && value is not IDeclaredType ? value : Unset;
 
@@ -486,7 +512,7 @@ namespace KScript.Runtime
         {
             for (int k = 0; k < names.Length; k++)
             {
-                if (env.Scope.TryGet(names[k], out object stored, includeMethods: true) && Values.Unwrap(stored) is ICallable) return false;
+                if (env.Scope.TryGetFunction(names[k], out _)) return false;
                 if (!module.Commands.TryGetValue(names[k], out CommandDefinition found) || found != commands[k]) return false;
             }
             if (methods < 0) return true;
@@ -604,11 +630,15 @@ namespace KScript.Runtime
             int targets = nest.Targets.Count;
             nest.Method.Rewrite = id => Rewrite(nest, lex, t, id, targets, set.Length);
 
-            // And the first copy's side of its return.
-            foreach (FVar v in set)
+            // And the first copy's side of its return. A list whose items the second copy sets may have been made its
+            // variable's own there (see OwnList), a copy in its cell, so it is read back too.
+            IEnumerable<int> reread = set.Select(v => v.Slot).Concat(nest.Slots.Values
+                .Where(v => !v.Assigned && v.Kind == FKind.List && nest.ItemsSet.ContainsKey(v.Name))
+                .SelectMany(v => v.Outer ?? new[] { v.Slot }));
+            foreach (int slot in reread.Distinct().Where(slot => slot >= 0 && slot < t.O.Length && t.O[slot] != null))
             {
-                back.Add(Expression.Assign(t.O[v.Slot], CellField(t, v.Slot, CellO)));
-                back.Add(Expression.Assign(t.D[v.Slot], CellField(t, v.Slot, CellD)));
+                back.Add(Expression.Assign(t.O[slot], CellField(t, slot, CellO)));
+                back.Add(Expression.Assign(t.D[slot], CellField(t, slot, CellD)));
             }
             foreach (FLoop loop in nest.Loops.Values)
             {
@@ -745,6 +775,9 @@ namespace KScript.Runtime
                     code.Add(TakeNumber(v, outside, nest, demoted));
                     continue;
                 }
+                // A list the copy sets items of is made its variable's own first (see Ownership), copied if need be.
+                if (v.Kind == FKind.List && nest.ItemsSet.ContainsKey(v.Name))
+                    code.Add(Expression.Call(OwnListMethod, nest.Env, Expression.Constant(Array.Empty<int>()), name));
                 code.Add(Expression.Assign(held, Expression.Call(ImportObjectMethod, nest.Env, name)));
                 if (v.Kind == FKind.Obj)
                 {
@@ -753,7 +786,7 @@ namespace KScript.Runtime
                 }
                 else
                 {
-                    code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(held, typeof(List<object>))), failed));
+                    code.Add(Expression.IfThen(Expression.Not(PlainList(held)), failed));
                     code.Add(Expression.Assign(v.Local(nest), Expression.Call(AsListMethod, held)));
                 }
             }
@@ -767,6 +800,9 @@ namespace KScript.Runtime
                 foreach (FVar v in nest.Slots.Values.OrderBy(v => v.Slot))
                 {
                     if (!Needed(v, loop) || (v.Kind == FKind.Obj || v.HasBox) != objects) continue;
+                    // A list the copy sets items of is made its variable's own first (see Ownership), copied if need be.
+                    if (v.Kind == FKind.List && nest.ItemsSet.ContainsKey(v.Name))
+                        code.Add(Expression.Call(OwnListMethod, nest.Env, Expression.Constant(v.Outer != null && !v.Assigned ? v.Outer : new[] { v.Slot }), Expression.Constant(v.Name)));
                     // One the nest never sets may be the scope's, with its slot here left empty.
                     Expression number = CellOf(nest, v.Slot, CellD);
                     if (v.Outer != null && !v.Assigned)
@@ -788,7 +824,7 @@ namespace KScript.Runtime
                                 Expression.Condition(Expression.ReferenceEqual(held, NumberTag), Expression.Call(BoxNumber, number), held)));
                             break;
                         default:
-                            code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(held, typeof(List<object>))), failed));
+                            code.Add(Expression.IfThen(Expression.Not(PlainList(held)), failed));
                             code.Add(Expression.Assign(v.Local(nest), Expression.Call(AsListMethod, held)));
                             break;
                     }
@@ -1145,6 +1181,7 @@ namespace KScript.Runtime
                     run.N.Changed = true;
                 }
                 FVal value = v.Indexes ? Indexing(node.Value, ctx, lex, run) : FastExpr(node.Value, ctx, lex, run);
+                value = SharedVal(value, run);
                 if (op != "=")
                 {
                     // Text joined on with +=, say: not a loop of numbers.
@@ -1159,11 +1196,18 @@ namespace KScript.Runtime
             if (op == "=" && target is IndexNode index && root is VariableNode or IdentifierNode && !(root is IdentifierNode { Name: "this", Span.Length: 0 })
                 && !Interpreter.MayBeCompound(index.Target))
             {
-                FVal value = FastExpr(node.Value, ctx, lex, run);
+                // Only a list variable's own items are set here (see Ownership): a list inside it is left to the first copy.
+                if (index.Target is not (VariableNode or IdentifierNode)) throw NotFast.Instance;
+                FVal value = SharedVal(FastExpr(node.Value, ctx, lex, run), run);
                 string through = ((root as VariableNode)?.Name ?? ((IdentifierNode)root).Name);
                 run.N.ItemsSet[through] = run.N.ItemsSet.GetValueOrDefault(through) | 1 << (int)value.Type;
                 FVal of = FastExpr(Interpreter.AssignedThrough(index.Target), ctx, lex, run);
                 Expression list = AsList(of, run);
+                // The list is the variable's own, made so as the copy started (see OwnList), unless something has
+                // shared it since ($copy = $list): then the first copy takes over, and copies it.
+                run.Code.Add(Expression.IfThen(Expression.Not(Expression.AndAlso(Expression.TypeEqual(list, typeof(WritableList)),
+                    Expression.ReferenceEqual(Expression.Field(Expression.Convert(list, typeof(WritableList)), typeof(WritableList).GetField("Owner", Any)),
+                        Expression.Constant(Ownership.Variable)))), run.Fail));
                 ParameterExpression i = Index(Indexing(index.Index, ctx, lex, run), run, out _, out _), n = run.Temp(typeof(long));
                 Expression boxed = Held(Box(value, run), run), items = ItemsOf(of, list, run);
                 run.Code.Add(Expression.Assign(n, Expression.Convert(Expression.Field(list, ListSize), typeof(long))));
@@ -1451,6 +1495,15 @@ namespace KScript.Runtime
 
         #region Expressions
 
+        /// <summary>A list or other object put in a variable or a list, marked as held there as well (see Ownership.Share).</summary>
+        private static FVal SharedVal(FVal v, FRun run)
+        {
+            if (v.Type is not (FType.List or FType.Obj) || v.Const || v.E is ConstantExpression) return v;
+            Expression held = Held(v.E, run);
+            run.Code.Add(Expression.Call(ShareMethod, Expression.Convert(held, typeof(object))));
+            return new FVal(v.Type, held, v.Elem, v.Const, v.Var, v.Site, v.Real, v.Bound);
+        }
+
         private static Expression Held(Expression e, FRun run)
         {
             if (e is ParameterExpression or ConstantExpression) return e;
@@ -1547,7 +1600,7 @@ namespace KScript.Runtime
             if (v.Type != FType.Obj || v.Const) throw NotFast.Instance;
             Expression o = Held(v.E, run);
             ParameterExpression list = run.Temp(typeof(List<object>));
-            run.Code.Add(Expression.IfThen(Expression.Not(Expression.TypeEqual(o, typeof(List<object>))), run.Fail));
+            run.Code.Add(Expression.IfThen(Expression.Not(PlainList(o)), run.Fail));
             run.Code.Add(Expression.Assign(list, Expression.Call(AsListMethod, o)));
             return list;
         }
@@ -1989,7 +2042,7 @@ namespace KScript.Runtime
                 case CommandCallNode { ArgumentList: not null, Name: "min" or "max" or "abs" or "floor" or "ceil" } command:
                     return BuiltIn(command, ctx, lex, run);
 
-                case MethodCallNode { Name: "count", ArgumentList: not null } count when count.Arguments.Count == 0:
+                case MethodCallNode { Name: "count", ArgumentList: not null, NullSafe: false } count when count.Arguments.Count == 0:
                 {
                     FVal of = FastExpr(count.Target, ctx, lex, run);
                     CountIsCore(run);

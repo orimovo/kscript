@@ -1,0 +1,219 @@
+import KScript.Run
+
+/// What an environment's build function fills in: where the project runs, what
+/// kind of process it is, the providers that come with it, its variables,
+/// settings, steps and health check. Each method returns the setup, so they
+/// chain: $setup->run(in: Host, as: site, port: 8080)->provide([MySql]).
+/// Calling one again changes only what it is given, which is how environment
+/// stage extends production changes one thing.
+type Setup {
+  /// The environment's name, as --env and .env.<name> spell it.
+  name: string
+
+  /// The project's folder, beside kscript.json.
+  root: string
+
+  /// Where the project runs: Host (this machine) or a runtime provider such as
+  /// Docker.
+  runs_in?: any
+
+  /// What kind of process it is: a script that ends, a site (kscript serve), or
+  /// a service that keeps running.
+  runs_as: script|site|service = script
+
+  /// The port a site listens on.
+  port?: int
+
+  /// The name a service runs under.
+  service_name?: string
+
+  /// When a service is started again after it stops.
+  restart: no|on_failure|always|unless_stopped = on_failure
+
+  /// The script to run instead of the project's entry script.
+  entry?: string
+
+  /// The arguments the entry script gets.
+  args: list = []
+
+  /// True to start again when a file changes.
+  reload: bool = false
+
+  /// The providers that come with the environment, in the order they were
+  /// added.
+  providers: list = []
+
+  /// Environment variables to set, by name.
+  variables: map = {}
+
+  /// Environment variables that must be set before anything starts.
+  required: list = []
+
+  /// The .env file to read instead of .env.<name>.
+  env_file?: string
+
+  /// Settings laid over kscript.<name>.json, before config.kscript.
+  settings: map = {}
+
+  /// What runs before the project starts and after it stops: commands as text,
+  /// or functions.
+  before: list = []
+  after: list = []
+
+  /// The health check: { path, every, timeout, tries }.
+  health?: map
+
+  /// The processes providers describe, each a map with name, image, package,
+  /// ports, files, command, variables, data, ready, memory, read_only and
+  /// networks.
+  services: list = []
+
+  /// Where kscript deploy puts the environment: a deploy provider such as
+  /// Server.
+  deploys_to?: any
+
+  /// Where the project runs and what kind of process it is. Only the arguments
+  /// given change.
+  fn run(
+    in: any = null,
+    as: script|site|service? = null,
+    port: int? = null,
+    name: string? = null,
+    restart: no|on_failure|always|unless_stopped? = null,
+    entry: string? = null,
+    args: list? = null,
+    reload: bool? = null,
+  ): Setup {
+    if $in != null => .runs_in = $in
+    if $as != null => .runs_as = $as
+    if $port != null => .port = $port
+    if $name != null => .service_name = $name
+    if $restart != null => .restart = $restart
+    if $entry != null => .entry = $entry
+    if $args != null => .args = $args
+    if $reload != null => .reload = $reload
+    return $this
+  }
+
+  /// Adds providers: a provider type (MySql) or one with its options
+  /// (MySql(version: '8.4')). A provider with the same name as one already
+  /// there replaces it.
+  fn provide(providers: list): Setup {
+    for provider in $providers {
+      $kept = .providers->filter(fn(p) =>
+        $this->name_of($p) != $this->name_of($provider))
+      .providers = $kept + [$provider]
+    }
+    return $this
+  }
+
+  /// Takes out providers an environment it extends added:
+  /// ->without([Postmark]).
+  fn without(providers: list): Setup {
+    $names = $providers->map(fn(p) => $this->name_of($p))
+    .providers = .providers->filter(fn(p) =>
+      not $names->contains($this->name_of($p)))
+    return $this
+  }
+
+  /// Environment variables: set: gives values, require: names ones that must be
+  /// set (in .env.<name> or the machine's environment) before anything starts,
+  /// and file: reads another .env file instead of .env.<name>.
+  fn env(set: map? = null, require: list? = null, file: string? = null): Setup {
+    if $set != null => .variables = .variables + $set
+    if $require != null => .required = (.required + $require)->unique()
+    if $file != null => .env_file = $file
+    return $this
+  }
+
+  /// Settings laid over kscript.<name>.json, before config.kscript: ->config({
+  /// mail: { from: 'shop@example.com' } }).
+  fn config(settings: map): Setup {
+    .settings = $this->merged(.settings, $settings)
+    return $this
+  }
+
+  /// What runs before the project starts and after it stops: a command as text
+  /// ('kscript db migrate --force'), or a function.
+  fn steps(before: list? = null, after: list? = null): Setup {
+    if $before != null => .before = .before + $before
+    if $after != null => .after = .after + $after
+    return $this
+  }
+
+  /// The health check a service is waited for with: ->check(path: '/up', every:
+  /// 30s).
+  fn check(
+    path: string,
+    every: duration = 30s,
+    timeout: duration = 5s,
+    tries: int = 3
+  ): Setup {
+    .health = { path: $path, every: $every, timeout: $timeout, tries: $tries }
+    return $this
+  }
+
+  /// Where kscript deploy puts the environment: ->deploy(to: Server(host:
+  /// 'example.com', folder: '/opt/shop')). The deploy provider builds, ships and
+  /// starts it there.
+  fn deploy(to: any): Setup {
+    .deploys_to = $to
+    return $this
+  }
+
+  /// A process that runs beside the project, described by a provider (or the
+  /// environment itself). image: is what a container runs; package: is what
+  /// must be installed when it runs on the host. files: puts project files
+  /// (or, on a server, the deploy folder's) at paths in the container, read
+  /// only. data: is the folder it keeps its data in, which outlives a new
+  /// container; ready: is a command that succeeds once it takes requests, so
+  /// the project starts after it. memory: caps it ('128m'), read_only keeps it
+  /// from writing anywhere but /tmp, and networks: names networks made outside
+  /// the project that it joins as well.
+  fn service(
+    name: string,
+    image: string? = null,
+    package: string? = null,
+    ports: list = [],
+    files: map = {},
+    command: string? = null,
+    variables: map = {},
+    data: string? = null,
+    ready: string? = null,
+    memory: string? = null,
+    read_only: bool = false,
+    networks: list = [],
+  ): Setup {
+    .services = .services->filter(fn(s) => $s.name != $name) + [{
+      name: $name,
+      image: $image,
+      package: $package,
+      ports: $ports,
+      files: $files,
+      command: $command,
+      variables: $variables,
+      data: $data,
+      ready: $ready,
+      memory: $memory,
+      read_only: $read_only,
+      networks: $networks,
+    }]
+    return $this
+  }
+
+  /// A provider's name: its type's name, for the type itself (MySql) or one
+  /// with options (MySql(version: '8.4')).
+  private fn name_of(provider: any): string => $provider->type() == 'type' ? "{$provider}" : $provider->type()
+
+  /// Settings laid over others, map by map, so { mail: { from: x } } keeps
+  /// mail's other settings.
+  private fn merged(base: map, over: map): map {
+    $result = $base
+    for key, value in $over {
+      $under = $result[$key] ?? null
+      $both_maps = $value->is_a(map) and $under != null and $under->is_a(map)
+      $result[$key] = $both_maps ? $this->merged($under, $value) : $value
+    }
+    return $result
+  }
+}

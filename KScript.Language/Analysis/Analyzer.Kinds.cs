@@ -99,9 +99,64 @@ namespace KScript.Language.Analysis
         /// <c>'Joan' - 1</c>, <c>$names / 2</c>, <c>[1, 2] + 3</c>: arithmetic that stops the script when it runs. Text
         /// that reads as a number (<c>'5' - 1</c>), text joined with + and text repeated with * are all fine.
         /// </summary>
+        /// <summary>
+        /// <c>$a + $b</c> where a type gives its records an operator (<c>operator +(other: Point): Point</c>): the call
+        /// is a use of the operator, the other side must fit its parameter, and the record must be on the left, as the
+        /// run needs. True when one side is such a record, so the other checks of arithmetic don't apply.
+        /// </summary>
+        private bool CheckTypeOperator(BinaryNode binary, ExpressionRegion region)
+        {
+            string op = binary.Operator;
+            TypeShape left = Infer(binary.Left, region);
+            TypeShape right = Infer(binary.Right, region);
+            Symbol OperatorOf(TypeShape shape) =>
+                result.DeclaredMethod(shape, op) is Symbol own && own.DeclaringElement?.GetAttribute("operator") != null ? own : null;
+            bool HasOperators(TypeShape shape) => shape.Methods.Values.Any(m => m.DeclaringElement?.GetAttribute("operator") != null);
+            if (OperatorOf(left) is Symbol declared)
+            {
+                result.References.Add(new SymbolReference(declared, region.Source.ToSource(binary.OperatorSpan), false, false));
+                List<KScript.Runtime.Parameter> parameters = KScript.Runtime.Parameter.ParseList(declared.DeclaringElement.GetAttributeValue("params") ?? string.Empty, out _);
+                string wanted = parameters.FirstOrDefault()?.Type?.Trim();
+                string given = TypeInference.OperandType(right);
+                bool wantsRecord = wanted != null && wanted.Length > 0 && char.IsUpper(wanted[0]);
+                bool wrong = wanted != null && given is not (null or KType.Any)
+                    && (wantsRecord ? given is KType.Number or KType.String or KType.Bool || right.Name != null && right.Name != wanted
+                        : wanted is KType.Number or "int" or "float" && right.Name != null);
+                if (wrong)
+                {
+                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                        $"{left.Name}'s operator {op} takes {Article(wanted)}, but this is {Article(right.Name ?? given)}.");
+                }
+                return true;
+            }
+            if (OperatorOf(right) is not null && left.Name == null && TypeInference.OperandType(left) is KType.Number or KType.String)
+            {
+                Report(region.Source.ToSource(binary.Span), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{right.Name}'s operator {op} runs when the {right.Name} is on the left. Write it the other way round: {region.Source.Value.Substring(binary.Right.Span.Start, binary.Right.Span.Length).Trim()} {op} {region.Source.Value.Substring(binary.Left.Span.Start, binary.Left.Span.Length).Trim()}.");
+                return true;
+            }
+            // 2 * $point where Point has operators but no *: name the ones it has, whichever side it is on.
+            TypeShape owner = left.Name != null && HasOperators(left) ? left : left.Name == null && right.Name != null && HasOperators(right) ? right : null;
+            if (owner != null)
+            {
+                List<string> operators = owner.Methods.Where(m => m.Value.DeclaringElement?.GetAttribute("operator") != null).Select(m => m.Key).Distinct().ToList();
+                // this + $step with the left side unknown: the record on the right has the operator, so nothing is wrong to name.
+                if (operators.Contains(op)) return false;
+                string declares = string.Join(", ", operators);
+                Report(region.Source.ToSource(binary.OperatorSpan), DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{owner.Name} has no operator {op}: it has {declares}. Add one to the type: operator {op}(other: {owner.Name}): {owner.Name} => ...");
+                return true;
+            }
+            return false;
+        }
+
         private void CheckArithmetic(BinaryNode binary, ExpressionRegion region)
         {
             string op = binary.Operator;
+            if (CheckTypeOperator(binary, region))
+            {
+                return;
+            }
             // A date moves only by a duration (or a native type whose operators move it); date - date is a duration.
             if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Date
                 && TypeInference.OperandType(Infer(binary.Right, region)) is string by && (by != KType.String || op == "-")
@@ -309,9 +364,11 @@ namespace KScript.Language.Analysis
                 string called = member.Name == "length" && target.Type is KType.String or KType.List ? "count" : member.Name;
                 bool method = catalog.GetMethods(called, target.Type).Any(m => KType.AcceptsMethod(m.ReceiverType, m.Name, target.Type));
                 string what = target.Type == KType.String ? "Text has" : target.Type == KType.List ? "A list has" : target.Type == KType.Number ? "A number has" : "A true/false value has";
+                // ->map(.trim): a short function calls its item's method as .trim(), so the fix keeps the dot.
+                string call = member.Target is VariableNode { Name: ExpressionParser.ItemParameter } ? $".{called}()" : $"->{called}()";
                 Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
-                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write ->{called}()." : string.Empty),
-                    method && !member.NullSafe ? new[] { new QuickFix($"Change to ->{called}()", new TextChange(at, "->" + called + "()")) } : null);
+                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write {call}." : string.Empty),
+                    method && !member.NullSafe ? new[] { new QuickFix($"Change to {call}", new TextChange(at, call)) } : null);
                 return;
             }
             if (target.Type != KType.Map || target.Name != null || target.Closed || target.Kind != null || target.IsFrozen || member.Name.Length == 0

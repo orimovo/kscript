@@ -39,6 +39,7 @@
 "SIGx2urC2XZGfQqyFfTdHg":"<a href=\"../guide/desktop/handling-events.html\">이벤트 처리</a>",
 "T_tgqN4yp6Tv8NS-WYcfVN":"스타일링",
 "TxmXBG0H6-39rEd0oxNLqp":"<a href=\"../../guide/desktop/inputs.html\" aria-current=\"page\">입력</a>",
+"UAE9nkfKFXdzSOo6DNv9P-":"창은 280 x 160 크기이며 크기를 조절할 수 없습니다. 어두운 테마에서는 시간이 금색으로 표시되고, 둥근 모서리의 <strong>Start</strong> 버튼에 마우스를 올리면 <em>Start brewing</em>이 나타납니다. 클릭하면 텍스트가 <code>Brewing</code>로 바뀝니다.",
 "VQk18_4Sv1iDkQyWfHkw0L":"이벤트 처리 · KScript 문서",
 "Vvz-ZYZwmRZ5pdgRo3205s":"<code>TextBox</code>은 페이지의 <code>@bind</code>와 같은 바인딩 옵션을 받아요. <code>on:</code>은 <code>input</code>(입력할 때마다, 기본값)이고, <code>change</code> 또는 <code>blur</code>(포커스가 벗어나거나 Enter를 누를 때)이에요. <code>trim</code>은 공백을 제거하고, <code>as:</code>(<code>string</code>, <code>int</code>, <code>number</code> 또는 <code>bool</code>)은 값을 해당 타입으로 읽어요. 타입이 맞지 않으면 오류를 표시해요:",
 "WMN-nyqp9nPRiuZIEweKC1":"<a href=\"#building-the-app\">앱 빌드하기</a>",

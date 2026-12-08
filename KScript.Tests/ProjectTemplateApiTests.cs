@@ -154,32 +154,34 @@ public sealed class ProjectTemplateApiTests : IDisposable
     }
 
     [Fact]
-    public void DockerAndAnotherDatabaseAddAComposeFileAndANote()
+    public void DockerAndAnotherDatabaseAddAnEnvironmentWithItsProviders()
     {
         using var parent = new TempSite();
         var (code, output, err) = Make(parent.Root, "shop", "--template", "api", "--db", "Postgres", "--docker");
         Assert.True(code == 0, err);
         string root = Path.Combine(parent.Root, "shop");
-        string compose = File.ReadAllText(Path.Combine(root, "compose.yaml"));
-        Assert.Contains("image: postgres:17-alpine", compose);
-        Assert.Contains("DB_HOST: db", compose);
-        Assert.Contains("DB_PASSWORD: ${DB_PASSWORD:-secret}", compose);
-        Assert.Contains("CMD [\"kscript\", \"serve\", \"--host\", \"0.0.0.0\", \"--port\", \"8080\", \"--migrate\"]", File.ReadAllText(Path.Combine(root, "Dockerfile")));
-        Assert.True(File.Exists(Path.Combine(root, ".dockerignore")));
-        Assert.Contains("up:\n\tdocker compose up --build", File.ReadAllText(Path.Combine(root, "Makefile")));
+        string environment = File.ReadAllText(Path.Combine(root, "environments", "docker.kscript"));
+        Assert.Contains("/// Shop in Docker, beside PostgreSQL.\n/// Run it with kscript run --env docker.", environment);
+        Assert.Contains("->run(in: Docker(mount), as: site, port: 8080, reload)", environment);
+        Assert.Contains("->provide([Postgres(database: 'shop', user: 'shop')])", environment);
+        Assert.True(File.Exists(Path.Combine(root, "providers", "docker", "docker.kscript")));
+        Assert.True(File.Exists(Path.Combine(root, "providers", "postgres", "postgres.kscript")));
+        Assert.False(File.Exists(Path.Combine(root, "Dockerfile")));
+        Assert.False(File.Exists(Path.Combine(root, "compose.yaml")));
+        Assert.Contains("up:\n\t$(KSCRIPT) run --env docker", File.ReadAllText(Path.Combine(root, "Makefile")));
         string manifest = File.ReadAllText(Path.Combine(root, "kscript.json"));
         Assert.Contains("\"driver\": \"postgres\"", manifest);
         Assert.Contains("\"database\": \"shop\"", manifest);
+        Assert.Contains("providers/postgres", manifest);
         string generatedConfig = File.ReadAllText(Path.Combine(root, "config.kscript"));
         Assert.Contains("host: @env('DB_HOST', default: 'localhost')", generatedConfig);
-        Assert.Contains("password: @env('DB_PASSWORD', default: 'secret')", generatedConfig);
-        Assert.Contains("the app keeps its data in postgres, using the connection settings in kscript.json (DATABASE_URL can override them, through config.kscript)", output);
-        Assert.Contains("docker compose up       run the API and its database in containers", output);
+        Assert.Contains("the app keeps its data in postgres, using the connection settings in kscript.json (DATABASE_URL can override them, through config.kscript), and kscript run --env docker starts the database too", output);
+        Assert.Contains("kscript run --env docker  run the API and its database in Docker", output);
 
         Assert.Equal(0, Make(parent.Root, "lite", "--template", "api", "--docker").Code);
-        string lite = File.ReadAllText(Path.Combine(parent.Root, "lite", "compose.yaml"));
-        Assert.DoesNotContain("db:", lite);
-        Assert.Contains("(its SQLite database)", lite);
+        string lite = File.ReadAllText(Path.Combine(parent.Root, "lite", "environments", "docker.kscript"));
+        Assert.DoesNotContain("->provide(", lite);
+        Assert.False(Directory.Exists(Path.Combine(parent.Root, "lite", "providers", "postgres")));
     }
 
     [Fact]
@@ -199,7 +201,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         var (code, _, err) = Make(parent.Root, "--template", "api", "--docker", "shop", "--cache", "no", "--auth", "yes");
         Assert.True(code == 0, err);
         string root = Path.Combine(parent.Root, "shop");
-        Assert.True(File.Exists(Path.Combine(root, "compose.yaml")));
+        Assert.True(File.Exists(Path.Combine(root, "environments", "docker.kscript")));
         Assert.False(File.Exists(Path.Combine(root, "lib", "cache.kscript")));
         Assert.True(File.Exists(Path.Combine(root, "controllers", "accounts.kscript")));
     }
@@ -362,7 +364,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         Assert.False(File.Exists(Path.Combine(root, "models", "note.kscript")), "db none");
         Assert.False(File.Exists(Path.Combine(root, "controllers", "accounts.kscript")), "no auth");
         Assert.True(File.Exists(Path.Combine(root, "lib", "cache.kscript")), "cache by default");
-        Assert.True(File.Exists(Path.Combine(root, "compose.yaml")), "docker");
+        Assert.True(File.Exists(Path.Combine(root, "environments", "docker.kscript")), "docker");
     }
 
     [Fact]

@@ -39,7 +39,7 @@ What it makes:
 | `routes/api.kscript`, `controllers/tasks.kscript` | A JSON API for the tasks under `/api` ([KScript.Http](http.md)). While `kscript serve` runs, its docs are at `/_api` ([OpenAPI](http.md#api-docs-openapi)). |
 | `lib/greeting.kscript`, `scripts/hello.kscript` | A function and a command-line script that uses it. |
 | `tests/tasks.test.kscript`, `tests/greeting.test.kscript` | Tests for the rules and the script, run with `kscript test`. |
-| `.vscode/extensions.json`, `.gitignore` | Asks VS Code to install the KScript extension; keeps built apps (`dist/`) out of git. |
+| `.vscode/extensions.json`, `.gitignore` | Asks VS Code to install the KScript extension; keeps built apps (`dist/`) and the editor and kscript folders (`.flowide`, `.kscript`, `.vscode`) out of git. |
 | `AGENTS.md`, `CLAUDE.md`, `.kscript/agents/` | Docs for coding agents, made from the project's code and kept up to date by the editor (see [Coding agents](agents.md)). |
 
 Scripts, tests, routes and the desktop app are written in the [.kscript format](code-format.md). `--syntax xml` writes them as XML (`.ks.xml`) instead, and records `"make": { "syntax": "xml" }` in `kscript.json` so that later `kscript make script` and `kscript make test` follow suit. Pages stay HTML either way.
@@ -89,72 +89,68 @@ kscript test       # 12 tests, against a database in memory
 
 Pass `--examples` or select **Include the Notes example?** in the wizard to add a [live](web.md#reactive-pages-with-live-no-javascript) Notes page, a CRUD API and their tests. The page calls the API through `lib/notes-client.kscript` with `@api(/api/notes)`.
 
+```sh
+kscript make project tea-shop --template fullstack --examples -n
+cd tea-shop
+kscript test     # the health endpoint and Notes tests pass
+kscript serve    # the site, with the Notes page at /notes
+```
+
 ### Database, sign-in, cache and Docker
 
 The api and fullstack templates share these options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `--db sqlite\|postgres\|mysql\|none` | `sqlite` | The database configured in `kscript.json`'s `config` section. With `none`, the Notes example uses a JSON file (`notes.file` in the config). With `postgres` or `mysql` the app connects to that server (`DATABASE_URL` overrides the url, and `--docker` adds it to the compose file), while `kscript test` still uses SQLite in memory. |
+| `--db sqlite\|postgres\|mysql\|none` | `sqlite` | The database configured in `kscript.json`'s `config` section. With `none`, the Notes example uses a JSON file (`notes.file` in the config). With `postgres` or `mysql` the app connects to that server (`DATABASE_URL` overrides the url, and with `--docker` the Docker environment runs it beside the app), while `kscript test` still uses SQLite in memory. |
 | `--auth`, `--no-auth` | on (api), off (fullstack) | Sign-in. In the api template: `POST /api/register`, `/api/tokens`, `GET /api/me`, and notes that belong to who is signed in. In the fullstack template it also runs [`kscript make auth`](auth.md) for the sign-in pages; the pages call the API as whoever is viewing them. |
 | `--cache`, `--no-cache` | on | Adds cache configuration and helpers. The Notes example uses them to cache the list and answer repeat requests with `304 Not Modified`. |
-| `--docker` | off | Adds a `Dockerfile`, `.dockerignore` and `compose.yaml`, with a Postgres or MySQL service for those databases, and `make up` / `make down`. |
+| `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript lib add`. |
 | `--port` | `8080` | The port `kscript serve` uses. |
 
 Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
 
-### Adding Docker to an existing site
+### Running a project in Docker
 
-Run `kscript make docker` anywhere in a project. It adds `Dockerfile`, `compose.yaml` and `.dockerignore` beside `kscript.json`. Preview the files with `--dry-run`. If any output already exists, the command stops before writing. Use `--force` to replace those files. The same kit is available when creating a bare site.
-
-```sh
-kscript make project portal --bare --web --api --port 4820 --docker -n
-cd portal
-docker compose up --build
-```
-
-Open `http://localhost:4820`. The container serves the project's configured `serve.root` and uses `serve.port`. If you change the port, regenerate the kit or update the published port, `EXPOSE` and health check together.
-
-Compose 2.17+ and BuildKit build KScript for Linux ARM64 or AMD64 from the released CLI's Git revision, using pinned multi-architecture .NET base images. A development build requires a source checkout. For a modified or unpublished KScript build, set `KSCRIPT_SOURCE` to its checkout.
+Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript lib add`: `docker`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
 
 ```sh
-KSCRIPT_SOURCE=/absolute/path/to/kscript docker compose up --build
+kscript make project shop --template api --db postgres --docker -n
+cd shop
+kscript run --env docker
 ```
 
-The app runs as an unprivileged user with a read-only application directory. Compose keeps KScript.Storage, authentication state and project-relative SQLite files in the `app-state` volume at `/var/lib/kscript`. The volume survives container replacement. `KSCRIPT_PROJECT_DATA_ROOT` places configured relative auth and SQLite paths under that folder. For an absolute path or a separate database server, configure the corresponding mount or connection for your deployment. Restart `kscript serve` when changing storage paths so it refreshes the private files excluded from public serving. Secrets can be supplied as runtime environment variables. The generated `.dockerignore` excludes dotfiles, common credential files, local databases and runtime state. Add any project-specific secret filenames before building.
+The environment it writes for that project:
+
+```kscript
+import KScript.Run
+
+/// Shop in Docker, beside PostgreSQL.
+/// Run it with kscript run --env docker.
+/// The project folder is mounted, so a saved change shows at once.
+environment docker {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker(mount), as: site, port: 8080, reload)
+    ->provide([Postgres(database: 'shop', user: 'shop')])
+}
+```
+
+`kscript run --env docker` builds the image, starts Postgres, waits until it answers, then serves the project on its port. The providers are recorded in `kscript.json` like libraries, so `kscript lib restore` puts them back in a fresh checkout. If GitHub can't be reached when the project is made, it says which `kscript lib add` to run; until then, `kscript check` reports each missing provider with the command that installs it.
 
 ### Where a container keeps its data
 
-The generated `Dockerfile` sets two folders on the `app-state` volume:
+The Docker provider sets two folders on its `kscript_data` volume:
 
 | Variable | Set to | What it holds |
 | --- | --- | --- |
 | `KSCRIPT_STORAGE_ROOT` | `/var/lib/kscript/storage` | Every app's [app folders](storage.md#the-folders): KScript.Auth users, sessions and API tokens kept in its default folder, `@storage()` files and the file cache |
-| `KSCRIPT_PROJECT_DATA_ROOT` | `/var/lib/kscript/project` | Relative paths in `kscript.json` for auth data (`http.auth.folder`) and SQLite databases, which would otherwise be inside the read-only `/app` |
+| `KSCRIPT_PROJECT_DATA_ROOT` | `/var/lib/kscript/project` | Relative paths in `kscript.json` for auth data (`http.auth.folder`) and SQLite databases |
 
-Both need to be on a volume. Without one, everything in them is lost each time the container is recreated, which happens on every `docker compose up --build`. `kscript serve` in a container prints a warning when either variable is missing.
+The volume outlives the container, so users, sessions and stored files stay when the image is rebuilt. A database provider keeps its own data in a volume of its own. `kscript serve` in a container prints a warning when either variable is missing.
 
-#### Docker files from before 0.27
+#### Docker files from an earlier kscript make docker
 
-Docker files made by an earlier `kscript make docker` mount only `app-data:/app/data`, so users and sessions stay in the container's home folder and **every account is lost when the container is recreated**. To keep your own changes to those files, such as an added Postgres service, update them by hand instead of using `--force`:
-
-```dockerfile
-# Dockerfile: make the folder, owned by the app's user, and point KScript at it
-RUN install -d -o app -g app -m 700 /var/lib/kscript
-ENV KSCRIPT_STORAGE_ROOT=/var/lib/kscript/storage KSCRIPT_PROJECT_DATA_ROOT=/var/lib/kscript/project
-```
-
-```yaml
-# compose.yaml
-services:
-  app:
-    volumes:
-      - app-state:/var/lib/kscript
-volumes:
-  app-state:
-```
-
-Accounts made before the change are inside the old container and go when it is replaced. To keep them, copy them out of the running container first: `docker compose cp app:/home/app/.local ./kscript-backup`. Each app's files are in `share/<app>` and `state/<app>` there. Once the new container is up, copy them into `/var/lib/kscript/storage/<App name>/data` and `/var/lib/kscript/storage/<App name>/state`.
+An earlier `kscript make docker` wrote a `Dockerfile`, `compose.yaml` and `.dockerignore` into the project. They keep working with `docker compose up --build`. To move to the environment, run `kscript make docker`, move any service you added to compose.yaml into the environment (`->service()`, or a provider such as `Postgres`), then delete the three files.
 
 ### Running the development site in Docker
 
@@ -234,16 +230,16 @@ kscript make project my-app --template ../starters/api   # any folder
 
 ## Installing source libraries
 
-`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of its own `orimovo/kscript` catalog, the trusted public repositories matching `orimovo/*` and `waggr-gb/*`, and repositories registered in your project. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it.
+`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of the library source repositories, then the repositories registered in your project. The sources are listed in one file, [`library-sources.json`](../library-sources.json) at the root of KScript's repository, and `kscript lib add` reads its current copy each time, so a library that moves to another repository is still found by the same name. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Failing both, `providers/<name>/` is a provider for run environments, such as `kscript lib add docker`: it installs into the project's `providers/` folder, where every environment can use it without an import.
 
-A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both trusted and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
+A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both a library source and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
 
 | Official library | What it provides | Runtime package it uses |
 | --- | --- | --- |
 | [`integer-math`](../libraries/integer-math/README.md) | Greatest common divisor, least common multiple and factorial | Core only |
 | [`app-cache`](../libraries/app-cache/README.md) | Caches computed values using the project's cache store and expiry settings | `KScript.Cache` |
 | [`request-id`](../libraries/request-id/README.md) | HTTP middleware that passes through a caller's request ID or generates one for the response | `KScript.Http` |
-| [`isolink-connect`](https://github.com/orimovo/isolink-connect/blob/HEAD/libraries/isolink-connect/README.md) | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
+| `isolink-connect` | Opens an Isolink desktop session and works with spaces and records | `KScript.Net` |
 
 Core is available in every script. The other runtime packages in the table ship with KScript, and each library imports the one it uses. For example, install Isolink Connect by name.
 
@@ -251,10 +247,10 @@ Core is available in every script. The other runtime packages in the table ship 
 kscript lib add isolink-connect
 ```
 
-You can select a public repository under either trusted owner explicitly in a fresh project. For example, the Isolink SDK lives in `orimovo/isolink-connect`.
+Every library installs by its name, whichever source repository holds it, so a script or README never needs to say where a library lives. To skip the search, you can still name the repository as `owner/repo@library`. For example, `integer-math` ships in KScript's own repository.
 
 ```sh
-kscript lib add orimovo/isolink-connect@isolink-connect
+kscript lib add orimovo/kscript@integer-math
 ```
 
 A qualified install skips discovery across other publishers. Use it if discovery cannot finish or you are close to GitHub’s API limit. It still needs API quota to resolve the selected revision. If GitHub has exhausted the quota, retry after it resets.
@@ -272,7 +268,7 @@ kscript repo add acme/kscript-libraries        # add a repository that publishes
 kscript lib add acme/kscript-libraries@slugs   # install its slugs library
 ```
 
-The first command also accepts the repository's HTTPS URL. It records the registration in `.kscript/repos/` beside the nearest `kscript.json`, or in the current folder for standalone scripts. Commit the registration to share it with teammates. The second command downloads `libraries/slugs/` from the registered repository's default branch. A script in the site root can then use `import "lib/slugs/index.kscript" as slugs` with the default layout.
+The first command also accepts the repository's HTTPS URL. It records the registration in `.kscript/repos/` beside the nearest `kscript.json`, or in the current folder for standalone scripts. To share it with teammates, commit it with `git add -f .kscript/repos`, since the project's `.gitignore` leaves `.kscript/` out. The second command downloads `libraries/slugs/` from the registered repository's default branch. A script in the site root can then use `import "lib/slugs/index.kscript" as slugs` with the default layout.
 
 For a direct install, `kscript lib add owner/repo` or `kscript lib add https://github.com/owner/repo` starts at the repository root. If its `kscript.json` points to a library folder, the installer copies just that folder. Otherwise it installs the entire repository. A GitHub tree URL selects a branch, tag, commit, or folder within it, such as `kscript lib add https://github.com/owner/repo/tree/v1.0.0/libraries/slugs`. Direct installs work without registering a repository.
 
@@ -286,13 +282,13 @@ In VS Code, completions inside the project's `packages` array show which runtime
 
 `kscript lib add` records the source URL and full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
 
-A named Isolink install records the selected publisher folder and commit. For example, a project pinned to one revision looks like this.
+A named install records the folder it came from and the commit. For example, a project pinned to one revision of `integer-math` looks like this.
 
 ```json
 {
   "libraries": {
-    "isolink-connect": {
-      "source": "https://github.com/orimovo/isolink-connect/tree/HEAD/libraries/isolink-connect",
+    "integer-math": {
+      "source": "https://github.com/orimovo/kscript/tree/HEAD/libraries/integer-math",
       "commit": "d12745f9989a9523fcb33922f75625f0c1a96766"
     }
   }
@@ -305,7 +301,7 @@ On a fresh checkout, run the following command from the project or one of its su
 kscript lib restore
 ```
 
-Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/isolink-connect/` from `orimovo/isolink-connect`. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
+Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
 
 ### Publishing a named library
 
@@ -333,16 +329,16 @@ Put the manifest beside the public source. For example, `libraries/slugs/kscript
 
 A repository that publishes a single library can place the same manifest and entry script at its root. Set `name` to the library name users should install. For example, a root manifest named `slugs` in the registered repository `acme/slug-tools` can be installed as `kscript lib add acme/slug-tools@slugs`.
 
-A repository with tests or examples alongside the SDK can point its root `kscript.json` to the package folder. For example, Connect can keep its test settings in the following root manifest.
+A repository with tests or examples alongside the library can point its root `kscript.json` to the package folder. For example, `acme/slug-tools` can keep its test settings in the following root manifest.
 
 ```json
 {
-  "library": "libraries/isolink-connect",
+  "library": "libraries/slugs",
   "test": { "include": ["tests/**/*.test.kscript"] }
 }
 ```
 
-The path is relative to this manifest. The target folder must contain its own `kscript.json` declaring a library name, `library.version` and `library.entry`. Declare any runtime packages there, too. Both `kscript lib add orimovo/isolink-connect` and `kscript lib add orimovo/isolink-connect@isolink-connect` then install that folder and print the same import. The repository's tests and examples stay in the checkout.
+The path is relative to this manifest. The target folder must contain its own `kscript.json` declaring a library name, `library.version` and `library.entry`. Declare any runtime packages there, too. Both `kscript lib add acme/slug-tools` and `kscript lib add acme/slug-tools@slugs` then install that folder and print the same import. The repository's tests and examples stay in the checkout.
 
 To publish `slugs` from a separate repository, run this in your library catalog and commit both `.gitmodules` and `libraries/slugs`.
 

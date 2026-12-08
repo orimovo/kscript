@@ -149,7 +149,7 @@ public sealed class NetTests : IDisposable
                 try
                 {
                     using var client = await tcp.AcceptTcpClientAsync();
-                    await client.GetStream().ReadAsync(new byte[4096]);
+                    await client.GetStream().ReadAtLeastAsync(new byte[4096], 1, throwOnEndOfStream: false);
                 }
                 catch (Exception) { return; }
             }

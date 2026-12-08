@@ -200,12 +200,16 @@ public sealed class CacheTests : StorageFixture
         for (int i = 0; i < MemoryCacheStore.MaxEntries - 2; i++) store.Put("k" + i, 1.0, null);
         store.Put("soon", 1.0, now.AddSeconds(100));
         Later(2);
+        // Going over the limit drops what ran out, then what ends soonest, down to well under the limit at once,
+        // so the next thousands of puts need no prune; the key just written stays.
         store.Put("over1", 1.0, null);
         Assert.False(store.TryGet("old", out _, out _));
-        store.Put("over2", 1.0, null);
         Assert.False(store.TryGet("soon", out _, out _));
+        Assert.True(store.TryGet("over1", out _, out _));
+        Assert.Equal(MemoryCacheStore.KeptAfterPrune, store.Keys().Count());
+        store.Put("over2", 1.0, null);
         Assert.True(store.TryGet("over2", out _, out _));
-        Assert.Equal(MemoryCacheStore.MaxEntries, store.Keys().Count());
+        Assert.Equal(MemoryCacheStore.KeptAfterPrune + 1, store.Keys().Count());
     }
 
     [Fact]

@@ -177,7 +177,9 @@ mark { background: none; color: var(--accent); font-weight: 700; }
 .doc p, .doc ul, .doc ol { margin: 0 0 1em; }
 .doc li { margin: .25em 0; }
 .doc .lead { font-size: 1.15rem; color: var(--fg-soft); }
-.doc :not(pre) > code { font-size: .88em; background: var(--bg-code); border: 1px solid var(--border); border-radius: 5px; padding: .08em .35em; }
+/* Inline code is one box: it moves to the next line whole instead of splitting at a space or after
+   the - of ->. Only a chip longer than a whole line wraps, inside its own box, so phones never scroll. */
+.doc :not(pre) > code { font-size: .88em; background: var(--bg-code); border: 1px solid var(--border); border-radius: 5px; padding: .08em .35em; display: inline-block; max-width: 100%; vertical-align: baseline; overflow-wrap: anywhere; }
 .doc a code { color: inherit; }
 .doc blockquote { margin: 1em 0; padding: .6em 1em; border-left: 3px solid var(--accent); background: var(--bg-soft); border-radius: 0 8px 8px 0; color: var(--fg-soft); }
 .doc hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
@@ -260,7 +262,20 @@ button.link:hover { color: var(--fg); background: var(--bg); }
 .try { margin: 0 0 1.4em; }
 .try.live { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg-code); }
 .try.live > .code { display: none; }
-.try-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.try { container-type: inline-size; }
+.try-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+button.tool { display: inline-flex; align-items: center; gap: 5px; }
+button.tool svg { width: 13px; height: 13px; flex: none; }
+/* A narrow example (a phone, the editor's docs pane): the bar keeps to one line with icon buttons, their names in
+   tooltips, and wraps rather than cutting Run off when even that doesn't fit. */
+@container (max-width: 400px) {
+  .try-bar { gap: 2px; padding: 5px 6px; }
+  .try-bar .tabs button { padding: 3px 7px; font-size: 12px; }
+  button.tool { padding: 5px 6px; }
+  button.tool .label { display: none; }
+  button.tool.copied .label { display: inline; }
+  .try-bar .run { padding: 5px 10px; margin-left: 2px; }
+}
 .tabs { display: inline-flex; background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
 .tabs button { border: 0; background: none; color: var(--fg-soft); font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 6px; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }

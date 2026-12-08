@@ -96,7 +96,7 @@ namespace KScript.Language.Tests
         [InlineData("$a + 1 |> round()", "(|> (+ $a 1) (call round))")]
         [InlineData("$x |> f() == 3", "(== (|> $x (call f)) 3)")]
         [InlineData("$x |> fn(v) => $v + 1", "(|> $x (fn [v] (+ $v 1)))")]
-        [InlineData("@read_text($path) |> convert(from: json)", "(|> @read_text($path) (call convert from:json))")]
+        [InlineData("@read($path) |> convert(from: json)", "(|> @read($path) (call convert from:json))")]
         // Named arguments
         [InlineData("@chat(system: 'You are a tutor.')", "@chat(system:'You are a tutor.')")]
         [InlineData("@range(1, step: 2)", "@range(1 step:2)")]
@@ -130,6 +130,7 @@ namespace KScript.Language.Tests
         [InlineData("'open", "missing its closing '")]
         [InlineData("$x->", "Expected a method name")]
         [InlineData("$x->!", "Expected a method name")]
+        [InlineData("$x?->", "Expected a method name after '?->'")]
         [InlineData("$x->upper", "Methods are always called with parentheses")]
         [InlineData("fn($x) $x", "Expected '=>'")]
         [InlineData("$a ? 1", "Expected ':'")]

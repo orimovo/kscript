@@ -144,6 +144,12 @@ namespace KScript.Language.Formatting
                     if (Lexer.IsIdentStart(Peek(text, i + 1))) edits.Insert(i + 1, " ");
                     continue;
                 }
+                if (c == '(' && i > 0 && text[i - 1] is ' ' or '\t' && FnKeywordBefore(text, i) is int fnEnd)
+                {
+                    // A lambda's parameters sit straight after fn: fn(item) => ..., never fn (item).
+                    edits.Replace(fnEnd, i - fnEnd, string.Empty);
+                    continue;
+                }
                 if (c == '=' && Peek(text, i + 1) == '>' && Peek(text, i - 1) != '=' && Peek(text, i - 1) != '>' && Peek(text, i - 1) != '<' && Peek(text, i - 1) != '!')
                 {
                     // fn f(x) => expr, lambdas and match arms: one space either side of =>.
@@ -262,6 +268,38 @@ namespace KScript.Language.Formatting
             return true;
         }
 
+        /// <summary>
+        /// The end of a lone <c>fn</c> keyword before the <c>(</c> at <paramref name="open"/>, with only spaces or tabs
+        /// between them (<c>fn (item)</c>), or null. Not a name that ends in fn ($fn, @fn, .fn, myfn).
+        /// </summary>
+        private static int? FnKeywordBefore(string text, int open)
+        {
+            int end = open;
+            while (end > 0 && text[end - 1] is ' ' or '\t') end--;
+            if (end < 2 || text[end - 1] != 'n' || text[end - 2] != 'f') return null;
+            char before = Peek(text, end - 3);
+            if (Lexer.IsIdentChar(before) || before is '$' or '@' or '.' or '-' or '>') return null;
+            return end;
+        }
+
+        /// <summary>The <c>]</c> at <paramref name="close"/> ends a computed map key: its <c>[</c> starts an entry, after <c>{</c>, <c>,</c> or a new line.</summary>
+        private static bool ComputedKeyBefore(string text, int close)
+        {
+            int depth = 0;
+            for (int p = close; p >= 0; p--)
+            {
+                if (text[p] == ']') depth++;
+                else if (text[p] == '[' && --depth == 0)
+                {
+                    int q = p - 1;
+                    while (q >= 0 && text[q] is ' ' or '\t') q--;
+                    return q >= 0 && text[q] is '{' or ',' or '\n';
+                }
+                else if (text[p] == '\n' && depth == 0) return false;
+            }
+            return false;
+        }
+
         /// <summary>The character follows a name that follows '(', ',' or '{': an attribute, named argument, map key or field name.</summary>
         private static bool AfterKey(Scan s, int at)
         {
@@ -269,6 +307,7 @@ namespace KScript.Language.Formatting
             int p = at - 1;
             while (p >= 0 && (text[p] == ' ' || text[p] == '\t')) p--;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] is '\'' or '"' && ClosesString(s, p)) return true;
+            if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == ']' && ComputedKeyBefore(text, p)) return true;
             if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
             if (text[p] == '?') p--;
             int end = p;

@@ -35,6 +35,7 @@ echo $change->abs()   // 5 because the sign is dropped
 echo -5->abs()        // 5 because -5 is one number, and its size is 5
 ```
 
+
 ## ->bits()
 
 `->bits(and|or|xor|shift: number)` or `->bits(invert)` works on the binary digits of a whole number, one step per call. It suits flags packed into one number, where each bit means one thing:
@@ -51,6 +52,7 @@ echo $permissions->bits(shift: -1)           // 3 because a negative shift moves
 echo $permissions->bits(invert)              // -7 because every bit flips
 ```
 
+
 ## ->ceil()
 
 `->ceil()` rounds up to the next whole number, or leaves a whole number as it is. It suits counting what you need to hold everything:
@@ -62,6 +64,7 @@ echo 6->ceil()               // 6 because it is already whole
 echo -2.5->ceil()          // -2 because up means towards the larger number
 ```
 
+
 ## ->clamp()
 
 `->clamp(min, max)` keeps the number inside `min..max`. Below `min` it gives `min`, above `max` it gives `max`, and in between it gives the number:
@@ -72,15 +75,18 @@ echo -20->clamp(0, 100) // 0 because -20 is below the bottom
 echo 42->clamp(0, 100)    // 42 because it is already in range
 ```
 
+
 ## ->decrement()
 
-`->decrement()` is the number minus 1. `->increment()` adds 1:
+`->decrement()` gives the number minus 1. It reads well at the end of a chain, such as a countdown or a lives counter, and like every number method it gives a new number rather than changing the variable, so assign it back. [`->increment()`](#-increment) adds 1:
 
 ```kscript
 $lives = 3
 $lives = $lives->decrement()
-echo $lives   // 2
+echo $lives                // 2 because one life was lost
+echo 0->decrement()        // -1 because nothing stops it at 0
 ```
+
 
 ## ->floor()
 
@@ -93,6 +99,7 @@ echo 3.99->floor()            // 3 because the decimals are always dropped downw
 echo -2.5->floor()          // -3 because down means towards the smaller number
 ```
 
+
 ## ->format()
 
 `->format(pattern?)` turns the number into text for people to read. With no pattern it gives a whole number with commas between thousands. A pattern picks another layout: `N2` keeps two decimal places, `P0` shows a share as a percentage, and `0.00` or `000` pad with zeros:
@@ -104,15 +111,18 @@ echo 0.075->format('P1')         // '7.5 %' because P shows a share of 1 as a pe
 echo 7->format('000')            // '007' because each 0 is a digit that must be shown
 ```
 
+
 ## ->increment()
 
-`->increment()` is the number plus 1. `->decrement()` takes 1 away:
+`->increment()` gives the number plus 1, such as the next page number or one more visit. It gives a new number rather than changing the variable, so assign it back. [`->decrement()`](#-decrement) takes 1 away:
 
 ```kscript
 $visits = 41
 $visits = $visits->increment()
-echo $visits   // 42
+echo $visits               // 42 because one more visit was counted
+echo 1.5->increment()      // 2.5 because a fraction keeps its fraction
 ```
+
 
 ## ->is_even()
 
@@ -125,6 +135,7 @@ echo -4->is_even()      // true because negative numbers can be even too
 echo 2.5->is_even()       // false because it isn't a whole number
 ```
 
+
 ## ->is_odd()
 
 `->is_odd()` is true for a whole number that leaves 1 over when divided by 2. It suits striping every other row:
@@ -135,25 +146,29 @@ echo $rows->map(fn(drink, index) => $index->is_odd() ? 'grey' : 'white')   // ['
 echo 2.5->is_odd()   // false because it isn't a whole number
 ```
 
+
 ## ->max()
 
-`->max(other)` gives the larger of the number and `other`. It suits setting a floor: the answer is never below `other`:
+`->max(other)` gives the larger of the number and `other`. It suits setting a floor, so the answer is never below `other`, such as a balance that shows 0 rather than going negative:
 
 ```kscript
 $balance = -12
 echo $balance->max(0)   // 0 because 0 is larger than -12, so the shown balance never goes below 0
-echo 30->max(0)         // 30
+echo 30->max(0)         // 30 because 30 is already above the floor
 ```
+
 
 ## ->min()
 
-`->min(other)` gives the smaller of the number and `other`. It suits setting a ceiling: the answer is never above `other`:
+`->min(other)` gives the smaller of the number and `other`. It suits setting a ceiling, so the answer is never above `other`, such as an order that can't be larger than the stock:
 
 ```kscript
 $wanted = 12
 $in_stock = 10
 echo $wanted->min($in_stock)   // 10 because you can't sell more than the 10 there are
+echo 4->min($in_stock)         // 4 because 4 is already below the ceiling
 ```
+
 
 ## ->round()
 
@@ -166,6 +181,19 @@ echo -2.5->round()             // -3 because halfway rounds away from zero on th
 echo 9.996->round(digits: 2)     // 10 because 9.996 is nearer 10.00 than 9.99
 ```
 
+
+## ->sqrt()
+
+`->sqrt()` gives the square root: the number that, multiplied by itself, gives this one. It works out lengths, such as the straight-line distance between two points, and comes from KScript.Math. The answer is a fraction unless the root is whole:
+
+```kscript
+import KScript.Math
+
+echo 81->sqrt()                    // 9 because 9 times 9 is 81
+echo (3 ** 2 + 4 ** 2)->sqrt()     // 5 because a 3 by 4 rectangle is 5 across the diagonal
+```
+
+
 ## ->times()
 
 `->times(fn(i))` calls the function once for each whole number from 0 up to one below the number, and gives back a list of what it returned. It suits building a list of a fixed length:
@@ -175,6 +203,7 @@ echo 3->times(fn(i) => $i * $i)          // [0, 1, 4] because i is 0, then 1, th
 echo 4->times(fn(i) => "Seat { $i + 1 }")->last() // 'Seat 4' because i stops at 3
 echo 0->times(fn(i) => $i)               // [] because there is nothing to count
 ```
+
 
 ## ->to_date()
 
@@ -186,6 +215,7 @@ echo $sent->format('d MMMM yyyy')   // '30 November 2026'
 echo $sent->timestamp()             // 1795996800 because ->timestamp() reverses ->to_date()
 ```
 
+
 ## ->to_int()
 
 `->to_int()` drops everything after the decimal point, leaving the whole number part. Unlike `->floor()`, it goes towards zero for a negative number:
@@ -195,6 +225,7 @@ echo 9.99->to_int()      // 9 because the .99 is dropped, not rounded
 echo -3.7->to_int()    // -3 because the decimals are dropped, which moves towards zero
 echo -3.7->floor()     // -4 because ->floor() always goes down
 ```
+
 
 ## ->to_number()
 

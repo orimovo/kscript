@@ -124,7 +124,7 @@ namespace KScript.Language.Analysis
                         // A handler that is one value: on_click: $open flips a bool, on_click: $save calls a function or method.
                         TextSpan name = VariableNameSpan(toggled, region);
                         Symbol variable = scope.Lookup(toggled.Name, name.Start);
-                        Symbol called = scope.Lookup(toggled.Name, int.MaxValue, includeMethods: true);
+                        Symbol called = scope.LookupFunction(toggled.Name, int.MaxValue, includeMethods: true);
                         if (called?.Kind != SymbolKind.Function && scope.Lookup("this", name.Start)?.Shape is TypeShape self)
                             self.Methods.TryGetValue(toggled.Name, out called);
                         if ((variable == null || variable.Kind == SymbolKind.Function) && called?.Kind == SymbolKind.Function)
@@ -193,7 +193,7 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>Values whose methods all give a new value and leave the one they're called on as it was.</summary>
-        private static readonly HashSet<string> UnchangedValues = new(StringComparer.Ordinal) { KType.String, KType.Number, KType.Bool, KType.Date, KType.List, KType.Map };
+        private static readonly HashSet<string> UnchangedValues = new(StringComparer.Ordinal) { KType.String, KType.Number, KType.Bool, KType.Date, KType.List, KType.Map, KType.Set, KType.Graph };
 
         /// <summary>
         /// <c>$items->push(2)</c> or <c>$name->upper()</c> on a line of its own: text, numbers, lists and maps never change,
@@ -215,19 +215,34 @@ namespace KScript.Language.Analysis
         {
             if (ForTheError(region)) return null;
             TypeShape receiver = Infer(call.Target, region);
-            if (!UnchangedValues.Contains(receiver.Type) || receiver.Methods.ContainsKey(call.Name)) return null;
-            List<CallableInfo> methods = catalog.MethodsFor(receiver.Type).Where(m => m.Name == call.Name).ToList();
+            // A typed set or graph, set(of: string) or graph(directed), is still a set or a graph.
+            string kind = receiver.Type?.IndexOf('(') is int open and > 0 ? receiver.Type.Substring(0, open) : receiver.Type;
+            if (kind == null || !UnchangedValues.Contains(kind)) return null;
+            if (receiver.Methods.ContainsKey(call.Name)) return null;
+            List<CallableInfo> methods = catalog.MethodsFor(kind).Where(m => m.Name == call.Name).ToList();
             if (methods.Count == 0 || methods.Any(m => m.Signatures.Any(sig => sig.Parameters.Any(p => p.Type == KType.Fn || p.FunctionSignature != null))))
                 return null;
             if (call.Arguments.Any(a => a.Value is LambdaNode or FunctionBlockNode)) return null;
+            // A method with a new flag (a graph's ->connect()) changes the value it is called on, unless new asks for a copy.
+            bool copies = call.Arguments.Any(a => a.Name == null && a.Value is IdentifierNode { Name: "new" } || a.Name == "new" && a.Value is not LiteralNode { Value: "false" });
+            if (methods.Any(m => m.Signatures.Any(sig => sig.Parameters.Any(p => p.Name == "new"))))
+            {
+                if (!copies) return null;
+                string copied = region.Source.Value.Substring(call.Span.Start, call.Span.Length).Trim();
+                return call.Target is VariableNode changed
+                    ? $"->{call.Name}(..., new) leaves ${changed.Name} as it is and gives a changed copy, which this line throws away. Leave out new to change ${changed.Name}, or keep the copy: $copy = {copied}."
+                    : $"->{call.Name}(..., new) gives a changed copy, which this line throws away. Keep it: $copy = {copied}.";
+            }
             if (result.Symbols.Any(s => s.Kind == SymbolKind.Function && s.Name == call.Name && s.ExtensionOf != null)) return null;
-            (string values, string fresh) = receiver.Type switch
+            (string values, string fresh) = kind switch
             {
                 KType.String => ("text never changes", "new text"),
                 KType.List => ("lists never change", "a new list"),
                 KType.Map => ("maps never change", "a new map"),
                 KType.Date => ("dates never change", "a new date"),
                 KType.Bool => ("true and false never change", "a new value"),
+                KType.Set => ("sets never change", "a new set"),
+                KType.Graph => ("graphs never change", "a new graph"),
                 _ => ("numbers never change", "a new number"),
             };
             string written = region.Source.Value.Substring(call.Span.Start, call.Span.Length).Trim();

@@ -424,6 +424,7 @@
 "y8zWPk-xHcCRyUvcDzEHV-":"窗口和终端中的组件 · KScript 文档",
 "yCHY4XUdCRnCnYXTWFJh-h":"使用组件元素或其实时 ID 调用 <code>KScriptLive.call(component, 'save', payload)</code>。服务器在运行动作前会检查该动作是否属于已渲染的组件。HTML 属性 <code>live-action=&quot;save&quot;</code> 提供相同的动作。",
 "yNq_zM0VO5qBMa69MF4Eam":"<code>@drag()</code>允许访问者用指针移动绝对定位的元素。拖动结束时,该元素的<code>on-dragend</code>处理程序会以其落点位置运行,因此操作可以保存该位置:",
+"yXhfGDUCTjhF4bm2xb3HGS":"答案一开始是隐藏的。点击 <strong>营业时间</strong> 会把 <code>$open</code> 切换为 <code>true</code>，区块重绘并显示答案。再次点击则会隐藏。",
 "y_cag3aUcSholmY-TSzjX_":"将 <code>&lt;select multiple&gt;</code> 绑定到一个列表。",
 "ydORYGO93Ry1wcVBWGRow9":"要将一个元素拖到另一个元素上,请在源元素上放置<code>@drag(copy, value: $item.id)</code>,在目标元素上放置<code>on-drop</code>(见下一节)。操作会读取<code>$event.drag_value</code>,而<code>$event.x</code>和<code>$event.y</code>给出目标内的放置位置。在目标上使用<code>@drop-class('over')</code>,可在被接收的内容拖到其上方时添加该类。",
 "ylg3byttyeZi8ITsK7Djal":"实时请求已过期",

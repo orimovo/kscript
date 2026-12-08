@@ -29,6 +29,8 @@ namespace KScript.Runtime
 
         public override IReadOnlyList<string> Options => new[] { "upper", "lower", "digit", "symbol", "common", "score", "algorithm" };
 
+        public override IReadOnlyDictionary<string, string> OptionDescriptions => new Dictionary<string, string> { ["upper"] = "Needs an upper-case letter.", ["lower"] = "Needs a lower-case letter.", ["digit"] = "Needs a digit.", ["symbol"] = "Needs a symbol.", ["common"] = "Rejects the best-known passwords (on unless not common is written).", ["score"] = "The lowest strength score that passes, from 0 to 4 (3 unless given).", ["algorithm"] = "How the password is hashed: argon2id (the default) or bcrypt." };
+
         public override IReadOnlyList<string> StringMethods => Array.Empty<string>();
 
         public override IReadOnlyList<string> Completions => Array.Empty<string>();

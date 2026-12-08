@@ -159,7 +159,13 @@ namespace KScript.Runtime
         private readonly object gate = new object();
         private readonly List<Registered> providers = new List<Registered>();
         private readonly Dictionary<string, LogLevel> categoryLevels = new Dictionary<string, LogLevel>(StringComparer.OrdinalIgnoreCase);
+        // Providers have been set up (from $config or by a script's log_provider), so the default console one isn't added.
         private bool configured;
+        // $config.logging's levels have been read. They are read before the first entry even when a script set up its
+        // providers itself, so logging.level and logging.levels always apply.
+        private bool levelsRead;
+        // logging.level was set, so a provider's own level can't go below it.
+        private bool levelSet;
 
         [ThreadStatic]
         private static int writing;
@@ -169,13 +175,25 @@ namespace KScript.Runtime
             public string Name;
             public ILogProvider Provider;
             public LogLevel Level;
+            // The provider was given its level, rather than taking the default.
+            public bool Explicit;
             public bool Failed;
         }
 
         internal LogHub(KScriptHost host) => this.host = host;
 
-        /// <summary>The lowest level written anywhere (logging.level). Default: info.</summary>
-        public LogLevel Level { get; set; } = LogLevel.Info;
+        /// <summary>
+        /// The lowest level written to a provider that wasn't given one (logging.level). Default: info. A provider given
+        /// its own level gets entries from that level up while logging.level isn't set, so
+        /// <c>log_provider(type: 'console', level: 'debug')</c> gets debug entries.
+        /// </summary>
+        public LogLevel Level
+        {
+            get => level;
+            set { level = value; levelSet = true; }
+        }
+
+        private LogLevel level = LogLevel.Info;
 
         /// <summary>The clock entries are stamped with. Tests set it.</summary>
         public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
@@ -189,12 +207,14 @@ namespace KScript.Runtime
         };
 
         /// <summary>Adds a provider that receives entries at <paramref name="level"/> and above.</summary>
-        public void AddProvider(ILogProvider provider, LogLevel level = LogLevel.Trace, string name = null)
+        public void AddProvider(ILogProvider provider, LogLevel level = LogLevel.Trace, string name = null) => AddProvider(provider, level, name, false);
+
+        private void AddProvider(ILogProvider provider, LogLevel level, string name, bool given)
         {
             lock (gate)
             {
                 configured = true;
-                providers.Add(new Registered { Name = name ?? provider.GetType().Name, Provider = provider, Level = level });
+                providers.Add(new Registered { Name = name ?? provider.GetType().Name, Provider = provider, Level = level, Explicit = given });
             }
         }
 
@@ -220,7 +240,9 @@ namespace KScript.Runtime
         }
 
         /// <summary>The lowest level written for a category: the longest matching logging.levels entry, else logging.level.</summary>
-        public LogLevel LevelFor(string category)
+        public LogLevel LevelFor(string category) => LevelFor(category, out _);
+
+        private LogLevel LevelFor(string category, out bool set)
         {
             lock (gate)
             {
@@ -228,38 +250,59 @@ namespace KScript.Runtime
                 {
                     for (string c = category; c.Length > 0; c = c.Contains('.') ? c.Substring(0, c.LastIndexOf('.')) : string.Empty)
                     {
-                        if (categoryLevels.TryGetValue(c, out LogLevel level)) return level;
+                        if (categoryLevels.TryGetValue(c, out LogLevel found))
+                        {
+                            set = true;
+                            return found;
+                        }
                     }
                 }
-                return Level;
+                set = levelSet;
+                return level;
             }
         }
 
-        public bool IsEnabled(LogLevel level, string category) => level != LogLevel.Off && level >= LevelFor(category);
+        /// <summary>True when a provider would get the entry: its own level when it was given one and no setting is lower, else the category's.</summary>
+        private bool Reaches(Registered provider, LogLevel entry, string category)
+        {
+            if (entry < provider.Level) return false;
+            LogLevel floor = LevelFor(category, out bool set);
+            return entry >= floor || (provider.Explicit && !set);
+        }
+
+        public bool IsEnabled(LogLevel level, string category)
+        {
+            if (level == LogLevel.Off) return false;
+            if (level >= LevelFor(category)) return true;
+            lock (gate) return providers.Any(p => Reaches(p, level, category));
+        }
 
         /// <summary>Sets logging up from $config.logging, once, before the first entry.</summary>
         internal void EnsureConfigured(Interpreter interpreter, Module module)
         {
+            bool providersToo;
             lock (gate)
             {
-                if (configured) return;
+                if (levelsRead) return;
+                levelsRead = true;
+                providersToo = !configured;
                 configured = true;
             }
             ConfigValue config = ConfigValue.For(host, module?.Directory ?? host.WorkingDirectory);
             config.Values.TryGetValue("logging", out object logging);
-            Configure(logging, interpreter, module);
+            Configure(logging, interpreter, module, providersToo);
         }
 
         /// <summary>
         /// Applies a logging section: <c>{ level, levels: { category: level }, providers: [{ type, level, ... }] }</c>.
         /// Without providers, entries go to the console.
         /// </summary>
-        public void Configure(object section, Interpreter interpreter, Module module)
+        public void Configure(object section, Interpreter interpreter, Module module, bool providers = true)
         {
             var map = Values.Unwrap(section) as Dictionary<string, object>;
             if (section != null && map == null)
                 throw new KScriptException($"logging should be a map, such as {{ level: 'debug' }}, but is {Values.Describe(section)}.", ErrorTypes.Config);
-            lock (gate) configured = true;
+            lock (gate) configured = levelsRead = true;
             if (map != null && map.TryGetValue("level", out object level) && level != null) Level = LogLevels.Parse(level, "logging.level");
             if (map != null && map.TryGetValue("levels", out object levels) && levels != null)
             {
@@ -267,6 +310,7 @@ namespace KScript.Runtime
                     throw new KScriptException("logging.levels should be a map of category to level, such as { db: 'debug' }.", ErrorTypes.Config);
                 foreach (var kv in byCategory) SetCategoryLevel(kv.Key, LogLevels.Parse(kv.Value, $"logging.levels.{kv.Key}"));
             }
+            if (!providers) return;
 
             List<object> list = null;
             if (map != null && map.TryGetValue("providers", out object configuredProviders) && configuredProviders != null)
@@ -314,7 +358,7 @@ namespace KScript.Runtime
                 }
                 provider = fromPackage.Create(context);
             }
-            AddProvider(provider, level, context.Str("name") ?? type);
+            AddProvider(provider, level, context.Str("name") ?? type, context.Get("level") != null);
             return provider;
         }
 
@@ -325,7 +369,7 @@ namespace KScript.Runtime
             // A provider that logs (a script function calling $log) doesn't loop forever.
             if (writing > 0) return;
             List<Registered> targets;
-            lock (gate) targets = providers.Where(p => entry.Level >= p.Level).ToList();
+            lock (gate) targets = providers.Where(p => Reaches(p, entry.Level, entry.Category)).ToList();
             writing++;
             try
             {
@@ -503,7 +547,7 @@ namespace KScript.Runtime
             if (fn is string name)
             {
                 string clean = name.Trim().TrimStart('@', '$');
-                if (c.Module?.Globals == null || !c.Module.Globals.TryGet(clean, out fn))
+                if (c.Module?.Globals == null || !c.Module.Globals.TryGetAny(clean, out fn))
                     throw new KScriptException($"{c.Where}: there is no function called {clean}. Declare it with <fn name=\"{clean}\" params=\"entry\" ...>.", ErrorTypes.Config);
             }
             function = Values.Unwrap(fn) as ICallable ?? throw new KScriptException($"{c.Where}: fn should be a function, such as fn(entry) => ..., but got {Values.Describe(fn)}.", ErrorTypes.Config);

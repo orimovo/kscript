@@ -1,0 +1,490 @@
+import KScript.Run
+import KScript.IO
+
+/// Runs the project in Docker: an image with kscript and the project in it, and
+/// a container for each service the other providers describe (MySql, Redis),
+/// all started together by Docker Compose. Use it as an environment's runtime:
+/// $setup->run(in: Docker(mount), as: site, port: 8080).
+///
+/// It writes its Dockerfile and compose.yaml into .kscript/docker/ each time it
+/// starts, from the setup, so there is no Docker file to keep by hand.
+type Docker extends Provider {
+  /// The kscript release the image installs, such as 0.63.0: the one the
+  /// project pins in kscript.json ("kscript"), else the newest.
+  kscript?: string
+
+  /// True to build kscript from its release tag's source in the image instead
+  /// of downloading the release: for a release whose downloads aren't up yet.
+  source: bool = false
+
+  /// The image the project's image is built on.
+  base: string = 'debian:bookworm-slim'
+
+  /// System packages to install in the image as well, by their Debian names.
+  packages: list = []
+
+  /// True to mount the project folder into the container instead of copying it
+  /// into the image, so a saved change shows at once: for local development.
+  mount: bool = false
+
+  /// The Compose project name, which names the containers: the environment's
+  /// service name, else the project folder's name.
+  project?: string
+
+  /// The name the image is pushed and pulled as when the project is deployed,
+  /// such as ghcr.io/orimovo/shop.
+  image?: string
+
+  /// Folders beside the project the image needs too, such as ['../public'].
+  include: list = []
+
+  /// Files and folders put at paths in the container, read only: {
+  /// '/app/_releases': 'v' }. Each is a path in the project here, and in the
+  /// deploy folder on a server.
+  files: map = {}
+
+  /// True to keep the container from writing anywhere but /tmp and KScript's
+  /// own data volume, with no extra privileges.
+  read_only: bool = false
+
+  /// The most memory the container may use, such as '256m'.
+  memory?: string
+
+  /// Networks made outside the project that the container joins as well, such
+  /// as a server's shared network its web front reaches it on.
+  networks: list = []
+
+  /// Docker adds nothing to the setup of its own: the services it starts come
+  /// from the other providers.
+  fn provide(setup: Setup) {
+  }
+
+  /// Builds the image and starts the project with its services. A site or a
+  /// script runs in the foreground and its exit code is returned; a service
+  /// starts in the background and keeps running.
+  fn start(setup: Setup): int {
+    $this->write_files($setup)
+    if $setup.runs_as == 'service' {
+      return $this->compose($setup, ['up', '--build', '--detach'])
+    }
+    return $this->compose($setup, ['up', '--build', '--exit-code-from', 'app'])
+  }
+
+  /// Runs one script of the project in a new container, with the services it
+  /// needs, and returns its exit code: kscript tools/report.kscript.
+  fn run_script(setup: Setup, script: string, args: list): int {
+    $this->write_files($setup)
+    return $this->compose(
+      $setup,
+      ['run', '--rm', '--build', 'app', 'kscript', $script] + $args
+    )
+  }
+
+  /// Stops the project's containers and removes them. Volumes are kept.
+  fn stop(setup: Setup): int => $this->compose($setup, ['down'])
+
+  /// Shows the project's containers and whether each is running.
+  fn status(setup: Setup): int => $this->compose($setup, ['ps'])
+
+  /// Shows a service's output (the project's, app, by default), following it
+  /// as it comes with follow.
+  fn logs(setup: Setup, service: string = 'app', follow: bool = false): int {
+    $more = $follow ? ['--follow'] : []
+    return $this->compose($setup, ['logs'] + $more + [$service])
+  }
+
+  /// Builds the project's image as tag, for a deploy provider to push: returns
+  /// docker build's exit code.
+  fn build_image(setup: Setup, tag: string): int {
+    $this->write_files($setup)
+    $result = @run(
+      'docker',
+      args: [
+        'build',
+        '--file',
+        @join_path($setup.root, '.kscript', 'docker', 'Dockerfile'),
+        '--tag',
+        $tag,
+        @join_path($setup.root, $this->context()),
+      ],
+      folder: $setup.root,
+      allow_failure,
+    )
+    return $result.code
+  }
+
+  /// The files Docker runs the project from, by name, as they are written
+  /// into .kscript/docker/: Dockerfile and its ignore file as their lines,
+  /// compose.yaml as a map.
+  fn build_files(setup: Setup): map {
+    return {
+      Dockerfile: $this->dockerfile($setup),
+      'Dockerfile.dockerignore': [
+        '**/.git',
+        '**/.kscript',
+        '**/.env',
+        '**/.env.*',
+        '**/node_modules',
+      ],
+      'compose.yaml': $this->compose_file($setup),
+    }
+  }
+
+  /// The Dockerfile's lines: the base image, kscript and the packages, then
+  /// the project.
+  fn dockerfile(setup: Setup): list {
+    $installs = (['ca-certificates', 'curl', 'libicu72'] + .packages)
+      ->unique()
+      ->join(' ')
+    $version = $this->kscript_version($setup)
+    $lines = .source ? $this->kscript_from_source($version) : []
+    $lines = $lines + [
+      "FROM {.base}",
+      "RUN apt-get update && apt-get install -y --no-install-recommends {$installs} && rm -rf /var/lib/apt/lists/*",
+    ]
+    $lines = $lines + $this->kscript_install($version)
+    // KScript's data volume holds what it writes, the runtime it unpacks
+    // (DOTNET_BUNDLE_EXTRACT_BASE_DIR) included, so a read-only container
+    // works.
+    $lines = $lines + [
+      'ENV PATH="/opt/kscript/bin:$PATH" DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/lib/kscript/unpacked KSCRIPT_STORAGE_ROOT=/var/lib/kscript/storage KSCRIPT_PROJECT_DATA_ROOT=/var/lib/kscript/project',
+    ]
+    // The runtime kscript serve runs on, kept in the image so a container
+    // doesn't download it each time it starts. A kscript built from source
+    // has no release to fetch it from.
+    if not .source {
+      $lines = $lines + ['RUN kscript version jit']
+    }
+    $lines = $lines + ["WORKDIR {$this->workdir($setup)}"]
+    if not .mount {
+      $lines = $lines + $this->copies($setup)
+    }
+    return $lines + ['CMD ' + $this->command($setup)->convert(to: json)]
+  }
+
+  /// The lines that put kscript in the image: copied from the source build's
+  /// stage, or installed from its release.
+  private fn kscript_install(version: string): list {
+    if .source {
+      return ['COPY --from=kscript /opt/kscript /opt/kscript']
+    }
+    $install_kscript = 'curl -fsSL \
+      https://raw.githubusercontent.com/orimovo/kscript/master/install.sh -o \
+      /tmp/install-kscript.sh && KSCRIPT_VERSION=$KSCRIPT_VERSION \
+      KSCRIPT_INSTALL=/opt/kscript KSCRIPT_NO_MODIFY_PATH=1 sh \
+      /tmp/install-kscript.sh && rm /tmp/install-kscript.sh'
+    return ["ARG KSCRIPT_VERSION={$version}", "RUN {$install_kscript}"]
+  }
+
+  /// compose.yaml: the project as the service app, beside the services the
+  /// providers describe. With image:, it is the file a server runs: the app
+  /// is that built image, paths are in the deploy folder, nothing is
+  /// published on the server's own ports and the variables kscript deploy
+  /// keeps there (.secret) are read.
+  fn compose_file(setup: Setup, image: string? = null): map {
+    $on_server = $image != null
+    $services = {}
+    $needs = {}
+    $volumes = { kscript_data: {} }
+    $joined = .networks
+    $published = []
+    for service in $setup.services {
+      if $service.image == null {
+        continue
+      }
+      $services[$service.name] = $this->service_entry($service, $on_server)
+      $joined = $joined + ($service.networks ?? [])
+      if not $on_server {
+        $published = $published + $service.ports
+      }
+      // The project starts once a service with a ready check passes it.
+      $needs[$service.name] = {
+        condition: $service.ready ? 'service_healthy' : 'service_started',
+      }
+      if ($service.data ?? null) != null {
+        $volumes["{$service.name}_data"] = {}
+      }
+    }
+    $services['app'] = $this->app_entry($setup, $needs, $image, $published)
+    $compose = {
+      name: $this->project_name($setup),
+      services: $services,
+      volumes: $volumes,
+    }
+    if $joined->count() > 0 {
+      $compose.networks = { default: {} }
+      for network in $joined->unique() {
+        $compose.networks[$network] = { external: true }
+      }
+    }
+    return $compose
+  }
+
+  /// The project's own service: built from the Dockerfile (or the image a
+  /// deploy built), with the environment's variables and settings.
+  private fn app_entry(
+    setup: Setup,
+    needs: map,
+    image: string?,
+    published: list
+  ): map {
+    $on_server = $image != null
+    $variables = {
+      KSCRIPT_ENV: $setup.name,
+      KSCRIPT_ENVIRONMENT_INSIDE: '1',
+      KSCRIPT_ENVIRONMENT_CONFIG: $setup.settings->convert(to: json),
+    } + $setup.variables
+    $app = $on_server ? { image: $image } : {
+      build: {
+        context: $this->from_compose($this->context(), $on_server),
+        dockerfile: $this->from_context('.kscript/docker/Dockerfile', $setup),
+      },
+    }
+    if $setup.service_name != null {
+      $app.container_name = $setup.service_name
+    }
+    $app.environment = $variables
+    $app.env_file = $this->env_files($setup, $on_server)
+    $app.volumes = ['kscript_data:/var/lib/kscript'] + $this->mounts(
+      .files,
+      $on_server
+    )
+    if .mount and not $on_server {
+      $app.volumes = $app.volumes + ["../..:{$this->workdir($setup)}"]
+      for folder in .include {
+        $app.volumes = $app.volumes + [
+          "../../{$folder}:{$this->in_image($folder)}",
+        ]
+      }
+    }
+    if $setup.port != null and not $on_server and not $published->contains($setup.port) {
+      $app.ports = ["{$setup.port}:{$setup.port}"]
+    }
+    if $on_server or $setup.runs_as == 'service' {
+      $app.restart = $setup.restart->replace('_', '-')
+    }
+    if $needs->count() > 0 {
+      $app.depends_on = $needs
+    }
+    if .networks->count() > 0 {
+      $app.networks = ['default'] + .networks
+    }
+    $app = $this->harden($app, .read_only, .memory)
+    if $setup.health != null {
+      $port = $setup.port ?? 8080
+      $app.healthcheck = {
+        test: [
+          'CMD',
+          'curl',
+          '-fsS',
+          "http://localhost:{$port}{$setup.health.path}"
+        ],
+        interval: "{$setup.health.every.seconds}s",
+        timeout: "{$setup.health.timeout.seconds}s",
+        retries: $setup.health.tries,
+      }
+    }
+    return $app
+  }
+
+  /// A service a provider describes, such as mysql: its image, ports,
+  /// variables, command, files and limits.
+  private fn service_entry(service: map, on_server: bool): map {
+    $entry = { image: $service.image, restart: 'unless-stopped' }
+    if $service.ports->count() > 0 and not $on_server {
+      $entry.ports = $service.ports->map(fn(port) => "{$port}:{$port}")
+    }
+    if $service.variables->count() > 0 {
+      $entry.environment = $service.variables
+    }
+    if $service.command != null {
+      $entry.command = $service.command
+    }
+    $volumes = $this->mounts($service.files, $on_server)
+    if ($service.data ?? null) != null {
+      $volumes = ["{$service.name}_data:{$service.data}"] + $volumes
+    }
+    if $volumes->count() > 0 {
+      $entry.volumes = $volumes
+    }
+    if ($service.networks ?? [])->count() > 0 {
+      $entry.networks = ['default'] + $service.networks
+    }
+    $entry = $this->harden(
+      $entry,
+      $service.read_only ?? false,
+      $service.memory ?? null
+    )
+    if $service.ready {
+      $entry.healthcheck = {
+        test: ['CMD-SHELL', $service.ready],
+        interval: '5s',
+        retries: 10,
+      }
+    }
+    return $entry
+  }
+
+  /// A container's limits: read only (writing only to /tmp, with no extra
+  /// privileges) and the most memory it may use.
+  private fn harden(entry: map, read_only: bool, memory: string?): map {
+    $hardened = $entry
+    if $read_only {
+      $hardened.read_only = true
+      $hardened.tmpfs = ['/tmp']
+      $hardened.cap_drop = ['ALL']
+      $hardened.security_opt = ['no-new-privileges:true']
+    }
+    if $memory != null {
+      $hardened.mem_limit = $memory
+    }
+    return $hardened
+  }
+
+  /// Files and folders put at paths in a container, read only: in the project
+  /// here, in the deploy folder on a server.
+  private fn mounts(files: map, on_server: bool): list {
+    $mounts = []
+    for at, from in $files {
+      $mounts = $mounts + ["{$this->from_compose($from, $on_server)}:{$at}:ro"]
+    }
+    return $mounts
+  }
+
+  /// A path in the project as compose.yaml reaches it: from .kscript/docker/
+  /// here, from the deploy folder on a server.
+  private fn from_compose(path: string, on_server: bool): string {
+    $clean = $path->strip(prefix: './')
+    if $on_server {
+      return $clean == '.' ? '.' : "./{$clean}"
+    }
+    return $clean == '.' ? '../..' : "../../{$clean}"
+  }
+
+  /// The folder docker build sends, from the project: the project itself, or
+  /// the folder above it when the image includes folders beside the project.
+  private fn context(): string => .include->count() > 0 ? '..' : '.'
+
+  /// A path in the project as the build context sees it.
+  private fn from_context(path: string, setup: Setup): string {
+    if .include->count() == 0 {
+      return $path
+    }
+    return "{@file($setup.root).name}/{$path}"
+  }
+
+  /// Where the project is in the image: /app, or /app/<project> beside the
+  /// folders it includes.
+  private fn workdir(setup: Setup): string {
+    if .include->count() == 0 {
+      return '/app'
+    }
+    return "/app/{@file($setup.root).name}"
+  }
+
+  /// Where a folder beside the project is in the image: ../public is
+  /// /app/public.
+  private fn in_image(folder: string): string =>
+    '/app/' + $folder->strip(prefix: '../')
+
+  /// The COPY lines that put the project (and the folders it includes) in the
+  /// image.
+  private fn copies(setup: Setup): list {
+    if .include->count() == 0 {
+      return ['COPY . .']
+    }
+    $lines = ["COPY {@file($setup.root).name} ."]
+    for folder in .include {
+      $lines = $lines + [
+        "COPY {$folder->strip(prefix: '../')} {$this->in_image($folder)}",
+      ]
+    }
+    return $lines
+  }
+
+  /// The kscript the image runs: .kscript, else the one kscript.json pins,
+  /// else the newest.
+  private fn kscript_version(setup: Setup): string {
+    if .kscript != null {
+      return .kscript
+    }
+    $manifest = @join_path($setup.root, 'kscript.json')
+    if @is_file($manifest) {
+      $pinned = @read($manifest).kscript ?? null
+      if $pinned != null {
+        return "{$pinned}"->strip(prefix: 'v')
+      }
+    }
+    return 'latest'
+  }
+
+  /// The build stage that makes kscript from its release tag's source (or
+  /// master, for latest), as one self-contained program in /opt/kscript/bin.
+  private fn kscript_from_source(version: string): list {
+    $branch = $version == 'latest' ? 'master' : "v{$version}"
+    $version_property = $version == 'latest' ? '' : " -p:Version={$version}"
+    $publish = 'dotnet publish KScriptApp/KScriptApp.csproj -c Release \
+      -r "linux-$(dpkg --print-architecture | sed s/amd64/x64/)" \
+      --self-contained -p:PublishAot=false'
+    return [
+      'FROM mcr.microsoft.com/dotnet/sdk:10.0 AS kscript',
+      "RUN git clone --depth 1 --branch {$branch} https://github.com/orimovo/kscript /src",
+      'WORKDIR /src',
+      "RUN {$publish}{$version_property} -o /opt/kscript/bin && ln -s KScript /opt/kscript/bin/kscript",
+      '',
+    ]
+  }
+
+  /// What the container runs: kscript serve for a site, else kscript with the
+  /// entry script and its arguments.
+  private fn command(setup: Setup): list {
+    if $setup.runs_as == 'site' {
+      $port = "{$setup.port ?? 8080}"
+      $reload = $setup.reload ? [] : ['--no-reload']
+      return ['kscript', 'serve', '--host', '0.0.0.0', '--port', $port] + $reload
+    }
+    return ['kscript', 'run', $setup.entry ?? '.'] + $setup.args
+  }
+
+  /// The .env files the container reads, each only if it is there: the
+  /// project's here, and on a server the variables kscript deploy keeps there.
+  private fn env_files(setup: Setup, on_server: bool): list {
+    if $on_server {
+      return [{ path: '.secret', required: false }]
+    }
+    $own = $setup.env_file ?? ".env.{$setup.name}"
+    return ['.env', $own]
+      ->map(fn(file) => { path: "../../{$file}", required: false })
+  }
+
+  /// The Compose project name.
+  private fn project_name(setup: Setup): string {
+    $name = .project ?? $setup.service_name ?? @file($setup.root).name
+    return $name->lower()->replace(/[^a-z0-9_-]+/, '-')
+  }
+
+  /// Writes the files into .kscript/docker/ in the project.
+  private fn write_files(setup: Setup) {
+    $folder = @join_path($setup.root, '.kscript', 'docker')
+    for name, content in $this->build_files($setup) {
+      $path = @join_path($folder, $name)
+      if $content->is_a(list) {
+        @write($path, $content, as: lines)
+        continue
+      }
+      @write($path, $content)
+    }
+  }
+
+  /// Runs docker compose for the project, and returns its exit code.
+  private fn compose(setup: Setup, args: list): int {
+    $file = @join_path($setup.root, '.kscript', 'docker', 'compose.yaml')
+    $result = @run(
+      'docker',
+      args: ['compose', '--file', $file] + $args,
+      folder: $setup.root,
+      allow_failure,
+    )
+    return $result.code
+  }
+}

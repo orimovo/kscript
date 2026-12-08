@@ -67,6 +67,7 @@
 "cxSVNqrr6lveaZblg7hATt":"<a class=\"prev\" href=\"../../guide/cache.html\"><span>Zurück</span>Caching: KScript.Cache</a><a class=\"next\" href=\"../../guide/cache/stores.html\"><span>Weiter</span>Speicher</a>",
 "eBcM_MjUGieezGYimgASvx":"<a href=\"../../guide/cache/rate-limits.html\">Ratenbegrenzungen</a>",
 "eJ3NSqLgc_n7_EgRDHi0oF":"Zum Einstieg importierst du das Paket und verwendest <code>$cache</code>:",
+"eiEln60QFSgfpbkinNQzKK":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Zurück</span>Zeitlimits</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Weiter</span>Skripte testen: kscript test</a>",
 "ekSjBS5u-OOuiTA7mXwkr2":"<code>@cache(file)</code> speichert jeden Wert in einer Datei im Ordner <code>cache</code> der App (siehe <a href=\"../guide/storage.html\">App-Ordner</a>), damit Werte zwischen den Läufen erhalten bleiben. Werte werden als JSON gespeichert, sodass ein Dateispeicher Maps, Listen, Text, Zahlen sowie true oder false enthalten kann:",
 "fXDpeD7xUmQf4kB7YYsUUC":"<a href=\"#remembering\">Zwischenspeichern</a>",
 "h0nTPJL5IaQAkjlAQsu9UU":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Zurück</span>Zeitlimits</a><a class=\"next\" href=\"../../guide/data.html\"><span>Weiter</span>Datenbanken: KScript.Data</a>",

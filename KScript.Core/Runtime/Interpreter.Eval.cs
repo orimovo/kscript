@@ -179,7 +179,7 @@ namespace KScript.Runtime
         /// </summary>
         internal MarkupElement StatementElement(ExprNode node, DecodedText text, Scope scope, Module module)
         {
-            if (node is not CallNode { Callee: IdentifierNode id } call || scope.Has(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
+            if (node is not CallNode { Callee: IdentifierNode id } call || scope.HasAny(id.Name) || !module.Elements.TryGetValue(id.Name, out ElementDefinition definition)) return null;
             return statementElements.GetValue(call, _ =>
             {
                 MarkupElement e = StatementElements.Read(text, call, _ => definition.Info);
@@ -231,12 +231,13 @@ namespace KScript.Runtime
         }
 
         /// <summary>
-        /// Calls the function a handler names: a variable holding one, or a method of the component the handler belongs
-        /// to. False when the name is neither (the caller reports it as an unknown variable).
+        /// Calls the function a handler names: a variable holding one, a function of that name (<c>on_click: $add</c> for
+        /// <c>fn add()</c>), or a method of the component the handler belongs to. False when the name is none of them
+        /// (the caller reports it as an unknown variable).
         /// </summary>
         private bool CallHandlerValue(VariableNode variable, DecodedText text, Scope scope, Module module, object[] args)
         {
-            if (!scope.TryGet(variable.Name, out object value))
+            if (!scope.TryGet(variable.Name, out object value) && !scope.TryGetFunction(variable.Name, out value, includeMethods: false))
             {
                 // $save names a method of the component the handler belongs to.
                 if (scope.TryGet("this", out object self) && self is Record record
@@ -474,6 +475,14 @@ namespace KScript.Runtime
 
         #region Evaluation
 
+        /// <summary>The key a computed map key (<c>{ [$name]: 1 }</c>) gives: its value as text, which null can't be.</summary>
+        internal string ComputedKey(MapEntryNode entry, object key, EvalContext ctx)
+        {
+            key = Values.Unwrap(key);
+            if (key == null) throw Fail(entry.KeyExpr, ctx, $"The key {entry.Key} is null, and a map key can't be.", ErrorTypes.Null);
+            return Values.ToStr(key);
+        }
+
         internal KScriptException Fail(ExprNode node, EvalContext ctx, Wording message, string type = "Error")
         {
             return new KScriptException(message, type) { Offset = node == null ? null : ctx.ToSource(PointAt(node, null, ctx.Origin?.Value)), OffsetModule = ctx.Module };
@@ -616,12 +625,19 @@ namespace KScript.Runtime
                     throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
 
                 case ListNode list:
-                    return list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
+                {
+                    List<object> items = list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
+                    Ownership.ShareItems(items);
+                    return items;
+                }
 
                 case MapNode map:
                 {
                     var dict = new Dictionary<string, object>();
-                    foreach (MapEntryNode entry in map.Entries) dict[entry.Key] = Evaluate(entry.Value, scope, ctx);
+                    foreach (MapEntryNode entry in map.Entries)
+                    {
+                        dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
+                    }
                     return dict;
                 }
 
@@ -652,6 +668,11 @@ namespace KScript.Runtime
                 case MethodCallNode method:
                 {
                     object target = Evaluate(method.Target, scope, ctx);
+                    // $user?->name(): null for a null user, without reading the arguments.
+                    if (target == null && method.NullSafe) return null;
+                    // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
+                    if (IsPlace(method.Target) && Ownership.ChangesReceiver(Values.Unwrap(target), method.Name))
+                        target = WritableThrough(AssignedThrough(method.Target), scope, ctx);
                     (List<object> args, Dictionary<string, object> named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
                     return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
                 }
@@ -706,6 +727,7 @@ namespace KScript.Runtime
                     switch (unary.Operator)
                     {
                         case "not": return !Values.Truthy(operand);
+                        case "-" when TryNegateRecord(operand, unary, ctx, out object turned): return turned;
                         case "-" when NativeTypeRegistry.TryNegate(operand, out object negated): return negated;
                         case "-" when operand is System.Numerics.BigInteger big: return WholeNumbers.Settle(-big);
                         case "-": return -Values.ToNumber(operand, $"'-'{Where(unary, ctx)}");
@@ -768,9 +790,12 @@ namespace KScript.Runtime
                     // As in a match statement, $it is the value being matched.
                     Scope arms = scope.Child();
                     arms.Declare("it", subject);
+                    // match .kind { .number => ... }: the arms' words are the enum's, whatever fields the record has.
+                    EnumType slot = match.Arms.Any(a => a.Patterns.Any(p => p is LambdaNode { IsBareDot: true }))
+                        ? DotMembers.EnumOf(this, match.Subject, scope, ctx) : null;
                     foreach (MatchArmNode arm in match.Arms)
                     {
-                        if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => Matches(subject, p, arms, ctx)))
+                        if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => DotMembers.IsWordOf(p, slot, out string word) ? Values.LooseEquals(word, subject) : Matches(subject, p, arms, ctx)))
                             && (arm.Guard == null || Values.Truthy(Evaluate(arm.Guard, arms, ctx))))
                         {
                             return Evaluate(arm.Result, arms, ctx);
@@ -856,7 +881,7 @@ namespace KScript.Runtime
             callName != null && TemplateParser.KeepsText(callName) && node is LiteralNode { Kind: LiteralKind.String } text ? text.Value : null;
 
         private static bool CanBeLiteral(string word, Scope scope, Module module) =>
-            scope != null && word != "_" && !Lexer.Keywords.Contains(word) && !scope.Has(word)
+            scope != null && word != "_" && !Lexer.Keywords.Contains(word) && !scope.HasAny(word)
             && module?.Commands.ContainsKey(word) != true && module?.Variables.ContainsKey(word) != true
             && module?.Aliases.ContainsKey(word) != true && ErrorTypes.FindExact(word, null) == null;
 
@@ -935,7 +960,7 @@ namespace KScript.Runtime
                 return new BareWord("@" + reference.Name, false, afterNamed);
             // small-box and v1.2 read as words for a parameter whose type is read from text.
             if (node is BinaryNode && ctx.Origin != null && IsRawWord(node, "word", scope, ctx.Module)
-                && node.DescendantsAndSelf().OfType<IdentifierNode>().All(i => !scope.TryGet(i.Name, out _))
+                && node.DescendantsAndSelf().OfType<IdentifierNode>().All(i => !scope.TryGetAny(i.Name, out _))
                 && node.Span.Start >= 0 && node.Span.Start + node.Span.Length <= ctx.Origin.Value.Length)
             {
                 return new BareWord(ctx.Origin.Value.Substring(node.Span.Start, node.Span.Length).Trim(), false, afterNamed)
@@ -1065,10 +1090,18 @@ namespace KScript.Runtime
                 if (bin.Left is CommandCallNode { ArgumentList: null } l && !CanResolve(l, scope, ctx))
                     return HandleCompare(bin, Evaluate(bin.Right, scope, ctx), l, ctx);
             }
-            object a = Evaluate(bin.Left, scope, ctx);
-            object b = Evaluate(bin.Right, scope, ctx);
+            object a = DotMembers.IsWordOf(bin.Left, ComparedEnum(bin, bin.Right, scope, ctx), out string leftWord) ? leftWord : Evaluate(bin.Left, scope, ctx);
+            object b = DotMembers.IsWordOf(bin.Right, ComparedEnum(bin, bin.Left, scope, ctx), out string rightWord) ? rightWord : Evaluate(bin.Right, scope, ctx);
             return Binary(bin.Operator, a, b, bin, ctx);
         }
+
+        /// <summary>
+        /// <c>.kind == .number</c>: the enum the other side of a comparison is declared as, so a bare <c>.name</c> on this
+        /// side is its word rather than the record's field of that name. Null for any other operator or side.
+        /// </summary>
+        private EnumType ComparedEnum(BinaryNode bin, ExprNode other, Scope scope, EvalContext ctx) =>
+            bin.Operator is "==" or "!=" or "===" or "!==" && (bin.Left is LambdaNode { IsBareDot: true } || bin.Right is LambdaNode { IsBareDot: true })
+                ? DotMembers.EnumOf(this, other, scope, ctx) : null;
 
         /// <summary>
         /// The left of ??: a variable that was never declared, or a field read through null, gives null
@@ -1140,11 +1173,25 @@ namespace KScript.Runtime
             return Binary(bin.Operator, other, handle, bin, ctx);
         }
 
+        /// <summary><c>-$a</c> for a record whose type declares <c>operator -()</c>: what that operator gives.</summary>
+        internal bool TryNegateRecord(object operand, UnaryNode node, EvalContext ctx, out object result)
+        {
+            result = null;
+            if (operand is not Record own || !own.Type.OwnMethods.ContainsKey(KScript.Syntax.Markup.CodeParser.NegateKey)) return false;
+            result = InvokeMethod(operand, KScript.Syntax.Markup.CodeParser.NegateKey, new List<object>(), null, new Scope(), ctx, node);
+            return true;
+        }
+
         internal object Binary(string op, object a, object b, ExprNode node, EvalContext ctx)
         {
             a = Values.Unwrap(a);
             b = Values.Unwrap(b);
             if (a is double x0 && b is double y0 && PlainNumbers(op, x0, y0) is object plain) return plain;
+            // operator +(other: Sum) in a type: what $a + $b gives when $a is one of its records.
+            if (a is Record own && own.Type.OwnMethods.ContainsKey(op))
+                return InvokeMethod(a, op, new List<object>(1) { b }, null, new Scope(), ctx, node);
+            if (b is Record onRight && onRight.Type.OwnMethods.ContainsKey(op) && op is "+" or "-" or "*" or "/" or "%" or "**" && a is not Record)
+                throw Fail(node, ctx, $"{Values.Describe(a)} {op} a {onRight.Type.Name} doesn't work: the {onRight.Type.Name}'s operator {op} runs when the {onRight.Type.Name} is on the left. Write it the other way round, such as $value {op} {Values.Describe(a)}.", ErrorTypes.Type);
             // An operator a native type declares (duration + duration, date - duration, ip in cidr) runs as it says.
             if (NativeOperators.BinaryOperators.Contains(op))
             {
@@ -1497,10 +1544,10 @@ namespace KScript.Runtime
                     if (node.Operator == "+=" && scope.TryAppend(name, value, this, ctx.Module)) return;
                     if (!scope.TryGet(name, out object current)) throw Fail(target, ctx, $"${name} is not defined, so '{node.Operator}' can't update it.", ErrorTypes.Name);
                     value = Combine(current, node.Operator, value, node, ctx);
-                    AtName(() => scope.Assign(name, KeepDeclaredType(name, value, scope, ctx.Module)));
+                    AtName(() => scope.Assign(name, Ownership.Share(KeepDeclaredType(name, value, scope, ctx.Module))));
                     return;
                 }
-                if (declare) AtName(() => scope.Declare(name, value));
+                if (declare) AtName(() => scope.Declare(name, Ownership.Share(value)));
                 else
                 {
                     try
@@ -1514,6 +1561,7 @@ namespace KScript.Runtime
                         e.OffsetModule = ctx.Module;
                         throw;
                     }
+                    Ownership.Share(value);
                     AtName(() => scope.Assign(name, value));
                 }
                 return;
@@ -1526,7 +1574,7 @@ namespace KScript.Runtime
             {
                 case MemberNode member:
                 {
-                    object container = Values.Unwrap(Evaluate(AssignedThrough(member.Target), scope, ctx));
+                    object container = Values.Unwrap(WritableThrough(AssignedThrough(member.Target), scope, ctx));
                     if (container is not Dictionary<string, object> map)
                         throw Fail(member, ctx, $"Only map fields can be set, but {ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
                     GuardPrivate(map, member.Name, method: false, scope, member, ctx);
@@ -1536,7 +1584,7 @@ namespace KScript.Runtime
                 }
                 case IndexNode index:
                 {
-                    object container = Values.Unwrap(Evaluate(AssignedThrough(index.Target), scope, ctx));
+                    object container = Values.Unwrap(WritableThrough(AssignedThrough(index.Target), scope, ctx));
                     object key = Evaluate(index.Index, scope, ctx);
                     switch (container)
                     {
@@ -1555,12 +1603,14 @@ namespace KScript.Runtime
                             string typed = index.Target is VariableNode v ? v.Name : (index.Target as IdentifierNode)?.Name;
                             if (i == list.Count && node.Operator == "=")
                             {
-                                list.Add(typed == null ? value : KeepItemType(typed, value, scope, ctx.Module));
+                                list.Add(value = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module));
+                                Ownership.Share(value);
                                 return;
                             }
                             if (i < 0 || i >= list.Count) throw Fail(index, ctx, $"Index {Values.ToStr(key)} is outside the list (it has {list.Count} items).", ErrorTypes.Index);
                             if (node.Operator != "=") value = Combine(list[i], node.Operator, value, node, ctx);
-                            list[i] = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module);
+                            list[i] = value = typed == null ? value : KeepItemType(typed, value, scope, ctx.Module);
+                            Ownership.Share(value);
                             return;
                         }
                     }
@@ -1592,17 +1642,59 @@ namespace KScript.Runtime
             _ => node,
         };
 
+        /// <summary>
+        /// The list, map or record an assignment through <paramref name="through"/> changes (<c>$grid[1]</c> for
+        /// <c>$grid[1][2] = v</c>), made changeable on the way down (see <see cref="Ownership"/>): one its variable, list,
+        /// map or record doesn't own yet is copied into place first, so no other holder sees the change. A record's
+        /// own fields inside its method (<c>.squares[0] = v</c>) change the record itself.
+        /// </summary>
+        internal object WritableThrough(ExprNode through, Scope scope, EvalContext ctx)
+        {
+            switch (through)
+            {
+                case VariableNode variable when variable.Name != "this":
+                    if (scope.WritableVariable(variable.Name, out object held)) return held;
+                    break;
+                case MemberNode member when !member.NullSafe:
+                {
+                    object parent = WritableThrough(member.Target, scope, ctx);
+                    if (parent == null) throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
+                    GuardPrivate(parent, member.Name, method: false, scope, member, ctx);
+                    if (Ownership.WritableItem(Values.Unwrap(parent), member.Name) is object item) return item;
+                    return GetMember(parent, member.Name, member, ctx);
+                }
+                case IndexNode index:
+                {
+                    object parent = WritableThrough(index.Target, scope, ctx);
+                    object key = Evaluate(index.Index, scope, ctx);
+                    if (key is string field) GuardPrivate(parent, field, method: false, scope, index, ctx);
+                    if (Ownership.WritableItem(Values.Unwrap(parent), Values.Unwrap(key)) is object item) return item;
+                    return GetIndex(parent, key, index, ctx);
+                }
+            }
+            return Evaluate(through, scope, ctx);
+        }
+
+        /// <summary>A variable, or a field or item of one (<c>$a</c>, <c>$a.b[0]</c>, <c>.b</c>): where a changed value can be put back.</summary>
+        internal static bool IsPlace(ExprNode node)
+        {
+            while (node is MemberNode { NullSafe: false } or IndexNode) node = node is MemberNode m ? m.Target : ((IndexNode)node).Target;
+            return node is VariableNode or IdentifierNode;
+        }
+
         /// <summary>Sets a map key. A record checks the key is one of its fields and converts the value.</summary>
         internal void SetKey(Dictionary<string, object> map, string key, object value, ExprNode node, EvalContext ctx)
         {
             if (map is not Record record)
             {
                 map[key] = value;
+                Ownership.Share(value);
                 return;
             }
             try
             {
                 record.Set(this, key, value);
+                if (record.TryGetValue(key, out object stored)) Ownership.Share(stored);
             }
             catch (KScriptException ex)
             {
@@ -1681,7 +1773,8 @@ namespace KScript.Runtime
         internal object ResolveUndotted(string name, Scope scope, EvalContext ctx, ExprNode node)
         {
             Module module = ctx.Module;
-            if (scope.TryGet(name, out object stored, includeMethods: true) && (stored is UserFunction || Values.Unwrap(stored) is ICallable)) return stored;
+            // @name is a function, never the variable $name: fn run() and $run = 5 live side by side.
+            if (scope.TryGetFunction(name, out object stored)) return stored;
             if (module != null && module.Commands.TryGetValue(name, out CommandDefinition command)) return command;
 
             if (Retired.Commands.TryGetValue(name, out var retired))
@@ -1702,7 +1795,7 @@ namespace KScript.Runtime
             if (ForeignHabits.UnknownCommand(name) is string foreign)
                 throw Fail(node, ctx, foreign, ErrorTypes.Name);
 
-            IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.Names().Where(n => scope.TryGet(n, out object f) && Values.Unwrap(f) is ICallable));
+            IEnumerable<string> known = (module?.Commands.Keys ?? Enumerable.Empty<string>()).Concat(scope.FunctionNames());
             throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), ErrorTypes.Name);
         }
 
@@ -1730,14 +1823,17 @@ namespace KScript.Runtime
 
         internal object InvokeCommand(CommandDefinition command, CallContext call)
         {
-            CallSite site = call.Site;
-            call = ArgumentBinder.Bind(command.Info, call);
-            call.Site = site;
-            CallableInfoCheck(command.Info, call);
+            // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Command, command, Timing.TimingNames.Command);
             try
             {
-                return command.Handler(call);
+                CallSite site = call.Site;
+                call = ArgumentBinder.Bind(command.Info, call);
+                call.Site = site;
+                CallableInfoCheck(command.Info, call);
+                object result = command.Handler(call);
+                Ownership.AfterCall(call);
+                return result;
             }
             finally
             {
@@ -1765,6 +1861,7 @@ namespace KScript.Runtime
                 case IdentifierNode id:
                 {
                     // filter(...) after a pipe is a method of the value; slugify() is a function or command.
+                    if (scope.TryGetFunction(id.Name, out object found, includeMethods: false)) return Call((ICallable)Values.Unwrap(found), args, named, scope, ctx.Module);
                     if (scope.TryGet(id.Name, out object stored) && Values.Unwrap(stored) is ICallable fn) return Call(fn, args, named, scope, ctx.Module);
                     // Repo($data), Repo(name: 'x'), Email('a@b.co'), Size('small'): calling a type makes a value of it. A type the
                     // script declares wins over a built-in error type of the same name (type Config, type Name).
@@ -2002,13 +2099,13 @@ namespace KScript.Runtime
             if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Methods.Count)
                 found = FindCoreMethods(module);
             Type type = target.GetType();
-            if (type == typeof(List<object>))
+            if (type == typeof(List<object>) || type == typeof(WritableList))
             {
                 var list = (List<object>)target;
                 // A list whose items are all one native type looks its methods up under that type first.
                 return code == 1 && found.ListCount && ListFilters.ElementTypeOf(list) == null ? (double)list.Count : NotCore;
             }
-            if (type == typeof(Dictionary<string, object>))
+            if (type == typeof(Dictionary<string, object>) || type == typeof(WritableMap))
             {
                 var map = (Dictionary<string, object>)target;
                 if (code == 1 && found.MapCount) return (double)map.Count;
@@ -2048,15 +2145,18 @@ namespace KScript.Runtime
 
         private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
         {
-            var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
-            CallableInfoCheck(method.Info, call);
-            if (method.Receiver != KType.Any) target = Values.Unwrap(target);
-            if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
-            if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
+            // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Method, method, Timing.TimingNames.Method);
             try
             {
-                return method.Handler(target, call);
+                var call = ArgumentBinder.Bind(method.Info, new CallContext(this, method.Name, args, named, scope, ctx.Module, isMethod: true) { Target = target });
+                CallableInfoCheck(method.Info, call);
+                if (method.Receiver != KType.Any) target = Values.Unwrap(target);
+                if (method.Receiver == "number" && target is string s) target = Values.ToNumber(s, call.Display);
+                if (method.Receiver == "string" && target is ISemanticText text) target = text.Text;
+                object result = method.Handler(target, call);
+                Ownership.AfterMethod(target, call, result);
+                return result;
             }
             finally
             {
@@ -2092,8 +2192,8 @@ namespace KScript.Runtime
         internal static bool PlainReceiver(object target) => target switch
         {
             string or double or bool => true,
-            Dictionary<string, object> map => map.GetType() == typeof(Dictionary<string, object>),
-            List<object> list => list.GetType() == typeof(List<object>) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
+            Dictionary<string, object> map => Ownership.IsPlainMap(map),
+            List<object> list => Ownership.IsPlainList(list) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
             _ => false,
         };
 
@@ -2135,7 +2235,7 @@ namespace KScript.Runtime
                 GuardPrivate(record, name, method: true, scope, node, ctx);
                 RecordType methodOwner = record.Type.MethodOwner(name, methodElement);
                 Scope methodScope = CatchClauses.BindReceiver(methodOwner.Closure, record, recordFields: true);
-                var fn = DeclareFunction(methodElement, methodScope, methodOwner.Module, record.Type.Catches, record);
+                var fn = BindMethod(methodElement, methodScope, methodOwner.Closure, methodOwner.Module, record.Type.Catches, record);
                 return Call(fn, args, named, scope, ctx.Module);
             }
 
@@ -2198,8 +2298,34 @@ namespace KScript.Runtime
         {
             Scope closure = CatchClauses.BindReceiver(owner.Closure, target, recordFields: false);
             var type = normalizing ?? ((RefinedValue)target).Type;
-            return DeclareFunction(method, closure, owner.Module, type.Catches, target);
+            return BindMethod(method, closure, owner.Closure, owner.Module, type.Catches, target);
         }
+
+        /// <summary>
+        /// A type's method bound to the value it is called on, in <paramref name="closure"/> (the type's closure with the
+        /// receiver's fields and $this). The method is declared once for its type, and each call reuses what that
+        /// declaration has learned (its parameters' plan, its return type, its compiled body): working those out again
+        /// on every call made a method call cost ten times a function call.
+        /// </summary>
+        internal UserFunction BindMethod(MarkupElement method, Scope closure, Scope typeClosure, Module module,
+            IReadOnlyList<TypeCatch> typeCatches, object receiver)
+        {
+            var key = (method, typeClosure, typeCatches);
+            UserFunction declared;
+            lock (declaredMethods)
+            {
+                if (!declaredMethods.TryGetValue(key, out declared))
+                {
+                    declared = DeclareFunction(method, new Scope(typeClosure), module, typeCatches);
+                    declaredMethods[key] = declared;
+                }
+            }
+            UserFunction bound = declared.Rebound(closure, receiver);
+            closure.DeclareFunction(bound.Name, bound);
+            return bound;
+        }
+
+        private readonly Dictionary<(MarkupElement, Scope, IReadOnlyList<TypeCatch>), UserFunction> declaredMethods = new();
 
         #endregion
 

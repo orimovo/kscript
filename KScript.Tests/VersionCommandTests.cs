@@ -346,7 +346,7 @@ public sealed class VersionCommandTests : IDisposable
         Assert.True(code == 0, error);
         Assert.Contains("Pinned the project to KScript 0.50", output);
         Assert.Contains("It runs 0.50.1 now.", output);
-        Assert.Equal("{\n  \"kscript\": \"0.50\",\n  // the shop\n  \"name\": \"shop\"\n}\n", File.ReadAllText(config));
+        Assert.Equal("{\n  // the shop\n  \"name\": \"shop\",\n  \"kscript\": \"0.50\"\n}\n", File.ReadAllText(config));
         Assert.True(new VersionStore(Versions, false).Has("0.50.1")); // ready before the first run
 
         // latest is written as the release it is now, so the project doesn't move by itself.

@@ -24,7 +24,7 @@ kscript compile counter.kscript --name "Counter" --out build   # a program calle
 
 When `app.main` names a script that doesn't exist, that's an error: `kscript compile` doesn't fall back to `main.kscript`, so a typo can't build the wrong program.
 
-Each program is one file, except a Mac desktop app, which is an `.app` folder around one file. The program holds the script, the scripts it imports and every other file in its folder or project, such as data, pages and pictures, so `import`, `@read_text` and pages work as they do with `kscript`. The arguments a program is started with are the script's `$args`.
+Each program is one file, except a Mac desktop app, which is an `.app` folder around one file. The program holds the script, the scripts it imports and every other file in its folder or project, such as data, pages and pictures, so `import`, `@read` and pages work as they do with `kscript`. The arguments a program is started with are the script's `$args`.
 
 ## What a program holds
 
@@ -34,6 +34,11 @@ A program is the release `kscript` for its platform, reduced to what the script 
 
 `kscript compile` loads the script and its imports the same way `kscript` does, and keeps the packages they use and the libraries those packages need. A terminal script that imports `KScript.Math` leaves out the desktop toolkit, the web server, the language server, the command line and every other package. Packages listed in `kscript.json` count as imported. A desktop app keeps `KScript.UI` and its toolkit. A site keeps `KScript.Http`, `KScript.Web` and the packages its pages import.
 
+```sh
+kscript compile tools/rename.kscript     # imports only KScript.IO: a small terminal program
+kscript compile apps/life-lab.kscript    # imports KScript.UI: keeps the desktop toolkit too
+```
+
 ### Your files
 
 Everything in the script's folder (or the project) goes in, except tests (`*.test.kscript`, `*.test.ks.xml`), `bin`, `obj`, `dist`, `node_modules`, `.git`, editor folders and earlier `.app` builds. A test that a page or script names, to show it as an example, is kept.
@@ -41,6 +46,13 @@ Everything in the script's folder (or the project) goes in, except tests (`*.tes
 ### No secrets
 
 `.env` and `.env.*` files are left out, and `kscript compile` says so. A program you hand to someone shouldn't carry your keys. Set those values as environment variables where the program runs, and read them with `@env()` in `config.kscript` (see [`$config`](language.md#settings-config)). `kscript.json`, `kscript.<env>.json` and `config.kscript` do go in.
+
+```kscript
+// config.kscript: the key comes from where the program runs, never from the program itself
+fn configure(environment: string) {
+  return { payments: { key: @env('STRIPE_KEY', default: '') } }
+}
+```
 
 ### Size and start-up
 
@@ -70,6 +82,10 @@ kscript compile --target mac-arm64,win-x64   # some of them
 ### Runtimes
 
 A program is built from a runtime: the single-file build of `kscript` for the target platform, published with each release as `kscript-runtime-<platform>`. `kscript compile` downloads it once from the release that matches your `kscript --version`, keeps it in `~/.kscript/runtimes` (`%LOCALAPPDATA%\kscript\runtimes` on Windows), and reuses it after that, so only the first build for each platform needs the network. To work offline, or with your own build, pass `--runtime` with a runtime binary or archive (`kscript-runtime-win-x64.zip`) for the one target you're building.
+
+```sh
+kscript compile app.kscript --runtime ~/Downloads/kscript-runtime-win-x64.zip
+```
 
 A `kscript` built from the repository with `dotnet build` can only build programs with `--runtime`.
 

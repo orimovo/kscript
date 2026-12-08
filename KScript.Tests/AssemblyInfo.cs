@@ -16,6 +16,13 @@ namespace KScript.Tests
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))) Environment.SetEnvironmentVariable("CI", "true");
         }
 
+        /// <summary>
+        /// kscript make docker and make project --docker install providers with kscript lib add: in the suite, a fake
+        /// GitHub serves them (<see cref="FakeProviders"/>), so no test reaches the network.
+        /// </summary>
+        [System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void ServeProvidersLocally() => KScript.Scaffolding.DockerMaker.Handler = () => new FakeProviders();
+
         /// <summary>Passwords are hashed at the lowest cost, as kscript test does, so the tests that hash take milliseconds.</summary>
         [System.Runtime.CompilerServices.ModuleInitializer]
         internal static void HashPasswordsFast()

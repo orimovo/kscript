@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>KScript.Language</RootNamespace>
     <AssemblyName>KScript.Language</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -39,6 +39,7 @@
     <ProjectReference Include="..\KScript.Data\KScript.Data.csproj" />
     <ProjectReference Include="..\KScript.Mail\KScript.Mail.csproj" />
     <ProjectReference Include="..\KScript.Queue\KScript.Queue.csproj" />
+    <ProjectReference Include="..\KScript.Run\KScript.Run.csproj" />
     <ProjectReference Include="..\KScript.Auth\KScript.Auth.csproj" />
     <ProjectReference Include="..\KScript.Document\KScript.Document.csproj" />
   </ItemGroup>

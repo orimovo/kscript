@@ -89,6 +89,9 @@ namespace KScript.Language.Analysis
                     return;
                 }
 
+                case VariableNode v when pipedItemNames.Contains(v):
+                    return;
+
                 case VariableNode v:
                 {
                     TextSpan span = VariableNameSpan(v, region);
@@ -112,7 +115,13 @@ namespace KScript.Language.Analysis
                     AnalyzeExpr(m.Target, region, scope, ExprContext.Value);
                     TypeShape receiver = Infer(m.Target, region);
                     NoteListItemArguments(m, receiver, region);
-                    AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region));
+                    if (receiver.Type == KType.Graph)
+                    {
+                        // A graph's callbacks differ by argument: ->walk(where: fn(edge), until: fn(node)).
+                        foreach (ArgumentNode argument in m.Arguments)
+                            AnalyzeArguments(new[] { argument }, region, scope, GraphCallbackShapes(m.Name, receiver, m.Arguments, argument));
+                    }
+                    else AnalyzeArguments(m.Arguments, region, scope, LambdaParameterShapes(m.Name, receiver, m.Arguments, region), ValueOrFunction(m.Name, receiver));
                     if (CheckRetiredConstructor(m, receiver, region))
                     {
                         FlushBare(m.Arguments, region, scope);
@@ -120,8 +129,12 @@ namespace KScript.Language.Analysis
                     }
                     TypeShape outerReceiver = methodReceiver;
                     methodReceiver = receiver;
-                    CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
-                    if (!TakesNull(m.Name)) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
+                    // ?-> on a value that is always null never calls the method, so there is nothing to check it against.
+                    if (!(m.NullSafe && receiver.Type == KType.Null))
+                    {
+                        CheckMethod(m.Name, region.Source.ToSource(m.NameSpan), receiver, m.ArgumentList == null ? -1 : m.Arguments.Count, pipe: false, m.Arguments, region);
+                    }
+                    if (!TakesNull(m.Name) && !m.NullSafe) CheckMaybeNull(m.Target, $"->{m.Name}()", region);
                     CheckMadeAlone(m, receiver, region);
                     methodReceiver = outerReceiver;
                     CheckShapesCall(m, receiver, region);
@@ -330,6 +343,7 @@ namespace KScript.Language.Analysis
                         if (!ReferenceEquals(child, match.Subject)) AnalyzeExpr(child, region, arms, ExprContext.Value);
                     }
                     CheckMatchArmChoices(match, region);
+                    CheckMatchedTypeNames(match, region);
                     return;
                 }
 
@@ -367,6 +381,26 @@ namespace KScript.Language.Analysis
                     + (close != null ? $" Did you mean {close}?" : string.Empty),
                     close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
             }
+        }
+
+        /// <summary>
+        /// What a graph method's callback is given, from the parameter <paramref name="argument"/> fills: an edge for
+        /// <c>by:</c> and <c>where:</c> (<c>fn(road) => not $road.closed</c>, with the edge's record fields), a node for
+        /// <c>until:</c> and <c>guess:</c>, and two nodes for <c>by: fn(from, to)</c>. Null when the graph's nodes and
+        /// edges are both unknown, or the parameter takes no function.
+        /// </summary>
+        private static TypeShape[] GraphCallbackShapes(string method, TypeShape graph, IReadOnlyList<ArgumentNode> args, ArgumentNode argument)
+        {
+            if (graph.Element is not { Type: not KType.Any } && graph.Edge is not { Type: not KType.Any }) return null;
+            List<ParameterInfo> parameters = LanguageCatalog.Default.MethodsFor(KType.Graph).Where(c => c.Name == method)
+                .SelectMany(c => c.Signatures).Select(sig => sig.Parameters.ToList()).FirstOrDefault();
+            if (parameters == null) return null;
+            ParameterInfo filled = argument.Name != null
+                ? parameters.FirstOrDefault(p => p.Name == argument.Name)
+                : parameters.ElementAtOrDefault(args.Where(a => a.Name == null).ToList().IndexOf(argument));
+            if (filled?.FunctionSignature is not { } callback) return null;
+            return callback.Parameters.Select(p => p.Name == "edge" ? TypeInference.GraphEdgeShape(graph)
+                : graph.Element is { Type: not KType.Any } node ? node : TypeShape.Unknown).ToArray();
         }
 
         /// <summary>The receiver of the method call being checked, so a function filling ->combinations()' picks fits its callback.</summary>
@@ -495,7 +529,16 @@ namespace KScript.Language.Analysis
                 result.ExpectedTypes.Add(new ExpectedType(region.Source.ToSource(a.Value.Span), item.Display(), item.ValueChoices, item));
         }
 
-        private void AnalyzeArguments(IEnumerable<ArgumentNode> args, ExpressionRegion region, Scope scope, TypeShape[] lambdaParameters = null)
+        /// <summary>
+        /// True for a list method whose argument is a value or a function (->push(), ->index_of()), not a callback: a
+        /// <c>.name</c> given to it in a method or a loop is the record's or the item's member when that has it, as the
+        /// run reads it (<c>$all->push(.statement())</c>), and only otherwise a function of each item.
+        /// </summary>
+        private static bool ValueOrFunction(string method, TypeShape receiver) =>
+            receiver.Type == KType.List && !LanguageCatalog.Default.MethodsFor(receiver.Type).Where(c => c.Name == method)
+                .SelectMany(c => c.Signatures).SelectMany(sig => sig.Parameters).Any(p => p.FunctionSignature is { IsCallback: true });
+
+        private void AnalyzeArguments(IEnumerable<ArgumentNode> args, ExpressionRegion region, Scope scope, TypeShape[] lambdaParameters = null, bool valueOrFunction = false)
         {
             // What a command does with its text is its own business (@sql binds { } itself), so arguments aren't warned about.
             argumentTexts.UnionWith(args.Select(a => a.Value).OfType<LiteralNode>());
@@ -553,7 +596,26 @@ namespace KScript.Language.Analysis
                 if (lambdaParameters == null && arg.Value is LambdaNode { DotName: not null } dot)
                 {
                     // @paint(color: .red): what .red is waits for the call to say what the parameter is.
-                    pendingDots[arg] = (dot, scope);
+                    pendingDots[arg] = (new List<LambdaNode> { dot }, scope);
+                    continue;
+                }
+                if (lambdaParameters == null && arg.Value is ConditionalNode ternary)
+                {
+                    var dots = new List<LambdaNode>();
+                    var others = new List<ExprNode>();
+                    CollectTernaryDots(ternary, dots, others);
+                    if (dots.Count > 0)
+                    {
+                        // $paid ? .income : .food: each dot waits for the call to say what the parameter is.
+                        foreach (ExprNode other in others) AnalyzeExpr(other, region, scope, ExprContext.Value);
+                        pendingDots[arg] = (dots, scope);
+                        continue;
+                    }
+                }
+                if (valueOrFunction && arg.Value is LambdaNode { DotName: not null } own
+                    && OwnerAt(scope, region.Source.ToSource(own.Span.Start), own.DotName, own.IsBareDot ? OwnerMode.Maybe : OwnerMode.Has) is { } owner)
+                {
+                    AnalyzeOnThis(own, region, scope, owner.Shape);
                     continue;
                 }
                 if (lambdaParameters != null && arg.Value is LambdaNode lambda)
@@ -564,6 +626,7 @@ namespace KScript.Language.Analysis
                     AnalyzeLambda(lambda, region, scope, lambdaParameters);
                     continue;
                 }
+                if (lambdaParameters != null) ReportPipedItemName(arg.Value, region, scope);
                 AnalyzeExpr(arg.Value, region, scope, ExprContext.Argument);
             }
         }
@@ -750,8 +813,8 @@ namespace KScript.Language.Analysis
             TypeShape normalizerInput = c.ArgumentList == null ? NormalizerInput(c, region) : null;
             int count = normalizerInput != null ? 1 : c.ArgumentList == null && piped == 0 ? -1 : c.Arguments.Count + piped;
 
-            Symbol fn = scope.Lookup(c.Name, nameSpan.Start, includeMethods: true);
-            if (fn != null && fn.Kind == SymbolKind.Function)
+            Symbol fn = scope.LookupFunction(c.Name, nameSpan.Start, includeMethods: true);
+            if (fn != null)
             {
                 result.References.Add(new SymbolReference(fn, nameSpan, false, false));
                 ReportIfDeprecated(fn, nameSpan);
@@ -880,6 +943,9 @@ namespace KScript.Language.Analysis
             }
         }
 
+        /// <summary>A provider's folder and command name from its type's name: MySql is mysql, AwsS3 is awss3.</summary>
+        private static string StubNameOf(string typeName) => typeName.ToLowerInvariant();
+
         private void AnalyzeCall(CallNode call, ExpressionRegion region, Scope scope, ExprNode pipedValue = null)
         {
             bool piped = pipedValue != null;
@@ -941,6 +1007,15 @@ namespace KScript.Language.Analysis
                     {
                         Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
                             $"{id.Name}() is a method: call it on a value ($x->{id.Name}()) or pipe into it ($x |> {id.Name}()).");
+                    }
+                    else if (char.IsUpper(id.Name[0]) && result.Markup.RootElements.SelectMany(Descendants).Any(e => e.Name == "environment") && NestedElsewhere(id.Name) is not { Length: > 0 })
+                    {
+                        // An environment names providers (Docker(mount), Postgres): one the project doesn't have is one to install.
+                        // Its arguments are that provider's, so a flag (mount) isn't reported as a stray word as well.
+                        string folder = StubNameOf(id.Name);
+                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
+                            $"This project has no provider called {id.Name}. Install it with kscript lib add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
+                        foreach (ArgumentNode argument in call.Arguments) pendingBare.Remove(argument);
                     }
                     else
                     {
@@ -1049,6 +1124,34 @@ namespace KScript.Language.Analysis
             return i < text.Length && text[i] == ')';
         }
 
+        /// <summary>
+        /// A value of no known type calling a method that several types have (a declared type's ->without(name, tie:)
+        /// and a url's ->without(query, fragment)): which one runs isn't known until it runs, so neither one's parameters,
+        /// nor a rename of one of them, is held against the call. The declared types' methods are linked as references.
+        /// Returns true when the call is held to none of them.
+        /// </summary>
+        /// <summary>True while checking the arguments of a call whose method several types have (see <see cref="UnknownOwner"/>).</summary>
+        private bool looseOwner;
+
+        private bool UnknownOwner(string name, TypeShape receiver, List<CallableInfo> candidates, TextSpan nameSpan)
+        {
+            if (receiver.Type != KType.Any || receiver.Declared || receiver == TypeShape.ExplicitAny || candidates.Any(m => m.ReceiverType == KType.Any))
+            {
+                return false;
+            }
+            List<Symbol> declaredBy = TypeMethodsNamed(name);
+            int owners = candidates.Select(m => m.ReceiverType).Distinct(StringComparer.Ordinal).Count() + declaredBy.Count;
+            if (declaredBy.Count == 0 && owners < 2)
+            {
+                return false;
+            }
+            foreach (Symbol method in declaredBy)
+            {
+                result.References.Add(new SymbolReference(method, nameSpan, false, false));
+            }
+            return true;
+        }
+
         /// <summary>The methods called <paramref name="name"/> that the types this file can see declare.</summary>
         private List<Symbol> TypeMethodsNamed(string name) =>
             result.Symbols.Where(s => s.Shape?.Type == KType.Type && s.Shape.Instance != null)
@@ -1154,7 +1257,25 @@ namespace KScript.Language.Analysis
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
             List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
-            if (!pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
+            // A method several types have, on a value of no known type: which one runs isn't known yet.
+            bool loose = UnknownOwner(name, receiver, candidates, nameSpan);
+            if (loose && candidates.Count == 0)
+            {
+                return;
+            }
+            // A value of no known type may also be a record of a type that only an imported script's imports declare,
+            // reaching here through that script's functions, even when a built-in has a field of that name (Payment's
+            // ->month() isn't a date's .month). It counts as a call of each, so kscript check doesn't call it unused.
+            if (!pipe && candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && ReachableTypeMembers().TryGetValue(name, out var owners))
+            {
+                foreach ((string path, string owner) in owners)
+                {
+                    result.ExternalUses.Add((path, name));
+                    if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
+                }
+                return;
+            }
+            if (!loose && !pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
             {
                 return;
             }
@@ -1163,16 +1284,6 @@ namespace KScript.Language.Analysis
             if (candidates.Count == 0 && (receiver.Type is KType.Record or KType.Query && receiver.Instance == null && receiver.Name == null
                 || receiver.Type == KType.Any && !receiver.Declared && importedPackages.Contains("KScript.Data")))
             {
-                return;
-            }
-            // A value of no known type (an item of an untyped list) may be a value of a declared type: its method runs
-            // when the value has it, so a method some declared type has is not unknown: $button->apply_to() in fn(button).
-            if (candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && TypeMethodsNamed(name) is { Count: > 0 } declaredBy)
-            {
-                foreach (Symbol method in declaredBy)
-                {
-                    result.References.Add(new SymbolReference(method, nameSpan, false, false));
-                }
                 return;
             }
             if (candidates.Count == 0)
@@ -1243,7 +1354,8 @@ namespace KScript.Language.Analysis
             {
                 CheckUserFields(users, args, region);
             }
-            if (ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
+            // A declared type's method of the same name needs no package.
+            if (!(loose && TypeMethodsNamed(name).Count > 0) && ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {
                 RequirePackage(applicable[0].Package, nameSpan, $"{arrow}{name}()");
                 return;
@@ -1253,11 +1365,19 @@ namespace KScript.Language.Analysis
             {
                 ReportDeprecatedCall(applicable[0], $"->{name}", nameSpan, count >= 0 ? args : null, 0, region);
             }
-            if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(applicable, receiver.Type != KType.Any), region, nameSpan))
+            looseOwner = loose;
+            try
             {
-                return;
+                if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(applicable, receiver.Type != KType.Any), region, nameSpan))
+                {
+                    return;
+                }
             }
-            if (count >= 0 && !applicable.Any(m => count >= m.MinArgs && count <= m.MaxArgs))
+            finally
+            {
+                looseOwner = false;
+            }
+            if (!loose && count >= 0 && !applicable.Any(m => count >= m.MinArgs && count <= m.MaxArgs))
             {
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
                     $"{arrow}{name}() doesn't take {count} argument{(count == 1 ? string.Empty : "s")}. Use {string.Join(" or ", applicable.SelectMany(m => m.Labels).Distinct())}.");
@@ -1360,6 +1480,18 @@ namespace KScript.Language.Analysis
                 Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
                     $"{(target.Type == KType.Request ? "$request" : "An error")} has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" It has: {string.Join(", ", target.Fields.Keys)}.",
+                    SuggestFix(span, member.Name, target.Fields.Keys, n => n));
+                return;
+            }
+            // fn(road) => $road.closd, in a graph(edge: Road): an edge has .from, .to, .value, .weight and the record's fields.
+            if (target.Type == KType.GraphEdge && target.Edge is { Name: not null, Fields.Count: > 0 } && member.Name.Length > 0
+                && !target.Fields.ContainsKey(member.Name))
+            {
+                TextSpan span = region.Source.ToSource(member.NameSpan);
+                string close = Spelling.Closest(member.Name, target.Fields.Keys);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownField,
+                    $"An edge of this graph has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
+                        + $" Its fields are: {string.Join(", ", target.Fields.Keys)}.",
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
                 return;
             }

@@ -34,6 +34,13 @@ namespace KScript.Language.Formatting
             int[] lineColumns = new int[s.LineStarts.Count];
             int[] chainBases = new int[s.LineStarts.Count];
             int chainBase = 0;
+            // The line each code line's statement started on: a line carried on from the one before (after =>, an
+            // operator or a chain) belongs to the same statement as it.
+            int[] statementLines = new int[s.LineStarts.Count];
+            // Lines inside brackets that carry on the line before (key: cond\n  ? one\n  : other).
+            bool[] carriedInBrackets = new bool[s.LineStarts.Count];
+            // The last line inside each bracket that carried on with an operator, by the bracket's opener.
+            var carriedIn = new Dictionary<int, int>();
 
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
@@ -114,7 +121,31 @@ namespace KScript.Language.Formatting
                         {
                             indent += options.IndentSize;
                         }
+                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
+                        {
+                            // Inside brackets, a callback's body broken after its => goes one level past the fn line:
+                            // ->filter(\n  fn(item) =>\n    body\n).
+                            indent = lineColumns[lastCodeLine] + options.IndentSize;
+                        }
+                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line
+                            && s.States[first] == State.Code && StartsWithContinuation(text, first) && !EndsWithComma(s, lastCodeLine))
+                        {
+                            // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
+                            // level past the line it carries on, and the lines after it stay there.
+                            // A line carried on after a chain that hangs off an earlier carried line lines up with
+                            // that line, not one level past the chain: `and (0..9)\n  ->count() == 9\nand ...`.
+                            int opener = effective[effective.Count - 1].Opener;
+                            indent = carriedInBrackets[lastCodeLine] ? lineColumns[lastCodeLine]
+                                : carriedIn.TryGetValue(opener, out int carried) && carried > effective[effective.Count - 1].Line
+                                    && StartsWithChain(text, FirstCode(s, lastCodeLine)) ? lineColumns[carried]
+                                : lineColumns[lastCodeLine] + options.IndentSize;
+                            carriedInBrackets[line] = true;
+                            carriedIn[opener] = line;
+                        }
                         columns = options.Indent ? indent : Columns(raw, options);
+                        statementLines[line] = closesKnown ? statementLines[openerLine]
+                            : lastCodeLine >= 0 && indent > (effective.Count == 0 ? 0 : lineColumns[effective[effective.Count - 1].Line] + (inBlock ? options.IndentSize : 0))
+                                ? statementLines[lastCodeLine] : line;
                         if (HasCode(s, start, end))
                         {
                             chainBase = chain ? chainBase : closesKnown ? chainBases[openerLine] : columns;
@@ -152,7 +183,9 @@ namespace KScript.Language.Formatting
                     char c = text[i];
                     if (c == '(' || c == '[' || c == '{')
                     {
-                        stack.Add((i, line));
+                        // for x in $list->sort(by: fn(a) =>\n  body) {: the loop's block lines up with the for, not with
+                        // the line its { ended up on.
+                        stack.Add((i, c == '{' && s.IsBlock[i] && OpensHeaderBlock(s, statementLines[line], i) ? statementLines[line] : line));
                     }
                     else if ((c == ')' || c == ']' || c == '}') && s.Match[i] >= 0)
                     {
@@ -256,11 +289,46 @@ namespace KScript.Language.Formatting
         }
 
         /// <summary>The line continues the statement on <paramref name="previousLine"/>: that line ends with an operator, or this one starts with one.</summary>
+        /// <summary>Where a line's first code is, or the line's end when it has none.</summary>
+        private static int FirstCode(Scan s, int line)
+        {
+            int start = s.LineStarts[line], end = s.LineEnd(line);
+            while (start < end && s.Text[start] is ' ' or '\t') start++;
+            return start;
+        }
+
         private static bool IsContinuation(Scan s, int previousLine, int first)
         {
             int? last = LastCodeChar(s, s.LineStarts[previousLine], s.LineEnd(previousLine));
             if (last is int l && EndsWithContinuation(s, l + 1)) return true;
             return s.States[first] == State.Code && StartsWithContinuation(s.Text, first);
+        }
+
+        private static readonly string[] HeaderWords = { "for", "if", "elif", "while", "match" };
+
+        /// <summary>
+        /// The <c>{</c> at <paramref name="brace"/> is the block of a <c>for</c>, <c>if</c>, <c>elif</c>, <c>while</c> or
+        /// <c>match</c> whose header starts on <paramref name="statementLine"/>, and is the last code on its line.
+        /// </summary>
+        private static bool OpensHeaderBlock(Scan s, int statementLine, int brace)
+        {
+            int lineEnd = s.Text.IndexOf('\n', brace);
+            if (LastCodeChar(s, brace, lineEnd < 0 ? s.Text.Length : lineEnd) != brace) return false;
+            int p = s.LineStarts[statementLine];
+            while (p < s.Text.Length && s.Text[p] is ' ' or '\t') p++;
+            return HeaderWords.Any(w => string.CompareOrdinal(s.Text, p, w, 0, w.Length) == 0
+                && p + w.Length < s.Text.Length && s.Text[p + w.Length] is ' ' or '\t' or '(');
+        }
+
+        /// <summary>The code on <paramref name="line"/> ends with a comma, so the next line starts a new item (not flag).</summary>
+        private static bool EndsWithComma(Scan s, int line) =>
+            LastCodeChar(s, s.LineStarts[line], s.LineEnd(line)) is int l && s.Text[l] == ',';
+
+        /// <summary>The code on <paramref name="line"/> ends with a function's <c>=&gt;</c>, its body on the next line.</summary>
+        private static bool EndsWithArrow(Scan s, int line)
+        {
+            int? last = LastCodeChar(s, s.LineStarts[line], s.LineEnd(line));
+            return last is int l && l > 0 && s.Text[l] == '>' && s.Text[l - 1] == '=' && s.States[l - 1] == State.Code;
         }
 
         /// <summary>The code before <paramref name="end"/> (a line's end) finishes with an operator that carries the statement on.</summary>
@@ -273,13 +341,17 @@ namespace KScript.Language.Formatting
             return StatementLines.EndsWithContinuation(s.Text.Substring(lineStart, p + 1 - lineStart));
         }
 
-        private static readonly string[] ChainOperators = { "->", "|>", "?.", "." };
+        private static readonly string[] ChainOperators = { "->", "?->", "|>", "?.", "." };
 
-        /// <summary>The line starts with a chained call or pipe: <c>->name()</c>, <c>|> step()</c> or <c>.field</c> (not <c>..</c>).</summary>
+        /// <summary>
+        /// The line starts with a chained call or pipe: <c>->name()</c>, <c>|> step()</c> or <c>?.field</c> (not <c>..</c>).
+        /// <c>.items = []</c> and <c>.save()</c> start statements of their own, as the parser reads them: the record's member.
+        /// </summary>
         private static bool StartsWithChain(string text, int p)
         {
             while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
             if (string.CompareOrdinal(text, p, "..", 0, 2) == 0) return false;
+            if (p + 1 < text.Length && text[p] == '.' && KScript.Syntax.Lexer.IsIdentStart(text[p + 1])) return false;
             return ChainOperators.Any(op => string.CompareOrdinal(text, p, op, 0, op.Length) == 0);
         }
 

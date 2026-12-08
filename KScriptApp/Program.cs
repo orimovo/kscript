@@ -828,6 +828,7 @@ namespace KScript
             // kscript on its own runs the project's entry script (app.main, main.kscript, index.kscript); without one, the help.
             if (args.Length == 0)
             {
+                if (RunInEnvironment(WorkingFolder.Current, null, Array.Empty<string>()) is int ran) return ran;
                 if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
                 if (entry != null) return RunScript(entry, Array.Empty<string>());
                 PrintUsage(Out);
@@ -943,11 +944,23 @@ namespace KScript
                 return ExitCodes.Usage;
             }
 
+            if (args[0] == "env")
+            {
+                return ListEnvironments(args.Skip(1).ToArray());
+            }
+
+            if (args[0] == "deploy")
+            {
+                return Deploy(args.Skip(1).ToArray());
+            }
+
             // kscript run app.kscript is kscript app.kscript. kscript run on its own runs the project's entry script.
             if (args[0] == "run")
             {
+                if (args.Length > 1 && args[1] == "--plan") return PlanEnvironment(args.Skip(2).ToArray());
                 if (args.Length < 2)
                 {
+                    if (RunInEnvironment(WorkingFolder.Current, null, Array.Empty<string>()) is int ran) return ran;
                     if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
                     if (entry != null) return RunScript(entry, Array.Empty<string>());
                     new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(WorkingFolder.Current));
@@ -960,6 +973,8 @@ namespace KScript
             string folder = Path.GetFullPath(Path.Combine(WorkingFolder.Current, args[0]));
             if (Directory.Exists(folder))
             {
+                // The project's own folder runs the project, the way its environment says.
+                if (File.Exists(Path.Combine(folder, ProjectConfig.FileName)) && RunInEnvironment(folder, null, args.Skip(1).ToArray()) is int ran) return ran;
                 if (!TryFindEntry(folder, folderNamed: true, out string entry, out int failed)) return failed;
                 if (entry == null)
                 {
@@ -996,7 +1011,186 @@ namespace KScript
                 return RunTests(new[] { path }.Concat(args.Skip(1)).ToArray());
             }
 
+            // A script named on the command line runs once, inside the project's environment.
+            if (RunInEnvironment(Path.GetDirectoryName(path), path, args.Skip(1).ToArray()) is int inEnvironment) return inEnvironment;
             return RunScript(path, args.Skip(1).ToArray());
+        }
+
+        /// <summary>
+        /// Runs the project, or <paramref name="script"/> once, in the environment picked for the project around
+        /// <paramref name="folder"/> (KScript.Run): null when there is none to use, so the caller runs it as before.
+        /// Here, the environment's variables and settings are set, its before steps run, then the script, the entry
+        /// script it names or, for a site, kscript serve, then its after steps. In a runtime provider (Docker), the
+        /// provider starts the project, or runs the script.
+        /// </summary>
+        int? RunInEnvironment(string folder, string script, string[] scriptArgs)
+        {
+            KScript.Running.EnvironmentLaunch launch = KScript.Running.EnvironmentLaunch.Prepare(folder, Out, Error, out int failed);
+            if (failed != 0) return failed;
+            if (launch == null) return null;
+            EnvironmentName = launch.Name;
+            launch.WriteHeader();
+            if (!launch.Here) return launch.RunElsewhere(script, scriptArgs);
+
+            launch.ApplyHere();
+            // A script named on the command line is a one-off: it gets the environment's variables and settings,
+            // without its before and after steps, which are for starting the project.
+            if (script != null) return RunScript(script, scriptArgs);
+            int code = launch.RunSteps("before");
+            if (code != 0) return code;
+            if (launch.RunsAs == "site")
+            {
+                var serve = new List<string> { launch.Built.Root, "--no-docker" };
+                if (launch.Port is int port) serve.AddRange(new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+                if (!launch.Reload) serve.Add("--no-reload");
+                code = Serve(serve.ToArray());
+            }
+            else
+            {
+                string entry = launch.Entry;
+                if (entry == null && !TryFindEntry(launch.Built.Root, folderNamed: true, out entry, out failed)) return failed;
+                if (entry == null)
+                {
+                    new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(launch.Built.Root));
+                    return ExitCodes.Usage;
+                }
+                code = RunScript(entry, launch.Args.Concat(scriptArgs).ToArray());
+            }
+            int after = launch.RunSteps("after");
+            return code != 0 ? code : after;
+        }
+
+        /// <summary>kscript env [folder]: the project's environments, and which one kscript run would use, and why.</summary>
+        int ListEnvironments(string[] args)
+        {
+            if (args.Any(a => a.StartsWith("-", StringComparison.Ordinal)))
+            {
+                Error.WriteLine(CliReference.UnknownOption("env", args.First(a => a.StartsWith("-", StringComparison.Ordinal))));
+                return ExitCodes.Usage;
+            }
+            string folder = args.Length > 0 ? Path.GetFullPath(Path.Combine(WorkingFolder.Current, args[0])) : WorkingFolder.Current;
+            var cli = new KScript.Output.CliOutput(Out);
+            string manifest = ProjectConfig.Find(folder);
+            if (manifest == null)
+            {
+                new KScript.Output.CliOutput(Error).Error("There is no kscript.json here or above, so there are no environments. kscript make project starts one.");
+                return ExitCodes.Usage;
+            }
+            string root = Path.GetDirectoryName(manifest);
+            IReadOnlyList<DeclaredEnvironment> declared = RunEnvironments.Declared(root);
+            if (declared.Count == 0)
+            {
+                cli.Info($"No environments: the project runs on this machine as it is. Write one in {RunEnvironments.Folder}/local.kscript to run it in Docker, as a site or a service.");
+                return ExitCodes.Ok;
+            }
+            PickedEnvironment picked;
+            try
+            {
+                picked = RunEnvironments.Pick(root, Environment.GetEnvironmentVariable("KSCRIPT_ENV"));
+            }
+            catch (RunEnvironmentException ex)
+            {
+                picked = null;
+                new KScript.Output.CliOutput(Error).Warn(ex.Message);
+            }
+            var rows = declared.Select(d => new[]
+            {
+                (picked?.Name == d.Name ? "● " : "  ") + d.Name,
+                Path.GetRelativePath(root, d.Path).Replace('\\', '/'),
+                string.Join(", ", new[] { d.IsDefault ? "default" : null, d.Extends != null ? "extends " + d.Extends : null, File.Exists(Path.Combine(root, ".env." + d.Name)) ? ".env." + d.Name : null }.Where(x => x != null)),
+            }).ToList();
+            cli.Table(new[] { "Environment", "File", "Notes" }, rows);
+            cli.Line();
+            if (picked == null) return ExitCodes.Usage;
+            if (picked.Name == null) cli.Line($"  kscript run uses no environment: {picked.Reason}.");
+            else if (picked.Declared == null) cli.Line($"  kscript run uses {picked.Name} ({picked.Reason}), which only has settings: no file in {RunEnvironments.Folder}/ declares it.");
+            else cli.Line($"  kscript run uses {picked.Name}: {picked.Reason}. kscript run --plan shows what it would do.");
+            return ExitCodes.Ok;
+        }
+
+        /// <summary>
+        /// kscript deploy [environment] [--plan | --rollback | --upload folder --to path]: puts the project where its
+        /// environment's deploy provider says, through that provider's deploy, rollback or upload.
+        /// </summary>
+        int Deploy(string[] args)
+        {
+            string named = null, upload = null, to = null;
+            bool plan = false, rollback = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                switch (a)
+                {
+                    case "--plan": plan = true; break;
+                    case "--rollback": rollback = true; break;
+                    case "--upload" or "--to":
+                        if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                        {
+                            new KScript.Output.CliOutput(Error).Error(a == "--upload" ? "--upload needs the folder to copy: kscript deploy --upload dist --to v/0.63.0." : "--to needs where the files go, below the deploy folder: --to v/0.63.0.");
+                            return ExitCodes.Usage;
+                        }
+                        if (a == "--upload") upload = args[++i];
+                        else to = args[++i];
+                        break;
+                    default:
+                        if (a.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            Error.WriteLine(CliReference.UnknownOption("deploy", a));
+                            return ExitCodes.Usage;
+                        }
+                        if (named != null)
+                        {
+                            new KScript.Output.CliOutput(Error).Error($"kscript deploy takes one environment, not {named} and {a}.");
+                            return ExitCodes.Usage;
+                        }
+                        named = a;
+                        break;
+                }
+            }
+            if ((plan ? 1 : 0) + (rollback ? 1 : 0) + (upload != null ? 1 : 0) > 1)
+            {
+                new KScript.Output.CliOutput(Error).Error("Give one of --plan, --rollback and --upload.");
+                return ExitCodes.Usage;
+            }
+            if ((upload == null) != (to == null))
+            {
+                new KScript.Output.CliOutput(Error).Error(upload == null ? "--to goes with --upload: kscript deploy --upload dist --to v/0.63.0." : "--upload needs --to, where the files go below the deploy folder: --to v/0.63.0.");
+                return ExitCodes.Usage;
+            }
+            string from = upload == null ? null : Path.GetFullPath(Path.Combine(WorkingFolder.Current, upload));
+            if (from != null && !Directory.Exists(from))
+            {
+                new KScript.Output.CliOutput(Error).Error($"There is no folder at '{upload}' to upload.");
+                return ExitCodes.Usage;
+            }
+
+            KScript.Running.EnvironmentLaunch launch = KScript.Running.EnvironmentLaunch.PrepareDeploy(WorkingFolder.Current, named, Out, Error, out int failed);
+            if (launch == null) return failed;
+            EnvironmentName = launch.Name;
+            if (plan)
+            {
+                launch.WriteDeployPlan(Out);
+                return ExitCodes.Ok;
+            }
+            launch.WriteDeployHeader();
+            if (rollback) return launch.Deploy("rollback");
+            if (from != null) return launch.Deploy("upload", from, to.Replace('\\', '/').Trim('/'));
+            return launch.Deploy("deploy");
+        }
+
+        /// <summary>kscript run --plan [folder]: what running the project would do in its environment, without doing it.</summary>
+        int PlanEnvironment(string[] args)
+        {
+            string folder = args.Length > 0 ? Path.GetFullPath(Path.Combine(WorkingFolder.Current, args[0])) : WorkingFolder.Current;
+            KScript.Running.EnvironmentLaunch launch = KScript.Running.EnvironmentLaunch.Prepare(folder, Out, Error, out int failed);
+            if (failed != 0) return failed;
+            if (launch == null)
+            {
+                new KScript.Output.CliOutput(Out).Info("No environment: the project runs on this machine as it is, with kscript run.");
+                return ExitCodes.Ok;
+            }
+            launch.WritePlan(Out);
+            return ExitCodes.Ok;
         }
 
         /// <summary>

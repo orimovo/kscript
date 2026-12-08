@@ -1,0 +1,29 @@
+name: Cut release
+
+# Run it from the Actions tab, no inputs needed, to release the latest master: it picks the next version from what merged
+# since the last tag and opens a "Release vX.Y.Z" pull request bumping VERSION. Add .github/release-notes/vX.Y.Z.md
+# to it for hand-written notes. When it merges, tag-release.yml tags it and release.yml publishes the release.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only show what would be released
+        type: boolean
+        default: false
+
+concurrency:
+  group: cut-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    uses: orimovo/mergify-config/.github/workflows/release.yml@main
+    with:
+      version-files: VERSION
+      dry-run: ${{ inputs.dry-run == true }}
+    secrets:
+      token: ${{ secrets.PR_UPDATE_TOKEN }}

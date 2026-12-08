@@ -170,7 +170,7 @@ public sealed class TestSelectionTests : IDisposable
     public void A_file_a_test_read_reruns_it_when_it_changes()
     {
         site.Write("data/names.txt", "Ann");
-        site.Write("tests/data.test.kscript", "import KScript.IO\n\ntest(name: \"reads\") {\n  expect(@read_text('../data/names.txt'), equals: 'Ann')\n}\n");
+        site.Write("tests/data.test.kscript", "import KScript.IO\n\ntest(name: \"reads\") {\n  expect(@read('../data/names.txt'), equals: 'Ann')\n}\n");
         Test();
         site.Write("data/names.txt", "Bob");
         var (code, output) = Test();
@@ -230,9 +230,10 @@ public sealed class TestSelectionTests : IDisposable
     public void Changed_runs_the_tests_the_git_diff_can_affect()
     {
         Git("init", "-q");
+        // The first run makes .kscript, which adds it to the project's .gitignore: that is committed with the rest.
+        Test();
         Git("add", "-A");
         Git("commit", "-q", "-m", "start");
-        Test();
 
         var (none, output) = Test("--changed");
         Assert.Equal(0, none);

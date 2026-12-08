@@ -1,0 +1,59 @@
+import KScript.Data
+import "desk.kscript"
+import "../models/author.kscript"
+import "../models/book.kscript"
+import "../models/loan.kscript"
+
+fn main() {
+  @open_library()
+  echo "{ Book->count() } titles, { Book->sum(copies) } copies by \
+    { Author->count() } authors"
+
+  $start = '2026-03-02'->to_date()
+  @lend('978-03', 'dana', $start)
+  @lend('978-03', 'eli', $start + 1d)
+  @lend('978-04', 'dana', $start + 2d)
+  @lend('978-05', 'fay', $start + 3d)
+  try {
+    @lend('978-04', 'gus', $start + 4d)
+  } catch Conflict as err {
+    echo "Refused: { $err.message }"
+  }
+  @give_back('978-03', 'dana', $start + 10d)
+  @give_back('978-04', 'dana', $start + 20d)
+  @lend('978-04', 'gus', $start + 21d)
+
+  echo 'On the shelves:'
+  for book in Book->with(author)->order_by(title)->get() {
+    echo "  { $book.title } ({ $book.author.name }, { $book.published }): \
+      { $book->available() } of { $book.copies }"
+  }
+
+  echo "Science since 2010: \
+    { Book->since(2010)->where(genre: science)->order_by(published)->pluck(title)->join(', ') }"
+
+  echo 'Loans by author:'
+  for author in Author->with_count(books)->order_by(name)->get() {
+    $loans = Loan
+      ->with(book)
+      ->get()
+      ->filter(fn(loan) => $loan.book.author_id == $author.id)
+    echo "  { $author.name }: { $author.books_count } books, \
+      { $loans->count() } loans"
+  }
+
+  $late = Loan
+    ->where(fn(loan) => $loan.returned != null)
+    ->get()
+    ->filter(fn(loan) => $loan->days_late() > 0)
+  $lateness = $late->map(
+    fn(loan) => "{ $loan.member } ({ $loan->days_late() } days)"
+  )
+  echo "Late returns: { $lateness->join(', ') }"
+  echo "Still out: \
+    { Loan->where(returned: null)->order_by(member)->pluck(member)->join(', ') }"
+
+  $by_genre = @sql('select genre, count(*) as titles from books group by genre order by genre')
+  $genres = $by_genre->map(fn(row) => "{ $row.genre } { $row.titles }")
+  echo "Titles by genre: { $genres->join(', ') }"
+}

@@ -31,6 +31,7 @@
 "JAmNYSqfklNepAB-1WUe4f":"在具有相同字段的作业等待或运行期间，该作业的其他分发请求会被丢弃，最长持续这段时间，例如 10m。",
 "JSBpDfcxn2pekOoNP-hOp4":"排队作业：作业声明、分发、带退避的重试、失败作业、运行这些作业的 worker，以及在设定时间运行的任务计划。",
 "Jf3jAgbgFagr6pREWeYnm9":"像 fn 参数那样写在一行上的字段：<code>user_id: int, email: email</code>。 较大的任务每行列出一个。 仅限 XML：.kscript 文件把字段写在块里，字段少时写成一行（<code>type Point { x: int, y: int }</code>）。",
+"MJrGX6wgwRmrKY3GUMB63I":"<a class=\"prev\" href=\"../reference/run.html\"><span>上一页</span>KScript.Run</a><a class=\"next\" href=\"../reference/mail.html\"><span>下一页</span>KScript.Mail</a>",
 "MSIldqQYhnFDLPBCn1oClM":"参数可以命名：<code>@queue(…, connection: …)</code>。",
 "MrO79jgNzTH1iZJovnQQfg":"<a href=\"#el-job\"><span class=\"f-xml\">&lt;job&gt;</span><span class=\"f-ks\">任务</span></a>",
 "NnWghaNSmqeH6aYOKRZ4HA":"<a href=\"#el-listener\"><span class=\"f-xml\">&lt;listener&gt;</span><span class=\"f-ks\">监听器</span></a>",

@@ -87,7 +87,7 @@ public sealed class ScriptErrorTests : IDisposable
         Module module = interpreter.LoadText("<kscript></kscript>", Path.Combine(dir, "page.ks.xml"));
         var scope = new Scope();
         interpreter.ImportScript(module, Path.Combine(dir, "lib.ks.xml"), scope);
-        Assert.True(scope.TryGet("helper", out _));
+        Assert.True(scope.HasFunction("helper"));
         interpreter.ImportScript(module, Path.Combine(dir, "lib.ks.xml"), scope, alias: "lib");
         Assert.True(module.Aliases.ContainsKey("lib"));
 

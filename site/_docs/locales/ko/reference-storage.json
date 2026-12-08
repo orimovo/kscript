@@ -1,8 +1,10 @@
 {
+"2RpE4bn5G_WC4XOpuhag8B":"<a href=\"../reference/methods/storage.html\">storage</a> 값에서: <a href=\"../reference/methods/storage.html#m-path-of\"><code>-&gt;path_of()</code></a>, <a href=\"../reference/methods/storage.html#m-exists\"><code>-&gt;exists()</code></a>, <a href=\"../reference/methods/storage.html#m-read\"><code>-&gt;read()</code></a>, <a href=\"../reference/methods/storage.html#m-file\"><code>-&gt;file()</code></a>, <a href=\"../reference/methods/storage.html#m-move\"><code>-&gt;move()</code></a>, <a href=\"../reference/methods/storage.html#m-copy\"><code>-&gt;copy()</code></a>, <a href=\"../reference/methods/storage.html#m-write\"><code>-&gt;write()</code></a>, <a href=\"../reference/methods/storage.html#m-delete\"><code>-&gt;delete()</code></a>, <a href=\"../reference/methods/storage.html#m-list\"><code>-&gt;list()</code></a>, <a href=\"../reference/methods/storage.html#m-folder\"><code>-&gt;folder()</code></a>, <a href=\"../reference/methods/storage.html#m-clear\"><code>-&gt;clear()</code></a>",
 "61AkTe18l93u9yEqNujQe5":"<a href=\"../reference/storage.html\" aria-current=\"page\">KScript.Storage</a>",
 "7z-XI7L4ZgJhXL0KDNTjDZ":"<a href=\"#cmd-app-name\">@app_name</a>",
 "9A97VWxucL6fUTyJKQvyJ-":"설정, 데이터, 캐시, 상태, 로그를 위한 앱 폴더를 각 플랫폼의 올바른 위치에 만들어 줍니다.",
 "9BIZJ2BpbWAgw1gESDAXrn":"<a href=\"../reference/io.html\">KScript.IO</a>도 함께 제공됩니다.",
+"9wfR1bxs5QIfVy5zy3WFR4":"<a href=\"#commands\">명령 3개</a><a href=\"#methods\">메서드 11개</a>",
 "A0e_NJx5DGZX-brYcjBsrV":"<a href=\"#commands\">명령 3개</a><a href=\"#methods\">메서드 16개</a>",
 "EBMEjR-kN9mG0ZzgNF2_L9":"<a class=\"anchor\" href=\"#cmd-app-folders\">#</a><code>@<span class=\"name\">app_folders</span>(<span class=\"param\">app?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "Ervnmr_d842Tub8wMfsp-V":"<a class=\"prev\" href=\"../reference/style.html\"><span>이전</span>KScript.Style</a><a class=\"next\" href=\"../reference/document.html\"><span>다음</span>KScript.Document</a>",

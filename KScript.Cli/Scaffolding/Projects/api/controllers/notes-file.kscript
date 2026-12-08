@@ -16,14 +16,14 @@ import "../lib/cache{{ ext }}"
 import "../requests/note-input{{ ext }}"
 
 /// Every saved note.
-fn all_notes() => @exists($config.notes.file) ? @read_json($config.notes.file) : []
+fn all_notes() => @exists($config.notes.file) ? @read($config.notes.file) : []
 
 /// The notes this request may see{{#if auth}}: the signed-in user's{{/if}}.
 fn mine() => {{#if auth}}@all_notes()->filter(fn(n) => $n.user_id == @user().id){{else}}@all_notes(){{/if}}
 
 /// Saves every note.
 fn save_notes(notes: list) {
-  @write_json($config.notes.file, $notes)
+  @write($config.notes.file, $notes)
 {{#if cache}}
   @forget_cached(@list_key())
 {{/if}}
