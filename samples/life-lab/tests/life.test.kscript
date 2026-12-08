@@ -82,13 +82,13 @@ describe(name: 'rules') {
       n: 2,
       next: false
     }] {
-      test(name: "next_state: {$c.alive ? 'live' : 'dead'} cell with {$c.n} neighbours") {
-        expect(
-          @next_state(alive: $c.alive, neighbours: $c.n),
-          equals: $c.next
-        )
-      }
+    test(name: "next_state: {$c.alive ? 'live' : 'dead'} cell with {$c.n} neighbours") {
+      expect(
+        @next_state(alive: $c.alive, neighbours: $c.n),
+        equals: $c.next
+      )
     }
+  }
 
   test(name: 'a blinker flips between a row and a column') {
     $row = ['.....', '.....', '.OOO.', '.....', '.....']
