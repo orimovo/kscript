@@ -134,6 +134,10 @@ namespace KScript.Runtime
                     Problem(path, field, "needs a two-way graph, and this one's edges go one way. Write graph(directed) to keep them one way.");
                     return null;
                 }
+                // A graph already of this type ($graph = $graph->connect(...) on a graph(directed) variable) is kept as it
+                // is: converting every node and edge again on each assignment made building one edge by edge quadratic.
+                if (graph.Directed == directed && graph.NodeType == type.Graph.Of?.ToString() && graph.EdgeType == type.Graph.Edge?.ToString())
+                    return graph;
                 int at = 0;
                 return graph.Map(
                     type.Graph.Of == null ? null : node => Convert(node, true, type.Graph.Of, $"{path}.nodes[{at++}]", field, depth + 1),
