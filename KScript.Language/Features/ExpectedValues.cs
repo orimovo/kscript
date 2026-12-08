@@ -32,9 +32,54 @@ namespace KScript.Language.Features
         }
 
         /// <summary>The caret is inside a list written for a type that is one value, never a list (see <see cref="ListNeverFits"/>).</summary>
-        private bool InListThatNeverFits(DocumentAnalysis analysis, int offset) =>
-            analysis.Markup.Syntax == SourceSyntax.Code && offset > 0
-            && ExpectedSlotAt(analysis, RawValueStart(analysis.Source.Text, offset)) is { NoList: true };
+        private bool InListThatNeverFits(DocumentAnalysis analysis, int offset)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code || offset <= 0) return false;
+            int start = RawValueStart(analysis.Source.Text, offset);
+            return ExpectedSlotAt(analysis, start) is { NoList: true } && !ListCarriesOn(analysis.Source.Text, start);
+        }
+
+        /// <summary>
+        /// True when the list starting at <paramref name="start"/> is only the start of the value: a call or an
+        /// operator follows its closing bracket (<c>smallest: [.a, .b]->min()</c>), so the slot gets what that gives.
+        /// </summary>
+        private static bool ListCarriesOn(string text, int start)
+        {
+            // The value's start may be an item's, inside the bracket: find the bracket it is in.
+            if (start < text.Length && text[start] != '[')
+            {
+                int nested = 0, open = start - 1;
+                for (; open >= 0 && start - open < 4000; open--)
+                {
+                    char c = text[open];
+                    if (c is ']' or ')' or '}') nested++;
+                    else if (c is '[' or '(' or '{' && nested-- == 0) break;
+                }
+                if (open < 0 || text[open] != '[') return false;
+                start = open;
+            }
+            if (start >= text.Length || text[start] != '[') return false;
+            int depth = 0;
+            char quote = '\0';
+            for (int i = start; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quote != '\0')
+                {
+                    if (c == quote) quote = '\0';
+                    continue;
+                }
+                if (c is '\'' or '"') quote = c;
+                else if (c is '[' or '(' or '{') depth++;
+                else if (c is ']' or ')' or '}' && --depth == 0)
+                {
+                    int next = i + 1;
+                    while (next < text.Length && text[next] is ' ' or '\t') next++;
+                    return next < text.Length && text[next] is '-' or '.' or '[' or '+' or '*' or '/' or '?' or '%';
+                }
+            }
+            return false;
+        }
 
         private static bool IsFiniteRefinement(DocumentAnalysis analysis, string type) =>
             FiniteValueChoices(analysis, type) != null;
