@@ -184,14 +184,9 @@ namespace KScript.Testing
         {
             settings ??= new TestRunSettings();
             string full = System.IO.Path.GetFullPath(path);
+            if (NotRun(full, settings) is TestFileResult left) return left;
             var result = new TestFileResult { Path = full, DisplayPath = Display(full, settings.BaseDirectory) };
             TestFilePlan plan = settings.Selection?.PlanFor(full) ?? TestFilePlan.All;
-            if (plan.Skip)
-            {
-                result.NotRun = true;
-                result.Unchanged = settings.Selection.Graph?.Files.TryGetValue(settings.Selection.Relative(full), out TestFileRecord record) == true ? record.Tests.Count : 0;
-                return result;
-            }
             var clock = Stopwatch.StartNew();
 
             // Scripts run on a thread with a large stack, as `kscript script.kscript` does, so deep recursion behaves the same.
@@ -208,6 +203,23 @@ namespace KScript.Testing
             if (crash != null) result.Error ??= $"{crash.GetType().Name}: {crash.Message}";
             result.Duration = clock.Elapsed;
             return result;
+        }
+
+        /// <summary>
+        /// The result of a file the run leaves out, because nothing its tests reached changed (see
+        /// <see cref="TestSelection.PlanFor"/>), or null when the file runs.
+        /// </summary>
+        public static TestFileResult NotRun(string path, TestRunSettings settings)
+        {
+            string full = System.IO.Path.GetFullPath(path);
+            if (settings?.Selection?.PlanFor(full).Skip != true) return null;
+            return new TestFileResult
+            {
+                Path = full,
+                DisplayPath = Display(full, settings.BaseDirectory),
+                NotRun = true,
+                Unchanged = settings.Selection.Graph?.Files.TryGetValue(settings.Selection.Relative(full), out TestFileRecord record) == true ? record.Tests.Count : 0,
+            };
         }
 
         private static void RunFileHere(string full, TestRunSettings settings, TestFilePlan plan, TestFileResult result, Action<TestResult> onResult)

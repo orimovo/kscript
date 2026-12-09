@@ -204,6 +204,19 @@ namespace KScript.Projects
                         if (TestSettings.DatabaseChoices.Contains(database)) config.Test.Database = database;
                         else config.Warnings.Add("test.database should be memory or config.");
                         break;
+                    case "parallel":
+                        if (p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                        {
+                            config.Test.Parallel = p.Value.GetBoolean();
+                            config.Test.Workers = null;
+                        }
+                        else if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out int workers) && workers >= 1)
+                        {
+                            config.Test.Parallel = true;
+                            config.Test.Workers = workers;
+                        }
+                        else config.Warnings.Add("test.parallel should be true (one worker per CPU core), false, or a number of workers such as 4.");
+                        break;
                     default:
                         config.Warnings.Add(SettingsSections.Test.Unknown(p.Name));
                         break;
