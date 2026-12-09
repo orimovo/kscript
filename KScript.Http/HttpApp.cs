@@ -804,40 +804,46 @@ namespace KScript.Http
         /// <summary>The names a route's code is given besides its path parameters, in the order CallController fills them.</summary>
         private static readonly string[] ControllerNames = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
+        /// <summary>The value of <see cref="ControllerNames"/>[<paramref name="at"/>] for a request.</summary>
+        private static object ControllerValue(ScriptMap request, int at) => at switch
+        {
+            0 => request,
+            1 => request[RouteRequestFields.Json.Name],
+            2 => request["json"] ?? request["body"],
+            3 => request["query"],
+            4 => request["form"],
+            5 => request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap(),
+            6 => request[RouteRequestFields.Input.Name],
+            7 => request["headers"],
+            _ => request["cookies"],
+        };
+
         private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request)
         {
             var parameters = (ScriptMap)request["params"];
             if (route.View != null) return ctx.RenderView(route.View, parameters);
             if (route.RedirectTo != null) return HttpPackage.Redirect(route.RedirectTo, route.RedirectStatus);
 
-            // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
-            var names = new string[ControllerNames.Length + parameters.Count];
-            var values = new object[names.Length];
-            ControllerNames.CopyTo(names, 0);
-            values[0] = request;
-            values[1] = request[RouteRequestFields.Json.Name];
-            values[2] = request["json"] ?? request["body"];
-            values[3] = request["query"];
-            values[4] = request["form"];
-            values[5] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap();
-            values[6] = request[RouteRequestFields.Input.Name];
-            values[7] = request["headers"];
-            values[8] = request["cookies"];
-            int count = ControllerNames.Length;
-            foreach (var kv in parameters)
-            {
-                int at = Array.IndexOf(names, kv.Key, 0, count);
-                if (at < 0) names[at = count++] = kv.Key;
-                values[at] = kv.Value;
-            }
-            if (count < names.Length)
-            {
-                Array.Resize(ref names, count);
-                Array.Resize(ref values, count);
-            }
-
             if (route.Inline != null)
             {
+                // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
+                var names = new string[ControllerNames.Length + parameters.Count];
+                var values = new object[names.Length];
+                ControllerNames.CopyTo(names, 0);
+                for (int i = 0; i < ControllerNames.Length; i++) values[i] = ControllerValue(request, i);
+                int count = ControllerNames.Length;
+                foreach (var kv in parameters)
+                {
+                    int at = Array.IndexOf(names, kv.Key, 0, count);
+                    if (at < 0) names[at = count++] = kv.Key;
+                    values[at] = kv.Value;
+                }
+                if (count < names.Length)
+                {
+                    Array.Resize(ref names, count);
+                    Array.Resize(ref values, count);
+                }
+
                 Scope scope = route.Scope.Child();
                 scope.DeclareFresh(names, values);
                 try
@@ -854,7 +860,8 @@ namespace KScript.Http
                 return null;
             }
 
-            // The controller's parameters that name one of these, in its order.
+            // The controller's parameters that name a path parameter (which wins a clash) or a part of the request, in
+            // its order. Only those are read: most controllers name one or two, or none.
             ScriptMap named = null;
             if (route.Controller is UserFunction or Lambda)
             {
@@ -866,8 +873,8 @@ namespace KScript.Http
 
                 void Take(string name)
                 {
-                    int at = Array.IndexOf(names, name);
-                    if (at >= 0) named.TryAdd(name, values[at]);
+                    if (parameters.TryGetValue(name, out object fromPath)) named.TryAdd(name, fromPath);
+                    else if (Array.IndexOf(ControllerNames, name) is int at and >= 0) named.TryAdd(name, ControllerValue(request, at));
                 }
             }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);

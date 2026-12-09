@@ -171,7 +171,8 @@ namespace KScript.Http
             values = null;
             // A path that can't match (too few or too many parts) is turned away before anything is made.
             if (parts.Length > segments.Count && (segments.Count == 0 || !segments[^1].CatchAll)) return false;
-            var found = new ScriptMap(StringComparer.Ordinal);
+            // Made once a parameter is found: most routes tried don't match, and an app tries each in turn.
+            ScriptMap found = null;
             int i = 0;
             foreach (Segment seg in segments)
             {
@@ -179,14 +180,14 @@ namespace KScript.Http
                 {
                     string rest = string.Join("/", parts.Skip(i));
                     if (seg.Constraint != null && !seg.Constraint.IsMatch(rest)) return false;
-                    found[seg.Param] = rest;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = rest;
                     i = parts.Length;
                     continue;
                 }
                 if (i >= parts.Length)
                 {
                     if (!seg.Optional) return false;
-                    found[seg.Param] = null;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = null;
                     continue;
                 }
                 string part = parts[i];
@@ -197,12 +198,12 @@ namespace KScript.Http
                 else
                 {
                     if (seg.Constraint != null && !seg.Constraint.IsMatch(part)) return false;
-                    found[seg.Param] = part;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = part;
                 }
                 i++;
             }
             if (i != parts.Length) return false;
-            values = found;
+            values = found ?? new ScriptMap(StringComparer.Ordinal);
             return true;
         }
 

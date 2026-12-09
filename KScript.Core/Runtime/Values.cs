@@ -719,6 +719,7 @@ namespace KScript.Runtime
         #region Escaping
 
         private static readonly System.Buffers.SearchValues<char> HtmlSpecials = System.Buffers.SearchValues.Create("<>&\"'");
+        private const ulong HtmlSpecialBits = 1UL << '<' | 1UL << '>' | 1UL << '&' | 1UL << '"' | 1UL << '\'';
 
         /// <summary><see cref="HtmlEscape"/> as one delegate, so a caller can tell it apart from other escapes.</summary>
         public static readonly Func<string, string> HtmlEscaper = HtmlEscape;
@@ -752,8 +753,9 @@ namespace KScript.Runtime
         private static bool NeedsEscape(string text)
         {
             if (text.Length >= 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
+            // All five are below 64, so one bit test a character: a row of a page asks this for every value it writes.
             foreach (char c in text)
-                if (c is '<' or '>' or '&' or '"' or '\'') return true;
+                if (c < 64 && (HtmlSpecialBits >> c & 1) != 0) return true;
             return false;
         }
 

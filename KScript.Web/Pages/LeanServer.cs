@@ -1100,6 +1100,18 @@ namespace KScript.Pages
 
             private static int Ascii(string text, Span<byte> destination)
             {
+                if (text.Length < 24 && text.Length <= destination.Length)
+                {
+                    // Most names and values are short: a plain loop beats setting up the vectors below.
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        char c = text[i];
+                        if ((uint)(c - ' ') > '~' - ' ' && c != '\t')
+                            throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)c:X4}");
+                        destination[i] = (byte)c;
+                    }
+                    return text.Length;
+                }
                 // Printable ASCII is checked and copied a vector at a time; a tab is the one other character allowed.
                 int bad = text.AsSpan().IndexOfAnyExceptInRange(' ', '~');
                 while (bad >= 0)

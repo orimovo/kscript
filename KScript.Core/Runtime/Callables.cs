@@ -305,6 +305,75 @@ namespace KScript.Runtime
             return true;
         }
 
+        /// <summary>
+        /// The calls a built-in makes for each item of a list (->map(fn)), with what <see cref="TryCallPlain(Interpreter,
+        /// object, object, int, out object)"/> asks of every call asked once: null when this lambda can't be called
+        /// plainly, and then each item takes <see cref="Call"/>. One frame serves every call of the run.
+        /// </summary>
+        internal PlainRun StartPlainRun(Interpreter interpreter)
+        {
+            if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return null;
+            FastBlocks.LambdaBody body = plainBody;
+            if (body is null || !ReferenceEquals(plainFor, interpreter))
+            {
+                if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
+                    || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return null;
+                plainBody = body = made;
+                plainFor = interpreter;
+            }
+            if (body.FrameKept == 0) body.FrameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
+            return new PlainRun(this, interpreter, body);
+        }
+
+        /// <summary>See <see cref="StartPlainRun"/>.</summary>
+        internal sealed class PlainRun
+        {
+            private readonly Lambda lambda;
+            private readonly Interpreter interpreter;
+            private readonly FastBlocks.LambdaBody body;
+            private readonly int parameters;
+            // The frame every call uses, when nothing in the body can keep hold of it; and whether a call can leave
+            // anything in it besides the parameters (a variable the body declares), so it is cleared after each.
+            private readonly FastBlocks.Cell[] frame;
+            private readonly bool clear;
+            private readonly bool numbers;
+
+            internal PlainRun(Lambda lambda, Interpreter interpreter, FastBlocks.LambdaBody body)
+            {
+                this.lambda = lambda;
+                this.interpreter = interpreter;
+                this.body = body;
+                parameters = lambda.Node.Parameters.Count;
+                if (body.FrameKept > 0) frame = FastBlocks.NewFrame(body.Slots);
+                clear = body.Slots > parameters + 1;
+                numbers = body.Number != null || body.Test != null;
+            }
+
+            /// <summary>Whether <paramref name="item"/> is called here: false for one that takes <see cref="Call"/> (see CorePackage.Apply).</summary>
+            public static bool Takes(object item) =>
+                item is double or string or bool
+                || item is not (BareWord or BareList or LatePositional) && Values.Unwrap(item) is not Arrangement;
+
+            /// <summary>The lambda given <paramref name="item"/> (and its index, when it names one), as TryCallPlain gives it.</summary>
+            public object Call(object item, int index)
+            {
+                try
+                {
+                    if (numbers && parameters < 2 && item is double number && body.TryNumber(interpreter, lambda.Closure, number, out object counted))
+                        return counted;
+                    FastBlocks.Cell[] cells = frame ?? FastBlocks.NewFrame(body.Slots);
+                    if (parameters > 0) cells[0].O = Ownership.Share(item);
+                    if (parameters > 1) cells[1].O = Boxes.Of((double)index);
+                    for (int i = 2; i < parameters; i++) cells[i].O = null;
+                    object result = Ownership.Share(body.RunFrame(lambda.Closure, cells));
+                    if (clear && frame != null) FastBlocks.Clear(frame);
+                    return result;
+                }
+                // Never true: notes the call in the error's call chain.
+                catch (Exception ex) when (CallChain.Leaving(ex, lambda)) { throw; }
+            }
+        }
+
         private static bool Unbound(IReadOnlyList<object> args)
         {
             for (int i = 0; i < args.Count; i++)

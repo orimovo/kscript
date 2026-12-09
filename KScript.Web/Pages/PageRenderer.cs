@@ -386,35 +386,54 @@ namespace KScript.Pages
                 }
             }
 
-            // Room for what the file made last time: the page is then written without growing the builder.
-            var sb = new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
-            PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
-            if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
-                nodes.All(n => n == explicitRoot || n is PageText t && string.IsNullOrWhiteSpace(t.Text)))
+            // Room for what the file made last time: the page is then written without growing the builder. The
+            // thread's spare builder is taken when there is one (a component drawn inside this page makes its own),
+            // as a new one was half of what drawing a page allocated.
+            StringBuilder sb = spareBuilder ?? new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
+            spareBuilder = null;
+            sb.EnsureCapacity(state.Module?.RenderedLength ?? 0);
+            try
             {
-                if (style != null)
+                PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
+                if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
+                    nodes.All(n => n == explicitRoot || n is PageText t && string.IsNullOrWhiteSpace(t.Text)))
                 {
-                    // The parsed nodes are shared between requests: the style goes on a copy.
-                    explicitRoot = explicitRoot.Copy();
-                    explicitRoot.Children.Insert(0, style);
+                    if (style != null)
+                    {
+                        // The parsed nodes are shared between requests: the style goes on a copy.
+                        explicitRoot = explicitRoot.Copy();
+                        explicitRoot.Children.Insert(0, style);
+                    }
+                    RenderLive(explicitRoot, scope, sb, state, component.LiveId ?? (explicitRoot.HasAttr("id") ? null : ComponentLiveId(component, state.Ctx)), classFields);
                 }
-                RenderLive(explicitRoot, scope, sb, state, component.LiveId ?? (explicitRoot.HasAttr("id") ? null : ComponentLiveId(component, state.Ctx)), classFields);
+                else if (component != null && (component.LiveId != null || UsesLiveFeatures(nodes, state.Ctx)))
+                {
+                    var live = new PageElement { Name = "live", Line = firstLine };
+                    if (style != null) live.Children.Add(style);
+                    live.Children.AddRange(nodes);
+                    RenderLive(live, scope, sb, state, ComponentLiveId(component, state.Ctx), classFields);
+                }
+                else
+                {
+                    if (style != null) sb.Append(style.Text);
+                    RenderNodes(nodes, scope, sb, state);
+                }
+                if (state.Module != null) state.Module.RenderedLength = Math.Min(sb.Length + sb.Length / 8, 1 << 20);
+                return sb.ToString();
             }
-            else if (component != null && (component.LiveId != null || UsesLiveFeatures(nodes, state.Ctx)))
+            finally
             {
-                var live = new PageElement { Name = "live", Line = firstLine };
-                if (style != null) live.Children.Add(style);
-                live.Children.AddRange(nodes);
-                RenderLive(live, scope, sb, state, ComponentLiveId(component, state.Ctx), classFields);
+                // Kept only while small, so each thread holds at most SpareBuilderChars characters between pages.
+                if (sb.Capacity <= SpareBuilderChars)
+                {
+                    sb.Clear();
+                    spareBuilder = sb;
+                }
             }
-            else
-            {
-                if (style != null) sb.Append(style.Text);
-                RenderNodes(nodes, scope, sb, state);
-            }
-            if (state.Module != null) state.Module.RenderedLength = Math.Min(sb.Length + sb.Length / 8, 1 << 20);
-            return sb.ToString();
         }
+
+        [ThreadStatic] private static StringBuilder spareBuilder;
+        private const int SpareBuilderChars = 32 * 1024;
 
         private static bool UsesLiveFeatures(IEnumerable<PageNode> nodes, PageContext ctx) =>
             nodes.OfType<PageElement>().Any(el => el.Name != "live" &&
