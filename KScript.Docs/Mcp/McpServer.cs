@@ -235,7 +235,6 @@ namespace KScript.Docs.Mcp
         internal async Task HandleHttpAsync(HttpContext http)
         {
             HttpResponse response = http.Response;
-            response.Headers.Server = KScript.Runtime.HttpIdentity.Product;
             if (http.Request.Path != "/mcp")
             {
                 response.StatusCode = 404;
