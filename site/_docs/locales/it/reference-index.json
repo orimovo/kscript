@@ -627,6 +627,7 @@
 "fOhHHtLT9YYYQtIuTIGKA4":"Un file JSON letto in mappe e liste. Con as: un &lt;tipo&gt;, i dati vengono controllati e trasformati in record.",
 "fQvD2_D8uPWT90WLEyAMjM":"Una variabile d'ambiente, oppure default se non è impostata.",
 "fXTQNOJCWk2RAr0Ob-8G2s":"comando in KScript.Mail",
+"fXwPkWw-KF8MQsND3_y3ts":"Impostata a 0, kscript serve risponde a ogni richiesta nel thread pool, come fa su macOS e Windows, invece…",
 "f_HY6F7CC3kINm-fyvZXKP":"Il messaggio, con i campi come variabili: Nessun {$kind} con id {$id} . throw NotFound(id: 1, message: '...')…",
 "fbFAfShG10GdwkPUHDruYF":"Esegue un passaggio di una cerimonia con passkey da una delle route POST dell'app, come /_ks/passkeys/{action}/{step}…",
 "fnzVHLbtsRDMsbWOJXnQoK":"Avvia il reset della password: restituisce un token da inserire in un link che invii alla persona, oppure null quando nessun utente ha quell'…",

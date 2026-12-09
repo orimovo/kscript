@@ -683,6 +683,7 @@
 "hygRBouZhDCuEwDl-PISPS":"KScript.Data 中的语句",
 "i0RG9i_UrwJrT_dttT3Fu6":"强制开启或关闭 Cookie 的 Secure 标志。默认对 https 请求启用。",
 "i1-1YGFQdfUwdpOTJaz0rq":"对任意对象设置速率限制，而不仅限于路由：在每个 per 时间窗口内，每个 key 最多允许 limit 次尝试，例如 5…",
+"i4EEK1vqMdQUc73zGtBB37":"设为 0 后，kscript serve 会像在 macOS 和 Windows 上一样，在线程池中处理每个请求，而不是…",
 "i4peQOsa1h2hGAsfsydKt5":"将某列更改为所描述的样子:其类型、是否允许为空、默认值或其引用的内容……",
 "i5fq7eAeX4kfHWfAE2sJ3W":"通过 $log 的提供程序以某个级别记录其文本。字段可添加值,例如 { user: $id }。",
 "i6249UBU1XDojtu4f4ajD7":"添加日志条目的输出位置:控制台、文件、内存(用于测试)、函数,或由软件包提供的类型……",
