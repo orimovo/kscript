@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keeps stacked pull requests together in the merge queue (.github/workflows/stacks.yml runs this when a pull request
-# opens, changes base, or is marked ready or draft).
+# opens, changes base, gets a new commit, or is marked ready or draft).
 #
 # A stack is pull requests that build on each other: each based on the branch of the one below it, the bottom one on
 # master. Mergify treats them as one only once GitHub knows they are a stack, and only when the top one is queued:
@@ -11,9 +11,15 @@
 # 1. Register it as a GitHub stack, or add the new ones to the stack its lower part already is.
 # 2. Label every member `stack`. The auto-queue rule in .mergify.yml skips that label, so no member is queued alone.
 # 3. Once no member is a draft any more, queue the top one with `@mergifyio queue`, which queues the whole stack.
+# 4. Bring every member up to date with the one below it: when a lower branch gets a new commit, merge it into the
+#    branch above (a merge commit, never a rebase), bottom first, so the change climbs the whole stack. Mergify won't
+#    queue a member that lacks the newest commit of the one below (`stack-restacked`), and master moving is handled by
+#    update-open-prs.yml, so this is the only thing that keeps a stack restacked.
 #
 # A pull request on its own (its lower ones merged, or it was taken off the stack) loses the label, so leaving draft
 # queues it as usual.
+#
+# Each merge is pushed with GH_TOKEN, so the member's own PR check runs on it.
 #
 # Environment: GH_REPO, PR (number), GH_TOKEN (writes pull requests, issues and stacks), DRY_RUN=1 to only print.
 set -euo pipefail
@@ -103,6 +109,22 @@ else
   say "::warning::Stack $stack holds ${known[*]/#/#}, which isn't the bottom of this chain (${numbers[*]/#/#}): register it by hand."
   exit 0
 fi
+
+# 4 first, so the queue below asks for what is current. A member whose branch lacks the head of the one below gets
+# it merged in. A conflict is left for a person: a warning names it.
+for ((i = 1; i < ${#chain[@]}; i++)); do
+  lower=$(cut -f2 <<< "${chain[i-1]}")
+  upper=$(cut -f2 <<< "${chain[i]}")
+  behind=$(gh api "repos/$GH_REPO/compare/$upper...$lower" --jq '.ahead_by')
+  [ "$behind" -eq 0 ] && continue
+  say "#${numbers[i]} ($upper) lacks $behind commit(s) of $lower: merging them in."
+  if [ "${DRY_RUN:-}" = 1 ]; then say "would: merge $lower into $upper" >&2; continue; fi
+  if ! out=$(gh api -X POST "repos/$GH_REPO/merges" -f base="$upper" -f head="$lower" \
+      -f commit_message="Merge $lower into $upper (restack)" --jq '.sha' 2>&1); then
+    say "::warning::Couldn't merge $lower into $upper (#${numbers[i]}): $out. Merge it by hand."
+    break
+  fi
+done
 
 # 2. The label, so none is queued alone.
 for number in "${numbers[@]}"; do
