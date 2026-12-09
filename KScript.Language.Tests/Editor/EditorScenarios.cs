@@ -551,7 +551,7 @@ namespace KScript.Language.Tests.Editor
             S("unknown-type-names-its-file", Post, "status: Status = 'draft'", "status: Statsu = 'draft'‸", Reports(DiagnosticCodes.InvalidAttributeValue, message: "Did you mean Status")),
             S("unknown-type-no-cascade", Post, "status: Status = 'draft'", "status: Statsu = 'draft'", ReportsCount(1)),
             S("retired-length-one-message", Lib, "$post.links->count()", "$post.links->length", ReportsCount(1)),
-            S("half-typed-if-no-cascade", Lib, "  if $found != null and $found >= 0 {", "  if \n  if $found != null and $found >= 0 {", ReportsCount(1)),
+            S("half-typed-if-no-cascade", Lib, "  if $found != null and $found >= 0 => return", "  if \n  if $found != null and $found >= 0 => return", ReportsCount(1)),
             S("unrouted-controller-actions", "controllers/drafts.kscript", null, "import KScript.Http\n\n/// GET /drafts\nfn index() => 'drafts'\n\n/// POST /drafts\nfn store() => 'stored'\n", All(Reports(DiagnosticCodes.UnusedFunction, message: "No route reaches index yet"), NeverOffers("Remove the function"))),
 
             // Hover, definition, references and rename.

@@ -1,8 +1,6 @@
 import "../lib/licenses.kscript"
 
-if $args->count() != 1 {
-  throw Validation "Supply one product name"
-}
+if $args->count() != 1 => throw Validation "Supply one product name"
 if @env('KSCRIPT_TEST_ISSUER_CONTEXT') != 'portal' {
   throw Validation "Run the portal wrapper"
 }

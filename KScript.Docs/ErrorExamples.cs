@@ -159,10 +159,7 @@ try {
 $people = { 7: 'Ada', 9: 'Grace' }
 
 fn find_person(id: int) {
-  if !$people->has($id) {
-    throw NotFound(message: "No person has id { $id }")
-  }
-  return $people[$id]
+  return $people[$id] ?? throw NotFound(message: "No person has id { $id }")
 }
 
 try {

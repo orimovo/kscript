@@ -19,9 +19,7 @@ fn search(board: Board, guesses: int): Solution {
   $tried = $guesses
   for digit in $board->candidates($at) {
     $found = @search($board->with($at, $digit), $tried + 1)
-    if $found.solved {
-      return $found
-    }
+    if $found.solved => return $found
     $tried = $found.guesses
   }
   return Solution(board: $board, solved: false, guesses: $tried)

@@ -94,6 +94,7 @@
 "pZqBWE8wgD0a0ErrqxLOCY":"<a href=\"#checking-only-what-changed\">変更があった部分だけを確認する</a>",
 "rvxMLCanRxllWvxqZryzKE":"<a class=\"prev\" href=\"../guide/formatting/project-rules.html\"><span>前へ</span>プロジェクトのルール</a><a class=\"next\" href=\"../guide/standards/introduction.html\"><span>次へ</span>はじめに</a>",
 "sYn4pAVgcDzLbZ61RRoQj8":"組み込みの標準設定を確認するには、<code>kscript.json</code>のないフォルダー、または<code>&quot;standard&quot;: &quot;kscript:strict&quot;</code>を指定したフォルダーで<code>kscript check --print-config</code>を実行してください。これらは<code>KScript.Core/Projects/Standards.cs</code>で定義されており、標準ファイルが持つものと同じJSON形式で記述されています。",
+"st0tIRUjaDJ5KfoLCy2Pzt":"スタイルルール(KS6001～KS6005、KS6007、KS6008、KS6013、KS6018、KS6020～KS6027)は好みに基づくものなので、標準がオンにした場合にのみ有効になります。つまり、次のとおりです:",
 "tu1hz3fT63BPCn6PnLHcCX":"組み込み規格 · KScript ドキュメント",
 "tuTnpB-JDhBBv_txMZaldl":"<code>kscript check --warnings-as-errors</code> は、階層の設定に関係なく <code>warnings_as_errors</code> を有効にします。エディターでは、どの階層も <code>format.indent</code> を設定していない場合に限り、そのタブ設定がインデントを補います。",
 "uTC0XIlVpYXs2hX2aqGC2b":"<a href=\"../guide/standards/seeing-the-result.html\">結果を確認する</a>",

@@ -63,6 +63,7 @@
 "XDCZgNvRrQ41mWrwHbbzop":"<a href=\"../guide/mcp/introduction.html\">简介</a>",
 "XzYU0tfMZtBUgUsmWpo0Ph":"设置 · KScript 文档",
 "YYeT65N9jKZALliBcrpnkg":"示例以您项目的语法提供:在<code>make.syntax</code>中为<code>kscript.json</code>,在项目之外则为<code>.kscript</code>。<code>--syntax</code>会为每次调用选择一种,而工具调用可以要求另一种。项目即助手启动服务器时所在的文件夹;<code>--dir</code>则指定另一个项目。",
+"Zd5ZK01asHUZAJca7wt0-s":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>上一页</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>下一页</span>简介</a>",
 "_5JvUP5KWmfdDNyZ3u1LWo":"在 <strong>VS Code</strong> 和 <strong>Cursor</strong> 中，项目一打开，KScript 扩展就会添加该服务器。",
 "_KPFyHPXMrkPLZFO9W7een":"<code>read_doc</code> 以 Markdown 格式读取整页内容:指南(<code>language</code>、<code>code-format</code>、<code>web</code>……)、包(<code>KScript.IO</code>)、类型的方法(<code>string methods</code>)、<code>variables</code> 或 <code>cli</code>。",
 "_MNFVBM6r5JZF3LM8rnEnQ":"如果要改为在所有项目中把它添加到 Claude Code：",

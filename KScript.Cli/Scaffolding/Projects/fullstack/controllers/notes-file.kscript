@@ -49,11 +49,8 @@ fn store(json: NoteInput) {
 }
 
 /// GET /api/notes/:id
-fn show(id: int) {
-  $note = @mine()->filter(fn(n) => $n.id == $id)->first()
-  if $note == null => throw NotFound "There is no note {$id}."
-  return $note
-}
+fn show(id: int) =>
+  @mine()->find(fn(n) => $n.id == $id) ?? throw NotFound "There is no note {$id}."
 
 /// PUT or PATCH /api/notes/:id
 fn update(id: int, json: NoteInput) {

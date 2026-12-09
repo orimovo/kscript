@@ -67,6 +67,65 @@ namespace KScript.Language.Analysis
             Report(e.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.PreferEarlyExit, message, fix != null ? new[] { fix } : null);
         }
 
+        /// <summary>The longest line KS6027 makes: the formatter's line width.</summary>
+        private const int OneLineIfWidth = 80;
+
+        /// <summary>
+        /// KS6027: an <c>if</c> whose block holds one simple statement, <c>if $done { return }</c>, is written on one
+        /// line, <c>if $done =&gt; return</c>. Only a lone <c>if</c> in a .kscript script is checked (one followed by
+        /// <c>elif</c> or <c>else</c> is left alone), and only when the condition and the statement each sit on one
+        /// line, nothing else (such as a comment) is in the block, and the one line fits the formatter's width.
+        /// </summary>
+        private void CheckOneLineIf(MarkupElement e, bool markupMode)
+        {
+            if (Kind != DocumentKind.Script || markupMode || e.Name != "if" || e.IsArrowBody || !e.StartTagClosed
+                || result.Markup.Syntax != SourceSyntax.Code)
+            {
+                return;
+            }
+            string text = source.Text;
+            if (e.Span.End > text.Length || text[e.Span.End - 1] != '}' || e.GetAttribute("test")?.Value is not { } test)
+            {
+                return;
+            }
+            List<MarkupNode> siblings = e.Parent?.Children ?? result.Markup.Children;
+            MarkupElement next = siblings.Skip(siblings.IndexOf(e) + 1).OfType<MarkupElement>().FirstOrDefault();
+            if (next?.Name is "elif" or "else")
+            {
+                return;
+            }
+            List<MarkupElement> body = e.ChildElements.ToList();
+            if (body.Count != 1 || CodeParser.OneLineIfRefuses.Contains(body[0].Name))
+            {
+                return;
+            }
+            MarkupElement statement = body[0];
+            int conditionEnd = test.SourceSpan.End;
+            int open = text.IndexOf('{', conditionEnd);
+            if (open < 0 || open >= statement.Span.Start || !string.IsNullOrWhiteSpace(text.Substring(conditionEnd, open - conditionEnd)))
+            {
+                return;
+            }
+            string condition = text.Substring(e.Span.Start, conditionEnd - e.Span.Start).TrimEnd();
+            string written = text.Substring(statement.Span.Start, statement.Span.Length).Trim();
+            int close = e.Span.End - 1;
+            string around = text.Substring(open + 1, statement.Span.Start - open - 1) + text.Substring(statement.Span.End, close - statement.Span.End);
+            if (!string.IsNullOrWhiteSpace(around) || condition.Contains('\n') || written.Contains('\n') || written.Length == 0
+                || condition.Contains(" catch", StringComparison.Ordinal))
+            {
+                return;
+            }
+            string line = condition + " => " + written;
+            if (LineIndent(e.Span.Start).Replace("\t", "  ").Length + line.Length > OneLineIfWidth)
+            {
+                return;
+            }
+            TextSpan whole = TextSpan.FromBounds(conditionEnd, e.Span.End);
+            Report(e.NameSpan, DiagnosticSeverity.Warning, DiagnosticCodes.OneLineIf,
+                $"This if does one thing, so write it on one line: {line}",
+                new[] { new QuickFix("Write it on one line", new TextChange(whole, " => " + written)) });
+        }
+
         /// <summary>
         /// KS6008: a script in a project that declares more than one type. Each type, model, enum and error type goes
         /// in its own file (types/, models/, errors/), and the files that use it import it. The first declaration is

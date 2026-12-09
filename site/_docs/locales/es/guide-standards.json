@@ -33,6 +33,7 @@
 "J_n7MrZ85nrzUOJ3b-6MQ0":"El proyecto actual.",
 "Jk020ZwQO7Vl7r1VniCf-z":"Nombra un archivo de estándar <code>kscript-standard.json</code>, para que un proyecto pueda indicar su carpeta, o <code>something.kscript-standard.json</code>. La extensión de VS Code valida y autocompleta ambos, y cualquier otro nombre también funciona.",
 "K1eSyx6F_DeVzNwbyA-cH4":"Las grafías antiguas (KS6006, KS6009 a KS6012, KS6014 y KS6019) no son opiniones. En un archivo <code>.kscript</code>, cada una es un error que el propio motor se niega a ejecutar, y ningún estándar ni entrada <code>lint.rules</code> lo cambia (consulta <a href=\"../../guide/errors.html#style\">Estilo</a>).",
+"K5pH3BZVr_LsJUsrCSqPBY":"Las reglas de estilo (KS6001 a KS6005, KS6007, KS6008, KS6013, KS6018 y KS6020 a KS6027) son opiniones, así que solo están activas cuando un estándar las activa. Eso significa que:",
 "KE3MjSewAidDGQ5JV2qWoN":"Analiza solo lo que ha cambiado desde la última comprobación.",
 "LYASTLEUDjHjQytWG20ard":"<a href=\"../../guide/standards/writing-a-standard.html\" aria-current=\"page\">Escribir un estándar</a>",
 "LvAkYyS5v_r6lxBYu-XJ50":"Dónde puede vivir un estándar",

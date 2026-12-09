@@ -4,6 +4,7 @@
 "0IRASsLrmz8qSKEHg1j8Y9":"<a href=\"#which-setting-wins\">Qual configuração prevalece</a>",
 "0lrfohoTJ7trc6dcKs7YLV":"Vendo o resultado",
 "0p-qqA_bTLw5ACLC-TmOPe":"<code>kscript check --warnings-as-errors</code> ativa <code>warnings_as_errors</code>, independentemente do que as camadas definem. Em um editor, suas configurações de aba só preenchem a indentação quando nenhuma camada define <code>format.indent</code>.",
+"1SyqhsS0TrW6paTQi1ODoB":"As regras de estilo (KS6001 a KS6005, KS6007, KS6008, KS6013, KS6018 e KS6020 a KS6027) são opiniões, então só ficam ativas quando um padrão as ativa. Isso significa que:",
 "2GNjDpfEJQFCQl79rWowRR":"<a href=\"../../guide/standards/seeing-the-result.html\" aria-current=\"page\">Vendo o resultado</a>",
 "2Z8c4ifj6C4X3UxMb90Pqy":"<a href=\"../guide/standards/writing-a-standard.html\">Escrevendo um padrão</a>",
 "2h6CRiSu0EKwTaxq_FhAbk":"Analisa cada arquivo.",

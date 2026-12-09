@@ -494,6 +494,7 @@
 "6NlzDDxqnbKiLB5xfbnUTd":"Quando il file è stato modificato l'ultima volta.",
 "6NudFee8HkPVmH9PbI_e7U":"Un numero scritto per il locale: 1,234.5 in en, 1 234,5 in fr.",
 "6O4rZZ4xEMZZPQFnXX_u-Q":"Vero quando il database ha la tabella di un modello o una tabella con il nome indicato: $db->has_table(User) oppure $db->has_table('users').",
+"6OhOaTkaxIoDi9HoH-TrsD":"KS6027",
 "6Opg-2AnRwbqJaTvBbjIZb":"Avvia l'accesso di qualcuno con l'account di un altro sito (http.auth.sign_in_with): mantiene nella sessione un state, un nonce e un verificatore PKCE nuovi, e restituisce l'indirizzo del provider verso cui…",
 "6RLgkA4j5NtOTo_r2ZLF1_":"file_path.extension",
 "6W9i43uZis-dwVZqJsRx8I":"Testo CSS in un foglio di stile, con {$name} e { @fn() } compilati. kscript li scrive per te attorno agli elementi KScript in un file .ks.css.",

@@ -104,9 +104,7 @@ $field = ```text
 $trees = $field->grid()->positions_of('#')
 echo $trees->combinations(2)->count_of(fn(left, right) {
   // only two trees on the same row can be a square's top corners
-  if $left.row != $right.row {
-    return false
-  }
+  if $left.row != $right.row => return false
   // the gap between them is the square's width, so the bottom corners sit that many rows down
   $size = $right.column - $left.column
   return $trees->contains({ row: $left.row + $size, column: $left.column })

@@ -111,8 +111,39 @@ namespace KScript.Language.Tests.Editor
                 // A condition that still needs a value isn't missing an arrow: the next word is part of it.
                 yield return Script($"one-line-if-joined-condition-{spacing}", $"if $ready and{gap}$count > 2 => echo 'both'‸", ReportsNothing());
                 yield return Script($"one-line-if-not-condition-{spacing}", $"if not{gap}$ready => echo 'not yet'‸", ReportsNothing());
-                yield return Script($"one-line-if-block-condition-{spacing}", $"if $count > 2{gap}{{\n  echo 'big'‸\n}}", ReportsNothing());
+                yield return Script($"one-line-if-block-condition-{spacing}", $"if‸ $count > 2{gap}{{\n  echo 'big'\n}}", Expect.All(ReportsNoErrors(), Reports("KS6027")));
             }
+
+            // KS6027: an if whose block does one simple thing is written on one line, with a fix that writes it, at
+            // every caret position on the if and in every spacing of the block.
+            foreach ((string spacing, string gap) in Gaps)
+            {
+                foreach ((string name, string before, string test, string statement, string after) in Statements)
+                {
+                    string id = $"one-line-if-block-{name}-{spacing}";
+                    string indent = before.Length == 0 ? "" : "  ";
+                    string block = $"if {test}{gap}{{\n{indent}  {statement}\n{indent}}}";
+                    for (int caret = 0; caret <= 2; caret++)
+                    {
+                        string marked = block.Insert(caret, "‸");
+                        yield return Script($"{id}-at-{caret}-warns", before + marked + after, Reports("KS6027", DiagnosticSeverity.Warning, $"write it on one line: if {test} => {statement}"));
+                        yield return Script($"{id}-at-{caret}-fix", before + marked + after, FixWrites("Write it on one line", $"{indent}if {test} => {statement}"));
+                    }
+                    yield return Script($"{id}-same-line", $"{before}i‸f {test}{gap}{{ {statement} }}{after}", FixWrites("Write it on one line", $"{indent}if {test} => {statement}"));
+                    yield return Script($"{id}-only-warning", $"{before}if {test}{gap}{{\n{indent}  {statement}‸\n{indent}}}{after}", Expect.All(ReportsNoErrors(), ReportsCount(1)));
+                }
+            }
+
+            // Blocks that stay blocks: more than one thing, a comment, an else, a block statement, a long line.
+            yield return Script("one-line-if-block-two-statements", "if $ready {\n  echo 'yes'\n  echo $count‸\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-comment", "if $ready {\n  // why it greets\n  @greet('Ada')‸\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-with-else", "if $ready {\n  echo 'yes'‸\n} else {\n  echo 'no'\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-with-elif", "if $count == 1 {\n  echo 'one'‸\n} elif $count == 3 {\n  echo 'three'\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-loop", "if $ready {\n  for name in $names {\n    echo $name‸\n  }\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-nested-if", "if $ready {\n  if $count > 2 => echo 'both'‸\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-too-long", "if $ready and $count > 2 and $names->count() > 1 {\n  echo 'all three of them are true today'‸\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-block-catch-condition", "fn load() {\n  return true\n}\nif @load() catch => false {\n  echo 'loaded'‸\n}", DoesNotReport("KS6027"));
+            yield return Script("one-line-if-arrow-not-reported", "if $ready => echo 'yes'‸", DoesNotReport("KS6027"));
 
             // Where a one-line if sits, and what it can't hold.
             yield return Script("one-line-if-continue", "for name in $names {\n  if $name == 'ada' => continue‸\n  echo $name\n}", ReportsNothing());

@@ -8,17 +8,13 @@ const $index_file = '_releases/index.json'
 
 /// The newest release, such as '0.55.0', or null when none is published.
 fn latest_release() {
-  if not @is_file($index_file) {
-    return null
-  }
+  if not @is_file($index_file) => return null
   return @read($index_file).latest ?? null
 }
 
 /// Every published release, newest first.
 fn all_releases() {
-  if not @is_file($index_file) {
-    return []
-  }
+  if not @is_file($index_file) => return []
   return (@read($index_file).versions ?? [])->reverse()
 }
 
@@ -29,9 +25,7 @@ const $history_file = 'assets/releases.json'
 /// image is built): tag, version, name, prerelease, published_at, notes
 /// (Markdown) and files ({name, size, url}). Empty on a computer without it.
 fn release_history() {
-  if not @is_file($history_file) {
-    return []
-  }
+  if not @is_file($history_file) => return []
   return @read($history_file)
 }
 
