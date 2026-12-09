@@ -113,7 +113,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .lang-panel a:hover, .lang-panel a:focus-visible { background: rgba(180, 140, 255, 0.14); color: var(--ink); }
 .lang-panel a[aria-current='true'] { color: var(--ink); background: rgba(180, 140, 255, 0.2); box-shadow: inset 0 0 0 1px var(--rim-2); }
 .lang-head { margin: 2px 12px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
-.lang-note { margin: 8px 12px 2px; font-size: 13px; color: var(--ink-3); max-width: 220px; }
 /* The menu: below 1080px the header's links fold into one glass list, so they
    never crowd the logo, in any language. Its bars turn into a cross when open. */
 .nav-menu { display: none; position: relative; }
@@ -381,7 +380,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-page .lede a, .bench-legal a { color: var(--mint); font-weight: 700; }
 .bench-page h2 { font-size: clamp(24px, 2.6vw, 32px); margin: clamp(40px, 5vw, 64px) 0 18px; }
 .bench-table-wrap { overflow-x: auto; padding: 6px 8px; }
-.bench-table { width: 100%; border-collapse: collapse; }
+.bench-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .bench-table th, .bench-table td { padding: 16px 18px; text-align: right; vertical-align: top; }
 .bench-table thead th { font-size: 14px; font-weight: 800; color: var(--ink-3); border-bottom: 1px solid var(--rim); white-space: nowrap; }
 .bench-table thead th code { font-size: 14px; color: var(--ink-2); }
@@ -392,11 +391,19 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-server { display: block; font-weight: 800; font-size: 17px; color: var(--ink); white-space: nowrap; }
 .bench-rps { display: block; font: 700 17px/1.3 var(--mono); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bench-rps small { font: 600 12px var(--font); color: var(--ink-3); }
-/* The best figure in each column: a label as well as a colour, and a dark teal that keeps 4.5:1 contrast. */
-.bench-table .is-best { color: #0A7560; font-weight: 800; }
-.bench-best { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(48, 233, 193, 0.22); font: 800 11px/1.5 var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: #0A5C4C; vertical-align: 2px; }
-.bench-sub .bench-best { margin: 0 0 0 6px; }
-.bench-best::before { content: "★ " / ""; }
+/* Each column shaded by place: the best figure darkest, fading down the field. */
+.bench-table tbody tr > td.heat-0 { background: rgba(10, 117, 96, 0.42); }
+.bench-table tbody tr > td.heat-1 { background: rgba(10, 117, 96, 0.28); }
+.bench-table tbody tr > td.heat-2 { background: rgba(10, 117, 96, 0.17); }
+.bench-table tbody tr > td.heat-3 { background: rgba(10, 117, 96, 0.08); }
+/* KScript's row: a rounded outline round the whole row. */
+.bench-table tbody tr.is-ks > * { border-top: 2px solid var(--violet); border-bottom: 2px solid var(--violet); }
+.bench-table tbody tr.is-ks > :first-child { border-left: 2px solid var(--violet); border-radius: 14px 0 0 14px; }
+.bench-table tbody tr.is-ks > :last-child { border-right: 2px solid var(--violet); border-radius: 0 14px 14px 0; }
+.bench-table tbody tr.is-ks + tr > * { border-top: 0; }
+.bench-table thead .bench-page-head { text-align: center; border-bottom: 0; padding-bottom: 4px; }
+.bench-table thead .bench-subhead th { font-size: 12px; font-weight: 700; padding-top: 4px; }
+.bench-table thead tr:first-child th[rowspan] { vertical-align: bottom; }
 .bench-sub { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 h3 .bench-sub { display: inline; margin-left: 6px; }
 .bench-key { margin-top: 14px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
