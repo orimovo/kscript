@@ -22,10 +22,25 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
         public List<HttpRequestMessage> Requests { get; } = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        /// <summary>The body of the last archive downloaded, which <see cref="ListedSums"/> lists.</summary>
+        public byte[] LastDownload { get; private set; }
+
+        /// <summary>A SHA256SUMS listing the last archive downloaded under each platform's name, as a real release does.</summary>
+        public string ListedSums() => LastDownload == null ? "" : string.Concat(
+            new[] { "kscript-linux-x64.tar.gz", "kscript-win-x64.zip", "kscript-osx-arm64.tar.gz" }.Select(name => $"{Sha(LastDownload)}  {name}\n"));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
-            return Task.FromResult(Routes.TryGetValue(request.RequestUri!.ToString(), out var answer) ? answer() : new HttpResponseMessage(HttpStatusCode.NotFound));
+            string url = request.RequestUri!.ToString();
+            if (!Routes.TryGetValue(url, out var answer)) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            HttpResponseMessage response = answer();
+            if (url == Download && response.IsSuccessStatusCode)
+            {
+                LastDownload = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                response.Content = new ByteArrayContent(LastDownload);
+            }
+            return response;
         }
     }
 
@@ -59,7 +74,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
     private static HttpResponseMessage Json(string tag, string asset = "kscript-linux-x64.tar.gz") => new(HttpStatusCode.OK)
     {
-        Content = new StringContent($"{{ \"tag_name\": \"{tag}\", \"assets\": [ {{ \"name\": \"other.zip\", \"browser_download_url\": \"x\" }}, {{ \"name\": \"{asset}\", \"browser_download_url\": \"{Download}\" }} ] }}"),
+        Content = new StringContent($"{{ \"tag_name\": \"{tag}\", \"assets\": [ {{ \"name\": \"other.zip\", \"browser_download_url\": \"x\" }}, {{ \"name\": \"{asset}\", \"browser_download_url\": \"{Download}\" }}, {{ \"name\": \"SHA256SUMS\", \"browser_download_url\": \"{Sums}\" }} ] }}"),
     };
 
     private static byte[] Tarball(string content, params string[] libraries)
@@ -97,6 +112,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
         var github = new FakeGitHub();
         github.Routes[Latest] = () => Json(tag);
         github.Routes[Download] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Tarball("new binary")) };
+        github.Routes[Sums] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(github.ListedSums()) };
         string target = Path.Combine(dir, "kscript");
         File.WriteAllText(target, "old binary");
         return (github, new UpdateEnvironment
@@ -134,7 +150,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
     private const string Sums = "https://example.test/SHA256SUMS";
 
-    /// <summary>A release that lists its checksums, as every release from 0.26.0 does.</summary>
+    /// <summary>A release that lists its checksums, as every release does.</summary>
     private (FakeGitHub GitHub, UpdateEnvironment Env) SetupListed(string sums, string tag = "v0.26.0")
     {
         var (github, env) = Setup(tag);
@@ -162,8 +178,9 @@ public sealed class SelfUpdaterRunTests : IDisposable
         var (code, output, error) = Update(env);
         Assert.True(code == 0, error);
         Assert.Contains("Updated kscript 0.1.0 -> 0.26.0", output);
-        Assert.DoesNotContain("wasn't checked", output);
         Assert.Equal("new binary", File.ReadAllText(env.TargetPath));
+        // Another repository's releases are named.
+        Assert.Contains("Using releases from me/ks (KSCRIPT_REPO).", output);
     }
 
     [Fact]
@@ -189,7 +206,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
     }
 
     [Fact]
-    public void A_release_that_should_list_checksums_and_doesnt_is_refused()
+    public void A_release_that_doesnt_list_checksums_is_refused()
     {
         var (github, env) = SetupListed(null);
         var (code, _, error) = Update(env);
@@ -197,15 +214,6 @@ public sealed class SelfUpdaterRunTests : IDisposable
         Assert.Equal("Release v0.26.0 has no SHA256SUMS file, so the download can't be checked. Nothing was installed.\n", error);
         Assert.DoesNotContain(github.Requests, r => r.RequestUri!.ToString() == Download);
         Assert.Equal("old binary", File.ReadAllText(env.TargetPath));
-
-        // Releases before 0.26.0 never had the list: they install, and the output says they weren't checked.
-        (_, env) = SetupListed(null, "v0.25.0");
-        string output;
-        (code, output, error) = Update(env);
-        Assert.True(code == 0, error);
-        Assert.Contains("Release v0.25.0 was published before releases listed checksums, so the download wasn't checked.", output);
-        // Another repository's releases are named.
-        Assert.Contains("Using releases from me/ks (KSCRIPT_REPO).", output);
     }
 
     [Theory]
@@ -218,14 +226,6 @@ public sealed class SelfUpdaterRunTests : IDisposable
     [InlineData("", "kscript.zip", null)]
     [InlineData(null, "kscript.zip", null)]
     public void Reads_a_checksum_list(string sums, string name, string expected) => Assert.Equal(expected, Checksums.Listed(sums, name));
-
-    [Theory]
-    [InlineData("0.26.0", true)]
-    [InlineData("v1.2.0", true)]
-    [InlineData("v0.25.0", false)]
-    [InlineData("0.25.9", false)]
-    [InlineData("nonsense", false)]
-    public void Releases_from_0_26_must_list_checksums(string version, bool required) => Assert.Equal(required, Checksums.Required(version));
 
     [Fact]
     public void Installs_a_newer_release()
@@ -262,6 +262,45 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
         var zip = new MemoryStream(Zip("exe", "libSkiaSharp.dll", "sub/"));
         Assert.Equal(new[] { "libSkiaSharp.dll" }, SelfUpdater.ExtractCompanions(zip, "kscript-win-x64.zip", dir));
+    }
+
+    [Fact]
+    public void Starts_the_downloaded_kscript_beside_the_rest_of_its_release()
+    {
+        // From 0.65 a release's kscript is the lean one: it hands --version to the kscript-full beside it. Started on its
+        // own, it failed, and kscript update refused every lean release.
+        if (OperatingSystem.IsWindows()) return;
+        var (github, env) = Setup();
+        env.RunVersion = binary => SelfUpdater.RunVersion(binary);
+        string Executable(string text) => "#!/bin/sh\n" + text + "\n";
+        var archive = new MemoryStream();
+        using (var gz = new GZipStream(archive, CompressionLevel.Fastest, leaveOpen: true))
+        using (var tar = new TarWriter(gz))
+        {
+            const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./kscript")
+            {
+                Mode = mode,
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes(Executable("exec \"$(dirname \"$0\")/kscript-full\" \"$@\""))),
+            });
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./kscript-full")
+            {
+                Mode = mode,
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes(Executable("echo 'kscript 0.2.0'"))),
+            });
+        }
+        github.Routes[Download] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(archive.ToArray()) };
+        // The kscript-full of the release being replaced, which must not be the one asked.
+        string oldFull = Path.Combine(dir, "kscript-full");
+        File.WriteAllText(oldFull, Executable("exit 1"));
+        File.SetUnixFileMode(oldFull, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var (code, output, error) = Update(env);
+
+        Assert.True(code == 0, error);
+        Assert.Contains("Updated kscript 0.1.0 -> 0.2.0", output);
+        Assert.Equal("kscript 0.2.0", SelfUpdater.RunVersion(env.TargetPath));
+        Assert.Equal(new[] { "kscript", "kscript-full" }, Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     [Fact]

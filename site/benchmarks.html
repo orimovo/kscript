@@ -1,0 +1,89 @@
+<import path="lib/i18n.kscript" />
+<let name="lang" value="@page_language($request)" />
+<let name="elsewhere" value="@language_redirect($request)" />
+<if test="$elsewhere != null">
+  <respond redirect="{$elsewhere}" />
+</if>
+<let name="bench" value="@read('_data/benchmarks.json')" />
+<let name="measured" value="@format_date($bench.measured->to_date(), 'long')" />
+
+<layout
+  path="_layout.html"
+  title="{@t('benchmarks.title')}"
+  current="benchmarks"
+  description="{@t('benchmarks.description')}">
+  <section class="band bench-page">
+    <div class="wrap">
+      <p class="kicker">{@t('benchmarks.page_kicker', { date: $measured })}</p>
+      <h1>{@t('benchmarks.title')}</h1>
+      <p class="lede">{! @t('benchmarks.lede', { code: $bench.code }) }</p>
+
+      <h2>{@t('benchmarks.results')}</h2>
+      <div class="bench-table-wrap glass">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th scope="col">{@t('benchmarks.server')}</th>
+              <for each="p" in="$bench.pages">
+                <th scope="col"><code>{$p.path}</code></th>
+              </for>
+              <th scope="col">{@t('benchmarks.memory')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <for each="s" in="$bench.servers">
+              <tr class="{$s.id == 'kscript' ? 'is-ks' : ''}">
+                <th scope="row">
+                  <span class="bench-server">{$s.name}</span>
+                  <span class="bench-sub">{$s.version}{$s.variant != null ? ' · ' + @t("benchmarks.variant.{$s.variant}") : ''}</span>
+                </th>
+                <for each="p" in="$bench.pages">
+                  <let name="r" value="$s.results[$p.id]" />
+                  <td>
+                    <span class="bench-rps">{@format_number($r.rps)} <small>{@t('benchmarks.rps')}</small></span>
+                    <span class="bench-sub">{@format_number($r.p50, 1)} / {@format_number($r.p99, 1)} ms</span>
+                  </td>
+                </for>
+                <td><span class="bench-rps">{@format_number($s.memory_mb)} <small>MB</small></span></td>
+              </tr>
+            </for>
+          </tbody>
+        </table>
+      </div>
+      <p class="bench-key">{@t('benchmarks.table_key')}</p>
+
+      <h2>{@t('benchmarks.how')}</h2>
+      <div class="bench-facts">
+        <div class="bench-fact glass">
+          <h3>{@t('benchmarks.when')}</h3>
+          <p>{$measured}</p>
+        </div>
+        <div class="bench-fact glass">
+          <h3>{@t('benchmarks.machine')}</h3>
+          <p>{$bench.machine.cpu}, {$bench.machine.cores} × vCPU, {$bench.machine.memory}, {$bench.machine.os}</p>
+        </div>
+        <div class="bench-fact glass">
+          <h3>{@t('benchmarks.load')}</h3>
+          <p>{@t('benchmarks.load_detail', { tool: $bench.load.tool, threads: $bench.load.threads, connections: $bench.load.connections, seconds: $bench.load.seconds, warm_up: $bench.load.warm_up_seconds })}</p>
+        </div>
+      </div>
+
+      <h2>{@t('benchmarks.setups')}</h2>
+      <div class="bench-facts">
+        <for each="s" in="$bench.servers">
+          <div class="bench-fact glass">
+            <h3>{$s.name} <span class="bench-sub">{$s.version}{$s.variant != null ? ' · ' + @t("benchmarks.variant.{$s.variant}") : ''}</span></h3>
+            <p>{$s.setup}</p>
+          </div>
+        </for>
+      </div>
+
+      <h2>{@t('benchmarks.fine_print')}</h2>
+      <div class="bench-legal">
+        <p>{@t('benchmarks.legal_synthetic')}</p>
+        <p>{! @t('benchmarks.legal_fair', { code: $bench.code, issues: 'https://github.com/orimovo/kscript/issues' }) }</p>
+        <p>{@t('benchmarks.legal_marks')}</p>
+      </div>
+    </div>
+  </section>
+</layout>

@@ -83,9 +83,9 @@ namespace KScript
                     O("--plan", "Show what deploying would do, step by step, without doing any of it."),
                     O("--rollback", "Start the version that ran before the last deploy again."),
                     O("--upload folder", "Copy a folder's files to the deploy target instead of deploying, into the path --to names below its deploy folder, replacing what is there in one step. The provider's upload steps run after it."),
-                    O("--to path", "Where --upload puts the files, below the deploy folder: v/0.63.0."),
+                    O("--to path", "Where --upload puts the files, below the deploy folder: v/0.65.3."),
                 },
-                Ex(("kscript deploy", "Deploys the environment that has a deploy provider, such as production."), ("kscript deploy stage", "Deploys the stage environment."), ("kscript deploy --plan", "Lists the steps a deploy would take: the image it builds, where it goes and the check it waits for."), ("kscript deploy --rollback", "Starts the version that ran before the last deploy again."), ("kscript deploy --upload dist --to v/0.63.0", "Copies dist/ to v/0.63.0 in the deploy folder, then runs the provider's upload steps.")), "environments") { Group = "run" },
+                Ex(("kscript deploy", "Deploys the environment that has a deploy provider, such as production."), ("kscript deploy stage", "Deploys the stage environment."), ("kscript deploy --plan", "Lists the steps a deploy would take: the image it builds, where it goes and the check it waits for."), ("kscript deploy --rollback", "Starts the version that ran before the last deploy again."), ("kscript deploy --upload dist --to v/0.65.3", "Copies dist/ to v/0.65.3 in the deploy folder, then runs the provider's upload steps.")), "environments") { Group = "run" },
             new CliCommand("shell", "kscript shell [--env name]",
                 "Type KScript a line at a time. Each line runs when you press Enter and sees the variables, functions and imports of the lines before it; a line that is a value prints it. A block waits for its closing brace. exit or Ctrl+D leaves.",
                 Array.Empty<CliOption>(),
@@ -244,7 +244,7 @@ namespace KScript
                     O("--published", "With --export-to: a copy for a website, read as the product's documentation: no playground, no \"Edit this page on GitHub\" links, and no notes about how it was made."),
                     O("--hide list", "With --export-to: pages and reference entries to leave out, with every link to them, separated by commas: playground, /guide/editor, /reference/methods/* (every page under a path), /reference/ai#ask (one entry), or edit-links."),
                     O("--config file", "With --export-to: a JSON file that shapes the copy, with published, hide, pages (replace a page with your Markdown), before and after (add Markdown under a page's title or at its end), files (a folder of pictures and other files to copy in), versions, stylesheet and syntax."),
-                    O("--versions url", "With --export-to: a JSON list of published versions, {\"latest\": \"0.55.0\", \"versions\": [...]}, that turns the version in the header into a picker. Each version's copy is a folder named after it, side by side."),
+                    O("--versions url", "With --export-to: a JSON list of published versions, {\"latest\": \"0.65.3\", \"versions\": [...]}, that turns the version in the header into a picker. Each version's copy is a folder named after it, side by side."),
                     O("--stylesheet url", "With --export-to: a stylesheet to load after the docs' own, so they match the site they're put on."),
                     O("--translate folder", "Write a copy of exported docs in each language of --locales, in <folder>/<lang>/, with a language menu on every page. Words are translated; code, links and ids stay as they are."),
                     O("--locales folder", "With --translate: the translations, a folder per language with JSON files in it, as a site's locales are."),
@@ -346,7 +346,7 @@ namespace KScript
                 "Set up VS Code, Cursor, VSCodium or another editor.",
                 new[]
                 {
-                    O("--version tag", "With install: the extension of a specific release, such as v0.3.0 (default: the one for this kscript)."),
+                    O("--version tag", "With install: the extension of a specific release, such as v0.65.3 (default: the one for this kscript)."),
                     O("--vsix file", "With install: an extension file you already have, instead of downloading one."),
                 },
                 Ex(("kscript ide install", "Installs the KScript extension in every editor it finds."), ("kscript ide config neovim", "Prints the settings to use the language server in Neovim.")), "install") { Group = "tools" },
@@ -374,14 +374,14 @@ namespace KScript
                     O("jit", "Download this version's JIT runtime now, the one kscript serve and --jit run on, so they don't download it the first time they run (for Docker images and CI)."),
                 },
                 Ex(("kscript version", "Shows the version that runs here, and what chose it: the project's kscript.json, KSCRIPT_USE or this computer's default."),
-                   ("kscript version use 0.50.0", "Runs KScript 0.50.0 everywhere on this computer, downloading it if it isn't here yet."),
+                   ("kscript version use 0.65.3", "Runs KScript 0.65.3 everywhere on this computer, downloading it if it isn't here yet."),
                    ("kscript version pin 0.50", "Writes \"kscript\": \"0.50\" into the project's kscript.json, so the project runs the newest 0.50.x for everyone."),
                    ("kscript version list --available", "Lists every release, marking the ones on this computer."),
                    ("kscript version jit", "Downloads the JIT runtime that kscript serve runs on, ahead of time."),
                    ("kscript --version", "Prints just the version number that runs here.")), "install")
             {
                 Group = "tools",
-                Details = "Versions are kept side by side in a versions folder beside the installed kscript (~/.kscript/versions), each checked against its release's SHA256SUMS. The kscript on your PATH picks the version for each command: KSCRIPT_USE first, then the nearest kscript.json's \"kscript\" setting, then the default from kscript version use, and otherwise itself. KSCRIPT_USE=0.49.0 kscript test runs one command with another version. A version can be exact (0.50.0), a series (0.50, its newest release) or latest.",
+                Details = "Versions are kept side by side in a versions folder beside the installed kscript (~/.kscript/versions), each checked against its release's SHA256SUMS. The kscript on your PATH picks the version for each command: KSCRIPT_USE first, then the nearest kscript.json's \"kscript\" setting, then the default from kscript version use, and otherwise itself. KSCRIPT_USE=0.65.3 kscript test runs one command with another version. A version can be exact (0.65.3), a series (0.65, its newest release) or latest.",
             },
         };
 

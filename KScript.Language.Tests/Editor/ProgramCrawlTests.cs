@@ -27,12 +27,12 @@ namespace KScript.Language.Tests.Editor
     public class ProgramCrawlTests : IClassFixture<EditorWarmUp>
     {
         /// <summary>The most one analysis and completion request may take, so typing in a program's file stays quick.</summary>
-        private const int SlowestMs = 1500;
+        internal const int SlowestMs = 1500;
 
-        private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "samples", "programs");
+        internal static readonly string Root = Path.Combine(AppContext.BaseDirectory, "samples", "programs");
 
         /// <summary>How many names one part of the suggestion crawl asks about, and how many lines one part of the broken-line crawl cuts, so each test stays short.</summary>
-        private const int NamesPerPart = 15, LinesPerPart = 25;
+        internal const int NamesPerPart = 15, LinesPerPart = 25;
 
         private static IEnumerable<string> FileNames() =>
             Directory.EnumerateFiles(Root, "*.kscript", SearchOption.AllDirectories)
@@ -50,7 +50,7 @@ namespace KScript.Language.Tests.Editor
             Sites(text).GroupBy(site => site.Kind + " " + site.Word, StringComparer.Ordinal).Select(g => g.First()).ToList();
 
 
-        private static string Read(string file) => File.ReadAllText(Path.Combine(Root, file)).Replace("\r\n", "\n", StringComparison.Ordinal);
+        internal static string Read(string file) => File.ReadAllText(Path.Combine(Root, file)).Replace("\r\n", "\n", StringComparison.Ordinal);
 
         /// <summary>One place a name is written: what kind it is, where the name starts, the name and the trigger VS Code sends just before it.</summary>
         internal sealed record Site(string Kind, int Start, string Word, string Trigger, int Operator, bool OneLine = false);
@@ -103,7 +103,7 @@ namespace KScript.Language.Tests.Editor
         private static bool Number(Token previous, Token dot) => previous.Kind == TokenKind.Number && previous.Span.End == dot.Span.Start;
 
         /// <summary>The code's tokens, lexed line by line with comments, strings and text blocks left out.</summary>
-        private static List<Token> Tokens(string text)
+        internal static List<Token> Tokens(string text)
         {
             var tokens = new List<Token>();
             var lexer = new Lexer(text);
@@ -223,92 +223,10 @@ namespace KScript.Language.Tests.Editor
         }
 
         /// <summary>The tokens after which a line can't end, when the next line doesn't carry it on.</summary>
-        private static readonly HashSet<string> Unfinished = new HashSet<string>(StringComparer.Ordinal)
+        internal static readonly HashSet<string> Unfinished = new HashSet<string>(StringComparer.Ordinal)
         {
             "+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "=", "+=", "-=", "=>", "->", ".", ",", ":", "(", "[", "??", "and", "or",
         };
-
-        [Theory]
-        [MemberData(nameof(LineParts))]
-        public void A_line_cut_short_or_a_missing_bracket_is_an_error(string file, int part)
-        {
-            string path = Path.Combine(Root, file);
-            string text = Read(file);
-            string[] lines = text.Split('\n');
-            var problems = new List<string>();
-            long slowest = 0;
-            string slowestWhat = null;
-            int lineStart = 0;
-            bool inBlock = false;
-            List<Token> all = Tokens(text);
-            // The editor has the file open, and analysed, before a line of it is broken: that first look (the imports,
-            // the project's types, the code it runs for the first time) isn't the cost of an edit, so it isn't timed.
-            var opened = new OverlayFiles(SnapshotFiles.Shared, path, text);
-            new LanguageService(files: opened).Analyze(text, path, rules: DocumentRules.ForProject(Root, opened));
-            for (int n = 0; n < lines.Length; lineStart += lines[n].Length + 1, n++)
-            {
-                string line = lines[n];
-                // A ``` block's lines are text, which any cut leaves right.
-                if (line.Contains("```", StringComparison.Ordinal))
-                {
-                    if (line.Split("```").Length % 2 == 0) inBlock = !inBlock;
-                    continue;
-                }
-                string code = line.Trim();
-                if (n < (part - 1) * LinesPerPart || n >= part * LinesPerPart) continue;
-                if (inBlock || code.Length == 0 || code.StartsWith("//", StringComparison.Ordinal)) continue;
-                // The file's tokens on this line, lexed with the whole file so text in quotes stays text.
-                List<Token> tokens = all.Where(t => t.Span.Start >= lineStart && t.Span.End <= lineStart + line.Length)
-                    .Select(t => new Token(t.Kind, t.Text, new TextSpan(t.Span.Start - lineStart, t.Span.Length))).ToList();
-                int indent = line.Length - line.TrimStart().Length;
-                // Only where the next line can't carry the cut line on: a block's closing brace, a new statement that
-                // starts with a keyword, or the end of the file. (`$total =` and then `$a + $b` on the next line is
-                // one statement, as is a list's item ending in + over two lines.)
-                int next = n + 1;
-                while (next < lines.Length && lines[next].Trim().Length == 0) next++;
-                string following = next < lines.Length ? lines[next].TrimStart() : string.Empty;
-                string firstWord = new string(following.TakeWhile(Lexer.IsIdentChar).ToArray());
-                bool carriesOn = !(following.Length == 0 || following.StartsWith('}')
-                    || firstWord is "for" or "if" or "return" or "echo" or "fn" or "type" or "while" or "test" or "expect" or "budget" or "throw" or "const" or "import");
-                var cuts = new List<(string What, string Text)>();
-                Token last = tokens.LastOrDefault(t => (t.Kind == TokenKind.Punctuation || t.Kind == TokenKind.Identifier) && Unfinished.Contains(t.Text)
-                    && t.Span.End < line.TrimEnd().Length);
-                if (!carriesOn && last.Text != null)
-                    cuts.Add(($"cut after '{last.Text}'", text.Substring(0, lineStart + last.Span.End) + text.Substring(lineStart + line.Length)));
-                int close = line.LastIndexOfAny(new[] { ')', ']', '}' });
-                if (close >= 0 && tokens.Any(t => t.Kind == TokenKind.Punctuation && t.Span.Start == close))
-                    cuts.Add(($"'{line[close]}' left out", text.Remove(lineStart + close, 1)));
-                foreach ((string what, string broken) in cuts)
-                {
-                    string where = $"{n + 1}: `{(code.Length > 60 ? code.Substring(0, 60) + "..." : code)}` {what}";
-                    long start = Stopwatch.GetTimestamp();
-                    try
-                    {
-                        var files = new OverlayFiles(SnapshotFiles.Shared, path, broken);
-                        var service = new LanguageService(files: files);
-                        DocumentAnalysis analysis = service.Analyze(broken, path, rules: DocumentRules.ForProject(Root, files));
-                        if (!analysis.Errors.Any()) problems.Add($"{where}: no error");
-                        // What the editor asks for as the line is retyped must not throw either.
-                        int caret = Math.Min(lineStart + Math.Min(line.Length, broken.Length - lineStart), broken.Length);
-                        service.GetCompletions(analysis, caret, null);
-                        service.GetHover(analysis, Math.Max(0, caret - 1));
-                    }
-                    catch (Exception e)
-                    {
-                        problems.Add($"{where}: threw {e.GetType().Name}: {e.Message}");
-                    }
-                    long took = Stopwatch.GetTimestamp() - start;
-                    if (took > slowest)
-                    {
-                        slowest = took;
-                        slowestWhat = where;
-                    }
-                }
-            }
-            Assert.True(problems.Count == 0, $"{file} (part {part}): {problems.Count} problem(s)\n" + string.Join("\n", problems.Take(40)));
-            double ms = slowest * 1000.0 / Stopwatch.Frequency;
-            Assert.True(ms < SlowestMs, $"{file}: the slowest broken line took {ms:0} ms, over {SlowestMs} ms: {slowestWhat}");
-        }
 
         /// <summary>The characters VS Code sends as the trigger of a completion request (the server's triggerCharacters).</summary>
         private const string Triggers = "<$@>!.\"'/{(,[ ";
@@ -351,6 +269,95 @@ namespace KScript.Language.Tests.Editor
             }
             string head = text.Substring(0, gapStart) + relaid + text.Substring(gapEnd, site.Start - gapEnd) + site.Word.Substring(0, 1);
             yield return (gap.Contains('\n') ? "joined onto one line" : "on a new line", head + after, head.Length, null);
+        }
+    }
+
+    /// <summary>
+    /// The broken-line half of <see cref="ProgramCrawlTests"/>, a class of its own: CI splits the suite across machines
+    /// by class (TestShards in TimeLimitFramework.cs), and as one class the two crawls took about a minute on one.
+    /// </summary>
+    public class ProgramBrokenLineTests : IClassFixture<EditorWarmUp>
+    {
+        [Theory]
+        [MemberData(nameof(ProgramCrawlTests.LineParts), MemberType = typeof(ProgramCrawlTests))]
+        public void A_line_cut_short_or_a_missing_bracket_is_an_error(string file, int part)
+        {
+            string path = Path.Combine(ProgramCrawlTests.Root, file);
+            string text = ProgramCrawlTests.Read(file);
+            string[] lines = text.Split('\n');
+            var problems = new List<string>();
+            long slowest = 0;
+            string slowestWhat = null;
+            int lineStart = 0;
+            bool inBlock = false;
+            List<Token> all = ProgramCrawlTests.Tokens(text);
+            // The editor has the file open, and analysed, before a line of it is broken: that first look (the imports,
+            // the project's types, the code it runs for the first time) isn't the cost of an edit, so it isn't timed.
+            var opened = new OverlayFiles(SnapshotFiles.Shared, path, text);
+            new LanguageService(files: opened).Analyze(text, path, rules: DocumentRules.ForProject(ProgramCrawlTests.Root, opened));
+            for (int n = 0; n < lines.Length; lineStart += lines[n].Length + 1, n++)
+            {
+                string line = lines[n];
+                // A ``` block's lines are text, which any cut leaves right.
+                if (line.Contains("```", StringComparison.Ordinal))
+                {
+                    if (line.Split("```").Length % 2 == 0) inBlock = !inBlock;
+                    continue;
+                }
+                string code = line.Trim();
+                if (n < (part - 1) * ProgramCrawlTests.LinesPerPart || n >= part * ProgramCrawlTests.LinesPerPart) continue;
+                if (inBlock || code.Length == 0 || code.StartsWith("//", StringComparison.Ordinal)) continue;
+                // The file's tokens on this line, lexed with the whole file so text in quotes stays text.
+                List<Token> tokens = all.Where(t => t.Span.Start >= lineStart && t.Span.End <= lineStart + line.Length)
+                    .Select(t => new Token(t.Kind, t.Text, new TextSpan(t.Span.Start - lineStart, t.Span.Length))).ToList();
+                int indent = line.Length - line.TrimStart().Length;
+                // Only where the next line can't carry the cut line on: a block's closing brace, a new statement that
+                // starts with a keyword, or the end of the file. (`$total =` and then `$a + $b` on the next line is
+                // one statement, as is a list's item ending in + over two lines.)
+                int next = n + 1;
+                while (next < lines.Length && lines[next].Trim().Length == 0) next++;
+                string following = next < lines.Length ? lines[next].TrimStart() : string.Empty;
+                string firstWord = new string(following.TakeWhile(Lexer.IsIdentChar).ToArray());
+                bool carriesOn = !(following.Length == 0 || following.StartsWith('}')
+                    || firstWord is "for" or "if" or "return" or "echo" or "fn" or "type" or "while" or "test" or "expect" or "budget" or "throw" or "const" or "import");
+                var cuts = new List<(string What, string Text)>();
+                Token last = tokens.LastOrDefault(t => (t.Kind == TokenKind.Punctuation || t.Kind == TokenKind.Identifier) && ProgramCrawlTests.Unfinished.Contains(t.Text)
+                    && t.Span.End < line.TrimEnd().Length);
+                if (!carriesOn && last.Text != null)
+                    cuts.Add(($"cut after '{last.Text}'", text.Substring(0, lineStart + last.Span.End) + text.Substring(lineStart + line.Length)));
+                int close = line.LastIndexOfAny(new[] { ')', ']', '}' });
+                if (close >= 0 && tokens.Any(t => t.Kind == TokenKind.Punctuation && t.Span.Start == close))
+                    cuts.Add(($"'{line[close]}' left out", text.Remove(lineStart + close, 1)));
+                foreach ((string what, string broken) in cuts)
+                {
+                    string where = $"{n + 1}: `{(code.Length > 60 ? code.Substring(0, 60) + "..." : code)}` {what}";
+                    long start = Stopwatch.GetTimestamp();
+                    try
+                    {
+                        var files = new OverlayFiles(SnapshotFiles.Shared, path, broken);
+                        var service = new LanguageService(files: files);
+                        DocumentAnalysis analysis = service.Analyze(broken, path, rules: DocumentRules.ForProject(ProgramCrawlTests.Root, files));
+                        if (!analysis.Errors.Any()) problems.Add($"{where}: no error");
+                        // What the editor asks for as the line is retyped must not throw either.
+                        int caret = Math.Min(lineStart + Math.Min(line.Length, broken.Length - lineStart), broken.Length);
+                        service.GetCompletions(analysis, caret, null);
+                        service.GetHover(analysis, Math.Max(0, caret - 1));
+                    }
+                    catch (Exception e)
+                    {
+                        problems.Add($"{where}: threw {e.GetType().Name}: {e.Message}");
+                    }
+                    long took = Stopwatch.GetTimestamp() - start;
+                    if (took > slowest)
+                    {
+                        slowest = took;
+                        slowestWhat = where;
+                    }
+                }
+            }
+            Assert.True(problems.Count == 0, $"{file} (part {part}): {problems.Count} problem(s)\n" + string.Join("\n", problems.Take(40)));
+            double ms = slowest * 1000.0 / Stopwatch.Frequency;
+            Assert.True(ms < ProgramCrawlTests.SlowestMs, $"{file}: the slowest broken line took {ms:0} ms, over {ProgramCrawlTests.SlowestMs} ms: {slowestWhat}");
         }
     }
 }

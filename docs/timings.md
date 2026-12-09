@@ -30,36 +30,52 @@ kscript --timings fib.kscript
 The script prints `6765` and `quick, brown` as usual. Then the timings follow, on stderr, so they never mix with what the script prints:
 
 ```text
-Timings (594.3 ms in all)
-  ┌───────────────┬───────┬──────────┬───────┐
-  │ Phase         │ Times │ Time     │ Share │
-  ├───────────────┼───────┼──────────┼───────┤
-  │ start kscript │     1 │  74.0 ms │ 12.4% │
-  │ native types  │     1 │  21.4 ms │  3.6% │
-  │ packages      │     1 │  1.14 ms │  0.2% │
-  │ read          │     1 │   413 µs │  0.1% │
-  │ parse         │     1 │  40.5 ms │  6.8% │
-  │ imports       │     1 │ 160.2 ms │ 27.0% │
-  │ check         │     1 │  43.3 ms │  7.3% │
-  │ run           │     1 │ 198.3 ms │ 33.4% │
-  └───────────────┴───────┴──────────┴───────┘
+Timings (71.9 ms in all)
+  ┌───────────────┬───────┬─────────┬───────┐
+  │ Phase         │ Times │ Time    │ Share │
+  ├───────────────┼───────┼─────────┼───────┤
+  │ start kscript │     1 │ 42.4 ms │ 59.0% │
+  │ native types  │     1 │  296 µs │  0.4% │
+  │ packages      │     1 │    5 µs │  0.0% │
+  │ read          │     1 │   20 µs │  0.0% │
+  │ parse         │     1 │  202 µs │  0.3% │
+  │ imports       │     1 │ 3.31 ms │  4.6% │
+  │ check         │     1 │  179 µs │  0.2% │
+  │ run           │     1 │ 14.2 ms │ 19.7% │
+  └───────────────┴───────┴─────────┴───────┘
 
 Most time of their own  (own: not counting the calls they made)
-  ┌──────────┬───────────────────┬────────┬──────────┬──────────┬─────────┬──────────┐
-  │ Kind     │ Name              │ Calls  │ Total    │ Own      │ Average │ Longest  │
-  ├──────────┼───────────────────┼────────┼──────────┼──────────┼─────────┼──────────┤
-  │ function │ fib fib.kscript:2 │ 21,891 │ 103.3 ms │ 103.3 ms │    5 µs │ 103.3 ms │
-  │ element  │ statements        │      2 │  53.0 ms │  36.9 ms │ 26.5 ms │  36.3 ms │
-  │ lambda   │ fn fib.kscript:10 │      4 │  8.74 ms │  8.57 ms │ 2.18 ms │  8.52 ms │
-  │ method   │ list->filter      │      1 │  14.7 ms │  6.01 ms │ 14.7 ms │  14.7 ms │
-  │ element  │ echo              │      2 │ 109.7 ms │  5.93 ms │ 54.8 ms │ 109.1 ms │
-  │ method   │ string->split     │      1 │  1.38 ms │  1.38 ms │ 1.38 ms │  1.38 ms │
-  │ method   │ list->join        │      1 │   398 µs │   398 µs │  398 µs │   398 µs │
-  │ method   │ string->count     │      4 │   167 µs │   167 µs │   42 µs │   165 µs │
-  └──────────┴───────────────────┴────────┴──────────┴──────────┴─────────┴──────────┘
+  ┌──────────┬───────────────────┬────────┬─────────┬─────────┬─────────┬─────────┐
+  │ Kind     │ Name              │ Calls  │ Total   │ Own     │ Average │ Longest │
+  ├──────────┼───────────────────┼────────┼─────────┼─────────┼─────────┼─────────┤
+  │ function │ fib fib.kscript:2 │ 21,891 │ 13.0 ms │ 13.0 ms │    1 µs │ 13.0 ms │
+  │ method   │ list->filter      │      1 │  306 µs │  170 µs │  306 µs │  306 µs │
+  │ lambda   │ fn fib.kscript:10 │      4 │  136 µs │  133 µs │   34 µs │  131 µs │
+  │ element  │ echo              │      2 │ 13.2 ms │  102 µs │ 6.59 ms │ 13.1 ms │
+  │ element  │ statements        │      2 │  405 µs │   63 µs │  202 µs │  322 µs │
+  │ method   │ string->split     │      1 │   36 µs │   36 µs │   36 µs │   36 µs │
+  │ method   │ list->join        │      1 │   24 µs │   24 µs │   24 µs │   24 µs │
+  │ method   │ string->count     │      4 │    3 µs │    3 µs │    1 µs │    1 µs │
+  └──────────┴───────────────────┴────────┴─────────┴─────────┴─────────┴─────────┘
+
+Slowest single calls
+  ┌──────────┬───────────────────┬─────────┬─────────┐
+  │ Kind     │ Name              │ Time    │ At      │
+  ├──────────┼───────────────────┼─────────┼─────────┤
+  │ element  │ echo              │ 13.1 ms │ 48.1 ms │
+  │ function │ fib fib.kscript:2 │ 13.0 ms │ 48.1 ms │
+  │ element  │ statements        │  322 µs │ 47.7 ms │
+  │ method   │ list->filter      │  306 µs │ 47.8 ms │
+  │ lambda   │ fn fib.kscript:10 │  131 µs │ 47.9 ms │
+  │ element  │ statements        │   82 µs │ 47.7 ms │
+  │ element  │ echo              │   57 µs │ 61.2 ms │
+  │ method   │ string->split     │   36 µs │ 47.7 ms │
+  │ method   │ list->join        │   24 µs │ 61.2 ms │
+  │ lambda   │ fn fib.kscript:10 │    4 µs │ 48.1 ms │
+  └──────────┴───────────────────┴─────────┴─────────┘
 ```
 
-`fib` ran 21,891 times, and its 103.3 ms is about half of the 198.3 ms the script spent running, so `fib` is the place to make faster, not `split` or `filter`. The numbers on your machine will differ; what matters is how they compare.
+`fib` ran 21,891 times, and its 13.0 ms is nearly all of the 14.2 ms the script spent running, so `fib` is the place to make faster, not `split` or `filter`. Most of the whole 71.9 ms is `start kscript`, the program itself starting, which a script can't change. These are from KScript 0.65.3 on a 4-core Linux machine; the numbers on yours will differ, and what matters is how they compare.
 
 ## Reading the summary
 
@@ -100,7 +116,7 @@ The columns say:
 
 - `Calls`: how many times it ran.
 - `Total`: the time from its start to its end, calls it made included. When a function calls itself, only the outermost call counts, so the time isn't counted twice.
-- `Own`: `Total` without the time spent in the calls it made. In the example, `list->filter` took 14.7 ms in all, but 8.57 ms of that was the lambda it called, so its own time is 6.01 ms.
+- `Own`: `Total` without the time spent in the calls it made. In the example, `list->filter` took 306 µs in all, but 136 µs of that was the lambda it called, so its own time is 170 µs.
 - `Average`: `Total` divided by `Calls`.
 - `Longest`: the single slowest run of it.
 
@@ -133,18 +149,18 @@ The `.json` file reads like this, with times in milliseconds (`_ms`) and the sam
 ```json
 {
   "version": 1,
-  "kscript": "0.60.0",
+  "kscript": "0.65.3",
   "command": "--timings timings.json fib.kscript",
-  "started": "2026-12-05T13:26:41.8635774Z",
-  "wall_ms": 594.3,
+  "started": "2026-12-09T10:19:28.7214846Z",
+  "wall_ms": 66.141,
   "phases": [
-    { "name": "parse", "count": 1, "total_ms": 40.5, "self_ms": 40.5, "max_ms": 40.5 }
+    { "name": "parse", "count": 1, "total_ms": 0.202, "self_ms": 0.202, "max_ms": 0.202 }
   ],
   "calls": [
-    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 103.3, "self_ms": 103.3, "average_ms": 0.005, "max_ms": 103.3, "self_bytes": 1400640 }
+    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "count": 21891, "total_ms": 13.046, "self_ms": 13.046, "average_ms": 0, "max_ms": 13.046, "self_bytes": 6863328 }
   ],
   "slowest": [
-    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "thread": 2, "start_ms": 481.1, "duration_ms": 103.3 }
+    { "kind": "function", "name": "fib", "where": "fib.kscript:2", "thread": 2, "start_ms": 48.082, "duration_ms": 13.046 }
   ],
   "dropped_events": 0
 }

@@ -57,7 +57,7 @@ That prints `2`. Words after `-` become `$args`, and mistakes are reported again
 `kscript shell` starts an interactive shell. Type a line and press Enter: it runs at once, and the next line sees everything it declared. A line that is a value, rather than a statement, prints that value and its type:
 
 ```text
-KScript 0.63.0 shell. A line that is a value prints it; exit or Ctrl+D leaves.
+KScript 0.65.3 shell. A line that is a value prints it; exit or Ctrl+D leaves.
 ks> $prices = [2.5, 4, 1.25]
 ks> $prices->sum()
 7.75  number

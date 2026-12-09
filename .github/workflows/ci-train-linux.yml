@@ -16,12 +16,18 @@ env:
 
 jobs:
   # The Linux tests, from the build above. They were steps of that job, so every job that needs the build waited
-  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded.
+  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded. They are split across 4
+  # machines by class (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs), weighed by how long
+  # each class took (.github/test-weights.json): on one machine they took about 5 minutes.
   test-linux:
-    name: Test (linux)
+    name: Test (linux, ${{ matrix.shard }})
     if: inputs.dotnet
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1/4, 2/4, 3/4, 4/4 ]
     steps:
       - uses: actions/checkout@v5
 
@@ -43,12 +49,14 @@ jobs:
       # took 3.5 s in one run. So only a test over 10 s, timed a second time, fails, unless it is marked
       # [Trait("Speed", "Slow")] with the reason it has to be. The log shows only failures, in full, and the totals:
       # each test's time goes to a file per assembly (KSCRIPT_TEST_TIMES_DIR), which the next step reads.
-      - name: Test
+      # .github/scripts/run-tests.sh adds a line every 20 seconds with how many tests have finished.
+      - name: Test (shard ${{ matrix.shard }})
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+          KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
         run: >-
-          dotnet test KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
+          .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           -- RunConfiguration.MaxCpuCount=0
 
@@ -60,7 +68,46 @@ jobs:
       # table in the job summary (.github/scripts/test-failures.py).
       - name: List the failed tests
         if: failure()
-        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Test (linux)"
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Test (linux, ${{ matrix.shard }})"
+
+      # Each test's time, for .github/scripts/test-weights.py: the weights the shards are split by.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-times-linux-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-times/*.tsv
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
+
+  # The samples and new projects, checked, format-checked and tested with kscript itself. This was the last step of
+  # Test (linux); on its own it starts with the tests and takes about a minute.
+  samples:
+    name: Samples (linux)
+    if: inputs.dotnet
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
       - name: Check the samples and new projects
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
@@ -77,7 +124,7 @@ jobs:
   # calls are timed from the examples and sample tests in a test process of their own, as they were recorded, so the
   # caches and files other tests leave behind don't change what a call costs. Memory per call is checked to 1.25x;
   # time to 3x, scaled to how fast this runner is (MachineSpeed). The KScript budget(...) blocks in the samples run
-  # in Test (linux) above, with the samples' other tests.
+  # in Samples (linux) above, with the samples' other tests.
   budgets:
     name: Budgets (linux)
     if: inputs.dotnet

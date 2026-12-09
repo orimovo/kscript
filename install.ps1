@@ -3,7 +3,7 @@
 #   irm https://raw.githubusercontent.com/orimovo/kscript/master/install.ps1 | iex
 #
 # Options (environment variables, set before running):
-#   $env:KSCRIPT_VERSION = 'v0.1.0'   install a specific release instead of the latest
+#   $env:KSCRIPT_VERSION = 'v0.65.3'  install a specific release instead of the latest
 #   $env:KSCRIPT_INSTALL = 'C:\tools\kscript'   install folder (default: %LOCALAPPDATA%\Programs\kscript)
 #   $env:KSCRIPT_NO_MODIFY_PATH = '1' don't add the folder to your user PATH
 
@@ -40,27 +40,22 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far slower wit
 
         # The release lists the SHA-256 of each of its files in SHA256SUMS: check the download before unpacking it.
         $sums = Join-Path $tmp 'SHA256SUMS'
-        $listed = $true
         try {
             Invoke-WebRequest -Uri ($url.Substring(0, $url.LastIndexOf('/')) + '/SHA256SUMS') -OutFile $sums -UseBasicParsing
         } catch {
-            $listed = $false
+            throw "This release has no SHA256SUMS file, so the download can't be checked. Nothing was installed."
         }
-        if ($listed) {
-            $expected = $null
-            foreach ($line in Get-Content $sums) {
-                $parts = @($line.Trim() -split '\s+', 2)
-                if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $asset) { $expected = $parts[0].ToLowerInvariant() }
-            }
-            if (-not $expected) { throw "SHA256SUMS doesn't list $asset, so the download can't be checked" }
-            $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $expected) {
-                throw "The checksum of $asset is wrong: SHA256SUMS lists $expected but the download is $actual. It may be damaged or not the released file. Nothing was installed."
-            }
-            Write-Host "Checked $asset against the release's SHA256SUMS."
-        } else {
-            Write-Host "This release has no SHA256SUMS file (releases before 0.26 don't), so the download wasn't checked."
+        $expected = $null
+        foreach ($line in Get-Content $sums) {
+            $parts = @($line.Trim() -split '\s+', 2)
+            if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $asset) { $expected = $parts[0].ToLowerInvariant() }
         }
+        if (-not $expected) { throw "SHA256SUMS doesn't list $asset, so the download can't be checked" }
+        $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) {
+            throw "The checksum of $asset is wrong: SHA256SUMS lists $expected but the download is $actual. It may be damaged or not the released file. Nothing was installed."
+        }
+        Write-Host "Checked $asset against the release's SHA256SUMS."
         $pkg = Join-Path $tmp 'pkg'
         Expand-Archive -Path $zip -DestinationPath $pkg -Force
         $new = Join-Path $pkg 'kscript.exe'

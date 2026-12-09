@@ -85,22 +85,16 @@ namespace KScript.Updates
         }
 
         /// <summary>
-        /// Downloads a release's file and checks it against the release's SHA256SUMS. A release from 0.26.0 on that
-        /// has no list, or a file whose checksum is wrong, is refused. <paramref name="say"/> hears about a release
-        /// published before checksums were listed.
+        /// Downloads a release's file and checks it against the release's SHA256SUMS. A release that has no list, or a
+        /// file whose checksum is wrong, is refused.
         /// </summary>
-        public async Task<byte[]> DownloadAsync(Release release, string asset, Action<string> say)
+        public async Task<byte[]> DownloadAsync(Release release, string asset)
         {
             string url = release.Url(asset) ?? throw new ReleaseException($"Release {release.Tag} has no {asset} download.");
             string sums = release.Url(Checksums.FileName);
-            if (sums == null && Checksums.Required(release.Tag)) throw new ReleaseException(Checksums.Missing(release.Tag));
+            if (sums == null) throw new ReleaseException(Checksums.Missing(release.Tag));
 
             byte[] data = await http.GetByteArrayAsync(url);
-            if (sums == null)
-            {
-                say(Checksums.Unchecked(release.Tag));
-                return data;
-            }
             try
             {
                 Checksums.Verify(data, asset, await http.GetStringAsync(sums));
