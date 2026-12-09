@@ -136,6 +136,7 @@
 "93HyetkWlk1pFjxjWQN2RE":"数値を 1970-01-01 UTC からの経過秒数である Unix タイムスタンプとして読み取ります。例: 1795996800->to_date() は 2026年11月30日になります。",
 "97tvShFdMxYuKiQMYUrc5K":"OpenID Connect（PKCE を用いた認可コードフロー）で、別のサイトのアカウントによるサインインを行います: @openid_start…",
 "9Djfw3JWuWkNJfHStKhO8i":"キーに値が保存されていて、使い切られていない場合は true です。",
+"9IK0MUHiyhboIU2iqvJQiV":"KScript が応答したことを示す Server ヘッダーをレスポンスに付けるかどうか。false (既定) は何も送らず…",
 "9W3p8eMl5ogx2NbOnYV9d0":"あるノードから別のノードへの最良の経路で、なければ null です。by: はエッジのコストです (.distance や…",
 "9bK5GffepnudhTylhTyMLo":"mime のメソッドです。",
 "9douTjga0RUG7gijw4FNCF":"指定した年数、月数、週数、日数だけ前の日付を返します。例：->subtract(days: 7)。時間や分の場合は ...",

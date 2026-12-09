@@ -262,6 +262,7 @@
 "Go7xBsrssDQb5HU8kra7p_":"Confia no X-Forwarded-For de um proxy reverso quando a requisição traz o segredo dele, para que os limites de requisição e as tentativas de login…",
 "GpKMrPVDLtd-ahy5St-HSY":"Lê um arquivo no formato que sua extensão indica: JSON, YAML e CSV em mapas e listas, .env em um mapa…",
 "GsBcaSs1IufBn7IDavrlRT":"Verdadeiro quando as arestas do grafo vão num sentido só: um bloco ```graph de linhas com -&gt;, ou graph(directed).",
+"Gx5d-4rpBLTwgUL3_bVREk":"Se as respostas levam um cabeçalho Server dizendo que o KScript as respondeu. false (o padrão) não envia nenhum, para que o…",
 "Gz30B4ZQKvG8Hstwgf-wFM":" Atualiza o primeiro registro que corresponde aos valores, ou cria um a partir dos dois mapas. Retorna o registro…",
 "H0b8ZejbJXifaUNLh3BleX":"Lê um texto escrito em um formato: um atalho para ->convert(from: type). ->from(type: csv, not header) lê csv…",
 "H0e01dapYm_xSfBXoE30SM":"Um número que pode ter fração: 0.5 , 3.14 .",

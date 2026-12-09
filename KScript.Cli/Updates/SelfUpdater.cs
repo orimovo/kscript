@@ -74,17 +74,7 @@ namespace KScript.Updates
         public const string DefaultRepository = GitHubProject.Repository;
 
         /// <summary>The version this binary was built as, e.g. "0.1.0" (release builds pass it from the tag).</summary>
-        public static string CurrentVersion
-        {
-            get
-            {
-                var assembly = Assembly.GetEntryAssembly() ?? typeof(SelfUpdater).Assembly;
-                string informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                    ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-                int plus = informational.IndexOf('+');
-                return plus >= 0 ? informational.Substring(0, plus) : informational;
-            }
-        }
+        public static string CurrentVersion => KScript.Runtime.HttpIdentity.Version;
 
         /// <summary>The release runtime id for this machine, or null when no release is built for it.</summary>
         public static string RuntimeId(OSPlatform? os = null, Architecture? arch = null)

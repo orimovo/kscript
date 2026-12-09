@@ -286,6 +286,7 @@
 "JE1t_YcIwNZO8yTQN3y8d5":"运行其主体，并将错误交给其 &lt;catch&gt; 元素处理。&lt;finally&gt; 始终运行。",
 "JJhDaIQoAJtClvJTIKY_RS":"请求计数的存储位置:memory(当前进程)、file(应用的缓存文件夹)或 database(由每个……共享)。",
 "JKMO7DYzx_2OM8EmhTgbXp":"一个失败的数据库查询，或者无法转换为 SQL 的条件。",
+"JRoPlnsmO-9bBi7jH54n4g":"响应是否带上表明由 KScript 作答的 Server 头。false（默认）不发送，这样…",
 "JS4GEZAFg_zuA2Ooy4yFs6":"设置为 0 可关闭 kscript serve 的实时重新加载，与 --no-reload 的效果相同，这样打开的页面在……时不会刷新。",
 "JUDxYrQmEn3rb4WUdKULfF":"向页面的实时块发送事件:emit: 'notes-changed' 即 @emit_event('notes-changed')。",
 "JY8fs7h9oUADG5NGb1zbN1":"运行环境：项目在哪里、如何运行（在这里、在 Docker 中、作为服务），随它而来的提供者……",

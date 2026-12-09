@@ -453,6 +453,7 @@
 "WHR8HB0fMSO3xkSv6xTEHc":"Instrucción en KScript.Auth",
 "WJzX0Oe192SrAdAucJ0pFM":"método de chain",
 "WPwV1OZhVCYgCeU_3uh1ue":"método de chat",
+"Wa9sAhioQKg0C9d3Y07Ch5":"Si las respuestas llevan una cabecera Server que dice que KScript las respondió. false (el valor por defecto) no envía ninguna, para que el…",
 "Wb1fu6KKx-FGwXvqOeYu8D":"El texto de la contraseña. Úsalo solo para pasarla, por ejemplo al inicio de sesión de otro servicio.",
 "WoW-qcFNLrQl5t5Goq02QQ":"Añade filas: un mapa o una lista de mapas. En un modelo, cada una se valida como en ->create(). Devuelve cuántas se…",
 "WqxAgmEj2a9DYIdECOcwkd":"Escribe un valor en el archivo, como hace @write(): el texto tal cual, las listas y los mapas en el formato que indica la extensión…",
