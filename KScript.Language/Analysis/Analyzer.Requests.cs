@@ -117,6 +117,15 @@ namespace KScript.Language.Analysis
             return routeHandlerNames.Contains(fn.GetAttributeValue("name"));
         }
 
+        /// <summary>Middleware rather than a controller action: it lives in the middleware folder, or takes the
+        /// <c>next</c> handler that a controller action never gets.</summary>
+        private bool IsMiddleware(MarkupElement fn)
+        {
+            if (InHttpFolder("middleware")) return true;
+            MarkupAttribute parameters = fn.GetAttribute("params");
+            return parameters?.Value != null && ParseParameters(parameters.Value, report: false).Any(p => p.Name == "next");
+        }
+
         private TypeShape MatchedRequestParameter(bool declared) => ShapeWithFields(KType.Map,
             catalog.FieldsOf(KType.Request).Values.Concat(RouteRequestFields.Matched), declared);
 
