@@ -5,8 +5,7 @@
     "skip": "本文へ移動",
     "home": "KScript ホーム",
     "github_label": "GitHub の KScript",
-    "language": "言語",
-    "docs_english": "ドキュメントは英語です。"
+    "language": "言語"
   },
   "nav": {
     "label": "メイン",
