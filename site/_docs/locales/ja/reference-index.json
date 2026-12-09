@@ -17,6 +17,7 @@
 "0BhXYQlmT_-FJlgrDPIuPG":"WebSocket ルートです。ブラウザーは new WebSocket(&#39;ws://...&#39;) でそのパスに接続します。open: はクライアントの…",
 "0EOXTCPdrVTVVI7gBDm8hf":"組み込み型の既定の検証ルール。型を使用する箇所の引数で、これらの既定値を上書きできます。",
 "0FBzO6wPsMbi-apxsDAbVV":"KScript.Auth のミックスイン",
+"0HgN9N40tw1U0-YuG0ls24":"0 にすると、kscript serve はイベントループではなく、macOS や Windows と同じようにすべてのリクエストを…",
 "0IlYDiAA23WRSMHm2pVCuy":"整数です。例: 42、-7。小数部を持つ数値は int ではありません。",
 "0Js0a5HB7t7E0-YN4Y4o0z":"&lt;type&gt; に合わないデータです。$err.problems は、各問題を JSON パスとともに一覧にします。",
 "0OvLiLykVF9Ww7Pe9-yRaF":"アカウントを持つユーザーです。kscript.json で &quot;http&quot;: { &quot;auth&quot;: {…} } と指定すると、KScript.Auth はユーザーをこのモデルに保存します。",

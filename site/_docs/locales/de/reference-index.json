@@ -736,6 +736,7 @@
 "neUuEyTcJmnAT7JtSpQaRx":"Liest so geschriebenen Text als Datum: dd-MM-yyyy liest '07-03-2026'.",
 "ng6xLn6lGbpf4GvTygvLo7":"Methode von hex",
 "nl7A8mkzhrH0iawbJgLONb":"Löscht den Datensatz. Bei einem Modell, das SoftDeletes erweitert, wird er nur als gelöscht markiert (-&gt;restore() stellt ihn wieder her).",
+"nlJjSqrYjyahHZh7mmVeje":"Auf 0 gesetzt, beantwortet kscript serve jede Anfrage im Thread-Pool, wie unter macOS und Windows, statt…",
 "nwBOm8R1pX7XSbuEooghw0":"Die Felder einer Zeile, wie fn-Parameter: user_id: int, email: email . Größere Jobs listen sie zeilenweise auf.",
 "o2HSLK0zSCZgf5QQ_RYL1O":"Führt Zuweisungen und Aufrufe aus, durch ; getrennt. Ein Aufruf, der eine Anweisung benennt, etwa locale(set…",
 "o8dt64ksstyjg1LVQ1ZPyh":"Wo Anfragen gezählt werden: memory (dieser Prozess), file (der Cache-Ordner der App) oder database (von allen …",
