@@ -68,7 +68,6 @@ public class BuiltInBudgetTests
     public static readonly HashSet<string> Unmeasured = new(StringComparer.Ordinal)
     {
         // UNMEASURED-START
-        "@abort",
         "@adjust_lightness",
         "@alpha",
         "@app_folders",
@@ -324,7 +323,7 @@ public class BuiltInBudgetTests
     /// <summary>The samples whose tests CI runs (.github/scripts/check-samples.sh), so their calls are timed too.</summary>
     private static readonly string[] SampleFolders =
     {
-        "samples/scripts", "samples/xml", "samples/life-lab", "samples/auth-app", "samples/queue-app", "samples/data", "samples/task-board",
+        "samples/scripts", "samples/xml", "samples/life-lab", "samples/auth-app", "samples/queue-app", "samples/data", "samples/task-board", "samples/chat",
     };
 
     private static void RunAll(List<Action> examples)
