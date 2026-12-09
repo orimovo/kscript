@@ -106,6 +106,7 @@
 "s-ns7-qn-O__M8uHV73t4c":"Среда, в которой выполняются тесты (KSCRIPT_ENV), чтобы kscript.test.json мог задать тестам собственную базу данных. Имеют приоритет --env у kscript и уже заданный KSCRIPT_ENV.",
 "tHUs54-9h5Mh1gvTsy4umU":"Используется kscript fmt и командой «Форматировать документ» в редакторе. Значения, заданные здесь, имеют приоритет над настройками табуляции редактора.",
 "tTJ_4mhrzFuDDtdPxJsFos":"Файлы .kscript: переносить else, elif, catch и finally на строку с закрывающей '}'. Выключено: они остаются на месте.",
+"tnXkVMFG4KSfNVG3ptiWcd":"Добавлять ли к ответам заголовок Server, сообщающий, что ответил KScript. false (по умолчанию) ничего не отправляет, чтобы сайт не подсказывал тому, кто его прощупывает, какую программу и версию пробовать; true отправляет Server: kscript; &quot;version&quot; отправляет Server: kscript/0.65.3. Объект перечисляет окружения, например {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true}, а любое другое окружение ничего не отправляет.",
 "tu-1UuUJv4rgfrabl77bzc":"По одному атрибуту на строке для длинных открывающих тегов и тегов, уже записанных так. Выключено: теги никогда не переносятся и не склеиваются.",
 "uEwlp-ghNWmUy6V5G6HzIJ":"<a class=\"prev\" href=\"../reference/errors.html\"><span>Назад</span>Типы ошибок</a><a class=\"next\" href=\"../reference/index.html\"><span>Далее</span>От A до Я</a>",
 "ul3LpX0gDNyy9VowLPLV6N":"<a href=\"#setting-queue-section\">queue</a>",
