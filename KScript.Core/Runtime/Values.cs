@@ -48,7 +48,7 @@ namespace KScript.Runtime
             string => "string",
             DateTime => "date",
             List<object> => "list",
-            Dictionary<string, object> => "map",
+            ScriptMap => "map",
             ICallable => "fn",
             IKObject o => o.TypeName,
             var other => other.GetType().Name,
@@ -74,13 +74,13 @@ namespace KScript.Runtime
                 case DateTimeOffset dto: return dto.LocalDateTime;
                 case TimeSpan ts: return ts.TotalSeconds;
                 case JsonElement json: return FromJson(json);
-                case Dictionary<string, object> map: return map;
+                case ScriptMap map: return map;
                 case List<object> list: return list;
-                case IDictionary<string, string> smap: return smap.ToDictionary(kv => kv.Key, kv => (object)kv.Value);
-                case IDictionary<string, object> omap: return omap.ToDictionary(kv => kv.Key, kv => From(kv.Value));
+                case IDictionary<string, string> smap: return smap.ToScriptMap(kv => kv.Key, kv => (object)kv.Value);
+                case IDictionary<string, object> omap: return omap.ToScriptMap(kv => kv.Key, kv => From(kv.Value));
                 case IDictionary dict:
                 {
-                    var map = new Dictionary<string, object>();
+                    var map = new ScriptMap();
                     foreach (DictionaryEntry e in dict) map[Convert.ToString(e.Key, CultureInfo.InvariantCulture)] = From(e.Value);
                     return map;
                 }
@@ -166,7 +166,7 @@ namespace KScript.Runtime
             {
                 case JsonTokenType.StartObject:
                 {
-                    var map = new Dictionary<string, object>();
+                    var map = new ScriptMap();
                     while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                     {
                         string name = reader.GetString();
@@ -205,7 +205,7 @@ namespace KScript.Runtime
             switch (e.ValueKind)
             {
                 case JsonValueKind.Object:
-                    var map = new Dictionary<string, object>();
+                    var map = new ScriptMap();
                     foreach (var p in e.EnumerateObject()) map[p.Name] = FromJson(p.Value);
                     return map;
                 case JsonValueKind.Array:
@@ -280,7 +280,7 @@ namespace KScript.Runtime
                 case GraphValue graph: WriteJson(w, graph.ToData(), depth, maxBytes); break;
                 case GraphEdge edge: WriteJson(w, edge.ToData(), depth, maxBytes); break;
                 case GraphPath path: WriteJson(w, path.ToData(), depth, maxBytes); break;
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     w.WriteStartObject();
                     HashSet<string> hidden = (map as Record)?.Type.Unlisted;
                     foreach (var kv in map)
@@ -314,7 +314,7 @@ namespace KScript.Runtime
             System.Numerics.BigInteger big => WholeNumbers.Format(big),
             DateTime dt => dt.TimeOfDay == TimeSpan.Zero ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : dt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             List<object> list => string.Join(", ", list.Select(ToStr)),
-            Dictionary<string, object> map => ToJson(map),
+            ScriptMap map => ToJson(map),
             IKObject o => o.ToText(),
             ICallable fn => fn.ToString(),
             var other => other.ToString(),
@@ -364,7 +364,7 @@ namespace KScript.Runtime
             System.Numerics.BigInteger big => !big.IsZero,
             string s => s.Length > 0,
             List<object> list => list.Count > 0,
-            Dictionary<string, object> map => map.Count > 0,
+            ScriptMap map => map.Count > 0,
             SetValue set => set.Count > 0,
             GraphValue graph => graph.NodeCount > 0,
             _ => true,
@@ -452,14 +452,14 @@ namespace KScript.Runtime
             if (a is PasswordValue || b is PasswordValue) throw PasswordValue.CompareError();
             // A record (a map made by a <type>) equals a plain map with the same keys and values, and a pick from
             // ->combinations() a plain list with the same items.
-            if (a.GetType() != b.GetType() && !(a is Dictionary<string, object> && b is Dictionary<string, object>) && !(a is List<object> && b is List<object>)) return false;
+            if (a.GetType() != b.GetType() && !(a is ScriptMap && b is ScriptMap) && !(a is List<object> && b is List<object>)) return false;
             switch (a)
             {
                 case List<object> la:
                     var lb = (List<object>)b;
                     return la.Count == lb.Count && la.Zip(lb, StrictEquals).All(x => x);
-                case Dictionary<string, object> ma:
-                    var mb = (Dictionary<string, object>)b;
+                case ScriptMap ma:
+                    var mb = (ScriptMap)b;
                     return ma.Count == mb.Count && ma.All(kv => mb.TryGetValue(kv.Key, out var v) && StrictEquals(kv.Value, v));
                 case ICallable:
                     return ReferenceEquals(a, b);
@@ -482,7 +482,7 @@ namespace KScript.Runtime
             // An email or a handle equals text that means the same once normalised: 'Kyle@Example.com' == 'Kyle@example.com'.
             if (a is ISemanticText ta && b is string tb) return SemanticTypes.TryConvert(ta.TypeName, tb, out object nb, out _) && ta.Equals(nb);
             if (b is ISemanticText && a is string) return LooseEquals(b, a);
-            if (a is List<object> || b is List<object> || a is Dictionary<string, object> || b is Dictionary<string, object> || a is ICallable || b is ICallable)
+            if (a is List<object> || b is List<object> || a is ScriptMap || b is ScriptMap || a is ICallable || b is ICallable)
                 return StrictEquals(a, b);
             // Two sets are equal when they hold the same items, in any order. A set never equals a list.
             if (a is SetValue || b is SetValue) return a is SetValue leftSet && leftSet.Equals(b);
@@ -560,7 +560,7 @@ namespace KScript.Runtime
                 case "int" when value is double whole && Math.Truncate(whole) == whole:
                 case "string" when value is string:
                 case "bool" when value is bool:
-                case "map" when value is Dictionary<string, object>:
+                case "map" when value is ScriptMap:
                 case "list" when value is List<object>:
                 case "any":
                     return value;
@@ -608,7 +608,7 @@ namespace KScript.Runtime
                     return GraphValue.FromValue(value, directed: false, listNodes: false, out string graphProblem)
                         ?? throw new KScriptException($"{what ?? Describe(value)} can't be a graph: {graphProblem}.", ErrorTypes.Type);
                 case "map":
-                    if (value is Dictionary<string, object>) return value;
+                    if (value is ScriptMap) return value;
                     break;
                 case "fn":
                     if (value is ICallable) return value;
@@ -675,12 +675,21 @@ namespace KScript.Runtime
         /// Writes <paramref name="value"/> as text into <paramref name="sb"/>, HTML-escaped when <paramref name="html"/>
         /// is true: the same text as <see cref="ToStr"/> then <see cref="HtmlEscape"/>, without the copies between.
         /// </summary>
+        // A short value (a name, a title) is checked a character at a time: quicker than setting up a vector search.
+        private static bool NeedsEscape(string text)
+        {
+            if (text.Length >= 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
+            foreach (char c in text)
+                if (c is '<' or '>' or '&' or '"' or '\'') return true;
+            return false;
+        }
+
         public static void AppendText(StringBuilder sb, object value, bool html)
         {
             switch (value)
             {
                 case string text:
-                    if (!html || text.AsSpan().IndexOfAny(HtmlSpecials) < 0) sb.Append(text);
+                    if (!html || !NeedsEscape(text)) sb.Append(text);
                     else sb.Append(HtmlEscape(text));
                     return;
                 case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
@@ -694,6 +703,24 @@ namespace KScript.Runtime
                     sb.Append(html ? HtmlEscape(other) : other);
                     return;
             }
+        }
+
+        /// <summary>
+        /// <c>"text {$x}"</c> (or <c>"{$x} text"</c> when <paramref name="textFirst"/> is false): the text and the value's
+        /// text joined, as <c>text + ToStr(value)</c>. A whole number is written straight into the new string, so only
+        /// one string is made.
+        /// </summary>
+        public static string JoinText(string text, object value, bool textFirst)
+        {
+            if (value is double d && d == Math.Floor(d) && Math.Abs(d) < ExactWhole)
+            {
+                Span<char> digits = stackalloc char[24];
+                ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
+                ReadOnlySpan<char> number = digits[..written];
+                return textFirst ? string.Concat(text.AsSpan(), number) : string.Concat(number, text.AsSpan());
+            }
+            string other = ToStr(value);
+            return textFirst ? string.Concat(text, other) : string.Concat(other, text);
         }
 
         #endregion

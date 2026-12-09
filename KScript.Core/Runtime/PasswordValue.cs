@@ -207,11 +207,11 @@ namespace KScript.Runtime
         /// max, upper, lower, digit, symbol, common (yes: not a well-known password), not (text it mustn't
         /// contain, such as the user's name) and score (3: the lowest score that passes).
         /// </summary>
-        public Dictionary<string, object> Strength(CallContext c)
+        public ScriptMap Strength(CallContext c)
         {
             List<string> problems = RuleProblems(c.Int(0, 8), c.Arg(1) == null ? null : c.Int(1), c.Bool(2), c.Bool(3), c.Bool(4), c.Bool(5), c.Bool(6, true), Words(c.Arg(7)), Math.Clamp(c.Int(8, 3), 0, 4));
             int score = IsCommon(secret) ? 0 : Score(secret);
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["score"] = (double)score,
                 ["label"] = Labels[score],

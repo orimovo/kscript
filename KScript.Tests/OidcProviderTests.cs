@@ -83,19 +83,19 @@ public sealed class OidcProviderTests : IDisposable
         public Browser(OidcProviderTests test) => this.test = test;
         public Dictionary<string, string> Cookies { get; } = new();
 
-        public Dictionary<string, object> Request(string method, string url, Dictionary<string, object> form = null, Dictionary<string, object> headers = null, string body = null)
+        public ScriptMap Request(string method, string url, ScriptMap form = null, ScriptMap headers = null, string body = null)
         {
             var uri = new Uri(new Uri(Issuer), url);
-            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToDictionary(q => q.Key, q => (object)q.Value.ToString());
-            return new Dictionary<string, object>
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToScriptMap(q => q.Key, q => (object)q.Value.ToString());
+            return new ScriptMap
             {
                 ["method"] = method, ["scheme"] = "https", ["path"] = uri.AbsolutePath, ["url"] = uri.PathAndQuery, ["query"] = query,
-                ["form"] = form ?? new Dictionary<string, object>(), ["headers"] = headers ?? new Dictionary<string, object>(),
-                ["cookies"] = Cookies.ToDictionary(c => c.Key, c => (object)c.Value), ["body"] = body ?? string.Empty,
+                ["form"] = form ?? new ScriptMap(), ["headers"] = headers ?? new ScriptMap(),
+                ["cookies"] = Cookies.ToScriptMap(c => c.Key, c => (object)c.Value), ["body"] = body ?? string.Empty,
             };
         }
 
-        public PageResult Send(Dictionary<string, object> request)
+        public PageResult Send(ScriptMap request)
         {
             PageResult result = test.app.Handle(request);
             Keep(result.Cookies);
@@ -104,8 +104,8 @@ public sealed class OidcProviderTests : IDisposable
 
         public PageResult Get(string url) => Send(Request("GET", url));
 
-        public PageResult Post(string url, Dictionary<string, object> form, string origin = Issuer) =>
-            Send(Request("POST", url, form, origin == null ? null : new Dictionary<string, object> { ["origin"] = origin }));
+        public PageResult Post(string url, ScriptMap form, string origin = Issuer) =>
+            Send(Request("POST", url, form, origin == null ? null : new ScriptMap { ["origin"] = origin }));
 
         public void Keep(IEnumerable<string> setCookies)
         {
@@ -123,7 +123,7 @@ public sealed class OidcProviderTests : IDisposable
         /// <summary>One passkey step as the app's pages run it, with this browser's cookies.</summary>
         public string Passkey(string action, string step, string body)
         {
-            var request = Request("POST", "/interaction/x", headers: new Dictionary<string, object> { ["origin"] = Issuer, ["content-type"] = "application/json" });
+            var request = Request("POST", "/interaction/x", headers: new ScriptMap { ["origin"] = Issuer, ["content-type"] = "application/json" });
             var auth = AuthRequest.For(request, test.app.Auth);
             try { return Passkeys.Handle(auth, action, step, body); }
             finally { Keep(auth.Finish()); }
@@ -193,11 +193,11 @@ public sealed class OidcProviderTests : IDisposable
         return Location(back);
     }
 
-    private PageResult Exchange(string code, string verifier, string clientId = AppId, string secret = null, string redirect = Redirect, Dictionary<string, object> extra = null)
+    private PageResult Exchange(string code, string verifier, string clientId = AppId, string secret = null, string redirect = Redirect, ScriptMap extra = null)
     {
-        var form = new Dictionary<string, object> { ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect, ["code_verifier"] = verifier };
+        var form = new ScriptMap { ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect, ["code_verifier"] = verifier };
         foreach (var kv in extra ?? new()) form[kv.Key] = kv.Value;
-        var headers = new Dictionary<string, object> { ["content-type"] = "application/x-www-form-urlencoded" };
+        var headers = new ScriptMap { ["content-type"] = "application/x-www-form-urlencoded" };
         if (extra == null) headers["authorization"] = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(clientId + ":" + (secret ?? Secret)));
         return app.Handle(new Browser(this).Request("POST", "/token", form, headers));
     }
@@ -280,7 +280,7 @@ public sealed class OidcProviderTests : IDisposable
         Assert.Null(tokens["refresh_token"]);
         Assert.Equal(600, (double)tokens["expires_in"]);
         string idToken = (string)tokens["id_token"];
-        var jwk = (Dictionary<string, object>)((List<object>)((Dictionary<string, object>)Values.ParseJson(browser.Get("/jwks").Body))["keys"])[0];
+        var jwk = (ScriptMap)((List<object>)((ScriptMap)Values.ParseJson(browser.Get("/jwks").Body))["keys"])[0];
         using var key = EcKey.FromJwk(jwk, needPrivate: false);
         Assert.True(Jose.Verify(idToken, key));
         var claims = Jose.Read(idToken).Value.Claims;
@@ -383,7 +383,7 @@ public sealed class OidcProviderTests : IDisposable
         string access = (string)Json(Exchange(code, verifier))["access_token"];
         string subject = Provider.SubjectOf(browser.Auth().SessionUser);
 
-        var listed = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.Connections(subject)));
+        var listed = Assert.IsType<ScriptMap>(Assert.Single(Provider.Connections(subject)));
         Assert.Equal("The Shop", listed["client_name"]);
         Assert.True(Provider.Disconnect(subject, AppId));
         Assert.Empty(Provider.Connections(subject));
@@ -401,7 +401,7 @@ public sealed class OidcProviderTests : IDisposable
         Assert.Equal("invalid_grant", (string)Json(noCode)["error"]);
         // The keyed app can't fall back to a secret.
         Assert.Equal(401, Exchange("nope", Pkce().Verifier, clientId: KeyAppId, secret: Secret, redirect: KeyRedirect).Status);
-        var headers = new Dictionary<string, object> { ["authorization"] = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(AppId + ":" + Secret)) };
+        var headers = new ScriptMap { ["authorization"] = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(AppId + ":" + Secret)) };
         PageResult other = app.Handle(new Browser(this).Request("POST", "/token", new() { ["grant_type"] = "client_credentials" }, headers));
         Assert.Equal("unsupported_grant_type", (string)Json(other)["error"]);
     }
@@ -410,16 +410,16 @@ public sealed class OidcProviderTests : IDisposable
     {
         using var signer = EcKey.FromJwk(Jwk(key ?? appKey), needPrivate: true);
         double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        return Jose.Sign(signer, new Dictionary<string, object>(), new Dictionary<string, object>
+        return Jose.Sign(signer, new ScriptMap(), new ScriptMap
         {
             ["iss"] = KeyAppId, ["sub"] = KeyAppId, ["aud"] = audience, ["jti"] = jti ?? Guid.NewGuid().ToString(), ["iat"] = now, ["exp"] = now + 60,
         });
     }
 
-    private static Dictionary<string, object> Jwk(ECDsa key)
+    private static ScriptMap Jwk(ECDsa key)
     {
         var p = key.ExportParameters(true);
-        return new Dictionary<string, object> { ["kty"] = "EC", ["crv"] = "P-256", ["kid"] = "k1", ["x"] = Jose.Encode(p.Q.X), ["y"] = Jose.Encode(p.Q.Y), ["d"] = Jose.Encode(p.D) };
+        return new ScriptMap { ["kty"] = "EC", ["crv"] = "P-256", ["kid"] = "k1", ["x"] = Jose.Encode(p.Q.X), ["y"] = Jose.Encode(p.Q.Y), ["d"] = Jose.Encode(p.D) };
     }
 
     private PageResult KeyExchange(string code, string verifier, string assertion) =>
@@ -490,7 +490,7 @@ public sealed class OidcProviderTests : IDisposable
             Assert.Equal(1, Provider.AccountDeleted(subject));
             Assert.Empty(Provider.Connections(subject));
             Assert.Equal(0, Provider.DeliverNotices());
-            var waiting = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.PendingNotices()));
+            var waiting = Assert.IsType<ScriptMap>(Assert.Single(Provider.PendingNotices()));
             Assert.Equal(1.0, waiting["attempts"]);
             Assert.Equal(0, Provider.DeliverNotices());
             Assert.Single(sent);
@@ -513,9 +513,9 @@ public sealed class OidcProviderTests : IDisposable
         var read = Jose.Read(set).Value;
         Assert.Equal("secevent+jwt", read.Header["typ"]);
         Assert.Equal(AppId, read.Claims["aud"]);
-        var subId = (Dictionary<string, object>)read.Claims["sub_id"];
+        var subId = (ScriptMap)read.Claims["sub_id"];
         Assert.Equal(subject, subId["sub"]);
-        Assert.True(((Dictionary<string, object>)read.Claims["events"]).ContainsKey(OidcProvider.AccountPurged));
+        Assert.True(((ScriptMap)read.Claims["events"]).ContainsKey(OidcProvider.AccountPurged));
     }
 
     [Fact]
@@ -529,31 +529,31 @@ public sealed class OidcProviderTests : IDisposable
         try
         {
             OidcProvider.AskApp = (uri, query) => { asked.Add((uri, query)); return (status, answer); };
-            var shop = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.Subscriptions("person-1")));
+            var shop = Assert.IsType<ScriptMap>(Assert.Single(Provider.Subscriptions("person-1")));
             Assert.Equal(AppId, shop["client_id"]);
             Assert.Equal("The Shop", shop["client_name"]);
             Assert.Equal(true, shop["checked"]);
             Assert.Equal(true, shop["blocks"]);
             var found = Assert.IsType<List<object>>(shop["subscriptions"]);
             Assert.Equal(2, found.Count);
-            var plus = (Dictionary<string, object>)found[0];
+            var plus = (ScriptMap)found[0];
             Assert.Equal("Shop Plus", plus["name"]);
             Assert.Equal("app_store", plus["store"]);
             Assert.Equal("2027-01-31T09:00:00Z", plus["ends_at"]);
             Assert.Equal("https://apps.apple.com/account/subscriptions", plus["manage_url"]);
-            var old = (Dictionary<string, object>)found[1];
+            var old = (ScriptMap)found[1];
             Assert.Equal(false, old["renews"]);
             Assert.Null(old["manage_url"]);
 
             answer = "{\"subscriptions\":[{\"name\":\"Old\",\"renews\":false}]}";
-            Assert.Equal(false, ((Dictionary<string, object>)Provider.Subscriptions("person-1", blockingOnly: true)[0])["blocks"]);
+            Assert.Equal(false, ((ScriptMap)Provider.Subscriptions("person-1", blockingOnly: true)[0])["blocks"]);
 
             status = 500;
-            var failed = (Dictionary<string, object>)Provider.Subscriptions("person-1")[0];
+            var failed = (ScriptMap)Provider.Subscriptions("person-1")[0];
             Assert.Equal(false, failed["checked"]);
             Assert.Equal(false, failed["blocks"]);
             OidcProvider.AskApp = (_, _) => throw new HttpRequestException("refused");
-            Assert.Equal(false, ((Dictionary<string, object>)Provider.Subscriptions("person-1")[0])["blocks"]);
+            Assert.Equal(false, ((ScriptMap)Provider.Subscriptions("person-1")[0])["blocks"]);
         }
         finally { OidcProvider.AskApp = ask; }
 
@@ -566,7 +566,7 @@ public sealed class OidcProviderTests : IDisposable
         Assert.Equal(AppId, read.Claims["aud"]);
         Assert.Equal(Issuer, read.Claims["iss"]);
         Assert.Equal(60.0, (double)read.Claims["exp"] - (double)read.Claims["iat"]);
-        Assert.Equal("person-1", ((Dictionary<string, object>)read.Claims["sub_id"])["sub"]);
+        Assert.Equal("person-1", ((ScriptMap)read.Claims["sub_id"])["sub"]);
     }
 
     [Fact]
@@ -579,23 +579,23 @@ public sealed class OidcProviderTests : IDisposable
         try
         {
             OidcProvider.AskAppForData = (uri, query) => { asked.Add((uri, query)); return (status, answer); };
-            var shop = Assert.IsType<Dictionary<string, object>>(Assert.Single(Provider.DataExports("person-1")));
+            var shop = Assert.IsType<ScriptMap>(Assert.Single(Provider.DataExports("person-1")));
             Assert.Equal(AppId, shop["client_id"]);
             Assert.Equal("The Shop", shop["client_name"]);
             Assert.Equal(true, shop["included"]);
-            var data = Assert.IsType<Dictionary<string, object>>(shop["data"]);
+            var data = Assert.IsType<ScriptMap>(shop["data"]);
             Assert.Equal("Sam", data["name"]);
             Assert.Single(Assert.IsType<List<object>>(data["orders"]));
 
             answer = "[1,2]";
-            Assert.Equal(false, ((Dictionary<string, object>)Provider.DataExports("person-1")[0])["included"]);
+            Assert.Equal(false, ((ScriptMap)Provider.DataExports("person-1")[0])["included"]);
             answer = "{}";
             status = 503;
-            var failed = (Dictionary<string, object>)Provider.DataExports("person-1")[0];
+            var failed = (ScriptMap)Provider.DataExports("person-1")[0];
             Assert.Equal(false, failed["included"]);
             Assert.Null(failed["data"]);
             OidcProvider.AskAppForData = (_, _) => throw new TaskCanceledException();
-            Assert.Equal(false, ((Dictionary<string, object>)Provider.DataExports("person-1")[0])["included"]);
+            Assert.Equal(false, ((ScriptMap)Provider.DataExports("person-1")[0])["included"]);
         }
         finally { OidcProvider.AskAppForData = ask; }
 
@@ -608,7 +608,7 @@ public sealed class OidcProviderTests : IDisposable
         Assert.Equal(AppId, read.Claims["aud"]);
         Assert.Equal(Issuer, read.Claims["iss"]);
         Assert.Equal(60.0, (double)read.Claims["exp"] - (double)read.Claims["iat"]);
-        Assert.Equal("person-1", ((Dictionary<string, object>)read.Claims["sub_id"])["sub"]);
+        Assert.Equal("person-1", ((ScriptMap)read.Claims["sub_id"])["sub"]);
         Assert.NotEqual(Jose.Read(asked[1].Query).Value.Claims["jti"], read.Claims["jti"]);
     }
 

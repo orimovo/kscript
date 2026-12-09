@@ -306,7 +306,7 @@ namespace KScript.Runtime
                     int start = NodeIndex(c, graph, c.Arg(0, "from"), "from");
                     Reach reach = Search(c, gi, start, new Costs(c, OptionalFn(c, 1, "by"), false, OptionalFn(c, 2, "where")), null);
                     double within = c.Has(3, "within") ? c.Num(3) : double.PositiveInfinity;
-                    var result = new Dictionary<string, object>(StringComparer.Ordinal);
+                    var result = new ScriptMap(StringComparer.Ordinal);
                     // Nearest first; nodes the same distance away keep the order they were added in.
                     foreach (int i in Enumerable.Range(0, gi.Count).Where(i => reach.Reached(i) && reach.Cost[i] <= within).OrderBy(i => reach.Cost[i]))
                         result[Values.ToStr(gi.Nodes[i])] = reach.Cost[i];

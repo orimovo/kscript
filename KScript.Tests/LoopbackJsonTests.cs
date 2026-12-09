@@ -120,7 +120,7 @@ public sealed class LoopbackJsonTests
                 // JSON Lines is full duplex, including when a callback uses a worker to receive its reply.
                 var reply = Task.Run(stream.Read);
                 stream.Send(new() { ["ok"] = true });
-                Assert.Equal(true, Assert.IsType<Dictionary<string, object>>(reply.GetAwaiter().GetResult())["ok"]);
+                Assert.Equal(true, Assert.IsType<ScriptMap>(reply.GetAwaiter().GetResult())["ok"]);
                 return null;
             }, default);
         });

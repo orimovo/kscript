@@ -14,23 +14,23 @@ namespace KScript.AI
     {
         public static Dictionary<string, JsonElement> FromValue(object value, string where)
         {
-            if (value is not Dictionary<string, object> map)
+            if (value is not ScriptMap map)
                 throw new KScriptException($"{where} needs a map of fields, such as {{ category: 'bug|feature', urgency: 'int 1-5' }}, but got {Values.Describe(value)}.", ErrorTypes.Argument);
             return ToJson(Field(map, where)).Deserialize(AiJsonContext.Default.DictionaryStringJsonElement);
         }
 
-        private static JsonElement ToJson(Dictionary<string, object> o) => JsonSerializer.SerializeToElement(o, AiJsonContext.Default.DictionaryStringObject);
+        private static JsonElement ToJson(ScriptMap o) => JsonSerializer.SerializeToElement(o, AiJsonContext.Default.ScriptMap);
 
-        private static Dictionary<string, object> Field(object spec, string where) => spec switch
+        private static ScriptMap Field(object spec, string where) => spec switch
         {
-            Dictionary<string, object> map => new Dictionary<string, object>
+            ScriptMap map => new ScriptMap
             {
                 ["type"] = "object",
-                ["properties"] = map.ToDictionary(kv => kv.Key, kv => (object)Field(kv.Value, where)),
+                ["properties"] = map.ToScriptMap(kv => kv.Key, kv => (object)Field(kv.Value, where)),
                 ["required"] = map.Keys.ToList(),
                 ["additionalProperties"] = false,
             },
-            List<object> list when list.Count == 1 => new Dictionary<string, object> { ["type"] = "array", ["items"] = Field(list[0], where) },
+            List<object> list when list.Count == 1 => new ScriptMap { ["type"] = "array", ["items"] = Field(list[0], where) },
             List<object> => throw new KScriptException($"A list in {where} describes its items with one value, such as ['string'] or [{{ name: 'string' }}].", ErrorTypes.Argument),
             string text => Text(text),
             _ => throw new KScriptException($"{where} can't use {Values.Describe(spec)} as a field. Use text such as 'string', 'int 1-5' or 'yes|no', a map, or a list.", ErrorTypes.Argument),
@@ -38,14 +38,14 @@ namespace KScript.AI
 
         private static readonly Regex Range = new Regex(@"^(int|integer|number|float)\s+(-?\d+(?:\.\d+)?)\s*(?:-|to|\.\.)\s*(-?\d+(?:\.\d+)?)$", RegexOptions.IgnoreCase);
 
-        private static Dictionary<string, object> Text(string text)
+        private static ScriptMap Text(string text)
         {
             string t = text.Trim();
             Match range = Range.Match(t);
             if (range.Success)
             {
                 string type = range.Groups[1].Value.StartsWith("int", StringComparison.OrdinalIgnoreCase) ? "integer" : "number";
-                return new Dictionary<string, object> { ["type"] = type, ["description"] = $"From {range.Groups[2].Value} to {range.Groups[3].Value}." };
+                return new ScriptMap { ["type"] = type, ["description"] = $"From {range.Groups[2].Value} to {range.Groups[3].Value}." };
             }
             switch (t.ToLowerInvariant())
             {
@@ -53,17 +53,17 @@ namespace KScript.AI
                 case "number": case "float": return Of("number");
                 case "int": case "integer": return Of("integer");
                 case "bool": case "boolean": return Of("boolean");
-                case "date": return new Dictionary<string, object> { ["type"] = "string", ["description"] = "A date, as YYYY-MM-DD." };
+                case "date": return new ScriptMap { ["type"] = "string", ["description"] = "A date, as YYYY-MM-DD." };
             }
             if (t.Contains('|'))
             {
                 List<string> choices = t.Split('|').Select(c => c.Trim()).Where(c => c.Length > 0).Distinct().ToList();
-                return new Dictionary<string, object> { ["type"] = "string", ["enum"] = choices };
+                return new ScriptMap { ["type"] = "string", ["enum"] = choices };
             }
-            return new Dictionary<string, object> { ["type"] = "string", ["description"] = t };
+            return new ScriptMap { ["type"] = "string", ["description"] = t };
         }
 
-        private static Dictionary<string, object> Of(string type) => new Dictionary<string, object> { ["type"] = type };
+        private static ScriptMap Of(string type) => new ScriptMap { ["type"] = type };
 
         /// <summary>A tool for a &lt;fn&gt; function: its parameters, their types, and its description.</summary>
         public static AiTool Tool(object value, string where)
@@ -72,10 +72,10 @@ namespace KScript.AI
                 throw new KScriptException($"{where}: tools are <fn> functions, such as tools=\"lookup_order\" or tools: [@lookup_order], but got {Values.Describe(value)}.", ErrorTypes.Argument);
             // The same JSON Schema the OpenAPI document and structured output give the type: named types go in $defs.
             var properties = new Dictionary<string, JsonElement>();
-            var defs = new Dictionary<string, object>(StringComparer.Ordinal);
+            var defs = new ScriptMap(StringComparer.Ordinal);
             foreach (Parameter p in fn.Parameters)
             {
-                properties[p.Name] = ToJson(Shapes.SchemaFor(p.Type ?? "any", fn, defs, "#/$defs/") ?? new Dictionary<string, object>());
+                properties[p.Name] = ToJson(Shapes.SchemaFor(p.Type ?? "any", fn, defs, "#/$defs/") ?? new ScriptMap());
             }
             return new AiTool
             {

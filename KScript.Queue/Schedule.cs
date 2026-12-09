@@ -270,7 +270,7 @@ namespace KScript.Queueing
             }
             object queued = Dispatcher.Dispatch(interpreter, task.Run.Module, new[] { job }, options);
             if (queued == null && driver != null) return (TaskOutcome.Skipped, "- its last job hasn't finished");
-            string where = queued is Dictionary<string, object> map ? $"-> {Values.ToStr(map["connection"])}/{Values.ToStr(map["queue"])}" : null;
+            string where = queued is ScriptMap map ? $"-> {Values.ToStr(map["connection"])}/{Values.ToStr(map["queue"])}" : null;
             return (TaskOutcome.Dispatched, where);
         }
 

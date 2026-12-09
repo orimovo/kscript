@@ -26,10 +26,10 @@ namespace KScript.Http
         private static readonly Regex ResponseStatus = new Regex(@"status\s*[:=]\s*(\d{3})", RegexOptions.CultureInvariant);
 
         /// <summary>The document for an app's routes, as nested maps and lists ready for JSON or YAML.</summary>
-        public static Dictionary<string, object> Document(HttpApp app, RouteTable table, ProjectConfig project = null)
+        public static ScriptMap Document(HttpApp app, RouteTable table, ProjectConfig project = null)
         {
             OpenApiSettings settings = app.Settings.OpenApi;
-            var schemas = new Dictionary<string, object>(StringComparer.Ordinal);
+            var schemas = new ScriptMap(StringComparer.Ordinal);
             var paths = new SortedDictionary<string, object>(StringComparer.Ordinal);
             bool usesAuth = false;
             var operationIds = new HashSet<string>(StringComparer.Ordinal);
@@ -38,42 +38,42 @@ namespace KScript.Http
             {
                 if (route.RedirectTo != null) continue;
                 string path = OpenApiPath(route.Pattern);
-                if (!paths.TryGetValue(path, out object item)) paths[path] = item = new Dictionary<string, object>(StringComparer.Ordinal);
-                var pathItem = (Dictionary<string, object>)item;
+                if (!paths.TryGetValue(path, out object item)) paths[path] = item = new ScriptMap(StringComparer.Ordinal);
+                var pathItem = (ScriptMap)item;
                 foreach (string method in route.Methods.Count == 0 ? AnyMethods : route.Methods)
                 {
                     string key = method.ToLowerInvariant();
                     if (pathItem.ContainsKey(key)) continue; // The first route for a method answers, as when serving.
-                    Dictionary<string, object> operation = Operation(route, method, schemas, operationIds, out bool auth);
+                    ScriptMap operation = Operation(route, method, schemas, operationIds, out bool auth);
                     usesAuth |= auth;
                     pathItem[key] = operation;
                 }
             }
 
             string title = settings.Title ?? project?.Name ?? Path.GetFileName(app.SiteRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            var info = new Dictionary<string, object>
+            var info = new ScriptMap
             {
                 ["title"] = string.IsNullOrWhiteSpace(title) ? "API" : title,
                 ["version"] = settings.Version ?? project?.App.Version ?? "1.0.0",
             };
             if (settings.Description != null) info["description"] = settings.Description;
 
-            var document = new Dictionary<string, object>
+            var document = new ScriptMap
             {
                 ["openapi"] = "3.1.0",
                 ["info"] = info,
-                ["paths"] = paths.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal),
+                ["paths"] = paths.ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal),
             };
             schemas.TryAdd("Error", ErrorSchema());
-            var components = new Dictionary<string, object>
+            var components = new ScriptMap
             {
-                ["schemas"] = new SortedDictionary<string, object>(schemas, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal),
+                ["schemas"] = new SortedDictionary<string, object>(schemas, StringComparer.Ordinal).ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal),
             };
             if (usesAuth)
             {
-                components["securitySchemes"] = new Dictionary<string, object>
+                components["securitySchemes"] = new ScriptMap
                 {
-                    ["bearerAuth"] = new Dictionary<string, object>
+                    ["bearerAuth"] = new ScriptMap
                     {
                         ["type"] = "http",
                         ["scheme"] = "bearer",
@@ -96,9 +96,9 @@ namespace KScript.Http
         /// <summary>/people/{id?} and /files/{path*} as OpenAPI writes them: /people/{id}, /files/{path}.</summary>
         public static string OpenApiPath(RoutePattern pattern) => pattern.Path.Replace("?}", "}").Replace("*}", "}");
 
-        private static Dictionary<string, object> Operation(Route route, string method, Dictionary<string, object> schemas, HashSet<string> operationIds, out bool auth)
+        private static ScriptMap Operation(Route route, string method, ScriptMap schemas, HashSet<string> operationIds, out bool auth)
         {
-            var operation = new Dictionary<string, object>();
+            var operation = new ScriptMap();
             UserFunction fn = route.Controller as UserFunction;
             DocComment doc = Doc(route.Element) ?? Doc(fn?.Element);
 
@@ -133,11 +133,11 @@ namespace KScript.Http
             {
                 Parameter p = fn?.Parameters.FirstOrDefault(x => x.Name == name);
                 // A model in the path is its record's key (route model binding).
-                Dictionary<string, object> schema = p?.Type != null && Shapes.ResolveNamed(p.Type, fn.Closure, fn.Module) is RecordType { Tag: IRecordKind kind } keyed ? kind.KeySchema(keyed) : null;
+                ScriptMap schema = p?.Type != null && Shapes.ResolveNamed(p.Type, fn.Closure, fn.Module) is RecordType { Tag: IRecordKind kind } keyed ? kind.KeySchema(keyed) : null;
                 bool bound = schema != null;
                 schema ??= p?.Type != null ? Shapes.SchemaFor(p.Type, fn.Closure, fn.Module, schemas, Refs) : null;
                 schema ??= RuleSchema(route.Pattern.Rules.TryGetValue(name, out string rule) ? rule : null);
-                var parameter = new Dictionary<string, object> { ["name"] = name, ["in"] = "path", ["required"] = true, ["schema"] = schema };
+                var parameter = new ScriptMap { ["name"] = name, ["in"] = "path", ["required"] = true, ["schema"] = schema };
                 string text = doc?.ParamText(name);
                 if (text != null) parameter["description"] = text;
                 else if (route.Pattern.IsOptional(name)) parameter["description"] = "Optional: the route also matches without it.";
@@ -161,12 +161,12 @@ namespace KScript.Http
                         case "input":
                         case "form":
                             if (method is "GET" or "HEAD" or "DELETE" && p.Name == "input") break;
-                            Dictionary<string, object> body = Shapes.SchemaFor(p.Type, fn.Closure, fn.Module, schemas, Refs);
+                            ScriptMap body = Shapes.SchemaFor(p.Type, fn.Closure, fn.Module, schemas, Refs);
                             if (body == null) break;
                             string media = p.Name == "form" ? "application/x-www-form-urlencoded" : "application/json";
-                            var content = new Dictionary<string, object> { [media] = new Dictionary<string, object> { ["schema"] = body } };
-                            if (p.Name == "input") content["application/x-www-form-urlencoded"] = new Dictionary<string, object> { ["schema"] = body };
-                            var requestBody = new Dictionary<string, object> { ["required"] = p.Default == null && !p.Type.EndsWith("?", StringComparison.Ordinal), ["content"] = content };
+                            var content = new ScriptMap { [media] = new ScriptMap { ["schema"] = body } };
+                            if (p.Name == "input") content["application/x-www-form-urlencoded"] = new ScriptMap { ["schema"] = body };
+                            var requestBody = new ScriptMap { ["required"] = p.Default == null && !p.Type.EndsWith("?", StringComparison.Ordinal), ["content"] = content };
                             string text = doc?.ParamText(p.Name);
                             if (text != null) requestBody["description"] = text;
                             operation["requestBody"] = requestBody;
@@ -183,7 +183,7 @@ namespace KScript.Http
             auth = route.Middleware.Any(m => m.Function == null && m.Name == "auth");
             if (auth)
             {
-                operation["security"] = new List<object> { new Dictionary<string, object> { ["bearerAuth"] = new List<object>() } };
+                operation["security"] = new List<object> { new ScriptMap { ["bearerAuth"] = new List<object>() } };
                 responses["401"] = Response("The bearer token is missing or wrong.", error: true, route);
             }
             if (route.Middleware.Any(m => m.Function == null && m.Name == "throttle")) responses["429"] = Response("Too many requests: wait for Retry-After seconds.", error: true, route);
@@ -204,7 +204,7 @@ namespace KScript.Http
             }
 
             responses[success.ToString(CultureInfo.InvariantCulture)] = SuccessResponse(route, fn, doc, schemas, success);
-            operation["responses"] = responses.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            operation["responses"] = responses.ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
             return operation;
         }
 
@@ -225,17 +225,17 @@ namespace KScript.Http
             return first;
         }
 
-        private static bool AddQueryParameters(Parameter p, UserFunction fn, List<object> parameters, Dictionary<string, object> schemas)
+        private static bool AddQueryParameters(Parameter p, UserFunction fn, List<object> parameters, ScriptMap schemas)
         {
             if (Shapes.ResolveNamed(p.Type, fn.Closure, fn.Module) is not RecordType record) return false;
             foreach (FieldDefinition field in record.Fields.Where(f => !f.Computed))
             {
-                var parameter = new Dictionary<string, object>
+                var parameter = new ScriptMap
                 {
                     ["name"] = field.From ?? field.Name,
                     ["in"] = "query",
                     ["required"] = !field.Optional,
-                    ["schema"] = Shapes.SchemaFor(field.Type.ToString(), record.Closure, record.Module, schemas, Refs) ?? new Dictionary<string, object>(),
+                    ["schema"] = Shapes.SchemaFor(field.Type.ToString(), record.Closure, record.Module, schemas, Refs) ?? new ScriptMap(),
                 };
                 if (field.Description != null) parameter["description"] = field.Description;
                 parameters.Add(parameter);
@@ -247,18 +247,18 @@ namespace KScript.Http
         /// A path parameter's schema from its where rule. A named rule that is a type (int, number, uuid, slug) has that
         /// type's schema, as a parameter declared with it does; alpha, alnum and a regex are a pattern.
         /// </summary>
-        private static Dictionary<string, object> RuleSchema(string rule)
+        private static ScriptMap RuleSchema(string rule)
         {
-            if (rule == null) return new Dictionary<string, object> { ["type"] = "string" };
+            if (rule == null) return new ScriptMap { ["type"] = "string" };
             string pattern = "^(?:" + (RoutePattern.NamedConstraints.TryGetValue(rule, out string named) ? named : rule) + ")$";
             if (named != null && KScript.Metadata.KType.IsBuiltInName(rule.ToLowerInvariant())
-                && Shapes.SchemaFor(rule.ToLowerInvariant(), null, null, new Dictionary<string, object>(), Refs) is { Count: > 0 } typed)
+                && Shapes.SchemaFor(rule.ToLowerInvariant(), null, null, new ScriptMap(), Refs) is { Count: > 0 } typed)
             {
                 // Text with no format of its own (a slug) keeps the rule's pattern too.
                 if (Equals(typed.GetValueOrDefault("type"), "string") && !typed.ContainsKey("format")) typed["pattern"] = pattern;
                 return typed;
             }
-            return new Dictionary<string, object> { ["type"] = "string", ["pattern"] = pattern };
+            return new ScriptMap { ["type"] = "string", ["pattern"] = pattern };
         }
 
         private static IEnumerable<int> StatusesIn(Route route, UserFunction fn)
@@ -272,14 +272,14 @@ namespace KScript.Http
             return found.Where(s => s >= 100 && s <= 599);
         }
 
-        private static Dictionary<string, object> SuccessResponse(Route route, UserFunction fn, DocComment doc, Dictionary<string, object> schemas, int status)
+        private static ScriptMap SuccessResponse(Route route, UserFunction fn, DocComment doc, ScriptMap schemas, int status)
         {
             string returns = doc?.Returns?.Trim();
             if (route.View != null) return Html("The " + route.View + " view.");
-            if (status == 204) return new Dictionary<string, object> { ["description"] = Reason(204) };
+            if (status == 204) return new ScriptMap { ["description"] = Reason(204) };
 
             // /// @returns Person[] the people: a type first, then words.
-            Dictionary<string, object> schema = null;
+            ScriptMap schema = null;
             string description = null;
             if (!string.IsNullOrEmpty(returns))
             {
@@ -300,23 +300,23 @@ namespace KScript.Http
             bool html = !route.Api && schema == null && UsesView(route, fn);
             if (html) return Html(description ?? "An HTML page.");
             // A page route with nothing said about its answer may send HTML, text or a redirect: no body is promised.
-            if (!route.Api && schema == null) return new Dictionary<string, object> { ["description"] = description ?? Reason(status) };
-            return new Dictionary<string, object>
+            if (!route.Api && schema == null) return new ScriptMap { ["description"] = description ?? Reason(status) };
+            return new ScriptMap
             {
                 ["description"] = description ?? Reason(status),
-                ["content"] = new Dictionary<string, object> { ["application/json"] = new Dictionary<string, object> { ["schema"] = schema ?? new Dictionary<string, object>() } },
+                ["content"] = new ScriptMap { ["application/json"] = new ScriptMap { ["schema"] = schema ?? new ScriptMap() } },
             };
         }
 
         /// <summary>What ->paginate() returns: { items, page, per_page, total, last_page, from, to, has_more }.</summary>
-        private static Dictionary<string, object> PageSchema(Dictionary<string, object> items)
+        private static ScriptMap PageSchema(ScriptMap items)
         {
-            Dictionary<string, object> Int(string description) => new Dictionary<string, object> { ["type"] = "integer", ["description"] = description };
-            return new Dictionary<string, object>
+            ScriptMap Int(string description) => new ScriptMap { ["type"] = "integer", ["description"] = description };
+            return new ScriptMap
             {
                 ["type"] = "object",
                 ["description"] = "One page of the results.",
-                ["properties"] = new Dictionary<string, object>
+                ["properties"] = new ScriptMap
                 {
                     ["items"] = items,
                     ["page"] = Int("This page's number, from 1."),
@@ -325,7 +325,7 @@ namespace KScript.Http
                     ["last_page"] = Int("The number of the last page."),
                     ["from"] = Int("The number of this page's first item, from 1 (0 when it's empty)."),
                     ["to"] = Int("The number of this page's last item."),
-                    ["has_more"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = "true when there are pages after this one." },
+                    ["has_more"] = new ScriptMap { ["type"] = "boolean", ["description"] = "true when there are pages after this one." },
                 },
                 ["required"] = new List<object> { "items", "page", "per_page", "total", "last_page", "from", "to", "has_more" },
             };
@@ -344,50 +344,50 @@ namespace KScript.Http
 
         private static bool UsesView(Route route, UserFunction fn) => SourceOf(route, fn).Any(t => t.Contains("@view(", StringComparison.Ordinal));
 
-        private static Dictionary<string, object> Html(string description) => new Dictionary<string, object>
+        private static ScriptMap Html(string description) => new ScriptMap
         {
             ["description"] = description,
-            ["content"] = new Dictionary<string, object> { ["text/html"] = new Dictionary<string, object> { ["schema"] = new Dictionary<string, object> { ["type"] = "string" } } },
+            ["content"] = new ScriptMap { ["text/html"] = new ScriptMap { ["schema"] = new ScriptMap { ["type"] = "string" } } },
         };
 
-        private static Dictionary<string, object> Response(string description, bool error, Route route = null)
+        private static ScriptMap Response(string description, bool error, Route route = null)
         {
-            var response = new Dictionary<string, object> { ["description"] = description };
+            var response = new ScriptMap { ["description"] = description };
             // Only API routes answer an error as JSON; a page route answers a small HTML page.
             if (error && route?.Api == false) return Html(description);
             if (error)
             {
-                response["content"] = new Dictionary<string, object> { ["application/json"] = new Dictionary<string, object> { ["schema"] = new Dictionary<string, object> { ["$ref"] = Refs + "Error" } } };
+                response["content"] = new ScriptMap { ["application/json"] = new ScriptMap { ["schema"] = new ScriptMap { ["$ref"] = Refs + "Error" } } };
             }
             return response;
         }
 
-        private static Dictionary<string, object> ValidationResponse(Route route)
+        private static ScriptMap ValidationResponse(Route route)
         {
-            Dictionary<string, object> response = Response("The data doesn't fit the type: problems lists each field that is wrong.", error: true, route);
+            ScriptMap response = Response("The data doesn't fit the type: problems lists each field that is wrong.", error: true, route);
             return response;
         }
 
-        private static Dictionary<string, object> ErrorSchema() => new Dictionary<string, object>
+        private static ScriptMap ErrorSchema() => new ScriptMap
         {
             ["type"] = "object",
             ["description"] = "How API routes answer errors.",
-            ["properties"] = new Dictionary<string, object>
+            ["properties"] = new ScriptMap
             {
-                ["error"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = "What went wrong." },
-                ["status"] = new Dictionary<string, object> { ["type"] = "integer" },
-                ["problems"] = new Dictionary<string, object>
+                ["error"] = new ScriptMap { ["type"] = "string", ["description"] = "What went wrong." },
+                ["status"] = new ScriptMap { ["type"] = "integer" },
+                ["problems"] = new ScriptMap
                 {
                     ["type"] = "array",
                     ["description"] = "For 422: each field that doesn't fit the type.",
-                    ["items"] = new Dictionary<string, object>
+                    ["items"] = new ScriptMap
                     {
                         ["type"] = "object",
-                        ["properties"] = new Dictionary<string, object>
+                        ["properties"] = new ScriptMap
                         {
-                            ["path"] = new Dictionary<string, object> { ["type"] = "string" },
-                            ["field"] = new Dictionary<string, object> { ["type"] = "string" },
-                            ["message"] = new Dictionary<string, object> { ["type"] = "string" },
+                            ["path"] = new ScriptMap { ["type"] = "string" },
+                            ["field"] = new ScriptMap { ["type"] = "string" },
+                            ["message"] = new ScriptMap { ["type"] = "string" },
                         },
                     },
                 },
@@ -428,10 +428,10 @@ namespace KScript.Http
             TypeInfoResolver = OpenApiJsonContext.Default,
         };
 
-        public static string ToJson(Dictionary<string, object> document) => JsonSerializer.Serialize(document, JsonOptions.GetTypeInfo(typeof(Dictionary<string, object>))) + "\n";
+        public static string ToJson(ScriptMap document) => JsonSerializer.Serialize(document, JsonOptions.GetTypeInfo(typeof(ScriptMap))) + "\n";
 
         /// <summary>The document as YAML (block style, strings quoted when they need it).</summary>
-        public static string ToYaml(Dictionary<string, object> document)
+        public static string ToYaml(ScriptMap document)
         {
             var sb = new StringBuilder();
             WriteMap(sb, document, 0);

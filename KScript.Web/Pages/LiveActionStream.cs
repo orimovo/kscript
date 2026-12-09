@@ -14,7 +14,7 @@ namespace KScript.Pages
     internal sealed class LiveActionStream
     {
         private static readonly object HttpKey = new();
-        private static readonly ConditionalWeakTable<Dictionary<string, object>, LiveActionStream> Requests = new();
+        private static readonly ConditionalWeakTable<ScriptMap, LiveActionStream> Requests = new();
         private readonly HttpContext http;
 
         private LiveActionStream(HttpContext http) => this.http = http;
@@ -30,24 +30,24 @@ namespace KScript.Pages
             return stream;
         }
 
-        internal static void Bind(HttpRequest http, Dictionary<string, object> request)
+        internal static void Bind(HttpRequest http, ScriptMap request)
         {
             if (http.HttpContext.Items.TryGetValue(HttpKey, out object value) && value is LiveActionStream stream)
                 Requests.Add(request, stream);
         }
 
-        internal static CancellationToken Cancellation(Dictionary<string, object> request) =>
+        internal static CancellationToken Cancellation(ScriptMap request) =>
             Requests.TryGetValue(request, out var stream) ? stream.http.RequestAborted : default;
 
         // Page handlers are synchronous. Waiting for each flush bounds the amount of output in flight
         // and lets request cancellation stop a handler at its next stream write.
-        internal static void Emit(Dictionary<string, object> request, string target, string text, string mode, bool html = false)
+        internal static void Emit(ScriptMap request, string target, string text, string mode, bool html = false)
         {
             if (!Requests.TryGetValue(request, out var stream)) return;
             stream.RenderAsync(request, target, text, mode, html).GetAwaiter().GetResult();
         }
 
-        private async Task RenderAsync(Dictionary<string, object> request, string target, string text, string mode, bool html)
+        private async Task RenderAsync(ScriptMap request, string target, string text, string mode, bool html)
         {
             http.RequestAborted.ThrowIfCancellationRequested();
             if (!Started)
@@ -62,7 +62,7 @@ namespace KScript.Pages
                 http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
                 Started = true;
             }
-            await WriteFrameAsync(new Dictionary<string, object>
+            await WriteFrameAsync(new ScriptMap
             {
                 ["type"] = "stream", ["target"] = target, ["text"] = text, ["mode"] = mode, ["html"] = html,
             });
@@ -72,12 +72,12 @@ namespace KScript.Pages
         {
             // A custom response may try to return a cookie directly, outside KScript.Auth.
             if (result.Cookies.Count != 0 || result.Headers.ContainsKey("Set-Cookie"))
-                return WriteFrameAsync(new Dictionary<string, object>
+                return WriteFrameAsync(new ScriptMap
                 {
                     ["type"] = "final", ["status"] = 500d, ["fragment"] = false,
                     ["html"] = "A streamed action cannot change a response cookie.",
                 });
-            return WriteFrameAsync(new Dictionary<string, object>
+            return WriteFrameAsync(new ScriptMap
             {
                 ["type"] = "final",
                 ["status"] = (double)result.Status,
@@ -87,7 +87,7 @@ namespace KScript.Pages
             });
         }
 
-        private async Task WriteFrameAsync(Dictionary<string, object> frame)
+        private async Task WriteFrameAsync(ScriptMap frame)
         {
             await http.Response.WriteAsync(Values.ToJson(frame) + "\n", Encoding.UTF8, http.RequestAborted);
             await http.Response.Body.FlushAsync(http.RequestAborted);

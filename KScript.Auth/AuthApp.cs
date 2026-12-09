@@ -17,17 +17,17 @@ namespace KScript.Auth
     {
         private static readonly Regex SafeKey = new Regex("^[a-z0-9][a-z0-9-]{0,127}$", RegexOptions.CultureInvariant);
 
-        public abstract Dictionary<string, object> Get(string key);
+        public abstract ScriptMap Get(string key);
 
-        public abstract void Put(string key, Dictionary<string, object> record);
+        public abstract void Put(string key, ScriptMap record);
 
         public abstract bool Delete(string key);
 
         /// <summary>Every record, by key.</summary>
-        public abstract IEnumerable<KeyValuePair<string, Dictionary<string, object>>> All();
+        public abstract IEnumerable<KeyValuePair<string, ScriptMap>> All();
 
         /// <summary>Adds a record under a new key (a random uuid), sets its id to the key, and returns the key.</summary>
-        public virtual string Add(Dictionary<string, object> record)
+        public virtual string Add(ScriptMap record)
         {
             string key = UuidValue.New(4).Text;
             record["id"] = key;
@@ -36,7 +36,7 @@ namespace KScript.Auth
         }
 
         /// <summary>The first record whose <paramref name="field"/> is this text (case doesn't matter), or null.</summary>
-        public virtual Dictionary<string, object> FindBy(string field, string value) =>
+        public virtual ScriptMap FindBy(string field, string value) =>
             All().Select(kv => kv.Value)
                 .FirstOrDefault(r => string.Equals(AuthApp.Text(r.GetValueOrDefault(field)), value, StringComparison.OrdinalIgnoreCase));
 
@@ -44,14 +44,14 @@ namespace KScript.Auth
         public virtual int Count() => All().Count();
 
         /// <summary>Gets a record and removes it in one step, so only one caller ever gets it: a passkey challenge.</summary>
-        public virtual Dictionary<string, object> Take(string key)
+        public virtual ScriptMap Take(string key)
         {
-            Dictionary<string, object> record = Get(key);
+            ScriptMap record = Get(key);
             return record != null && Delete(key) ? record : null;
         }
 
         /// <summary>A record as scripts see it: <paramref name="shown"/>, the record without its private fields, by default.</summary>
-        public virtual Dictionary<string, object> Present(Dictionary<string, object> record, Dictionary<string, object> shown) => shown;
+        public virtual ScriptMap Present(ScriptMap record, ScriptMap shown) => shown;
 
         /// <summary>Keys are made by KScript.Auth (ids and hashes), never by a request, but are checked all the same.</summary>
         protected static string Check(string key)
@@ -66,18 +66,18 @@ namespace KScript.Auth
     {
         private readonly ConcurrentDictionary<string, string> records = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
 
-        public override Dictionary<string, object> Get(string key) =>
-            records.TryGetValue(Check(key), out string json) ? (Dictionary<string, object>)Values.ParseJson(json) : null;
+        public override ScriptMap Get(string key) =>
+            records.TryGetValue(Check(key), out string json) ? (ScriptMap)Values.ParseJson(json) : null;
 
-        public override void Put(string key, Dictionary<string, object> record) => records[Check(key)] = Values.ToJson(record);
+        public override void Put(string key, ScriptMap record) => records[Check(key)] = Values.ToJson(record);
 
         public override bool Delete(string key) => records.TryRemove(Check(key), out _);
 
-        public override Dictionary<string, object> Take(string key) =>
-            records.TryRemove(Check(key), out string json) ? (Dictionary<string, object>)Values.ParseJson(json) : null;
+        public override ScriptMap Take(string key) =>
+            records.TryRemove(Check(key), out string json) ? (ScriptMap)Values.ParseJson(json) : null;
 
-        public override IEnumerable<KeyValuePair<string, Dictionary<string, object>>> All() =>
-            records.ToArray().Select(kv => new KeyValuePair<string, Dictionary<string, object>>(kv.Key, (Dictionary<string, object>)Values.ParseJson(kv.Value)));
+        public override IEnumerable<KeyValuePair<string, ScriptMap>> All() =>
+            records.ToArray().Select(kv => new KeyValuePair<string, ScriptMap>(kv.Key, (ScriptMap)Values.ParseJson(kv.Value)));
     }
 
     /// <summary>Records as JSON files in a folder, one per key, written safely (a temporary file, then a move).</summary>
@@ -89,17 +89,17 @@ namespace KScript.Auth
 
         private string PathOf(string key) => Path.Combine(Folder, Check(key) + ".json");
 
-        public override Dictionary<string, object> Get(string key)
+        public override ScriptMap Get(string key)
         {
             string path = PathOf(key);
             return File.Exists(path) ? Read(path) : null;
         }
 
-        private static Dictionary<string, object> Read(string path)
+        private static ScriptMap Read(string path)
         {
             try
             {
-                return Values.ParseJson(File.ReadAllText(path)) as Dictionary<string, object>;
+                return Values.ParseJson(File.ReadAllText(path)) as ScriptMap;
             }
             catch (Exception ex) when (ex is IOException || ex is KScriptException)
             {
@@ -108,7 +108,7 @@ namespace KScript.Auth
             }
         }
 
-        public override void Put(string key, Dictionary<string, object> record)
+        public override void Put(string key, ScriptMap record)
         {
             string path = PathOf(key);
             Directory.CreateDirectory(Folder);
@@ -125,7 +125,7 @@ namespace KScript.Auth
             return true;
         }
 
-        public override Dictionary<string, object> Take(string key)
+        public override ScriptMap Take(string key)
         {
             // Moving the file is the one step: a second caller finds it gone.
             string path = PathOf(key), taken = path + ".taken-" + Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -147,13 +147,13 @@ namespace KScript.Auth
             }
         }
 
-        public override IEnumerable<KeyValuePair<string, Dictionary<string, object>>> All()
+        public override IEnumerable<KeyValuePair<string, ScriptMap>> All()
         {
             if (!Directory.Exists(Folder)) yield break;
             foreach (string file in Directory.GetFiles(Folder, "*.json").OrderBy(f => f, StringComparer.Ordinal))
             {
-                Dictionary<string, object> record = Read(file);
-                if (record != null) yield return new KeyValuePair<string, Dictionary<string, object>>(Path.GetFileNameWithoutExtension(file), record);
+                ScriptMap record = Read(file);
+                if (record != null) yield return new KeyValuePair<string, ScriptMap>(Path.GetFileNameWithoutExtension(file), record);
             }
         }
     }
@@ -175,18 +175,18 @@ namespace KScript.Auth
 
         private static long Now => (long)(AuthApp.Now() * 1000);
 
-        public override Dictionary<string, object> Get(string key) =>
-            table.Get(scope, Check(key), Now) is { } entry ? Values.ParseJson(entry.Value) as Dictionary<string, object> : null;
+        public override ScriptMap Get(string key) =>
+            table.Get(scope, Check(key), Now) is { } entry ? Values.ParseJson(entry.Value) as ScriptMap : null;
 
-        public override void Put(string key, Dictionary<string, object> record) => table.Put(scope, Check(key), Values.ToJson(record), null);
+        public override void Put(string key, ScriptMap record) => table.Put(scope, Check(key), Values.ToJson(record), null);
 
         public override bool Delete(string key) => table.Delete(scope, Check(key));
 
-        public override Dictionary<string, object> Take(string key) =>
-            table.Take(scope, Check(key), Now) is string json ? Values.ParseJson(json) as Dictionary<string, object> : null;
+        public override ScriptMap Take(string key) =>
+            table.Take(scope, Check(key), Now) is string json ? Values.ParseJson(json) as ScriptMap : null;
 
-        public override IEnumerable<KeyValuePair<string, Dictionary<string, object>>> All() =>
-            table.All(scope, Now).Select(e => new KeyValuePair<string, Dictionary<string, object>>(e.Key, Values.ParseJson(e.Value) as Dictionary<string, object>)).Where(kv => kv.Value != null).ToList();
+        public override IEnumerable<KeyValuePair<string, ScriptMap>> All() =>
+            table.All(scope, Now).Select(e => new KeyValuePair<string, ScriptMap>(e.Key, Values.ParseJson(e.Value) as ScriptMap)).Where(kv => kv.Value != null).ToList();
 
         public override int Count() => table.All(scope, Now).Count;
     }
@@ -345,7 +345,7 @@ namespace KScript.Auth
             return For(root, project?.Http.Auth ?? new AuthSettings());
         }
 
-        private static Dictionary<string, object> Describe(AuthSettings s) => new Dictionary<string, object>
+        private static ScriptMap Describe(AuthSettings s) => new ScriptMap
         {
             ["folder"] = s.Folder,
             ["users"] = s.Users,
@@ -368,12 +368,12 @@ namespace KScript.Auth
             ["passkeys"] = s.Passkeys,
             ["confirm_within"] = s.ConfirmWithin,
             ["passkey_remember"] = s.PasskeyRemember,
-            ["provider"] = s.Provider == null ? null : new Dictionary<string, object>
+            ["provider"] = s.Provider == null ? null : new ScriptMap
             {
                 ["issuer"] = s.Provider.Issuer, ["keys_env"] = s.Provider.KeysEnv, ["clients"] = s.Provider.Clients,
                 ["interaction"] = s.Provider.Interaction, ["subject"] = s.Provider.Subject,
             },
-            ["sign_in_with"] = s.SignInWith == null ? null : new Dictionary<string, object>
+            ["sign_in_with"] = s.SignInWith == null ? null : new ScriptMap
             {
                 ["issuer"] = s.SignInWith.Issuer, ["client_id"] = s.SignInWith.ClientId, ["secret_env"] = s.SignInWith.SecretEnv,
                 ["redirect_uri"] = s.SignInWith.RedirectUri, ["logout_redirect_uri"] = s.SignInWith.LogoutRedirectUri,

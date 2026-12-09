@@ -76,7 +76,7 @@ namespace KScript.Data
             return db.Execute(null, new SqlStatement(sql, parameters));
         }
 
-        private List<Dictionary<string, object>> Rows(string sql, params object[] parameters)
+        private List<ScriptMap> Rows(string sql, params object[] parameters)
         {
             Ensure();
             return db.Rows(null, new SqlStatement(sql, parameters));
@@ -89,7 +89,7 @@ namespace KScript.Data
         /// <summary>The value and when it runs out (ms since 1970, null: never), unless it isn't there or has run out at <paramref name="now"/>.</summary>
         public (string Value, long? Expires)? Get(string scope, string key, long now)
         {
-            Dictionary<string, object> row = Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1", Id(scope, key)).FirstOrDefault();
+            ScriptMap row = Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1", Id(scope, key)).FirstOrDefault();
             if (row == null || !Live(Ms(row["expires"]), now)) return null;
             return (Values.ToStr(row["value"]), Ms(row["expires"]));
         }
@@ -116,7 +116,7 @@ namespace KScript.Data
         public (string Value, long? Expires) Update(string scope, string key, long now, Func<(string Value, long? Expires)?, (string Value, long? Expires)> change) => Transaction(tx =>
         {
             string id = Id(scope, key);
-            Dictionary<string, object> row = tx.Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
+            ScriptMap row = tx.Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
             (string, long?)? current = row != null && Live(Ms(row["expires"]), now) ? (Values.ToStr(row["value"]), Ms(row["expires"])) : null;
             var next = change(current);
             tx.Execute(PutSql, id, scope, key, next.Value, next.Expires);
@@ -133,7 +133,7 @@ namespace KScript.Data
         public string Take(string scope, string key, long now) => Transaction(tx =>
         {
             string id = Id(scope, key);
-            Dictionary<string, object> row = tx.Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
+            ScriptMap row = tx.Rows($"SELECT {Q("value")}, {Q("expires")} FROM {Q(Table)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
             if (row == null) return null;
             if (tx.Execute($"DELETE FROM {Q(Table)} WHERE {Q("id")} = @p1", id) == 0) return null;
             return Live(Ms(row["expires"]), now) ? Values.ToStr(row["value"]) : null;
@@ -200,7 +200,7 @@ namespace KScript.Data
                 return command.ExecuteNonQuery();
             }
 
-            public List<Dictionary<string, object>> Rows(string sql, params object[] parameters)
+            public List<ScriptMap> Rows(string sql, params object[] parameters)
             {
                 using DbCommand command = Command(sql, parameters);
                 using DbDataReader reader = command.ExecuteReader();

@@ -36,7 +36,7 @@ namespace KScript.LanguageServer
         /// A file's problems as plain values for <c>@check_script()</c> in KScript.Test: checked with its project's
         /// settings, even when lint.exclude leaves it out, and never through the cache.
         /// </summary>
-        public static IReadOnlyList<Dictionary<string, object>> ProblemsAsValues(string path)
+        public static IReadOnlyList<ScriptMap> ProblemsAsValues(string path)
         {
             string text = File.ReadAllText(path);
             ProjectConfig config = ProjectConfig.FindAndLoad(Path.GetDirectoryName(path));
@@ -47,7 +47,7 @@ namespace KScript.LanguageServer
                 {
                     LinePosition at = source.GetPosition(d.Span.Start);
                     LinePosition end = source.GetPosition(d.Span.End);
-                    return new Dictionary<string, object>
+                    return new ScriptMap
                     {
                         ["line"] = (double)(at.Line + 1),
                         ["column"] = (double)(at.Character + 1),

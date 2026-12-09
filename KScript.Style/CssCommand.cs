@@ -11,7 +11,7 @@ namespace KScript.Style
     {
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            var vars = new Dictionary<string, object>();
+            var vars = new ScriptMap();
             // --var can be given more than once, so each is read as it comes; the rest by the reference's options.
             var rest = new List<string>();
             for (int i = 0; i < args.Length; i++)

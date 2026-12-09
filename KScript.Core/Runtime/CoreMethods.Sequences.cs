@@ -135,7 +135,7 @@ namespace KScript.Runtime
                     for (int column = 0; column < cells.Count; column++)
                     {
                         if (match != null ? Values.Truthy(c.Call(match, cells[column])) : Values.LooseEquals(cells[column], c.Arg(0)))
-                            found.Add(new Dictionary<string, object>(StringComparer.Ordinal) { ["row"] = (double)row, ["column"] = (double)column });
+                            found.Add(new ScriptMap(StringComparer.Ordinal) { ["row"] = (double)row, ["column"] = (double)column });
                     }
                 }
                 return found;

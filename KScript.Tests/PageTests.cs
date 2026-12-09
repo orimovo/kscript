@@ -22,7 +22,7 @@ public sealed class TempSite : IDisposable
         File.WriteAllText(full, content);
     }
 
-    public PageResult Render(string page, Dictionary<string, object> request = null, Dictionary<string, object> parameters = null) =>
+    public PageResult Render(string page, ScriptMap request = null, ScriptMap parameters = null) =>
         PageRenderer.RenderFile(new PageContext(Root, request), page, parameters);
 
     public void Dispose()
@@ -71,7 +71,7 @@ public class PageExpressionTests
     {
         Assert.Equal("guest", Eval("$missing ?? 'guest'"));
         Assert.Equal("guest", Eval("$user?.name ?? 'guest'", ("user", null)));
-        Assert.Equal("Kyle", Eval("$user.name ?? 'guest'", ("user", new Dictionary<string, object> { ["name"] = "Kyle" })));
+        Assert.Equal("Kyle", Eval("$user.name ?? 'guest'", ("user", new ScriptMap { ["name"] = "Kyle" })));
         Assert.Equal("items", Eval("$n eq 1 ? 'item' : 'items'", ("n", 3d)));
     }
 
@@ -138,7 +138,7 @@ public class PageRendererTests
         using var site = new TempSite(("index.html",
             "<textarea>  Before\n  {$draft}\n  After</textarea><script>let n = { raw: true };</script>"));
         var result = PageRenderer.RenderFile(new PageContext(site.Root), "index.html", parameters: null,
-            variables: new Dictionary<string, object> { ["draft"] = "</textarea><b>&" });
+            variables: new ScriptMap { ["draft"] = "</textarea><b>&" });
         Assert.Contains("<textarea>  Before\n  &lt;/textarea&gt;&lt;b&gt;&amp;\n  After</textarea>", result.Body);
         Assert.Contains("<script>let n = { raw: true };</script>", result.Body);
     }
@@ -253,7 +253,7 @@ public class PageRendererTests
         using var site = new TempSite(
             ("page.md", "# Hi {$request.query.q}\n\nBio: {$request.query.q} end.\n\n- item {$request.query.q}\n"),
             ("block.html", "<markdown>\nNote:\n\n{$request.query.q}\n</markdown>"));
-        var request = new Dictionary<string, object> { ["query"] = new Dictionary<string, object> { ["q"] = value } };
+        var request = new ScriptMap { ["query"] = new ScriptMap { ["q"] = value } };
         string page = site.Render("page.md", request).Body;
         string block = site.Render("block.html", request).Body;
 
@@ -284,9 +284,9 @@ public class PageRendererTests
 
             [^1]: A note.
             """));
-        var request = new Dictionary<string, object>
+        var request = new ScriptMap
         {
-            ["query"] = new Dictionary<string, object> { ["q"] = "Tom & Jerry <3 (ok) a_b c.d 100% café! $5", ["to"] = "https://example.com/a-b_c.html?x=1&y=2" },
+            ["query"] = new ScriptMap { ["q"] = "Tom & Jerry <3 (ok) a_b c.d 100% café! $5", ["to"] = "https://example.com/a-b_c.html?x=1&y=2" },
         };
         string html = site.Render("page.md", request).Body;
         Assert.Contains(">Prices for Tom &amp; Jerry &lt;3 (ok) a_b c.d 100% café! $5</h1>", html);
@@ -490,8 +490,8 @@ public class PageSiteTests
     public void Request_values_are_available()
     {
         using var site = new TempSite(("p.html", "{$request.query.q} {$request.params.id} {$request.method}"));
-        var request = new Dictionary<string, object> { ["query"] = new Dictionary<string, object> { ["q"] = "cats" }, ["method"] = "GET" };
-        Assert.Equal("cats 42 GET", site.Render("p.html", request, new Dictionary<string, object> { ["id"] = "42" }).Body);
+        var request = new ScriptMap { ["query"] = new ScriptMap { ["q"] = "cats" }, ["method"] = "GET" };
+        Assert.Equal("cats 42 GET", site.Render("p.html", request, new ScriptMap { ["id"] = "42" }).Body);
     }
 
     [Fact]
@@ -670,19 +670,19 @@ public class PageLiveTests
         return System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
     }
 
-    private static PageResult Event(TempSite site, string page, string block, int handler, string state, string args = null, Dictionary<string, object> binds = null)
+    private static PageResult Event(TempSite site, string page, string block, int handler, string state, string args = null, ScriptMap binds = null)
     {
-        var json = Values.ToJson(new Dictionary<string, object>
+        var json = Values.ToJson(new ScriptMap
         {
             ["page"] = "/" + Path.GetFileNameWithoutExtension(page),
             ["block"] = block,
             ["handler"] = (double)handler,
             ["state"] = state,
             ["args"] = args,
-            ["binds"] = binds ?? new Dictionary<string, object>(),
-            ["event"] = new Dictionary<string, object>(),
+            ["binds"] = binds ?? new ScriptMap(),
+            ["event"] = new ScriptMap(),
         });
-        return PageServer.HandleLive(new PageSite(site.Root), json, new Dictionary<string, object>());
+        return PageServer.HandleLive(new PageSite(site.Root), json, new ScriptMap());
     }
 
     [Fact]
@@ -745,16 +745,16 @@ public class PageLiveTests
     {
         using var site = new TempSite(("index.html", Counter));
         string state = Attr(site.Render("index.html").Body, "data-ks-state");
-        string json = Values.ToJson(new Dictionary<string, object>
+        string json = Values.ToJson(new ScriptMap
         {
             ["page"] = "/index?page=2", ["block"] = "c", ["handler"] = 0d, ["state"] = state,
         });
-        var request = new Dictionary<string, object> { ["scheme"] = "https", ["path"] = "/_ks/live", ["url"] = "/_ks/live" };
+        var request = new ScriptMap { ["scheme"] = "https", ["path"] = "/_ks/live", ["url"] = "/_ks/live" };
         Assert.Equal(200, PageServer.HandleLive(new PageSite(site.Root), json, request).Status);
         Assert.Equal("https", request["scheme"]);
         Assert.Equal("/index", request["path"]);
         Assert.Equal("/index?page=2", request["url"]);
-        Assert.Equal("2", ((Dictionary<string, object>)request["query"])["page"]);
+        Assert.Equal("2", ((ScriptMap)request["query"])["page"]);
     }
 
     [Fact]
@@ -889,7 +889,7 @@ public class PageLiveTests
         var updated = Event(site, "index.html", "draft", -1, Attr(original, "data-ks-state"),
             binds: new() { ["draft.title"] = "After", ["draft.count"] = "8", ["draft.unknown"] = "ignored" });
         Assert.Contains("<p>After: 9</p>", updated.Body);
-        var draft = Assert.IsType<Dictionary<string, object>>(PageLive.Verify(Attr(updated.Body, "data-ks-state"))["draft"]);
+        var draft = Assert.IsType<ScriptMap>(PageLive.Verify(Attr(updated.Body, "data-ks-state"))["draft"]);
         Assert.False(draft.ContainsKey("unknown"));
     }
 
@@ -934,7 +934,7 @@ public class PageLiveTests
             </live>
             """;
         using var site = new TempSite(("index.html", page));
-        string html = site.Render("index.html", new() { ["query"] = new Dictionary<string, object> { ["p"] = "3" } }).Body;
+        string html = site.Render("index.html", new() { ["query"] = new ScriptMap { ["p"] = "3" } }).Body;
         Assert.Contains("<p>3</p>", html);
         Assert.Equal("{\"p\":3}", Attr(html, "data-ks-query"));
 
@@ -980,7 +980,7 @@ public class PageLiveTests
         Assert.DoesNotContain(">b</i>", removed.Body);
         Assert.Contains(">c</i>", removed.Body);
 
-        var added = Event(site, "index.html", "t", 0, Attr(removed.Body, "data-ks-state"), binds: new Dictionary<string, object> { ["draft"] = "z" });
+        var added = Event(site, "index.html", "t", 0, Attr(removed.Body, "data-ks-state"), binds: new ScriptMap { ["draft"] = "z" });
         Assert.Contains(">z</i>", added.Body);
         Assert.Contains("value=\"\"", added.Body);
     }

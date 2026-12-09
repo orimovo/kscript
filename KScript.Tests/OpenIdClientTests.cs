@@ -22,7 +22,7 @@ public sealed class OpenIdClientTests : IDisposable
 
     private readonly string issuer = "https://accounts-" + Guid.NewGuid().ToString("N")[..8] + ".example.test";
     private readonly string secretEnv = "KS_TEST_RP_SECRET_" + Guid.NewGuid().ToString("N")[..8];
-    private readonly EcKey key = EcKey.FromJwk(Values.ParseJson(Jose.NewKeySet()) is Dictionary<string, object> set ? (Dictionary<string, object>)((List<object>)set["keys"])[0] : null, needPrivate: true);
+    private readonly EcKey key = EcKey.FromJwk(Values.ParseJson(Jose.NewKeySet()) is ScriptMap set ? (ScriptMap)((List<object>)set["keys"])[0] : null, needPrivate: true);
     private readonly FakeProvider provider;
     private readonly TempSite site;
     private readonly HttpApp app;
@@ -93,7 +93,7 @@ public sealed class OpenIdClientTests : IDisposable
             string Json(object value) => Values.ToJson(value);
             if (path == "/.well-known/openid-configuration")
             {
-                return Answer(Json(new Dictionary<string, object>
+                return Answer(Json(new ScriptMap
                 {
                     ["issuer"] = test.issuer, ["authorization_endpoint"] = test.issuer + "/auth", ["token_endpoint"] = test.issuer + "/token",
                     ["jwks_uri"] = test.issuer + "/jwks", ["end_session_endpoint"] = test.issuer + "/session/end",
@@ -102,7 +102,7 @@ public sealed class OpenIdClientTests : IDisposable
             if (path == "/jwks")
             {
                 JwksFetches++;
-                return Answer(Json(new Dictionary<string, object> { ["keys"] = new List<object> { test.key.PublicJwk() } }));
+                return Answer(Json(new ScriptMap { ["keys"] = new List<object> { test.key.PublicJwk() } }));
             }
             if (path == "/token")
             {
@@ -111,7 +111,7 @@ public sealed class OpenIdClientTests : IDisposable
                 LastAuthorization = request.Headers.Authorization?.ToString();
                 if (LastAuthorization != "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(ClientId + ":" + Secret)))
                     return Answer("{\"error\":\"invalid_client\"}", HttpStatusCode.Unauthorized);
-                return Answer(Json(new Dictionary<string, object> { ["access_token"] = "at", ["token_type"] = "Bearer", ["id_token"] = IdToken(LastTokenForm) }));
+                return Answer(Json(new ScriptMap { ["access_token"] = "at", ["token_type"] = "Bearer", ["id_token"] = IdToken(LastTokenForm) }));
             }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
@@ -122,31 +122,31 @@ public sealed class OpenIdClientTests : IDisposable
 
     private static double Now() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 
-    private string Token(Dictionary<string, object> claims, string typ = "JWT", EcKey signer = null) =>
-        Jose.Sign(signer ?? key, new Dictionary<string, object> { ["typ"] = typ }, claims);
+    private string Token(ScriptMap claims, string typ = "JWT", EcKey signer = null) =>
+        Jose.Sign(signer ?? key, new ScriptMap { ["typ"] = typ }, claims);
 
-    private Dictionary<string, object> IdClaims(string nonce) => new()
+    private ScriptMap IdClaims(string nonce) => new()
     {
         ["iss"] = issuer, ["aud"] = ClientId, ["sub"] = "user-1", ["name"] = "Ada", ["nonce"] = nonce, ["iat"] = Math.Floor(Now()), ["exp"] = Math.Floor(Now()) + 600,
     };
 
     private readonly Dictionary<string, string> cookies = new();
 
-    private Dictionary<string, object> Request(string method, string url, string body = null, string contentType = null)
+    private ScriptMap Request(string method, string url, string body = null, string contentType = null)
     {
         var uri = new Uri(new Uri("https://game.example.test"), url);
-        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToDictionary(q => q.Key, q => (object)q.Value.ToString());
-        var headers = new Dictionary<string, object> { ["host"] = "game.example.test" };
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToScriptMap(q => q.Key, q => (object)q.Value.ToString());
+        var headers = new ScriptMap { ["host"] = "game.example.test" };
         if (contentType != null) headers["content-type"] = contentType;
-        return new Dictionary<string, object>
+        return new ScriptMap
         {
             ["method"] = method, ["scheme"] = "https", ["path"] = uri.AbsolutePath, ["url"] = uri.PathAndQuery, ["query"] = query,
-            ["form"] = new Dictionary<string, object>(), ["headers"] = headers,
-            ["cookies"] = cookies.ToDictionary(c => c.Key, c => (object)c.Value), ["body"] = body ?? string.Empty,
+            ["form"] = new ScriptMap(), ["headers"] = headers,
+            ["cookies"] = cookies.ToScriptMap(c => c.Key, c => (object)c.Value), ["body"] = body ?? string.Empty,
         };
     }
 
-    private PageResult Send(Dictionary<string, object> request)
+    private PageResult Send(ScriptMap request)
     {
         PageResult result = app.Handle(request);
         foreach (string cookie in result.Cookies)
@@ -172,11 +172,11 @@ public sealed class OpenIdClientTests : IDisposable
         return QueryOf(location);
     }
 
-    private Dictionary<string, object> Callback(string query)
+    private ScriptMap Callback(string query)
     {
         PageResult result = Send(Request("GET", "/auth/callback?" + query));
         Assert.Equal(200, result.Status);
-        return (Dictionary<string, object>)Values.ParseJson(result.Body);
+        return (ScriptMap)Values.ParseJson(result.Body);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class OpenIdClientTests : IDisposable
     public void An_id_token_that_does_not_check_out_fails(string spoil, string error)
     {
         var authorize = Begin();
-        using EcKey other = EcKey.FromJwk((Dictionary<string, object>)((List<object>)((Dictionary<string, object>)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
+        using EcKey other = EcKey.FromJwk((ScriptMap)((List<object>)((ScriptMap)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
         provider.IdToken = _ =>
         {
             var claims = IdClaims(authorize["nonce"]);
@@ -305,18 +305,18 @@ public sealed class OpenIdClientTests : IDisposable
         Assert.Equal("https://game.example.test/", query["post_logout_redirect_uri"]);
     }
 
-    private Dictionary<string, object> Notice(string set, string contentType = "application/secevent+jwt")
+    private ScriptMap Notice(string set, string contentType = "application/secevent+jwt")
     {
         PageResult result = Send(Request("POST", "/auth/account-deleted", set, contentType));
         Assert.True(result.Status == 200, result.Body);
-        return (Dictionary<string, object>)Values.ParseJson(result.Body);
+        return (ScriptMap)Values.ParseJson(result.Body);
     }
 
-    private Dictionary<string, object> NoticeClaims(string eventType = OpenIdClient.AccountPurged) => new()
+    private ScriptMap NoticeClaims(string eventType = OpenIdClient.AccountPurged) => new()
     {
         ["iss"] = issuer, ["aud"] = ClientId, ["iat"] = Math.Floor(Now()), ["jti"] = Guid.NewGuid().ToString(),
-        ["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = issuer, ["sub"] = "user-1" },
-        ["events"] = new Dictionary<string, object> { [eventType] = new Dictionary<string, object>() },
+        ["sub_id"] = new ScriptMap { ["format"] = "iss_sub", ["iss"] = issuer, ["sub"] = "user-1" },
+        ["events"] = new ScriptMap { [eventType] = new ScriptMap() },
     };
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class OpenIdClientTests : IDisposable
         var claims = NoticeClaims();
         string typ = "secevent+jwt";
         EcKey signer = null;
-        using EcKey other = EcKey.FromJwk((Dictionary<string, object>)((List<object>)((Dictionary<string, object>)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
+        using EcKey other = EcKey.FromJwk((ScriptMap)((List<object>)((ScriptMap)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
         switch (spoil)
         {
             case "unsigned": signer = other; break;
@@ -363,9 +363,9 @@ public sealed class OpenIdClientTests : IDisposable
             case "two_audiences": claims["aud"] = new List<object> { ClientId, "another-app" }; break;
             case "old": claims["iat"] = Math.Floor(Now()) - 3600; break;
             case "exp": claims["exp"] = Math.Floor(Now()) + 60; break;
-            case "two_events": ((Dictionary<string, object>)claims["events"])[OpenIdClient.Verification] = new Dictionary<string, object>(); break;
-            case "unknown_event": claims["events"] = new Dictionary<string, object> { ["https://example.test/other"] = new Dictionary<string, object>() }; break;
-            case "other_subject_issuer": ((Dictionary<string, object>)claims["sub_id"])["iss"] = "https://evil.example.test"; break;
+            case "two_events": ((ScriptMap)claims["events"])[OpenIdClient.Verification] = new ScriptMap(); break;
+            case "unknown_event": claims["events"] = new ScriptMap { ["https://example.test/other"] = new ScriptMap() }; break;
+            case "other_subject_issuer": ((ScriptMap)claims["sub_id"])["iss"] = "https://evil.example.test"; break;
         }
         string set = spoil == "garbage" ? "not a token" : Token(claims, typ, signer);
         var notice = Notice(set);
@@ -383,17 +383,17 @@ public sealed class OpenIdClientTests : IDisposable
         Assert.Equal(fetched, provider.JwksFetches);
     }
 
-    private Dictionary<string, object> Ask(string jwt)
+    private ScriptMap Ask(string jwt)
     {
         PageResult result = Send(Request("POST", "/auth/data-export", jwt, "application/jwt"));
         Assert.True(result.Status == 200, result.Body);
-        return (Dictionary<string, object>)Values.ParseJson(result.Body);
+        return (ScriptMap)Values.ParseJson(result.Body);
     }
 
-    private Dictionary<string, object> QuestionClaims() => new()
+    private ScriptMap QuestionClaims() => new()
     {
         ["iss"] = issuer, ["aud"] = ClientId, ["iat"] = Math.Floor(Now()), ["exp"] = Math.Floor(Now()) + 60, ["jti"] = Guid.NewGuid().ToString(),
-        ["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = issuer, ["sub"] = "user-1" },
+        ["sub_id"] = new ScriptMap { ["format"] = "iss_sub", ["iss"] = issuer, ["sub"] = "user-1" },
     };
 
     [Theory]
@@ -423,7 +423,7 @@ public sealed class OpenIdClientTests : IDisposable
     {
         var claims = QuestionClaims();
         string typ = "data-export-query+jwt";
-        using EcKey other = EcKey.FromJwk((Dictionary<string, object>)((List<object>)((Dictionary<string, object>)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
+        using EcKey other = EcKey.FromJwk((ScriptMap)((List<object>)((ScriptMap)Values.ParseJson(Jose.NewKeySet()))["keys"])[0], needPrivate: true);
         EcKey signer = null;
         switch (spoil)
         {
@@ -435,8 +435,8 @@ public sealed class OpenIdClientTests : IDisposable
             case "expired": claims["exp"] = Math.Floor(Now()) - 600; break;
             case "no_exp": claims.Remove("exp"); break;
             case "old": claims["iat"] = Math.Floor(Now()) - 600; claims["exp"] = Math.Floor(Now()) + 600; break;
-            case "events": claims["events"] = new Dictionary<string, object> { [OpenIdClient.Verification] = new Dictionary<string, object>() }; break;
-            case "other_subject_issuer": ((Dictionary<string, object>)claims["sub_id"])["iss"] = "https://evil.example.test"; break;
+            case "events": claims["events"] = new ScriptMap { [OpenIdClient.Verification] = new ScriptMap() }; break;
+            case "other_subject_issuer": ((ScriptMap)claims["sub_id"])["iss"] = "https://evil.example.test"; break;
         }
         var asked = Ask(spoil == "garbage" ? "not a token" : Token(claims, typ, signer));
         Assert.Equal(error, asked["error"]);

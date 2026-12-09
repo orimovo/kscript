@@ -7,7 +7,7 @@ namespace KScript.Runtime
     /// <c>Size.small</c> is 'small' and <c>'small' in Size</c> works. As a parameter type (<c>params="size: Size"</c>)
     /// it limits the argument to those values, which calls may then write bare: <c>@pack(large)</c>.
     /// </summary>
-    public sealed class EnumType : Dictionary<string, object>, IDeclaredType, Dependencies.IDeclaredSource
+    public sealed class EnumType : ScriptMap, IDeclaredType, Dependencies.IDeclaredSource
     {
         public EnumType(string name, IEnumerable<string> names) : base(StringComparer.Ordinal)
         {

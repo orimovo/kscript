@@ -116,16 +116,16 @@ public class UploadTests
             }
             """));
         var app = new HttpApp(site.Root, null, null);
-        PageResult theme = app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/theme" });
+        PageResult theme = app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/theme" });
         Assert.Contains("theme=dark%20mode; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax", theme.Cookies);
         Assert.Contains("seen=1; Path=/; SameSite=Strict", theme.Cookies);
-        PageResult forget = app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/forget" });
+        PageResult forget = app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/forget" });
         Assert.Contains(forget.Cookies, c => c.StartsWith("theme=; Path=/; Max-Age=0", StringComparison.Ordinal));
 
-        PageResult Back(string referer) => app.Handle(new Dictionary<string, object>
+        PageResult Back(string referer) => app.Handle(new ScriptMap
         {
             ["method"] = "POST", ["path"] = "/save",
-            ["headers"] = new Dictionary<string, object> { ["host"] = "shop.test", ["referer"] = referer },
+            ["headers"] = new ScriptMap { ["host"] = "shop.test", ["referer"] = referer },
         });
         Assert.Equal("/posts/1/edit?tab=2", Back("https://shop.test/posts/1/edit?tab=2").Headers["Location"]);
         Assert.Equal("/form", Back("https://evil.test/phish").Headers["Location"]);

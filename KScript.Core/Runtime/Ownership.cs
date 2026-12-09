@@ -48,9 +48,9 @@ namespace KScript.Runtime
     }
 
     /// <summary>A map a change copied, so that it has one holder (see <see cref="WritableList"/>).</summary>
-    public sealed class WritableMap : Dictionary<string, object>, IOwned
+    public sealed class WritableMap : ScriptMap, IOwned
     {
-        internal WritableMap(Dictionary<string, object> from) : base(from, from.Comparer)
+        internal WritableMap(ScriptMap from) : base(from, from.Comparer)
         {
         }
 
@@ -160,7 +160,7 @@ namespace KScript.Runtime
         {
             // A graph's add or connect gives back the graph it changed, which stays where it is.
             if (target is IOwned owned && (ReferenceEquals(result, target) && !(target is GraphValue && GraphChanges.Contains(call.Name))
-                || owned.Holds && result is List<object> or Dictionary<string, object> or IKObject or SetValue))
+                || owned.Holds && result is List<object> or ScriptMap or IKObject or SetValue))
                 Share(target);
             AfterCall(call);
         }
@@ -188,7 +188,7 @@ namespace KScript.Runtime
 
         /// <summary>A map as plain as a script makes one: its own, or a copy a change made.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool IsPlainMap(object value) => value != null && (value.GetType() == typeof(Dictionary<string, object>) || value.GetType() == typeof(WritableMap));
+        internal static bool IsPlainMap(object value) => value != null && (value.GetType() == typeof(ScriptMap) || value.GetType() == typeof(WritableMap));
 
         /// <summary>True for a value a change copies when it isn't owned: a list, a plain map, a record or a graph.</summary>
         internal static bool Copies(object value) => value switch
@@ -196,7 +196,7 @@ namespace KScript.Runtime
             Record record => !record.Type.IsHandle,
             WritableList or WritableMap or GraphValue => true,
             List<object> list => list.GetType() == typeof(List<object>) || list is Arrangement,
-            Dictionary<string, object> map => map.GetType() == typeof(Dictionary<string, object>),
+            ScriptMap map => map.GetType() == typeof(ScriptMap),
             _ => false,
         };
 
@@ -229,7 +229,7 @@ namespace KScript.Runtime
                     if (list.Count == 0) ListFilters.RememberEmptyType(copy, ListFilters.DeclaredElementType(list));
                     return copy;
                 }
-                case Dictionary<string, object> map when map.GetType() == typeof(Dictionary<string, object>) || map is WritableMap:
+                case ScriptMap map when map.GetType() == typeof(ScriptMap) || map is WritableMap:
                     return new WritableMap(map);
                 default:
                     return value;
@@ -258,7 +258,7 @@ namespace KScript.Runtime
                     if (container is IOwned listHolder) listHolder.Holds = true;
                     return copy;
                 }
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                 {
                     if (key is not string name || !map.TryGetValue(name, out item)) return null;
                     if (!Copies(item) || Owns(container, item)) return item;

@@ -86,7 +86,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>What a script gets back from a dispatch.</summary>
-        public static Dictionary<string, object> Describe(QueuedJob queued) => new Dictionary<string, object>(StringComparer.Ordinal)
+        public static ScriptMap Describe(QueuedJob queued) => new ScriptMap(StringComparer.Ordinal)
         {
             ["id"] = queued.Id,
             ["job"] = queued.Job,
@@ -124,7 +124,7 @@ namespace KScript.Queueing
         /// <summary>Runs a job's handle now, in this run: <c>->run()</c> and the sync connection. Errors reach the caller.</summary>
         public static object RunHere(Interpreter interpreter, JobValue job)
         {
-            var context = new Dictionary<string, object>(StringComparer.Ordinal)
+            var context = new ScriptMap(StringComparer.Ordinal)
             {
                 ["id"] = null,
                 ["name"] = job.Type.Name,

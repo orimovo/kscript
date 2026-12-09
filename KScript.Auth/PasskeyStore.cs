@@ -251,7 +251,7 @@ namespace KScript.Auth
 
         // Store the new identity, its WebAuthn user handle and its first credential together. If the
         // credential was concurrently registered or any write fails, the transaction rolls back all three.
-        public bool CreateUser(string rp, Dictionary<string, object> profile, string id, byte[] handle, byte[] key, uint counter, bool eligible)
+        public bool CreateUser(string rp, ScriptMap profile, string id, byte[] handle, byte[] key, uint counter, bool eligible)
         {
             string owner = (string)profile["id"];
             return With((db, tx) =>
@@ -282,19 +282,19 @@ namespace KScript.Auth
 
         // Other stores may use UUIDs, integers or app-defined keys. Only the identifier pattern generated
         // by signup warrants a lookup here, and existing sites need no passkey database to read their users.
-        public Dictionary<string, object> User(string id)
+        public ScriptMap User(string id)
         {
             if (!IsUserId(id) || Missing) return null;
             return With((db, tx) => Rows(db, tx, $"SELECT profile FROM {users} WHERE id = @p1", id).FirstOrDefault() is { } row
-                ? (Dictionary<string, object>)Values.ParseJson(Values.ToStr(row[0])) : null);
+                ? (ScriptMap)Values.ParseJson(Values.ToStr(row[0])) : null);
         }
 
-        public bool UpdateUser(string id, Dictionary<string, object> profile) =>
+        public bool UpdateUser(string id, ScriptMap profile) =>
             With((db, tx) => Execute(db, tx, $"UPDATE {users} SET profile = @p1 WHERE id = @p2", Values.ToJson(profile), id) == 1);
 
-        public IEnumerable<Dictionary<string, object>> Users() =>
-            Missing ? Enumerable.Empty<Dictionary<string, object>>()
-                : With((db, tx) => Rows(db, tx, $"SELECT profile FROM {users}").Select(r => (Dictionary<string, object>)Values.ParseJson(Values.ToStr(r[0]))).ToList());
+        public IEnumerable<ScriptMap> Users() =>
+            Missing ? Enumerable.Empty<ScriptMap>()
+                : With((db, tx) => Rows(db, tx, $"SELECT profile FROM {users}").Select(r => (ScriptMap)Values.ParseJson(Values.ToStr(r[0]))).ToList());
 
         public int UserCount() =>
             Missing ? 0 : With((db, tx) => Convert.ToInt32(Rows(db, tx, $"SELECT count(*) FROM {users}")[0][0], System.Globalization.CultureInfo.InvariantCulture));

@@ -29,11 +29,11 @@ public sealed class DataPasskeyTests : DataFixture
     }
 
     private static AuthRequest Request(AuthApp app, string cookie = null) =>
-        AuthRequest.For(new Dictionary<string, object>
+        AuthRequest.For(new ScriptMap
         {
             ["method"] = "POST",
-            ["headers"] = new Dictionary<string, object> { ["origin"] = Origin, ["content-type"] = "application/json" },
-            ["cookies"] = new Dictionary<string, object> { [app.Settings.Cookie] = cookie },
+            ["headers"] = new ScriptMap { ["origin"] = Origin, ["content-type"] = "application/json" },
+            ["cookies"] = new ScriptMap { [app.Settings.Cookie] = cookie },
         }, app);
 
     private static string Cookie(AuthRequest request) => Assert.Single(request.Finish()).Split(';')[0].Split('=')[1];
@@ -67,7 +67,7 @@ public sealed class DataPasskeyTests : DataFixture
         Assert.Contains(PasskeyStore.AccountsTable, tables);
 
         string cookie = Cookie(verify);
-        var listed = Assert.IsType<Dictionary<string, object>>(Assert.Single(Passkeys.List(Request(app, cookie))));
+        var listed = Assert.IsType<ScriptMap>(Assert.Single(Passkeys.List(Request(app, cookie))));
         Assert.Equal(AuthApp.Base64Url(device.Id), listed["id"]);
         Assert.Equal(true, listed["synced"]);
         Assert.Null(listed["last_used_at"]);
@@ -79,7 +79,7 @@ public sealed class DataPasskeyTests : DataFixture
         var signIn = Request(other, Cookie(anonymous));
         Passkeys.Handle(signIn, "login", "verify", device.SignIn(challenge));
         Assert.Equal("Bea", signIn.User["name"]);
-        listed = Assert.IsType<Dictionary<string, object>>(Assert.Single(Passkeys.List(Request(app, Cookie(signIn)))));
+        listed = Assert.IsType<ScriptMap>(Assert.Single(Passkeys.List(Request(app, Cookie(signIn)))));
         Assert.NotNull(listed["last_used_at"]);
 
         Assert.True(new UserStore(app).Delete(AuthApp.Text(signIn.User["id"])));

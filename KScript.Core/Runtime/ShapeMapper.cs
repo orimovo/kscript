@@ -11,7 +11,7 @@ namespace KScript.Runtime
     /// <summary>One way some data doesn't fit a type.</summary>
     internal sealed record ShapeProblem(string Path, string Field, string Message)
     {
-        public Dictionary<string, object> ToValue() => new Dictionary<string, object> { ["path"] = Path, ["field"] = Field, ["message"] = Message };
+        public ScriptMap ToValue() => new ScriptMap { ["path"] = Path, ["field"] = Field, ["message"] = Message };
     }
 
     /// <summary>Walks some data and a type together, building records and collecting every problem.</summary>
@@ -155,7 +155,7 @@ namespace KScript.Runtime
             {
                 if (type.Name != "any") value = Values.Unwrap(value);
                 // Data that should be text may be a number or a bool, but not a map or a list.
-                if (type.Name == "string" && (value is Dictionary<string, object> || value is List<object>))
+                if (type.Name == "string" && (value is ScriptMap || value is List<object>))
                 {
                     Problem(path, field, $"needs a string, but got {Values.Describe(value)}.");
                     return null;
@@ -371,7 +371,7 @@ namespace KScript.Runtime
                 "string" or "text" => () => string.Empty,
                 "bool" => () => false,
                 "list" => () => new List<object>(),
-                "map" => () => new Dictionary<string, object>(StringComparer.Ordinal),
+                "map" => () => new ScriptMap(StringComparer.Ordinal),
                 _ => null,
             };
         }
@@ -398,7 +398,7 @@ namespace KScript.Runtime
                 value = ReadText(Values.ToStr(value), type, path);
                 if (value == null) return null;
             }
-            if (value is not Dictionary<string, object> source)
+            if (value is not ScriptMap source)
             {
                 Problem(path, null, $"needs a {type.Name} (a map), but got {Values.Describe(value)}.");
                 return null;
@@ -483,9 +483,9 @@ namespace KScript.Runtime
         /// Text such as H4cmW12in as a map of fields: the pattern's named groups, or what parse makes of it. Null, with
         /// a problem, when the text doesn't match.
         /// </summary>
-        private Dictionary<string, object> ReadText(string text, RecordType type, string path)
+        private ScriptMap ReadText(string text, RecordType type, string path)
         {
-            Dictionary<string, object> match = null;
+            ScriptMap match = null;
             if (type.Pattern != null)
             {
                 System.Text.RegularExpressions.Match m;
@@ -505,20 +505,20 @@ namespace KScript.Runtime
                 match = RegexValue.MatchMap(type.Pattern.Regex, m);
                 if (type.Parse == null)
                 {
-                    return ((Dictionary<string, object>)match["groups"]).Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value);
+                    return ((ScriptMap)match["groups"]).Where(kv => kv.Value != null).ToScriptMap(kv => kv.Key, kv => kv.Value);
                 }
             }
             Scope s = type.Closure.Child();
             s.Declare("value", text);
             if (match != null) s.Declare("match", match);
             object parsed = interpreter.EvaluateText(type.Parse, s, type.Module);
-            if (parsed is Dictionary<string, object> map) return map;
+            if (parsed is ScriptMap map) return map;
             Problem(path, null, $"parse on {type.Name} must make a map of its fields, but made {Values.Describe(parsed)}.");
             return null;
         }
 
         /// <summary>Follows a field's path into the data. <paramref name="at"/> is the path as written in problems.</summary>
-        private static bool TryRead(Dictionary<string, object> source, IReadOnlyList<object> path, out object value, out string at, out string firstKey)
+        private static bool TryRead(ScriptMap source, IReadOnlyList<object> path, out object value, out string at, out string firstKey)
         {
             object current = source;
             bool found = true;
@@ -528,7 +528,7 @@ namespace KScript.Runtime
             {
                 if (part is string key)
                 {
-                    var map = found ? current as Dictionary<string, object> : null;
+                    var map = found ? current as ScriptMap : null;
                     string actual = map == null || map.ContainsKey(key) ? key : map.Keys.FirstOrDefault(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase)) ?? key;
                     written.Append(Key(actual));
                     if (map == null || !map.TryGetValue(actual, out current))

@@ -54,7 +54,7 @@ namespace KScript.Runtime
                 return (null, $"use lowercase letters, digits and - (such as {Slugify(s)})");
             if (s[0] == '-' || s[^1] == '-') return (null, "it can't start or end with -");
             if (s.Contains("--")) return (null, "it can't have two dashes in a row");
-            return (new NativeText("slug", s, new Dictionary<string, object> { ["words"] = s.Split('-').Cast<object>().ToList() }), null);
+            return (new NativeText("slug", s, new ScriptMap { ["words"] = s.Split('-').Cast<object>().ToList() }), null);
         }
 
         /// <summary>Text made into a slug: 'Hello, World!' becomes hello-world. Always a valid slug.</summary>

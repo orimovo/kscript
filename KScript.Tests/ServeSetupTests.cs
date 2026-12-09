@@ -1,0 +1,126 @@
+using KScript;
+using KScript.Http;
+using KScript.Pages;
+using KScript.Runtime;
+using KScript.Tests;
+
+/// <summary>The per-request work kscript serve keeps small: route info, text joins and the production request log.</summary>
+public class ServeSetupTests
+{
+    [Fact]
+    public void EachRequestGetsItsOwnCopyOfTheRouteInfo()
+    {
+        var route = new Route { Methods = new[] { "GET" }, Pattern = new RoutePattern("/people/{id}"), Name = "people.show" };
+
+        ScriptMap first = RouteCatalog.RequestInfo(route);
+        // A script that changes its request's route info...
+        first["name"] = "changed";
+        ((List<object>)first["methods"]).Clear();
+        ((List<object>)first["parameters"]).Add("extra");
+
+        // ...leaves the next request's as the route says.
+        ScriptMap second = RouteCatalog.RequestInfo(route);
+        Assert.Equal("people.show", second["name"]);
+        Assert.Equal(new object[] { "GET", "HEAD" }, (List<object>)second["methods"]);
+        Assert.Equal(new object[] { "id" }, (List<object>)second["parameters"]);
+        Assert.Equal(RouteCatalog.HttpInfo(route, null).Keys, second.Keys);
+    }
+
+    [Theory]
+    [InlineData(42d)]
+    [InlineData(-7d)]
+    [InlineData(0d)]
+    [InlineData(2.5d)]
+    [InlineData(1e20)]
+    [InlineData(9007199254740991d)]
+    public void TextJoinedToANumberReadsAsTheNumbersOwnText(double number)
+    {
+        Assert.Equal("Item " + Values.ToStr(number), Values.JoinText("Item ", number, textFirst: true));
+        Assert.Equal(Values.ToStr(number) + " items", Values.JoinText(" items", number, textFirst: false));
+    }
+
+    [Fact]
+    public void TextJoinedToAnythingElseReadsAsBefore()
+    {
+        Assert.Equal("Hello Ada", Values.JoinText("Hello ", "Ada", textFirst: true));
+        Assert.Equal("true!", Values.JoinText("!", true, textFirst: false));
+        Assert.Equal("nothing: " + Values.ToStr(null), Values.JoinText("nothing: ", null, textFirst: true));
+    }
+
+    [Fact]
+    public void TheProductionRequestLogWritesEveryLineInOrder()
+    {
+        var target = new StringWriter();
+        using (var log = new BatchedLog(target))
+        {
+            for (int i = 0; i < 5000; i++) log.WriteLine($"GET /page {i}");
+        }
+        // Disposing writes what is still queued.
+        string[] lines = target.ToString().Split(target.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(5000, lines.Length);
+        for (int i = 0; i < lines.Length; i++) Assert.Equal($"GET /page {i}", lines[i]);
+    }
+
+    [Fact]
+    public void AnInterpolatedNumberInAScriptReadsTheSameWhenCompiled()
+    {
+        using var site = new TempSite(("main.kscript", """
+            fn label(n) => "Item {$n}"
+            fn suffix(n) => "{$n} left"
+            echo (1..=3)->map(fn(n) => label($n))->join(', ')
+            echo [1.5, -2, 1000000]->map(fn(n) => suffix($n))->join(', ')
+            """));
+        var output = new StringWriter { NewLine = "\n" };
+        var interpreter = new Interpreter(new KScriptHost(output, output));
+        interpreter.Run(interpreter.Load(Path.Combine(site.Root, "main.kscript")));
+        Assert.Equal("Item 1, Item 2, Item 3\n1.5 left, -2 left, 1000000 left\n", output.ToString());
+    }
+
+    [Fact]
+    public async Task ARouteAnswerIsSentWithItsLengthAndReadsTheSame()
+    {
+        using var site = new TempSite(("routes.kscript", """
+            import KScript.Http
+
+            Routes {
+              Get(path: /hi) {
+                return 'Héllo, wörld!'
+              }
+              Get(path: /who) {
+                return $headers['x-who'] ?? 'nobody'
+              }
+            }
+            """));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var started = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<int> server = HttpServer.RunAsync(site.Root, null, TestServer.FreePort(), "127.0.0.1", TextWriter.Null, stop.Token,
+            started: address => started.TrySetResult(address), production: true);
+        try
+        {
+            string address = await started.Task.WaitAsync(stop.Token);
+            using var client = new HttpClient();
+            using var reply = await client.GetAsync(address + "/hi", stop.Token);
+            // Its length in bytes is known up front, so the answer isn't sent in chunks.
+            Assert.Equal(System.Text.Encoding.UTF8.GetByteCount("Héllo, wörld!"), reply.Content.Headers.ContentLength);
+            Assert.NotEqual(true, reply.Headers.TransferEncodingChunked);
+            Assert.Equal("Héllo, wörld!", await reply.Content.ReadAsStringAsync(stop.Token));
+            Assert.Equal("nosniff", reply.Headers.GetValues("X-Content-Type-Options").Single());
+
+            // A HEAD request gets the length and no body.
+            using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, address + "/hi"), stop.Token);
+            Assert.Equal(System.Net.HttpStatusCode.OK, head.StatusCode);
+            Assert.Empty(await head.Content.ReadAsByteArrayAsync(stop.Token));
+
+            // Header names are lower case in $headers, whatever case the client sent.
+            using var asked = new HttpRequestMessage(HttpMethod.Get, address + "/who");
+            asked.Headers.TryAddWithoutValidation("X-Who", "Ada");
+            using var who = await client.SendAsync(asked, stop.Token);
+            Assert.Equal("Ada", await who.Content.ReadAsStringAsync(stop.Token));
+        }
+        finally
+        {
+            stop.Cancel();
+            await server;
+        }
+    }
+}

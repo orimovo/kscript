@@ -206,10 +206,10 @@ public sealed class BuiltInTests : IDisposable
         Assert.Equal("c", Values.From('c'));
         Assert.IsType<DateTime>(Values.From(DateTimeOffset.Now));
         Assert.Equal(90.0, Values.From(TimeSpan.FromMinutes(1.5)));
-        Assert.Equal(1.0, ((Dictionary<string, object>)Values.From(JsonDocument.Parse("{\"a\":1}").RootElement))["a"]);
-        Assert.Equal("v", ((Dictionary<string, object>)Values.From(new Dictionary<string, string> { ["k"] = "v" }))["k"]);
-        Assert.Equal(1.0, ((Dictionary<string, object>)Values.From(new SortedDictionary<string, object> { ["k"] = 1 }))["k"]);
-        Assert.Equal(1.0, ((Dictionary<string, object>)Values.From(new Hashtable { [7] = 1 }))["7"]);
+        Assert.Equal(1.0, ((ScriptMap)Values.From(JsonDocument.Parse("{\"a\":1}").RootElement))["a"]);
+        Assert.Equal("v", ((ScriptMap)Values.From(new Dictionary<string, string> { ["k"] = "v" }))["k"]);
+        Assert.Equal(1.0, ((ScriptMap)Values.From(new SortedDictionary<string, object> { ["k"] = 1 }))["k"]);
+        Assert.Equal(1.0, ((ScriptMap)Values.From(new Hashtable { [7] = 1 }))["7"]);
         Assert.Equal(new List<object> { 1.0, 2.0 }, Values.From(new[] { 1, 2 }));
         Assert.Equal("System.Object", Values.From(new object()));
 
@@ -222,7 +222,7 @@ public sealed class BuiltInTests : IDisposable
         Assert.True(Values.Truthy("x"));
         Assert.False(Values.Truthy(string.Empty));
         Assert.True(Values.Truthy(new List<object> { 1.0 }));
-        Assert.False(Values.Truthy(new Dictionary<string, object>()));
+        Assert.False(Values.Truthy(new ScriptMap()));
         Assert.True(Values.Truthy(fn));
         Assert.Equal("null", Values.Describe(null));
         Assert.True(Values.StrictEquals(fn, fn));
@@ -233,7 +233,7 @@ public sealed class BuiltInTests : IDisposable
         Assert.Same(fn, Values.ConvertTo(fn, "fn", "x"));
         var list = new List<object>();
         Assert.Same(list, Values.ConvertTo(list, "list", "x"));
-        var map = new Dictionary<string, object>();
+        var map = new ScriptMap();
         Assert.Same(map, Values.ConvertTo(map, "map", "x"));
         var now = DateTime.Now;
         Assert.Equal(now, Values.ConvertTo(now, "date", "x"));
@@ -276,7 +276,7 @@ public sealed class BuiltInTests : IDisposable
         Assert.False(JsonText.IsValid("{ broken"));
         Assert.False(JsonText.IsValid("plain"));
         Assert.True(JsonText.IsValid("[1]"));
-        Assert.Equal("{\n  \"a\": []\n}", JsonText.Pretty(new Dictionary<string, object> { ["a"] = new List<object>() }));
+        Assert.Equal("{\n  \"a\": []\n}", JsonText.Pretty(new ScriptMap { ["a"] = new List<object>() }));
         Assert.Equal(string.Empty, JsonText.Colourize(string.Empty));
         Assert.Contains("\"unterminated", JsonText.Colourize("{ \"unterminated"));
         Assert.Contains("\"k\"", JsonText.Colourize("{ \"k\"   : 1 }"));

@@ -42,28 +42,28 @@ namespace KScript.Auth.Provider
                 }
                 return null;
             }))).GetAwaiter().GetResult();
-            return apps.Select((app, i) => (object)new Dictionary<string, object>
+            return apps.Select((app, i) => (object)new ScriptMap
             {
                 ["client_id"] = app.Id, ["client_name"] = app.Name, ["included"] = answers[i] != null, ["data"] = answers[i],
             }).ToList();
         }
 
         /// <summary>An app's answer: any JSON object. Null when it isn't one.</summary>
-        internal static Dictionary<string, object> ParseDataExport(string body)
+        internal static ScriptMap ParseDataExport(string body)
         {
-            try { return Values.ParseJson(body ?? string.Empty) as Dictionary<string, object>; }
+            try { return Values.ParseJson(body ?? string.Empty) as ScriptMap; }
             catch (KScriptException) { return null; }
         }
 
         private string SignQuery(string type, string clientId, string subject)
         {
             double now = Math.Floor(Now());
-            var claims = new Dictionary<string, object>
+            var claims = new ScriptMap
             {
                 ["iss"] = Issuer, ["aud"] = clientId, ["iat"] = now, ["exp"] = now + 60, ["jti"] = NewId(16),
-                ["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = Issuer, ["sub"] = subject },
+                ["sub_id"] = new ScriptMap { ["format"] = "iss_sub", ["iss"] = Issuer, ["sub"] = subject },
             };
-            return Jose.Sign(keys[0], new Dictionary<string, object> { ["typ"] = type }, claims);
+            return Jose.Sign(keys[0], new ScriptMap { ["typ"] = type }, claims);
         }
 
         /// <summary>POSTs a signed question as application/jwt; a body longer than max comes back as null.</summary>

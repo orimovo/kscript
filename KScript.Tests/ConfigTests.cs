@@ -362,7 +362,7 @@ public sealed class ConfigTests : IDisposable
     public void Yaml_parses_types_and_writes_back()
     {
         string yaml = "a: 1\nb: 1.5e3\nc: 'text'\nd: \"2\"\ne: ~\nf: True\ng: no\nh: 0x1F\ni: .inf\nj: -.inf\nk: 1_000\nl: 007\nm: FALSE\nbase: &base\n  x: 1\n  y: 2\nmerged:\n  <<: *base\n  y: 3\nboth:\n  <<: [*base]\nlist:\n  - name: Ann\n    age: 3\n  - [1, 2]\n  - {}\n  - []\n";
-        var value = (Dictionary<string, object>)Yaml.Parse(yaml);
+        var value = (ScriptMap)Yaml.Parse(yaml);
         Assert.Equal(1.0, value["a"]);
         Assert.Equal(1500.0, value["b"]);
         Assert.Equal("text", value["c"]);
@@ -379,9 +379,9 @@ public sealed class ConfigTests : IDisposable
         Assert.True(double.IsNaN((double)Yaml.Parse(".nan")));
         Assert.Equal(".nan\n", Yaml.Write(double.NaN));
         Assert.Equal("\"007\"\n", Yaml.Write("007"));
-        Assert.Equal(3.0, ((Dictionary<string, object>)value["merged"])["y"]);
-        Assert.Equal(1.0, ((Dictionary<string, object>)value["merged"])["x"]);
-        Assert.Equal(2.0, ((Dictionary<string, object>)value["both"])["y"]);
+        Assert.Equal(3.0, ((ScriptMap)value["merged"])["y"]);
+        Assert.Equal(1.0, ((ScriptMap)value["merged"])["x"]);
+        Assert.Equal(2.0, ((ScriptMap)value["both"])["y"]);
 
         string written = Yaml.Write(value);
         Assert.Equal(Values.ToJson(value), Values.ToJson(Yaml.Parse(written)));
@@ -391,21 +391,21 @@ public sealed class ConfigTests : IDisposable
 
         Assert.Null(Yaml.Parse(""));
         Assert.Equal(new List<object> { 1.0, 2.0 }, Yaml.Parse("--- 1\n--- 2\n"));
-        Assert.Equal("{}", Yaml.Write(new Dictionary<string, object>()).Trim());
+        Assert.Equal("{}", Yaml.Write(new ScriptMap()).Trim());
         Assert.Equal("[]", Yaml.Write(new List<object>()).Trim());
         Assert.Equal("\"\"\n", Yaml.Write(""));
         Assert.Equal("\" padded\"\n", Yaml.Write(" padded"));
         Assert.Equal("\"a: \\\"b\\\"\\\\\\n\\r\\t\"\n", Yaml.Write("a: \"b\"\\\n\r\t"));
         Assert.Equal("\"-dash\"\n", Yaml.Write("-dash"));
-        Assert.Equal("\"true\": false\n\"two words\": null\n", Yaml.Write(new Dictionary<string, object> { ["true"] = false, ["two words"] = null }));
+        Assert.Equal("\"true\": false\n\"two words\": null\n", Yaml.Write(new ScriptMap { ["true"] = false, ["two words"] = null }));
         Assert.Equal("2026-01-02\n", Yaml.Write(new DateTime(2026, 1, 2)));
         Assert.Contains("must be text", Assert.Throws<KScriptException>(() => Yaml.Parse("? [1]\n: x\n")).Message);
         Assert.Throws<KScriptException>(() => Yaml.Write(SelfNested()));
     }
 
-    private static Dictionary<string, object> SelfNested()
+    private static ScriptMap SelfNested()
     {
-        var map = new Dictionary<string, object>();
+        var map = new ScriptMap();
         map["me"] = map;
         return map;
     }
@@ -463,7 +463,7 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(-1.5, ConfigLoader.Scalar("-1.5"));
         Assert.Equal("0123", ConfigLoader.Scalar("0123"));
         Assert.Equal("12345678901234567", ConfigLoader.Scalar("12345678901234567"));
-        Assert.True(ConfigLoader.TryGet(new Dictionary<string, object>(), "", out object root));
+        Assert.True(ConfigLoader.TryGet(new ScriptMap(), "", out object root));
         Assert.NotNull(root);
         Assert.False(ConfigLoader.TryGet("text", "a", out _));
         Assert.Equal("APP_DB__HOST", ConfigLoader.EnvName("APP_", "db.host"));

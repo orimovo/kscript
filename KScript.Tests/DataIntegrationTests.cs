@@ -82,7 +82,7 @@ public sealed class DataIntegrationTests : DataFixture
     }
 
     private static PageResult Send(HttpApp app, string method, string path) =>
-        app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["body"] = string.Empty, ["headers"] = new Dictionary<string, object>(), ["query"] = new Dictionary<string, object>() });
+        app.Handle(new ScriptMap { ["method"] = method, ["path"] = path, ["body"] = string.Empty, ["headers"] = new ScriptMap(), ["query"] = new ScriptMap() });
 
     [Fact]
     public void AModelParameterIsTheRecordThePathNames()
@@ -195,10 +195,10 @@ public sealed class DataIntegrationTests : DataFixture
         return new Browser(new HttpApp(Project, ProjectConfig.FindAndLoad(Project), new StringWriter()));
     }
 
-    private static Dictionary<string, object> Json(PageResult r)
+    private static ScriptMap Json(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)KScript.Runtime.Values.ParseJson(r.Body);
+        return (ScriptMap)KScript.Runtime.Values.ParseJson(r.Body);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class DataIntegrationTests : DataFixture
     {
         Browser b = Members();
         const string joan = "{ \"email\": \"Joan@Example.com\", \"password\": \"correct horse battery\", \"name\": \"Joan\" }";
-        Dictionary<string, object> made = Json(b.Send("POST", "/api/reg", json: joan));
+        ScriptMap made = Json(b.Send("POST", "/api/reg", json: joan));
         Assert.Equal(1.0, made["id"]);
         Assert.Equal("Joan@example.com", made["email"]);
         Assert.False(made.ContainsKey("password"));
@@ -217,19 +217,19 @@ public sealed class DataIntegrationTests : DataFixture
         Assert.Equal("1 Joan true", Keep("$u = User->find(1)\n$ok = $u.password->verify('correct horse battery')\necho \"{ $u.id } { $u.name } { $ok }\""));
         Keep("Post->create(title: 'Mine', author_id: 1)");
 
-        Assert.Equal(401, b.Send("GET", "/api/me", headers: new Dictionary<string, object> { ["accept"] = "application/json" }).Status);
-        Assert.Equal("Joan@example.com", ((Dictionary<string, object>)Json(b.Send("POST", "/api/attempt", json: joan))["user"])["email"]);
-        Dictionary<string, object> me = Json(b.Send("GET", "/api/me"));
+        Assert.Equal(401, b.Send("GET", "/api/me", headers: new ScriptMap { ["accept"] = "application/json" }).Status);
+        Assert.Equal("Joan@example.com", ((ScriptMap)Json(b.Send("POST", "/api/attempt", json: joan))["user"])["email"]);
+        ScriptMap me = Json(b.Send("GET", "/api/me"));
         Assert.Equal("Joan", me["name"]);
         Assert.Equal(1.0, me["posts"]);
         Assert.DoesNotContain("password", KScript.Runtime.Values.ToStr(me["json"]));
 
-        Dictionary<string, object> users = Json(b.Send("POST", "/api/users", json: "{ \"id\": \"1\", \"password\": \"correct horse battery\" }"));
+        ScriptMap users = Json(b.Send("POST", "/api/users", json: "{ \"id\": \"1\", \"password\": \"correct horse battery\" }"));
         Assert.Equal(1.0, users["count"]);
         Assert.Single((List<object>)users["all"]);
-        Assert.Equal("Joan", ((Dictionary<string, object>)users["found"])["name"]);
+        Assert.Equal("Joan", ((ScriptMap)users["found"])["name"]);
         Assert.Null(users["none"]);
-        Assert.Equal(1.0, ((Dictionary<string, object>)users["email"])["id"]);
+        Assert.Equal(1.0, ((ScriptMap)users["email"])["id"]);
         Assert.NotNull(users["ok"]);
 
         Assert.Equal("Jo", Json(b.Send("POST", "/api/update", json: "{ \"id\": \"1\", \"nickname\": \"Jo\" }"))["nickname"]);
@@ -238,7 +238,7 @@ public sealed class DataIntegrationTests : DataFixture
         Assert.Null(Json(b.Send("POST", "/api/users", json: "{ \"id\": \"1\", \"password\": \"correct horse battery\" }"))["ok"]);
 
         Keep("Post->query()->delete()");
-        Dictionary<string, object> removed = Json(b.Send("POST", "/api/remove", json: "{ \"id\": \"1\" }"));
+        ScriptMap removed = Json(b.Send("POST", "/api/remove", json: "{ \"id\": \"1\" }"));
         Assert.Equal(true, removed["first"]);
         Assert.Equal(false, removed["second"]);
         Assert.Equal("0", Keep("echo User->count()"));

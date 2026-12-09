@@ -44,10 +44,10 @@ internal sealed record ModelFormBinding(string Model, string Owner, HashSet<stri
         var request = call.Map(0);
         bool asyncSave = BuiltInMiddleware.Header(request, "x-kscript-model-form") == "save";
         HttpResponse Error(int code, string message) => asyncSave ? HttpResponse.Text(message, code) : ctx.ErrorResponse(code, message);
-        var form = (Dictionary<string, object>)request["form"];
+        var form = (ScriptMap)request["form"];
         if (form.GetValueOrDefault("_key") is not string key || string.IsNullOrEmpty(key))
             return Error(422, "The form needs a record key.");
-        var input = new Dictionary<string, object>(form, StringComparer.Ordinal);
+        var input = new ScriptMap(form, StringComparer.Ordinal);
         input.Remove("_token");
         input.Remove("_key");
         input.Remove("_return");

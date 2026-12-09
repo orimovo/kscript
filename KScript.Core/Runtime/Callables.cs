@@ -220,7 +220,7 @@ namespace KScript.Runtime
             FastBlocks.LambdaBody body = plainBody;
             if (body == null || !ReferenceEquals(plainFor, interpreter))
             {
-                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
                 plainBody = body = made;
                 plainFor = interpreter;
@@ -229,6 +229,14 @@ namespace KScript.Runtime
             Ownership.ShareItems(args);
             result = Ownership.Share(body.RunArgs(Closure, args, Node.Parameters.Count));
             return true;
+        }
+
+        // Whether a parameter has a written type: a loop, as this is asked once per request for each lambda.
+        private static bool AnyTyped(List<ParameterNode> parameters)
+        {
+            for (int i = 0; i < parameters.Count; i++)
+                if (parameters[i].Type != null) return true;
+            return false;
         }
 
         // A frame a finished plain call left behind for the next one (see TryCallPlain below), when nothing in the body
@@ -247,7 +255,7 @@ namespace KScript.Runtime
             FastBlocks.LambdaBody body = plainBody;
             if (body == null || !ReferenceEquals(plainFor, interpreter))
             {
-                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
                 plainBody = body = made;
                 plainFor = interpreter;
@@ -968,7 +976,7 @@ namespace KScript.Runtime
             PlainKind.Int => value is double d && (Math.Abs(d) < 4503599627370496.0 ? (double)(long)d == d : !double.IsNaN(d)),
             PlainKind.String => value is string,
             PlainKind.Bool => value is bool,
-            PlainKind.Map => value is Dictionary<string, object>,
+            PlainKind.Map => value is ScriptMap,
             PlainKind.List => value is List<object>,
             PlainKind.Any => true,
             _ => false,
@@ -1005,7 +1013,7 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class CallContext
     {
-        private static readonly IReadOnlyDictionary<string, object> NoNamed = new Dictionary<string, object>();
+        private static readonly IReadOnlyDictionary<string, object> NoNamed = new ScriptMap();
 
         public CallContext(Interpreter interpreter, string name, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named = null,
             Scope scope = null, Module module = null, bool isMethod = false, IReadOnlyCollection<int> skipped = null)
@@ -1090,7 +1098,7 @@ namespace KScript.Runtime
 
         public List<object> List(int i) => Values.Unwrap(Need(i)) as List<object> ?? throw Error($"{Display} needs a list as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
 
-        public Dictionary<string, object> Map(int i) => Values.Unwrap(Need(i)) as Dictionary<string, object> ?? throw Error($"{Display} needs a map as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
+        public ScriptMap Map(int i) => Values.Unwrap(Need(i)) as ScriptMap ?? throw Error($"{Display} needs a map as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
 
         public object Need(int i)
         {

@@ -48,7 +48,7 @@ public class HttpCoverageTests
 
     private static PageResult Send(HttpApp app, string method, string path, string body = null, string query = null)
     {
-        var q = new Dictionary<string, object>();
+        var q = new ScriptMap();
         if (query != null)
         {
             foreach (string pair in query.Split('&'))
@@ -57,9 +57,9 @@ public class HttpCoverageTests
                 q[kv[0]] = kv[1];
             }
         }
-        var headers = new Dictionary<string, object>();
+        var headers = new ScriptMap();
         if (body != null) headers["content-type"] = "application/json";
-        return app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["body"] = body ?? string.Empty, ["headers"] = headers, ["query"] = q });
+        return app.Handle(new ScriptMap { ["method"] = method, ["path"] = path, ["body"] = body ?? string.Empty, ["headers"] = headers, ["query"] = q });
     }
 
     private const string Controllers = """
@@ -372,8 +372,8 @@ public class HttpCoverageTests
     public void BuiltInMiddlewareNamesAreChecked()
     {
         using var site = new TempSite(("routes.ks.xml", "<KScript.Routes />"));
-        var ctx = new RequestContext(App(site), new Dictionary<string, object>());
-        var ex = Assert.Throws<KScriptException>(() => BuiltInMiddleware.Run(new MiddlewareRef("nope", null, null), ctx, new Dictionary<string, object>(), () => null));
+        var ctx = new RequestContext(App(site), new ScriptMap());
+        var ex = Assert.Throws<KScriptException>(() => BuiltInMiddleware.Run(new MiddlewareRef("nope", null, null), ctx, new ScriptMap(), () => null));
         Assert.Contains("no built-in middleware 'nope'", ex.Message);
     }
 }

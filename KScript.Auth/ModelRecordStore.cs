@@ -16,7 +16,7 @@ namespace KScript.Auth
         private static readonly string[] Kept = { "id", "created_at", "updated_at" };
 
         /// <summary>The record each map this store handed out was made from.</summary>
-        private readonly ConditionalWeakTable<Dictionary<string, object>, Record> made = new ConditionalWeakTable<Dictionary<string, object>, Record>();
+        private readonly ConditionalWeakTable<ScriptMap, Record> made = new ConditionalWeakTable<ScriptMap, Record>();
 
         public ModelRecordStore(ModelStore store, bool passkeySignup = false)
         {
@@ -37,10 +37,10 @@ namespace KScript.Auth
         /// <summary>The model's password field, which holds the hash.</summary>
         public string Password { get; }
 
-        private Dictionary<string, object> Map(Record record)
+        private ScriptMap Map(Record record)
         {
             if (record == null) return null;
-            var map = new Dictionary<string, object>(StringComparer.Ordinal);
+            var map = new ScriptMap(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> kv in record)
             {
                 if (kv.Key == Password) map[UserStore.HashField] = ModelStore.HashOf(kv.Value);
@@ -51,9 +51,9 @@ namespace KScript.Auth
         }
 
         /// <summary>The fields of a map as the model's: the hash in the password field, the model's own fields left out.</summary>
-        private Dictionary<string, object> Values(Dictionary<string, object> map, bool all)
+        private ScriptMap Values(ScriptMap map, bool all)
         {
-            var values = new Dictionary<string, object>(StringComparer.Ordinal);
+            var values = new ScriptMap(StringComparer.Ordinal);
             if (all)
             {
                 // A field missing from the map was removed: ->update(nickname: null).
@@ -74,9 +74,9 @@ namespace KScript.Auth
             return values;
         }
 
-        public override Dictionary<string, object> Get(string key) => Map(Store.Find(key));
+        public override ScriptMap Get(string key) => Map(Store.Find(key));
 
-        public override void Put(string key, Dictionary<string, object> record)
+        public override void Put(string key, ScriptMap record)
         {
             Record found = (made.TryGetValue(record, out Record r) ? r : null) ?? Store.Find(key)
                 ?? throw new KScriptException($"There is no {Store.Name} with the {Store.Key} '{key}'.", ErrorTypes.NotFound);
@@ -84,7 +84,7 @@ namespace KScript.Auth
             made.AddOrUpdate(record, found);
         }
 
-        public override string Add(Dictionary<string, object> record)
+        public override string Add(ScriptMap record)
         {
             Record created = Store.Create(Values(record, all: false));
             string key = AuthApp.Text(created[Store.Key]);
@@ -99,15 +99,15 @@ namespace KScript.Auth
             return found != null && Store.Delete(found);
         }
 
-        public override IEnumerable<KeyValuePair<string, Dictionary<string, object>>> All() =>
-            Store.All().Select(r => new KeyValuePair<string, Dictionary<string, object>>(AuthApp.Text(r[Store.Key]), Map(r))).ToList();
+        public override IEnumerable<KeyValuePair<string, ScriptMap>> All() =>
+            Store.All().Select(r => new KeyValuePair<string, ScriptMap>(AuthApp.Text(r[Store.Key]), Map(r))).ToList();
 
-        public override Dictionary<string, object> FindBy(string field, string value) => Map(Store.FindBy(field, value));
+        public override ScriptMap FindBy(string field, string value) => Map(Store.FindBy(field, value));
 
         public override int Count() => Store.Count();
 
         /// <summary>The model's record, so scripts can read its relations and call its methods.</summary>
-        public override Dictionary<string, object> Present(Dictionary<string, object> record, Dictionary<string, object> shown) =>
+        public override ScriptMap Present(ScriptMap record, ScriptMap shown) =>
             made.TryGetValue(record, out Record r) ? r : shown;
     }
 }

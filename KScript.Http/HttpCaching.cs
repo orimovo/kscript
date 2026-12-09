@@ -76,7 +76,7 @@ namespace KScript.Http
             return ifNoneMatch.Split(',').Any(t => t.Trim() == "*" || Opaque(t) == Opaque(tag));
         }
 
-        private static bool IsRead(Dictionary<string, object> request) => Values.ToStr(request["method"]) is "GET" or "HEAD";
+        private static bool IsRead(ScriptMap request) => Values.ToStr(request["method"]) is "GET" or "HEAD";
 
         /// <summary>The 304 answer to a response the client already has: no body, but the caching headers.</summary>
         public static HttpResponse NotModified(HttpResponse response)
@@ -86,7 +86,7 @@ namespace KScript.Http
             return answer;
         }
 
-        public static HttpResponse Etag(string argument, Dictionary<string, object> request, Func<HttpResponse> next)
+        public static HttpResponse Etag(string argument, ScriptMap request, Func<HttpResponse> next)
         {
             bool weak = argument?.Trim().ToLowerInvariant() switch
             {
@@ -100,7 +100,7 @@ namespace KScript.Http
             return Matches(BuiltInMiddleware.Header(request, "if-none-match"), Values.ToStr(response.Headers["ETag"])) ? NotModified(response) : response;
         }
 
-        public static HttpResponse SetCacheControl(string argument, Dictionary<string, object> request, Func<HttpResponse> next)
+        public static HttpResponse SetCacheControl(string argument, ScriptMap request, Func<HttpResponse> next)
         {
             if (string.IsNullOrWhiteSpace(argument)) throw new KScriptException("cache_control needs directives, such as cache_control:300 or cache_control:private;max-age=60.", ErrorTypes.Http);
             string value = CacheControl(argument);
@@ -110,14 +110,14 @@ namespace KScript.Http
             return response;
         }
 
-        public static HttpResponse CacheResponse(string argument, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        public static HttpResponse CacheResponse(string argument, RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             double seconds = CachePackage.Seconds(string.IsNullOrWhiteSpace(argument) ? "60" : argument.Trim()).Value;
             // Requests that carry a login, a session or any other cookie are never answered from (or kept in) the
             // shared cache: what they get may be theirs alone.
             if (ctx.Live != null || !IsRead(request)) return next();
             if (BuiltInMiddleware.Header(request, "authorization") != null || BuiltInMiddleware.Header(request, "cookie") != null ||
-                (request.GetValueOrDefault("cookies") is Dictionary<string, object> cookies && cookies.Count > 0))
+                (request.GetValueOrDefault("cookies") is ScriptMap cookies && cookies.Count > 0))
             {
                 HttpResponse own = next();
                 own.Headers["X-Cache"] = "MISS";
@@ -126,14 +126,14 @@ namespace KScript.Http
 
             CacheStore store = MemoryCacheStore.Named("http:" + ctx.App.SiteRoot);
             string key = Values.ToStr(request["url"]);
-            if (store.TryGet(key, out object kept, out _) && kept is Dictionary<string, object> saved)
+            if (store.TryGet(key, out object kept, out _) && kept is ScriptMap saved)
             {
                 var hit = new HttpResponse((int)(double)saved["status"], (string)saved["body"], (string)saved["type"])
                 {
                     BodyBytes = saved.TryGetValue("body_bytes", out object bytes) && bytes is string encoded
                         ? Convert.FromBase64String(encoded) : null,
                 };
-                foreach (var h in (Dictionary<string, object>)saved["headers"]) hit.Headers[h.Key] = h.Value;
+                foreach (var h in (ScriptMap)saved["headers"]) hit.Headers[h.Key] = h.Value;
                 hit.Headers["X-Cache"] = "HIT";
                 return Matches(BuiltInMiddleware.Header(request, "if-none-match"), hit.Headers.TryGetValue("ETag", out object tag) ? Values.ToStr(tag) : null) ? NotModified(hit) : hit;
             }
@@ -145,13 +145,13 @@ namespace KScript.Http
             bool personal = response.Headers.ContainsKey("Set-Cookie") || ctx.Auth.SessionId != null;
             if (response.Status == 200 && !personal && !control.Contains("no-store", StringComparison.OrdinalIgnoreCase) && !control.Contains("private", StringComparison.OrdinalIgnoreCase))
             {
-                store.Put(key, new Dictionary<string, object>
+                store.Put(key, new ScriptMap
                 {
                     ["status"] = (double)response.Status,
                     ["body"] = response.Body,
                     ["body_bytes"] = response.BodyBytes is byte[] bytes ? Convert.ToBase64String(bytes) : null,
                     ["type"] = response.ContentType,
-                    ["headers"] = response.Headers.ToDictionary(h => h.Key, h => (object)Values.ToStr(h.Value)),
+                    ["headers"] = response.Headers.ToScriptMap(h => h.Key, h => (object)Values.ToStr(h.Value)),
                 }, CacheStore.Clock().AddSeconds(seconds));
             }
             response.Headers["X-Cache"] = "MISS";

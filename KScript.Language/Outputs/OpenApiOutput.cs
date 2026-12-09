@@ -34,7 +34,7 @@ namespace KScript.Language.Outputs
             var app = new HttpApp(project.SiteRoot, project);
             if (!app.HasRoutes) return Array.Empty<string>();
 
-            Dictionary<string, object> document = OpenApi.Document(app, app.LoadRoutes(), project);
+            ScriptMap document = OpenApi.Document(app, app.LoadRoutes(), project);
             bool yaml = relative.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || relative.EndsWith(".yml", StringComparison.OrdinalIgnoreCase);
             // \n line ends on every system, so the file doesn't change when someone else rebuilds it.
             string text = (yaml ? OpenApi.ToYaml(document) : OpenApi.ToJson(document)).Replace("\r\n", "\n");

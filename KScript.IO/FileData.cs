@@ -80,9 +80,9 @@ namespace KScript.IO
             return typed ? Shapes.MapJson(c, data, asIndex) : data;
         }
 
-        private static Dictionary<string, object> Env(CallContext c, string path)
+        private static ScriptMap Env(CallContext c, string path)
         {
-            var map = new Dictionary<string, object>();
+            var map = new ScriptMap();
             foreach (var pair in DotEnv.Parse(DependencyTrace.ReadText(path), c.Host.EnvironmentVariable, Path.GetFileName(path))) map[pair.Key] = pair.Value;
             return map;
         }

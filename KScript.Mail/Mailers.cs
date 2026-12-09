@@ -34,7 +34,7 @@ namespace KScript.Mail
                 Username = host.EnvironmentVariable("MAIL_USERNAME"),
                 Password = host.EnvironmentVariable("MAIL_PASSWORD"),
             };
-            if (Get(ConfigValue.For(host, directory).Values, "mail") is not Dictionary<string, object> mail) return settings;
+            if (Get(ConfigValue.For(host, directory).Values, "mail") is not ScriptMap mail) return settings;
             if (Text(mail, "driver") is string driver)
             {
                 driver = driver.Trim().ToLowerInvariant();
@@ -57,7 +57,7 @@ namespace KScript.Mail
             }
             settings.From = Get(mail, "from") switch
             {
-                Dictionary<string, object> from => Text(from, "name") is string name ? $"{name} <{Text(from, "address")}>" : Text(from, "address"),
+                ScriptMap from => Text(from, "name") is string name ? $"{name} <{Text(from, "address")}>" : Text(from, "address"),
                 object from => Values.ToStr(from),
                 null => null,
             };
@@ -65,10 +65,10 @@ namespace KScript.Mail
             return settings;
         }
 
-        private static object Get(Dictionary<string, object> map, string key) =>
+        private static object Get(ScriptMap map, string key) =>
             map?.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
 
-        private static string Text(Dictionary<string, object> map, string key) => Get(map, key) is object v && Values.ToStr(v) is string s && s.Length > 0 ? s : null;
+        private static string Text(ScriptMap map, string key) => Get(map, key) is object v && Values.ToStr(v) is string s && s.Length > 0 ? s : null;
     }
 
     /// <summary>Sends a message with the driver the settings name.</summary>
@@ -94,7 +94,7 @@ namespace KScript.Mail
         /// <summary>The log driver: the message, headers and body, as one info line in the mail category.</summary>
         private static void Log(Interpreter interpreter, Module module, Message message)
         {
-            var fields = new Dictionary<string, object>(StringComparer.Ordinal)
+            var fields = new ScriptMap(StringComparer.Ordinal)
             {
                 ["to"] = string.Join(", ", message.To),
                 ["from"] = message.From,

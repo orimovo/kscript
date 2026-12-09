@@ -91,7 +91,7 @@ namespace KScript.Mail
             if (view != null)
             {
                 message.View = Values.ToStr(view);
-                message.Html = RenderView(c, directory, message.View, c.Arg(5, "data") as Dictionary<string, object>);
+                message.Html = RenderView(c, directory, message.View, c.Arg(5, "data") as ScriptMap);
                 message.Text = Message.PlainText(message.Html);
             }
             else if (html != null)
@@ -125,7 +125,7 @@ namespace KScript.Mail
         private static readonly string[] ViewExtensions = { ".html", ".htm", ".md" };
 
         /// <summary>A view from the project's views folder, rendered with the data as its variables.</summary>
-        private static string RenderView(CallContext c, string directory, string name, Dictionary<string, object> data)
+        private static string RenderView(CallContext c, string directory, string name, ScriptMap data)
         {
             name = (name ?? string.Empty).Replace('\\', '/').Trim().TrimStart('/');
             if (name.Length == 0 || name.Split('/').Any(s => s == ".."))

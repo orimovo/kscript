@@ -189,7 +189,7 @@ namespace KScript.Runtime
         public Scope Globals { get; internal set; }
 
         /// <summary>What other scripts get when they import this one: top-level &lt;fn&gt; functions and &lt;let const&gt; values.</summary>
-        public Dictionary<string, object> Exports { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        public ScriptMap Exports { get; } = new ScriptMap(StringComparer.Ordinal);
 
         internal readonly List<KScriptPackage> packages = new List<KScriptPackage>();
         internal readonly HashSet<KScriptPackage> UnqualifiedCommandPackages = new HashSet<KScriptPackage>();
@@ -213,6 +213,9 @@ namespace KScript.Runtime
 
         /// <summary>Which method a plain value of a type finds for a name, as <see cref="Methods"/> stood when it was found (see Interpreter.TryFindMethod).</summary>
         internal readonly System.Collections.Concurrent.ConcurrentDictionary<(string Type, string Name), MethodDefinition> MethodLookup = new(MethodKeys.Instance);
+
+        /// <summary>How long this page file's HTML came out last time, so the next render starts with room for it.</summary>
+        internal int RenderedLength;
 
         /// <summary>For each list of statements run so far, whether it declares a function, type or extension (see Interpreter.ExecuteNodes).</summary>
         internal System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<KScript.Syntax.Markup.MarkupNode>, System.Runtime.CompilerServices.StrongBox<bool>> DeclaringBodies =>

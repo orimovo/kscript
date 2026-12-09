@@ -120,8 +120,8 @@ namespace KScript.Language.Tests
             static long Allocations(int count)
             {
                 var words = Enumerable.Range(0, count).Select(i => (object)("value" + i)).ToList();
-                var parent = TypeRules.FromOptions(new Dictionary<string, object> { ["one_of"] = words }, out _);
-                var own = TypeRules.FromOptions(new Dictionary<string, object> { ["one_of"] = words, ["min"] = 2.0 }, out _);
+                var parent = TypeRules.FromOptions(new ScriptMap { ["one_of"] = words }, out _);
+                var own = TypeRules.FromOptions(new ScriptMap { ["one_of"] = words, ["min"] = 2.0 }, out _);
                 var levels = new[] { own, parent };
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 var choices = Analyzer.ChoicesFromRules(own, levels, "string");

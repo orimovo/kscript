@@ -101,7 +101,7 @@ namespace KScript.Runtime
         }
 
         internal static NativeText Of(string text) =>
-            new NativeText("file_path", text, new Dictionary<string, object> { ["segments"] = Split(text).Cast<object>().ToList() });
+            new NativeText("file_path", text, new ScriptMap { ["segments"] = Split(text).Cast<object>().ToList() });
 
         private static List<string> Split(string text)
         {

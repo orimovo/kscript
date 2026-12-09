@@ -80,7 +80,7 @@ namespace KScript.Runtime
             }
             string tag = string.Join("-", parts.Select((p, i) => i == 0 ? p.ToLowerInvariant() : p.Length == 2 ? p.ToUpperInvariant() : p.Length == 4 ? char.ToUpperInvariant(p[0]) + p.Substring(1).ToLowerInvariant() : p.ToLowerInvariant()));
             string region = parts.Skip(1).FirstOrDefault(p => p.Length == 2 || (p.Length == 3 && p.All(char.IsAsciiDigit)))?.ToUpperInvariant() ?? string.Empty;
-            return (new NativeText("locale", tag, new Dictionary<string, object>
+            return (new NativeText("locale", tag, new ScriptMap
             {
                 ["language"] = parts[0].ToLowerInvariant(),
                 ["region"] = region,

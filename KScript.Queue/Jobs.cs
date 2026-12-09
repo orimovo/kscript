@@ -98,13 +98,13 @@ namespace KScript.Queueing
         {
             if (call.Args.Count > 0)
                 throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}).", ErrorTypes.Argument);
-            var data = new Dictionary<string, object>(StringComparer.Ordinal);
+            var data = new ScriptMap(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> pair in call.Named) data[pair.Key] = pair.Value;
             return Make(call.Interpreter, data);
         }
 
         /// <summary>A job of this type with these fields, checked and converted to the fields' types.</summary>
-        public JobValue Make(Interpreter interpreter, Dictionary<string, object> data) =>
+        public JobValue Make(Interpreter interpreter, ScriptMap data) =>
             new JobValue(this, (Record)Shapes.MapAs(interpreter, data, Fields, $"{Name}'s fields"));
 
         private string Example() => Fields.Fields.Count == 0 ? string.Empty : string.Join(", ", Fields.Fields.Take(2).Select(f => f.Name + ": ..."));
@@ -132,7 +132,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>Runs <c>fn handle()</c> for a job, with its fields (and $this and $job) as variables.</summary>
-        internal object RunHandle(Interpreter interpreter, JobValue job, Dictionary<string, object> context)
+        internal object RunHandle(Interpreter interpreter, JobValue job, ScriptMap context)
         {
             handles.Value++;
             try
@@ -168,13 +168,13 @@ namespace KScript.Queueing
         internal static bool InHandle => handles.Value > 0;
 
         /// <summary>Runs <c>fn failed(err)</c> when a job has used up its tries; nothing happens without one.</summary>
-        internal void RunFailed(Interpreter interpreter, JobValue job, Dictionary<string, object> context, KScriptException error)
+        internal void RunFailed(Interpreter interpreter, JobValue job, ScriptMap context, KScriptException error)
         {
             if (Failed == null) return;
             RunMethod(interpreter, Failed, "failed", job, context, new object[] { error.ToValue() });
         }
 
-        private object RunMethod(Interpreter interpreter, MarkupElement method, string name, JobValue job, Dictionary<string, object> context, object[] args)
+        private object RunMethod(Interpreter interpreter, MarkupElement method, string name, JobValue job, ScriptMap context, object[] args)
         {
             KScript.Runtime.Dependencies.DependencyTrace.Reached(Module, method.Span.Start);
             Scope scope = Closure.Child();
@@ -219,7 +219,7 @@ namespace KScript.Queueing
                     value = Type.Name;
                     return true;
                 case "fields":
-                    value = new Dictionary<string, object>(Fields, StringComparer.Ordinal);
+                    value = new ScriptMap(Fields, StringComparer.Ordinal);
                     return true;
                 default:
                     return false;
@@ -385,7 +385,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>Runs <paramref name="next"/> (the rest of the middleware, then handle) when this middleware lets the job start now.</summary>
-        internal object Around(Interpreter interpreter, JobValue job, Dictionary<string, object> context, Func<object> next)
+        internal object Around(Interpreter interpreter, JobValue job, ScriptMap context, Func<object> next)
         {
             IQueueDriver locks = Locks(interpreter, job, context);
             DateTime now = QueueRuntime.Clock();
@@ -412,7 +412,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>Where the locks are kept: the job's connection, or this process's memory for the sync connection.</summary>
-        private static IQueueDriver Locks(Interpreter interpreter, JobValue job, Dictionary<string, object> context)
+        private static IQueueDriver Locks(Interpreter interpreter, JobValue job, ScriptMap context)
         {
             QueueContext queue = QueueContext.For(interpreter, job.Type.Module);
             IQueueDriver driver = null;

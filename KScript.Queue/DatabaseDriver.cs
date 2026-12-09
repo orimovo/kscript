@@ -67,7 +67,7 @@ namespace KScript.Queueing
             return db.Execute(null, new SqlStatement(sql, parameters));
         }
 
-        private List<Dictionary<string, object>> Rows(string sql, params object[] parameters)
+        private List<ScriptMap> Rows(string sql, params object[] parameters)
         {
             EnsureTables();
             return db.Rows(null, new SqlStatement(sql, parameters));
@@ -119,7 +119,7 @@ namespace KScript.Queueing
                 return command.ExecuteNonQuery();
             }
 
-            public List<Dictionary<string, object>> Rows(string sql, params object[] parameters)
+            public List<ScriptMap> Rows(string sql, params object[] parameters)
             {
                 using DbCommand command = Command(sql, parameters);
                 using DbDataReader reader = command.ExecuteReader();
@@ -197,7 +197,7 @@ namespace KScript.Queueing
                 {
                     while (true)
                     {
-                        Dictionary<string, object> row = tx.Rows($"SELECT {Q("id")}, {Q("payload")} FROM {Q(jobs)} WHERE {Q("queue")} = @p1 AND {Q("available_at")} <= @p2"
+                        ScriptMap row = tx.Rows($"SELECT {Q("id")}, {Q("payload")} FROM {Q(jobs)} WHERE {Q("queue")} = @p1 AND {Q("available_at")} <= @p2"
                             + $" AND ({Q("reserved_until")} IS NULL OR {Q("reserved_until")} <= @p2) ORDER BY {Q("available_at")}, {Q("id")}{db.Dialect.Limit(1, null)}{db.Dialect.Lock("update", true)}",
                             queue, at).FirstOrDefault();
                         if (row == null) return null;
@@ -264,7 +264,7 @@ namespace KScript.Queueing
                 // A cleared unique job no longer holds its key, so it can be dispatched again.
                 string where = $"{Q("reserved_until")} IS NULL" + (queue == null ? string.Empty : $" AND {Q("queue")} = @p1");
                 object[] parameters = queue == null ? Array.Empty<object>() : new object[] { queue };
-                foreach (Dictionary<string, object> row in tx.Rows($"SELECT {Q("payload")} FROM {Q(jobs)} WHERE {where}", parameters))
+                foreach (ScriptMap row in tx.Rows($"SELECT {Q("payload")} FROM {Q(jobs)} WHERE {where}", parameters))
                 {
                     if (Parse(row["payload"])?.UniqueKey is string key) tx.Execute($"DELETE FROM {Q(locks)} WHERE {Q("key")} = @p1", key);
                 }
@@ -274,7 +274,7 @@ namespace KScript.Queueing
         public bool Retry(string id) =>
             Transaction(tx =>
             {
-                Dictionary<string, object> row = tx.Rows($"SELECT {Q("payload")} FROM {Q(failed)} WHERE {Q("id")} = @p1", id).FirstOrDefault();
+                ScriptMap row = tx.Rows($"SELECT {Q("payload")} FROM {Q(failed)} WHERE {Q("id")} = @p1", id).FirstOrDefault();
                 QueuedJob job = row == null ? null : Parse(row["payload"]);
                 if (job == null) return false;
                 QueueRuntime.ResetForRetry(job);

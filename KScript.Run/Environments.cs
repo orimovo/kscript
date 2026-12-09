@@ -167,7 +167,7 @@ namespace KScript.Running
 
             // The builds and providers fill in this one setup, wherever it is passed.
             setupRecord.IsHandle = true;
-            var setup = (Record)setupRecord.Construct(interpreter, Array.Empty<object>(), new Dictionary<string, object>
+            var setup = (Record)setupRecord.Construct(interpreter, Array.Empty<object>(), new ScriptMap
             {
                 ["name"] = picked.Name,
                 ["root"] = root,
@@ -199,7 +199,7 @@ namespace KScript.Running
         private static Record Instance(Interpreter interpreter, object value, string where)
         {
             value = Values.Unwrap(value);
-            if (value is RecordType type) value = type.Construct(interpreter, Array.Empty<object>(), new Dictionary<string, object>());
+            if (value is RecordType type) value = type.Construct(interpreter, Array.Empty<object>(), new ScriptMap());
             if (value is Record record && HasMethod(record, "provide")) return record;
             throw new KScriptException($"{where} takes providers, such as MySql or MySql(version: '8.4'): a type that extends Provider. {Values.Describe(value)} isn't one.", ErrorTypes.Type);
         }

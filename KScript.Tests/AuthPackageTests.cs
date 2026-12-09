@@ -154,13 +154,13 @@ public sealed class AuthPackageTests : IDisposable
         return new HttpApp(site.Root, project, new StringWriter()) { Environment = n => n == "MACHINE_TOKEN" ? "m4chine" : null };
     }
 
-    private static PageResult Post(Browser b, string path, string json = "{}", Dictionary<string, object> headers = null) =>
+    private static PageResult Post(Browser b, string path, string json = "{}", ScriptMap headers = null) =>
         b.Send("POST", "/api" + path, json: json, headers: headers);
 
-    private static Dictionary<string, object> Map(PageResult r)
+    private static ScriptMap Map(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)Values.ParseJson(r.Body);
+        return (ScriptMap)Values.ParseJson(r.Body);
     }
 
     private static string Id(Browser b, string email = "joan@example.com", string password = "correct horse battery")
@@ -173,17 +173,17 @@ public sealed class AuthPackageTests : IDisposable
     public void TheSessionKeepsValuesAndFlashesThemOnce()
     {
         var b = new Browser(App());
-        Dictionary<string, object> put = Map(Post(b, "/put", """{ "v": { "n": 1 } }"""));
+        ScriptMap put = Map(Post(b, "/put", """{ "v": { "n": 1 } }"""));
         Assert.Equal("dflt", put["missing"]);
         Assert.Equal(true, put["has"]);
         Assert.NotEmpty(Values.ToStr(put["token"]));
         Assert.True(b.Cookies.ContainsKey("ks_session"));
 
-        Dictionary<string, object> peek = Map(b.Get("/api/peek"));
+        ScriptMap peek = Map(b.Get("/api/peek"));
         Assert.Equal("once", peek["f"]);
         Assert.Equal("gone", Map(b.Get("/api/peek"))["f"]);
 
-        Dictionary<string, object> forget = Map(Post(b, "/forget"));
+        ScriptMap forget = Map(Post(b, "/forget"));
         Assert.Equal(true, forget["gone"]);
         Assert.Equal(false, forget["again"]);
         Assert.Equal(true, Map(Post(b, "/regen"))["ok"]);
@@ -191,7 +191,7 @@ public sealed class AuthPackageTests : IDisposable
         // A guest with no cookie has nothing to forget, and an empty session.
         var guest = new Browser(App());
         Assert.Equal(false, Map(Post(guest, "/forget"))["gone"]);
-        Assert.Empty((Dictionary<string, object>)Map(guest.Get("/api/peek"))["all"]);
+        Assert.Empty((ScriptMap)Map(guest.Get("/api/peek"))["all"]);
         Assert.Contains("can't be a session key", Post(b, "/private-key").Body);
         Assert.Contains("A password can't be kept", Post(b, "/keep-password", """{ "password": "correct horse battery" }""").Body);
         Assert.Equal("{\"session\":\"a session\",\"users\":\"the users of cov\"}", b.Get("/api/text").Body);
@@ -215,7 +215,7 @@ public sealed class AuthPackageTests : IDisposable
         Assert.StartsWith("sid=", https.Last.Cookies.Single());
 
         var proxied = new Browser(App());
-        proxied.Send("POST", "/api/put", json: """{ "v": 1 }""", headers: new Dictionary<string, object> { ["x-forwarded-proto"] = "https" });
+        proxied.Send("POST", "/api/put", json: """{ "v": 1 }""", headers: new ScriptMap { ["x-forwarded-proto"] = "https" });
         Assert.Contains("Secure", proxied.Last.Cookies.Single());
         var tls = new Browser(App());
         tls.Send("POST", "/api/put", json: """{ "v": 1 }""", scheme: "https");
@@ -235,7 +235,7 @@ public sealed class AuthPackageTests : IDisposable
         Assert.Equal(7.0, Map(b.Get("/api/peek"))["a"]);
         now = now.AddSeconds(90);
         // The session ended: its cookie is taken away and the value is gone.
-        Dictionary<string, object> peek = Map(b.Get("/api/peek"));
+        ScriptMap peek = Map(b.Get("/api/peek"));
         Assert.Null(peek["a"]);
         Assert.False(b.Cookies.ContainsKey("ks_session"));
 
@@ -253,19 +253,19 @@ public sealed class AuthPackageTests : IDisposable
     {
         var b = new Browser(App());
         string id = Id(b);
-        Dictionary<string, object> users = Map(Post(b, "/users", """{ "password": "correct horse battery" }"""));
+        ScriptMap users = Map(Post(b, "/users", """{ "password": "correct horse battery" }"""));
         Assert.Equal(1.0, users["count"]);
         Assert.Equal(1.0, users["counted"]);
-        Assert.Equal(id, ((Dictionary<string, object>)users["found"])["id"]);
+        Assert.Equal(id, ((ScriptMap)users["found"])["id"]);
         Assert.Single((List<object>)users["all"]);
-        Assert.Equal("joan@example.com", ((Dictionary<string, object>)users["ok"])["email"]);
+        Assert.Equal("joan@example.com", ((ScriptMap)users["ok"])["email"]);
         Assert.Null(users["wrong"]);
         Assert.Null(users["short"]);
         Assert.Null(users["nobody"]);
         Assert.Null(users["none"]);
         Assert.DoesNotContain("password_hash", Post(b, "/users", """{ "password": "x" }""").Body);
 
-        Dictionary<string, object> updated = Map(Post(b, "/update", $$"""{ "id": "{{id}}" }"""));
+        ScriptMap updated = Map(Post(b, "/update", $$"""{ "id": "{{id}}" }"""));
         Assert.Equal("Jo", updated["nickname"]);
         Assert.False(updated.ContainsKey("name"));
         Assert.Equal("New@example.com", Map(Post(b, "/update-email", $$"""{ "id": "{{id}}", "email": "New@Example.com" }"""))["email"]);
@@ -286,7 +286,7 @@ public sealed class AuthPackageTests : IDisposable
         Assert.Equal(204, b.Get("/api/find-number").Status);
         Assert.Contains("needs a user", b.Get("/api/find-bad").Body);
 
-        Dictionary<string, object> deleted = Map(Post(b, "/delete", $$"""{ "id": "{{id}}" }"""));
+        ScriptMap deleted = Map(Post(b, "/delete", $$"""{ "id": "{{id}}" }"""));
         Assert.Equal(true, deleted["first"]);
         Assert.Equal(false, deleted["second"]);
     }
@@ -298,7 +298,7 @@ public sealed class AuthPackageTests : IDisposable
         var b = new Browser(app);
         string id = Id(b);
         AuthApp auth = app.Auth;
-        Dictionary<string, object> record = auth.Users.Get(id);
+        ScriptMap record = auth.Users.Get(id);
         record["password_hash"] = BCrypt.Net.BCrypt.HashPassword("correct horse battery", 4);
         auth.Users.Put(id, record);
 
@@ -368,7 +368,7 @@ public sealed class AuthPackageTests : IDisposable
     {
         var b = new Browser(App());
         Id(b);
-        Dictionary<string, object> me = Map(b.Get("/api/me"));
+        ScriptMap me = Map(b.Get("/api/me"));
         Assert.Equal(false, me["signed"]);
 
         Map(Post(b, "/attempt", """{ "email": "joan@example.com", "password": "correct horse battery", "remember": true }"""));
@@ -385,9 +385,9 @@ public sealed class AuthPackageTests : IDisposable
         Assert.Equal(false, Map(phone.Get("/api/me"))["signed"]);
 
         // A user from somewhere else: the session keeps a copy.
-        Dictionary<string, object> own = Map(Post(b, "/login-copy", """{ "name": "Own" }"""));
+        ScriptMap own = Map(Post(b, "/login-copy", """{ "name": "Own" }"""));
         Assert.Equal("x1", own["id"]);
-        Assert.Equal("Own", ((Dictionary<string, object>)Map(b.Get("/api/me"))["user"])["name"]);
+        Assert.Equal("Own", ((ScriptMap)Map(b.Get("/api/me"))["user"])["name"]);
         Assert.Contains("needs a user", Post(b, "/login-bad").Body);
         Map(Post(b, "/logout"));
         Assert.Equal(false, Map(b.Get("/api/me"))["signed"]);
@@ -440,24 +440,24 @@ public sealed class AuthPackageTests : IDisposable
         Assert.Contains("'expires' of @api_token() needs a duration", Post(b, "/token", $$"""{ "id": "{{id}}", "expires": "soon" }""").Body);
         Assert.Equal(404, Post(b, "/token-nobody").Status);
 
-        var bearer = new Dictionary<string, object> { ["authorization"] = "Bearer " + token };
+        var bearer = new ScriptMap { ["authorization"] = "Bearer " + token };
         var api = new Browser(App());
         Assert.Equal(200, api.Get("/api/token-only", bearer).Status);
         Assert.Equal(401, api.Get("/api/session-only", bearer).Status);
         List<object> mine = (List<object>)Values.ParseJson(api.Get("/api/my-tokens", bearer).Body);
         Assert.Equal(2, mine.Count);
-        Assert.Single(mine, t => ((Dictionary<string, object>)t)["expires_at"] != null);
+        Assert.Single(mine, t => ((ScriptMap)t)["expires_at"] != null);
         Assert.Equal(2, ((List<object>)Values.ParseJson(Post(b, "/tokens", $$"""{ "id": "{{id}}" }""").Body)).Count);
 
         // last_used is written at most once a minute.
         now = now.AddMinutes(2);
         api.Get("/api/token-only", bearer);
-        Assert.Contains((List<object>)Values.ParseJson(api.Get("/api/my-tokens", bearer).Body), t => ((Dictionary<string, object>)t)["last_used_at"] != null);
+        Assert.Contains((List<object>)Values.ParseJson(api.Get("/api/my-tokens", bearer).Body), t => ((ScriptMap)t)["last_used_at"] != null);
 
         // Too old, too long, or someone else's: no.
         now = now.AddHours(2);
         Assert.Equal(401, api.Get("/api/token-only", bearer).Status);
-        Assert.Equal(401, api.Get("/api/token-only", new Dictionary<string, object> { ["authorization"] = "Bearer " + new string('k', 300) }).Status);
+        Assert.Equal(401, api.Get("/api/token-only", new ScriptMap { ["authorization"] = "Bearer " + new string('k', 300) }).Status);
         string other = Id(b, "other@example.com");
         Assert.Equal(false, Map(Post(b, "/revoke", $$"""{ "token": "{{token}}", "user": "{{other}}" }"""))["done"]);
         Assert.Equal(true, Map(Post(b, "/revoke", $$"""{ "token": "{{token}}", "user": "{{id}}" }"""))["done"]);
@@ -481,7 +481,7 @@ public sealed class AuthPackageTests : IDisposable
         // The user was deleted after the link was sent.
         token = Values.ToStr(Map(Post(b, "/reset-token", """{ "email": "joan@example.com" }"""))["token"]);
         HttpApp app = App();
-        Dictionary<string, object> user = app.Auth.Users.Get(id);
+        ScriptMap user = app.Auth.Users.Get(id);
         app.Auth.Users.Delete(id);
         Assert.Null(Map(Post(b, "/reset", $$"""{ "token": "{{token}}", "password": "a brand new password" }"""))["user"]);
         Assert.NotNull(user);
@@ -506,8 +506,8 @@ public sealed class AuthPackageTests : IDisposable
     public void TheAuthMiddlewareHasModes()
     {
         var b = new Browser(App());
-        Assert.Equal(200, b.Get("/api/machines", new Dictionary<string, object> { ["authorization"] = "Bearer m4chine" }).Status);
-        PageResult wrong = b.Get("/api/machines", new Dictionary<string, object> { ["authorization"] = "Bearer nope" });
+        Assert.Equal(200, b.Get("/api/machines", new ScriptMap { ["authorization"] = "Bearer m4chine" }).Status);
+        PageResult wrong = b.Get("/api/machines", new ScriptMap { ["authorization"] = "Bearer nope" });
         Assert.Equal(401, wrong.Status);
         Assert.Contains("isn't right", wrong.Body);
         Assert.Contains("needs an Authorization", b.Get("/api/machines").Body);
@@ -518,7 +518,7 @@ public sealed class AuthPackageTests : IDisposable
         PageResult away = b.Get("/private");
         Assert.Equal(302, away.Status);
         Assert.Equal(401, b.Get("/login").Status);
-        Assert.Equal(401, b.Get("/private", new Dictionary<string, object> { ["authorization"] = "Bearer nope" }).Status);
+        Assert.Equal(401, b.Get("/private", new ScriptMap { ["authorization"] = "Bearer nope" }).Status);
         Assert.Equal("/private", Map(Post(b, "/intended"))["to"]);
         Assert.Equal("/", Map(Post(b, "/intended"))["to"]);
         Assert.Equal("/home", Map(Post(b, "/intended", """{ "to": "/home" }"""))["to"]);
@@ -529,16 +529,16 @@ public sealed class AuthPackageTests : IDisposable
     public void WebFormsNeedTheCsrfToken()
     {
         var b = new Browser(App());
-        Dictionary<string, object> form = Map(b.Get("/form"));
+        ScriptMap form = Map(b.Get("/form"));
         string token = Values.ToStr(form["token"]);
         Assert.Contains(token, Values.ToStr(form["field"]));
         Assert.Equal(419, b.Send("POST", "/post").Status);
-        Assert.Equal(200, b.Send("POST", "/post", headers: new Dictionary<string, object> { ["x-csrf-token"] = token }).Status);
-        Assert.Equal(200, b.Send("POST", "/post", headers: new Dictionary<string, object> { ["x-xsrf-token"] = token }).Status);
+        Assert.Equal(200, b.Send("POST", "/post", headers: new ScriptMap { ["x-csrf-token"] = token }).Status);
+        Assert.Equal(200, b.Send("POST", "/post", headers: new ScriptMap { ["x-xsrf-token"] = token }).Status);
         Assert.Equal(200, b.Send("POST", "/post", json: $$"""{ "_token": "{{token}}" }""").Status);
         Assert.Equal(419, b.Send("POST", "/post", json: """{ "_token": "nope" }""").Status);
         // A bearer token without a cookie isn't a browser, so there is no form to forge.
-        Assert.Equal(200, new Browser(App()).Send("POST", "/post", headers: new Dictionary<string, object> { ["authorization"] = "Bearer x" }).Status);
+        Assert.Equal(200, new Browser(App()).Send("POST", "/post", headers: new ScriptMap { ["authorization"] = "Bearer x" }).Status);
 
         var off = new Browser(App(", \"csrf\": false"));
         Assert.Equal(200, off.Send("POST", "/post").Status);
@@ -588,7 +588,7 @@ public sealed class AuthPackageTests : IDisposable
         foreach (RecordStore store in new RecordStore[] { new MemoryRecordStore(), new FileRecordStore(Path.Combine(site.Root, "records")) })
         {
             Assert.Null(store.Get("a1"));
-            store.Put("a1", new Dictionary<string, object> { ["n"] = 1.0 });
+            store.Put("a1", new ScriptMap { ["n"] = 1.0 });
             Assert.Equal(1.0, store.Get("a1")!["n"]);
             Assert.Single(store.All());
             Assert.True(store.Delete("a1"));

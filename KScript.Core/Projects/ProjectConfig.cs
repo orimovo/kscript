@@ -323,7 +323,7 @@ namespace KScript.Projects
         /// own, such as <c>"uuid": { "v": 4 }</c> or <c>"password": { "min": 12 }</c>. Arguments where a type is used
         /// (<c>password(min: 8)</c>) replace these.
         /// </summary>
-        public Dictionary<string, Dictionary<string, object>> Types { get; } = new Dictionary<string, Dictionary<string, object>>(StringComparer.Ordinal);
+        public Dictionary<string, ScriptMap> Types { get; } = new Dictionary<string, ScriptMap>(StringComparer.Ordinal);
 
         private static void ReadTypes(JsonElement e, ProjectConfig config)
         {
@@ -345,7 +345,7 @@ namespace KScript.Projects
                     config.Warnings.Add($"types.{type.Name} should be an object of rules, such as {{ \"min\": 12 }}.");
                     continue;
                 }
-                var options = (Dictionary<string, object>)KScript.Runtime.Values.FromJson(type.Value);
+                var options = (ScriptMap)KScript.Runtime.Values.FromJson(type.Value);
                 KScript.Runtime.TypeRules rules = KScript.Runtime.TypeRules.FromOptions(options, out string error);
                 string problem = error ?? rules.ProblemFor(name, $"types.{name}");
                 if (problem != null)
