@@ -288,14 +288,59 @@ namespace KScript.Syntax.Text
         public static bool IsEscape(string text, int pos, int limit, char quote) =>
             quote == '"' && pos + 1 < limit && text[pos] == '\\' && (text[pos + 1] == '"' || text[pos + 1] == '\\');
 
-        /// <summary>The offset of the quote that closes the string opened at <paramref name="open"/>, or -1.</summary>
-        public static int Close(string text, int open, int limit)
+        /// <summary>
+        /// The offset of the quote that closes the string opened at <paramref name="open"/>, or -1. In "double quotes"
+        /// a <c>{ }</c> that closes on its line is skipped whole, so a string inside it doesn't end the outer one:
+        /// <c>"{ @dim("x {$y}") }"</c> is one string.
+        /// </summary>
+        public static int Close(string text, int open, int limit) => Close(text, open, limit, false);
+
+        /// <summary>
+        /// <see cref="Close(string, int, int)"/>, giving up (-1) at a new line when <paramref name="oneLine"/> is set, so
+        /// a quote that doesn't close inside a { } never scans past its line: reading stays linear in the text.
+        /// </summary>
+        private static int Close(string text, int open, int limit, bool oneLine)
         {
             char quote = text[open];
             for (int i = open + 1; i < limit; i++)
             {
-                if (IsEscape(text, i, limit, quote)) i++;
-                else if (text[i] == quote) return i;
+                char c = text[i];
+                if (c == quote) return i;
+                if (oneLine && c == '\n') return -1;
+                if (c == '\\' && IsEscape(text, i, limit, quote)) i++;
+                else if (c == '{' && quote == '"')
+                {
+                    if (i + 1 < limit && text[i + 1] == '{')
+                    {
+                        i++;
+                        continue;
+                    }
+                    int end = InterpolationEnd(text, i, limit);
+                    if (end > 0) i = end;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// The offset of the } that closes the <c>{ }</c> opening at <paramref name="open"/> inside "double quotes",
+        /// skipping strings and brackets in it; -1 when it doesn't close on its line, so the text is read as it always was.
+        /// </summary>
+        public static int InterpolationEnd(string text, int open, int limit)
+        {
+            int depth = 0;
+            for (int i = open; i < limit; i++)
+            {
+                char c = text[i];
+                if (c == '\n') return -1;
+                if (c == '\\' && IsEscape(text, i, limit, '"')) i++; // \" is the outer string's escaped quote: "{ \"a\" }"
+                else if (c is '"' or '\'')
+                {
+                    i = Close(text, i, limit, true);
+                    if (i < 0) return -1;
+                }
+                else if (c == '{') depth++;
+                else if (c == '}' && --depth == 0) return i;
             }
             return -1;
         }

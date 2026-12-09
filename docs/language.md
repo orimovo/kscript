@@ -45,6 +45,15 @@ $route = '/users/{id}' // text with braces of its own goes in single quotes
 
 A `{ }` in double quotes always holds an expression, whatever it opens with: a variable, a command, a type (`{ Order->count() }`), a number or a bracketed sum. Text with braces of its own, such as a route (`'/users/{id}'`), a pattern (`'\d{3}'`), CSS or translation text (`'Hello {name}'`), goes in single quotes, or doubles them: `"/users/{{id}}"`. The text given to `@sql` is the one exception: its `{ }` are sent as parameters, never pasted in (see [Data](data.md)).
 
+A `{ }` can hold a double-quoted string of its own, with its own `{ }`, and the outer string carries on after it:
+
+```kscript
+echo "{ @bold($name) } { @dim("· {$title}") }" // the inner string fills in $title
+echo "{ $count == 1 ? 'one cell' : "{$count} cells" } alive"
+```
+
+The inner string has to close on the same line as its `{ }`. A `{ }` that never closes is still an error, and the string around it is read as it always was.
+
 ## Expressions
 
 `+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.` and `?->` (null for a null value: `$user?.name`, `$user?->greet()`), `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals (a list becomes a set with `as set`), `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
