@@ -1,6 +1,7 @@
 {
 "--nufHIWa-FPOWyuNYUW38":"Переменная окружения или значение по умолчанию, если она не задана.",
 "-1jqs42N7TIGT8YofvFNUs":"Значение, которое получил @encrypt(). Текст, который был изменён или зашифрован другим KSCRIPT_SECRET, является Format…",
+"-CeTDvC0au5zO1Gu1uSwf_":"Файл сертификата относительно kscript.json: PEM (fullchain.pem, .crt), сертификаты в котором после первого…",
 "-K6zt7LCxU1C_yxt51PCV5":"Максимальное время, которое может длиться одна попытка, например 30s или 5m. По истечении попытка прерывается с ошибкой JobTimeout…",
 "-LMM4RTxCj_pj9F8N3p5my":"Входит в систему пользователя: сессия получает новый идентификатор и пользователя. remember оставляет пользователя в системе на http.auth.remember…",
 "-Mech_Mad_8r3JSKLEwK1g":"Описывает структуру данных, например ответа API. ->convert(from: json, as: Repo), Repo($data), <let…",
@@ -650,6 +651,7 @@
 "i8Qd8rN3VILj2WLmDApVaq":"Поле ввода, связанное с переменной. on:, trim: и as: определяют, когда и как сохраняется введённое значение, как и в случае с…",
 "iImdTXWnMRzl84ysSd2FlM":"команда в KScript.Data",
 "iMvQL0ovhJdGOvF-Ql5ppR":"Читает текст, записанный в формате: сокращение для ->convert(from: type). ->from(type: csv, not header) читает csv…",
+"iOrYYThShAltnd08sAh-yn":"Файл закрытого ключа сертификата PEM (privkey.pem) относительно kscript.json. Не указывайте его, если ключ…",
 "iR3ZIbSwpwsyuAMgNpKwIq":"метод logger",
 "iYTmbtheEtH4Cz_rW5TjXa":"Установленные исходные библиотеки по имени папки. kscript lib add записывает точную ревизию; kscript lib restore…",
 "iYVksZFtVrdATbkruaBrHX":"инструкция",
@@ -707,6 +709,7 @@
 "mQmJLhWkkTNh6auvVx6BeG":"Данные не соответствуют &lt;type&gt;. В $err.problems перечислена каждая проблема с её JSON-путём.",
 "mU2yokLNhORLNXNNR5W2Mb":"команда в KScript.Style",
 "mUON_N8iHq-sv4-XlAL_Kn":"Установите 1, чтобы сохранять цвета, когда вывод не является терминалом, например в логах CI. 0 и false отключают их.",
+"mXZsQLyEWeccFF8VEwg5Do":"Дополнительно отдавать HTTPS, на отдельном порту рядом с обычным. true использует сертификат разработки, который kscript создаёт для…",
 "maVzKrv064APTD4sZsGFIv":"В тесте действует как гость до конца теста, в самом тесте и в маршрутах, которые он вызывает через @api(/...) или…",
 "me2mIT8pjBzeX_yo-CxGRU":"Отправляет событие из live-действия live-блокам страницы. Параметр target ограничивает отправку одним ID блока.",
 "mkTCfN8EXrwe2e5qM1M8Sq":"Читает строки в случайном порядке, каждый раз новом: Quote->in_random_order()->first() .",

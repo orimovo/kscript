@@ -1,8 +1,10 @@
 {
 "-7ijLumO42Ia4cIW6J2jj7":".kscript-Dateien: eine // oder /// Kommentarzeile, die über print_width hinausläuft, wird zwischen Wörtern in eine neue Kommentarzeile umgebrochen. Aus: Kommentare bleiben wie geschrieben.",
 "-a668ajw-rjg7Ivym-fFNu":"<a href=\"#setting-serve-section\">serve</a>",
+"-njLnVdg7ivqNKI_SCkZtn":"Die Zertifikatsdatei, relativ zu kscript.json: PEM (fullchain.pem, .crt), deren Zertifikate nach dem ersten ihre Kette sind, oder PKCS#12 (.pfx, .p12). Eine erneuerte Datei wird ohne Neustart geladen. Ohne sie verwendet kscript ein Entwicklungszertifikat für localhost.",
 "0KD6du6xJYEIF6DOs8Lc8t":"Die Routendateien, relativ zum Seitenordner. Ohne diese Angabe lädt kscript serve routes.kscript und api.kscript (unter /api) bzw. deren .ks.xml-Formen.",
 "1aWZw2cBhFvFY5BL0HiWgd":"Die Adresse, von der Mails kommen, sofern @send_mail keine andere nennt: &quot;hallo@example.com&quot; oder { &quot;address&quot;: &quot;hallo@example.com&quot;, &quot;name&quot;: &quot;Shop&quot; }.",
+"1n9B0uMJKV9WEU477H3kNX":"Zusätzlich HTTPS bereitstellen, auf einem eigenen Port neben dem normalen. true verwendet ein Entwicklungszertifikat, das kscript für localhost erstellt (nie in Produktion); ein Objekt nennt dein Zertifikat. kscript serve --https und --no-https haben Vorrang.",
 "2GQN-flTCkeu__3TsC7ANO":".kscript-Dateien: else, elif, catch und finally in die Zeile der schließenden '}' setzen. Aus: sie bleiben, wo sie sind.",
 "2MPzzdd0QJQLHPaFz52oBE":"Elemente, deren Inhalt genau so bleibt, wie er geschrieben ist, zusätzlich zu &lt;pre&gt;, &lt;textarea&gt;, &lt;script&gt;, &lt;style&gt; und CDATA-Abschnitten.",
 "2QIJlgVVZo9_gmrt92rKFL":"Wird von kscript fmt und von Format Document im Editor verwendet. Hier gesetzte Werte haben Vorrang vor den Tab-Einstellungen des Editors.",
@@ -115,6 +117,7 @@
 "umPMOkxklkeM-tFiS-c4lQ":"<a href=\"#setting-config-section\">config</a>",
 "vN8Z_JCW-NNJ3Qowxu3OgK":"Das aus den Routen erzeugte OpenAPI-3.1-Dokument. kscript serve liefert /_openapi.json, /_openapi.yaml und die Seite /_api aus, außer in Produktion, sofern dies nicht auf true gesetzt ist; kscript openapi schreibt es. false schaltet die ausgelieferten Kopien überall ab.",
 "vPXpXIbMyO4mXyRjhGAi0o":"Standard-Validierungsregeln für eingebaute Typen. Argumente an der Stelle, wo ein Typ verwendet wird, können diese Standards überschreiben.",
+"wLNonpfktsP0pLGYwnYbRl":"Die Datei mit dem privaten Schlüssel eines PEM-Zertifikats (privkey.pem), relativ zu kscript.json. Lass sie weg, wenn der Schlüssel in der Zertifikatsdatei steckt.",
 "wjHp66hyNSV2Op4xhexyqi":"Die größte Anzahl Bytes, die der Body einer Anfrage ohne Dateien haben darf (ein Formular-Post, JSON oder reiner Text): eine Zahl in Bytes oder Text wie \"4MB\". Eine größere Anfrage wird mit 413 beantwortet.",
 "xBQAqkC3bvBFIhIF0WZPrj":"Der öffentliche HTTPS-Ursprung für Passkeys oder http://localhost mit optionalem Entwicklungsport. Wenn du dies setzt, werden Passkeys aktiviert.",
 "xQNX0zqIb762Rf1SGwoNMr":"Das Skript, das die App ausführt, relativ zu kscript.json. Meist eines, das KScript.UI importiert und ein Window { } enthält (&lt;KScript.Window&gt; als Wurzel einer XML-Datei).",

@@ -96,6 +96,9 @@ namespace KScript.Pages
         /// </summary>
         public string ServerHeader { get; set; }
 
+        /// <summary>serve.https: HTTPS on its own port next to plain HTTP; null for plain HTTP only.</summary>
+        public ServeHttps Https { get; set; }
+
         /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -484,17 +487,40 @@ namespace KScript.Pages
                 o.AddServerHeader = false;
                 if (host == "localhost") o.ListenLocalhost(port);
                 else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port);
+                if (site.Https is ServeHttps https)
+                {
+                    // The same certificate, chain and ALPN as the lean server's, for tests that compare the two.
+                    void Tls(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions listen)
+                    {
+                        listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+                        listen.UseHttps(new Microsoft.AspNetCore.Server.Kestrel.Https.TlsHandshakeCallbackOptions
+                        {
+                            OnConnection = _ => ValueTask.FromResult(https.Certificates.Options),
+                        });
+                    }
+                    if (host == "localhost") o.ListenLocalhost(https.Port, Tls);
+                    else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), https.Port, Tls);
+                }
             });
             // kscript serve's own HTTP/1.1 server answers in Kestrel's place (see LeanServer); Kestrel stays for tests
             // that compare the two.
-            if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port));
+            if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port, site.Https));
 
             var app = builder.Build();
             using var reload = reloadRoot == null ? null : new BrowserReload(reloadRoot);
             var types = new FileExtensionContentTypeProvider();
 
+            ServeHttps redirect = site.Https?.Redirect == true ? site.Https : null;
             app.Run(async http =>
             {
+                if (redirect != null && !http.Request.IsHttps)
+                {
+                    // serve.https.redirect: plain HTTP only points the way to HTTPS.
+                    http.Response.StatusCode = 308;
+                    http.Response.Headers.Location = redirect.RedirectTarget(http.Request.Host.Value, http.Request.PathBase, http.Request.Path, http.Request.QueryString.Value);
+                    http.Response.ContentLength = 0;
+                    return;
+                }
                 if (reload != null && await reload.TryHandleAsync(http, app.Lifetime.ApplicationStopping)) return;
                 var liveStream = LiveActionStream.Negotiate(http, site.ServerHeader);
                 string revision = reload?.Revision;
@@ -571,6 +597,7 @@ namespace KScript.Pages
             });
 
             string url = host == "localhost" ? $"http://localhost:{port}" : $"http://{host}:{port}";
+            string secureUrl = site.Https == null ? null : host == "localhost" ? $"https://localhost:{site.Https.Port}" : $"https://{host}:{site.Https.Port}";
             try
             {
                 await app.StartAsync(stop);
@@ -578,7 +605,11 @@ namespace KScript.Pages
                 if (onStarted == null && cli != null)
                 {
                     cli.NewLine();
-                    cli.Info($"Serving [{site.Root}] on [{url}].");
+                    cli.Info(secureUrl == null ? $"Serving [{site.Root}] on [{url}]." : $"Serving [{site.Root}] on [{url}] and [{secureUrl}].");
+                    if (site.Https is ServeHttps https)
+                        cli.Comment(https.Certificates.Development
+                            ? "  HTTPS uses a development certificate for localhost: browsers warn about it until you trust it, or name your own with serve.https.cert."
+                            : $"  HTTPS certificate: {HttpsCertificates.Describe(https.Certificates.Certificate)}{(https.Redirect ? "; plain HTTP redirects to it" : string.Empty)}.");
                     cli.NewLine();
                     cli.Comment("  Press Ctrl+C to stop the server");
                     cli.NewLine();

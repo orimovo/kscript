@@ -315,29 +315,40 @@ async function manifestCompletions(folder) {
   await suggests('"uuid":{', 'v', 'Option for uuid');
 }
 
+// The JSON service's completion labels at the caret in kscript.json, once it offers every label wanted: it answers
+// once it has loaded the schema, and until then only other extensions' items come back.
+async function kscriptJsonLabelsAt(file, text, caret, wanted) {
+  const doc = await vscode.workspace.openTextDocument(file);
+  const editor = await vscode.window.showTextDocument(doc);
+  await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), text.replace(caret, '')));
+  const position = doc.positionAt(text.indexOf(caret));
+  let labels = [];
+  try {
+    return await waitFor(async () => {
+      const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, position);
+      labels = result.items.map((item) => (typeof item.label === 'string' ? item.label : item.label.label));
+      return wanted.every((label) => labels.includes(label)) && labels;
+    }, `${wanted.join(', ')} in ${text}`, 30000);
+  } catch (error) {
+    throw new Error(`${error.message}; offered: ${labels.join(', ')}`);
+  }
+}
+
+// Puts kscript.json back as it was after a test that typed into it.
+async function restoreFile(file, before) {
+  const doc = await vscode.workspace.openTextDocument(file);
+  const editor = await vscode.window.showTextDocument(doc);
+  await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), before));
+  await doc.save();
+}
+
 // http.server_header in kscript.json: VS Code's JSON service offers the key and each value it may hold, at every
 // caret position and with any spacing after the colon, from the extension's schema.
 async function serverHeaderCompletions(folder) {
   const file = path.join(folder, 'kscript.json');
   const before = fs.readFileSync(file, 'utf8');
+  const labelsAt = (text, caret, wanted) => kscriptJsonLabelsAt(file, text, caret, wanted);
   try {
-    // The JSON service answers once it has loaded the schema; until then only other extensions' items come back.
-    async function labelsAt(text, caret, wanted) {
-      const doc = await vscode.workspace.openTextDocument(file);
-      const editor = await vscode.window.showTextDocument(doc);
-      await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), text.replace(caret, '')));
-      const position = doc.positionAt(text.indexOf(caret));
-      let labels = [];
-      try {
-        return await waitFor(async () => {
-          const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, position);
-          labels = result.items.map((item) => (typeof item.label === 'string' ? item.label : item.label.label));
-          return wanted.every((label) => labels.includes(label)) && labels;
-        }, `${wanted.join(', ')} in ${text}`, 30000);
-      } catch (error) {
-        throw new Error(`${error.message}; offered: ${labels.join(', ')}`);
-      }
-    }
     // The key, among http's settings.
     for (const text of ['{ "http": { ‸ } }', '{"http":{‸}}', '{ "http": { "timeout": 30, ‸ } }']) {
       const labels = await labelsAt(text, '‸', ['server_header']);
@@ -358,10 +369,40 @@ async function serverHeaderCompletions(folder) {
         assert.ok(labels.includes(value), `${value} offered for an environment: ${labels.join(', ')}`);
     }
   } finally {
-    const doc = await vscode.workspace.openTextDocument(file);
-    const editor = await vscode.window.showTextDocument(doc);
-    await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), before));
-    await doc.save();
+    await restoreFile(file, before);
+  }
+}
+
+// serve.https in kscript.json: the key among serve's settings, true/false or an object for its value, and each of
+// the object's settings, at every caret position and spacing.
+async function serveHttpsCompletions(folder) {
+  const file = path.join(folder, 'kscript.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const labelsAt = (text, caret, wanted) => kscriptJsonLabelsAt(file, text, caret, wanted);
+  const settings = ['enabled', 'port', 'cert', 'key', 'password_env', 'redirect'];
+  try {
+    for (const text of ['{ "serve": { ‸ } }', '{"serve":{‸}}', '{ "serve": { "port": 8080, ‸ } }']) {
+      const labels = await labelsAt(text, '‸', ['https']);
+      assert.ok(labels.includes('https'), `https offered in ${text}: ${labels.join(', ')}`);
+    }
+    for (const spacing of ['', ' ', '   ', '\t']) {
+      const text = `{ "serve": { "https":${spacing}‸ } }`;
+      const labels = await labelsAt(text, '‸', ['true', 'false']);
+      for (const value of ['true', 'false'])
+        assert.ok(labels.includes(value), `${value} offered after "https":${JSON.stringify(spacing)}: ${labels.join(', ')}`);
+    }
+    for (const text of ['{ "serve": { "https": { ‸ } } }', '{"serve":{"https":{‸}}}', '{ "serve": { "https": { "port": 443, ‸ } } }']) {
+      const labels = await labelsAt(text, '‸', ['cert', 'key', 'redirect']);
+      for (const setting of settings.filter((name) => !text.includes(`"${name}"`)))
+        assert.ok(labels.includes(setting), `${setting} offered in ${text}: ${labels.join(', ')}`);
+    }
+    for (const spacing of ['', ' ', '\t']) {
+      const text = `{ "serve": { "https": { "redirect":${spacing}‸ } } }`;
+      const labels = await labelsAt(text, '‸', ['true', 'false']);
+      assert.ok(labels.includes('true') && labels.includes('false'), `true and false offered for redirect: ${labels.join(', ')}`);
+    }
+  } finally {
+    await restoreFile(file, before);
   }
 }
 
@@ -584,6 +625,7 @@ async function run() {
   await interpolatedLinks(folder);
   await manifestCompletions(folder);
   await serverHeaderCompletions(folder);
+  await serveHttpsCompletions(folder);
   await debugsScripts(folder);
   await showsBuiltInDocs(folder);
   await makesFromTheMakeView(folder);
