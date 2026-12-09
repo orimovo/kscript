@@ -78,8 +78,8 @@ public class WebCoverageTests
 
         Assert.Equal(405, (await Handle(site, "GET", "/_ks/live")).Status);
         Assert.Equal(409, (await Handle(site, "POST", "/_ks/live", "{\"page\":\"/\",\"block\":\"c\",\"handler\":0,\"state\":\"abc.%%%\"}", "application/json")).Status);
-        Assert.Contains("Invalid live request", Assert.Throws<PageException>(() => PageServer.HandleLive(new PageSite(site.Root), "{ nope", new Dictionary<string, object>())).Message);
-        Assert.Equal(404, PageServer.HandleLive(new PageSite(site.Root), "{\"page\":\"/missing\",\"block\":\"c\",\"handler\":0}", new Dictionary<string, object>()).Status);
+        Assert.Contains("Invalid live request", Assert.Throws<PageException>(() => PageServer.HandleLive(new PageSite(site.Root), "{ nope", new ScriptMap())).Message);
+        Assert.Equal(404, PageServer.HandleLive(new PageSite(site.Root), "{\"page\":\"/missing\",\"block\":\"c\",\"handler\":0}", new ScriptMap()).Status);
     }
 
     [Fact]
@@ -252,8 +252,8 @@ public class WebCoverageTests
 
         var m = System.Text.RegularExpressions.Regex.Match(html, "data-ks-state=\"([^\"]*)\"");
         string state = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
-        string json = Values.ToJson(new Dictionary<string, object> { ["page"] = "/index", ["block"] = "b", ["handler"] = 0d, ["state"] = state });
-        PageResult failed = PageServer.HandleLive(new PageSite(site.Root), json, new Dictionary<string, object>());
+        string json = Values.ToJson(new ScriptMap { ["page"] = "/index", ["block"] = "b", ["handler"] = 0d, ["state"] = state });
+        PageResult failed = PageServer.HandleLive(new PageSite(site.Root), json, new ScriptMap());
         Assert.Equal(500, failed.Status);
         Assert.Contains("nope", failed.Body);
     }
@@ -298,9 +298,9 @@ public class WebCoverageTests
         Assert.Contains(" class=\"box 1\" id=\"l\"", html);
 
         string state = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, "data-ks-state=\"([^\"]*)\"").Groups[1].Value);
-        string json = Values.ToJson(new Dictionary<string, object> { ["page"] = "/index", ["block"] = "l", ["handler"] = 0d, ["state"] = state, ["args"] = "e30=.forged" });
-        Assert.Equal(409, PageServer.HandleLive(new PageSite(site.Root), json, new Dictionary<string, object>()).Status);
-        string stale = Values.ToJson(new Dictionary<string, object> { ["page"] = "/index", ["block"] = "l", ["handler"] = 99d, ["state"] = state });
-        Assert.Equal(409, PageServer.HandleLive(new PageSite(site.Root), stale, new Dictionary<string, object>()).Status);
+        string json = Values.ToJson(new ScriptMap { ["page"] = "/index", ["block"] = "l", ["handler"] = 0d, ["state"] = state, ["args"] = "e30=.forged" });
+        Assert.Equal(409, PageServer.HandleLive(new PageSite(site.Root), json, new ScriptMap()).Status);
+        string stale = Values.ToJson(new ScriptMap { ["page"] = "/index", ["block"] = "l", ["handler"] = 99d, ["state"] = state });
+        Assert.Equal(409, PageServer.HandleLive(new PageSite(site.Root), stale, new ScriptMap()).Status);
     }
 }

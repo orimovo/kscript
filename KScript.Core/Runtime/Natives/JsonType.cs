@@ -76,7 +76,7 @@ namespace KScript.Runtime
             try
             {
                 using var doc = System.Text.Json.JsonDocument.Parse(s);
-                return (new NativeText("json", s.Trim(), new Dictionary<string, object> { ["value"] = Values.FromJson(doc.RootElement) }), null);
+                return (new NativeText("json", s.Trim(), new ScriptMap { ["value"] = Values.FromJson(doc.RootElement) }), null);
             }
             catch (System.Text.Json.JsonException e)
             {

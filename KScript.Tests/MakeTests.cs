@@ -351,7 +351,7 @@ public class ScaffolderTests
         Assert.Contains("<let name=\"id\" value=\"$request.params.id\" />", page);
         Assert.Contains("title=\"People\"", page);
 
-        var request = new Dictionary<string, object> { ["params"] = new Dictionary<string, object> { ["id"] = "42" } };
+        var request = new ScriptMap { ["params"] = new ScriptMap { ["id"] = "42" } };
         Assert.Contains("<p>id: 42</p>", site.Render("people/[id].html", request).Body);
     }
 

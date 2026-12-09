@@ -28,7 +28,7 @@ namespace KScript.Runtime
             private sealed class Drawing
             {
                 public string Kind;
-                public Dictionary<string, object> Symbols;
+                public ScriptMap Symbols;
                 public List<Word> Words = new List<Word>();
                 public List<(int A, int B)> Links = new List<(int, int)>();
             }
@@ -38,11 +38,11 @@ namespace KScript.Runtime
                 object mask = Values.Unwrap(given);
                 RecordType maskType = mask as RecordType ?? (mask as Record)?.Type;
                 if (maskType is not { IsMask: true }) throw call.Error(MaskContract.NotAMask(Values.Describe(given), taker), ErrorTypes.Argument);
-                if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new Dictionary<string, object>());
-                if (mask is not Dictionary<string, object> fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue) || Values.Unwrap(layoutValue) is not string layout)
+                if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new ScriptMap());
+                if (mask is not ScriptMap fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue) || Values.Unwrap(layoutValue) is not string layout)
                     throw call.Error($"{maskType.Name}: {MaskContract.LayoutIsText}", ErrorTypes.Argument);
-                var drawing = new Drawing { Kind = maskType.Name, Symbols = new Dictionary<string, object>(StringComparer.Ordinal) };
-                if (fields.TryGetValue(MaskContract.Symbols, out object symbolsValue) && Values.Unwrap(symbolsValue) is Dictionary<string, object> symbols)
+                var drawing = new Drawing { Kind = maskType.Name, Symbols = new ScriptMap(StringComparer.Ordinal) };
+                if (fields.TryGetValue(MaskContract.Symbols, out object symbolsValue) && Values.Unwrap(symbolsValue) is ScriptMap symbols)
                     foreach (var entry in symbols) drawing.Symbols[entry.Key] = entry.Value;
                 List<List<string[]>> layers = MaskLayout.Layers(layout);
                 if (layers.Count != 1) throw call.Error($"{drawing.Kind}: a graph is drawn on one layer, with no blank lines in its layout.", ErrorTypes.Argument);
@@ -133,7 +133,7 @@ namespace KScript.Runtime
                         string text => text.Select(ch => (object)ch.ToString()).ToList(),
                         _ => throw call.Error($"grid: each row is a list of cells or a line of text, not {Values.Describe(row)}.", ErrorTypes.Argument),
                     });
-                Dictionary<string, object> Point(int r, int c) => new Dictionary<string, object>(StringComparer.Ordinal) { ["row"] = (double)r, ["column"] = (double)c };
+                ScriptMap Point(int r, int c) => new ScriptMap(StringComparer.Ordinal) { ["row"] = (double)r, ["column"] = (double)c };
                 GraphValue result = GraphValue.Of();
                 for (int r = 0; r < rows.Count; r++)
                     for (int c = 0; c < rows[r].Count; c++)
@@ -274,7 +274,7 @@ namespace KScript.Runtime
                 (x, y) => (-x, y), (x, y) => (x, -y), (x, y) => (y, x), (x, y) => (-y, -x),
             };
 
-            private static Dictionary<int, (double, double)> Pinned(CallContext call, GraphValue.Indexed g, Dictionary<int, (double X, double Y)> places, Dictionary<string, object> pins)
+            private static Dictionary<int, (double, double)> Pinned(CallContext call, GraphValue.Indexed g, Dictionary<int, (double X, double Y)> places, ScriptMap pins)
             {
                 var wanted = new List<(int Node, double X, double Y)>();
                 foreach (var pin in pins)
@@ -284,7 +284,7 @@ namespace KScript.Runtime
                     if (!places.ContainsKey(node)) throw call.Error($"pin: {pin.Key} has no place to move.", ErrorTypes.Argument);
                     (double x, double y) = Values.Unwrap(pin.Value) switch
                     {
-                        Dictionary<string, object> at when at.ContainsKey("x") && at.ContainsKey("y") => (Values.ToNumber(at["x"], "x"), Values.ToNumber(at["y"], "y")),
+                        ScriptMap at when at.ContainsKey("x") && at.ContainsKey("y") => (Values.ToNumber(at["x"], "x"), Values.ToNumber(at["y"], "y")),
                         List<object> { Count: 2 } pair => (Values.ToNumber(pair[0], "x"), Values.ToNumber(pair[1], "y")),
                         _ => throw call.Error($"pin: {pin.Key} goes at a place such as {{ x: 47, y: 30 }}, not {Values.Describe(pin.Value)}.", ErrorTypes.Argument),
                     };
@@ -384,9 +384,9 @@ namespace KScript.Runtime
                     if (k == order.Count)
                     {
                         if (!seen.Add(string.Join(",", assigned.OrderBy(i => i)))) return;
-                        var nodes = new Dictionary<string, object>(StringComparer.Ordinal);
+                        var nodes = new ScriptMap(StringComparer.Ordinal);
                         for (int p = 0; p < names.Count; p++) nodes[names[p]] = g.Nodes[assigned[p]];
-                        found.Add(new Dictionary<string, object>(StringComparer.Ordinal) { ["kind"] = kind, ["nodes"] = nodes });
+                        found.Add(new ScriptMap(StringComparer.Ordinal) { ["kind"] = kind, ["nodes"] = nodes });
                         return;
                     }
                     int pattern = order[k];

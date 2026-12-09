@@ -148,7 +148,7 @@ namespace KScript.AI
                 return new AiBlock { Kind = AiBlockKind.ToolResult, Id = use.Id, Text = $"There is no tool called {use.Name}.", IsError = true };
             try
             {
-                var named = new Dictionary<string, object>();
+                var named = new ScriptMap();
                 if (use.Input.ValueKind == JsonValueKind.Object)
                 {
                     foreach (JsonProperty p in use.Input.EnumerateObject())

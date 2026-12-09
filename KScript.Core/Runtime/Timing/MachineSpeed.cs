@@ -94,7 +94,7 @@ namespace KScript.Runtime.Timing
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static double Work()
         {
-            var map = new Dictionary<string, object>(StringComparer.Ordinal);
+            var map = new ScriptMap(StringComparer.Ordinal);
             var list = new List<object>();
             var text = new StringBuilder();
             IStep[] steps = { new Add(), new Half() };

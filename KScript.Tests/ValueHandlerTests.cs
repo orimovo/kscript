@@ -43,16 +43,16 @@ public class ValueHandlerTests
         System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, name + "=\"([^\"]*)\"").Groups[1].Value);
 
     private static PageResult Event(TempSite site, int handler, string html) =>
-        PageServer.HandleLive(new PageSite(site.Root), Values.ToJson(new Dictionary<string, object>
+        PageServer.HandleLive(new PageSite(site.Root), Values.ToJson(new ScriptMap
         {
             ["page"] = "/index",
             ["block"] = "c",
             ["handler"] = (double)handler,
             ["state"] = Attr(html, "data-ks-state"),
             ["args"] = Attr(html, "data-ks-args-" + handler) is { Length: > 0 } args ? args : null,
-            ["binds"] = new Dictionary<string, object>(),
-            ["event"] = new Dictionary<string, object>(),
-        }), new Dictionary<string, object>());
+            ["binds"] = new ScriptMap(),
+            ["event"] = new ScriptMap(),
+        }), new ScriptMap());
 
     [Fact]
     public void A_page_handler_flips_a_bool_and_calls_a_method()

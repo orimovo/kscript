@@ -29,7 +29,7 @@ namespace KScript.Runtime
         public string Root { get; set; }
 
         /// <summary>Settings used when no file sets them.</summary>
-        public Dictionary<string, object> Defaults { get; set; }
+        public ScriptMap Defaults { get; set; }
 
         /// <summary>Settings that must be set, by path (database.host); a missing one is an error.</summary>
         public List<string> Required { get; set; } = new List<string>();
@@ -91,13 +91,13 @@ namespace KScript.Runtime
         public static readonly string[] ScriptNames = { "config.kscript", "config.ks.xml" };
 
         /// <summary>The settings and the sources they came from, later sources winning.</summary>
-        public static (Dictionary<string, object> Values, List<ConfigSource> Sources, string Environment) Load(ConfigOptions options, KScriptHost host, string directory)
+        public static (ScriptMap Values, List<ConfigSource> Sources, string Environment) Load(ConfigOptions options, KScriptHost host, string directory)
         {
             var loaded = LoadWithEnvironment(options, host, directory);
             return (loaded.Values, loaded.Sources, loaded.Environment);
         }
 
-        internal static (Dictionary<string, object> Values, List<ConfigSource> Sources, string Environment, Dictionary<string, string> Env) LoadWithEnvironment(ConfigOptions options, KScriptHost host, string directory)
+        internal static (ScriptMap Values, List<ConfigSource> Sources, string Environment, Dictionary<string, string> Env) LoadWithEnvironment(ConfigOptions options, KScriptHost host, string directory)
         {
             string environment = Clean(options.Environment) ?? Clean(System.Environment.GetEnvironmentVariable("KSCRIPT_ENV"));
             if (environment != null && !Regex.IsMatch(environment, @"^[A-Za-z0-9_.\-]+$"))
@@ -149,7 +149,7 @@ namespace KScript.Runtime
             {
                 if (environmentMerged) return;
                 environmentMerged = true;
-                if (EnvironmentSettings(host) is Dictionary<string, object> provided)
+                if (EnvironmentSettings(host) is ScriptMap provided)
                 {
                     Merge(values, CopySettings(provided));
                     sources.Add(new ConfigSource { Name = "environment " + (environment ?? string.Empty), Kind = "environment" });
@@ -175,7 +175,7 @@ namespace KScript.Runtime
                 else parsed = ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path), fileName);
                 if (layer.Kind == ConfigLayerKind.Manifest) parsed = ManifestSection(parsed, fileName);
                 if (parsed == null) { sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" }); continue; }
-                if (parsed is not Dictionary<string, object> map)
+                if (parsed is not ScriptMap map)
                     throw new KScriptException($"{Describe(layer, fileName)} should hold settings by name (a map), but holds {Values.Describe(parsed)}.", ErrorTypes.Config);
                 Merge(values, CopySettings(map));
                 sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" });
@@ -190,7 +190,7 @@ namespace KScript.Runtime
                 }
                 // Only real environment variables here, not values exported from .env files.
                 pairs = pairs.Where(p => !dotenv.ContainsKey(p.Key) || dotenv[p.Key] != p.Value).OrderBy(p => p.Key, StringComparer.Ordinal).ToList();
-                Dictionary<string, object> fromEnvironment = FromPairs(pairs, options.Prefix);
+                ScriptMap fromEnvironment = FromPairs(pairs, options.Prefix);
                 if (fromEnvironment.Count > 0)
                 {
                     Merge(values, fromEnvironment);
@@ -211,11 +211,11 @@ namespace KScript.Runtime
         /// The settings the run environment gives (<see cref="KScript.Projects.RunEnvironments.ConfigVariable"/>, JSON
         /// that KScript.Run sets before the script runs), or null.
         /// </summary>
-        private static Dictionary<string, object> EnvironmentSettings(KScriptHost host)
+        private static ScriptMap EnvironmentSettings(KScriptHost host)
         {
             string json = host.HideEnvironment ? null : System.Environment.GetEnvironmentVariable(KScript.Projects.RunEnvironments.ConfigVariable);
             if (string.IsNullOrWhiteSpace(json)) return null;
-            try { return Values.ParseJson(json) as Dictionary<string, object>; }
+            try { return Values.ParseJson(json) as ScriptMap; }
             catch (KScriptException) { return null; }
         }
 
@@ -234,7 +234,7 @@ namespace KScript.Runtime
         /// <summary>The "config" section of kscript.json or kscript.&lt;env&gt;.json. An environment's file holds nothing else.</summary>
         private static object ManifestSection(object parsed, string fileName)
         {
-            if (parsed is not Dictionary<string, object> manifest)
+            if (parsed is not ScriptMap manifest)
                 throw new KScriptException($"{fileName} should hold an object, such as {{ \"config\": {{ \"app\": {{ \"name\": \"Shop\" }} }} }}.", ErrorTypes.Config);
             if (!IsProjectManifest(fileName))
             {
@@ -360,20 +360,20 @@ namespace KScript.Runtime
         }
 
         /// <summary>A new settings map: names are looked up without regard to case.</summary>
-        internal static Dictionary<string, object> NewMap() => new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        internal static ScriptMap NewMap() => new ScriptMap(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Copies settings into config maps, whose names are looked up without regard to case.</summary>
-        internal static Dictionary<string, object> CopySettings(Dictionary<string, object> map) => (Dictionary<string, object>)Copied(map);
+        internal static ScriptMap CopySettings(ScriptMap map) => (ScriptMap)Copied(map);
 
         private static object Copied(object value) => value switch
         {
-            Dictionary<string, object> map => map.Aggregate(NewMap(), (m, kv) => { m[kv.Key] = Copied(kv.Value); return m; }),
+            ScriptMap map => map.Aggregate(NewMap(), (m, kv) => { m[kv.Key] = Copied(kv.Value); return m; }),
             List<object> list => list.Select(Copied).ToList(),
             _ => value,
         };
 
         /// <summary>Environment variables as settings: the prefix is removed, __ nests (APP_DATABASE__HOST is database.host) and names are lower-cased.</summary>
-        private static Dictionary<string, object> FromPairs(IEnumerable<KeyValuePair<string, string>> pairs, string prefix)
+        private static ScriptMap FromPairs(IEnumerable<KeyValuePair<string, string>> pairs, string prefix)
         {
             var map = NewMap();
             foreach (var pair in pairs)
@@ -381,10 +381,10 @@ namespace KScript.Runtime
                 if (!pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
                 string[] parts = pair.Key.Substring(prefix.Length).Split("__", StringSplitOptions.RemoveEmptyEntries).Select(p => p.ToLowerInvariant()).ToArray();
                 if (parts.Length == 0) continue;
-                Dictionary<string, object> target = map;
+                ScriptMap target = map;
                 for (int i = 0; i < parts.Length - 1; i++)
                 {
-                    if (!(target.TryGetValue(parts[i], out object next) && next is Dictionary<string, object> nested))
+                    if (!(target.TryGetValue(parts[i], out object next) && next is ScriptMap nested))
                     {
                         nested = NewMap();
                         target[parts[i]] = nested;
@@ -408,18 +408,18 @@ namespace KScript.Runtime
         }
 
         /// <summary>Layers <paramref name="over"/> on <paramref name="target"/>: maps merge field by field, anything else replaces.</summary>
-        internal static void Merge(Dictionary<string, object> target, Dictionary<string, object> over)
+        internal static void Merge(ScriptMap target, ScriptMap over)
         {
             foreach (var kv in over)
             {
-                if (kv.Value is Dictionary<string, object> m && target.TryGetValue(kv.Key, out object existing) && existing is Dictionary<string, object> e)
+                if (kv.Value is ScriptMap m && target.TryGetValue(kv.Key, out object existing) && existing is ScriptMap e)
                     Merge(e, m);
                 else
-                    target[kv.Key] = kv.Value is Dictionary<string, object> fresh ? Copy(fresh) : kv.Value;
+                    target[kv.Key] = kv.Value is ScriptMap fresh ? Copy(fresh) : kv.Value;
             }
         }
 
-        private static Dictionary<string, object> Copy(Dictionary<string, object> map)
+        private static ScriptMap Copy(ScriptMap map)
         {
             var copy = NewMap();
             Merge(copy, map);
@@ -435,7 +435,7 @@ namespace KScript.Runtime
             {
                 switch (Values.Unwrap(value))
                 {
-                    case Dictionary<string, object> map when map.TryGetValue(part, out object next):
+                    case ScriptMap map when map.TryGetValue(part, out object next):
                         value = next;
                         break;
                     case List<object> list when int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out int index) && index < list.Count:
@@ -461,7 +461,7 @@ namespace KScript.Runtime
         private readonly KScriptHost host;
         private readonly string directory;
         private ConfigOptions options;
-        private Dictionary<string, object> values;
+        private ScriptMap values;
         private List<ConfigSource> sources;
         private string environment;
         private bool IsShared { get; init; }
@@ -540,7 +540,7 @@ namespace KScript.Runtime
 
         public string TypeName => KType.Config;
 
-        public Dictionary<string, object> Values
+        public ScriptMap Values
         {
             get
             {
@@ -626,7 +626,7 @@ namespace KScript.Runtime
                     return true;
                 case "sources":
                     EnsureLoaded();
-                    result = sources.Select(s => (object)new Dictionary<string, object> { ["name"] = s.Name, ["path"] = s.Path, ["kind"] = s.Kind }).ToList();
+                    result = sources.Select(s => (object)new ScriptMap { ["name"] = s.Name, ["path"] = s.Path, ["kind"] = s.Kind }).ToList();
                     return true;
                 case "reload":
                     Reload(options);

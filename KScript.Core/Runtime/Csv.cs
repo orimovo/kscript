@@ -31,7 +31,7 @@ namespace KScript.Runtime
                 }
                 if (fields.Length != names.Length)
                     throw Fail(call, $"CSV row on line {line} has {fields.Length} fields and the header has {names.Length}.");
-                rows.Add(names.Zip(fields).ToDictionary(field => field.First, field => Cell(field.Second, typed), StringComparer.Ordinal));
+                rows.Add(names.Zip(fields).ToScriptMap(field => field.First, field => Cell(field.Second, typed), StringComparer.Ordinal));
             }
             return rows;
         }
@@ -157,7 +157,7 @@ namespace KScript.Runtime
         public static string Write(CallContext call, List<object> rows, IReadOnlyList<string> headers)
         {
             string[] names = headers?.ToArray();
-            if (names == null && rows.FirstOrDefault() is Dictionary<string, object> first) names = first.Keys.ToArray();
+            if (names == null && rows.FirstOrDefault() is ScriptMap first) names = first.Keys.ToArray();
             if (names != null && (names.Length == 0 || names.Any(string.IsNullOrEmpty) || names.Distinct(StringComparer.Ordinal).Count() != names.Length))
                 throw call.Error("CSV headers must be nonempty and unique.", ErrorTypes.Argument);
             var text = new StringBuilder();
@@ -166,7 +166,7 @@ namespace KScript.Runtime
             {
                 switch (Values.Unwrap(row))
                 {
-                    case Dictionary<string, object> map when names != null:
+                    case ScriptMap map when names != null:
                         Append(names.Select(key => Values.ToStr(map.GetValueOrDefault(key))));
                         break;
                     case List<object> fields when names == null || fields.Count == names.Length:

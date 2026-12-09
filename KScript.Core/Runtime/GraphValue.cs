@@ -52,7 +52,7 @@ namespace KScript.Runtime
         /// <summary>Where a node was placed, by <c>-&gt;arrange()</c>, <c>-&gt;add(x:, y:)</c> or a drawing.</summary>
         public readonly record struct Position(double X, double Y)
         {
-            public Dictionary<string, object> ToValue() => new Dictionary<string, object>(StringComparer.Ordinal) { ["x"] = X, ["y"] = Y };
+            public ScriptMap ToValue() => new ScriptMap(StringComparer.Ordinal) { ["x"] = X, ["y"] = Y };
         }
 
         private ImmutableDictionary<object, long> nodeAt;
@@ -354,9 +354,9 @@ namespace KScript.Runtime
         public override string ToString() => ToText();
 
         /// <summary>The graph as data: { directed, nodes, edges }, each edge { from, to } with its value's fields (or weight).</summary>
-        public Dictionary<string, object> ToData()
+        public ScriptMap ToData()
         {
-            var data = new Dictionary<string, object>(StringComparer.Ordinal)
+            var data = new ScriptMap(StringComparer.Ordinal)
             {
                 ["directed"] = Directed,
                 ["nodes"] = Nodes.ToList(),
@@ -364,7 +364,7 @@ namespace KScript.Runtime
             };
             if (HasPositions)
                 data["positions"] = Nodes.Where(n => PositionOf(n) != null)
-                    .Select(n => (object)new Dictionary<string, object>(StringComparer.Ordinal) { ["node"] = n, ["x"] = PositionOf(n).Value.X, ["y"] = PositionOf(n).Value.Y }).ToList();
+                    .Select(n => (object)new ScriptMap(StringComparer.Ordinal) { ["node"] = n, ["x"] = PositionOf(n).Value.X, ["y"] = PositionOf(n).Value.Y }).ToList();
             return data;
         }
 
@@ -443,7 +443,7 @@ namespace KScript.Runtime
         {
             problem = null;
             if (args.Count == 1 && args[0].Name == null && !GraphText.IsFlag(args[0].Value)) return Plain(args[0].Value, ref problem);
-            var map = new Dictionary<string, object>(StringComparer.Ordinal);
+            var map = new ScriptMap(StringComparer.Ordinal);
             foreach (ArgumentNode arg in args)
             {
                 switch (arg)
@@ -486,7 +486,7 @@ namespace KScript.Runtime
             problem = null;
             value = Values.Unwrap(value);
             if (value is GraphValue graph) return directed && !graph.Directed ? graph.WithDirection(true) : graph;
-            if (value is Dictionary<string, object> data && data.ContainsKey("edges"))
+            if (value is ScriptMap data && data.ContainsKey("edges"))
                 return FromData(data, directed, out problem);
             if (value is not List<object> items)
             {
@@ -513,7 +513,7 @@ namespace KScript.Runtime
             return result;
         }
 
-        private static GraphValue FromData(Dictionary<string, object> data, bool directed, out string problem)
+        private static GraphValue FromData(ScriptMap data, bool directed, out string problem)
         {
             problem = null;
             bool isDirected = directed || (data.TryGetValue("directed", out object d) && Values.Truthy(d));
@@ -526,18 +526,18 @@ namespace KScript.Runtime
             }
             foreach (object item in edgeItems)
             {
-                if (Values.Unwrap(item) is not Dictionary<string, object> edge || !edge.ContainsKey("from") || !edge.ContainsKey("to"))
+                if (Values.Unwrap(item) is not ScriptMap edge || !edge.ContainsKey("from") || !edge.ContainsKey("to"))
                 {
                     problem = $"each edge is a map with from and to, not {Values.Describe(item)}";
                     return null;
                 }
-                var rest = edge.Where(kv => kv.Key is not ("from" or "to")).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+                var rest = edge.Where(kv => kv.Key is not ("from" or "to")).ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
                 object value = rest.Count == 0 ? null : rest.Count == 1 && rest.ContainsKey("weight") ? rest["weight"] : rest;
                 result = result.Connect(edge["from"], edge["to"], value);
             }
             if (data.TryGetValue("positions", out object places) && Values.Unwrap(places) is List<object> placeItems)
                 foreach (object place in placeItems)
-                    if (Values.Unwrap(place) is Dictionary<string, object> p && p.TryGetValue("node", out object node) && result.Contains(node))
+                    if (Values.Unwrap(place) is ScriptMap p && p.TryGetValue("node", out object node) && result.Contains(node))
                         result = result.Place(node, new Position(Values.ToNumber(p.GetValueOrDefault("x"), "x"), Values.ToNumber(p.GetValueOrDefault("y"), "y")));
             return result;
         }
@@ -615,7 +615,7 @@ namespace KScript.Runtime
             }
             switch (Values.Unwrap(Value))
             {
-                case Dictionary<string, object> map when map.TryGetValue(name, out value):
+                case ScriptMap map when map.TryGetValue(name, out value):
                     return true;
                 case IKObject inner when inner.TryGetMember(name, out value):
                     return true;
@@ -635,13 +635,13 @@ namespace KScript.Runtime
 
         public override string ToString() => ToText();
 
-        public Dictionary<string, object> ToData()
+        public ScriptMap ToData()
         {
-            var data = new Dictionary<string, object>(StringComparer.Ordinal) { ["from"] = From, ["to"] = To };
+            var data = new ScriptMap(StringComparer.Ordinal) { ["from"] = From, ["to"] = To };
             switch (Values.Unwrap(Value))
             {
                 case null: break;
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     foreach (var kv in map) data[kv.Key] = kv.Value;
                     break;
                 default:
@@ -661,7 +661,7 @@ namespace KScript.Runtime
         /// <summary>What an edge carries, as written in its brackets: <c>57</c>, or <c>distance: 57, lit</c>.</summary>
         internal static string ValueText(object value) => Values.Unwrap(value) switch
         {
-            Dictionary<string, object> map => string.Join(", ", map.Select(kv => Values.Unwrap(kv.Value) switch
+            ScriptMap map => string.Join(", ", map.Select(kv => Values.Unwrap(kv.Value) switch
             {
                 true => kv.Key,
                 false => "not " + kv.Key,
@@ -722,7 +722,7 @@ namespace KScript.Runtime
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         /// <summary>The route as it reads: <c>London -&gt; Oxford -&gt; Bristol (131)</c>.</summary>
-        public Dictionary<string, object> ToData() => new Dictionary<string, object>(StringComparer.Ordinal)
+        public ScriptMap ToData() => new ScriptMap(StringComparer.Ordinal)
         {
             ["nodes"] = NodeList.ToList(),
             ["edges"] = EdgeList.Select(e => (object)e.ToData()).ToList(),

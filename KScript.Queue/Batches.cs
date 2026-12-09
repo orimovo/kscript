@@ -25,9 +25,9 @@ namespace KScript.Queueing
         public List<string> FailedIds { get; set; } = new List<string>();
 
         /// <summary>The then, catch and finally jobs, as a queue keeps a job; null for none.</summary>
-        public Dictionary<string, object> Then { get; set; }
-        public Dictionary<string, object> Catch { get; set; }
-        public Dictionary<string, object> Finally { get; set; }
+        public ScriptMap Then { get; set; }
+        public ScriptMap Catch { get; set; }
+        public ScriptMap Finally { get; set; }
 
         public DateTime CreatedAt { get; set; }
 
@@ -38,7 +38,7 @@ namespace KScript.Queueing
 
         public BatchRecord Copy() => FromMap(ToMap());
 
-        public Dictionary<string, object> ToMap() => new Dictionary<string, object>(StringComparer.Ordinal)
+        public ScriptMap ToMap() => new ScriptMap(StringComparer.Ordinal)
         {
             ["id"] = Id,
             ["connection"] = Connection,
@@ -56,9 +56,9 @@ namespace KScript.Queueing
         public string ToJson() => Values.ToJson(ToMap());
 
         public static BatchRecord FromJson(string json) =>
-            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A batch file isn't a JSON object.", ErrorTypes.Json);
+            Values.ParseJson(json) is ScriptMap map ? FromMap(map) : throw new KScriptException("A batch file isn't a JSON object.", ErrorTypes.Json);
 
-        public static BatchRecord FromMap(Dictionary<string, object> map)
+        public static BatchRecord FromMap(ScriptMap map)
         {
             object Get(string key) => map.TryGetValue(key, out object v) ? v : null;
             int Int(string key) => Get(key) is double d ? (int)d : 0;
@@ -70,9 +70,9 @@ namespace KScript.Queueing
                 Done = Int("done"),
                 Failed = Int("failed"),
                 FailedIds = Get("failed_ids") is List<object> ids ? ids.Select(Values.ToStr).ToList() : new List<string>(),
-                Then = Get("then") as Dictionary<string, object>,
-                Catch = Get("catch") as Dictionary<string, object>,
-                Finally = Get("finally") as Dictionary<string, object>,
+                Then = Get("then") as ScriptMap,
+                Catch = Get("catch") as ScriptMap,
+                Finally = Get("finally") as ScriptMap,
                 CreatedAt = ParseTime(Get("created_at")) ?? DateTime.UtcNow,
                 FinishedAt = ParseTime(Get("finished_at")),
             };
@@ -198,7 +198,7 @@ namespace KScript.Queueing
         public BatchRecord FindBatch(string id)
         {
             NeedBatches();
-            Dictionary<string, object> row = Rows($"SELECT {Q("payload")} FROM {Q(batches)} WHERE {Q("id")} = @p1", id).FirstOrDefault();
+            ScriptMap row = Rows($"SELECT {Q("payload")} FROM {Q(batches)} WHERE {Q("id")} = @p1", id).FirstOrDefault();
             return row == null ? null : BatchRecord.FromJson(Values.ToStr(row["payload"]));
         }
 
@@ -207,7 +207,7 @@ namespace KScript.Queueing
             NeedBatches();
             return Transaction(tx =>
             {
-                Dictionary<string, object> row = tx.Rows($"SELECT {Q("payload")} FROM {Q(batches)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
+                ScriptMap row = tx.Rows($"SELECT {Q("payload")} FROM {Q(batches)} WHERE {Q("id")} = @p1{db.Dialect.Lock("update", false)}", id).FirstOrDefault();
                 if (row == null) return null;
                 BatchRecord batch = BatchRecord.FromJson(Values.ToStr(row["payload"]));
                 change(batch);
@@ -339,7 +339,7 @@ namespace KScript.Queueing
             if (driver is not IBatchStore store) throw new KScriptException($"The {driver.Name} queue can't keep batches.", ErrorTypes.Config);
 
             var saved = new BatchRecord { Id = QueuedJob.NewId(), Connection = driver.Name, Total = batch.Jobs.Count, CreatedAt = now };
-            Dictionary<string, object> Callback(JobValue job)
+            ScriptMap Callback(JobValue job)
             {
                 if (job == null) return null;
                 QueuedJob queued = Dispatcher.Build(context, job, options.Queue, driver.Name, now);
@@ -424,7 +424,7 @@ namespace KScript.Queueing
 
         private static void Finished(IQueueDriver driver, BatchRecord batch, bool firstFailure, bool done)
         {
-            void Push(Dictionary<string, object> map)
+            void Push(ScriptMap map)
             {
                 if (map == null) return;
                 QueuedJob next = QueuedJob.FromMap(map);

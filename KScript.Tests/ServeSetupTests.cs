@@ -1,3 +1,4 @@
+using KScript;
 using KScript.Http;
 using KScript.Pages;
 using KScript.Runtime;
@@ -11,14 +12,14 @@ public class ServeSetupTests
     {
         var route = new Route { Methods = new[] { "GET" }, Pattern = new RoutePattern("/people/{id}"), Name = "people.show" };
 
-        Dictionary<string, object> first = RouteCatalog.RequestInfo(route);
+        ScriptMap first = RouteCatalog.RequestInfo(route);
         // A script that changes its request's route info...
         first["name"] = "changed";
         ((List<object>)first["methods"]).Clear();
         ((List<object>)first["parameters"]).Add("extra");
 
         // ...leaves the next request's as the route says.
-        Dictionary<string, object> second = RouteCatalog.RequestInfo(route);
+        ScriptMap second = RouteCatalog.RequestInfo(route);
         Assert.Equal("people.show", second["name"]);
         Assert.Equal(new object[] { "GET", "HEAD" }, (List<object>)second["methods"]);
         Assert.Equal(new object[] { "id" }, (List<object>)second["parameters"]);

@@ -60,7 +60,7 @@ namespace KScript.Runtime
             if (digits[0] == '0') return (null, "a country code can't start with 0");
             string code = CountryCodes.CallingCode(digits);
             if (code == null) return (null, $"+{digits.Substring(0, Math.Min(3, digits.Length))} isn't a country calling code");
-            return (new NativeText("phone", "+" + digits, new Dictionary<string, object>
+            return (new NativeText("phone", "+" + digits, new ScriptMap
             {
                 ["country_code"] = code,
                 ["national"] = digits.Substring(code.Length),

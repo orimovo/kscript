@@ -32,7 +32,7 @@ namespace KScript.Auth
 
         private readonly SignInWithSettings settings;
         private readonly object gate = new object();
-        private (double At, Dictionary<string, object> Document) discovery;
+        private (double At, ScriptMap Document) discovery;
         private (double At, List<EcKey> Keys) keys;
 
         private OpenIdClient(SignInWithSettings settings) => this.settings = settings;
@@ -59,12 +59,12 @@ namespace KScript.Auth
         /// Starts a sign-in: keeps a fresh state, nonce and PKCE verifier in the session, with where to go afterwards,
         /// and gives the provider's address to send the browser to.
         /// </summary>
-        public string Start(AuthRequest auth, string returnTo, Dictionary<string, object> extra)
+        public string Start(AuthRequest auth, string returnTo, ScriptMap extra)
         {
-            Dictionary<string, object> doc = Discovery();
+            ScriptMap doc = Discovery();
             string endpoint = Endpoint(doc, "authorization_endpoint");
             string state = AuthApp.NewSecret(), nonce = AuthApp.NewSecret(), verifier = AuthApp.NewSecret();
-            auth.Put(PendingKey, new Dictionary<string, object>
+            auth.Put(PendingKey, new ScriptMap
             {
                 ["state"] = state, ["nonce"] = nonce, ["verifier"] = verifier, ["return_to"] = SafePath(returnTo), ["expires"] = Now() + settings.Lifetime,
             });
@@ -74,7 +74,7 @@ namespace KScript.Auth
                 new("scope", string.Join(" ", new[] { "openid" }.Concat(settings.Scopes))), new("state", state), new("nonce", nonce),
                 new("code_challenge", Jose.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))), new("code_challenge_method", "S256"),
             };
-            foreach (var kv in extra ?? new Dictionary<string, object>())
+            foreach (var kv in extra ?? new ScriptMap())
             {
                 if (kv.Value == null || kv.Key is "response_type" or "client_id" or "redirect_uri" or "scope" or "state" or "nonce" or "code_challenge" or "code_challenge_method") continue;
                 query.Add(new(kv.Key, Values.ToStr(kv.Value)));
@@ -88,14 +88,14 @@ namespace KScript.Auth
         /// waiting, or it took too long) or failed (anything that didn't check out, with error saying what). return_to
         /// is where the sign-in started, always a path on this site.
         /// </summary>
-        public Dictionary<string, object> Finish(AuthRequest auth)
+        public ScriptMap Finish(AuthRequest auth)
         {
-            var pending = auth.Get(PendingKey) as Dictionary<string, object>;
+            var pending = auth.Get(PendingKey) as ScriptMap;
             if (pending != null) auth.Forget(PendingKey);
-            Dictionary<string, object> query = auth.Request.GetValueOrDefault("query") as Dictionary<string, object> ?? new Dictionary<string, object>();
+            ScriptMap query = auth.Request.GetValueOrDefault("query") as ScriptMap ?? new ScriptMap();
             string Query(string name) => AuthApp.Text(query.GetValueOrDefault(name));
             string returnTo = pending?.GetValueOrDefault("return_to") as string ?? "/";
-            Dictionary<string, object> Outcome(string status, string error = null, Dictionary<string, object> claims = null) => new Dictionary<string, object>
+            ScriptMap Outcome(string status, string error = null, ScriptMap claims = null) => new ScriptMap
             {
                 ["status"] = status, ["return_to"] = returnTo, ["error"] = error,
                 ["sub"] = claims?.GetValueOrDefault("sub"), ["name"] = claims?.GetValueOrDefault("name") as string,
@@ -107,10 +107,10 @@ namespace KScript.Auth
             if (Query("code") is not { Length: > 0 } code) return Outcome("failed", "no_code");
             try
             {
-                Dictionary<string, object> doc = Discovery();
-                Dictionary<string, object> tokens = Exchange(doc, code, (string)pending["verifier"]);
+                ScriptMap doc = Discovery();
+                ScriptMap tokens = Exchange(doc, code, (string)pending["verifier"]);
                 if (tokens.GetValueOrDefault("id_token") is not string idToken) return Outcome("failed", "no_id_token");
-                Dictionary<string, object> claims = Verified(doc, idToken, "JWT", out string problem);
+                ScriptMap claims = Verified(doc, idToken, "JWT", out string problem);
                 if (claims == null) return Outcome("failed", problem);
                 if (!FixedEquals(claims.GetValueOrDefault("nonce") as string, pending.GetValueOrDefault("nonce") as string)) return Outcome("failed", "nonce_mismatch");
                 if (claims.GetValueOrDefault("exp") is not double exp || exp + ClockSkew <= Now()) return Outcome("failed", "id_token_expired");
@@ -143,16 +143,16 @@ namespace KScript.Auth
         /// (purged, with sub, the account that is gone; or verification, the provider's dry run) and error null, or
         /// error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description.
         /// </summary>
-        public Dictionary<string, object> Notice(string body)
+        public ScriptMap Notice(string body)
         {
-            static Dictionary<string, object> Refused(string error, string description) =>
-                new Dictionary<string, object> { ["event"] = null, ["sub"] = null, ["error"] = error, ["description"] = description };
+            static ScriptMap Refused(string error, string description) =>
+                new ScriptMap { ["event"] = null, ["sub"] = null, ["error"] = error, ["description"] = description };
             body = body?.Trim();
             if (string.IsNullOrEmpty(body) || Jose.Read(body) == null) return Refused("invalid_request", "Expected a signed security event token.");
-            Dictionary<string, object> doc;
+            ScriptMap doc;
             try { doc = Discovery(); }
             catch (ProviderUnavailable) { throw new KScriptException("The sign-in provider couldn't be reached to check the notice.", ErrorTypes.Network); }
-            Dictionary<string, object> claims;
+            ScriptMap claims;
             try { claims = Verified(doc, body, "secevent+jwt", out string problem); }
             catch (ProviderUnavailable) { throw new KScriptException("The sign-in provider's keys couldn't be fetched to check the notice.", ErrorTypes.Network); }
             if (claims == null) return Refused("authentication_failed", "The notice is not signed by the provider.");
@@ -161,14 +161,14 @@ namespace KScript.Auth
             if (audience.Count != 1 || audience[0] as string != settings.ClientId) return Refused("invalid_audience", "The notice is for another app.");
             if (claims.GetValueOrDefault("iat") is not double iat || Math.Abs(Now() - iat) > NoticeMaxAge) return Refused("invalid_request", "The notice is too old.");
             if (claims.ContainsKey("nonce") || claims.ContainsKey("exp")) return Refused("invalid_request", "Not a security event token.");
-            if (claims.GetValueOrDefault("events") is not Dictionary<string, object> events || events.Count != 1) return Refused("invalid_request", "The notice must carry exactly one event.");
+            if (claims.GetValueOrDefault("events") is not ScriptMap events || events.Count != 1) return Refused("invalid_request", "The notice must carry exactly one event.");
             string type = events.Keys.First();
-            if (type == Verification) return new Dictionary<string, object> { ["event"] = "verification", ["sub"] = null, ["error"] = null, ["description"] = null };
+            if (type == Verification) return new ScriptMap { ["event"] = "verification", ["sub"] = null, ["error"] = null, ["description"] = null };
             if (type != AccountPurged) return Refused("invalid_request", "Unknown event.");
-            if (claims.GetValueOrDefault("sub_id") is not Dictionary<string, object> subject || subject.GetValueOrDefault("format") as string != "iss_sub"
+            if (claims.GetValueOrDefault("sub_id") is not ScriptMap subject || subject.GetValueOrDefault("format") as string != "iss_sub"
                 || subject.GetValueOrDefault("iss") as string != Issuer(doc) || subject.GetValueOrDefault("sub") is not string { Length: > 0 } sub)
                 return Refused("invalid_request", "The notice does not name an account of this issuer.");
-            return new Dictionary<string, object> { ["event"] = "purged", ["sub"] = sub, ["error"] = null, ["description"] = null };
+            return new ScriptMap { ["event"] = "purged", ["sub"] = sub, ["error"] = null, ["description"] = null };
         }
 
 
@@ -189,17 +189,17 @@ namespace KScript.Auth
         /// names an account of the provider. Gives question (data_export or subscriptions) and sub, and error null; or
         /// error (invalid_request, authentication_failed, invalid_issuer or invalid_audience) and description.
         /// </summary>
-        public Dictionary<string, object> Question(string body)
+        public ScriptMap Question(string body)
         {
-            static Dictionary<string, object> Refused(string error, string description) =>
-                new Dictionary<string, object> { ["question"] = null, ["sub"] = null, ["error"] = error, ["description"] = description };
+            static ScriptMap Refused(string error, string description) =>
+                new ScriptMap { ["question"] = null, ["sub"] = null, ["error"] = error, ["description"] = description };
             body = body?.Trim();
             if (string.IsNullOrEmpty(body) || Jose.Read(body) is not { } read) return Refused("invalid_request", "Expected a signed question.");
             string typ = (read.Header.GetValueOrDefault("typ") as string ?? string.Empty);
             if (typ.StartsWith("application/", StringComparison.OrdinalIgnoreCase)) typ = typ["application/".Length..];
             if (!Questions.TryGetValue(typ, out string question)) return Refused("invalid_request", "Not a question this app answers.");
-            Dictionary<string, object> doc;
-            Dictionary<string, object> claims;
+            ScriptMap doc;
+            ScriptMap claims;
             try
             {
                 doc = Discovery();
@@ -213,10 +213,10 @@ namespace KScript.Auth
             if (claims.GetValueOrDefault("exp") is not double exp || exp + ClockSkew <= Now()) return Refused("authentication_failed", "The question has run out.");
             if (claims.GetValueOrDefault("iat") is not double iat || Now() - iat > QuestionMaxAge || iat > Now() + ClockSkew) return Refused("authentication_failed", "The question is too old.");
             if (claims.ContainsKey("nonce") || claims.ContainsKey("events")) return Refused("invalid_request", "Not a question.");
-            if (claims.GetValueOrDefault("sub_id") is not Dictionary<string, object> subject || subject.GetValueOrDefault("format") as string != "iss_sub"
+            if (claims.GetValueOrDefault("sub_id") is not ScriptMap subject || subject.GetValueOrDefault("format") as string != "iss_sub"
                 || subject.GetValueOrDefault("iss") as string != Issuer(doc) || subject.GetValueOrDefault("sub") is not string { Length: > 0 } sub)
                 return Refused("invalid_request", "The question does not name an account of this issuer.");
-            return new Dictionary<string, object> { ["question"] = question, ["sub"] = sub, ["error"] = null, ["description"] = null };
+            return new ScriptMap { ["question"] = question, ["sub"] = sub, ["error"] = null, ["description"] = null };
         }
 
         #endregion
@@ -249,18 +249,18 @@ namespace KScript.Auth
             Uri.TryCreate(address, UriKind.Absolute, out Uri uri) && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback));
 
         /// <summary>The issuer exactly as discovery spells it (Discovery has checked it is the configured one).</summary>
-        private static string Issuer(Dictionary<string, object> doc) => (string)doc["issuer"];
+        private static string Issuer(ScriptMap doc) => (string)doc["issuer"];
 
-        private static string Endpoint(Dictionary<string, object> doc, string name) =>
+        private static string Endpoint(ScriptMap doc, string name) =>
             doc.GetValueOrDefault(name) is string address && Secure(address) ? address : throw new ProviderUnavailable("no_" + name);
 
-        private static Dictionary<string, object> GetJson(string address, string what)
+        private static ScriptMap GetJson(string address, string what)
         {
             try
             {
                 using HttpResponseMessage response = Http.GetAsync(address).GetAwaiter().GetResult();
                 if (!response.IsSuccessStatusCode) throw new ProviderUnavailable(what + "_unavailable");
-                return Values.ParseJson(response.Content.ReadAsStringAsync().GetAwaiter().GetResult()) as Dictionary<string, object>
+                return Values.ParseJson(response.Content.ReadAsStringAsync().GetAwaiter().GetResult()) as ScriptMap
                     ?? throw new ProviderUnavailable(what + "_invalid");
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or KScriptException or IOException)
@@ -270,14 +270,14 @@ namespace KScript.Auth
         }
 
         /// <summary>The provider's discovery document, fetched once an hour. Its issuer must be the one configured.</summary>
-        private Dictionary<string, object> Discovery()
+        private ScriptMap Discovery()
         {
             lock (gate)
             {
                 if (discovery.Document != null && Now() - discovery.At < DiscoveryLifetime) return discovery.Document;
             }
             if (!Secure(settings.Issuer)) throw new ProviderUnavailable("issuer_not_https");
-            Dictionary<string, object> doc = GetJson(settings.Issuer + "/.well-known/openid-configuration", "discovery");
+            ScriptMap doc = GetJson(settings.Issuer + "/.well-known/openid-configuration", "discovery");
             if ((doc.GetValueOrDefault("issuer") as string)?.TrimEnd('/') != settings.Issuer) throw new ProviderUnavailable("issuer_mismatch");
             lock (gate)
             {
@@ -287,18 +287,18 @@ namespace KScript.Auth
         }
 
         /// <summary>The provider's signing keys, fetched again when a token names one it hasn't seen (at most once a minute).</summary>
-        private List<EcKey> Keys(Dictionary<string, object> doc, string kid)
+        private List<EcKey> Keys(ScriptMap doc, string kid)
         {
             lock (gate)
             {
                 bool known = keys.Keys != null && (kid == null || keys.Keys.Any(k => k.Kid == kid));
                 if (keys.Keys != null && (known || Now() - keys.At < KeyRefetchGap) && Now() - keys.At < DiscoveryLifetime) return keys.Keys;
             }
-            Dictionary<string, object> set = GetJson(Endpoint(doc, "jwks_uri"), "jwks");
+            ScriptMap set = GetJson(Endpoint(doc, "jwks_uri"), "jwks");
             var fetched = new List<EcKey>();
             foreach (object item in set.GetValueOrDefault("keys") as List<object> ?? new List<object>())
             {
-                if (item is not Dictionary<string, object> jwk || jwk.GetValueOrDefault("use") is string use && use != "sig") continue;
+                if (item is not ScriptMap jwk || jwk.GetValueOrDefault("use") is string use && use != "sig") continue;
                 try { fetched.Add(EcKey.FromJwk(jwk, needPrivate: false)); }
                 catch (Exception ex) when (ex is FormatException or CryptographicException) { }
             }
@@ -310,7 +310,7 @@ namespace KScript.Auth
         }
 
         /// <summary>The token's claims when it is ES256, of the given typ, and signed by one of the provider's keys; else null with why.</summary>
-        private Dictionary<string, object> Verified(Dictionary<string, object> doc, string jws, string typ, out string problem)
+        private ScriptMap Verified(ScriptMap doc, string jws, string typ, out string problem)
         {
             problem = "id_token_invalid";
             if (Jose.Read(jws) is not { } read) return null;
@@ -327,7 +327,7 @@ namespace KScript.Auth
                 problem = "bad_signature";
                 return null;
             }
-            Dictionary<string, object> claims = read.Claims;
+            ScriptMap claims = read.Claims;
             if (typ != "JWT") return claims;
             if (claims.GetValueOrDefault("iss") as string != Issuer(doc))
             {
@@ -349,7 +349,7 @@ namespace KScript.Auth
         }
 
         /// <summary>Swaps the code for tokens at the token endpoint, proving the app with its secret (client_secret_basic).</summary>
-        private Dictionary<string, object> Exchange(Dictionary<string, object> doc, string code, string verifier)
+        private ScriptMap Exchange(ScriptMap doc, string code, string verifier)
         {
             string secret = Environment.GetEnvironmentVariable(settings.SecretEnv);
             if (string.IsNullOrEmpty(secret))
@@ -372,11 +372,11 @@ namespace KScript.Auth
                 if (!response.IsSuccessStatusCode)
                 {
                     string error = null;
-                    try { error = (Values.ParseJson(text) as Dictionary<string, object>)?.GetValueOrDefault("error") as string; }
+                    try { error = (Values.ParseJson(text) as ScriptMap)?.GetValueOrDefault("error") as string; }
                     catch (KScriptException) { }
                     throw new ProviderUnavailable(error is { Length: > 0 and < 64 } ? error : "token_request_failed");
                 }
-                return Values.ParseJson(text) as Dictionary<string, object> ?? throw new ProviderUnavailable("token_response_invalid");
+                return Values.ParseJson(text) as ScriptMap ?? throw new ProviderUnavailable("token_response_invalid");
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or KScriptException or IOException)
             {

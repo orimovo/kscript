@@ -19,7 +19,7 @@ namespace KScript.Net
                     throw c.Error("base_url must be an HTTP or HTTPS URL.", ErrorTypes.Argument);
                 // A path is added to the base URL, so https://api.example.com/v1 and 'users' make .../v1/users.
                 Uri folder = root.AbsolutePath.EndsWith('/') ? root : new UriBuilder(root) { Path = root.AbsolutePath + "/", Query = string.Empty, Fragment = string.Empty }.Uri;
-                var defaults = c.Arg(1) == null ? new Dictionary<string, object>() : new Dictionary<string, object>(c.Map(1));
+                var defaults = c.Arg(1) == null ? new ScriptMap() : new ScriptMap(c.Map(1));
                 return new NativeFunction("http_client", call =>
                 {
                     string path = call.Str(0).TrimStart('/');
@@ -27,17 +27,17 @@ namespace KScript.Net
                     if (path.Length > 0 && (!Uri.TryCreate(folder, path, out url) || url.Scheme != root.Scheme || url.Authority != root.Authority
                         || !url.AbsolutePath.StartsWith(folder.AbsolutePath, StringComparison.Ordinal)))
                         throw call.Error($"A client path must stay under the base URL {folder.AbsoluteUri}.", ErrorTypes.Argument);
-                    var options = new Dictionary<string, object>(defaults);
+                    var options = new ScriptMap(defaults);
                     if (call.Arg(1, "options") is object supplied)
                     {
-                        if (Values.Unwrap(supplied) is not Dictionary<string, object> overridesByName)
+                        if (Values.Unwrap(supplied) is not ScriptMap overridesByName)
                             throw call.Error("options must be a map.", ErrorTypes.Type);
                         foreach (var option in overridesByName)
                         {
-                            if (option.Key == "headers" && option.Value is Dictionary<string, object> overrides
-                                && defaults.GetValueOrDefault("headers") is Dictionary<string, object> headers)
+                            if (option.Key == "headers" && option.Value is ScriptMap overrides
+                                && defaults.GetValueOrDefault("headers") is ScriptMap headers)
                             {
-                                var combined = new Dictionary<string, object>(headers, StringComparer.OrdinalIgnoreCase);
+                                var combined = new ScriptMap(headers, StringComparer.OrdinalIgnoreCase);
                                 foreach (var header in overrides) combined[header.Key] = header.Value;
                                 options["headers"] = combined;
                             }
@@ -68,29 +68,29 @@ namespace KScript.Net
             });
         }
 
-        private static ResponseValue StubResponse(CallContext call, ICallable stub, Uri url, string method, Dictionary<string, object> options)
+        private static ResponseValue StubResponse(CallContext call, ICallable stub, Uri url, string method, ScriptMap options)
         {
-            object result = call.Call(stub, new Dictionary<string, object>
+            object result = call.Call(stub, new ScriptMap
             {
-                ["url"] = url.AbsoluteUri, ["method"] = method, ["options"] = new Dictionary<string, object>(options),
+                ["url"] = url.AbsoluteUri, ["method"] = method, ["options"] = new ScriptMap(options),
             });
             if (result is ResponseValue response) return response;
-            if (result is not Dictionary<string, object> row)
+            if (result is not ScriptMap row)
                 throw call.Error("The HTTP stub must return a response or a map with status, body and headers.", ErrorTypes.Type);
             object statusValue = row.GetValueOrDefault("status");
             double status = statusValue == null ? 200 : Values.ToNumber(statusValue, "stub status");
             if (status is < 100 or > 599 || status != Math.Truncate(status)) throw call.Error("The stub status must be a valid HTTP status code.", ErrorTypes.Argument);
-            var headers = row.GetValueOrDefault("headers") as Dictionary<string, object> ?? new Dictionary<string, object>();
+            var headers = row.GetValueOrDefault("headers") as ScriptMap ?? new ScriptMap();
             object body = row.GetValueOrDefault("body");
             bool binary = Base64Type.TryDecodeBytes(body, out byte[] bytes);
-            string text = binary ? Encoding.UTF8.GetString(bytes) : body is Dictionary<string, object> or List<object>
+            string text = binary ? Encoding.UTF8.GetString(bytes) : body is ScriptMap or List<object>
                 ? Values.ToJson(body) : Values.ToStr(body);
             return new ResponseValue(url.AbsoluteUri, (int)status, Values.ToStr(row.GetValueOrDefault("reason")), text, headers, bytes);
         }
 
-        private static Dictionary<string, object> ParseQuery(CallContext call, string query)
+        private static ScriptMap ParseQuery(CallContext call, string query)
         {
-            var fields = new Dictionary<string, object>(StringComparer.Ordinal);
+            var fields = new ScriptMap(StringComparer.Ordinal);
             foreach (string field in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] halves = field.Split('=', 2);

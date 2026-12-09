@@ -358,7 +358,7 @@ namespace KScript.Runtime
             // Docker(mount) and Docker(not mount): a bare word naming a true/false field sets it, as a flag does for a function.
             if (args.Any(a => a is BareWord w && IsFlagField(w.Name)))
             {
-                var flags = new Dictionary<string, object>(named, StringComparer.Ordinal);
+                var flags = new ScriptMap(named, StringComparer.Ordinal);
                 var rest = new List<object>();
                 foreach (object a in args)
                 {
@@ -380,20 +380,20 @@ namespace KScript.Runtime
         /// <c>Repo(name: 'x', stars: 2)</c>: the fields given by name, as the data that holds them. A field read
         /// <c>from</c> another key (<c>stars: int from stargazers_count</c>) is given by its own name and put where it is read from.
         /// </summary>
-        private Dictionary<string, object> NamedFields(IReadOnlyDictionary<string, object> named)
+        private ScriptMap NamedFields(IReadOnlyDictionary<string, object> named)
         {
-            var data = new Dictionary<string, object>(named, StringComparer.Ordinal);
+            var data = new ScriptMap(named, StringComparer.Ordinal);
             foreach (FieldDefinition field in Fields)
             {
                 if (field.Path is not { Count: > 0 } path || !named.TryGetValue(field.Name, out object value) || path.Any(p => p is not string)) continue;
                 if (path.Count == 1 && (string)path[0] == field.Name) continue;
                 if (!Fields.Any(f => f != field && f.Path is { Count: 1 } && (string)f.Path[0] == field.Name)) data.Remove(field.Name);
-                Dictionary<string, object> at = data;
+                ScriptMap at = data;
                 for (int i = 0; i < path.Count - 1; i++)
                 {
                     string key = (string)path[i];
-                    if (!at.TryGetValue(key, out object inner) || inner is not Dictionary<string, object> nested)
-                        at[key] = nested = new Dictionary<string, object>(StringComparer.Ordinal);
+                    if (!at.TryGetValue(key, out object inner) || inner is not ScriptMap nested)
+                        at[key] = nested = new ScriptMap(StringComparer.Ordinal);
                     at = nested;
                 }
                 at[(string)path[^1]] = value;
@@ -440,7 +440,7 @@ namespace KScript.Runtime
             }
         }
 
-        private List<object> FieldList() => fields.Select(f => (object)new Dictionary<string, object>
+        private List<object> FieldList() => fields.Select(f => (object)new ScriptMap
         {
             ["name"] = f.Name,
             ["type"] = f.Type.ToString(),
@@ -504,7 +504,7 @@ namespace KScript.Runtime
         /// Adjusts the OpenAPI schema of the type's records (hidden fields are already left out): a model marks the
         /// fields the database fills in as read-only, and its relations as there only when loaded.
         /// </summary>
-        void DescribeSchema(RecordType type, Dictionary<string, object> schema);
+        void DescribeSchema(RecordType type, ScriptMap schema);
 
         /// <summary>
         /// The fields an OpenAPI schema of the type lists, each with the record type it links to when that type can't be
@@ -513,14 +513,14 @@ namespace KScript.Runtime
         IEnumerable<(FieldDefinition Field, RecordType Links)> SchemaFields(RecordType type);
 
         /// <summary>The OpenAPI schema of a key that names one of the type's records in a path, or null when it has none.</summary>
-        Dictionary<string, object> KeySchema(RecordType type);
+        ScriptMap KeySchema(RecordType type);
     }
 
     /// <summary>
     /// A map made by a &lt;type&gt;. It is still a map, so map methods, loops and JSON work, but reading a field the
     /// type doesn't have is an error, and setting a field converts the value to the field's type.
     /// </summary>
-    public sealed class Record : Dictionary<string, object>, IOwned
+    public sealed class Record : ScriptMap, IOwned
     {
         // Who holds the record, so a change to one that two variables hold copies it first (see Ownership).
         private object owner;
@@ -568,10 +568,10 @@ namespace KScript.Runtime
             {
                 if (value == null) return null;
                 if (copies.TryGetValue(value, out object existing)) return existing;
-                if (value is Dictionary<string, object> map)
+                if (value is ScriptMap map)
                 {
-                    Dictionary<string, object> result = value is Record record
-                        ? new Record(record.Type) : new Dictionary<string, object>(map.Comparer);
+                    ScriptMap result = value is Record record
+                        ? new Record(record.Type) : new ScriptMap(map.Comparer);
                     copies[value] = result;
                     foreach (var entry in map) result[entry.Key] = Clone(entry.Value);
                     return result;
@@ -617,7 +617,7 @@ namespace KScript.Runtime
             if (failures.Count == 0) return;
             this[name] = old;
             var error = new KScriptException($"{Type.Name}.{name} can't be set to that: the {Type.Name} {failures[0]}.", ErrorTypes.Shape);
-            error.Fields["problems"] = failures.Select(f => (object)new Dictionary<string, object> { ["path"] = "$", ["field"] = null, ["message"] = f + "." }).ToList();
+            error.Fields["problems"] = failures.Select(f => (object)new ScriptMap { ["path"] = "$", ["field"] = null, ["message"] = f + "." }).ToList();
             throw error;
         }
 

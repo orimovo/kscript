@@ -94,7 +94,7 @@ public class MoneyExchangeRateTests
         var money = new MoneyType();
         var pounds = Assert.IsType<NativeText>(money.Coerce("GBP 1"));
         var euro = money.Coerce("EUR 1");
-        var quotes = new Dictionary<string, object> { ["EUR"] = 0.8d };
+        var quotes = new ScriptMap { ["EUR"] = 0.8d };
         var morning = MoneyType.WithRates(pounds, quotes);
         quotes["EUR"] = 0.6d;
         var afternoon = MoneyType.WithRates(pounds, quotes);

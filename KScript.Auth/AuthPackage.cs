@@ -123,7 +123,7 @@ namespace KScript.Auth
             (string data, _) = AuthApp.StorageFolders(app.Root, app.Name, app.Settings);
             return new FileRecordStore(Path.Combine(data, "users")).All().Select(kv =>
             {
-                var user = new Dictionary<string, object>(kv.Value, StringComparer.Ordinal) { ["id"] = kv.Key };
+                var user = new ScriptMap(kv.Value, StringComparer.Ordinal) { ["id"] = kv.Key };
                 // The files keep dates as text; as dates, they go into a model's date columns on every database.
                 foreach (string field in new[] { "created_at", "updated_at", "email_verified_at" })
                 {
@@ -250,23 +250,23 @@ namespace KScript.Auth
                 "<do>@oidc_disconnect($form.client_id)</do>");
             p.Command("oidc_account_deleted", "user",
                 "Call as a user's account is deleted: their app grants go, and each app with an account_deletion_uri is sent a signed account-purged notice, retried until it answers. Gives how many notices were queued.",
-                KType.Number, c => (double)Provider(c).AccountDeleted(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                KType.Number, c => (double)Provider(c).AccountDeleted(Provider(c).SubjectOf(c.Arg(0, "user") as ScriptMap
                     ?? throw new KScriptException("@oidc_account_deleted() needs the user, a map with its fields.", ErrorTypes.Argument))),
                 "<do>@oidc_account_deleted($user)</do>");
             p.Command("oidc_subscriptions", "user, blocking_only?: bool",
                 "Asks each app with a subscriptions_uri which subscriptions the user has there, all at once, before their account is deleted: one map per app with client_id, client_name, blocking, checked (false when the app couldn't be asked), subscriptions (name, store, renews, ends_at, manage_url) and blocks (it has block_deletion_with_subscriptions and one still renews). blocking_only asks only those apps.",
-                KType.List, c => Provider(c).Subscriptions(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                KType.List, c => Provider(c).Subscriptions(Provider(c).SubjectOf(c.Arg(0, "user") as ScriptMap
                     ?? throw new KScriptException("@oidc_subscriptions() needs the user, a map with its fields.", ErrorTypes.Argument)),
                     c.Bool(1, false) || Values.Truthy(c.Named.GetValueOrDefault("blocking_only"))),
                 "<let name=\"held\" value=\"@oidc_subscriptions(@user(), blocking_only: true)->filter(fn(app) => $app.blocks)\" />");
             p.Command("oidc_data_exports", "user",
                 "Asks each app with a data_export_uri for a copy of what it holds about the user, all at once, for their data download: one map per app with client_id, client_name, included (false when the app couldn't be asked within 30 seconds or didn't answer with a JSON object) and data, the object it answered with.",
-                KType.List, c => Provider(c).DataExports(Provider(c).SubjectOf(c.Arg(0, "user") as Dictionary<string, object>
+                KType.List, c => Provider(c).DataExports(Provider(c).SubjectOf(c.Arg(0, "user") as ScriptMap
                     ?? throw new KScriptException("@oidc_data_exports() needs the user, a map with its fields.", ErrorTypes.Argument))),
                 "<let name=\"apps\" value=\"@oidc_data_exports(@user())\" />");
             p.Command("openid_start", "return_to?: string, params?: map",
                 "Starts signing someone in with another site's account (http.auth.sign_in_with): keeps a fresh state, nonce and PKCE verifier in the session, and gives the provider's address to redirect the browser to. return_to is where @openid_finish() sends them back to (a path on this site; anything else is /); params adds to the provider's query, such as { ui_locales: 'fr' }.",
-                KType.String, c => OpenIdClient.For(App(c)).Start(Need(c), AuthApp.Text(c.Arg(0, "return_to")), c.Arg(1, "params") as Dictionary<string, object>),
+                KType.String, c => OpenIdClient.For(App(c)).Start(Need(c), AuthApp.Text(c.Arg(0, "return_to")), c.Arg(1, "params") as ScriptMap),
                 "<return value=\"@redirect(@openid_start($query.return_to))\" />");
             p.Command("openid_finish", "",
                 "Finishes signing in with another site's account, on the redirect_uri route: checks the state, swaps the code for an ID token and checks its signature, issuer, audience, times and nonce. Gives status (signed_in, declined, expired or failed), sub, name, email and claims (signed_in only), error (what went wrong) and return_to (the path @openid_start() was given). It doesn't sign anyone in: find or add your user by sub, then @login() them.",
@@ -388,7 +388,7 @@ namespace KScript.Auth
             string address = email is ISemanticText t ? t.Text : AuthApp.Text(email) ?? string.Empty;
             string key = address.Trim().ToLowerInvariant() + "|" + AuthApp.Text(auth.Request.GetValueOrDefault("ip"));
             auth.App.CheckAttempts(key);
-            Dictionary<string, object> user = auth.Users.Verify(email, c.Arg(1, "password"), PasswordValue.ProjectAlgorithm(c.Module));
+            ScriptMap user = auth.Users.Verify(email, c.Arg(1, "password"), PasswordValue.ProjectAlgorithm(c.Module));
             if (user == null)
             {
                 auth.App.Failed(key);
@@ -403,12 +403,12 @@ namespace KScript.Auth
         {
             AuthApp app = App(c);
             object email = c.Arg(0, "email");
-            Dictionary<string, object> record = new UserStore(app).RecordByEmail(email is ISemanticText t ? t.Text : AuthApp.Text(email));
+            ScriptMap record = new UserStore(app).RecordByEmail(email is ISemanticText t ? t.Text : AuthApp.Text(email));
             if (record == null) return null;
             string userId = AuthApp.Text(record["id"]);
             UserStore.Forget(app.Resets, userId);
             string token = AuthApp.NewSecret();
-            app.Resets.Put(AuthApp.KeyOf(token), new Dictionary<string, object>
+            app.Resets.Put(AuthApp.KeyOf(token), new ScriptMap
             {
                 ["user_id"] = userId,
                 ["created_at"] = AuthApp.Stamp(),
@@ -424,7 +424,7 @@ namespace KScript.Auth
             string token = c.Str(0);
             if (string.IsNullOrEmpty(token) || token.Length > 256) return null;
             string key = AuthApp.KeyOf(token);
-            Dictionary<string, object> record = app.Resets.Get(key);
+            ScriptMap record = app.Resets.Get(key);
             if (record == null) return null;
             if (!(record.GetValueOrDefault("expires") is double ends && ends > AuthApp.Now()))
             {
@@ -439,7 +439,7 @@ namespace KScript.Auth
                 return null;
             }
             // The password is checked before the token is used up, so a weak one can be tried again with the same link.
-            Dictionary<string, object> user = users.SetPassword(c, userId, c.Arg(1, "password"));
+            ScriptMap user = users.SetPassword(c, userId, c.Arg(1, "password"));
             app.Resets.Delete(key);
             UserStore.Forget(app.Sessions, userId);
             return user;
@@ -454,7 +454,7 @@ namespace KScript.Auth
         {
             AuthApp app = App(c);
             string userId = UserStore.IdOf(c.Arg(0, "user"), "@verification_token()");
-            Dictionary<string, object> record = new UserStore(app).Record(userId)
+            ScriptMap record = new UserStore(app).Record(userId)
                 ?? throw c.Error($"There is no user with the id '{userId}'. Verification tokens are for the app's users (@register()).", ErrorTypes.NotFound);
             double seconds = 60 * 60;
             if (c.Has(1, "expires") && c.Arg(1, "expires") != null)
@@ -489,12 +489,12 @@ namespace KScript.Auth
             if (expires <= AuthApp.Now()) return null;
             AuthApp app = App(c);
             var users = new UserStore(app);
-            Dictionary<string, object> record = users.Record(userId);
+            ScriptMap record = users.Record(userId);
             if (record == null) return null;
             if (!AppSecret.Verify(VerifyPurpose, VerifySigned(userId, expires, AuthApp.Text(record.GetValueOrDefault("email"))), token.Substring(dot + 1))) return null;
             if (record.GetValueOrDefault("email_verified_at") != null) return users.Show(record);
             object now = app.Users is ModelRecordStore ? AuthApp.Clock() : AuthApp.Stamp();
-            return users.Update(c, userId, new Dictionary<string, object>(StringComparer.Ordinal) { ["email_verified_at"] = now });
+            return users.Update(c, userId, new ScriptMap(StringComparer.Ordinal) { ["email_verified_at"] = now });
         }
 
         private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -508,7 +508,7 @@ namespace KScript.Auth
         /// <summary>True when the user has verified their email (@verify_email): the verified middleware's check.</summary>
         public static bool IsVerified(object user) => Values.Unwrap(user) switch
         {
-            Dictionary<string, object> map => map.GetValueOrDefault("email_verified_at") != null,
+            ScriptMap map => map.GetValueOrDefault("email_verified_at") != null,
             IKObject obj => obj.TryGetMember("email_verified_at", out object at) && at != null,
             _ => false,
         };
@@ -520,7 +520,7 @@ namespace KScript.Auth
             if (new UserStore(app).Record(userId) == null)
                 throw c.Error($"There is no user with the id '{userId}'. API tokens are for the app's users (@register()).", ErrorTypes.NotFound);
             string token = "ks_" + AuthApp.NewSecret();
-            var record = new Dictionary<string, object>
+            var record = new ScriptMap
             {
                 ["id"] = AuthApp.KeyOf(token).Substring(0, 12),
                 ["user_id"] = userId,
@@ -541,7 +541,7 @@ namespace KScript.Auth
 
         private static List<object> Tokens(AuthApp app, string userId) =>
             app.Tokens.All().Where(kv => AuthApp.Text(kv.Value.GetValueOrDefault("user_id")) == userId)
-                .Select(kv => (object)new Dictionary<string, object>
+                .Select(kv => (object)new ScriptMap
                 {
                     ["id"] = kv.Value.GetValueOrDefault("id"),
                     ["name"] = kv.Value.GetValueOrDefault("name"),
@@ -549,7 +549,7 @@ namespace KScript.Auth
                     ["last_used_at"] = kv.Value.GetValueOrDefault("last_used_at"),
                     ["expires_at"] = kv.Value.GetValueOrDefault("expires_at"),
                 })
-                .OrderBy(t => AuthApp.Text(((Dictionary<string, object>)t)["created_at"]), StringComparer.Ordinal)
+                .OrderBy(t => AuthApp.Text(((ScriptMap)t)["created_at"]), StringComparer.Ordinal)
                 .ToList();
 
         private static bool Revoke(AuthApp app, string tokenOrId, string userId)

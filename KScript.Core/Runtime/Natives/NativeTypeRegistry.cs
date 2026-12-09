@@ -109,7 +109,7 @@ namespace KScript.Runtime
             bool => "bool",
             DateTime => "date",
             List<object> => "list",
-            Dictionary<string, object> => "map",
+            ScriptMap => "map",
             IKObject k => k.TypeName,
             _ => "any",
         };

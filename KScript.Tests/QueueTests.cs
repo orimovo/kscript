@@ -735,7 +735,7 @@ public sealed class QueueTests : StorageFixture
         JobType type = Assert.IsType<JobType>(module.Exports["Welcome"]);
         Assert.Equal("Welcome", type.ToString());
         Assert.Equal("job_type", type.TypeName);
-        JobValue job = type.Make(interpreter, new Dictionary<string, object> { ["user_id"] = 1.0, ["email"] = "a@example.com" });
+        JobValue job = type.Make(interpreter, new ScriptMap { ["user_id"] = 1.0, ["email"] = "a@example.com" });
         Assert.Equal("Welcome(user_id: 1, email: a@example.com, name: null)", job.ToString());
         Assert.Equal("2h", Durations.Describe(7200));
         Assert.Equal("3d", Durations.Describe(3 * 86400));
@@ -929,7 +929,7 @@ public sealed class QueueTests : StorageFixture
         UseProject("{ \"name\": \"" + app + (extra ?? DatabaseProject));
 
     /// <summary>Runs SQL on the project's database, as a script's $db would.</summary>
-    private List<Dictionary<string, object>> Sql(string sql, string connection = null, params object[] parameters)
+    private List<ScriptMap> Sql(string sql, string connection = null, params object[] parameters)
     {
         var host = new KScriptHost(null) { WorkingDirectory = Project };
         return KScript.Data.Database.For(host, Project, connection).Rows(null, new KScript.Data.SqlStatement(sql, parameters));

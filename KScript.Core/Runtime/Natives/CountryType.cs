@@ -69,7 +69,7 @@ namespace KScript.Runtime
                 string close = CountryCodes.Closest(t);
                 return (null, "it isn't an ISO 3166 country code or an English country name" + (close != null ? $". Did you mean {close}?" : string.Empty));
             }
-            return (new NativeText("country", region.TwoLetterISORegionName, new Dictionary<string, object>
+            return (new NativeText("country", region.TwoLetterISORegionName, new ScriptMap
             {
                 ["name"] = region.EnglishName,
                 ["alpha3"] = region.ThreeLetterISORegionName,

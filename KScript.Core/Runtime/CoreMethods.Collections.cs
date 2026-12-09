@@ -46,7 +46,7 @@ namespace KScript.Runtime
                 Once(L(t).Concat(c.List(0)), KeyOf(c, 1), _ => true));
             p.Method(l, "count_by", "fn(item)", "A map from fn's result to how many items gave it: ['a', 'bb', 'cc']->count_by(->count()) is { 1: 1, 2: 2 }.", KType.Map, (t, c) =>
             {
-                var counts = new Dictionary<string, object>();
+                var counts = new ScriptMap();
                 foreach (object item in L(t))
                 {
                     string key = Values.ToStr(c.Call(c.Fn(0), item));
@@ -131,13 +131,13 @@ namespace KScript.Runtime
         {
             string m = KType.Map;
             p.Method(m, "reject", "fn(value, key?)", "The entries for which fn(value, key) is false.", m, (t, c) =>
-                M(t).Where(kv => !Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value, M(t).Comparer));
+                M(t).Where(kv => !Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToScriptMap(kv => kv.Key, kv => kv.Value, M(t).Comparer));
             p.Method(m, "any", "fn(value, key?)", "True when fn(value, key) is true for any entry.", KType.Bool, (t, c) => M(t).Any(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
             p.Method(m, "all", "fn(value, key?)", "True when fn(value, key) is true for every entry.", KType.Bool, (t, c) => M(t).All(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))));
             p.Method(m, "find", "fn(value, key?)", "The first entry for which fn(value, key) is true, as { key, value }, or null.", KType.Map, (t, c) =>
             {
                 foreach (var kv in M(t))
-                    if (Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))) return new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value };
+                    if (Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))) return new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value };
                 return null;
             });
             p.Method(m, "reduce", "fn(total, value, key?), initial?", "Combines the entries into one value: fn(total, value, key) gives the next total, starting from initial. Without initial, the first value is the first total, as a list's ->reduce() does; an empty map then gives null.", KType.Any, (t, c) =>
@@ -153,7 +153,7 @@ namespace KScript.Runtime
             });
             p.Method(m, "map_keys", "fn(key, value?)", "A new map with each key replaced by fn(key, value). A later entry wins when two get the same key.", m, (t, c) =>
             {
-                var result = new Dictionary<string, object>(M(t).Comparer);
+                var result = new ScriptMap(M(t).Comparer);
                 foreach (var kv in M(t)) result[Values.ToStr(c.Call(c.Fn(0), kv.Key, kv.Value))] = kv.Value;
                 return result;
             });
@@ -162,7 +162,7 @@ namespace KScript.Runtime
                 var keyed = M(t).Select(kv => (kv, k: c.Call(c.Fn(0), kv.Value, kv.Key))).ToList();
                 bool desc = c.Str(1, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
                 var sorted = desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"));
-                var result = new Dictionary<string, object>(M(t).Comparer);
+                var result = new ScriptMap(M(t).Comparer);
                 foreach (var e in sorted) result[e.kv.Key] = e.kv.Value;
                 return result;
             });

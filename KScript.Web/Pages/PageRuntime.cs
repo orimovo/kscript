@@ -210,7 +210,7 @@ namespace KScript.Pages
 
         private readonly Dictionary<string, (RecordType Type, IReadOnlySet<string> State)> components = new(StringComparer.Ordinal);
 
-        internal ComponentTemplate RenderComponent(PageContext ctx, string path, string tag, Dictionary<string, object> props,
+        internal ComponentTemplate RenderComponent(PageContext ctx, string path, string tag, ScriptMap props,
             out IReadOnlySet<string> liveFields, out string css)
         {
             KeepToThisRequest();

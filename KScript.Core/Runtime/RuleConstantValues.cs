@@ -56,7 +56,7 @@ namespace KScript.Runtime
         internal static IReadOnlyDictionary<string, object> Resolve(IReadOnlyDictionary<string, object> args, Scope scope, Module module)
         {
             if (args == null || !args.Values.Any(v => v is ConstArgument)) return args;
-            var resolved = new Dictionary<string, object>(StringComparer.Ordinal);
+            var resolved = new ScriptMap(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> kv in args)
             {
                 resolved[kv.Key] = kv.Value is not ConstArgument constant ? kv.Value

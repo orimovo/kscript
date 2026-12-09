@@ -144,7 +144,7 @@ namespace KScript.Data.Migrations
                 }
                 else
                 {
-                    foreach (Dictionary<string, object> row in lookup(
+                    foreach (ScriptMap row in lookup(
                         "SELECT c.conname AS name FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) " +
                         "WHERE c.contype = 'c' AND c.conrelid = to_regclass(@p1) AND a.attname = @p2", Q(after.Name), now.Name))
                     {
@@ -211,7 +211,7 @@ namespace KScript.Data.Migrations
                 }
                 else if (!Convert.ToString(lookup("SELECT VERSION() AS v")[0]["v"], CultureInfo.InvariantCulture).Contains("MariaDB", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (Dictionary<string, object> row in lookup(
+                    foreach (ScriptMap row in lookup(
                         "SELECT tc.CONSTRAINT_NAME AS name, cc.CHECK_CLAUSE AS clause FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc " +
                         "ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME " +
                         "WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME = @p1 AND tc.CONSTRAINT_TYPE = 'CHECK'", after.Name))

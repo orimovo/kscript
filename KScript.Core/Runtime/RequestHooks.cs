@@ -9,9 +9,9 @@ namespace KScript.Runtime
     /// </summary>
     public static class RequestHooks
     {
-        private static readonly ConditionalWeakTable<Dictionary<string, object>, List<Func<IEnumerable<string>>>> Steps =
-            new ConditionalWeakTable<Dictionary<string, object>, List<Func<IEnumerable<string>>>>();
-        private static readonly ConditionalWeakTable<Dictionary<string, object>, ResponseHeaders> Headers = new();
+        private static readonly ConditionalWeakTable<ScriptMap, List<Func<IEnumerable<string>>>> Steps =
+            new ConditionalWeakTable<ScriptMap, List<Func<IEnumerable<string>>>>();
+        private static readonly ConditionalWeakTable<ScriptMap, ResponseHeaders> Headers = new();
 
         private sealed class ResponseHeaders
         {
@@ -20,14 +20,14 @@ namespace KScript.Runtime
         }
 
         /// <summary>Checks that a request can start sending its headers before it has finished running.</summary>
-        public static void BeforeCommitHeaders(Dictionary<string, object> request, Action check)
+        public static void BeforeCommitHeaders(ScriptMap request, Action check)
         {
             var headers = Headers.GetValue(request, _ => new ResponseHeaders());
             lock (headers) headers.Checks.Add(check);
         }
 
         /// <summary>Freezes cookie-producing operations before the first frame of a streamed response.</summary>
-        public static void CommitHeaders(Dictionary<string, object> request)
+        public static void CommitHeaders(ScriptMap request)
         {
             var headers = Headers.GetValue(request, _ => new ResponseHeaders());
             lock (headers)
@@ -39,7 +39,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Rejects operations that would change cookies after response headers have already been sent.</summary>
-        public static void RequireWritableCookies(Dictionary<string, object> request)
+        public static void RequireWritableCookies(ScriptMap request)
         {
             if (request == null || !Headers.TryGetValue(request, out var headers)) return;
             lock (headers)
@@ -52,14 +52,14 @@ namespace KScript.Runtime
         /// <summary>
         /// Runs <paramref name="step"/> once the request is answered. It returns Set-Cookie header values (or none).
         /// </summary>
-        public static void OnFinish(Dictionary<string, object> request, Func<IEnumerable<string>> step)
+        public static void OnFinish(ScriptMap request, Func<IEnumerable<string>> step)
         {
             List<Func<IEnumerable<string>>> steps = Steps.GetOrCreateValue(request);
             lock (steps) steps.Add(step);
         }
 
         /// <summary>Runs the request's steps, once, and returns the cookies they set.</summary>
-        public static List<string> Finish(Dictionary<string, object> request)
+        public static List<string> Finish(ScriptMap request)
         {
             var cookies = new List<string>();
             if (request == null) return cookies;

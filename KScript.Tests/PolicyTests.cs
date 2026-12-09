@@ -237,11 +237,11 @@ public sealed class PolicyTests : DataFixture
     private static PageResult Send(HttpApp app, string method, string path, string accept = null)
     {
         string[] parts = path.Split('?');
-        var query = new Dictionary<string, object>();
+        var query = new ScriptMap();
         foreach (string pair in parts.Length > 1 ? parts[1].Split('&') : Array.Empty<string>()) query[pair.Split('=')[0]] = pair.Split('=')[1];
-        var headers = new Dictionary<string, object>();
+        var headers = new ScriptMap();
         if (accept != null) headers["accept"] = accept;
-        return app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = parts[0], ["url"] = path, ["body"] = string.Empty, ["headers"] = headers, ["query"] = query });
+        return app.Handle(new ScriptMap { ["method"] = method, ["path"] = parts[0], ["url"] = path, ["body"] = string.Empty, ["headers"] = headers, ["query"] = query });
     }
 
     private static string Text(PageResult page) => WebUtility.HtmlDecode(page.Body);

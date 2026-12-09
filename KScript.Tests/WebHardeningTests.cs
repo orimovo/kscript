@@ -51,10 +51,10 @@ public sealed class WebHardeningTests : IDisposable
         return new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")), new StringWriter());
     }
 
-    private static Dictionary<string, object> Map(PageResult r)
+    private static ScriptMap Map(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)Values.ParseJson(r.Body);
+        return (ScriptMap)Values.ParseJson(r.Body);
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public sealed class WebHardeningTests : IDisposable
         string cookie = b.Cookies["ks_session"];
         Assert.Equal(token, Values.ToStr(Map(b.Get("/form"))["token"]));
         Assert.Equal(cookie, b.Cookies["ks_session"]);
-        Assert.Equal(200, b.Send("POST", "/post", form: new Dictionary<string, object> { ["_token"] = token }).Status);
-        Assert.Equal(419, b.Send("POST", "/post", form: new Dictionary<string, object> { ["_token"] = "not the token" }).Status);
+        Assert.Equal(200, b.Send("POST", "/post", form: new ScriptMap { ["_token"] = token }).Status);
+        Assert.Equal(419, b.Send("POST", "/post", form: new ScriptMap { ["_token"] = "not the token" }).Status);
         Assert.Empty(app.Auth.Sessions.All());
     }
 
@@ -87,7 +87,7 @@ public sealed class WebHardeningTests : IDisposable
         HttpApp app = App();
         var b = new Browser(app);
         string token = Values.ToStr(Map(b.Get("/form"))["token"]);
-        Assert.Equal(200, b.Send("POST", "/put", form: new Dictionary<string, object> { ["_token"] = token }).Status);
+        Assert.Equal(200, b.Send("POST", "/put", form: new ScriptMap { ["_token"] = token }).Status);
         Assert.Single(app.Auth.Sessions.All());
         Assert.Equal(3.0, Map(b.Get("/peek"))["basket"]);
     }

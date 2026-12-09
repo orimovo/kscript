@@ -31,7 +31,7 @@ namespace KScript.Language.Analysis
         private IReadOnlyDictionary<string, object> KnownArguments(IReadOnlyDictionary<string, object> args)
         {
             if (args == null || !args.Values.Any(v => v is ConstArgument)) return args;
-            var known = new Dictionary<string, object>(StringComparer.Ordinal);
+            var known = new ScriptMap(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> kv in args)
             {
                 if (kv.Value is not ConstArgument constant) known[kv.Key] = kv.Value;

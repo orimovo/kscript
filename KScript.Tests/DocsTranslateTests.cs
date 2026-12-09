@@ -57,7 +57,7 @@ public sealed class DocsTranslateTests : IDisposable
     private void FillIn(string todo, Func<string, string> translate)
     {
         var doc = JsonDocument.Parse(File.ReadAllText(todo));
-        var filled = new Dictionary<string, object>();
+        var filled = new ScriptMap();
         foreach (JsonProperty lang in doc.RootElement.EnumerateObject())
         {
             var pieces = lang.Value.GetProperty("pieces").EnumerateArray().Select(p =>
@@ -65,7 +65,7 @@ public sealed class DocsTranslateTests : IDisposable
                 string english = p.TryGetProperty("html", out JsonElement h) ? h.GetString() : p.GetProperty("text").GetString();
                 return new Dictionary<string, string> { ["id"] = p.GetProperty("id").GetString(), ["t"] = translate(english) };
             }).ToList();
-            filled[lang.Name] = new Dictionary<string, object> { ["pieces"] = pieces };
+            filled[lang.Name] = new ScriptMap { ["pieces"] = pieces };
         }
         File.WriteAllText(todo, JsonSerializer.Serialize(filled));
     }

@@ -107,7 +107,7 @@ namespace KScript.Data
                     return password.Hash(password.Algorithm);
                 case PasswordHash hash:
                     return hash.Stored;
-                case List<object> or Dictionary<string, object>:
+                case List<object> or ScriptMap:
                     return Values.ToJson(value);
                 case string s:
                     return s;
@@ -235,7 +235,7 @@ namespace KScript.Data
         };
 
         /// <summary>A row of a table with no model, as a map.</summary>
-        public static Dictionary<string, object> Map(Dictionary<string, object> row) =>
-            row.ToDictionary(kv => kv.Key, kv => Plain(kv.Value), StringComparer.Ordinal);
+        public static ScriptMap Map(ScriptMap row) =>
+            row.ToScriptMap(kv => kv.Key, kv => Plain(kv.Value), StringComparer.Ordinal);
     }
 }

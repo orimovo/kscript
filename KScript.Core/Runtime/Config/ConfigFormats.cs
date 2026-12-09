@@ -40,7 +40,7 @@ namespace KScript.Runtime
             switch (node)
             {
                 case YamlMappingNode map:
-                    var result = new Dictionary<string, object>();
+                    var result = new ScriptMap();
                     foreach (var pair in map.Children)
                     {
                         string key = pair.Key is YamlScalarNode k ? k.Value ?? string.Empty : throw new KScriptException("YAML keys must be text, numbers or true/false.", ErrorTypes.Yaml);
@@ -49,7 +49,7 @@ namespace KScript.Runtime
                             // Merge keys: <<: *defaults copies the fields that this map doesn't set itself.
                             foreach (YamlNode merged in pair.Value is YamlSequenceNode many ? many.Children : new List<YamlNode> { pair.Value })
                             {
-                                if (FromNode(merged, depth + 1) is Dictionary<string, object> m)
+                                if (FromNode(merged, depth + 1) is ScriptMap m)
                                     foreach (var kv in m) result.TryAdd(kv.Key, kv.Value);
                             }
                             continue;
@@ -105,7 +105,7 @@ namespace KScript.Runtime
             value = Values.Unwrap(value);
             switch (value)
             {
-                case Dictionary<string, object> map when map.Count > 0:
+                case ScriptMap map when map.Count > 0:
                     foreach (var kv in map)
                     {
                         sb.Append(' ', indent).Append(Key(kv.Key)).Append(':');
@@ -116,7 +116,7 @@ namespace KScript.Runtime
                     foreach (object item in list)
                     {
                         sb.Append(' ', indent).Append('-');
-                        if (Values.Unwrap(item) is Dictionary<string, object> m && m.Count > 0)
+                        if (Values.Unwrap(item) is ScriptMap m && m.Count > 0)
                         {
                             // The first field goes on the dash's line: "- name: Ann".
                             var inner = new StringBuilder();
@@ -138,7 +138,7 @@ namespace KScript.Runtime
         private static void WriteNested(StringBuilder sb, object value, int indent, int depth)
         {
             value = Values.Unwrap(value);
-            if (value is Dictionary<string, object> { Count: > 0 } || value is List<object> { Count: > 0 })
+            if (value is ScriptMap { Count: > 0 } || value is List<object> { Count: > 0 })
             {
                 sb.Append('\n');
                 WriteValue(sb, value, indent, depth + 1);
@@ -159,7 +159,7 @@ namespace KScript.Runtime
             double d when double.IsNegativeInfinity(d) => "-.inf",
             double d when double.IsNaN(d) => ".nan",
             double or int or long => Values.ToStr(value),
-            Dictionary<string, object> => "{}",
+            ScriptMap => "{}",
             List<object> => "[]",
             string s => NeedsQuotes(s) ? Quote(s) : s,
             _ => Scalar(Values.ToStr(value)),

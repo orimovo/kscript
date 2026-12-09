@@ -130,7 +130,7 @@ namespace KScript.Runtime
                 foreach (Signature signature in Ordered(info, call))
                 {
                     List<Slot> slots = SlotsOf(signature);
-                    if (TryResolve(call, slots, lenient: true, out object[] args, out HashSet<int> skipped, out Dictionary<string, object> rest, out KScriptException error, info.KeepsBareWords, infer: attempt == 1))
+                    if (TryResolve(call, slots, lenient: true, out object[] args, out HashSet<int> skipped, out ScriptMap rest, out KScriptException error, info.KeepsBareWords, infer: attempt == 1))
                     {
                         if (GroupProblem(call, signature, args, skipped, out string member) is string problem)
                         {
@@ -372,7 +372,7 @@ namespace KScript.Runtime
         /// </summary>
         public static IReadOnlyList<object> BindByName(CallContext call, IReadOnlyList<Slot> parameters, out HashSet<int> given, bool lenient = false)
         {
-            if (!TryResolve(call, parameters.ToList(), lenient, out object[] args, out HashSet<int> skipped, out Dictionary<string, object> rest, out KScriptException error))
+            if (!TryResolve(call, parameters.ToList(), lenient, out object[] args, out HashSet<int> skipped, out ScriptMap rest, out KScriptException error))
                 throw error;
             if (rest.Count > 0) throw UnknownName(call, rest.Keys.First(), parameters.Select(p => p.Name)).AtArgument(rest.Keys.First(), atName: true);
             given = new HashSet<int>(Enumerable.Range(0, args.Length).Where(i => !skipped.Contains(i)));
@@ -398,7 +398,7 @@ namespace KScript.Runtime
                 _ => a
             };
             return new CallContext(call.Interpreter, call.Name, call.Args.Select(Value).ToList(),
-                call.Named.ToDictionary(p => p.Key, p => Value(p.Value)), call.Scope, call.Module, call.IsMethod, call.Skipped);
+                call.Named.ToScriptMap(p => p.Key, p => Value(p.Value)), call.Scope, call.Module, call.IsMethod, call.Skipped);
         }
 
         private static PatternLiteral Infer(BareWord word, CallContext call) =>
@@ -498,11 +498,11 @@ namespace KScript.Runtime
             new KScriptException($"{call.Display} takes '{slot.Name}' by name, as one of a group: write {slot.Name}: and the value.", ErrorTypes.Argument);
 
         private static bool TryResolve(CallContext call, List<Slot> slots, bool lenient, out object[] args, out HashSet<int> skipped,
-            out Dictionary<string, object> rest, out KScriptException error, bool keepBare = false, bool infer = true)
+            out ScriptMap rest, out KScriptException error, bool keepBare = false, bool infer = true)
         {
             args = null;
             skipped = new HashSet<int>();
-            rest = new Dictionary<string, object>(StringComparer.Ordinal);
+            rest = new ScriptMap(StringComparer.Ordinal);
             error = null;
 
             bool hasPatterns = false;

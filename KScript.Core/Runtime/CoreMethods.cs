@@ -50,7 +50,7 @@ namespace KScript.Runtime
             c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", ErrorTypes.Argument) : (double)L(t).Count;
         internal static readonly MethodHandler MapHas = (t, c) => M(t).ContainsKey(c.Str(0));
         internal static readonly MethodHandler MapCount = (t, c) => (double)M(t).Count;
-        private static Dictionary<string, object> M(object target) => (Dictionary<string, object>)target;
+        private static ScriptMap M(object target) => (ScriptMap)target;
         private static string S(object target) => (string)target;
         /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
         private static object Fold(List<object> items, CallContext c, string op, double seed)
@@ -293,7 +293,7 @@ namespace KScript.Runtime
                 L(t).Count == 0 ? null : L(t).Average(x => Values.ToNumber(c.Has(0) ? c.Call(c.Fn(0), x) : x, c.Display)));
             p.Method(l, "group_by", "fn(item)", "A map from fn's result to the items that gave it.", KType.Map, (t, c) =>
             {
-                var groups = new Dictionary<string, object>();
+                var groups = new ScriptMap();
                 foreach (object item in L(t))
                 {
                     string key = Values.ToStr(c.Call(c.Fn(0), item));
@@ -362,7 +362,7 @@ namespace KScript.Runtime
             p.Method(l, "zip", "other", "Pairs of items from both lists: [[a1, b1], [a2, b2]...].", l, (t, c) => L(t).Zip(c.List(0), (a, b) => (object)new List<object> { a, b }).ToList());
             p.Method(l, "to_map", "fn(item)", "A map with fn(item) as each item's key.", KType.Map, (t, c) =>
             {
-                var map = new Dictionary<string, object>();
+                var map = new ScriptMap();
                 foreach (object item in L(t)) map[Values.ToStr(c.Call(c.Fn(0), item))] = item;
                 return map;
             });
@@ -384,7 +384,7 @@ namespace KScript.Runtime
             if (selector is List<object> list)
             {
                 var keys = list.Select(Key).Distinct(StringComparer.Ordinal).ToList();
-                return L(target).Select(item => (object)keys.ToDictionary(key => key,
+                return L(target).Select(item => (object)keys.ToScriptMap(key => key,
                     key => call.Interpreter.GetMember(item, key, call.Module), StringComparer.Ordinal)).ToList();
             }
             string key = Key(selector);
@@ -425,14 +425,14 @@ namespace KScript.Runtime
             p.Method(m, "keys", "", "The keys, as a list.", KType.List, (t, c) => M(t).Keys.Cast<object>().ToList());
             p.Method(m, "values", "", "The values, as a list.", KType.List, (t, c) => M(t).Values.ToList());
             p.Method(m, "entries", "", "The entries, as a list of { key, value } maps.", KType.List, (t, c) =>
-                M(t).Select(kv => (object)new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }).ToList());
+                M(t).Select(kv => (object)new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value }).ToList());
             p.Method(m, "has", "key", "True when the key exists.", KType.Bool, MapHas);
             p.Method(m, "get", "key, default?", "The value for a key, or the default.", KType.Any, (t, c) => M(t).TryGetValue(c.Str(0), out object v) ? v : c.Arg(1));
-            p.Method(m, "set", "key, value", "A new map with the key set.", m, (t, c) => new Dictionary<string, object>(M(t)) { [c.Str(0)] = c.Arg(1) });
-            p.Method(m, "remove", "key", "A new map without the key.", m, (t, c) => { var copy = new Dictionary<string, object>(M(t)); copy.Remove(c.Str(0)); return copy; });
+            p.Method(m, "set", "key, value", "A new map with the key set.", m, (t, c) => new ScriptMap(M(t)) { [c.Str(0)] = c.Arg(1) });
+            p.Method(m, "remove", "key", "A new map without the key.", m, (t, c) => { var copy = new ScriptMap(M(t)); copy.Remove(c.Str(0)); return copy; });
             p.Method(m, "merge", "other, fn(mine, theirs, key?)?", "A new map with other's keys added, or combined by fn(mine, theirs, key) where both have one.", m, (t, c) =>
             {
-                var copy = new Dictionary<string, object>(M(t));
+                var copy = new ScriptMap(M(t));
                 // With a function, a key both maps have is combined rather than replaced: { a: 1 }->merge({ a: 2 }, fn(x, y) => $x + $y).
                 ICallable combine = c.Has(1) && c.Arg(1) != null ? c.Fn(1) : null;
                 foreach (var kv in c.Map(0))
@@ -446,8 +446,8 @@ namespace KScript.Runtime
             p.Method(m, "deep_merge", "other: map", "Recursively merges maps. The right value replaces lists, nulls, and other leaves.", m, (t, c) => DeepMerge(M(t), c.Map(0), c, 0));
             p.Method(m, "count", "", "The number of keys.", KType.Number, MapCount);
             p.Method(m, "is_empty", "", "True when the map has no keys.", KType.Bool, (t, c) => M(t).Count == 0);
-            p.Method(m, "map", "fn(value, key?)", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToDictionary(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
-            p.Method(m, "filter", "fn(value, key?)", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value));
+            p.Method(m, "map", "fn(value, key?)", "A new map with fn(value, key) applied to each value.", m, (t, c) => M(t).ToScriptMap(kv => kv.Key, kv => c.Call(c.Fn(0), kv.Value, kv.Key)));
+            p.Method(m, "filter", "fn(value, key?)", "The entries for which fn(value, key) is true.", m, (t, c) => M(t).Where(kv => Values.Truthy(c.Call(c.Fn(0), kv.Value, kv.Key))).ToScriptMap(kv => kv.Key, kv => kv.Value));
         }
 
         /// <summary>
@@ -469,20 +469,20 @@ namespace KScript.Runtime
             return keys;
         }
 
-        private static Dictionary<string, object> SelectKeys(Dictionary<string, object> map, IEnumerable<object> keys, bool keep)
+        private static ScriptMap SelectKeys(ScriptMap map, IEnumerable<object> keys, bool keep)
         {
             var requested = keys.Select(Values.ToStr).ToHashSet(map.Comparer);
-            return map.Where(entry => requested.Contains(entry.Key) == keep).ToDictionary(entry => entry.Key, entry => entry.Value, map.Comparer);
+            return map.Where(entry => requested.Contains(entry.Key) == keep).ToScriptMap(entry => entry.Key, entry => entry.Value, map.Comparer);
         }
 
-        private static Dictionary<string, object> DeepMerge(Dictionary<string, object> left, Dictionary<string, object> right, CallContext call, int depth)
+        private static ScriptMap DeepMerge(ScriptMap left, ScriptMap right, CallContext call, int depth)
         {
             if (depth >= 128) throw call.Error("Maps are nested too deeply to merge.", ErrorTypes.Argument);
-            var result = new Dictionary<string, object>(left, left.Comparer);
+            var result = new ScriptMap(left, left.Comparer);
             foreach (var entry in right)
             {
-                result[entry.Key] = result.TryGetValue(entry.Key, out object current) && current is Dictionary<string, object> a
-                    && entry.Value is Dictionary<string, object> b ? DeepMerge(a, b, call, depth + 1) : entry.Value;
+                result[entry.Key] = result.TryGetValue(entry.Key, out object current) && current is ScriptMap a
+                    && entry.Value is ScriptMap b ? DeepMerge(a, b, call, depth + 1) : entry.Value;
             }
             return result;
         }
