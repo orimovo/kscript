@@ -18,7 +18,11 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
       - name: Publish
-        run: dotnet publish KScriptApp/KScriptApp.csproj -c Release -r osx-arm64 -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output aot > /dev/null
+        run: dotnet publish KScriptApp/KScriptApp.csproj -c Release -r osx-arm64 -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output aot | grep -E 'FixArm64|error' || true
+      - name: Test files
+        run: |
+          aot/KScript test samples/scripts/tests/language/typed-loops.test.kscript --compact 2>&1 | grep -E "Expected|Tests:"
+          aot/KScript test samples/scripts --compact 2>&1 | grep -E "Expected|Tests:"
       - name: Trace
         run: |
           f=samples/scripts/tests/language/typed-loops.test.kscript
