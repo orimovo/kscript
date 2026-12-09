@@ -105,6 +105,11 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
+                // A Socket route's function, fn join(socket, room: string): socket is always the connection, so it needs no type.
+                if (p.Name == "socket" && IsSocketParameterScript(fn))
+                {
+                    continue;
+                }
                 // A model's scope, fn drafts(query): its first parameter is always the model's query, so it needs no type.
                 if (i == 0 && p.Name == "query" && fn.Parent != null && IsModelElement(fn.Parent))
                 {
