@@ -413,7 +413,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
         env.Windows = false;
 
         env.TargetPath = null;
-        Assert.Contains("running from a .NET build", Update(env, "--force").Err);
+        Assert.Contains("was built from source", Update(env, "--force").Err);
 
         env.RuntimeId = null;
         Assert.Contains("No kscript release is built for", Update(env).Err);

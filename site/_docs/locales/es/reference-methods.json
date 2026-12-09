@@ -1811,6 +1811,7 @@
 "ZcNvaMX4wMvohPGqqkij-V":"<a class=\"anchor\" href=\"#m-read-bytes\">#</a><code><span class=\"recv\">storage</span>-&gt;<span class=\"name\">read_bytes</span>(<span class=\"param\">name</span>, <span class=\"param\">default?</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/base64.html\">base64</a></span> <a class=\"badge\" href=\"../../reference/storage.html\">KScript.Storage</a>",
 "ZcUBzX_BELy1dKWMdX-hAB":"<a href=\"#from-kscript-mail\">Desde KScript.Mail</a>",
 "ZenzX0laCVoHkOMxSBAIae":"<a class=\"anchor\" href=\"#m-tel\">#</a><code><span class=\"recv\">phone</span>-&gt;<span class=\"name\">tel</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/string.html\">string</a></span>",
+"Zgsaq7CEu6EKnJpv6PqKIm":"Da formato al número con un formato numérico (N0 por defecto: 1,234; N2 para dos decimales, 0.00 o #,##0 como patrón).",
 "ZhWIPDmhG1c6iuUAtlC6s0":"Campos y métodos de bool",
 "ZnfinGQo0W2K3BQ1vPMDPq":"La parte antes de la @, tal como se escribió.",
 "ZniOQWjMMKCp-DgwDV41mz":"Encola el primer trabajo de la cadena; cada uno de los demás se encola cuando el anterior tiene éxito. Dentro de una transacción espera al commit, como lo hace un trabajo.",

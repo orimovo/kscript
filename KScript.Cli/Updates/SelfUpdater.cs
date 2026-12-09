@@ -255,7 +255,7 @@ namespace KScript.Updates
             string target = env.TargetPath;
             if (target == null)
             {
-                error.WriteLine("This kscript is running from a .NET build, not an installed binary, so it can't update itself.");
+                error.WriteLine("This kscript was built from source, not installed from a release, so it can't update itself.");
                 error.WriteLine("Use git pull to update the source, or install a release with install.sh / install.ps1.");
                 return 1;
             }

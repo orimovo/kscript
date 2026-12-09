@@ -5,7 +5,7 @@ using KScript.Runtime;
 
 namespace KScript.Tests;
 
-/// <summary>Errors are shown as KScript errors, never as .NET exceptions (unless --stack-trace), and a deleted working folder is survived.</summary>
+/// <summary>Errors are shown as KScript errors with their KScript calls, never as runtime exceptions, and a deleted working folder is survived.</summary>
 public class ErrorReportTests
 {
     private static string Written(Exception ex, string doing = null)
@@ -51,25 +51,54 @@ public class ErrorReportTests
         var caused = new KScriptException("Saving failed.", "IO", new KScriptException("Disk full.", "IO"));
         Assert.Equal("   ERROR  Could not save.\n          IO: Saving failed.\n          Caused by IO: Disk full.\n", Written(caused, "Could not save.").Replace("\r\n", "\n"));
 
-        // Something kscript didn't expect says so, and how to see more.
+        // Something kscript didn't expect says so in a script's words, and where its crash report is.
         string bug = Written(new NullReferenceException("Object reference not set to an instance of an object."));
-        Assert.Contains("ERROR  Internal: Object reference", bug);
-        Assert.Contains("--stack-trace", bug);
-        Assert.DoesNotContain("System.NullReferenceException", bug);
+        Assert.Contains("ERROR  Internal: A value was missing (null) where one was needed.", bug);
+        Assert.Contains("This is a problem in kscript, not in your script.", bug);
+        Assert.Contains("crash report", bug);
+        Assert.DoesNotContain("System.", bug);
+        Assert.DoesNotContain("Object reference", bug);
     }
 
     [Fact]
-    public void Debug_adds_the_dotnet_details()
+    public void Internal_details_go_to_a_crash_report_never_on_screen()
     {
-        Exception thrown;
-        try { throw new InvalidOperationException("odd", new ArgumentException("why")); }
-        catch (Exception ex) { thrown = ex; }
-        string text = ErrorReport.Format(thrown, stackTrace: true);
-        Assert.StartsWith("Error: odd", text);
-        Assert.Contains("System.InvalidOperationException: odd", text);
-        Assert.Contains("--- inner exception ---", text);
-        Assert.Contains("System.ArgumentException: why", text);
-        Assert.Contains(nameof(Debug_adds_the_dotnet_details), text);
+        string folder = Directory.CreateTempSubdirectory("kscript-crash").FullName;
+        string before = CrashReports.Folder;
+        try
+        {
+            CrashReports.Folder = folder;
+            Exception thrown;
+            try { throw new IndexOutOfRangeException(); }
+            catch (Exception ex) { thrown = ex; }
+            foreach (bool all in new[] { false, true })
+            {
+                string text = ErrorReport.Format(thrown, stackTrace: all);
+                Assert.StartsWith("Internal: An index was past the end of a list.", text);
+                Assert.DoesNotContain("System.", text);
+                Assert.DoesNotContain(nameof(Internal_details_go_to_a_crash_report_never_on_screen), text);
+            }
+            // Printed twice (a log and the screen), it is saved once, with what a maintainer needs.
+            string report = Assert.Single(Directory.GetFiles(folder, "crash-*.txt"));
+            Assert.Contains(report, ErrorReport.Format(thrown));
+            string saved = File.ReadAllText(report);
+            Assert.Contains("Internal: An index was past the end of a list.", saved);
+            Assert.Contains("System.IndexOutOfRangeException", saved);
+            Assert.Contains(nameof(Internal_details_go_to_a_crash_report_never_on_screen), saved);
+
+            // Only the newest are kept.
+            for (int i = 0; i < CrashReports.Kept + 3; i++) ErrorReport.Format(new NullReferenceException());
+            Assert.Equal(CrashReports.Kept, Directory.GetFiles(folder, "crash-*.txt").Length);
+
+            // With nowhere to write, the message still asks for a report.
+            CrashReports.Folder = null;
+            Assert.EndsWith(GitHubProject.Url + "/issues.", ErrorReport.Format(new NullReferenceException()));
+        }
+        finally
+        {
+            CrashReports.Folder = before;
+            Directory.Delete(folder, recursive: true);
+        }
 
         Assert.True(ErrorReport.IsOn("1"));
         Assert.True(ErrorReport.IsOn("yes"));
@@ -80,45 +109,85 @@ public class ErrorReportTests
     }
 
     [Fact]
-    public void The_label_is_coloured_at_a_terminal()
+    public void Runtime_messages_are_said_in_a_scripts_words()
     {
-        var w = new StringWriter();
-        ErrorReport.WriteMessage(w, "one\n\ntwo", colour: true);
-        Assert.Equal("  \u001b[1;97;41m ERROR \u001b[0m one\n\n          two\n", w.ToString().Replace("\r\n", "\n"));
-
-        string noColour = Environment.GetEnvironmentVariable("NO_COLOR"), force = Environment.GetEnvironmentVariable("FORCE_COLOR");
-        try
-        {
-            Environment.SetEnvironmentVariable("NO_COLOR", null);
-            Environment.SetEnvironmentVariable("FORCE_COLOR", "1");
-            Assert.True(ErrorReport.UseColour(new StringWriter()));
-            Environment.SetEnvironmentVariable("FORCE_COLOR", null);
-            Assert.False(ErrorReport.UseColour(new StringWriter()));
-            Environment.SetEnvironmentVariable("NO_COLOR", "1");
-            Assert.False(ErrorReport.UseColour(Console.Error));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("NO_COLOR", noColour);
-            Environment.SetEnvironmentVariable("FORCE_COLOR", force);
-        }
+        Assert.Equal("A value was out of range.", ErrorReport.ToKScript(new ArgumentOutOfRangeException("index")).Message);
+        Assert.Equal("Argument", ErrorReport.ToKScript(new ArgumentNullException("value")).Type);
+        Assert.Equal("A value was missing (null) where one was needed.", ErrorReport.ToKScript(new ArgumentNullException("value")).Message);
+        Assert.Equal("There is no key 'id'.", ErrorReport.ToKScript(new KeyNotFoundException("The given key 'id' was not present in the dictionary.")).Message);
+        Assert.Equal("Expected a string but got a number.", ErrorReport.ToKScript(new InvalidCastException("Unable to cast object of type 'System.Double' to type 'System.String'.")).Message);
+        Assert.Equal("Expected a list but got a map.", ErrorReport.ToKScript(new InvalidCastException("Unable to cast object of type 'KScript.Runtime.ScriptMap' to type 'System.Collections.Generic.List`1[System.Object]'.")).Message);
+        Assert.Equal("The list is empty.", ErrorReport.ToKScript(new InvalidOperationException("Sequence contains no elements")).Message);
+        Assert.Equal("Math", ErrorReport.ToKScript(new DivideByZeroException()).Type);
+        // A message kscript wrote itself is kept as it is.
+        Assert.Equal("Ages can't be negative.", ErrorReport.ToKScript(new ArgumentException("Ages can't be negative.")).Message);
+        Assert.Equal("Ages can't be negative.", ErrorReport.ToKScript(new ArgumentException("Ages can't be negative.", "age")).Message);
     }
 
     [Fact]
-    public void Locations_are_read_from_text()
+    public void An_error_in_a_function_lists_the_calls_that_led_there()
     {
-        KScriptException e = ErrorReport.At("bad", "Page", "pages/index.html:12:4");
-        Assert.Equal(("pages/index.html", 12, 4), (e.File, e.Line, e.Column));
-        Assert.Equal("index.html:12:4: Page: bad", e.ToString());
-        Assert.Equal(("a.html", 2, 0), (ErrorReport.At("bad", "Page", "a.html:2").File, ErrorReport.At("bad", "Page", "a.html:2").Line, 0));
-        Assert.Equal("a.html", ErrorReport.At("bad", "Page", "a.html").File);
-        Assert.Null(ErrorReport.At("bad", "Page", null).File);
+        const string code = """
+            fn total(items) {
+              $sum = 0
+              for item in $items {
+                $sum = $sum + $item->length()
+              }
+              return $sum
+            }
 
-        var wrapped = new KScriptException("no such thing", "Name");
-        Assert.Same(wrapped, new PageException("no such thing", wrapped).ToKScriptError());
-        Assert.Equal("Page", new PageException("other", wrapped).ToKScriptError().Type);
-        Assert.Equal("Template", new KScript.Scaffolding.StubException("x").ToKScriptError().Type);
-        Assert.Equal("Compile", new KScript.Compile.CompileException("x").ToKScriptError().Type);
+            fn report() => [1, 2]->map(fn(row) => total([$row]))
+
+            fn deep(n) {
+              if $n == 0 {
+                return report()
+              }
+              return deep($n - 1)
+            }
+
+            echo deep(12)
+            """;
+        var error = Assert.Throws<KScriptException>(() => ScriptRunner.Run(code, path: Path.Combine(Path.GetTempPath(), "calls.kscript")));
+        Assert.Equal("calls.kscript:4:26: Name: Numbers have no method ->length().", error.ToString());
+        Assert.Equal(new[]
+        {
+            "in total(), called at calls.kscript:9:39",
+            "in fn(row), called by ->map() at calls.kscript:9:24",
+            "in report(), called at calls.kscript:13:12",
+            "in deep(), called at calls.kscript:15:10 (12 times)",
+            "in deep(), called at calls.kscript:18:6",
+        }, ErrorReport.CallChainText(error, all: false).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(16, error.CallChain.Count);
+
+        // Past eight lines the rest are counted, unless every call is asked for.
+        const string chain = """
+            fn a(n) => b($n)
+            fn b(n) => c($n)
+            fn c(n) => d($n)
+            fn d(n) => e($n)
+            fn e(n) => f($n)
+            fn f(n) => g($n)
+            fn g(n) => h($n)
+            fn h(n) => i($n)
+            fn i(n) => j($n)
+            fn j(n) => $n->length()
+            echo a(1)
+            """;
+        var deep = Assert.Throws<KScriptException>(() => ScriptRunner.Run(chain, path: Path.Combine(Path.GetTempPath(), "chain.kscript")));
+        string[] shown = ErrorReport.CallChainText(deep, all: false).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(9, shown.Length);
+        Assert.Equal("in j(), called at chain.kscript:9:12", shown[0]);
+        Assert.Equal("... and 2 more calls (--stack-trace shows them all)", shown[8]);
+        string[] all = ErrorReport.CallChainText(deep, all: true).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(10, all.Length);
+        Assert.Equal("in a(), called at chain.kscript:11:6", all[^1]);
+
+        // Printed, the calls go under the message; an error outside any function has none.
+        string printed = Written(deep).Replace("\r\n", "\n");
+        Assert.Contains("ERROR  chain.kscript:10:16: Name: Numbers have no method ->length().\n          in j(), called at", printed);
+        var top = Assert.Throws<KScriptException>(() => ScriptRunner.Run("echo 1->length()", path: Path.Combine(Path.GetTempPath(), "top.kscript")));
+        Assert.Empty(top.CallChain);
+        Assert.Equal(string.Empty, ErrorReport.CallChainText(top));
     }
 
     [Fact]
@@ -251,7 +320,7 @@ public class ErrorReportTests
                 Environment.SetEnvironmentVariable("PWD", pwd);
             }
 
-            // .NET's own exception for it says what happened too.
+            // The runtime's own exception for it says what happened too.
             Exception raw = Assert.ThrowsAny<IOException>(() => Directory.GetCurrentDirectory());
             Assert.Contains("no longer exists", ErrorReport.Format(raw));
 

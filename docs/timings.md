@@ -69,7 +69,7 @@ Every run goes through the same steps, and the first table shows each one:
 
 | Phase | What it is |
 | --- | --- |
-| `start kscript` | From starting the `kscript` program to its first line of work: .NET starting up and loading kscript. |
+| `start kscript` | From starting the `kscript` program to its first line of work: the program starting up and loading itself. |
 | `native types` | Setting up the built-in types such as `email`, `url` and `money`, once per run. |
 | `packages` | Loading a package the script uses, such as `KScript.Data`, once per package. |
 | `read` | Reading a script's file from disk. |
@@ -104,7 +104,7 @@ The columns say:
 - `Average`: `Total` divided by `Calls`.
 - `Longest`: the single slowest run of it.
 
-The first time anything runs, .NET compiles it, so a first call is often much slower than the rest. When something runs many times, look at `Average` as well as `Longest`.
+The first time anything runs, kscript compiles it, so a first call is often much slower than the rest. When something runs many times, look at `Average` as well as `Longest`.
 
 ### Slowest single calls
 

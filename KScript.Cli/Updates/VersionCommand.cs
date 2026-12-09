@@ -137,7 +137,7 @@ namespace KScript.Updates
                 if (store == null)
                 {
                     output.Line($"KScript {Current}");
-                    output.Comment("  This kscript runs from a .NET build, so it can't switch versions. Install a release to use kscript version.");
+                    output.Comment("  This kscript was built from source, so it can't switch versions. Install a release to use kscript version.");
                     output.TwoColumn("JIT compiler", JitHandover.Describe(env.Jit));
                     return 0;
                 }
@@ -303,7 +303,7 @@ namespace KScript.Updates
             {
                 if (store != null && env.RuntimeId != null) return true;
                 error.Error(store == null
-                    ? "This kscript runs from a .NET build, not an installed release, so it can't keep versions. Install a release with install.sh or install.ps1."
+                    ? "This kscript was built from source, not installed from a release, so it can't keep versions. Install a release with install.sh or install.ps1."
                     : "No KScript release is built for this computer's operating system and CPU.");
                 return false;
             }

@@ -86,7 +86,7 @@
       },
       "binary": {
         "title": "Un binario, todos los sistemas",
-        "body": "Un programa nativo que no necesita .NET y arranca en milisegundos. Los scripts se comportan igual en las tres plataformas."
+        "body": "Un programa nativo que no necesita instalar nada más y arranca en milisegundos. Los scripts se comportan igual en las tres plataformas."
       },
       "no_build": {
         "title": "Sin paso de compilación",

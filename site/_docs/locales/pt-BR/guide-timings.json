@@ -34,6 +34,7 @@
 "G0n5pmYFyUUn3KrRZVYVJI":"qualquer outro <code>.json</code>",
 "GE6iyGt9oNtD01CUNaoqk8":"Execute-o com <code>--timings</code>:",
 "HX4GHRNQZDg4U7jLuYkHp1":"<a href=\"../../guide/timings/timing-tests-checks-and-servers.html\">Medindo testes, verificações e servidores</a>",
+"HqRtFLRh8ctoZ41-czQCtf":"Do início do programa <code>kscript</code> até a primeira linha de trabalho: o programa iniciando e carregando a si mesmo.",
 "INaKzchCIfE8b_-GiX-au1":"Medindo testes, verificações e servidores · Documentação do KScript",
 "J6m5iZv3mvOLgTtqzErKmn":"<code>kscript serve</code> mede cada requisição como um <code>request</code> com o nome do método e do caminho, como <code>GET /about</code>. O resumo aparece quando o servidor para com Ctrl+C. Requisições podem se sobrepor, então em um arquivo <code>.trace.json</code> elas ficam em uma linha do tempo própria, chamada <code>requests</code>.",
 "KmKb8ajBMoqRPqUxkkEw4P":"<a href=\"../guide/timings/timing-tests-checks-and-servers.html\">Medindo testes, verificações e servidores</a>",
@@ -53,6 +54,7 @@
 "RPpzPTDUqLHcJIjqe8oX1S":"Quando um script, uma rodada de testes ou uma página parece lenta, <code>--timings</code> mostra para onde vai o tempo. Coloque-o antes do script (ou em qualquer lugar depois de um dos comandos do kscript) e, quando o comando termina, o kscript mostra quanto tempo cada passo da execução levou, quais funções e recursos embutidos levaram mais tempo e as chamadas individuais mais lentas. Nada muda no script e, sem a opção, o kscript não registra nada, então as execuções normais continuam tão rápidas quanto sempre.",
 "Rf69GPd__ncq-hNHSf5v36":"O script imprime <code>6765</code> e <code>quick, brown</code> como de costume. Depois vêm os tempos, no stderr, para que nunca se misturem com o que o script imprime:",
 "SggrLznS86m5Wwe_ybqycf":"Cada chamada, uma a uma, em uma linha do tempo.",
+"T5tovWZaLd--CuNJJ5r2nH":"Na primeira vez que algo roda, o kscript o compila, então uma primeira chamada costuma ser bem mais lenta que as outras. Quando algo roda muitas vezes, olhe <code>Average</code> além de <code>Longest</code>.",
 "TO40Zk8aTEwPps1ChyFuBe":"<a href=\"../../guide/timings/reading-the-summary.html\" aria-current=\"page\">Lendo o resumo</a>",
 "TVnVmA5UnSqafqtfdZILzI":"Use os números para descobrir o que deixar mais rápido no próprio KScript, além dos seus scripts: vale relatar um <code>parse</code> ou <code>check</code> lento anexando o arquivo <code>.trace.json</code>.",
 "Txy-Jb3C-z86zt8nvyqlFl":"Os arquivos de trace guardam o primeiro milhão de chamadas uma a uma. Uma execução com mais ainda conta cada chamada no resumo e no arquivo <code>.json</code>, e o resumo diz quantas chamadas o trace deixou de fora.",
@@ -75,7 +77,6 @@
 "f6TI6_dtF93rjC4RbPxFJO":"Um arquivo, no <code>kscript check</code>.",
 "fPfwTqnPjKFABppFtpoQcl":"Os tempos vão para o stderr. <code>kscript --timings app.kscript &gt; out.txt</code> salva o que o script imprimiu e ainda mostra os tempos.",
 "fQoX0_7ZWeekLxnv9lAVIZ":"<code>Calls</code>: quantas vezes foi executado.",
-"fke1oGe4q-T_kNeLQ9M1v4":"Do início do programa <code>kscript</code> até sua primeira linha de trabalho: o .NET iniciando e o kscript sendo carregado.",
 "gBa7DKDk3NPyo-R2hl1eLQ":"<code>Average</code>: <code>Total</code> dividido por <code>Calls</code>.",
 "gJ75w48q7p7am7vrIt7zAt":"<a href=\"../../guide/timings/things-to-know.html\" aria-current=\"page\">Bom saber</a>",
 "gNTMQGiIb6aMz4jmWtF5b5":"Uma instrução como <code>if</code> ou um laço faz parte da função em que está: o tempo dela é tempo próprio dessa função.",
@@ -103,7 +104,6 @@
 "vMXou-cKyB4ewueqh8n60A":"Uma instrução embutida, como <code>echo</code> ou <code>expect</code>. <code>statements</code> são as linhas simples de atribuições e chamadas de um arquivo .kscript.",
 "wf3H80Dszynk01-MjVbaVr":"<a href=\"../../guide/timings/timing-tests-checks-and-servers.html\" aria-current=\"page\">Medindo testes, verificações e servidores</a>",
 "xU2n4Am-Y7RwOz7KPA6-MW":"Ler o arquivo de um script do disco.",
-"y-o_V-LNKAneYt8NvHPjrs":"Na primeira vez que algo roda, o .NET o compila, então uma primeira chamada costuma ser bem mais lenta que as demais. Quando algo roda muitas vezes, olhe <code>Average</code> além de <code>Longest</code>.",
 "z0WfhKcVSedtOgj9WtmQJw":"As chamadas individuais mais lentas",
 "zUMn6XLQsBEFBLfElT9Dvn":"<a class=\"prev\" href=\"../../guide/timings/saving-the-timings-to-a-file.html\"><span>Anterior</span>Salvando os tempos em um arquivo</a><a class=\"next\" href=\"../../guide/timings/things-to-know.html\"><span>Próximo</span>Bom saber</a>"
 }

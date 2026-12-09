@@ -205,7 +205,7 @@ namespace KScript.Testing
             thread.Join();
             // Stopped (Ctrl+C): the whole run stops, rather than this file reporting that it couldn't run.
             settings.Cancellation.ThrowIfCancellationRequested();
-            if (crash != null) result.Error ??= $"{crash.GetType().Name}: {crash.Message}";
+            if (crash != null) result.Error ??= ErrorReport.Format(crash);
             result.Duration = clock.Elapsed;
             return result;
         }
@@ -456,7 +456,7 @@ namespace KScript.Testing
             if (ex.Type == TestPackage.AssertionType) return ex.Message;
             // A file that can't load has no test location to show, so its error carries its own.
             string where = what != "the test" && ex.Line > 0 ? $"{Display(ex.File, settings.BaseDirectory)}:{ex.Line}:{ex.Column}: " : string.Empty;
-            return $"{where}{ex.Type}: {ex.Message}";
+            return $"{where}{ex.Type}: {ex.Message}" + ErrorReport.CallChainText(ex);
         }
 
         private static string Display(string path, string baseDirectory)

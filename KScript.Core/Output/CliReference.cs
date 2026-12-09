@@ -403,7 +403,7 @@ namespace KScript
             O("--version", "Show the version of kscript."),
             O("--env name", "The environment: lays kscript.<name>.json over kscript.json, reads .env.<name>, sets KSCRIPT_ENV and, with environments/<name>.kscript, runs the project the way it says. --env none means no environment."),
             O("--ansi | --no-ansi", "Force colours on, or turn them off. NO_COLOR and FORCE_COLOR do the same."),
-            O("--stack-trace", "Show the .NET exception and stack trace behind an error (also KSCRIPT_STACK_TRACE=1)."),
+            O("--stack-trace", "List every call an error came up through, not only the innermost eight (also KSCRIPT_STACK_TRACE=1)."),
             O("--timings [file.json]", "Time the command and show where the time went: each phase, the calls that took longest and how often each ran. A file also saves them: timings.json for the numbers, timings.trace.json for Perfetto or chrome://tracing, timings.speedscope.json for speedscope."),
         };
 

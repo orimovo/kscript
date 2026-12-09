@@ -1,7 +1,6 @@
 {
 "-R2xePGD0SVgl4eFZmxjDw":"Deployt die Umgebung stage.",
 "-Sn4xsLmorauByPPUxEt8H":"Mit --translate: schlägt fehl, wenn ein Text keine Übersetzung hat, statt die Kopien zu schreiben.",
-"-ciIpYzMorHOb0Hqih-caT":"Zeigt die .NET-Ausnahme und den Stack-Trace hinter einem Fehler (auch KSCRIPT_STACK_TRACE=1).",
 "-rmzqGt4iKX4wPNTPfJhQo":"Zeigt, was kscript run in der gewählten Umgebung tun würde: ihre Prüfungen, Provider, Dienste, Schritte und Einstellungen.",
 "0JKPg1oiYQpRtOO9NxCCmI":"Mit --translate: schreibt den Text, der noch keine Übersetzung hat, zum Ausfüllen in eine Datei, statt der Kopien.",
 "0O4LbtggC95wghn6lZ2jK4":"<a href=\"#cli-debug\">kscript debug</a>",
@@ -82,6 +81,7 @@
 "G5yD-8u4L2738Bf4aZQeRq":"<a class=\"anchor\" href=\"#cli-agents\">#</a>kscript agents",
 "GRjeewtDzjWIQBl6-2R2Nk":"Installiert die KScript-Erweiterung in jedem Editor, den es findet.",
 "Gdakn1htc4qs_XMuM5RZAT":"Listet die Modelle und Mixins auf, die die Pakete mitbringen, und welche davon das Projekt als eigene Kopie hat.",
+"H5x-iolxYFwsPE4bSJ929g":"Jeden Aufruf auflisten, über den ein Fehler gekommen ist, nicht nur die innersten acht (auch KSCRIPT_STACK_TRACE=1).",
 "H7l1AqFu9G0bdzQT524-Y0":"Prüft jedes Skript des Projekts auf Fehler und Warnungen.",
 "HW_nXau3zYdeJcopA6GXEA":"Der Port, auf dem gelauscht wird (Standard 8080 oder serve.port in kscript.json).",
 "Hc2n-8p5UA6eDrriSBzRcE":"Mehr unter <a href=\"guide/compile.html\">Programme: kscript compile</a>.",
