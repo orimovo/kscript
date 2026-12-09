@@ -287,6 +287,7 @@ namespace KScript.Net
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Get, uri);
                     Guard(request, timeout.Token);
+                    KScript.Runtime.ServeLoad.Waiting();
                     using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
                     if (!response.IsSuccessStatusCode)
                         throw c.Error($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Network);
@@ -478,6 +479,7 @@ namespace KScript.Net
                         if (attempt >= retries || response.Status is not (408 or 429 or 502 or 503 or 504)) return response;
                     }
                     catch (KScriptException ex) when (ex.Type == "Network" && attempt < retries) { }
+                    KScript.Runtime.ServeLoad.Waiting();
                     Task.Delay(TimeSpan.FromSeconds(delay), timeout.Token).GetAwaiter().GetResult();
                 }
             }
@@ -561,6 +563,7 @@ namespace KScript.Net
             try
             {
                 Guard(request, stop);
+                KScript.Runtime.ServeLoad.Waiting();
                 using HttpResponseMessage response = Client.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop).GetAwaiter().GetResult();
                 if (response.Content.Headers.ContentLength > maxSize) throw TooLarge(uri, maxSize);
                 try
@@ -697,6 +700,7 @@ namespace KScript.Net
             using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
             foreach (var kv in headers) request.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            KScript.Runtime.ServeLoad.Waiting();
             using HttpResponseMessage response = client.Send(request, cancel.Token);
             if (!response.IsSuccessStatusCode) throw new KScriptException($"{url} answered {(int)response.StatusCode} {response.ReasonPhrase}.", ErrorTypes.Http);
         }
