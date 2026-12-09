@@ -74,4 +74,52 @@ public class ServeSetupTests
         interpreter.Run(interpreter.Load(Path.Combine(site.Root, "main.kscript")));
         Assert.Equal("Item 1, Item 2, Item 3\n1.5 left, -2 left, 1000000 left\n", output.ToString());
     }
+
+    [Fact]
+    public async Task ARouteAnswerIsSentWithItsLengthAndReadsTheSame()
+    {
+        using var site = new TempSite(("routes.kscript", """
+            import KScript.Http
+
+            Routes {
+              Get(path: /hi) {
+                return 'Héllo, wörld!'
+              }
+              Get(path: /who) {
+                return $headers['x-who'] ?? 'nobody'
+              }
+            }
+            """));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var started = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<int> server = HttpServer.RunAsync(site.Root, null, TestServer.FreePort(), "127.0.0.1", TextWriter.Null, stop.Token,
+            started: address => started.TrySetResult(address), production: true);
+        try
+        {
+            string address = await started.Task.WaitAsync(stop.Token);
+            using var client = new HttpClient();
+            using var reply = await client.GetAsync(address + "/hi", stop.Token);
+            // Its length in bytes is known up front, so the answer isn't sent in chunks.
+            Assert.Equal(System.Text.Encoding.UTF8.GetByteCount("Héllo, wörld!"), reply.Content.Headers.ContentLength);
+            Assert.NotEqual(true, reply.Headers.TransferEncodingChunked);
+            Assert.Equal("Héllo, wörld!", await reply.Content.ReadAsStringAsync(stop.Token));
+            Assert.Equal("nosniff", reply.Headers.GetValues("X-Content-Type-Options").Single());
+
+            // A HEAD request gets the length and no body.
+            using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, address + "/hi"), stop.Token);
+            Assert.Equal(System.Net.HttpStatusCode.OK, head.StatusCode);
+            Assert.Empty(await head.Content.ReadAsByteArrayAsync(stop.Token));
+
+            // Header names are lower case in $headers, whatever case the client sent.
+            using var asked = new HttpRequestMessage(HttpMethod.Get, address + "/who");
+            asked.Headers.TryAddWithoutValidation("X-Who", "Ada");
+            using var who = await client.SendAsync(asked, stop.Token);
+            Assert.Equal("Ada", await who.Content.ReadAsStringAsync(stop.Token));
+        }
+        finally
+        {
+            stop.Cancel();
+            await server;
+        }
+    }
 }
