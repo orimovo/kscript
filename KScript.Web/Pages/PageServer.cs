@@ -1131,25 +1131,37 @@ namespace KScript.Pages
                 body = await ReadBodyAsync(request, bodyLimit);
             }
 
-            // Sized for its fields and the few the server adds (the route, the client's address), so it never grows.
-            var built = new ScriptMap(17)
-            {
-                [RequestFields.Method.Name] = request.Method,
-                [RequestFields.Scheme.Name] = request.Scheme,
-                [RequestFields.Path.Name] = request.Path.Value ?? "/",
-                [RequestFields.Url.Name] = (request.Path.Value ?? "/") + request.QueryString.Value,
-                [RequestFields.Query.Name] = query,
-                [RequestFields.Form.Name] = form,
-                [RequestFields.Files.Name] = files,
-                [RequestFields.Headers.Name] = headers,
-                [RequestFields.Cookies.Name] = cookies,
-                [RequestFields.Body.Name] = body,
-                [RequestFields.Params.Name] = new ScriptMap(),
-                [RequestFields.RouteInfo.Name] = null,
-            };
+            object[] fields = new object[RequestNames.Length];
+            fields[0] = request.Method;
+            fields[1] = request.Scheme;
+            fields[2] = request.Path.Value ?? "/";
+            fields[3] = request.QueryString.HasValue ? (request.Path.Value ?? "/") + request.QueryString.Value : fields[2];
+            fields[4] = query;
+            fields[5] = form;
+            fields[6] = files;
+            fields[7] = headers;
+            fields[8] = cookies;
+            fields[9] = body;
+            fields[10] = new ScriptMap();
+            var built = ScriptMap.WithSharedNames(RequestNames, fields, RequestFieldCount);
             LiveActionStream.Bind(request, built);
             return built;
         }
+
+        /// <summary>
+        /// The names of the request map's fields, shared by every request: the ones made here, then route_info, then
+        /// the ones the route server adds in this order (ip, has_valid_signature, json, input, route), so adding them
+        /// writes into room already made. A request whose fields come in another order just takes its own copy.
+        /// </summary>
+        private static readonly string[] RequestNames =
+        {
+            RequestFields.Method.Name, RequestFields.Scheme.Name, RequestFields.Path.Name, RequestFields.Url.Name,
+            RequestFields.Query.Name, RequestFields.Form.Name, RequestFields.Files.Name, RequestFields.Headers.Name,
+            RequestFields.Cookies.Name, RequestFields.Body.Name, RequestFields.Params.Name, RequestFields.RouteInfo.Name,
+            "ip", "has_valid_signature", "json", "input", "route",
+        };
+
+        private const int RequestFieldCount = 12;
 
         // Header names as $request.headers keys them, lower case. The usual names come up on every request, so each
         // is lowered once; a name the cache hasn't room for is lowered each time.

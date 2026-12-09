@@ -497,7 +497,8 @@ namespace KScript.Http
         {
             worker.LastUsed = System.Environment.TickCount64;
             workers.Add(worker);
-            if (workers.Count > KeptWorkers && workerTrim == null)
+            // Count is asked only until the trim timer runs: a ConcurrentBag counts by stopping every thread's list.
+            if (workerTrim == null && workers.Count > KeptWorkers)
             {
                 var timer = new System.Threading.Timer(_ => TrimWorkers(), null, Timeout.Infinite, Timeout.Infinite);
                 if (Interlocked.CompareExchange(ref workerTrim, timer, null) == null) timer.Change(IdleWorkerMs / 3, IdleWorkerMs / 3);
