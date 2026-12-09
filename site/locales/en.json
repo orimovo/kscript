@@ -158,6 +158,37 @@
       "component": "component",
       "type": "type",
       "typo": "{typo} isn't defined. Did you mean {name}?"
+    },
+    "bench": {
+      "kicker": "Benchmarks",
+      "title": "Quick to serve, measured in the open",
+      "lede": "Requests per second for the same three pages, served by KScript, PHP and FastAPI on the same {cores}-core machine. A longer bar is more requests answered. Node.js and Go ran in the same test, and their numbers are in the full results below.",
+      "page": {
+        "hello": "A short text reply",
+        "api": "A small JSON object built from the address",
+        "page": "An HTML page listing 100 items through templates"
+      },
+      "per_second": "/s",
+      "p99": "99% of replies within {ms} ms",
+      "note": "Measured on {date} on one machine. These are synthetic tests, so your own hardware and app will give different numbers. <a href=\"{code}\">The code for every server is in benchmarks/web</a>, so you can check the setup and run it yourself.",
+      "more": "How we measured, and the fine print",
+      "results": "Every result from the run",
+      "server": "Server",
+      "memory": "Memory",
+      "table_key": "Requests per second, with the median and 99th-percentile response times in brackets. Memory is what the server's processes held at the end of the run.",
+      "how": "How it was run",
+      "when": "Date",
+      "machine": "Machine",
+      "load": "Load",
+      "load_detail": "{tool} on the same machine as the server, {threads} threads and {connections} open connections, a {warm_up}-second warm-up and then {seconds} seconds for each page, one server at a time.",
+      "fine_print": "The fine print",
+      "legal_synthetic": "These figures come from one run of synthetic tests on three small pages, with the load generator on the same machine as the server. They are not a promise of how any real application will perform. Results change with hardware, operating system, settings, network and workload, so measure your own app before you rely on them.",
+      "legal_fair": "Each server was set up the way its own documentation suggests for production, with the settings listed above. <a href=\"{code}\">All of the code and settings are public</a>, so anyone can check them or run the test again. If you think a server is set up unfairly, <a href=\"{issues}\">open an issue</a> and we will look at it and run the test again.",
+      "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx and other names here are trademarks of their owners. They are named only to compare like with like, and no endorsement by or link with their owners is implied.",
+      "variant": {
+        "cluster": "one process per core",
+        "single": "one process"
+      }
     }
   },
   "download": {

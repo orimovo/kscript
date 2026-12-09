@@ -269,7 +269,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 /* Home */
 .hero { padding-top: clamp(32px, 6vw, 72px); padding-bottom: clamp(24px, 4vw, 56px); }
 .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(32px, 5vw, 72px); align-items: center; }
-.hero h1 { margin-top: 22px; }
 .glow { background: linear-gradient(100deg, #D2BCFF, var(--violet-2) 35%, var(--cyan) 75%, var(--mint)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero-art { position: relative; padding-top: 60px; }
 .hero-logo { position: absolute; top: -34px; right: 4%; z-index: 2; }
@@ -340,6 +339,58 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 
 .cta-card { display: grid; justify-items: center; text-align: center; padding: clamp(32px, 6vw, 64px) 24px; }
 .cta-card h2 { margin-top: 18px; }
+
+/* Benchmarks: one card per page, a bar per server, longest is fastest. Each card scales to its
+   own fastest server. When the section first scrolls into view (site.js), the bars race out
+   from zero in turn and the numbers count up; with reduced motion, or without script, they
+   simply show. */
+.bench-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.bench-card { padding: 24px 24px 20px; }
+.bench-card h3 { font: 700 15px/1.3 var(--mono); letter-spacing: 0; color: var(--ink); }
+.bench-card .bench-what { margin: 4px 0 18px; color: var(--ink-3); font-size: 15px; line-height: 1.45; min-height: 2.9em; }
+.bench-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.bench-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; }
+.bench-name { font-weight: 800; font-size: 15px; color: var(--ink-2); }
+.bench-name small { font-weight: 600; font-size: 12px; color: var(--ink-3); margin-left: 4px; }
+.bench-num { font: 700 15px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.bench-num small { font: 600 11px/1 var(--font); color: var(--ink-3); margin-left: 3px; }
+.bench-track { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 999px; background: rgba(160, 170, 255, 0.08); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.bench-bar { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: linear-gradient(90deg, rgba(178, 168, 230, 0.35), rgba(178, 168, 230, 0.55)); transform-origin: left center; transition: transform 1.3s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 140ms); }
+.bench-row.is-ks .bench-name { color: var(--ink); }
+.bench-row.is-ks .bench-bar { background: linear-gradient(90deg, var(--violet), var(--blue) 45%, var(--cyan) 75%, var(--mint)); box-shadow: 0 0 18px -2px rgba(138, 80, 255, 0.7); }
+.bench-row.is-ks .bench-bar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%) 200% 0 / 250% 100% no-repeat; }
+.bench.is-run .bench-row.is-ks .bench-bar::after { animation: bench-shine 1.1s 1.4s ease-out; }
+.bench-p99 { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-3); margin-top: -2px; }
+.bench.is-waiting .bench-bar { transform: scaleX(0); }
+@keyframes bench-shine { to { background-position: -100% 0; } }
+.bench-note { margin-top: 22px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
+.bench-note a, .bench-fine a { color: var(--mint); font-weight: 700; }
+.bench-more { margin-top: 18px; padding: 0; }
+.bench-more summary { cursor: pointer; padding: 16px 22px; font-weight: 800; color: var(--ink-2); list-style-position: inside; }
+.bench-more summary:hover { color: var(--ink); }
+.bench-more[open] summary { border-bottom: 1px solid var(--line); }
+.bench-fine { padding: 6px 22px 22px; font-size: 15px; color: var(--ink-2); }
+.bench-fine h4 { margin: 20px 0 6px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.bench-fine dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+.bench-fine dt { font-weight: 800; color: var(--ink-2); }
+.bench-fine dd { margin: 0; color: var(--ink-3); }
+.bench-table-wrap { overflow-x: auto; }
+.bench-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bench-table th, .bench-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.bench-table th:first-child, .bench-table td:first-child { text-align: left; }
+.bench-table th { font-weight: 800; color: var(--ink-2); }
+.bench-table td { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+.bench-table td:first-child { font-family: var(--font); font-size: 14px; color: var(--ink-2); font-weight: 700; }
+.bench-legal { color: var(--ink-3); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-bar { transition: none; }
+  .bench.is-run .bench-row.is-ks .bench-bar::after { animation: none; }
+}
+@media (max-width: 960px) { .bench-grid { grid-template-columns: 1fr; } .bench-card .bench-what { min-height: 0; } }
+@media (max-width: 600px) { .bench-fine dl { grid-template-columns: 1fr; } .bench-fine dd { margin-bottom: 6px; } }
+
+/* The latest release, under the hero's code window on the right. */
+.hero-badge { display: flex; justify-content: flex-end; margin-top: 28px; }
 
 @media (max-width: 960px) {
   .hero-grid, .show-grid, .tools-grid, .install-card { grid-template-columns: 1fr; }
@@ -673,4 +724,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
   .install-next a, .dl-version, .dl-note a, .rel-notes a, .rel-more a, .rel-head:hover .rel-version,
   .pkg::after, .pkg:hover code, .pkg:focus-visible code { color: #0C8F73; }
   .item-sig { filter: brightness(0.6) saturate(1.4); }
+  .bench-track { background: rgba(40, 40, 110, 0.06); }
+  .bench-bar { background: linear-gradient(90deg, rgba(80, 80, 150, 0.28), rgba(80, 80, 150, 0.42)); }
+  .bench-note a, .bench-fine a { color: #0C8F73; }
 }

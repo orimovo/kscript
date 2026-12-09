@@ -5,6 +5,7 @@
   <respond redirect="{$elsewhere}" />
 </if>
 <let name="site" value="@read('_data/site.json')" />
+<let name="bench" value="@read('_data/benchmarks.json')" />
 <let
   name="on_windows"
   value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
@@ -13,7 +14,6 @@
   <section class="hero band">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <latest-release-badge />
         <h1>{! @t('home.title')}</h1>
         <p class="lede">{@t('home.lede')}</p>
         <div class="btn-row">
@@ -27,6 +27,7 @@
           file="hello.kscript"
           output="{$site.hello_output}"
           class="hero-window" />
+        <div class="hero-badge"><latest-release-badge /></div>
       </div>
     </div>
   </section>
@@ -100,6 +101,93 @@
         </span>
       </div>
       <every-surface />
+    </div>
+  </section>
+
+  <section class="band bench" id="benchmarks" data-bench>
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">{@t('home.bench.kicker')}</p>
+        <h2>{@t('home.bench.title')}</h2>
+        <p>{@t('home.bench.lede', { cores: $bench.machine.cores })}</p>
+      </div>
+      <div class="bench-grid">
+        <for each="p" in="$bench.pages">
+          <let
+            name="top"
+            value="$bench.servers->filter(fn(s) => $s.chart)->map(fn(s) => $s.results[$p.id].rps)->max()" />
+          <article class="bench-card glass">
+            <h3>{$p.path}</h3>
+            <p class="bench-what">{@t("home.bench.page.{$p.id}")}</p>
+            <ol class="bench-rows">
+              <for
+                each="s"
+                in="$bench.servers->filter(fn(s) => $s.chart)"
+                at="i">
+                <let name="r" value="$s.results[$p.id]" />
+                <li
+                  class="bench-row {$s.id == 'kscript' ? 'is-ks' : ''}"
+                  style="--w: {$r.rps * 100 / $top}%; --i: {$i}">
+                  <span class="bench-name">{$s.name} <small>{$s.version}</small></span>
+                  <span class="bench-num" data-count="{$r.rps}">{@format_number($r.rps)}<small>{@t('home.bench.per_second')}</small></span>
+                  <span class="bench-track" aria-hidden="true"><span class="bench-bar"></span></span>
+                  <span class="bench-p99">{@t('home.bench.p99', { ms: @format_number($r.p99, 1) })}</span>
+                </li>
+              </for>
+            </ol>
+          </article>
+        </for>
+      </div>
+      <p class="bench-note">{! @t('home.bench.note', { date: @format_date($bench.measured->to_date(), 'long'), code: $bench.code }) }</p>
+      <details class="bench-more glass">
+        <summary>{@t('home.bench.more')}</summary>
+        <div class="bench-fine">
+          <h4>{@t('home.bench.results')}</h4>
+          <div class="bench-table-wrap">
+            <table class="bench-table">
+              <thead>
+                <tr>
+                  <th>{@t('home.bench.server')}</th>
+                  <for each="p" in="$bench.pages">
+                    <th>{$p.path}</th>
+                  </for>
+                  <th>{@t('home.bench.memory')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <for each="s" in="$bench.servers">
+                  <tr>
+                    <td>{$s.name} {$s.version}{$s.variant != null ? ', ' + @t("home.bench.variant.{$s.variant}") : ''}</td>
+                    <for each="p" in="$bench.pages">
+                      <let name="r" value="$s.results[$p.id]" />
+                      <td>{@format_number($r.rps)} <span>({@format_number($r.p50, 1)} / {@format_number($r.p99, 1)} ms)</span></td>
+                    </for>
+                    <td>{@format_number($s.memory_mb)} MB</td>
+                  </tr>
+                </for>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-legal">{@t('home.bench.table_key')}</p>
+          <h4>{@t('home.bench.how')}</h4>
+          <dl>
+            <dt>{@t('home.bench.when')}</dt>
+            <dd>{@format_date($bench.measured->to_date(), 'long')}</dd>
+            <dt>{@t('home.bench.machine')}</dt>
+            <dd>{$bench.machine.cpu}, {$bench.machine.cores} × vCPU, {$bench.machine.memory}, {$bench.machine.os}</dd>
+            <dt>{@t('home.bench.load')}</dt>
+            <dd>{@t('home.bench.load_detail', { tool: $bench.load.tool, threads: $bench.load.threads, connections: $bench.load.connections, seconds: $bench.load.seconds, warm_up: $bench.load.warm_up_seconds })}</dd>
+            <for each="s" in="$bench.servers">
+              <dt>{$s.name}{$s.variant != null ? ', ' + @t("home.bench.variant.{$s.variant}") : ''}</dt>
+              <dd>{$s.setup}</dd>
+            </for>
+          </dl>
+          <h4>{@t('home.bench.fine_print')}</h4>
+          <p class="bench-legal">{@t('home.bench.legal_synthetic')}</p>
+          <p class="bench-legal">{! @t('home.bench.legal_fair', { code: $bench.code, issues: 'https://github.com/orimovo/kscript/issues' }) }</p>
+          <p class="bench-legal">{@t('home.bench.legal_marks')}</p>
+        </div>
+      </details>
     </div>
   </section>
 
