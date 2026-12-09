@@ -12,17 +12,22 @@
     Until a .NET release fixes it, FixAppleArm64CompactUnwind moves those bits to where they belong in the object
     file, after ILC writes it and before the linker reads it. Bits 0x4000 to 0x20000 mean nothing in an arm64 frame
     entry, so an object .NET has already got right is left as it is.
+
+    Delete this file once the SDK global.json pins writes them right. Two things say when: the publish warns
+    "FixArm64CompactUnwind: nothing to correct" when ILC wrote every entry right, and the weekly "Watch dotnet/runtime
+    fixes" workflow (.github/workflows/dotnet-fix-watch.yml) opens an issue here when dotnet/runtime#135616 closes.
   -->
   <Target Name="FixAppleArm64CompactUnwind"
           AfterTargets="IlcCompile"
           BeforeTargets="LinkNative"
           Condition="'$(PublishAot)' == 'true' and ('$(RuntimeIdentifier)' == 'osx-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'ios-arm64') and '$(NativeObject)' != ''">
-    <FixArm64CompactUnwind ObjectFile="$(NativeObject)" />
+    <FixArm64CompactUnwind ObjectFile="$(NativeObject)" Stamp="$(NativeObject).unwind-fixed" />
   </Target>
 
   <UsingTask TaskName="FixArm64CompactUnwind" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <ObjectFile ParameterType="System.String" Required="true" />
+      <Stamp ParameterType="System.String" Required="true" />
     </ParameterGroup>
     <Task>
       <Using Namespace="System" />
@@ -30,6 +35,9 @@
       <Code Type="Fragment" Language="cs"><![CDATA[
         // A 64-bit Mach-O object (little-endian, as every arm64 Apple target is, and so is any machine that builds one): walk its load commands to the __LD,__compact_unwind section, whose entries are 32 bytes
         // each (function address, length, encoding, personality, LSDA), and correct the encoding of each frame entry.
+        // An object this step corrected already (ILC had nothing new to compile) is left alone, so the warning below
+        // speaks only of what ILC wrote.
+        if (File.Exists(Stamp) && File.GetLastWriteTimeUtc(Stamp) >= File.GetLastWriteTimeUtc(ObjectFile)) return true;
         byte[] file = File.ReadAllBytes(ObjectFile);
         if (file.Length < 32 || BitConverter.ToUInt32(file, 0) != 0xFEEDFACF)
         {
@@ -37,7 +45,7 @@
             return false;
         }
         uint commands = BitConverter.ToUInt32(file, 16);
-        int at = 32, entries = 0, fixedEntries = 0;
+        int at = 32, entries = 0, fixedEntries = 0, savingD = 0;
         bool found = false;
         for (uint c = 0; c < commands; c++)
         {
@@ -61,7 +69,9 @@
                         int field = (int)e + 12;
                         uint encoding = BitConverter.ToUInt32(file, field);
                         // UNWIND_ARM64_MODE_FRAME, with D-register pair flags six bits above UNWIND_ARM64_FRAME_D8_D9_PAIR (0x100).
-                        if ((encoding & 0x0F000000) != 0x04000000 || (encoding & 0x0003C000) == 0) continue;
+                        if ((encoding & 0x0F000000) != 0x04000000) continue;
+                        if ((encoding & 0x00000F00) != 0) savingD++;
+                        if ((encoding & 0x0003C000) == 0) continue;
                         encoding = (encoding & ~0x0003C000u) | ((encoding & 0x0003C000u) >> 6);
                         Array.Copy(BitConverter.GetBytes(encoding), 0, file, field, 4);
                         fixedEntries++;
@@ -75,8 +85,18 @@
             Log.LogError("FixArm64CompactUnwind: " + ObjectFile + " has no __LD,__compact_unwind section.");
             return false;
         }
-        if (fixedEntries > 0) File.WriteAllBytes(ObjectFile, file);
-        Log.LogMessage(MessageImportance.High, "FixArm64CompactUnwind: corrected d8-d15 in " + fixedEntries + " of " + entries + " compact unwind entries.");
+        if (fixedEntries > 0)
+        {
+            File.WriteAllBytes(ObjectFile, file);
+            File.WriteAllText(Stamp, "");
+            Log.LogMessage(MessageImportance.High, "FixArm64CompactUnwind: corrected d8-d15 in " + fixedEntries + " of " + entries + " compact unwind entries.");
+        }
+        else if (savingD > 0)
+        {
+            // ILC wrote d8-d15 where they belong itself: the .NET fix has shipped in this SDK.
+            Log.LogWarning("FixArm64CompactUnwind: nothing to correct, and " + savingD + " entries already save d8-d15 the right way. "
+                + "The SDK has the fix for dotnet/runtime#135616: delete Directory.Build.targets and .github/workflows/dotnet-fix-watch.yml.");
+        }
 ]]></Code>
     </Task>
   </UsingTask>
