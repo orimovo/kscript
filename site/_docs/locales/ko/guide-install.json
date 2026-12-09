@@ -173,6 +173,7 @@
 "enAqM1YaHmgxvfbN_vFF8x":"<code>&quot;kscript&quot;</code> 설정이 있는 가장 가까운 <code>kscript.json</code>",
 "f3gsTEFSxCS8ocZFZqfOn-":"<code>kscript-runtime-&lt;platform&gt;</code> 아카이브는 <a href=\"../guide/compile.html\"><code>kscript compile</code></a>이 프로그램을 빌드할 때 쓰는 파일이고, <a href=\"#the-jit-runtime\">JIT 런타임</a>은 <code>kscript serve</code>에서 실행됩니다. kscript는 필요한 런타임을 직접 내려받습니다.",
 "f6TT2tE8sNluxUz_p-JPOI":"PATH에 있는 <code>kscript</code>이 각 명령에 맞는 버전을 아래 항목 중 가장 먼저 지정된 것부터 골라요.",
+"fnIH60FZODTvyzuj6VXM7q":"<code>kscript serve</code>은 JIT 런타임에서 실행됩니다. 처음에는 kscript가 자기 버전에 맞는 런타임을 내려받아 릴리스의 <code>SHA256SUMS</code>와 대조한 뒤 <code>~/.kscript/runtimes</code>에 보관합니다(Windows에서는 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>). 이 과정은 한 줄로 알려 줍니다. 그다음부터는 런타임이 같은 인수, 폴더, 환경, 터미널로 대신 서빙하므로 Ctrl+C, <code>docker stop</code>, 종료 코드가 이전과 같이 동작합니다. 메모리도 설치된 kscript만큼 낮게 유지합니다. kscript는 런타임에 가비지 컬렉션 사이에 새 값을 둘 공간으로 같은 32MB를 줍니다. 그러지 않으면 런타임은 이 크기를 프로세서 캐시에 맞춰 정합니다(일부 서버에서는 수백 메가바이트). 오프라인이거나 직접 빌드한 kscript처럼 런타임을 내려받을 수 없으면, 서버는 설치된 kscript에서 실행되고 그 이유를 한 줄로 알려 줍니다.",
 "fqK-aNN41s-BXqzX_3d9z9":"각 버전은 설치된 kscript 옆에 있는 자체 폴더에 저장되며, 데스크톱 창에 필요한 라이브러리가 함께 들어 있어요.",
 "fxbzgtsAY5xibkOYKvCnnO":"시스템",
 "g68gSkrAwECDhLMtZZ_4Um":"버전 목록 보기 및 삭제",

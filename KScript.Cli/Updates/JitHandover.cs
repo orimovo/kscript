@@ -62,6 +62,10 @@ namespace KScript.Updates
         /// <summary>KSCRIPT_JIT: 1 hands scripts over too, 0 keeps kscript serve in the installed kscript.</summary>
         public const string Variable = KScript.Runtime.EnvironmentVariables.Jit;
 
+        /// <summary>The GC's young generation size for the runtime, in hexadecimal bytes: 32 MB, as the installed kscript has.</summary>
+        internal const string YoungGenerationVariable = "DOTNET_GCgen0size";
+        internal const string YoungGeneration = "2000000";
+
         /// <summary>Set for the runtime a hand-over starts, so it runs the command itself instead of handing over again.</summary>
         public const string HandoverVariable = KScript.Runtime.EnvironmentVariables.JitHandover;
 
@@ -109,6 +113,11 @@ namespace KScript.Updates
                 // The version is settled: the runtime is this version, so it doesn't look for another one.
                 [VersionSwitch.SwitchedVariable] = env.Runtimes.Version,
             };
+            // The same young generation as the installed kscript has (KScriptApp.csproj's GCgen0size): left alone, the
+            // runtime sizes it from the processor's cache, so a server on a machine with a large one kept hundreds of
+            // megabytes of garbage between collections (364 MB against 141 MB for the bench site), no faster for it.
+            // A value already set wins.
+            if (string.IsNullOrEmpty(env.Variable(YoungGenerationVariable))) marks[YoungGenerationVariable] = YoungGeneration;
             try
             {
                 return env.Launch(runtime, args, marks);

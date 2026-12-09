@@ -110,6 +110,7 @@
 "QmGAh67Ot4y9VJWyywa6nP":"开 / 关，仅本次运行",
 "QoyK_t_O3EkHsIxnIvOBzu":"<code>kscript --version</code> 仍然只打印数字（<code>0.68.0</code>），供读取它的脚本使用。",
 "R6HwS7syfuFJJy8L45mn0J":"<a class=\"prev\" href=\"../../guide/install/the-jit-runtime.html\"><span>上一页</span>JIT 运行时</a><a class=\"next\" href=\"../../guide/install/editor-support.html\"><span>下一页</span>编辑器支持</a>",
+"RbINReb0JGP8-hfg_-OHos":"<code>kscript serve</code> 在 JIT 运行时上运行。首次运行时，kscript 会下载与其自身版本对应的运行时，对照发布版的 <code>SHA256SUMS</code> 进行校验，并将其保存在 <code>~/.kscript/runtimes</code> 中（Windows 上为 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>），同时用一行文字说明。之后，运行时会代替它提供服务，参数、文件夹、环境变量和终端都保持不变，因此 Ctrl+C、<code>docker stop</code> 和退出码的行为与之前相同。它的内存占用与已安装的 kscript 一样低：kscript 会给运行时同样的 32 MB 空间，用于在两次垃圾回收之间存放新值；否则运行时会根据处理器缓存来决定这个大小（在某些服务器上可达数百兆字节）。若无法下载运行时（例如离线，或在你自行构建的 kscript 中），服务器会在已安装的 kscript 中运行，并用一行文字说明原因。",
 "Ruz6pDaVw5I1A62J2NMTNn":"运行的是哪个版本",
 "RwkJTX384NEXZ23l6xYD8r":"无",
 "SE3C7e-GuxEi6bV1Uwwt1f":"当版本已在本地时,第二个 <code>use</code> 不会向 GitHub 发出任何请求,因此在已有的版本之间切换无需联网。",

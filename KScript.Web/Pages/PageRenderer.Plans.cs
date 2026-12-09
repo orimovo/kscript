@@ -153,25 +153,6 @@ namespace KScript.Pages
             }
         }
 
-        /// <summary>
-        /// Writes one row of a loop from <paramref name="row"/> (see <see cref="PagePlan.RowFor"/>) for a plain map item,
-        /// counting the steps reading it would. The same text as rendering the plan with the item in scope.
-        /// </summary>
-        private static void RenderRow(Row row, ScriptMap item, StringBuilder sb, Interpreter interpreter)
-        {
-            interpreter.Step(row.Steps);
-            string[] texts = row.Texts, fields = row.Fields;
-            bool[] html = row.Html;
-            if (texts[0].Length > 0) sb.Append(texts[0]);
-            for (int i = 0; i < fields.Length; i++)
-            {
-                string field = fields[i];
-                object value = field == null ? item : item.TryGetValue(field, out object found) ? found : null;
-                Values.AppendText(sb, value, html[i]);
-                if (texts[i + 1].Length > 0) sb.Append(texts[i + 1]);
-            }
-        }
-
         /// <summary>No plan: kept on an element so it is worked out only once.</summary>
         private static readonly PagePlan NoPlan = new PagePlan();
 
