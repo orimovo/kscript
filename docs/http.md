@@ -718,7 +718,7 @@ fn show(report: map) {
 - A `Set-Cookie` in `headers:` adds a raw cookie header rather than replacing the last, and each cookie is sent as a `Set-Cookie` header of its own.
 - `@response($answer)` given a response returns it as it is, with its status, and `@response($answer, status: 410)` changes the status.
 
-`kscript serve` sends `Server: kscript` on HTTP responses. To send your own value for a route, use `->with(headers: { Server: 'my-app' })`.
+Responses don't say what runs the site unless you ask with [`server_header`](#saying-what-runs-the-site). To send your own `Server` value for a route, use `->with(headers: { Server: 'my-app' })`.
 
 Here a controller saves a visitor's choice of theme, answers `201` with a header of its own, and keeps the choice in a cookie for 30 days that the page's own JavaScript may read:
 
@@ -817,6 +817,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "timeout": 30,                              // seconds a request may run before it gets a 503; false for no limit
     "outbound": { "allow": ["search.internal"] },  // private hosts @api may call while answering a request
     "headers": { "X-Frame-Options": "DENY" },   // sent with every response that doesn't set its own; see below for the ones sent anyway
+    "server_header": false,                     // true sends Server: kscript, "version" adds the version; or by environment
     "proxy": { "secret_env": "PROXY_SECRET", "header": "X-Proxy-Secret" },  // believe a reverse proxy's X-Forwarded-For
     "openapi": { "routes": "auto", "title": "People API", "version": "1.2.0", "file": "openapi.json" }  // or true / false
   }
@@ -850,6 +851,37 @@ Every response `kscript serve` sends carries three headers without being asked, 
 ```
 
 `{client_origins}` is the origins of the apps in the sign-in provider's `clients.json`, separated by spaces, so a form that sends someone back to an app is allowed without listing each one twice.
+
+### Saying what runs the site
+
+Responses don't say that KScript answered them. A `Server` header naming the software, and above all its version, tells anyone probing a site which known bugs to try first, so it is left out unless you ask for it. While you work, though, it helps to see which kscript answered: after an upgrade, or when a proxy sits in front of the app.
+
+`server_header` sends one. `true` sends the name, `"version"` adds the running version, and `false`, the default, sends none:
+
+```json
+{ "http": { "server_header": "version" } }
+```
+
+Every response then says which kscript answered it:
+
+```text
+HTTP/1.1 200 OK
+Server: kscript/0.65.3
+```
+
+To send it in some environments only, name them. Every environment you don't name, and a run with no environment, sends none, so a new environment starts out quiet:
+
+```json
+{
+  "http": {
+    "server_header": { "local": "version", "staging": true }
+  }
+}
+```
+
+Here `kscript serve --env local` sends `Server: kscript/0.65.3`, `--env staging` sends `Server: kscript`, and `--env production` sends nothing, because it isn't named.
+
+The header goes on everything the server answers: pages, files, routes, live actions and error pages, in compiled programs too. An `@api('/api/...')` call to the project's own routes sees the same header the served site would send, so a test can check it. A `Server` in [`headers`](#headers-on-every-response), or on one response with `->with(headers: { Server: 'my-app' })`, still wins.
 
 ### Behind a reverse proxy
 
