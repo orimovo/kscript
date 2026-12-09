@@ -541,7 +541,7 @@ namespace KScript.Runtime
             p.Method(n, "to_number", "default?", "The number itself.", n, (t, c) => t is System.Numerics.BigInteger ? t : N(t));
             p.Method(n, "to_int", "", "The whole-number part.", n, (t, c) => t is System.Numerics.BigInteger ? t : Math.Truncate(N(t)))
                 .Quick = (t, count, _, _) => count == 0 && t is double number ? Math.Truncate(number) : Interpreter.NotCore;
-            p.Method(n, "format", "pattern?", "Formats the number (.NET format, N0 by default: 1,234).", KType.String, (t, c) =>
+            p.Method(n, "format", "pattern?", "Formats the number with a number format (N0 by default: 1,234; N2 for two decimals, 0.00 or #,##0 as a picture).", KType.String, (t, c) =>
             {
                 try
                 {

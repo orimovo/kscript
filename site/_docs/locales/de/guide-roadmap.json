@@ -1,5 +1,6 @@
 {
 "-4ef9Go8uYDw29XVMt3FDT":"<a href=\"../../guide/roadmap/converters-compiling-kscript-to-other-languages.html\">Konverter: KScript in andere Sprachen kompilieren</a>",
+"-qAs7ZelQgQCftE5nkaeEQ":"<strong>Später weitere Ziele.</strong> Sobald das TypeScript-Ziel ausgereift ist, könnte dasselbe Design Python, Go oder Java hinzufügen. Jedes Ziel wäre ein eigener Emitter hinter <code>--to</code>.",
 "-x9dPkT_FfYiODiOIulFPS":"Dies sind Ideen, auf die KScript zusteuert. Die unten stehenden sind noch nicht umgesetzt, und die Details können sich noch ändern.",
 "0jkWXSnbulbFlBaJN3-4Op":"<code>kscript compile</code> erstellt bereits Programme (<code>--to exe</code>, der Standardwert; siehe <a href=\"../../guide/compile.html\">Programme</a>), daher sind Konverter neue <code>--to</code>-Ziele desselben Befehls.",
 "0qdAzBgV3jMlzXxe7kfkUi":"Mehr zu Warteschlangen · KScript-Dokumentation",
@@ -27,7 +28,6 @@
 "NAS6-qghvV3s3RxJyLSdaO":"Ein Konverter würde ein KScript-Skript in dasselbe Programm in einer anderen Sprache umwandeln. So kann ein Team die Logik einmal in KScript schreiben und dort ausliefern, wo KScript nicht läuft. TypeScript kommt zuerst, weil es in Browsern, Node, Deno und Bun läuft und seine Typen gut zu den typisierten Werten von KScript passen.",
 "NX8UgN6BLcnVorkDJ79d5f":"<a href=\"../../guide/queues.html\">KScript.Queue</a> speichert Jobs heute in Dateien, in einer Datenbank oder im Arbeitsspeicher, mit Batches und Job-Middleware. Als Nächstes folgt ein Redis-Treiber.",
 "OmYrYgLoHWLyS_e3zDvxH0":"Die <a href=\"../guide/builtin-api-gaps.html\">eingebauten APIs</a>: Routenerkennung und lokalisierte Routenbezeichnungen sowie die Lücken, die sie für Web, Collections, IO, Data, Cache und Testing aufgeführt hat.",
-"Pnx4jzaKYzNBe20hbg1npA":"<strong>Weitere Ziele folgen später.</strong> Sobald das TypeScript-Ziel stabil ist, könnte dasselbe Design Python, C# oder Go unterstützen. Jedes Ziel wäre ein eigener Emitter hinter <code>--to</code>.",
 "SI0Ak_xeLfrmaEmDM29Mrh":"Konverter: KScript in andere Sprachen kompilieren",
 "SxO7sV3SpPQvvOsT_FKgln":"Mehr für Warteschlangen",
 "TvwteQv7zyDZ_JthCjI-eT":"Bereits erstellt · KScript-Dokumentation",

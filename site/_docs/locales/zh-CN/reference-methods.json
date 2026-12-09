@@ -3057,6 +3057,7 @@
 "yb3ahlMYKfT2mXZkKPiqFU":"迄今为止的对话内容:一个 { role, text } 列表。",
 "ycZXw9rUU763W1o90nwoDF":"<a href=\"../../reference/methods/users.html\" aria-current=\"page\">users</a>",
 "ydCR2tVNE2tyXj6Cy2M95n":"<a class=\"anchor\" href=\"#m-latest\">#</a><code><span class=\"recv\">semver[]</span>-&gt;<span class=\"name\">latest</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/semver.html\">semver</a></span>",
+"ydJse7Y9PTh4jl9fkzwADt":"用数字格式格式化数字（默认 N0：1,234；N2 表示两位小数，0.00 或 #,##0 作为模式）。",
 "yeq-onvzAfwt-tsh4uEzBl":"handle 字段和方法",
 "yfN88Wlm5E4WMNGXBeu1tO":"当与 text/html、text/* 或 <em>/</em> 匹配时为真。",
 "yg_6ODMZoo-oVVOx1Vx7h9":"其错误类型携带的 HTTP 状态码（如 404），或 null。",
