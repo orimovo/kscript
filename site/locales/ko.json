@@ -5,8 +5,7 @@
     "skip": "본문으로 건너뛰기",
     "home": "KScript 홈",
     "github_label": "GitHub의 KScript",
-    "language": "언어",
-    "docs_english": "문서는 영어로 제공됩니다."
+    "language": "언어"
   },
   "nav": {
     "label": "주 메뉴",

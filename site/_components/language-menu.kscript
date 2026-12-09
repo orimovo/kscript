@@ -39,7 +39,6 @@ type LanguageMenu extends Component {
               aria-current="{$choice.chosen ? 'true' : null}">{$choice.name}</a>
           </li>
         </ul>
-        <p class="lang-note">{@t('site.docs_english')}</p>
       </div>
     </details>
     ```

@@ -64,7 +64,7 @@ fn language(code: string): map {
 }
 
 /// A path on this site in the page's language: /fr/download for /download on
-/// a French page. The docs are only in English, so /docs/ stays as it is.
+/// a French page. /docs/ stays as it is: the docs pick their own language.
 fn site_path(path: string): string {
   if $path->starts_with('/docs') or $path->starts_with('/v/') => return $path
   $hash = $path->contains('#') ? '#' + $path->after('#') : ''
