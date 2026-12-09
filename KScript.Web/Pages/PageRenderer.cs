@@ -864,7 +864,7 @@ namespace KScript.Pages
                     var bodyScope = scope.Child();
                     Interpreter interpreter = state.Ctx.Runtime.Interpreter;
                     // A row that reads only the item's fields is filled straight from each plain map item.
-                    object[] row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
+                    Row row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
                     for (int i = 0; i < plain.Count; i++)
                     {
                         if (row != null && plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
