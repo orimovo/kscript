@@ -50,9 +50,19 @@ namespace KScript.Http
             projectRoot = project?.FilePath != null ? Path.GetDirectoryName(Path.GetFullPath(project.FilePath)) : SiteRoot;
             Log = log;
             Files = FindRouteFiles();
+            EnvironmentName = project?.ConfigOptions().Environment ?? System.Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.Environment);
         }
 
         public string SiteRoot { get; }
+
+        /// <summary>
+        /// The environment the app runs in (kscript --env, else KSCRIPT_ENV), for settings that differ by environment
+        /// such as http.server_header. Null when none was picked.
+        /// </summary>
+        public string EnvironmentName { get; set; }
+
+        /// <summary>The Server header its responses carry (http.server_header), or null for none.</summary>
+        public string ServerHeader => Settings.ServerHeader.ValueFor(EnvironmentName);
 
         /// <summary>Served with --env production: the API docs are off unless http.openapi turns them on.</summary>
         public bool Production { get; set; }
