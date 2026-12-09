@@ -41,6 +41,12 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"{id}-unknown-name-inside", $"echo \"a {{{g}@shout(\"x {{{g}$nmae‸{g}}}\"){g}}} b\"",
                     Expect.All(Reports("KS4001", DiagnosticSeverity.Error), ReportsCount(1)));
                 yield return Script($"{id}-line-after-is-code", $"echo \"a {{{g}@shout(\"x\"){g}}} b\"\nech‸o 1", ReportsNothing());
+                yield return Script($"{id}-escaped-quotes-in-echo", $"echo \"a {{{g}\\‸\"x\\\"->upper(){g}}} b\"",
+                    Expect.All(Reports("KS2001", DiagnosticSeverity.Error, "A string inside { } needs no backslashes"), ReportsCount(1),
+                        FixWrites("Remove the backslashes", $"echo \"a {{{g}\"x\"->upper(){g}}} b\"")));
+                yield return Script($"{id}-escaped-quotes-in-value", $"$label = \"a {{{g}\\‸\"x\\\"->upper(){g}}} b\"\necho $label",
+                    Expect.All(Reports("KS2001", DiagnosticSeverity.Error, "A string inside { } needs no backslashes"), ReportsCount(1),
+                        FixWrites("Remove the backslashes", $"$label = \"a {{{g}\"x\"->upper(){g}}} b\"")));
                 yield return Script($"{id}-colours-dont-overlap", $"echo \"a {{{g}@shout(\"x {{{g}$name{g}}}\"){g}}} b\"‸", TokensDoNotOverlap());
             }
 

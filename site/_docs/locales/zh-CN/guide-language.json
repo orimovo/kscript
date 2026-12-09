@@ -68,6 +68,7 @@
 "7wIYMXUJeA07WP8gQqtE7u":"各个包读取 <code>$config</code> 中属于自己的部分：KScript.Data 读取 <code>database</code>，KScript.Cache 读取 <code>cache</code>，KScript.Mail 读取 <code>mail</code>，<code>$log</code> 读取 <code>logging</code>，翻译读取 <code>i18n</code>，货币运算读取 <code>money.exchange_rates</code>（参见 <a href=\"../../guide/types.html#money\">货币</a>）。",
 "8OHfdm8zHHviuChg1eWzA1":"lambda 的参数可以带类型，写法与函数相同。参数会被转换为该类型，否则脚本停止，与函数的行为一致：",
 "8QeIfVFrcPAh3N7NJ-mkyW":"函数与类型上的处理器",
+"8UliiCRQk1WcQZf12cNmT5":"<code>{ }</code> 里的代码按原样书写，在 echo 文本和值里都一样。其中的字符串不需要反斜杠：编辑器会报告 <code>&quot;{ \\&quot;a\\&quot; }&quot;</code>，并提供 <strong>Remove the backslashes</strong>。'单引号' 里的反斜杠在那里会保留，和其他地方一样。",
 "8ZSRq7oJS_PIGWlhGPmgeq":"<strong>设置:</strong>配置中的 <code>i18n: { folder: lang, default: en-GB, locale: fr }</code>,或 <code>translations(folder: lang, default: en-GB)</code>。<code>@has_t(key)</code> 检查某个键是否有翻译,<code>@plural(count)</code> 则给出复数类别。",
 "8aM9J3C3BjxQm-yZVoKtll":"<code>@llm(prompt, system, schema, tools, model, max_tokens)</code>、<code>llm(into, system, schema, tools, model, max_tokens)</code>、<code>@chat(system)</code> 与 <code>-&gt;ask()</code> <code>.history</code> <code>-&gt;reset()</code> 配合使用，<code>@fake_llm(replies)</code> 用于测试。Claude 使用来自 <code>ANTHROPIC_API_KEY</code> 的密钥（参见 <a href=\"../guide/ai.html\">语言模型</a>）。",
 "8fLLJGhm3PslYIJmtNfhKY":"<strong><code>config</code></strong> 会以其他选项重新读取设置,或将另一组设置读入某个变量。若不使用 <code>into</code>,则会改变 <code>$config</code>:",

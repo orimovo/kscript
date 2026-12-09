@@ -1806,6 +1806,18 @@ namespace KScript.Syntax
             string Spaced(string word) => (Char(at - 1) is ' ' or '\t' ? string.Empty : " ") + word + (Char(at + 1) is ' ' or '\t' ? string.Empty : " ");
             switch (text[at])
             {
+                case '\\' when Char(at + 1) == '"':
+                {
+                    // "{ \"a\"->upper() }": the code in a { } is written as it is, so a string in it needs no backslashes.
+                    int line = text.IndexOf('\n', at);
+                    int close = text.IndexOf("\\\"", at + 2, (line < 0 ? text.Length : line) - at - 2, StringComparison.Ordinal);
+                    TextSpan whole = close < 0 ? new TextSpan(at, 1) : TextSpan.FromBounds(at, close + 2);
+                    string written = close < 0 ? string.Empty : "\"" + text.Substring(at + 2, close - at - 2) + "\"";
+                    return new SyntaxError(whole, "A string inside { } needs no backslashes: the code there is written as it is, so write \"{ \"a\"->upper() }\".")
+                    {
+                        Fix = new SyntaxFix(close < 0 ? "Remove the backslash" : "Remove the backslashes", written),
+                    };
+                }
                 case '^':
                     return new SyntaxError(new TextSpan(at, 1), "'^' isn't power in KScript. Use **, as in 2 ** 10 (1024). For the bits only one side has, use $a->bits(xor: $b).")
                     {
