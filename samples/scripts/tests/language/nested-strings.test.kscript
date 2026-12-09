@@ -25,6 +25,12 @@ describe(name: 'Strings inside a { }') {
     expect("{ $mark == '"' ? 'quote' : 'other' }", same: 'quote')
   }
 
+  test(name: 'the code in a { } reads the same in a value as in echo text') {
+    $id = "{ '{"id": 7}'->convert(from: json).id }"
+    expect($id, same: '7')
+    expect("{ '\"' }", same: '\"') // single quotes keep the backslash, here as everywhere
+  }
+
   test(name: 'escaped quotes and doubled braces outside the { } work as before') {
     $name = 'Ada'
     expect("\"{ @shout("{$name}") }\" {{kept}}", same: '"ADA" {kept}')

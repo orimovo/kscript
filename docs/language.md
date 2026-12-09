@@ -54,6 +54,8 @@ echo "{ $count == 1 ? 'one cell' : "{$count} cells" } alive"
 
 The inner string has to close on the same line as its `{ }`. A `{ }` that never closes is still an error, and the string around it is read as it always was.
 
+The code in a `{ }` is written as it is, the same in echo text as in a value. A string inside it needs no backslashes: the editor reports `"{ \"a\" }"` and offers **Remove the backslashes**. A backslash inside 'single quotes' there is kept, as it is anywhere else.
+
 ## Expressions
 
 `+ - * / % **`, `== !=` (loose: `'3' == 3`), `=== !==` (strict), `< <= > >=`, `and or not`, `??`, `?.` and `?->` (null for a null value: `$user?.name`, `$user?->greet()`), `a ? b : c`, `in`, list `[1, 2]` and map `{ name: 'Joan' }` literals (a list becomes a set with `as set`), `$p.name`, `$list[0]` (negative indexes count from the end), ranges `0..10` and `0..100 step 5` (end excluded, also with a step such as `0.1`) and `1..=10` (end included), `match $x { 1 => 'one', _ => 'other' }`, `->method()`, `|>` and `fn(x) => …`. Write `and` and `or` to combine conditions. Prefix `!` has the same precedence and truthiness as `not`, so `!$ready`, `! $ready` and `not $ready` are equivalent. Use it on a field (`!$user.active`), a whole condition (`if !($ready and $open) { … }`), or an interpolation (`"{ ! null->is_null() }"`). The spelling `null->!is_null()` negates the method result before the next link in the chain. XML has a word for each comparison as well (`lt le gt ge eq ne`), for use inside quoted attributes, since XML can't hold a raw `<` there; the [shorthand start tags](#control-flow) accept `<` and `>` as written. In a `.kscript` file the words are reported (KS6012) and `kscript check --fix` writes the symbols.
