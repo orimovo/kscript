@@ -3,11 +3,15 @@ name: Reminders
 # .github/reminders.json: things to do once an upstream issue closes, a pull request merges or a date comes. Every
 # day, and on each pull request as it opens or changes, .github/scripts/reminders.py checks them: one that has come
 # due opens its issue once and comments once on each open pull request that changes one of its files.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on public repositories unless an Actions
+# policy allows it, and the whole run then fails to start (as stacks.yml found). Only pull requests from this
+# repository's own branches are checked (see the job's if:), and those get a token that can comment on pull requests
+# too. The script and the list are still checked out from master.
 on:
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
-  pull_request_target:
+  pull_request:
     types: [ opened, reopened, synchronize ]
 
 permissions:
@@ -22,6 +26,11 @@ concurrency:
 jobs:
   remind:
     name: Reminders
+    # Pull requests from forks get a read-only token, and the merge queue's own draft pull requests need no comment.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.event.pull_request.head.ref, 'mergify/'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
