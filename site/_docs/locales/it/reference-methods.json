@@ -810,6 +810,7 @@
 "FgFXRN3VBxnqnsCMtTJ1tE":"<a href=\"../../reference/methods/batch.html\" aria-current=\"page\">batch</a>",
 "FhtMxTkQeaJRksEKMkAOlD":"<a href=\"#m-touch\">-&gt;touch</a>",
 "Fi3G9BXX6FM77TXe3sWFBE":"<a class=\"prev\" href=\"../../reference/methods/response.html\"><span>Precedente</span>metodi di response</a><a class=\"next\" href=\"../../reference/methods/http_response.html\"><span>Successivo</span>metodi di http_response</a>",
+"FiGZew1vwnNSJK1c0g8u0P":"Formatta il numero con un formato numerico (N0 di default: 1,234; N2 per due decimali, 0.00 o #,##0 come modello).",
 "FjWl2UYyvIBiluHXaIB78w":"<code>-&gt;find(text)</code> restituisce dove il testo compare per la prima volta nella sorgente, contando da 0, oppure -1 se non c'è. La sorgente include i comandi, come <code>\\section*{</code>, quindi una posizione ottenuta da <code>-&gt;find()</code> è quella giusta per <a href=\"#m-insert\"><code>-&gt;insert()</code></a>:",
 "Fjg4U8bhVsN6bYRBOYJSQ8":"<a class=\"anchor\" href=\"#m-first\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">first</span>()</code> <span class=\"returns\">→ <span class=\"type\">Self?</span></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
 "Fkbdz08idpEsTZhT10awRD":"Metodi dei valori chain.",

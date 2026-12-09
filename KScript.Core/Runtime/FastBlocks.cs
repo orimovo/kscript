@@ -2102,9 +2102,10 @@ namespace KScript.Runtime
         }
 
         // As Interpreter.Evaluate: an error that has no place yet is put at the innermost expression it came from.
-        private static bool NeedsPlace(Exception ex) =>
-            ex is KScriptException k ? k.Offset == null && !k.HasLocation
-            : ex is not ControlSignal && Interpreter.Wrap(ex) != null;
+        // Also notes the call in the error's call chain when the error is coming out of a function node called.
+        private static bool NeedsPlace(Exception ex, ExprNode node, EvalContext ctx) =>
+            !CallChain.Passing(ex, node, ctx) && (ex is KScriptException k ? k.Offset == null && !k.HasLocation
+            : ex is not ControlSignal && Interpreter.Wrap(ex) != null);
 
         private static Exception Place(Exception ex, ExprNode node, EvalContext ctx)
         {
@@ -2114,7 +2115,7 @@ namespace KScript.Runtime
                 k.OffsetModule = ctx.Module;
                 return k;
             }
-            KScriptException wrapped = Interpreter.Wrap(ex);
+            KScriptException wrapped = InternalErrors.Naming(Interpreter.Wrap(ex), node);
             wrapped.Offset = ctx.ToSource(Interpreter.PointAt(node, null, ctx.Origin?.Value));
             wrapped.OffsetModule = ctx.Module;
             return wrapped;
@@ -2426,7 +2427,7 @@ namespace KScript.Runtime
                                 (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
                                 return interpreter.InvokeMethod(t, name, a, named, scope, ctx, method);
                             }
-                            catch (Exception ex) when (NeedsPlace(ex))
+                            catch (Exception ex) when (NeedsPlace(ex, method, ctx))
                             {
                                 throw Place(ex, method, ctx);
                             }
@@ -2467,7 +2468,7 @@ namespace KScript.Runtime
                             }
                             return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
                         }
-                        catch (Exception ex) when (NeedsPlace(ex))
+                        catch (Exception ex) when (NeedsPlace(ex, method, ctx))
                         {
                             throw Place(ex, method, ctx);
                         }
@@ -2491,7 +2492,7 @@ namespace KScript.Runtime
                                 (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(command.Arguments, scope, ctx, name);
                                 return interpreter.CallCommand(name, a, named, scope, ctx, command, site);
                             }
-                            catch (Exception ex) when (NeedsPlace(ex))
+                            catch (Exception ex) when (NeedsPlace(ex, command, ctx))
                             {
                                 throw Place(ex, command, ctx);
                             }
@@ -2561,7 +2562,7 @@ namespace KScript.Runtime
                                         }
                                         return interpreter.CallDirect(way, frame);
                                     }
-                                    catch (Exception ex) when (NeedsPlace(ex))
+                                    catch (Exception ex) when (NeedsPlace(ex, command, ctx))
                                     {
                                         throw Place(ex, command, ctx);
                                     }
@@ -2591,7 +2592,7 @@ namespace KScript.Runtime
                             if (target is not UserFunction) scope = CallerScope(env, lex);
                             return interpreter.CallResolvedPlain(target, name, a, scope, ctx, command, site);
                         }
-                        catch (Exception ex) when (NeedsPlace(ex))
+                        catch (Exception ex) when (NeedsPlace(ex, command, ctx))
                         {
                             throw Place(ex, command, ctx);
                         }
@@ -2617,7 +2618,7 @@ namespace KScript.Runtime
                                     if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
                                     return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");
                                 }
-                                catch (Exception ex) when (NeedsPlace(ex))
+                                catch (Exception ex) when (NeedsPlace(ex, unary, ctx))
                                 {
                                     throw Place(ex, unary, ctx);
                                 }
@@ -2643,7 +2644,7 @@ namespace KScript.Runtime
                             {
                                 holds = interpreter.Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx);
                             }
-                            catch (Exception ex) when (NeedsPlace(ex))
+                            catch (Exception ex) when (NeedsPlace(ex, chain, ctx))
                             {
                                 throw Place(ex, chain, ctx);
                             }
@@ -2683,7 +2684,7 @@ namespace KScript.Runtime
                     throw it.Fail(member, ctx, EnumType.NoMember(words.Name, name, words.Keys.ToList()), ErrorTypes.Name);
                 return it.GetMember(t, name, member, ctx);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, member, ctx))
             {
                 throw Place(ex, member, ctx);
             }
@@ -2705,7 +2706,7 @@ namespace KScript.Runtime
                 if (k is string field) it.GuardPrivate(t, field, method: false, env.Scope, index, ctx);
                 return it.GetIndex(t, k, index, ctx);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, index, ctx))
             {
                 throw Place(ex, index, ctx);
             }
@@ -2718,7 +2719,7 @@ namespace KScript.Runtime
             {
                 return it.Binary(op, a, b, bin, ctx);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, bin, ctx))
             {
                 throw Place(ex, bin, ctx);
             }

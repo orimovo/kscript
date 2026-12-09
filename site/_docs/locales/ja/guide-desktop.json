@@ -11,11 +11,10 @@
 "7ehp2nkNS2406o9s73B6U3":"入力 · KScript ドキュメント",
 "7n-RD0rAV2zzdWCFRcoLYk":"<a href=\"#layout\">レイアウト</a>",
 "8KY39Q0rxf3C7vZ4KrGLoC":"ウィンドウ<code>render</code>を持つ<a href=\"../../guide/components.html#components-in-windows-and-the-terminal\">コンポーネント</a>は、<code>NoteCard(title: 'Milk')</code>のように文として記述することで描画されます。各コンポーネントは独自の状態を保持します。",
-"96kA307mwgFB4JrSEwKKJW":"kscript compile は、ウィンドウスクリプトを kscript や .NET がないコンピューターでも動くアプリに変換します:",
+"8gFCThuwTnRia-meGwqNHz":"KScript.UI を使うと、スクリプトから macOS、Windows、Linux のネイティブウィンドウを開けます。ウィンドウのレイアウトと状態をスクリプトに書けば、KScript が描画します。ほかに書くものはありません。Swift も XAML もシェルスクリプトも不要です。",
 "9N3VOZlC8wTaQfNJla4_Wu":"このビルドは、Mac向けの<code>dist/mac-arm64/Counter.app</code>、Windows向けの<code>dist/win-x64/Counter.exe</code>（アプリのアイコン付き、コンソールウィンドウなし）、そしてLinux向けには<code>dist/linux-x64/Counter</code>と<code>.desktop</code>ファイルを作成します。それぞれにスクリプトのフォルダ、またはプロジェクト全体の<code>kscript.json</code>が含まれ、インポートやデータファイルも一緒に含まれます。また、アプリが使用するKScriptの部分のみが含まれます。",
 "AEEDiVnJe5No2xSTJmGL9l":"<code>Timer</code> は、<code>when</code> が true の間、<code>on_tick</code> ハンドラーをタイマーで実行します:",
 "AZb_pxXPGWD9DAZCqLbw3M":"<code>multiline: true</code>で<code>TextBox</code>を複数行にし、Enterキーを押すと<code>on_enter</code>が実行されます。",
-"BQ8_ibQV9zpSovnMeo8o7I":"KScript.UIを使うと、スクリプトからmacOS、Windows、Linuxのネイティブウィンドウを開けます。ウィンドウのレイアウトと状態はスクリプトに記述し、描画はKScriptが行います。他に書くものはありません。Swift、C#、XAML、シェルスクリプトは不要です。",
 "BzVNxpbYme9zeBj-IwKnwn":"<a href=\"../../guide/desktop/inputs.html\" aria-current=\"page\">入力</a>",
 "DL0UrxlLYhFRlgIP5Xs5NG":"<a href=\"../../guide/desktop/handling-events.html\" aria-current=\"page\">イベントの処理</a>",
 "DrliXyBTJ8EEhzgRz37b_U":"<a class=\"prev\" href=\"../../guide/desktop/introduction.html\"><span>前へ</span>はじめに</a><a class=\"next\" href=\"../../guide/desktop/handling-events.html\"><span>次へ</span>イベントの処理</a>",
@@ -63,8 +62,8 @@
 "h7kfXN1EmxDuWfsqSVC-Gh":"<a href=\"../../guide/desktop/building-the-app.html\" aria-current=\"page\">アプリのビルド</a>",
 "h8Kuo060_YO_YjH7sotRou":"プロジェクトでは、<a href=\"../../guide/projects.html#project-settings-kscriptjson\"><code>app</code> セクションの <code>kscript.json</code></a> がメインスクリプトと、アプリの名前、バージョン、アイコンを指定するので、<code>kscript compile</code> に引数は不要です。ターゲット、アイコン、署名については <a href=\"../../guide/compile.html\">Programs</a> を参照してください。",
 "hpvCdW7w0T-z9EQOhYQrd3":"プロジェクトでは、<code>kscript.json</code>の<a href=\"../guide/projects.html#project-settings-kscriptjson\"><code>app</code>セクション</a>にメインスクリプトと、アプリの名前、バージョン、アイコンを指定します。そのため<code>kscript compile</code>は引数を必要としません。ターゲット、アイコン、署名については<a href=\"../guide/compile.html\">プログラム</a>を参照してください。",
-"iNY1pjwZM3-nbhfpRkC_ZV":"<code>kscript compile</code> は、ウィンドウスクリプトを kscript や .NET がないコンピューターでも動くアプリに変換します:",
 "is8S8H9_AZPsDinEC0jJO3":"<a class=\"prev\" href=\"../guide/http/how-it-runs.html\"><span>前へ</span>実行の仕組み</a><a class=\"next\" href=\"../guide/desktop/introduction.html\"><span>次へ</span>はじめに</a>",
+"kMJqX5Th2_7tomrMlrDjtt":"kscript compile は、ウィンドウを開くスクリプトを kscript のないコンピューターでも動くアプリに変えます:",
 "kO_zTAyDxS9DPPP1szrWv1":"このコンピューター向け。",
 "mTaDn_X35dlQZG67-l1eCj":"ボタンやボックスには、<code>Button(toggle: $open) &quot;Details&quot;</code> のような <a href=\"../../guide/components.html#handler-shorthands\">ハンドラーの省略形</a>を直接指定することもできます。ハンドラー内の <code>@close_window()</code> はウィンドウを閉じます。",
 "oNScxDeHpwpJSv485F56x7":"<a class=\"prev\" href=\"../../guide/desktop.html\"><span>前へ</span>デスクトップアプリ:KScript.UI</a><a class=\"next\" href=\"../../guide/desktop/how-a-window-works.html\"><span>次へ</span>ウィンドウの仕組み</a>",
@@ -78,5 +77,6 @@
 "t41Vt3R7cFKLlmb6rDiZ14":"<a class=\"prev\" href=\"../../guide/desktop/inputs.html\"><span>前へ</span>入力</a><a class=\"next\" href=\"../../guide/desktop/building-the-app.html\"><span>次へ</span>アプリのビルド</a>",
 "vcfTvIrToobyivBvLa5rOh":"<code>Window</code>は<code>title</code>、<code>width</code>、<code>height</code>、<code>theme</code>(<code>dark</code>、<code>light</code>、または<code>system</code>)、<code>background</code>、<code>padding</code>、<code>gap</code>、<code>resizable</code>を受け取ります。",
 "vn66F_evPbS-hyyvF7UuiB":"bind: $name は TextBox、CheckBox、Select、Slider を状態変数に結び付けます。利用者が入力を変更すると、変数が変わり、ウィンドウが再描画されます。on_change …",
-"vpp2tOPnA0yLzxUvCx-1HB":"ウィンドウは、ページ上の <code>&lt;live&gt;</code> ブロックのように動作します。<code>Window</code> の直下にある変数と <code>fn</code> 関数は一度だけ実行され、ウィンドウの状態を保持します。それ以外はすべてレイアウトです。"
+"vpp2tOPnA0yLzxUvCx-1HB":"ウィンドウは、ページ上の <code>&lt;live&gt;</code> ブロックのように動作します。<code>Window</code> の直下にある変数と <code>fn</code> 関数は一度だけ実行され、ウィンドウの状態を保持します。それ以外はすべてレイアウトです。",
+"z3LXph3SQ5Uc2LLcZDwTG2":"<code>kscript compile</code> は、ウィンドウを開くスクリプトを kscript のないコンピューターでも動くアプリに変えます:"
 }

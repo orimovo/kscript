@@ -19,7 +19,7 @@ namespace KScript.Runtime
                 ("string->count", new AgentNotes(prefer: "->count(); there is no ->length(), .length property or len().")),
                 ("string->replace", new AgentNotes(pitfall: "Replaces every match. Plain text is matched as written; pass a regex (/\\s+/) to match a pattern, and use $1 or ${name} for its groups.")),
                 ("any->or", new AgentNotes(pitfall: "0, '' and [] count as missing too. Use $x ?? fallback to replace only null.")),
-                ("date->format", new AgentNotes(pitfall: ".NET patterns: 'yyyy-MM-dd HH:mm' (MM is the month, mm the minutes).")),
+                ("date->format", new AgentNotes(pitfall: "Date format letters: 'yyyy-MM-dd HH:mm' (MM is the month, mm the minutes).")),
                 ("@range", new AgentNotes(pitfall: "The end is left out: @range(1, 11) is 1 to 10. So is 1..11.")),
                 ("any->convert", new AgentNotes(prefer: "$text->convert(from: json, as: Type) to check the shape and get a typed record.")),
                 ("set->add", new AgentNotes(pitfall: "Returns a new set: write $seen = $seen->add($x), or $seen += $x. There is no set() function or {a, b} literal: write ['a', 'b'] as set.")),
