@@ -33,7 +33,7 @@ fn toggle_note(note: map) {
 
 /// Deletes a note.
 fn delete_note(id: int) {
-  @api(/api/notes/$id, delete: true)->check()
+  @api(/api/notes/$id, delete)->check()
 }
 
 /// How many notes are not done yet, as text: '1 note left'.

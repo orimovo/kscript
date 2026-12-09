@@ -276,7 +276,7 @@ async function licenseGuardWarnings(folder) {
     assert.strictEqual(doc.getText(d.range), 'if');
     assert.match(d.message, /Validation/);
     return [d.code.value, d.range.start.line + 1];
-  }).sort((a, b) => a[1] - b[1]), [['KS5016', 3], ['KS5016', 6], ['KS5016', 9]]);
+  }).sort((a, b) => a[1] - b[1]), [['KS5016', 3], ['KS5016', 4], ['KS5016', 7]]);
 }
 
 async function declarationHandlers(folder) {

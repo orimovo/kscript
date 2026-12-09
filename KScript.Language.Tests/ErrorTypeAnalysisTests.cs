@@ -313,7 +313,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void ConditionalBareThrowHasTheSameEffectsAsAnIfAndOffersARethrowInACatch()
         {
-            foreach (string guarded in new[] { "throw if true", "if true { throw }" })
+            foreach (string guarded in new[] { "throw if true", "if true => throw" })
             {
                 var boundary = Assert.Single(Open(guarded).Diagnostics);
                 Assert.Equal(DiagnosticCodes.UnhandledError, boundary.Code);

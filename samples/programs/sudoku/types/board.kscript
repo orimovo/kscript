@@ -21,9 +21,7 @@ type Board {
     $best = -1
     $fewest = 10
     for at in 0..81 {
-      if .squares[$at] != 0 {
-        continue
-      }
+      if .squares[$at] != 0 => continue
       $count = .candidates($at)->count()
       if $count < $fewest {
         $best = $at

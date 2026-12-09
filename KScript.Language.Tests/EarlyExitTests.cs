@@ -247,7 +247,8 @@ namespace KScript.Language.Tests
             Assert.StartsWith("Else if can be a separate if", d.Message);
             string fixedText = Fix(a, text, "test.kscript");
             Assert.Equal("fn grade(score) {\n  if $score >= 90 {\n    return 'A'\n  }\n  if $score >= 75 {\n    return 'B'\n  }\n  return 'C'\n}\n", fixedText);
-            AssertClean(Code(fixedText));
+            // Each if now does one thing, which KS6027 writes on one line next.
+            Assert.All(Code(fixedText).Diagnostics, d => Assert.Equal(DiagnosticCodes.OneLineIf, d.Code));
         }
 
         [Fact]

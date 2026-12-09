@@ -9,9 +9,7 @@ Here is a script that works out Fibonacci numbers the slow way, by calling itsel
 ```kscript
 // fib.kscript
 fn fib(n: int) {
-  if $n < 2 {
-    return $n
-  }
+  if $n < 2 => return $n
   return @fib($n - 1) + @fib($n - 2)
 }
 
@@ -50,7 +48,7 @@ Most time of their own  (own: not counting the calls they made)
   ├──────────┼───────────────────┼────────┼─────────┼─────────┼─────────┼─────────┤
   │ function │ fib fib.kscript:2 │ 21,891 │ 13.0 ms │ 13.0 ms │    1 µs │ 13.0 ms │
   │ method   │ list->filter      │      1 │  306 µs │  170 µs │  306 µs │  306 µs │
-  │ lambda   │ fn fib.kscript:10 │      4 │  136 µs │  133 µs │   34 µs │  131 µs │
+  │ lambda   │ fn fib.kscript:8  │      4 │  136 µs │  133 µs │   34 µs │  131 µs │
   │ element  │ echo              │      2 │ 13.2 ms │  102 µs │ 6.59 ms │ 13.1 ms │
   │ element  │ statements        │      2 │  405 µs │   63 µs │  202 µs │  322 µs │
   │ method   │ string->split     │      1 │   36 µs │   36 µs │   36 µs │   36 µs │
@@ -66,12 +64,12 @@ Slowest single calls
   │ function │ fib fib.kscript:2 │ 13.0 ms │ 48.1 ms │
   │ element  │ statements        │  322 µs │ 47.7 ms │
   │ method   │ list->filter      │  306 µs │ 47.8 ms │
-  │ lambda   │ fn fib.kscript:10 │  131 µs │ 47.9 ms │
+  │ lambda   │ fn fib.kscript:8  │  131 µs │ 47.9 ms │
   │ element  │ statements        │   82 µs │ 47.7 ms │
   │ element  │ echo              │   57 µs │ 61.2 ms │
   │ method   │ string->split     │   36 µs │ 47.7 ms │
   │ method   │ list->join        │   24 µs │ 61.2 ms │
-  │ lambda   │ fn fib.kscript:10 │    4 µs │ 48.1 ms │
+  │ lambda   │ fn fib.kscript:8  │    4 µs │ 48.1 ms │
   └──────────┴───────────────────┴─────────┴─────────┘
 ```
 

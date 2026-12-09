@@ -205,7 +205,11 @@ namespace KScript.Syntax.Markup
         private const string OneLineIfForms = "if $done => return for one statement, if $done { } for a block";
 
         /// <summary>Statements that open blocks or declare things, which a one-line if can't hold.</summary>
-        private static readonly HashSet<string> OneLineIfRefuses = new HashSet<string>(StringComparer.Ordinal)
+        /// <summary>
+        /// The statements a one-line if can't hold, because each opens a block or belongs on its own line. The parser
+        /// reports them after <c>=&gt;</c>, the KS6027 lint and the XML converter keep a block for them.
+        /// </summary>
+        internal static readonly HashSet<string> OneLineIfRefuses = new HashSet<string>(StringComparer.Ordinal)
         {
             "if", "elif", "else", "guard", "while", "for", "match", "fn", "try", "import", "const", "type", "model", "enum",
             "error", "job", "policy", "environment", "event", "listener", "extend", "override",

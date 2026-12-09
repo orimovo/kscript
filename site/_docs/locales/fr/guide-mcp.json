@@ -1,6 +1,7 @@
 {
 "0VnM5qipAeYP23zHNu3ngh":"<a href=\"#codex\">Codex</a>",
 "0gQAV2l9SIYQzk7JGsFvRF":"Gemini CLI",
+"1SC18rVGt6ZAInueIzS2Zv":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>Précédent</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>Suivant</span>Introduction</a>",
 "29o4FWWx_FxUyvXraEIY57":"Les assistants lancent eux-mêmes <code>kscript mcp</code>, en communiquant par stdin et stdout. Vous pouvez aussi choisir la syntaxe utilisée par ses exemples, ou le servir en HTTP :",
 "2D1ktI531E92iOouMg0r9e":"<a href=\"#gemini-cli\">Gemini CLI</a>",
 "2ujyXBPN3G48PyqFxOAnz7":"<a href=\"#claude-desktop\">Claude Desktop</a>",

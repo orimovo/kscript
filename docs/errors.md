@@ -622,7 +622,7 @@ The KS6xxx codes come in two kinds.
 
 **Old spellings are errors.** KS6006, KS6009, KS6010, KS6011, KS6012 and KS6014 each mark a spelling that was replaced by one that is kept. In a `.kscript` file the script doesn't run: the engine stops with the same message `kscript check` gives, and no standard or `lint.rules` setting turns it down. `kscript check --fix` rewrites every one of them. XML scripts keep the forms that are XML's own (`lt` and `ge`, a comma list in an attribute, `fields="x: int, y: int"`), and get a warning where a rule applies to both forms (KS6010).
 
-**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6026 can be adjusted through a [standard](standards.md).
+**Style rules are warnings.** KS6001 to KS6005, KS6007, KS6008, KS6013, KS6018 and KS6020 to KS6027 can be adjusted through a [standard](standards.md).
 
 ## KS6001
 
@@ -886,3 +886,27 @@ type Block extends Mask {
 }
 ```
 
+## KS6027
+
+**An `if` whose block does one simple thing.** A [one-line if](language.md#one-line-if) says the same in one line: the condition, `=>`, then the statement. Guards and early exits then take a line each, and the main path stays at the left edge.
+
+```kscript wrong KS6027
+fn label(stock: int): string {
+  // The warning is on this if: its block only returns.
+  if $stock == 0 {
+    return 'Sold out'
+  }
+  return 'In stock'
+}
+echo @label(3)
+```
+
+```kscript
+fn label(stock: int): string {
+  if $stock == 0 => return 'Sold out'
+  return 'In stock'
+}
+echo @label(3)
+```
+
+The script still runs, so this is a warning. **Write it on one line** rewrites it, and `kscript check --fix` does every one in a file. A block is left as it is when it holds more than one statement, a comment or a block of its own (a loop, a `match`, another `if`), when an `elif` or `else` follows it, and when the one line would be longer than 80 characters.

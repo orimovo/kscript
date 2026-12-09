@@ -3516,6 +3516,7 @@
 "qWDEBh-w7-URyvnkeUSR4M":"text/htmlやapplication/jsonなどのメディアタイプ。小文字で、パラメータも含みます。",
 "qXemyQHpTjeSvxVvTbx5uq":"数値としての値です。例：'ff' は 255 になります。",
 "qYBowtRxqcFPcjzmaMzUaP":"string->sha1()",
+"qYWEW76tdjX0sJTC0uL4pB":"KS6027",
 "qYk0pJwReypSe_GjygF7fX":"レコードの取得",
 "q_2rhwlfLKeEih85LAXFO8":"list->flat_map()",
 "qbSjaVTmetJk9JbhFvh2oP":"現在のページの文字列です。タグを除き、連続する空白は1つにまとめています。",

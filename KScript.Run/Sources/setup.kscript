@@ -100,8 +100,8 @@ type Setup {
   /// there replaces it.
   fn provide(providers: list): Setup {
     for provider in $providers {
-      $kept = .providers->filter(fn(p) =>
-        $this->name_of($p) != $this->name_of($provider))
+      $kept = .providers->reject(fn(p) =>
+        $this->name_of($p) == $this->name_of($provider))
       .providers = $kept + [$provider]
     }
     return $this
@@ -111,8 +111,9 @@ type Setup {
   /// ->without([Postmark]).
   fn without(providers: list): Setup {
     $names = $providers->map(fn(p) => $this->name_of($p))
-    .providers = .providers->filter(fn(p) =>
-      not $names->contains($this->name_of($p)))
+    .providers = .providers->reject(
+      fn(p) => $names->contains($this->name_of($p))
+    )
     return $this
   }
 
@@ -154,8 +155,8 @@ type Setup {
   }
 
   /// Where kscript deploy puts the environment: ->deploy(to: Server(host:
-  /// 'example.com', folder: '/opt/shop')). The deploy provider builds, ships and
-  /// starts it there.
+  /// 'example.com', folder: '/opt/shop')). The deploy provider builds, ships
+  /// and starts it there.
   fn deploy(to: any): Setup {
     .deploys_to = $to
     return $this
@@ -184,7 +185,7 @@ type Setup {
     read_only: bool = false,
     networks: list = [],
   ): Setup {
-    .services = .services->filter(fn(s) => $s.name != $name) + [{
+    .services = .services->reject(fn(s) => $s.name == $name) + [{
       name: $name,
       image: $image,
       package: $package,
@@ -203,7 +204,9 @@ type Setup {
 
   /// A provider's name: its type's name, for the type itself (MySql) or one
   /// with options (MySql(version: '8.4')).
-  private fn name_of(provider: any): string => $provider->type() == 'type' ? "{$provider}" : $provider->type()
+  private fn name_of(provider: any): string => $provider->type() == 'type'
+    ? "{$provider}"
+    : $provider->type()
 
   /// Settings laid over others, map by map, so { mail: { from: x } } keeps
   /// mail's other settings.

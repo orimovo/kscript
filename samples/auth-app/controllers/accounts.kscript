@@ -81,7 +81,7 @@ fn show_forgot() => @view('auth/forgot-password', data: {})
 fn send_reset(form: map, request: map) {
   $token = @reset_token($form.email ?? '')
   if $token != null {
-    $site = ($request.scheme ?? 'http') + '://' + ($request.headers.host ?? 'localhost')
+    $site = "{$request.scheme ?? 'http'}://{$request.headers.host ?? 'localhost'}"
     $link = $site + @route('password.reset', token: $token)
     // Email $link to $form.email with your mail provider. Until then, it is
     // written to the server's log.

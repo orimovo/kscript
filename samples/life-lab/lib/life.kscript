@@ -302,7 +302,7 @@ fn status(world: map) {
   return match true {
     @population($world.grid) == 0 => 'Extinct',
       $p == 1 => 'Still life',
-      $p > 1 => 'Oscillating, period ' + $p,
+      $p > 1 => "Oscillating, period {$p}",
       _ => 'Evolving'
   }
 }
@@ -318,7 +318,7 @@ fn summary(world: map) {
     births: $world.births,
     deaths: $world.deaths,
     status: @status($world),
-    size: @width($world.grid) + ' × ' + @height($world.grid),
+    size: "{@width($world.grid)} × {@height($world.grid)}",
     edges: $world.wrap ? 'wrap around' : 'walls'
   }
 }

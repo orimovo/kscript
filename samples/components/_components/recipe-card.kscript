@@ -42,9 +42,7 @@ type RecipeCard extends Component {
 
   fn render(terminal) {
     echo "{.recipe.title}, serves {.servings}"
-    if .compact {
-      return
-    }
+    if .compact => return
     for step in .recipe.steps {
       echo "  - {$step}"
     }
