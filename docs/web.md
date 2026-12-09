@@ -49,6 +49,45 @@ The installed kscript hands the server to the [JIT runtime](install.md#the-jit-r
 
 For a development site in a container, add a Compose file and run `kscript serve`, which then serves from Docker. `--no-docker` serves on the host instead, and `serve.docker` in `kscript.json` makes Docker the default. See [Running the development site in Docker](projects.md#running-the-development-site-in-docker).
 
+### HTTPS
+
+`kscript serve` can answer HTTPS itself, on a port of its own next to the plain one. That's handy while you work (secure cookies, passkeys and some browser features only work over HTTPS) and for a small site that faces visitors directly, with no nginx or Caddy in front. A larger site usually still sits behind a proxy or a load balancer that handles HTTPS, and talks plain HTTP to `kscript serve`.
+
+To try it locally, add `--https`:
+
+```sh
+kscript serve --https   # serves http://localhost:8080 and https://localhost:8443
+```
+
+Without a certificate of your own, kscript makes a development certificate for `localhost`, `127.0.0.1` and `::1` the first time, and keeps it in its data folder for a year. Browsers warn about it because nobody they trust signed it: accept the warning, or make a trusted one with a tool such as [mkcert](https://github.com/FiloSottile/mkcert) and name it in `kscript.json`.
+
+To serve a real site over HTTPS, name its certificate in `kscript.json`:
+
+```json
+{
+  "serve": {
+    "host": "*",
+    "port": 80,
+    "https": {
+      "port": 443,
+      "cert": "/etc/letsencrypt/live/example.com/fullchain.pem",
+      "key": "/etc/letsencrypt/live/example.com/privkey.pem",
+      "redirect": true
+    }
+  }
+}
+```
+
+- `cert` is a PEM file (`fullchain.pem`, `.crt`), whose certificates after the first are sent as its chain, or a PKCS#12 file (`.pfx`, `.p12`). Paths are relative to `kscript.json`.
+- `key` is the PEM certificate's private key. Leave it out when the key is in the certificate file, or for a `.pfx`.
+- `password_env` names the environment variable that holds the password of a `.pfx` file or an encrypted key, so the password never sits in `kscript.json`.
+- `redirect: true` answers every plain HTTP request with a permanent redirect (`308`) to the same address over HTTPS.
+- `port` is `8443` unless you set it. `"https": true` is the short way to turn HTTPS on with the development certificate.
+
+When certbot, acme.sh or your platform renews the certificate, `kscript serve` notices the new files within 30 seconds and uses them for new connections, with no restart. If the new files can't be read yet, it keeps the certificate it has and says so in its log. The production environment never uses the development certificate: without `cert`, `kscript serve --env production` stops and says what to set. `--no-https` serves plain HTTP only, whatever `kscript.json` says, and `--https-port 9443` picks another port.
+
+HTTPS stays fast: a connection does the expensive handshake once, and every request after that on the same connection costs only the encryption, which the processor does in hardware. `kscript serve` speaks HTTP/1.1 over HTTPS, as it does over plain HTTP. To tell browsers to always use HTTPS, send `Strict-Transport-Security` with [`http.headers`](http.md#settings-kscriptjson).
+
 ## Templates
 
 ### Displaying values

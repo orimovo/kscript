@@ -1,6 +1,8 @@
 // The same three pages as benchmarks/web/kscript, on Node's own http module.
-// Set WORKERS to run one process per core with node:cluster.
+// Set WORKERS to run one process per core with node:cluster, and CERT and KEY (PEM files) to serve HTTPS.
+const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
 const cluster = require('node:cluster');
 
 const port = Number(process.env.PORT || 8102);
@@ -50,5 +52,8 @@ function handle(req, res) {
 if (workers > 1 && cluster.isPrimary) {
   for (let i = 0; i < workers; i++) cluster.fork();
 } else {
-  http.createServer(handle).listen(port);
+  const server = process.env.CERT
+    ? https.createServer({ cert: fs.readFileSync(process.env.CERT), key: fs.readFileSync(process.env.KEY), ALPNProtocols: ['http/1.1'] }, handle)
+    : http.createServer(handle);
+  server.listen(port);
 }
