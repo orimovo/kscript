@@ -18,6 +18,7 @@
 "AH7m31coXWdw95vzpXxJiA":"アシスタントは <code>kscript mcp</code> を自分で起動し、標準入力と標準出力でやり取りします。また、例で使う構文を選んだり、HTTP 経由で提供したりすることもできます：",
 "AujasMiQ3M_Zpdk1VfXY4l":"<code>search_docs</code> はガイドとリファレンスを検索します。対象は、パッケージ、要素、コマンド、メソッド、組み込み変数、<code>kscript</code> コマンドです。",
 "BaBQU3deOFfWkbSopFzkNn":"<a href=\"../../guide/mcp/what-the-assistant-gets.html\" aria-current=\"page\">アシスタントが受け取るもの</a>",
+"Cii60MQ8ZfOPRJMfeSaW3W":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>前へ</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>次へ</span>Introduction</a>",
 "DS7t3G2ilKdLaEQ_a4AP4_":"その他のアシスタント",
 "EQ8Tov9c58OG8k3gYMX3T-":"<a href=\"#syntax-and-project\">構文とプロジェクト</a>",
 "EjQybA9bwdg8c4zz7WIB_t":"<a href=\"#what-the-server-may-touch\">サーバーが扱える範囲</a>",

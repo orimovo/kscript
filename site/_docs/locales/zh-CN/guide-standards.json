@@ -46,6 +46,7 @@
 "TctdBAMg556dou57_0IowF":"<a href=\"../guide/standards/introduction.html\">简介</a>",
 "Ttomer7YRWKOy8lKKH1zlB":"项目在 <code>lint.rules</code> 中关闭的样式规则不会被修复。其他问题在编辑器和 <code>kscript check --output json</code> 中保留快速修复，其中每个修复都附带精确的文本编辑。",
 "TyAvBrNVDp5YAiQW3DboT3":"旧写法（KS6006、KS6009 至 KS6012、KS6014 和 KS6019）不是建议。在 <code>.kscript</code> 文件中，每一项都是引擎本身拒绝运行的错误，任何标准或 <code>lint.rules</code> 条目都无法改变这一点（参见 <a href=\"../guide/errors.html#style\">样式</a>）。",
+"UISmpmZIoDpd7EPs5mAaYR":"样式规则（KS6001 至 KS6005、KS6007、KS6008、KS6013、KS6018 以及 KS6020 至 KS6027）属于主观约定，只有标准开启它们时才会生效。这意味着：",
 "VWeKO67jB-9uJZeqnhFzlw":"<a href=\"../guide/standards/which-setting-wins.html\">哪个设置生效</a>",
 "VXR4b87hR2B9aU03mdQUZY":"<a href=\"../../guide/standards/which-setting-wins.html\">哪个设置生效</a>",
 "VZ_VaZd_9RD_LHf9OvcRGr":"<a class=\"prev\" href=\"../../guide/standards/introduction.html\"><span>上一页</span>简介</a><a class=\"next\" href=\"../../guide/standards/writing-a-standard.html\"><span>下一页</span>编写标准</a>",

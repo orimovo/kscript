@@ -6,7 +6,7 @@ const $max_safe_integer = 9007199254740991
 fn gcd(a: int, b: int) {
   $left = $a->abs()
   $right = $b->abs()
-  if not ($left >= 0 and $left <= $max_safe_integer and $right >= 0 and $right <= $max_safe_integer) {
+  if [$left, $right]->max() > $max_safe_integer {
     throw Argument "Operands must be integers within ±9007199254740991."
   }
   while $right != 0 {
@@ -32,12 +32,8 @@ fn lcm(a: int, b: int) {
 /// The factorial of a whole number from 0 to 170 inclusive.
 /// @public
 fn factorial(n: int) {
-  if not ($n >= 0 and $n <= 170) {
+  if not ($n in 0..=170) {
     throw Argument "factorial needs a whole number from 0 to 170."
   }
-  $result = 1
-  for factor in 1..($n + 1) {
-    $result *= $factor
-  }
-  return $result
+  return (1..($n + 1))->product()
 }

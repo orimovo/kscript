@@ -24,6 +24,7 @@ namespace KScript.Language.Analysis
             DiagnosticCodes.BareStringInterpolation,
             DiagnosticCodes.PlainTextQuotes,
             DiagnosticCodes.FlagValue,
+            DiagnosticCodes.OneLineIf,
         };
 
         /// <summary>

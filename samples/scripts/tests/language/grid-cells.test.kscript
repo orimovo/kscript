@@ -129,9 +129,7 @@ describe(name: 'Finding things in a grid') {
   test(name: 'squares with a tree at every corner') {
     $trees = $field->grid()->positions_of('#')
     $squares = $trees->combinations(2)->count_of(fn(left, right) {
-      if $left.row != $right.row {
-        return false
-      }
+      if $left.row != $right.row => return false
       $size = $right.column - $left.column
       return $trees->contains({ row: $left.row + $size, column: $left.column })
         and $trees->contains({ row: $left.row + $size, column: $right.column })

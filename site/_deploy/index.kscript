@@ -18,9 +18,7 @@ const $first_kept = '0.65.3'
 /// is fine.
 fn versions(folder: string): semver[] {
   $path = @join_path(@cwd(), $folder)
-  if not @is_folder($path) {
-    return []
-  }
+  if not @is_folder($path) => return []
   $names: semver[] = @folders($path)
     ->map(fn(found) => $found.name)
     ->filter(fn(name) => $name->matches($version_name))
@@ -30,9 +28,7 @@ fn versions(folder: string): semver[] {
 /// Points folder/latest at the newest release, swapping the link in one step
 /// so a visitor never finds it missing.
 fn link_latest(folder: string, latest: string) {
-  if $latest != '' {
-    @link($latest, at: @join_path(@cwd(), $folder, 'latest'))
-  }
+  if $latest != '' => @link($latest, at: @join_path(@cwd(), $folder, 'latest'))
 }
 
 /// Removes the folders of withdrawn releases, the ones before $first_kept.

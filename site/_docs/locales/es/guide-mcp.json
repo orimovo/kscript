@@ -63,6 +63,7 @@
 "Yw5R6AqnMp7jf9LB-TGQaJ":"Gemini CLI",
 "Z4ZvqYNrc_EXsmsZzbn09k":"<code>lookup</code> devuelve todo sobre un nombre, como <code>&lt;for&gt;</code>, <code>@read_text</code>, <code>list-&gt;map</code>, <code>$args</code> o <code>KScript.Math</code>: sus parámetros y sus tipos, el tipo de retorno, los nombres retirados de v1 y un ejemplo.",
 "a43NsP9u6mXvd9IO0ITw8t":"El servidor da al asistente estas herramientas para llamar:",
+"aCroj037pHoCskJiL5hs8Y":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>Anterior</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "aQRwvRMZDzH9_DXnRhv3qt":"<code>read_doc</code> lee una página completa como Markdown: una guía (<code>language</code>, <code>code-format</code>, <code>web</code>...), un paquete (<code>KScript.IO</code>), los métodos de un tipo (<code>string methods</code>), <code>variables</code> o <code>cli</code>.",
 "bAEtuw-B5RI9PmS2kYdXlp":"<a href=\"#syntax-and-project\">Sintaxis y proyecto</a>",
 "bUZnNGR3VvCFOw5bC3FBS0":"Los asistentes inician <code>kscript mcp</code> por sí mismos, comunicándose con él por stdin y stdout. También puedes elegir la sintaxis que usan sus ejemplos, o servirlo por HTTP:",

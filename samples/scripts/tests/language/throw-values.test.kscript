@@ -47,9 +47,7 @@ describe(name: 'throw as a value') {
     $label = match 3 {
       1 => 'one'
       _ => {
-        if $it > $limit {
-          return 'big'
-        }
+        if $it > $limit => return 'big'
         return 'small'
       }
     }

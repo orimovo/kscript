@@ -19,9 +19,7 @@ $board_h = 20
 $frame_time = 70ms
 
 fn draw(world: map, title = '') {
-  if @is_terminal() {
-    clear
-  }
+  if @is_terminal() => clear
   $s = @summary($world)
   echo "{ @bold('Life Lab') } { @dim('·') } { $world.pattern } \
     { $title != '' ? @dim('· ' + $title) : '' }"
@@ -39,7 +37,7 @@ fn play(world: map, generations: int) {
   for i in 0..$generations {
     $w = @advance($w, generations: 1)
     if @is_terminal() {
-      @draw($w, 'playing ' + ($i + 1) + '/' + $generations)
+      @draw($w, "playing {$i + 1}/{$generations}")
       wait(duration: $frame_time)
     }
     if @population($w.grid) == 0 => break
@@ -139,7 +137,7 @@ while true {
           density: $density->clamp(min: 1, max: 100)
         ),
         wrap: $world.wrap,
-        pattern: 'random ' + $density + '%'
+        pattern: "random {$density}%"
       )
     }
     'edit' => {

@@ -307,7 +307,7 @@ public class SyntaxConventionTests
     [InlineData("ne", "!=")]
     public void AComparisonWordIsASymbolInCode(string word, string symbol)
     {
-        string code = $"$n = 3\nif $n {word} 10 and not ($n {word} 2) {{\n  echo \"{{ $n {word} 1 }}\"\n}}\n";
+        string code = $"$n = 3\nif $n {word} 10 and not ($n {word} 2) => echo \"{{ $n {word} 1 }}\"\n";
         List<Diagnostic> found = Lint(code);
         Assert.Equal(3, found.Count);
         Assert.All(found, d => Assert.Equal(DiagnosticCodes.OneSpelling, d.Code));

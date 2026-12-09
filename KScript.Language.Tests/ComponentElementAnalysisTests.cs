@@ -179,7 +179,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void A_render_shows_or_names_where_it_draws()
         {
-            const string wrap = "type Wrap extends Component {\n  fn render() {\n    if true {\n      slot\n    }\n  }\n}\n";
+            const string wrap = "type Wrap extends Component {\n  fn render() {\n    if true => slot\n  }\n}\n";
             Assert.Contains("KS3006 Wrap's render doesn't show where it draws. Name it: fn render(window), fn render(terminal) or fn render(document).", Messages(Check("wrap.kscript", wrap)));
             Assert.Equal(string.Empty, Messages(Check("wrap.kscript", wrap.Replace("render()", "render(window)"))));
             Assert.Contains("KS4004 Wrap has two render methods for a window. Keep one.",

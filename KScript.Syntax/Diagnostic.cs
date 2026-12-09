@@ -282,6 +282,9 @@ namespace KScript.Syntax
         /// <summary>A mask's symbols entry for a character its layout doesn't use.</summary>
         public const string UnusedMaskSymbol = "KS6026";
 
+        /// <summary><c>if $done { return }</c>: an if that does one simple thing is written on one line, <c>if $done =&gt; return</c>.</summary>
+        public const string OneLineIf = "KS6027";
+
         /// <summary>Where a code is explained: its section of docs/errors.md.</summary>
         public static string HelpUrl(string code) =>
             GitHubProject.Url + "/blob/master/docs/errors.md#" + (code ?? string.Empty).ToLowerInvariant();

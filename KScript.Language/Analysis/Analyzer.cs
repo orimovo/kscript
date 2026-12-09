@@ -831,6 +831,7 @@ namespace KScript.Language.Analysis
                     "The guard's failure block must leave with return, throw, break, continue or exit.");
             NoteResourceUses(e, info, scope);
             CheckElse(e, previous, markupMode);
+            CheckOneLineIf(e, markupMode);
             RequirePackage(info.Package, e.NameSpan, $"<{e.Name}>");
             if (Kind != DocumentKind.Script && !info.Context.HasFlag(ElementContext.Page))
             {
