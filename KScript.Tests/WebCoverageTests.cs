@@ -159,7 +159,8 @@ public class WebCoverageTests
         Assert.Equal("my-app", Assert.Single(custom.Headers.GetValues("Server")));
         using var broken = await http.GetAsync($"http://127.0.0.1:{port}/");
         Assert.Equal(System.Net.HttpStatusCode.InternalServerError, broken.StatusCode);
-        Assert.Equal("kscript", Assert.Single(broken.Headers.GetValues("Server")));
+        // Without http.server_header, nothing says KScript answered.
+        Assert.False(broken.Headers.Contains("Server"));
         Assert.Contains("KScript error", await broken.Content.ReadAsStringAsync());
 
         stop.Cancel();
