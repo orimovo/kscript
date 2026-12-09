@@ -222,7 +222,7 @@ environment production {
 | `kscript deploy` | Deploys the one environment that has a deploy provider. With more than one, name it: `kscript deploy stage` (or `--env stage`) |
 | `kscript deploy --plan` | Builds the environment and lists the steps a deploy would take, without taking them |
 | `kscript deploy --rollback` | Starts the version that ran before the last deploy again |
-| `kscript deploy --upload dist --to v/0.63.0` | Copies a folder's files into the deploy folder, below the path `--to` names, replacing what was there in one step. The provider's upload steps run after it |
+| `kscript deploy --upload dist --to v/0.65.3` | Copies a folder's files into the deploy folder, below the path `--to` names, replacing what was there in one step. The provider's upload steps run after it |
 
 The first line says which environment and where it goes, and kscript exits with the provider's exit code:
 

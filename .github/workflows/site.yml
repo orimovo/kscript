@@ -11,7 +11,7 @@ name: Site
 # rewrites the indexes.
 # release.yml calls this after publishing a release, which also publishes
 # that release's files and docs; run it by hand with a version to publish an
-# older one (its docs only if that kscript has docs --export-to, 0.55.0 on). A
+# older one (releases before 0.65.3 were withdrawn). A
 # pull request that touches the site runs the environment here and checks the
 # site answers. Each run reads GitHub's releases first, for the /releases page
 # (.github/scripts/site-releases.sh). kscript itself is this checkout's.
@@ -21,10 +21,10 @@ name: Site
 on:
   workflow_call:
     inputs:
-      version: { type: string, required: false, description: 'Release to publish, such as v0.55.0' }
+      version: { type: string, required: false, description: 'Release to publish, such as v0.65.3' }
   workflow_dispatch:
     inputs:
-      version: { type: string, required: false, description: 'Release to publish, such as v0.55.0 (leave empty to only redeploy)' }
+      version: { type: string, required: false, description: 'Release to publish, such as v0.65.3 (leave empty to only redeploy)' }
   push:
     branches: [master]
     paths:
@@ -117,7 +117,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.10' http://localhost:8080/v/nope)" = 404
 
       # 600 homepages: a server that keeps its requests in memory answers 500, or is
-      # killed, long before that inside 256 MB (0.61.1 did after about 380).
+      # killed, long before that inside 256 MB (one release did after about 380).
       - name: Check the website's memory stays level
         run: |
           for i in $(seq 1 600); do
@@ -206,22 +206,12 @@ jobs:
           case "$(uname -m)" in aarch64|arm64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac
           mkdir -p kscript-release docs-out
           tar -xzf "dist/kscript-$rid.tar.gz" -C kscript-release
-          # Exits 78 for a kscript from before docs --export-to (0.54.0 and older).
-          status=0
+          # site/_docs/export.json makes them a published copy (no playground or edit links) with the
+          # site's look and additions.
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$PWD/kscript-release:/opt/k:ro" -v "$PWD/docs-out:/out" -v "$PWD/site/_docs:/site-docs:ro" --entrypoint sh mcr.microsoft.com/dotnet/runtime-deps:10.0 -c '
-              help=$(/opt/k/kscript docs --help)
-              printf "%s" "$help" | grep -q -- --export-to || exit 78
-              # site/_docs/export.json makes them a published copy (no playground or edit links) with
-              # the site'"'"'s look and additions; a kscript from before --config gets the look only.
-              if printf "%s" "$help" | grep -q -- --config; then
-                /opt/k/kscript docs --export-to "/out/$1" --config /site-docs/export.json
-              else
-                /opt/k/kscript docs --export-to "/out/$1" --versions /docs/versions.json --stylesheet /assets/docs-theme.css
-              fi' \
-            sh "$version" || status=$?
-          if [ "$status" = 78 ]; then echo "::notice::kscript $version has no docs --export-to, so its docs aren't published."; exit 0; fi
-          [ "$status" = 0 ] || exit "$status"
+              /opt/k/kscript docs --export-to "/out/$1" --config /site-docs/export.json' \
+            sh "$version"
           echo "DOCS=docs-out/$version" >> "$GITHUB_ENV"
 
       # Every page in each of the site's other languages (site/locales), at /docs/<version>/<lang>/,

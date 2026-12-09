@@ -30,12 +30,12 @@ kscript --version   # the version you have
 
 The install scripts read a few [environment variables](/reference/environment#installing-and-updating):
 
-- `KSCRIPT_VERSION=v0.34.0` installs a specific release instead of the latest.
+- `KSCRIPT_VERSION=v0.65.3` installs a specific release instead of the latest.
 - `KSCRIPT_INSTALL` chooses the folder.
 - `KSCRIPT_NO_MODIFY_PATH=1` leaves your PATH alone.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | KSCRIPT_VERSION=v0.34.0 sh
+curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | KSCRIPT_VERSION=v0.65.3 sh
 ```
 
 ## Updating
@@ -67,23 +67,23 @@ kscript version
 ```
 
 ```text
-KScript 0.55.0
+KScript 0.68.0
   Chosen by ........................................ the installed kscript
   Runs from ......................... /home/joan/.kscript/bin/kscript
-  Installed kscript ......... 0.55.0 (/home/joan/.kscript/bin/kscript)
+  Installed kscript ......... 0.68.0 (/home/joan/.kscript/bin/kscript)
 ```
 
-`kscript --version` still prints just the number (`0.55.0`), for scripts that read it.
+`kscript --version` still prints just the number (`0.68.0`), for scripts that read it.
 
 ### Switching this computer
 
 `kscript version use` picks the version every folder on this computer runs, unless a project asks for another. A version that isn't on the computer yet is downloaded first, and checked against its release's `SHA256SUMS`, the same way [`kscript update`](#updating) checks one:
 
 ```sh
-kscript version use 0.50.0   # every command now runs KScript 0.50.0
-kscript --version            # 0.50.0
+kscript version use 0.66.0   # every command now runs KScript 0.66.0
+kscript --version            # 0.66.0
 kscript version use latest   # back to the newest release
-kscript --version            # 0.55.0
+kscript --version            # 0.68.0
 ```
 
 The second `use` asks GitHub nothing when the version is already here, so switching between versions you have works without a network.
@@ -94,19 +94,19 @@ A project can say which version it is written for, so everyone who works on it, 
 
 ```sh
 cd shop
-kscript version pin 0.50   # the newest 0.50.x: 0.50.2 today
+kscript version pin 0.66   # the newest 0.66.x: 0.66.2 today
 ```
 
 ```jsonc
 {
   "name": "shop",
-  "kscript": "0.50"   // kscript version pin wrote this line
+  "kscript": "0.66"   // kscript version pin wrote this line
 }
 ```
 
-From then on, any `kscript` command in the project or a folder inside it runs KScript 0.50.2, and a `kscript` that doesn't have it yet downloads it the first time. The setting is described with the rest of [kscript.json](projects.md#project-settings-kscriptjson).
+From then on, any `kscript` command in the project or a folder inside it runs KScript 0.66.2, and a `kscript` that doesn't have it yet downloads it the first time. The setting is described with the rest of [kscript.json](projects.md#project-settings-kscriptjson).
 
-Pin a series, such as `0.50`, to take bug-fix releases as they come out, and an exact release, such as `0.50.2`, to never move until you say so. `kscript version pin latest` writes the newest release as an exact version (`"0.55.0"`), so the project doesn't move by itself when the next one comes out.
+Pin a series, such as `0.66`, to take bug-fix releases as they come out, and an exact release, such as `0.66.2`, to never move until you say so. `kscript version pin latest` writes the newest release as an exact version (`"0.68.0"`), so the project doesn't move by itself when the next one comes out.
 
 To stop pinning the project, so it runs the computer's version again:
 
@@ -119,14 +119,14 @@ kscript version unpin   # takes "kscript" out of kscript.json, and leaves its ot
 `KSCRIPT_USE` runs a command with a version without changing anything else. It wins over the project and the computer, which makes it the way to test a project against several releases in CI:
 
 ```sh
-KSCRIPT_USE=0.49.0 kscript test   # this run only: kscript.json and the default stay as they are
+KSCRIPT_USE=0.65.3 kscript test   # this run only: kscript.json and the default stay as they are
 ```
 
 ```yaml
 # .github/workflows/test.yml: run the tests on the last three releases
 strategy:
   matrix:
-    kscript: ["0.53", "0.54", "0.55"]
+    kscript: ["0.66", "0.67", "0.68"]
 steps:
   - run: curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
   - run: kscript test
@@ -140,12 +140,12 @@ The `kscript` on your PATH picks the version for each command, from the first of
 
 | Asked for by | Example | Set with |
 | --- | --- | --- |
-| `KSCRIPT_USE` | `KSCRIPT_USE=0.49.0` | your shell or CI |
-| the nearest `kscript.json` with a `"kscript"` setting | `"kscript": "0.50"` | `kscript version pin` |
-| this computer's default | `0.51.0` | `kscript version use` |
-| nothing: the installed kscript runs | `0.55.0` | the install script or `kscript update` |
+| `KSCRIPT_USE` | `KSCRIPT_USE=0.65.3` | your shell or CI |
+| the nearest `kscript.json` with a `"kscript"` setting | `"kscript": "0.66"` | `kscript version pin` |
+| this computer's default | `0.67.0` | `kscript version use` |
+| nothing: the installed kscript runs | `0.68.0` | the install script or `kscript update` |
 
-Each of them can name an exact release (`0.50.2`), a series (`0.50`, its newest release) or `latest`. For a series, a version already on the computer is used before asking GitHub: if you have 0.50.1 and the project says `0.50`, it runs 0.50.1 until you run `kscript version install 0.50` to get a newer one.
+Each of them can name an exact release (`0.66.2`), a series (`0.66`, its newest release) or `latest`. For a series, a version already on the computer is used before asking GitHub: if you have 0.66.1 and the project says `0.66`, it runs 0.66.1 until you run `kscript version install 0.66` to get a newer one.
 
 `kscript version` and `kscript update` always run with the installed kscript, whatever a project asks for, because they manage the versions themselves.
 
@@ -158,9 +158,9 @@ kscript version list
 ```
 
 ```text
-  0.55.0 ............................................ the installed kscript
-  0.51.0 ............................. runs here, this computer's default
-  0.50.2 ........................................................
+  0.68.0 ............................................ the installed kscript
+  0.67.0 ............................. runs here, this computer's default
+  0.66.2 ........................................................
 ```
 
 `--available` lists every release there is, newest first, and marks the ones you have:
@@ -172,8 +172,8 @@ kscript version list --available
 `kscript version install` downloads a version without switching to it, such as before going offline, and `kscript version remove` deletes one you no longer need:
 
 ```sh
-kscript version install 0.50      # keep the newest 0.50.x, ready to use
-kscript version remove 0.50.0     # delete 0.50.0: name the exact version
+kscript version install 0.66      # keep the newest 0.66.x, ready to use
+kscript version remove 0.66.0     # delete 0.66.0: name the exact version
 ```
 
 The computer's default can't be removed until you switch to another version, so the next command always has a version to run.
@@ -184,14 +184,14 @@ Each version lives in a folder of its own beside the installed kscript, with the
 
 | System | Installed kscript | Kept versions |
 | --- | --- | --- |
-| Linux and macOS | `~/.kscript/bin/kscript` | `~/.kscript/versions/0.50.2/kscript` |
-| Windows | `%LOCALAPPDATA%\Programs\kscript\kscript.exe` | `%LOCALAPPDATA%\Programs\kscript\versions\0.50.2\kscript.exe` |
+| Linux and macOS | `~/.kscript/bin/kscript` | `~/.kscript/versions/0.66.2/kscript` |
+| Windows | `%LOCALAPPDATA%\Programs\kscript\kscript.exe` | `%LOCALAPPDATA%\Programs\kscript\versions\0.66.2\kscript.exe` |
 
 The default from `kscript version use` is the file `versions/default`. Deleting the `versions` folder removes every kept version and the default, and leaves the installed kscript as it was.
 
 ## Checking downloads
 
-Each release has a `SHA256SUMS` file that lists the SHA-256 of every file in it. The install scripts, `kscript update`, `kscript version` and [`kscript compile`](compile.md) (when it fetches kscript for another platform) check each download against that list before unpacking it, and install nothing when it doesn't match. Releases before 0.26 have no list, so installing one of those says the download wasn't checked.
+Each release has a `SHA256SUMS` file that lists the SHA-256 of every file in it. The install scripts, `kscript update`, `kscript version` and [`kscript compile`](compile.md) (when it fetches kscript for another platform) check each download against that list before unpacking it, and install nothing when it doesn't match or the release has no list.
 
 To check a download you made by hand, put `SHA256SUMS` beside it and run:
 
@@ -301,7 +301,7 @@ kscript docs --export-to kscript-docs --syntax xml   # with the examples shown a
 
 Open `kscript-docs/index.html` in a browser. Every page is its own `.html` file and every link is relative, so the folder works straight from the disk, with no server and no network, and keeps working when you copy or upload it. Search works too: its index comes in `assets/search.js`. Exporting into the same folder again replaces the pages and leaves any other files there alone.
 
-To put several versions on one website, export each into a folder named after its version, side by side (`docs/0.55.0/`, `docs/0.54.0/`). `--versions url` turns the version in the header into a picker that reads a list such as `{"latest": "0.55.0", "versions": ["0.55.0", "0.54.0"]}` and opens the same page in the version picked, and `--stylesheet url` loads a stylesheet of your own after the docs' own, so they match the rest of the site. The KScript website publishes every release's docs this way at `/docs/<version>/`.
+To put several versions on one website, export each into a folder named after its version, side by side (`docs/0.68.0/`, `docs/0.65.3/`). `--versions url` turns the version in the header into a picker that reads a list such as `{"latest": "0.68.0", "versions": ["0.68.0", "0.65.3"]}` and opens the same page in the version picked, and `--stylesheet url` loads a stylesheet of your own after the docs' own, so they match the rest of the site. The KScript website publishes every release's docs this way at `/docs/<version>/`.
 
 #### Docs for your website
 

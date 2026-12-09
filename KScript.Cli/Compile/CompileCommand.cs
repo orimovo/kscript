@@ -600,10 +600,8 @@ namespace KScript.Compile
                 }
                 else if (sums.StatusCode != System.Net.HttpStatusCode.NotFound)
                     throw new CompileException($"Couldn't download the checksums of kscript {version} ({(int)sums.StatusCode}), so the download can't be checked. Try again.");
-                else if (Checksums.Required(version))
-                    throw new CompileException(Checksums.Missing("v" + version));
                 else
-                    new KScript.Output.CliOutput(log).Info(Checksums.Unchecked("v" + version));
+                    throw new CompileException(Checksums.Missing("v" + version));
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(cached));
