@@ -17,15 +17,21 @@ namespace KScript.Pages
         private static readonly ConditionalWeakTable<ScriptMap, LiveActionStream> Requests = new();
         private readonly HttpContext http;
 
-        private LiveActionStream(HttpContext http) => this.http = http;
+        private readonly string serverHeader;
+
+        private LiveActionStream(HttpContext http, string serverHeader)
+        {
+            this.http = http;
+            this.serverHeader = serverHeader;
+        }
 
         internal bool Started { get; private set; }
 
-        internal static LiveActionStream Negotiate(HttpContext http)
+        internal static LiveActionStream Negotiate(HttpContext http, string serverHeader = null)
         {
             if (!PageServer.IsLiveRequest(http.Request) || http.Request.Headers["X-KScript-Stream"] != "1")
                 return null;
-            var stream = new LiveActionStream(http);
+            var stream = new LiveActionStream(http, serverHeader);
             http.Items[HttpKey] = stream;
             return stream;
         }
@@ -55,7 +61,7 @@ namespace KScript.Pages
                 RequestHooks.CommitHeaders(request);
                 http.Response.StatusCode = 200;
                 http.Response.ContentType = "application/x-ndjson; charset=utf-8";
-                http.Response.Headers.Server = HttpIdentity.Product;
+                if (serverHeader != null) http.Response.Headers.Server = serverHeader;
                 http.Response.Headers.CacheControl = "private, no-store";
                 http.Response.Headers["X-Accel-Buffering"] = "no";
                 http.Response.Headers["X-Content-Type-Options"] = "nosniff";
