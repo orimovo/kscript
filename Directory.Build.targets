@@ -14,8 +14,8 @@
     entry, so an object .NET has already got right is left as it is.
 
     Delete this file once the SDK global.json pins writes them right. Two things say when: the publish warns
-    "FixArm64CompactUnwind: nothing to correct" when ILC wrote every entry right, and the weekly "Watch dotnet/runtime
-    fixes" workflow (.github/workflows/dotnet-fix-watch.yml) opens an issue here when dotnet/runtime#135616 closes.
+    "FixArm64CompactUnwind: nothing to correct" when ILC wrote every entry right, and the reminder
+    "macos-arm64-compact-unwind" in .github/reminders.json opens an issue here when dotnet/runtime#135616 closes.
   -->
   <Target Name="FixAppleArm64CompactUnwind"
           AfterTargets="IlcCompile"
@@ -95,7 +95,7 @@
         {
             // ILC wrote d8-d15 where they belong itself: the .NET fix has shipped in this SDK.
             Log.LogWarning("FixArm64CompactUnwind: nothing to correct, and " + savingD + " entries already save d8-d15 the right way. "
-                + "The SDK has the fix for dotnet/runtime#135616: delete Directory.Build.targets and .github/workflows/dotnet-fix-watch.yml.");
+                + "The SDK has the fix for dotnet/runtime#135616: delete Directory.Build.targets and its reminder in .github/reminders.json.");
         }
 ]]></Code>
     </Task>
