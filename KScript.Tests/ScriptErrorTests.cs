@@ -161,6 +161,9 @@ public sealed class ScriptErrorTests : IDisposable
         Assert.Equal("Platform", Interpreter.Wrap(new NotSupportedException("x")).Type);
         var same = new KScriptException("x");
         Assert.Same(same, Interpreter.Wrap(same));
-        Assert.Null(Interpreter.Wrap(new Exception("x")));
+        // A failure kscript didn't expect is an Internal error; kscript's own exceptions go on to the code that takes them.
+        Assert.Equal("Internal", Interpreter.Wrap(new Exception("x")).Type);
+        Assert.Equal("Internal", Interpreter.Wrap(new NullReferenceException()).Type);
+        Assert.Null(Interpreter.Wrap(new KScript.Pages.PageException("x")));
     }
 }

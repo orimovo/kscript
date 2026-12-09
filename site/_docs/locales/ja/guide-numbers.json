@@ -1,7 +1,6 @@
 {
 "2Sg9CuP2qDqTkWdzCR12P5":"左から右",
 "2Xy-sqrIHZa5YJwcPdVWXi":"数値は常に指数表記ではなく普通の桁で書かれます: <code>echo 10 ** 20</code>は<code>100000000000000000000</code>と表示され、<code>echo 0.1 ** 20</code>は<code>0.00000000000000000001</code>と表示されます。整数はどんな大きさでも正確です: <code>123456789 * 987654321</code>は<code>121932631112635269</code>、<code>2 ** 100</code>は<code>1267650600228229401496703205376</code>で、テキストやJSONから読み取った20桁のidもすべての桁を保持します。<code>+</code>、<code>-</code>、<code>*</code>、<code>%</code>、<code>**</code>、<code>/</code>(割り切れる場合)、<code>-&gt;sum()</code>、<code>-&gt;product()</code>、<code>@gcd</code>、<code>@lcm</code>、<code>@factorial</code>はすべて正確なままです。小数、<code>@sqrt</code>などは通常の浮動小数点数で扱われます。小数は有効数字15桁で表示されるので、<code>0.1 + 0.2</code>は<code>0.3</code>と表示されます。整数は約30,000桁まで大きくなることができ、それを超えると制限エラーで停止します。",
-"5I-q7dxtQ41gr4ycam8CBb":"<code>^</code>はKScriptではべき乗演算子ではありません（C#やJavaScriptではビット演算子です）。そのため<code>2 ^ 10</code>はエラーになり、その修正には<code>2 ** 10</code>と記述します。",
 "5_j8zK8P5mRd2TuhnbkSkG":"日常的な計算には、それぞれ専用の記号があり、どれもスクリプト、テンプレート、データベースクエリで同じように動作します。+ は加算、- は減算、* は乗算、/ は除算を行い、…",
 "5gE3hQHG78_Un3ha0K-Xyv":"検査付きの変換には <code>expression as Type</code> を使います。例えば <code>$text as int</code> です。変換先には、宣言されたレコード型、列挙型、精製型を指定することもできます。<a href=\"../guide/types.html#checked-conversions-with-as\">検査付きの変換</a>",
 "6jDYV2_mlkKCzNua-G6LmN":"<a class=\"prev\" href=\"../guide/text/numbers-in-text-numbers.html\"><span>前へ</span>テキスト内の数値: numbers</a><a class=\"next\" href=\"../guide/numbers/introduction.html\"><span>次へ</span>はじめに</a>",
@@ -25,6 +24,7 @@
 "L8X20iSMU8IT8V0_UEBcOF":"<a href=\"../../guide/numbers/maths.html\" aria-current=\"page\">数学</a>",
 "LVHUf0HTDYFsa9XPTBy-_E":"エディターは、演算子の後にスペースを入れると、左辺の型に一致する変数を先頭にして変数の一覧を表示します。また、演算子にカーソルを合わせると、その演算子の働きが表示されます。",
 "OKIeSf-n9rxthqPU9M7J1A":"<code>~/</code>は0に向かってではなく、切り捨てで丸めます。そのため<code>%%</code>と組み合わせます。<code>($a ~/ $b) * $b + $a %% $b</code>は常に<code>$a</code>です。期間や金額にも使え、結果は通常の数値になります:",
+"PDuF4mTtClEz99qJOKGo_o":"KScript では <code>^</code> はべき乗ではありません（JavaScript や Java ではビット演算子です）。そのため <code>2 ^ 10</code> はエラーになり、修正では <code>2 ** 10</code> と書きます。",
 "Pjt_D76fFtHMaK9dbkBK6i":"日常的な計算には独自の記号があり、それぞれスクリプト、テンプレート、データベースクエリで同じように動作します。<code>+</code>は加算、<code>-</code>は減算、<code>*</code>は乗算、<code>/</code>は除算で、小数を保持します。<code>~/</code>は整数の除算で、切り捨てます。<code>%</code>は余りを返し、左側の数の符号を保ちます。<code>%%</code>は時計のように循環します。<code>**</code>は累乗です:",
 "R8zflyd7oKvR0ngvUC6RJP":"<code>+=</code>、<code>-=</code>、<code>*=</code>、<code>/=</code>、<code>~/=</code>、<code>%=</code>、<code>%%=</code>、<code>**=</code>、<code>??=</code> は変数をその場で変更します。<code>$total += 5</code> は <code>$total = $total + 5</code> です。演算子の前後のスペースは任意ですが、演算子の内側にスペースを入れると演算子が分割されます。<code>2 * * 10</code> は <code>**</code> という名前を示すエラーになり、その簡単な修正方法はスペースを削除することです。",
 "RsljU856Dk1PvICWqRWKGD":"数値は常に普通の桁で書かれ、指数表記は使われません。例えば、echo 10 ** 20 は 100000000000000000000 を、echo 0.1 ** 20 は 0.00000000000000000001 を出力します。整数は…",
@@ -43,11 +43,11 @@
 "m1cnPKgCwiVGFKx1aX3UzS":"右から左: <code>2 ** 3 ** 2</code>は<code>2 ** 9</code>、512",
 "oD-sRbB6qOreUlQh4o8bb9":"正確な整数",
 "oNyIhFcmMO6SKAOyNt84jM":"<code>..</code>は終了値の手前で止まる範囲を作ります。これは0から数える場合やリスト内の位置を扱う場合に向いています。<code>..=</code>は終了値も含めるため、1から数える場合に向いています。どちらかにカーソルを合わせると、範囲の開始と終了がどこになるかが表示されます：",
-"pR3fWjtgo3ishZJmXVjxZv":"<code>%</code>と<code>%%</code>は、符号が負の場合にのみ異なります。余りはC#やJavaScriptと同様に、左辺の符号を保ちます。Modは右辺の符号を取るため、循環します。真夜中の1時間前は-1ではなく23です。時計、曜日、末尾で循環するリストの位置には<code>%%</code>を使います:",
 "qSjUjToU9SGpXYI95-EeMK":"<a href=\"#exact-whole-numbers\">正確な整数</a>",
 "rTP0xsUwW4fxmDMz3E0IcD":"<code>($hour + 24) % 24</code>は、数値を折り返す古い方法です。<a href=\"../../guide/errors.html#ks6021\">KS6021</a>では<code>$hour %% 24</code>の使用を推奨しています。これは-24より小さい数値にも対応しています。",
 "sFAFW7dC8N_FqV93OAkR2E":"<a class=\"prev\" href=\"../../guide/numbers/maths.html\"><span>前へ</span>数学</a><a class=\"next\" href=\"../../guide/dates.html\"><span>次へ</span>日付と期間</a>",
 "tfc2p-tMJxo2sVflfBX-y6":"<code>//</code>はコメントを開始するため、整数除算にはなりません。<code>$hours = $minutes // $per_hour</code>は<code>$minutes</code>をそのままにし、<a href=\"../../guide/errors.html#ks6022\">KS6022</a>がそれを指摘し、<code>~/</code>と書く修正案を示します。",
+"wmsAM3PDBRUMOiP6Jo2rSy":"<code>%</code> と <code>%%</code> は、符号が負のときだけ違いが出ます。剰余は JavaScript や Java と同じく左辺の符号を保ちます。mod は右辺の符号を取るので、一周して戻ります。真夜中の 1 時間前は -1 ではなく 23 です。時計、曜日、末尾で先頭に戻るリスト内の位置には <code>%%</code> を使います:",
 "x2xziTfRZP08g1rfKKChLm":"一方向の連鎖: <code>0 &lt;= $n &lt; 10</code>",
 "ywMvEAyymp999ayN16fk5s":"<a href=\"../../guide/numbers/introduction.html\">はじめに</a>",
 "z8zt49fJCW3o8zk2qTo1c5":"数値と数学"
