@@ -1,0 +1,1700 @@
+using System;
+using System.Buffers;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipelines;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Abstractions;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Primitives;
+
+namespace KScript.Pages
+{
+    /// <summary>
+    /// kscript serve's own HTTP/1.1 server, in place of Kestrel (Kyle chose a lean server over trimming around Kestrel,
+    /// which alone was only level with a Node.js cluster). It reads requests straight off the socket into one set of
+    /// features per connection, used again for each request on it, and writes each response in one send: the
+    /// ASP.NET request pipeline above it is unchanged, so pages, routes, forms, uploads, files and live streams work
+    /// as they did. Plain HTTP/1.1 only: kscript serve has no HTTPS, and browsers speak HTTP/2 only over TLS.
+    /// </summary>
+    internal sealed class LeanServer : IServer
+    {
+        /// <summary>The most bytes a request line and its headers may take (Kestrel's limit too).</summary>
+        internal const int MaxHeaderBytes = 32 * 1024;
+
+        /// <summary>How long a connection may take to send a request's headers once it has started one.</summary>
+        internal static TimeSpan HeadersTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>How long a kept-alive connection may wait for its next request.</summary>
+        internal static TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(130);
+
+        /// <summary>The most bytes of a body nobody read that are read and dropped so the connection can be used again.</summary>
+        private const long MaxDrainBytes = 1024 * 1024;
+
+        private readonly List<IPEndPoint> endpoints;
+        private readonly List<Socket> listeners = new List<Socket>();
+        private readonly ConcurrentDictionary<long, Connection> connections = new ConcurrentDictionary<long, Connection>();
+        private readonly ServerAddressesFeature addresses = new ServerAddressesFeature();
+        private Timer clock;
+        private long nextId;
+        private volatile bool stopping;
+
+        // The event loops connections are shared out to (null where there are none: they're Linux only), and the next
+        // one a connection goes to.
+        private LeanLoop[] loops;
+        private int nextLoop;
+
+        /// <summary>
+        /// Until when (Environment.TickCount64) requests are answered on the thread pool rather than on the loops. A
+        /// request that waits (on a database server or another site) would hold up every other connection on its loop,
+        /// so for a second after one has (see <see cref="KScript.Runtime.ServeLoad"/>), or after a loop has been held
+        /// by one request for longer than <see cref="HeldTooLong"/> (a wait nothing said was one), each request moves
+        /// to the pool first.
+        /// </summary>
+        internal long PoolUntil;
+
+        /// <summary>How long one request may keep a loop before requests move to the pool, in milliseconds.</summary>
+        private const long HeldTooLong = 20;
+
+        private Timer loopWatch;
+
+        /// <summary>Whether a request read on a loop should be answered on the thread pool instead.</summary>
+        internal bool AnswerOnPool()
+        {
+            long now = Environment.TickCount64;
+            return now < Volatile.Read(ref PoolUntil) || now - KScript.Runtime.ServeLoad.LastWait < 1000;
+        }
+
+        private void WatchLoops()
+        {
+            long now = Environment.TickCount64;
+            foreach (LeanLoop loop in loops)
+            {
+                long since = Volatile.Read(ref loop.BusySince);
+                if (since != 0 && now - since > HeldTooLong) Volatile.Write(ref PoolUntil, now + 1000);
+            }
+        }
+
+
+        /// <summary>The server for <paramref name="host"/> ("localhost", "*" or an address) and <paramref name="port"/>.</summary>
+        public LeanServer(string host, int port)
+        {
+            endpoints = host == "localhost"
+                ? new List<IPEndPoint> { new IPEndPoint(IPAddress.Loopback, port), new IPEndPoint(IPAddress.IPv6Loopback, port) }
+                : new List<IPEndPoint> { new IPEndPoint(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port) };
+            Features.Set<IServerAddressesFeature>(addresses);
+        }
+
+        public IFeatureCollection Features { get; } = new FeatureCollection();
+
+        public Task StartAsync<TContext>(IHttpApplication<TContext> application, CancellationToken cancellationToken) where TContext : notnull
+        {
+            foreach (IPEndPoint endpoint in endpoints)
+            {
+                Socket socket = null;
+                try
+                {
+                    socket = new Socket(endpoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                    if (endpoint.AddressFamily == AddressFamily.InterNetworkV6) socket.DualMode = false;
+                    socket.Bind(endpoint);
+                    socket.Listen(512);
+                }
+                catch (SocketException) when (endpoint.AddressFamily == AddressFamily.InterNetworkV6 && listeners.Count > 0)
+                {
+                    // localhost on a machine without IPv6: 127.0.0.1 alone, as Kestrel does.
+                    socket?.Dispose();
+                    continue;
+                }
+                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse)
+                {
+                    socket?.Dispose();
+                    foreach (Socket other in listeners) other.Dispose();
+                    throw new IOException($"Failed to bind to address http://{endpoint}: address already in use.", ex);
+                }
+                listeners.Add(socket);
+                addresses.Addresses.Add($"http://{endpoint}");
+                _ = AcceptAsync(socket, application);
+            }
+            clock = new Timer(_ => Tick(), null, 1000, 1000);
+            loops = LeanLoop.Start();
+            if (loops != null) loopWatch = new Timer(_ => WatchLoops(), null, HeldTooLong, HeldTooLong);
+            return Task.CompletedTask;
+        }
+
+        private async Task AcceptAsync<TContext>(Socket listener, IHttpApplication<TContext> application) where TContext : notnull
+        {
+            while (!stopping)
+            {
+                Socket socket;
+                try
+                {
+                    socket = await listener.AcceptAsync().ConfigureAwait(false);
+                }
+                catch (ObjectDisposedException) { return; }
+                catch (SocketException) when (stopping) { return; }
+                catch (SocketException) { continue; }
+                socket.NoDelay = true;
+                var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application);
+                if (loops != null)
+                {
+                    try { connection.Waiter = loops[(int)((uint)Interlocked.Increment(ref nextLoop) % (uint)loops.Length)].Join(socket); }
+                    catch (Exception) { socket.Dispose(); continue; }
+                }
+                connections[connection.Id] = connection;
+                _ = connection.RunAsync();
+            }
+        }
+
+        internal void Closed(Connection connection) => connections.TryRemove(connection.Id, out _);
+
+        /// <summary>Once a second: the Date header's text, and connections that have waited too long are closed.</summary>
+        private void Tick()
+        {
+            Dates.Refresh();
+            long now = Environment.TickCount64;
+            foreach (Connection connection in connections.Values)
+            {
+                long deadline = Volatile.Read(ref connection.Deadline);
+                if (deadline != 0 && now > deadline) connection.Abort();
+            }
+        }
+
+        public async Task StopAsync(CancellationToken cancellationToken)
+        {
+            stopping = true;
+            foreach (Socket listener in listeners) listener.Dispose();
+            // Idle connections close now; one answering a request closes once its response is sent.
+            foreach (Connection connection in connections.Values) connection.Stop();
+            while (!connections.IsEmpty && !cancellationToken.IsCancellationRequested)
+            {
+                try { await Task.Delay(20, cancellationToken).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
+            }
+            foreach (Connection connection in connections.Values) connection.Abort();
+            clock?.Dispose();
+            StopLoops();
+        }
+
+        private void StopLoops()
+        {
+            loopWatch?.Dispose();
+            if (loops == null) return;
+            foreach (LeanLoop loop in loops) loop.Stop();
+        }
+
+        public void Dispose()
+        {
+            stopping = true;
+            foreach (Socket listener in listeners) listener.Dispose();
+            foreach (Connection connection in connections.Values) connection.Abort();
+            clock?.Dispose();
+            StopLoops();
+        }
+
+        /// <summary>The Date header, as bytes, made once a second rather than for every response.</summary>
+        internal static class Dates
+        {
+            private static byte[] line = Make();
+
+            public static byte[] Line => Volatile.Read(ref line);
+
+            public static void Refresh() => Volatile.Write(ref line, Make());
+
+            private static byte[] Make() => Encoding.ASCII.GetBytes("Date: " + DateTime.UtcNow.ToString("r", CultureInfo.InvariantCulture) + "\r\n");
+        }
+
+        /// <summary>The non-generic part of a connection the server keeps track of.</summary>
+        internal abstract class Connection
+        {
+            public long Id;
+
+            /// <summary>When the connection is closed for waiting too long (Environment.TickCount64), or 0 for never.</summary>
+            public long Deadline;
+
+            public abstract void Abort();
+
+            public abstract void Stop();
+        }
+
+        /// <summary>
+        /// One client connection: its requests one after another, each answered through the same feature objects (this
+        /// one), as Kestrel does, so a request costs no new features.
+        /// </summary>
+        private sealed class Connection<TContext> : Connection, IFeatureCollection, IHostContextContainer<TContext>,
+            IHttpRequestFeature, IHttpResponseFeature, IHttpResponseBodyFeature, IHttpConnectionFeature,
+            IHttpRequestLifetimeFeature, IHttpRequestBodyDetectionFeature, IHttpMaxRequestBodySizeFeature, IHttpBodyControlFeature,
+            IHttpUpgradeFeature
+            where TContext : notnull
+        {
+            private readonly LeanServer server;
+            private readonly Socket socket;
+
+            /// <summary>The connection's place on an event loop, or null when it uses .NET's sockets alone.</summary>
+            internal LeanLoop.Waiter Waiter;
+            private readonly IHttpApplication<TContext> application;
+
+            // Bytes read from the socket: [consumed, filled) is not yet used.
+            private byte[] input = ArrayPool<byte>.Shared.Rent(8192);
+            private int consumed, filled;
+
+            // Response bytes waiting to be sent (the head, and the body unless it is large).
+            private byte[] output = ArrayPool<byte>.Shared.Rent(8192);
+            private int pending;
+
+            // A buffered response body.
+            private byte[] body = ArrayPool<byte>.Shared.Rent(4096);
+            private int bodyLength;
+
+            private readonly LeanHeaders requestHeaders = new LeanHeaders();
+            private readonly LeanHeaders responseHeaders = new LeanHeaders();
+            private readonly ResponseWriter writer;
+            private readonly ResponseStream responseStream;
+            private readonly RequestBody requestBody;
+            // Features set on the collection (the host's, middleware's), dropped after each request. A request has a
+            // handful, so they are looked through rather than hashed.
+            private Type[] extraTypes = new Type[8];
+            private object[] extraValues = new object[8];
+            private int extras;
+
+            // Whether a feature this connection is itself has been replaced, so a set one has to be looked for first.
+            private bool ownReplaced;
+            private int revision;
+
+            private CancellationTokenSource aborted;
+            private volatile bool closed, stopRequested;
+            private bool keepAlive;
+
+            // A GET that asked to switch protocols (Connection: Upgrade with an Upgrade header, such as a WebSocket), and
+            // whether it was switched: the connection then belongs to the new protocol until it closes.
+            private bool upgradable, upgradeWord, upgradeHeader;
+            private volatile bool upgraded;
+
+            // The request being answered.
+            private bool http10, expectContinue, sentContinue, isHead;
+            private long? contentLength;
+            private bool chunkedRequest;
+            private long bodyRead;
+            private long chunkLeft;
+            private bool chunkCrlf, chunksDone, bodyDone;
+            private long? maxBodySize;
+            private bool maxBodySizeFixed;
+
+            // The response being written.
+            private bool started, chunkedResponse, buffering, completed;
+            private long bodySent;
+            private Stack<KeyValuePair<Func<object, Task>, object>> onStarting, onCompleted;
+
+            // A read started while a request with no body is answered: it notices the client leaving, and is the read
+            // for the next request.
+            private Task<int> watch;
+
+            public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application)
+            {
+                this.server = server;
+                this.socket = socket;
+                this.application = application;
+                Id = id;
+                writer = new ResponseWriter(this);
+                responseStream = new ResponseStream(this);
+                requestBody = new RequestBody(this);
+                RemoteIpAddress = (socket.RemoteEndPoint as IPEndPoint)?.Address;
+                RemotePort = (socket.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
+                LocalIpAddress = (socket.LocalEndPoint as IPEndPoint)?.Address;
+                LocalPort = (socket.LocalEndPoint as IPEndPoint)?.Port ?? 0;
+            }
+
+            public TContext HostContext { get; set; }
+
+            public override void Abort()
+            {
+                if (closed) return;
+                closed = true;
+                try { aborted?.Cancel(); } catch (ObjectDisposedException) { }
+                // Off the loop before the socket closes, so its number is never armed again once another socket has it.
+                Waiter?.Close();
+                try { socket.Dispose(); } catch { }
+            }
+
+            /// <summary>
+            /// Closes the connection gracefully: the client is told nothing more is coming, and the socket is closed once
+            /// a read still waiting on it has ended (closing under a pending read would reset the connection, and the
+            /// client could lose the last response).
+            /// </summary>
+            private async Task CloseAsync()
+            {
+                if (closed) return;
+                try { socket.Shutdown(SocketShutdown.Send); } catch { }
+                if (watch != null)
+                {
+                    try { await Task.WhenAny(watch, Task.Delay(2000)).ConfigureAwait(false); } catch { }
+                }
+                Abort();
+            }
+
+            public override void Stop()
+            {
+                stopRequested = true;
+                // Between requests nothing is lost by closing now, and a switched connection (a WebSocket) has no end of its own.
+                if (Volatile.Read(ref Deadline) != 0 || upgraded) Abort();
+            }
+
+            public async Task RunAsync()
+            {
+                try
+                {
+                    await LoopAsync().ConfigureAwait(false);
+                }
+                catch
+                {
+                    // A connection that failed is closed; the request that was being answered has had its answer.
+                }
+                finally
+                {
+                    await CloseAsync().ConfigureAwait(false);
+                    server.Closed(this);
+                    if (watch != null) { try { await watch.ConfigureAwait(false); } catch { } }
+                    ArrayPool<byte>.Shared.Return(input);
+                    ArrayPool<byte>.Shared.Return(output);
+                    ArrayPool<byte>.Shared.Return(body);
+                    aborted?.Dispose();
+                }
+            }
+
+            private async Task LoopAsync()
+            {
+                while (!closed)
+                {
+                    // Wait for a whole request head.
+                    int end;
+                    Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
+                    while ((end = HeadEnd()) < 0)
+                    {
+                        if (pending > 0) await SendPendingAsync().ConfigureAwait(false);
+                        if (filled - consumed >= MaxHeaderBytes)
+                        {
+                            await RejectAsync(431).ConfigureAwait(false);
+                            return;
+                        }
+                        if (stopRequested && filled == consumed) return;
+                        int read = await ReceiveAsync().ConfigureAwait(false);
+                        if (read == 0) return;
+                        if (filled - consumed > 0)
+                            Volatile.Write(ref Deadline, Math.Min(Volatile.Read(ref Deadline), Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds));
+                    }
+                    Volatile.Write(ref Deadline, 0);
+
+                    int status = ParseHead(input.AsSpan(consumed, end - consumed));
+                    consumed = end + 4;
+                    if (status != 0)
+                    {
+                        await RejectAsync(status).ConfigureAwait(false);
+                        return;
+                    }
+
+                    // With nothing after this request, a read waits for the next one, and notices the client leaving.
+                    if (!HasBody && consumed == filled && keepAlive)
+                    {
+                        consumed = filled = 0;
+                        watch = WatchAsync();
+                    }
+
+                    await AnswerOnAsync().ConfigureAwait(false);
+                    if (!keepAlive || stopRequested || closed)
+                    {
+                        await SendPendingAsync().ConfigureAwait(false);
+                        return;
+                    }
+                    if (HasBody && !await DrainAsync().ConfigureAwait(false))
+                    {
+                        await SendPendingAsync().ConfigureAwait(false);
+                        return;
+                    }
+                    if (watch != null)
+                    {
+                        // Whatever the read brought is the start of the next request.
+                        Task<int> read = watch;
+                        watch = null;
+                        await SendPendingAsync().ConfigureAwait(false);
+                        if (!read.IsCompleted)
+                        {
+                            // Idle until the next request: the keep-alive timeout runs, and stopping closes it now.
+                            Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
+                            if (stopRequested) return;
+                        }
+                        if (await read.ConfigureAwait(false) == 0) return;
+                    }
+                    // Pipelined requests already here are answered before anything is sent: one send for them all.
+                    else if (HeadEnd() < 0 || pending > 64 * 1024)
+                    {
+                        await SendPendingAsync().ConfigureAwait(false);
+                    }
+                }
+            }
+
+            private ValueTask<int> SocketReceiveAsync(Memory<byte> into, CancellationToken cancel) =>
+                Waiter != null ? Waiter.ReceiveAsync(into, cancel) : socket.ReceiveAsync(into, SocketFlags.None, cancel);
+
+            private ValueTask<int> SocketSendAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel) =>
+                Waiter != null ? Waiter.SendAsync(bytes, cancel) : socket.SendAsync(bytes, SocketFlags.None, cancel);
+
+            /// <summary>
+            /// Answers the request: on this thread when it is a loop's and requests haven't been waiting lately,
+            /// otherwise on the thread pool (see <see cref="PoolUntil"/>).
+            /// </summary>
+            private async Task AnswerOnAsync()
+            {
+                LeanLoop loop = Waiter != null && !Thread.CurrentThread.IsThreadPoolThread ? Waiter.Loop : null;
+                if (loop == null)
+                {
+                    await AnswerAsync().ConfigureAwait(false);
+                    return;
+                }
+                if (server.AnswerOnPool())
+                {
+                    await Task.Yield();
+                    await AnswerAsync().ConfigureAwait(false);
+                    return;
+                }
+                // On the loop: the watch notices one request keeping it too long.
+                Volatile.Write(ref loop.BusySince, Environment.TickCount64 | 1);
+                Task answering;
+                try { answering = AnswerAsync(); }
+                finally { Volatile.Write(ref loop.BusySince, 0); }
+                await answering.ConfigureAwait(false);
+            }
+
+            private async Task<int> WatchAsync()
+            {
+                try
+                {
+                    int read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
+                    if (read == 0) Gone();
+                    filled += read;
+                    return read;
+                }
+                catch (Exception) when (!closed)
+                {
+                    Gone();
+                    return 0;
+                }
+                catch (Exception)
+                {
+                    return 0;
+                }
+            }
+
+            /// <summary>The client went away: whatever answers its request stops.</summary>
+            private void Gone()
+            {
+                keepAlive = false;
+                try { aborted?.Cancel(); } catch (ObjectDisposedException) { }
+            }
+
+            /// <summary>Reads more of the connection into <see cref="input"/>; 0 when the client has closed it.</summary>
+            private async ValueTask<int> ReceiveAsync()
+            {
+                if (consumed > 0 && consumed == filled) consumed = filled = 0;
+                if (input.Length - filled < 1024)
+                {
+                    if (consumed > 0)
+                    {
+                        Buffer.BlockCopy(input, consumed, input, 0, filled - consumed);
+                        filled -= consumed;
+                        consumed = 0;
+                    }
+                    if (input.Length - filled < 1024)
+                    {
+                        byte[] bigger = ArrayPool<byte>.Shared.Rent(input.Length * 2);
+                        Buffer.BlockCopy(input, 0, bigger, 0, filled);
+                        ArrayPool<byte>.Shared.Return(input);
+                        input = bigger;
+                    }
+                }
+                int read;
+                try
+                {
+                    read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
+                }
+                catch (Exception) when (closed)
+                {
+                    return 0;
+                }
+                filled += read;
+                return read;
+            }
+
+            private int HeadEnd()
+            {
+                int at = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n\r\n"u8);
+                return at < 0 ? -1 : consumed + at;
+            }
+
+            private bool HasBody => chunkedRequest || contentLength > 0;
+
+            #region Reading a request
+
+            private string method, path, query, rawTarget, protocol;
+
+            /// <summary>Reads a request line and its headers; 0, or the status to refuse it with.</summary>
+            private int ParseHead(ReadOnlySpan<byte> head)
+            {
+                ResetRequest();
+                int lineEnd = head.IndexOf("\r\n"u8);
+                ReadOnlySpan<byte> line = lineEnd < 0 ? head : head[..lineEnd];
+                if (line.Length > 8 * 1024) return 414;
+
+                int space = line.IndexOf((byte)' ');
+                if (space <= 0) return 400;
+                method = Method(line[..space]);
+                if (method == null) return 400;
+                line = line[(space + 1)..];
+                space = line.IndexOf((byte)' ');
+                if (space <= 0) return 400;
+                ReadOnlySpan<byte> target = line[..space];
+                ReadOnlySpan<byte> version = line[(space + 1)..];
+                if (version.SequenceEqual("HTTP/1.1"u8)) { protocol = "HTTP/1.1"; http10 = false; }
+                else if (version.SequenceEqual("HTTP/1.0"u8)) { protocol = "HTTP/1.0"; http10 = true; }
+                else return version.StartsWith("HTTP/"u8) ? 505 : 400;
+                if (!Target(target)) return 400;
+                isHead = ReferenceEquals(method, HttpMethods.Head);
+
+                bool host = false;
+                bool? connectionClose = null;
+                string transferEncoding = null;
+                int at = lineEnd < 0 ? head.Length : lineEnd + 2;
+                while (at < head.Length)
+                {
+                    ReadOnlySpan<byte> rest = head[at..];
+                    int end = rest.IndexOf("\r\n"u8);
+                    ReadOnlySpan<byte> header = end < 0 ? rest : rest[..end];
+                    at += (end < 0 ? rest.Length : end) + 2;
+                    if (header.Length == 0) continue;
+                    // A folded line (one starting with a space) is refused, as RFC 9112 lets a server do.
+                    if (header[0] is (byte)' ' or (byte)'\t') return 400;
+                    int colon = header.IndexOf((byte)':');
+                    if (colon <= 0) return 400;
+                    ReadOnlySpan<byte> nameBytes = header[..colon];
+                    foreach (byte b in nameBytes)
+                        if (b <= ' ' || b >= 0x7F || b is (byte)'(' or (byte)')' or (byte)',' or (byte)'/' or (byte)';' or (byte)'<' or (byte)'=' or (byte)'>' or (byte)'?' or (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'{' or (byte)'}' or (byte)'"')
+                            return 400;
+                    ReadOnlySpan<byte> valueBytes = header[(colon + 1)..].Trim(" \t"u8);
+                    foreach (byte b in valueBytes)
+                        if (b < ' ' && b != '\t' || b == 0x7F) return 400;
+                    string name = HeaderName(nameBytes);
+                    string value = valueBytes.Length == 0 ? string.Empty : Encoding.UTF8.GetString(valueBytes);
+                    requestHeaders.Append(name, value);
+
+                    switch (name)
+                    {
+                        case "Host":
+                            if (host) return 400;
+                            host = true;
+                            break;
+                        case "Content-Length":
+                            if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) || contentLength != null && contentLength != length)
+                                return 400;
+                            contentLength = length;
+                            break;
+                        case "Transfer-Encoding":
+                            transferEncoding = transferEncoding == null ? value : transferEncoding + ", " + value;
+                            break;
+                        case "Connection":
+                            foreach (string option in value.Split(','))
+                            {
+                                string word = option.Trim();
+                                if (word.Equals("close", StringComparison.OrdinalIgnoreCase)) connectionClose = true;
+                                else if (word.Equals("keep-alive", StringComparison.OrdinalIgnoreCase)) connectionClose ??= false;
+                                else if (word.Equals("upgrade", StringComparison.OrdinalIgnoreCase)) upgradeWord = true;
+                            }
+                            break;
+                        case "Upgrade":
+                            upgradeHeader = value.Length > 0;
+                            break;
+                        case "Expect":
+                            if (value.Equals("100-continue", StringComparison.OrdinalIgnoreCase)) expectContinue = true;
+                            break;
+                    }
+                }
+
+                if (!http10 && !host) return 400;
+                if (transferEncoding != null)
+                {
+                    // Chunked must come last, and a request can't give both a length and chunks (request smuggling).
+                    string last = transferEncoding.Split(',')[^1].Trim();
+                    if (!last.Equals("chunked", StringComparison.OrdinalIgnoreCase) || contentLength != null) return 400;
+                    chunkedRequest = true;
+                }
+                keepAlive = http10 ? connectionClose == false : connectionClose != true;
+                upgradable = upgradeWord && upgradeHeader && !http10 && !HasBody && ReferenceEquals(method, HttpMethods.Get);
+                return 0;
+            }
+
+            private static string Method(ReadOnlySpan<byte> bytes)
+            {
+                if (bytes.SequenceEqual("GET"u8)) return HttpMethods.Get;
+                if (bytes.SequenceEqual("POST"u8)) return HttpMethods.Post;
+                if (bytes.SequenceEqual("HEAD"u8)) return HttpMethods.Head;
+                if (bytes.SequenceEqual("PUT"u8)) return HttpMethods.Put;
+                if (bytes.SequenceEqual("DELETE"u8)) return HttpMethods.Delete;
+                if (bytes.SequenceEqual("PATCH"u8)) return HttpMethods.Patch;
+                if (bytes.SequenceEqual("OPTIONS"u8)) return HttpMethods.Options;
+                foreach (byte b in bytes)
+                    if (b <= ' ' || b >= 0x7F || "()<>@,;:\\\"/[]?={}".IndexOf((char)b) >= 0) return null;
+                return Encoding.ASCII.GetString(bytes);
+            }
+
+            // The usual header names, spelled as clients usually send them, so each request doesn't make them again.
+            private static readonly string[] KnownNames =
+            {
+                "Host", "Connection", "Accept", "Accept-Encoding", "Accept-Language", "User-Agent", "Cookie", "Referer",
+                "Content-Type", "Content-Length", "Transfer-Encoding", "Origin", "Cache-Control", "Pragma", "Upgrade-Insecure-Requests",
+                "If-None-Match", "If-Modified-Since", "Authorization", "Expect", "Sec-Fetch-Site", "Sec-Fetch-Mode",
+                "Sec-Fetch-Dest", "Sec-Fetch-User", "Sec-Ch-Ua", "Sec-Ch-Ua-Mobile", "Sec-Ch-Ua-Platform", "Priority",
+                "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-IP", "X-Requested-With", "DNT", "Range",
+                "X-KScript-Live", "X-KScript-Stream", "Accept-Charset", "If-Match", "Forwarded", "TE",
+                "Upgrade", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions",
+            };
+
+            private static string HeaderName(ReadOnlySpan<byte> bytes)
+            {
+                foreach (string known in KnownNames)
+                {
+                    if (known.Length != bytes.Length) continue;
+                    bool same = true;
+                    for (int i = 0; i < bytes.Length && same; i++)
+                        same = (char)(bytes[i] | 0x20) == (char)(known[i] | 0x20);
+                    // Case doesn't matter in a header name, so the usual spelling stands for any.
+                    if (same) return known;
+                }
+                return Encoding.ASCII.GetString(bytes);
+            }
+
+            /// <summary>
+            /// The request target: its path decoded and with . and .. segments resolved as Kestrel does (an encoded
+            /// slash, %2F, stays encoded), and the query string as sent.
+            /// </summary>
+            private bool Target(ReadOnlySpan<byte> target)
+            {
+                foreach (byte b in target)
+                    if (b <= ' ' || b >= 0x7F) return false;
+                rawTarget = Encoding.ASCII.GetString(target);
+                if (target.Length == 1 && target[0] == '*')
+                {
+                    if (!ReferenceEquals(method, HttpMethods.Options)) return false;
+                    path = string.Empty;
+                    query = string.Empty;
+                    return true;
+                }
+                if (target[0] != '/')
+                {
+                    // absolute-form (http://host/path), which a client sends to a proxy.
+                    int scheme = target.IndexOf("://"u8);
+                    if (scheme <= 0) return false;
+                    ReadOnlySpan<byte> afterHost = target[(scheme + 3)..];
+                    int slash = afterHost.IndexOfAny((byte)'/', (byte)'?');
+                    target = slash < 0 ? "/"u8 : afterHost[slash..];
+                    if (target[0] == '?') return false;
+                }
+                int question = target.IndexOf((byte)'?');
+                ReadOnlySpan<byte> pathBytes = question < 0 ? target : target[..question];
+                query = question < 0 ? string.Empty : Encoding.ASCII.GetString(target[question..]);
+                if (query == "?") query = string.Empty;
+                path = DecodePath(pathBytes);
+                return path != null;
+            }
+
+            private static string DecodePath(ReadOnlySpan<byte> raw)
+            {
+                bool plain = raw.IndexOf((byte)'%') < 0 && raw.IndexOf("/."u8) < 0;
+                if (plain) return Encoding.ASCII.GetString(raw);
+
+                byte[] decoded = new byte[raw.Length];
+                int length = 0;
+                for (int i = 0; i < raw.Length; i++)
+                {
+                    byte b = raw[i];
+                    if (b == '%' && i + 2 < raw.Length && Hex(raw[i + 1]) is int high && Hex(raw[i + 2]) is int low)
+                    {
+                        int value = high * 16 + low;
+                        // An encoded slash stays encoded: it is part of a segment, not between two.
+                        if (value == '/') { decoded[length++] = b; continue; }
+                        decoded[length++] = (byte)value;
+                        i += 2;
+                    }
+                    else decoded[length++] = b;
+                }
+                length = RemoveDotSegments(decoded.AsSpan(0, length));
+                try
+                {
+                    return new UTF8Encoding(false, true).GetString(decoded, 0, length);
+                }
+                catch (DecoderFallbackException)
+                {
+                    // Not UTF-8 once decoded: the path as sent.
+                    return Encoding.ASCII.GetString(raw);
+                }
+            }
+
+            private static int? Hex(byte b) => b switch
+            {
+                >= (byte)'0' and <= (byte)'9' => b - '0',
+                >= (byte)'a' and <= (byte)'f' => b - 'a' + 10,
+                >= (byte)'A' and <= (byte)'F' => b - 'A' + 10,
+                _ => null,
+            };
+
+            /// <summary>RFC 3986 section 5.2.4 in place: /a/./b/../c is /a/c. Returns the new length.</summary>
+            internal static int RemoveDotSegments(Span<byte> path)
+            {
+                int write = 0, read = 0;
+                while (read < path.Length)
+                {
+                    // At a slash: look at the segment after it.
+                    int next = path[(read + 1)..].IndexOf((byte)'/');
+                    int segmentEnd = next < 0 ? path.Length : read + 1 + next;
+                    ReadOnlySpan<byte> segment = path[(read + 1)..segmentEnd];
+                    if (segment.SequenceEqual("."u8))
+                    {
+                        if (segmentEnd == path.Length) path[write++] = (byte)'/';
+                    }
+                    else if (segment.SequenceEqual(".."u8))
+                    {
+                        // Back to the previous slash, never above the root.
+                        while (write > 0 && path[--write] != '/') { }
+                        if (segmentEnd == path.Length) path[write++] = (byte)'/';
+                    }
+                    else
+                    {
+                        path[read..segmentEnd].CopyTo(path[write..]);
+                        write += segmentEnd - read;
+                    }
+                    read = segmentEnd;
+                }
+                return write == 0 ? WriteRoot(path) : write;
+
+                static int WriteRoot(Span<byte> path)
+                {
+                    if (path.Length > 0) path[0] = (byte)'/';
+                    return Math.Min(1, path.Length);
+                }
+            }
+
+            private void ResetRequest()
+            {
+                requestHeaders.Clear();
+                http10 = expectContinue = sentContinue = chunkedRequest = false;
+                contentLength = null;
+                bodyRead = chunkLeft = 0;
+                chunkCrlf = chunksDone = bodyDone = false;
+                maxBodySize = 30_000_000;
+                maxBodySizeFixed = false;
+                keepAlive = true;
+                upgradable = upgradeWord = upgradeHeader = false;
+            }
+
+            /// <summary>Reads the request body into <paramref name="destination"/>; 0 at its end.</summary>
+            internal async ValueTask<int> ReadBodyAsync(Memory<byte> destination, CancellationToken cancel)
+            {
+                maxBodySizeFixed = true;
+                if (bodyDone || destination.Length == 0) return 0;
+                if (contentLength is long declared && declared > maxBodySize)
+                    throw TooLarge();
+                if (expectContinue && !sentContinue)
+                {
+                    sentContinue = true;
+                    if (consumed == filled && !started) await SendRawAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), cancel).ConfigureAwait(false);
+                }
+
+                int read;
+                if (contentLength is long total)
+                {
+                    long left = total - bodyRead;
+                    if (left <= 0) { bodyDone = true; return 0; }
+                    int want = (int)Math.Min(left, destination.Length);
+                    if (consumed < filled)
+                    {
+                        read = Math.Min(want, filled - consumed);
+                        input.AsSpan(consumed, read).CopyTo(destination.Span);
+                        consumed += read;
+                    }
+                    else
+                    {
+                        Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
+                        read = await SocketReceiveAsync(destination[..want], cancel).ConfigureAwait(false);
+                        Volatile.Write(ref Deadline, 0);
+                        if (read == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
+                    }
+                }
+                else
+                {
+                    read = await ReadChunkAsync(destination, cancel).ConfigureAwait(false);
+                    if (read == 0) { bodyDone = true; return 0; }
+                }
+                bodyRead += read;
+                if (bodyRead > maxBodySize) throw TooLarge();
+                if (contentLength is long all && bodyRead >= all) bodyDone = true;
+                return read;
+            }
+
+            private BadHttpRequestException TooLarge()
+            {
+                keepAlive = false;
+                return new BadHttpRequestException("Request body too large.", 413);
+            }
+
+            private async ValueTask<int> ReadChunkAsync(Memory<byte> destination, CancellationToken cancel)
+            {
+                while (true)
+                {
+                    if (chunkLeft > 0)
+                    {
+                        if (consumed == filled && await MoreAsync(cancel).ConfigureAwait(false) == 0)
+                            throw new BadHttpRequestException("Unexpected end of request content.", 400);
+                        int read = (int)Math.Min(Math.Min(chunkLeft, destination.Length), filled - consumed);
+                        input.AsSpan(consumed, read).CopyTo(destination.Span);
+                        consumed += read;
+                        chunkLeft -= read;
+                        if (chunkLeft == 0) chunkCrlf = true;
+                        return read;
+                    }
+                    if (chunksDone) return 0;
+                    if (chunkCrlf)
+                    {
+                        while (filled - consumed < 2)
+                            if (await MoreAsync(cancel).ConfigureAwait(false) == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
+                        if (input[consumed] != '\r' || input[consumed + 1] != '\n') throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        consumed += 2;
+                        chunkCrlf = false;
+                    }
+                    // The chunk's size line: hex digits, perhaps ;extensions.
+                    int lineEnd;
+                    while ((lineEnd = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
+                    {
+                        if (filled - consumed > 4096 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
+                            throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    }
+                    ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
+                    int semicolon = sizeLine.IndexOf((byte)';');
+                    ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
+                    if (digits.Length == 0 || digits.Length > 15) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    long size = 0;
+                    foreach (byte b in digits)
+                    {
+                        if (Hex(b) is not int digit) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        size = size * 16 + digit;
+                    }
+                    consumed += lineEnd + 2;
+                    if (size > 0)
+                    {
+                        chunkLeft = size;
+                        continue;
+                    }
+                    // The last chunk: trailer lines until an empty one.
+                    while (true)
+                    {
+                        int end;
+                        while ((end = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
+                        {
+                            if (filled - consumed > 8192 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
+                                throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        }
+                        consumed += end + 2;
+                        if (end == 0) break;
+                    }
+                    chunksDone = true;
+                    return 0;
+                }
+            }
+
+            private async ValueTask<int> MoreAsync(CancellationToken cancel)
+            {
+                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
+                cancel.ThrowIfCancellationRequested();
+                int read = await ReceiveAsync().ConfigureAwait(false);
+                Volatile.Write(ref Deadline, 0);
+                return read;
+            }
+
+            /// <summary>Reads what is left of a body nobody read, so the next request can follow; false to close instead.</summary>
+            private async Task<bool> DrainAsync()
+            {
+                if (bodyDone || chunksDone) return true;
+                if (contentLength is long total && total - bodyRead > MaxDrainBytes) return false;
+                byte[] scratch = ArrayPool<byte>.Shared.Rent(8192);
+                try
+                {
+                    long drained = 0;
+                    maxBodySize = null;
+                    int read;
+                    while ((read = await ReadBodyAsync(scratch, default).ConfigureAwait(false)) > 0)
+                    {
+                        drained += read;
+                        if (drained > MaxDrainBytes) return false;
+                    }
+                    return true;
+                }
+                catch
+                {
+                    return false;
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(scratch);
+                }
+            }
+
+            #endregion
+
+            #region Answering a request
+
+            private async Task AnswerAsync()
+            {
+                ResetResponse();
+                unchecked { revision++; }
+                if (extras > 0)
+                {
+                    Array.Clear(extraTypes, 0, extras);
+                    Array.Clear(extraValues, 0, extras);
+                    extras = 0;
+                    ownReplaced = false;
+                }
+                if (aborted != null && !aborted.TryReset())
+                {
+                    aborted.Dispose();
+                    aborted = null;
+                }
+
+                TContext context = application.CreateContext(this);
+                Exception failed = null;
+                try
+                {
+                    await application.ProcessRequestAsync(context).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    failed = ex;
+                }
+
+                try
+                {
+                    if (failed != null && !started)
+                    {
+                        // As Kestrel: an empty 500, or the status of a request that couldn't be read.
+                        ResetResponse();
+                        StatusCode = failed is BadHttpRequestException bad ? bad.StatusCode : 500;
+                        responseHeaders.ContentLength = 0;
+                    }
+                    if (failed != null && started)
+                    {
+                        // Part of a response was sent: the client can only tell from the connection closing.
+                        keepAlive = false;
+                    }
+                    else await FinishAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    failed ??= ex;
+                    keepAlive = false;
+                }
+                finally
+                {
+                    await RunCompletedAsync().ConfigureAwait(false);
+                    application.DisposeContext(context, failed);
+                }
+            }
+
+            private void ResetResponse()
+            {
+                StatusCode = 200;
+                ReasonPhrase = null;
+                responseHeaders.Clear();
+                bodyLength = 0;
+                bodySent = 0;
+                started = chunkedResponse = completed = false;
+                buffering = true;
+                onStarting?.Clear();
+                onCompleted?.Clear();
+            }
+
+            private async Task RunCompletedAsync()
+            {
+                if (onCompleted == null) return;
+                while (onCompleted.TryPop(out var callback))
+                {
+                    try { await callback.Key(callback.Value).ConfigureAwait(false); }
+                    catch { }
+                }
+            }
+
+            private static bool NoBody(int status) => status is (>= 100 and < 200) or 204 or 304;
+
+            /// <summary>Runs the OnStarting callbacks and writes the response head; the body follows it.</summary>
+            private async Task StartResponseAsync(bool final)
+            {
+                if (started) return;
+                if (onStarting != null)
+                    while (onStarting.TryPop(out var callback)) await callback.Key(callback.Value).ConfigureAwait(false);
+                started = true;
+
+                long? length = responseHeaders.ContentLength;
+                bool noBody = NoBody(StatusCode);
+                if (noBody)
+                {
+                    bodyLength = 0;
+                    responseHeaders.Remove("Content-Length");
+                    responseHeaders.Remove("Transfer-Encoding");
+                }
+                else if (length == null)
+                {
+                    if (final) responseHeaders.ContentLength = isHead ? null : bodyLength;
+                    else if (http10) keepAlive = false;
+                    else
+                    {
+                        chunkedResponse = true;
+                        responseHeaders["Transfer-Encoding"] = "chunked";
+                    }
+                }
+                if (stopRequested) keepAlive = false;
+                if (upgraded) responseHeaders["Connection"] = "Upgrade";
+                else if (!keepAlive) responseHeaders["Connection"] = "close";
+                else if (http10) responseHeaders["Connection"] = "keep-alive";
+                WriteHead();
+            }
+
+            private void WriteHead()
+            {
+                Reserve(256);
+                pending += StatusLine(StatusCode, ReasonPhrase, output.AsSpan(pending));
+                byte[] date = Dates.Line;
+                Reserve(date.Length);
+                date.CopyTo(output, pending);
+                pending += date.Length;
+                for (int i = 0; i < responseHeaders.Stored; i++)
+                    foreach (string value in responseHeaders.ValueAt(i)) WriteHeader(responseHeaders.NameAt(i), value);
+                if (responseHeaders.LengthIsNumber)
+                {
+                    Reserve(40);
+                    "Content-Length: "u8.CopyTo(output.AsSpan(pending));
+                    pending += 16;
+                    ((long)responseHeaders.ContentLength).TryFormat(output.AsSpan(pending), out int digits, default, CultureInfo.InvariantCulture);
+                    pending += digits;
+                    output[pending++] = (byte)'\r';
+                    output[pending++] = (byte)'\n';
+                }
+                else if (responseHeaders.TryGetValue("Content-Length", out StringValues lengths))
+                    foreach (string value in lengths) WriteHeader("Content-Length", value);
+                Reserve(2);
+                output[pending++] = (byte)'\r';
+                output[pending++] = (byte)'\n';
+            }
+
+            private void WriteHeader(string name, string value)
+            {
+                if (value == null) return;
+                Reserve(name.Length + value.Length + 4);
+                pending += Ascii(name, output.AsSpan(pending));
+                output[pending++] = (byte)':';
+                output[pending++] = (byte)' ';
+                pending += Ascii(value, output.AsSpan(pending));
+                output[pending++] = (byte)'\r';
+                output[pending++] = (byte)'\n';
+            }
+
+            private static int Ascii(string text, Span<byte> destination)
+            {
+                if (text.Length < 24 && text.Length <= destination.Length)
+                {
+                    // Most names and values are short: a plain loop beats setting up the vectors below.
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        char c = text[i];
+                        if ((uint)(c - ' ') > '~' - ' ' && c != '\t')
+                            throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)c:X4}");
+                        destination[i] = (byte)c;
+                    }
+                    return text.Length;
+                }
+                // Printable ASCII is checked and copied a vector at a time; a tab is the one other character allowed.
+                int bad = text.AsSpan().IndexOfAnyExceptInRange(' ', '~');
+                while (bad >= 0)
+                {
+                    if (text[bad] != '\t')
+                        throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)text[bad]:X4}");
+                    int next = text.AsSpan(bad + 1).IndexOfAnyExceptInRange(' ', '~');
+                    bad = next < 0 ? -1 : bad + 1 + next;
+                }
+                System.Text.Ascii.FromUtf16(text, destination, out int written);
+                return written;
+            }
+
+            private static readonly byte[][] StatusLines = new byte[600][];
+
+            private static int StatusLine(int status, string reason, Span<byte> destination)
+            {
+                byte[] line = reason == null && status is >= 100 and < 600 ? StatusLines[status] : null;
+                if (line == null)
+                {
+                    string phrase = reason ?? Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status);
+                    line = Encoding.ASCII.GetBytes($"HTTP/1.1 {status.ToString(CultureInfo.InvariantCulture)} {phrase}\r\n");
+                    if (reason == null && status is >= 100 and < 600) StatusLines[status] = line;
+                }
+                line.CopyTo(destination);
+                return line.Length;
+            }
+
+            private void Reserve(int bytes)
+            {
+                if (output.Length - pending >= bytes) return;
+                byte[] bigger = ArrayPool<byte>.Shared.Rent(Math.Max(output.Length * 2, pending + bytes));
+                Buffer.BlockCopy(output, 0, bigger, 0, pending);
+                ArrayPool<byte>.Shared.Return(output);
+                output = bigger;
+            }
+
+            /// <summary>The handler is done: the head (if not yet sent) and what is left of the body.</summary>
+            private async Task FinishAsync()
+            {
+                if (completed) return;
+                completed = true;
+                if (!started) await StartResponseAsync(final: true).ConfigureAwait(false);
+                await WriteBodyAsync(force: true).ConfigureAwait(false);
+                if (chunkedResponse)
+                {
+                    Reserve(5);
+                    "0\r\n\r\n"u8.CopyTo(output.AsSpan(pending));
+                    pending += 5;
+                }
+                else if (!isHead && !NoBody(StatusCode) && responseHeaders.ContentLength is long length && length != bodySent)
+                {
+                    // Fewer bytes than the Content-Length said: the client would wait for the rest.
+                    keepAlive = false;
+                }
+            }
+
+            /// <summary>Moves the buffered body to the bytes to send (framed as a chunk if the response is chunked).</summary>
+            private async Task WriteBodyAsync(bool force)
+            {
+                if (bodyLength == 0) return;
+                if (isHead || NoBody(StatusCode))
+                {
+                    bodySent += bodyLength;
+                    bodyLength = 0;
+                    return;
+                }
+                if (responseHeaders.ContentLength is long length && bodySent + bodyLength > length)
+                    throw new InvalidOperationException($"Response Content-Length mismatch: too many bytes written ({bodySent + bodyLength} of {length}).");
+                if (chunkedResponse)
+                {
+                    string size = bodyLength.ToString("X", CultureInfo.InvariantCulture);
+                    Reserve(size.Length + 2);
+                    pending += Encoding.ASCII.GetBytes(size, output.AsSpan(pending));
+                    output[pending++] = (byte)'\r';
+                    output[pending++] = (byte)'\n';
+                }
+                if (bodyLength <= 16 * 1024)
+                {
+                    Reserve(bodyLength + 2);
+                    Buffer.BlockCopy(body, 0, output, pending, bodyLength);
+                    pending += bodyLength;
+                }
+                else
+                {
+                    await SendPendingAsync().ConfigureAwait(false);
+                    await SendRawAsync(body.AsMemory(0, bodyLength), default).ConfigureAwait(false);
+                }
+                if (chunkedResponse)
+                {
+                    Reserve(2);
+                    output[pending++] = (byte)'\r';
+                    output[pending++] = (byte)'\n';
+                }
+                bodySent += bodyLength;
+                bodyLength = 0;
+                if (force && pending > 64 * 1024) await SendPendingAsync().ConfigureAwait(false);
+            }
+
+            private async Task SendPendingAsync()
+            {
+                if (pending == 0) return;
+                int count = pending;
+                pending = 0;
+                await SendRawAsync(output.AsMemory(0, count), default).ConfigureAwait(false);
+            }
+
+            private async Task SendRawAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel)
+            {
+                while (bytes.Length > 0)
+                {
+                    int sent;
+                    try
+                    {
+                        sent = await SocketSendAsync(bytes, cancel).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+                    {
+                        Gone();
+                        throw new OperationCanceledException("The client closed the connection.", ex, RequestAborted);
+                    }
+                    bytes = bytes[sent..];
+                }
+            }
+
+            /// <summary>Room for <paramref name="hint"/> more bytes of body; past 64 KB what is buffered is sent first.</summary>
+            internal Memory<byte> BodyMemory(int hint)
+            {
+                if (completed) throw new InvalidOperationException("The response has completed.");
+                hint = Math.Max(hint, 256);
+                if (body.Length - bodyLength < hint)
+                {
+                    byte[] bigger = ArrayPool<byte>.Shared.Rent(Math.Max(body.Length * 2, bodyLength + hint));
+                    Buffer.BlockCopy(body, 0, bigger, 0, bodyLength);
+                    ArrayPool<byte>.Shared.Return(body);
+                    body = bigger;
+                }
+                return body.AsMemory(bodyLength);
+            }
+
+            internal void BodyAdvance(int bytes) => bodyLength += bytes;
+
+            /// <summary>
+            /// A flush: the buffered body goes out now, unless the whole of a Content-Length body is already written
+            /// (then it goes with the response's end, in the same send as the next response).
+            /// </summary>
+            internal async ValueTask<FlushResult> FlushBodyAsync(CancellationToken cancel)
+            {
+                if (completed) return new FlushResult(false, true);
+                long? length = responseHeaders.ContentLength;
+                bool whole = length != null && bodySent + bodyLength == length;
+                if (buffering && (whole || bodyLength < 64 * 1024 && length != null && !started && bodyLength < length))
+                    return new FlushResult(false, false);
+                await StartResponseAsync(final: false).ConfigureAwait(false);
+                await WriteBodyAsync(force: false).ConfigureAwait(false);
+                await SendPendingAsync().ConfigureAwait(false);
+                return new FlushResult(false, false);
+            }
+
+            internal async ValueTask WriteBodyAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel)
+            {
+                while (bytes.Length > 0)
+                {
+                    Memory<byte> room = BodyMemory(Math.Min(bytes.Length, 64 * 1024));
+                    int take = Math.Min(room.Length, bytes.Length);
+                    bytes[..take].CopyTo(room);
+                    BodyAdvance(take);
+                    bytes = bytes[take..];
+                    if (bodyLength >= 64 * 1024) await FlushBodyAsync(cancel).ConfigureAwait(false);
+                }
+            }
+
+            #endregion
+
+            #region IFeatureCollection
+
+            public bool IsReadOnly => false;
+
+            public int Revision => revision;
+
+            public object this[Type key]
+            {
+                get
+                {
+                    if (!ownReplaced && Own(key) is object own) return own;
+                    int at = Extra(key);
+                    return at >= 0 ? extraValues[at] : ownReplaced ? Own(key) : null;
+                }
+                set
+                {
+                    int at = Extra(key);
+                    if (value == null)
+                    {
+                        if (at >= 0)
+                        {
+                            extras--;
+                            Array.Copy(extraTypes, at + 1, extraTypes, at, extras - at);
+                            Array.Copy(extraValues, at + 1, extraValues, at, extras - at);
+                            extraTypes[extras] = null;
+                            extraValues[extras] = null;
+                        }
+                    }
+                    else if (at >= 0) extraValues[at] = value;
+                    else
+                    {
+                        if (extras == extraTypes.Length)
+                        {
+                            Array.Resize(ref extraTypes, extras * 2);
+                            Array.Resize(ref extraValues, extras * 2);
+                        }
+                        extraTypes[extras] = key;
+                        extraValues[extras++] = value;
+                        if (Own(key) != null) ownReplaced = true;
+                    }
+                    unchecked { revision++; }
+                }
+            }
+
+            private object Own(Type key)
+            {
+                if (key == typeof(IHttpRequestFeature) || key == typeof(IHttpResponseFeature) || key == typeof(IHttpResponseBodyFeature)
+                    || key == typeof(IHttpConnectionFeature) || key == typeof(IHttpRequestLifetimeFeature) || key == typeof(IHttpRequestBodyDetectionFeature)
+                    || key == typeof(IHttpMaxRequestBodySizeFeature) || key == typeof(IHttpBodyControlFeature) || key == typeof(IHttpUpgradeFeature))
+                    return this;
+                return null;
+            }
+
+            private int Extra(Type key)
+            {
+                Type[] types = extraTypes;
+                for (int i = 0; i < extras; i++)
+                    if (types[i] == key) return i;
+                return -1;
+            }
+
+            public TFeature Get<TFeature>() => (TFeature)this[typeof(TFeature)];
+
+            public void Set<TFeature>(TFeature instance) => this[typeof(TFeature)] = instance;
+
+            private static readonly Type[] OwnTypes =
+            {
+                typeof(IHttpRequestFeature), typeof(IHttpResponseFeature), typeof(IHttpResponseBodyFeature), typeof(IHttpConnectionFeature),
+                typeof(IHttpRequestLifetimeFeature), typeof(IHttpRequestBodyDetectionFeature), typeof(IHttpMaxRequestBodySizeFeature), typeof(IHttpBodyControlFeature),
+                typeof(IHttpUpgradeFeature),
+            };
+
+            public IEnumerator<KeyValuePair<Type, object>> GetEnumerator()
+            {
+                foreach (Type type in OwnTypes)
+                    if (Extra(type) < 0) yield return new KeyValuePair<Type, object>(type, this);
+                for (int i = 0; i < extras; i++) yield return new KeyValuePair<Type, object>(extraTypes[i], extraValues[i]);
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+            #endregion
+
+            #region Request features
+
+            string IHttpRequestFeature.Protocol { get => protocol; set => protocol = value; }
+            string IHttpRequestFeature.Scheme { get; set; } = "http";
+            string IHttpRequestFeature.Method { get => method; set => method = value; }
+            string IHttpRequestFeature.PathBase { get; set; } = string.Empty;
+            string IHttpRequestFeature.Path { get => path; set => path = value; }
+            string IHttpRequestFeature.QueryString { get => query; set => query = value; }
+            string IHttpRequestFeature.RawTarget { get => rawTarget; set => rawTarget = value; }
+            IHeaderDictionary IHttpRequestFeature.Headers { get => requestHeaders; set => throw new NotSupportedException(); }
+            Stream IHttpRequestFeature.Body { get => requestBody; set => throw new NotSupportedException(); }
+
+            bool IHttpRequestBodyDetectionFeature.CanHaveBody => HasBody;
+
+            bool IHttpMaxRequestBodySizeFeature.IsReadOnly => maxBodySizeFixed;
+
+            long? IHttpMaxRequestBodySizeFeature.MaxRequestBodySize
+            {
+                get => maxBodySize;
+                set
+                {
+                    if (maxBodySizeFixed) throw new InvalidOperationException("The maximum request body size can't be changed once the body is being read.");
+                    maxBodySize = value;
+                }
+            }
+
+            bool IHttpBodyControlFeature.AllowSynchronousIO { get; set; }
+
+            public string ConnectionId { get => connectionId ??= Id.ToString(CultureInfo.InvariantCulture); set => connectionId = value; }
+            private string connectionId;
+            public IPAddress RemoteIpAddress { get; set; }
+            public IPAddress LocalIpAddress { get; set; }
+            public int RemotePort { get; set; }
+            public int LocalPort { get; set; }
+
+            public CancellationToken RequestAborted
+            {
+                get
+                {
+                    aborted ??= new CancellationTokenSource();
+                    if (closed) aborted.Cancel();
+                    return aborted.Token;
+                }
+                set => throw new NotSupportedException();
+            }
+
+            void IHttpRequestLifetimeFeature.Abort()
+            {
+                keepAlive = false;
+                Abort();
+            }
+
+            #endregion
+
+            #region Upgrade
+
+            bool IHttpUpgradeFeature.IsUpgradableRequest => upgradable;
+
+            /// <summary>
+            /// Switches the connection to another protocol (ASP.NET's WebSocket support calls this once it has set the
+            /// handshake's headers): the 101 head is sent, and the stream returned reads and writes the socket itself.
+            /// The connection is closed once the request's handler returns.
+            /// </summary>
+            async Task<Stream> IHttpUpgradeFeature.UpgradeAsync()
+            {
+                if (!upgradable) throw new InvalidOperationException("This request can't be upgraded: it isn't a GET with Connection: Upgrade and an Upgrade header.");
+                if (started) throw new InvalidOperationException("The response has already started, so the connection can't be upgraded.");
+                upgraded = true;
+                keepAlive = false;
+                StatusCode = StatusCodes.Status101SwitchingProtocols;
+                ReasonPhrase = null;
+                await StartResponseAsync(final: false).ConfigureAwait(false);
+                await SendPendingAsync().ConfigureAwait(false);
+                return new UpgradedStream(this);
+            }
+
+            /// <summary>Reads what the client sends after the switch: bytes already read first, then the socket.</summary>
+            private async ValueTask<int> UpgradedReadAsync(Memory<byte> destination, CancellationToken cancel)
+            {
+                if (watch != null)
+                {
+                    // The read started while the handshake was answered may already hold the first frames.
+                    Task<int> read = watch;
+                    watch = null;
+                    if (await read.ConfigureAwait(false) == 0 && consumed == filled) return 0;
+                }
+                if (consumed < filled)
+                {
+                    int count = Math.Min(destination.Length, filled - consumed);
+                    input.AsMemory(consumed, count).CopyTo(destination);
+                    consumed += count;
+                    return count;
+                }
+                if (closed) return 0;
+                try
+                {
+                    return await SocketReceiveAsync(destination, cancel).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+                {
+                    return 0;
+                }
+            }
+
+            /// <summary>The connection after a switch of protocol, as <see cref="IHttpUpgradeFeature.UpgradeAsync"/> gives it.</summary>
+            private sealed class UpgradedStream : Stream
+            {
+                private readonly Connection<TContext> connection;
+
+                public UpgradedStream(Connection<TContext> connection) => this.connection = connection;
+
+                public override bool CanRead => true;
+                public override bool CanWrite => true;
+                public override bool CanSeek => false;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    connection.UpgradedReadAsync(buffer, cancellationToken);
+
+                public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+                public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    new ValueTask(connection.SendRawAsync(buffer, cancellationToken));
+
+                public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    connection.SendRawAsync(buffer.AsMemory(offset, count), cancellationToken);
+
+                public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+                public override void Flush() { }
+
+                public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count).GetAwaiter().GetResult();
+
+                public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count).GetAwaiter().GetResult();
+
+                public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+                public override void SetLength(long value) => throw new NotSupportedException();
+            }
+
+            #endregion
+
+            #region Response features
+
+            public int StatusCode { get; set; } = 200;
+            public string ReasonPhrase { get; set; }
+            IHeaderDictionary IHttpResponseFeature.Headers { get => responseHeaders; set => throw new NotSupportedException(); }
+            [Obsolete] Stream IHttpResponseFeature.Body { get => responseStream; set => throw new NotSupportedException(); }
+            public bool HasStarted => started;
+
+            public void OnStarting(Func<object, Task> callback, object state)
+            {
+                if (started) throw new InvalidOperationException("The response has already started.");
+                (onStarting ??= new Stack<KeyValuePair<Func<object, Task>, object>>()).Push(new(callback, state));
+            }
+
+            public void OnCompleted(Func<object, Task> callback, object state) =>
+                (onCompleted ??= new Stack<KeyValuePair<Func<object, Task>, object>>()).Push(new(callback, state));
+
+            Stream IHttpResponseBodyFeature.Stream => responseStream;
+            PipeWriter IHttpResponseBodyFeature.Writer => writer;
+
+            void IHttpResponseBodyFeature.DisableBuffering() => buffering = false;
+
+            async Task IHttpResponseBodyFeature.StartAsync(CancellationToken cancellationToken)
+            {
+                await StartResponseAsync(final: false).ConfigureAwait(false);
+                await SendPendingAsync().ConfigureAwait(false);
+            }
+
+            async Task IHttpResponseBodyFeature.SendFileAsync(string file, long offset, long? count, CancellationToken cancellationToken)
+            {
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                long length = count ?? stream.Length - offset;
+                if (!started && responseHeaders.ContentLength == null && bodyLength == 0) responseHeaders.ContentLength = length;
+                stream.Seek(offset, SeekOrigin.Begin);
+                byte[] chunk = ArrayPool<byte>.Shared.Rent(64 * 1024);
+                try
+                {
+                    while (length > 0)
+                    {
+                        int read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, length)), cancellationToken).ConfigureAwait(false);
+                        if (read == 0) break;
+                        await WriteBodyAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        length -= read;
+                    }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(chunk);
+                }
+            }
+
+            Task IHttpResponseBodyFeature.CompleteAsync() => FinishAsync();
+
+            #endregion
+
+            /// <summary>Refuses a request that can't be read, then closes the connection.</summary>
+            private async Task RejectAsync(int status)
+            {
+                ResetResponse();
+                keepAlive = false;
+                StatusCode = status;
+                responseHeaders.ContentLength = 0;
+                await StartResponseAsync(final: true).ConfigureAwait(false);
+                await SendPendingAsync().ConfigureAwait(false);
+            }
+
+            /// <summary>The response body as a PipeWriter, writing into the connection's buffer.</summary>
+            private sealed class ResponseWriter : PipeWriter
+            {
+                private readonly Connection<TContext> connection;
+
+                public ResponseWriter(Connection<TContext> connection) => this.connection = connection;
+
+                public override void Advance(int bytes) => connection.BodyAdvance(bytes);
+
+                public override Memory<byte> GetMemory(int sizeHint = 0) => connection.BodyMemory(sizeHint);
+
+                public override Span<byte> GetSpan(int sizeHint = 0) => connection.BodyMemory(sizeHint).Span;
+
+                public override void CancelPendingFlush() { }
+
+                public override void Complete(Exception exception = null) { }
+
+                public override ValueTask<FlushResult> FlushAsync(CancellationToken cancellationToken = default) => connection.FlushBodyAsync(cancellationToken);
+
+                public override ValueTask<FlushResult> WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
+                {
+                    ValueTask written = connection.WriteBodyAsync(source, cancellationToken);
+                    return written.IsCompletedSuccessfully ? connection.FlushBodyAsync(cancellationToken) : Then(written, cancellationToken);
+                }
+
+                private async ValueTask<FlushResult> Then(ValueTask written, CancellationToken cancellationToken)
+                {
+                    await written.ConfigureAwait(false);
+                    return await connection.FlushBodyAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                public override bool CanGetUnflushedBytes => true;
+
+                public override long UnflushedBytes => connection.bodyLength;
+            }
+
+            /// <summary>The response body as a Stream.</summary>
+            private sealed class ResponseStream : Stream
+            {
+                private readonly Connection<TContext> connection;
+
+                public ResponseStream(Connection<TContext> connection) => this.connection = connection;
+
+                public override bool CanRead => false;
+                public override bool CanSeek => false;
+                public override bool CanWrite => true;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
+
+                public override Task FlushAsync(CancellationToken cancellationToken) => connection.FlushBodyAsync(cancellationToken).AsTask();
+
+                public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+                public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+                public override void SetLength(long value) => throw new NotSupportedException();
+
+                public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+                public override void Write(ReadOnlySpan<byte> buffer)
+                {
+                    // Only buffered here, so a synchronous write never waits on the network.
+                    Memory<byte> room = connection.BodyMemory(buffer.Length);
+                    buffer.CopyTo(room.Span);
+                    connection.BodyAdvance(buffer.Length);
+                }
+
+                public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    connection.WriteBodyAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+                public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    connection.WriteBodyAsync(buffer, cancellationToken);
+            }
+
+            /// <summary>The request body as a Stream.</summary>
+            private sealed class RequestBody : Stream
+            {
+                private readonly Connection<TContext> connection;
+
+                public RequestBody(Connection<TContext> connection) => this.connection = connection;
+
+                public override bool CanRead => true;
+                public override bool CanSeek => false;
+                public override bool CanWrite => false;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override void Flush() { }
+
+                public override int Read(byte[] buffer, int offset, int count) =>
+                    connection.ReadBodyAsync(buffer.AsMemory(offset, count), default).AsTask().GetAwaiter().GetResult();
+
+                public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    connection.ReadBodyAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+                public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    connection.ReadBodyAsync(buffer, cancellationToken);
+
+                public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+                public override void SetLength(long value) => throw new NotSupportedException();
+                public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            }
+        }
+    }
+}

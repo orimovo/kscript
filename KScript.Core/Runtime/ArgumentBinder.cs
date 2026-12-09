@@ -213,11 +213,18 @@ namespace KScript.Runtime
             if (plan == QuickPlan.None) return null;
 
             var bound = new object[plan.Length];
+            ScriptMap rest = null;
             int a = 0;
             for (int i = 0; i < call.Args.Count; i++) bound[plan.Positions[a++]] = call.Args[i];
-            foreach (object value in call.Named.Values) bound[plan.Positions[a++]] = value;
+            foreach (var named in call.Named)
+            {
+                int at = plan.Positions[a++];
+                // A name the signature doesn't have goes to the variadic's extra names (@view('list', items: $items)).
+                if (at < 0) (rest ??= new ScriptMap(StringComparer.Ordinal))[named.Key] = named.Value;
+                else bound[at] = named.Value;
+            }
             if (signature.Groups.Any() && GroupProblem(call, signature, bound, plan.Skipped, out _) is not null) return null;
-            var result = new CallContext(call.Interpreter, call.Name, bound, null, call.Scope, call.Module, call.IsMethod, plan.Skipped)
+            var result = new CallContext(call.Interpreter, call.Name, bound, rest, call.Scope, call.Module, call.IsMethod, plan.Skipped)
             {
                 ParameterNames = signature.ParameterNames,
             };
@@ -230,12 +237,19 @@ namespace KScript.Runtime
             BindingPlan plan = BindingPlan.Make(signature.BindingSlots, shapes, new BindingOptions { Lenient = true });
             if (!plan.Fits) return QuickPlan.None;
             var positions = new int[shapes.Count];
-            int length = 0;
+            int length = 0, lastExtra = -1;
             foreach (ArgumentBinding b in plan.Bindings)
             {
-                // A name the signature doesn't have goes to a variadic's extra names: the full binder keeps those.
-                if (b.Position < 0 || b.Role != BindingRole.Value) return QuickPlan.None;
+                if (b.Role != BindingRole.Value && !(b.Role == BindingRole.Rest && b.Position < 0)) return QuickPlan.None;
                 positions[b.Argument] = b.Position;
+                if (b.Position < 0)
+                {
+                    // A name the signature doesn't have goes to a variadic's extra names: by name, in the order the
+                    // full binder adds them (the order written), else the full binder keeps them.
+                    if (shapes[b.Argument].Name == null || b.Argument < lastExtra) return QuickPlan.None;
+                    lastExtra = b.Argument;
+                    continue;
+                }
                 length = Math.Max(length, b.Position + 1);
             }
             var skipped = new HashSet<int>(Enumerable.Range(0, length).Except(positions));
@@ -329,7 +343,7 @@ namespace KScript.Runtime
                 Signature supplied = handler switch
                 {
                     UserFunction user => user.PositionalSignature,
-                    Lambda lambda => new Signature(lambda.Parameters.Select(name => new ParameterInfo(name)).ToArray()),
+                    Lambda lambda => lambda.Shape.Signature,
                     _ => null,
                 };
                 if (supplied != null && !Arrangement.Fills(call.Target, supplied.Parameters.Count)

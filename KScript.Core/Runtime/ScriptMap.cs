@@ -53,13 +53,34 @@ namespace KScript
         /// map literal's names are the same each time it runs). The array is never written while shared: adding a name
         /// grows into a new one, and removing or clearing takes a copy first.
         /// </summary>
-        internal static ScriptMap WithSharedNames(string[] names, object[] values) => new ScriptMap(names, values);
+        internal static ScriptMap WithSharedNames(string[] names, object[] values) => new ScriptMap(names, values, names.Length);
 
-        private ScriptMap(string[] names, object[] values)
+        /// <summary>
+        /// A map holding the first <paramref name="count"/> of <paramref name="names"/>, sharing the array: the names
+        /// after them are the ones it is expected to be given next, in order, so adding them writes nothing to the array
+        /// (the server's request map: the fields it fills later are always the same). <paramref name="values"/> is as
+        /// long as <paramref name="names"/>.
+        /// </summary>
+        internal static ScriptMap WithSharedNames(string[] names, object[] values, int count) => new ScriptMap(names, values, count);
+
+        /// <summary>
+        /// A copy that shares this map's names array (neither writes it again: a change to the names takes a copy
+        /// first). For a map copied on every request, such as a route's details.
+        /// </summary>
+        internal ScriptMap CopySharingNames()
+        {
+            if (comparer != null || index != null) return new ScriptMap(this, comparer);
+            namesShared = true;
+            object[] copied = new object[keys.Length];
+            Array.Copy(values, copied, count);
+            return new ScriptMap(keys, copied, count);
+        }
+
+        private ScriptMap(string[] names, object[] values, int count)
         {
             keys = names;
             this.values = values;
-            count = names.Length;
+            this.count = count;
             namesShared = true;
         }
 
@@ -144,6 +165,8 @@ namespace KScript
             }
             string[] names = keys;
             int n = count;
+            // The name a shared array expects next isn't among the names before it (a shared array's names are distinct).
+            if (namesShared && n < names.Length && (object)names[n] == key) return -1;
             if (comparer == null)
             {
                 // Names are mostly the same interned strings, so a quick pass on references finds most before any text is compared.
@@ -170,8 +193,9 @@ namespace KScript
 
         private void Append(string key, object value)
         {
+            if (namesShared && count < keys.Length && (object)keys[count] != key) OwnNames();
             if (count == keys.Length) Grow(count + 1);
-            keys[count] = key;
+            if (!namesShared) keys[count] = key;
             values[count] = value;
             if (index != null) index[key] = count;
             count++;

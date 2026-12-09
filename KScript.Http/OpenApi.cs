@@ -36,7 +36,8 @@ namespace KScript.Http
 
             foreach (Route route in Included(table, settings.Routes))
             {
-                if (route.RedirectTo != null) continue;
+                // A redirect isn't part of the API, and OpenAPI has no way to describe a WebSocket.
+                if (route.RedirectTo != null || route.Socket != null) continue;
                 string path = OpenApiPath(route.Pattern);
                 if (!paths.TryGetValue(path, out object item)) paths[path] = item = new ScriptMap(StringComparer.Ordinal);
                 var pathItem = (ScriptMap)item;

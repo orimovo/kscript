@@ -13,14 +13,14 @@ $k samples/scripts/oldest.kscript
 
 group "Check KScript 2 samples"
 $k check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage samples/documents \
-  samples/queue-app samples/data samples/task-board samples/programs --warnings-as-errors
+  samples/queue-app samples/data samples/task-board samples/chat samples/programs --warnings-as-errors
 
 group "Check KScript formatting"
 $k fmt --check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage \
-  samples/documents samples/queue-app samples/data samples/task-board samples/types samples/programs "Example Sites/team"
+  samples/documents samples/queue-app samples/data samples/task-board samples/chat samples/types samples/programs "Example Sites/team"
 
 group "Run KScript tests"
-$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board --compact --parallel
+$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board samples/chat --compact --parallel
 # samples/programs hold time budgets: run them alone, so other workers don't slow them down.
 $k test samples/programs --compact
 

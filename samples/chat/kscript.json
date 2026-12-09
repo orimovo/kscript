@@ -1,0 +1,7 @@
+{
+  "name": "chat",
+  "serve": { "port": 8080 },
+  "http": {
+    "middleware": ["log"]
+  }
+}
