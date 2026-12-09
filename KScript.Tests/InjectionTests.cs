@@ -128,7 +128,7 @@ public sealed class InjectionTests : DataFixture
     private static string Text(HttpApp app, string path) => WebUtility.HtmlDecode(Get(app, path).Body);
 
     private static PageResult Get(HttpApp app, string path) =>
-        app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = path, ["body"] = string.Empty, ["headers"] = new Dictionary<string, object>(), ["query"] = new Dictionary<string, object>() });
+        app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = path, ["body"] = string.Empty, ["headers"] = new ScriptMap(), ["query"] = new ScriptMap() });
 
     [Fact]
     public void AnInputTakesTheRecordTheRouteNames()

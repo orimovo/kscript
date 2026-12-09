@@ -216,7 +216,7 @@ namespace KScript.Running
 
         /// <summary>The variables the environment sets, by name, as text.</summary>
         public Dictionary<string, string> Variables =>
-            (Built["variables"] as Dictionary<string, object> ?? new Dictionary<string, object>()).ToDictionary(v => v.Key, v => Values.ToStr(v.Value), StringComparer.Ordinal);
+            (Built["variables"] as ScriptMap ?? new ScriptMap()).ToDictionary(v => v.Key, v => Values.ToStr(v.Value), StringComparer.Ordinal);
 
         /// <summary>The required variables that nothing sets: not the machine, .env, its .env file, or ->env(set:).</summary>
         public List<string> MissingVariables()
@@ -233,7 +233,7 @@ namespace KScript.Running
         }
 
         /// <summary>The settings providers and ->config() gave, as the JSON the config loader lays over kscript.&lt;name&gt;.json.</summary>
-        public string SettingsJson => Values.ToJson(Built["settings"] ?? new Dictionary<string, object>());
+        public string SettingsJson => Values.ToJson(Built["settings"] ?? new ScriptMap());
 
         /// <summary>The first line kscript prints, on stderr so a script's own output stays clean: which environment, and why.</summary>
         public void WriteHeader()
@@ -257,7 +257,7 @@ namespace KScript.Running
             foreach (Record provider in Built.Providers) Step("Provider", provider.Type.Name);
             foreach (object service in Built["services"] as List<object> ?? new List<object>())
             {
-                if (service is not Dictionary<string, object> s) continue;
+                if (service is not ScriptMap s) continue;
                 string what = s.GetValueOrDefault("image") is string image ? image : s.GetValueOrDefault("package") is string package ? "package " + package : "a process";
                 string ports = s.GetValueOrDefault("ports") is List<object> { Count: > 0 } list ? " · port " + string.Join(", ", list.Select(Values.ToStr)) : string.Empty;
                 Step("Service", $"{Values.ToStr(s.GetValueOrDefault("name"))} ({what}){ports}{(Here ? " · expected to be running already" : string.Empty)}");
@@ -271,9 +271,9 @@ namespace KScript.Running
             };
             Step("Start", start);
             foreach (object after in Built["after"] as List<object> ?? new List<object>()) Step("After", Values.Unwrap(after) is ICallable ? "a function" : Values.ToStr(after));
-            if (Built["health"] is Dictionary<string, object> health)
+            if (Built["health"] is ScriptMap health)
                 Step("Check", $"GET {Values.ToStr(health.GetValueOrDefault("path"))} every {Values.ToStr(health.GetValueOrDefault("every"))}");
-            if (Built["settings"] is Dictionary<string, object> { Count: > 0 } settings)
+            if (Built["settings"] is ScriptMap { Count: > 0 } settings)
                 Step("Settings", string.Join(", ", settings.Keys) + " (laid over kscript." + Name + ".json)");
             if (deploying)
             {

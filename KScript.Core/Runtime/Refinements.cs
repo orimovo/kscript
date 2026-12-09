@@ -52,7 +52,7 @@ namespace KScript.Runtime
         public static Func<Interpreter, Scope, Module, string, string, object, string> DatabaseCheck { get; set; }
 
         /// <summary>The plain rules and options by name: numbers, text, bools and lists.</summary>
-        internal Dictionary<string, object> Options { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        internal ScriptMap Options { get; } = new ScriptMap(StringComparer.Ordinal);
 
         internal DecodedText Normalize { get; set; }
 
@@ -345,7 +345,7 @@ namespace KScript.Runtime
             {
                 case double d: unit = null; return d;
                 case List<object> list: unit = "item"; return list.Count;
-                case Dictionary<string, object> map: unit = "key"; return map.Count;
+                case ScriptMap map: unit = "key"; return map.Count;
                 case HandleName h: return h.Name.Length;
                 case PasswordValue p: return p.Secret.Length;
                 case ISemanticText t: return t.Text.Length;

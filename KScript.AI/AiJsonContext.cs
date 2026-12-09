@@ -8,7 +8,7 @@ namespace KScript.AI
     /// Source-generated JSON for tool and answer schemas, so KScript.AI works without reflection (Native AOT).
     /// Schemas are maps, lists, text and numbers (see <see cref="Schemas"/>); every type that appears in one is listed here.
     /// </summary>
-    [JsonSerializable(typeof(Dictionary<string, object>))]
+    [JsonSerializable(typeof(ScriptMap))]
     [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
     [JsonSerializable(typeof(List<object>))]
     // The copies a script's change makes of a list or map it was given (see Ownership).

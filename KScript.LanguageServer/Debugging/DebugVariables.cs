@@ -111,7 +111,7 @@ namespace KScript.Debugging
         private int ReferenceFor(object value) => Values.Unwrap(value) switch
         {
             List<object> { Count: > 0 } list => Add(() => list.Take(MaxChildren).Select((item, i) => Row($"[{i}]", item)).ToList()),
-            Dictionary<string, object> { Count: > 0 } map => Add(() => map.Take(MaxChildren).Select(entry => Row(entry.Key, entry.Value)).ToList()),
+            ScriptMap { Count: > 0 } map => Add(() => map.Take(MaxChildren).Select(entry => Row(entry.Key, entry.Value)).ToList()),
             _ => 0,
         };
 
@@ -130,7 +130,7 @@ namespace KScript.Debugging
                     return "[" + string.Join(", ", list.Take(5).Select(item => Preview(item, depth + 1))) + (list.Count > 5 ? $", … ({list.Count} items)" : string.Empty) + "]";
                 case Record record:
                     return record.Type.Name + " " + Fields(record, depth);
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     return Fields(map, depth);
                 case UserFunction fn:
                     return $"fn {fn.Name}({string.Join(", ", fn.Parameters.Select(p => p.Name))})";
@@ -141,7 +141,7 @@ namespace KScript.Debugging
             }
         }
 
-        private static string Fields(Dictionary<string, object> map, int depth)
+        private static string Fields(ScriptMap map, int depth)
         {
             if (map.Count == 0) return "{}";
             if (depth > 0) return "{…}";

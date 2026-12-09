@@ -144,7 +144,7 @@ namespace KScript.Net
             public bool TryGetMember(string name, out object value) { value = null; return false; }
             public bool TryCallMethod(CallContext call, string name, out object result) { result = null; return false; }
 
-            internal void Send(Dictionary<string, object> frame) =>
+            internal void Send(ScriptMap frame) =>
                 Use(writers, s => { JsonLineFrames.Write(s, frame, deadline); return null; });
 
             internal object Read() => Use(readers, s =>

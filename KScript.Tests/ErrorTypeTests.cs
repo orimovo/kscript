@@ -402,7 +402,7 @@ public class ErrorTypeTests
         Assert.False(notFound.TryGetMember("nope", out _));
         Assert.False(notFound.TryCallMethod(null, "nope", out _));
         Assert.Equal("NotFound", notFound.ToText());
-        Assert.Equal("Error", ErrorTypes.FromMap(new Dictionary<string, object> { ["message"] = null }).Type);
+        Assert.Equal("Error", ErrorTypes.FromMap(new ScriptMap { ["message"] = null }).Type);
     }
 
     [Fact]
@@ -514,7 +514,7 @@ public class ErrorStatusTests
     }
 
     private static PageResult Get(HttpApp app, string path) =>
-        app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = path, ["body"] = string.Empty, ["headers"] = new Dictionary<string, object>(), ["query"] = new Dictionary<string, object>() });
+        app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = path, ["body"] = string.Empty, ["headers"] = new ScriptMap(), ["query"] = new ScriptMap() });
 
     [Fact]
     public void PagesAnswerWithTheStatus()

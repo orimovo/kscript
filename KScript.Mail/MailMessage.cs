@@ -23,7 +23,7 @@ namespace KScript.Mail
         public List<string> Attachments { get; set; } = new List<string>();
 
         /// <summary>What a script sees: the message as a map, and is_queued when it went on a queue.</summary>
-        public Dictionary<string, object> ToMap(bool queued) => new Dictionary<string, object>(StringComparer.Ordinal)
+        public ScriptMap ToMap(bool queued) => new ScriptMap(StringComparer.Ordinal)
         {
             ["to"] = To.Cast<object>().ToList(),
             ["cc"] = Cc.Cast<object>().ToList(),
@@ -39,15 +39,15 @@ namespace KScript.Mail
         };
 
         /// <summary>The fields a queued send keeps, to send it again in the worker.</summary>
-        public Dictionary<string, object> ToFields()
+        public ScriptMap ToFields()
         {
-            Dictionary<string, object> map = ToMap(queued: true);
+            ScriptMap map = ToMap(queued: true);
             map["attachments"] = Attachments.Cast<object>().ToList();
             map.Remove("is_queued");
             return map;
         }
 
-        public static MailMessage FromFields(Dictionary<string, object> fields)
+        public static MailMessage FromFields(ScriptMap fields)
         {
             static List<string> Strings(object value) => value is List<object> list ? list.Select(Values.ToStr).ToList() : new List<string>();
             static string Text(object value) => value == null ? null : Values.ToStr(value);

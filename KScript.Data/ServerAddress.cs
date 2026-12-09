@@ -84,7 +84,7 @@ namespace KScript.Data
         }
 
         /// <summary>The address in a connection's config: host, port, database, username (or user) and password.</summary>
-        public static ServerAddress From(string name, Dictionary<string, object> options, int defaultPort)
+        public static ServerAddress From(string name, ScriptMap options, int defaultPort)
         {
             string Text(string key) => options.GetValueOrDefault(key) is object v && v != null && Values.ToStr(v).Trim().Length > 0 ? Values.ToStr(v).Trim() : null;
             int port = defaultPort;
@@ -99,7 +99,7 @@ namespace KScript.Data
                 // A password is kept as it is: spaces at its ends are part of it.
                 Password = options.GetValueOrDefault("password") is object pw && pw != null ? Values.ToStr(pw) : null,
             };
-            if (options.GetValueOrDefault("options") is Dictionary<string, object> extra)
+            if (options.GetValueOrDefault("options") is ScriptMap extra)
             {
                 foreach (KeyValuePair<string, object> kv in extra) address.Options[kv.Key] = Values.ToStr(kv.Value);
             }

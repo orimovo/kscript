@@ -21,7 +21,7 @@ namespace KScript.Pages
         };
 
         private readonly PageSite site;
-        private readonly Dictionary<string, object> binds = new Dictionary<string, object>(StringComparer.Ordinal);
+        private readonly ScriptMap binds = new ScriptMap(StringComparer.Ordinal);
         // Values typed into a plain form's named fields, sent when that form is submitted.
         private readonly Dictionary<string, string> typed = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -31,7 +31,7 @@ namespace KScript.Pages
         /// <summary>For a page a route served: who asks (the script's host and folder), the headers it gave, and the cookies the app set.</summary>
         private readonly KScriptHost host;
         private readonly string folder;
-        private readonly Dictionary<string, object> headers = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        private readonly ScriptMap headers = new ScriptMap(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> cookies = new Dictionary<string, string>(StringComparer.Ordinal);
 
         private PageVisit(PageSite site, string path, KScriptHost host, string folder)
@@ -59,7 +59,7 @@ namespace KScript.Pages
         /// first (a view: route or a controller, with their middleware), then the file pages under serve.root (in its
         /// kscript.json, else the script's folder). <paramref name="options"/> takes headers, as @api() does.
         /// </summary>
-        public static PageVisit Open(CallContext call, string path, Dictionary<string, object> options = null, string bearer = null)
+        public static PageVisit Open(CallContext call, string path, ScriptMap options = null, string bearer = null)
         {
             if (string.IsNullOrWhiteSpace(path)) throw call.Error("@visit() needs the address of a page, such as @visit('/') or @visit('/tasks').", ErrorTypes.Argument);
             if (!path.StartsWith('/')) path = "/" + path;
@@ -67,7 +67,7 @@ namespace KScript.Pages
             Projects.ProjectConfig config = Projects.ProjectConfig.FindAndLoad(start);
             var site = new PageSite(config?.SiteRoot ?? start) { PublicRoot = config?.PublicRoot };
             var visit = new PageVisit(site, path, call.Interpreter.Host, start);
-            if (options?.GetValueOrDefault("headers") is object given && Values.Unwrap(given) is Dictionary<string, object> map)
+            if (options?.GetValueOrDefault("headers") is object given && Values.Unwrap(given) is ScriptMap map)
                 foreach (var kv in map) visit.headers[kv.Key.ToLowerInvariant()] = Values.ToStr(kv.Value);
             if (!string.IsNullOrEmpty(bearer)) visit.headers["authorization"] = "Bearer " + bearer;
 
@@ -80,11 +80,11 @@ namespace KScript.Pages
             var uri = new Uri(new Uri("http://localhost"), path);
             PageRoute route = site.Resolve(uri.AbsolutePath);
             if (route.Kind != PageRoute.RouteKind.Page) throw call.Error($"@visit('{path}'): the site has no page at {uri.AbsolutePath}.", ErrorTypes.NotFound);
-            var request = new Dictionary<string, object>
+            var request = new ScriptMap
             {
                 [RequestFields.Path.Name] = uri.AbsolutePath,
                 [RequestFields.Url.Name] = uri.PathAndQuery,
-                [RequestFields.Query.Name] = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToDictionary(q => q.Key, q => (object)q.Value.ToString()),
+                [RequestFields.Query.Name] = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToScriptMap(q => q.Key, q => (object)q.Value.ToString()),
             };
             if (route.Locale != null) request[RequestFields.Locale.Name] = route.Locale;
             PageResult result;
@@ -105,22 +105,22 @@ namespace KScript.Pages
         /// Sends a request for <paramref name="path"/> to the project's routes, with the visit's headers and cookies, and
         /// keeps the cookies it sets. Null when no route answers it.
         /// </summary>
-        private LocalResponse Routed(CallContext call, string method, string path, string body, Dictionary<string, object> extra = null)
+        private LocalResponse Routed(CallContext call, string method, string path, string body, ScriptMap extra = null)
         {
             var uri = new Uri(new Uri("http://localhost"), path);
-            var sent = new Dictionary<string, object>(headers, StringComparer.OrdinalIgnoreCase);
+            var sent = new ScriptMap(headers, StringComparer.OrdinalIgnoreCase);
             if (extra != null) foreach (var kv in extra) sent[kv.Key] = kv.Value;
             if (cookies.Count > 0)
             {
                 string jar = string.Join("; ", cookies.Select(c => c.Key + "=" + c.Value));
                 sent["cookie"] = sent.GetValueOrDefault("cookie") is object own && Values.ToStr(own).Length > 0 ? Values.ToStr(own) + "; " + jar : jar;
             }
-            var request = new Dictionary<string, object>
+            var request = new ScriptMap
             {
                 ["method"] = method,
                 ["path"] = uri.AbsolutePath,
                 ["url"] = uri.PathAndQuery,
-                ["query"] = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToDictionary(q => q.Key, q => (object)q.Value.ToString()),
+                ["query"] = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).ToScriptMap(q => q.Key, q => (object)q.Value.ToString()),
                 ["headers"] = sent,
                 ["body"] = body ?? string.Empty,
             };
@@ -190,7 +190,7 @@ namespace KScript.Pages
                     var keys = (call.Arg(0) is List<object> list ? list : new List<object> { call.Arg(0) }).Select(k => Values.ToStr(k).ToLowerInvariant()).ToList();
                     string key = keys.LastOrDefault(k => !KScript.Syntax.Markup.HandlerShorthands.ModifierKeys.Contains(k))
                         ?? throw call.Error("->press() needs a key, such as press('enter') or press(['ctrl', 's']).", ErrorTypes.Argument);
-                    var ev = new Dictionary<string, object>(StringComparer.Ordinal)
+                    var ev = new ScriptMap(StringComparer.Ordinal)
                     {
                         ["type"] = "keydown",
                         ["key"] = KScript.Syntax.Markup.HandlerShorthands.KeyNames.TryGetValue(key, out string browser) ? browser : key,
@@ -311,7 +311,7 @@ namespace KScript.Pages
                 target = target.Split('?')[0] + (encoded.Length > 0 ? "?" + encoded : "");
                 response = Routed(call, "GET", target, null);
             }
-            else response = Routed(call, "POST", target, encoded, new Dictionary<string, object> { ["content-type"] = "application/x-www-form-urlencoded" });
+            else response = Routed(call, "POST", target, encoded, new ScriptMap { ["content-type"] = "application/x-www-form-urlencoded" });
             Path = target;
             typed.Clear();
             FollowRedirects(call, response ?? throw call.Error($"{call.Display}: the form sends to {target}, which has no route.", ErrorTypes.NotFound));
@@ -321,7 +321,7 @@ namespace KScript.Pages
             call.Arg(0) is string label && label.Trim().Length > 0 ? label.Trim() : throw call.Error($"{call.Display} needs the text of a button or link on the page, such as 'Add'.", ErrorTypes.Argument);
 
         /// <summary>Runs the live handler of the element whose text is <paramref name="label"/> and puts its block's new HTML in the page.</summary>
-        private void Fire(CallContext call, string eventName, string label, Dictionary<string, object> ev = null)
+        private void Fire(CallContext call, string eventName, string label, ScriptMap ev = null)
         {
             string attribute = "data-ks-on-" + eventName;
             var candidates = new List<(int Start, string Handler, string Args)>();
@@ -345,26 +345,26 @@ namespace KScript.Pages
             (int start, string number, string args) = candidates[0];
             Match block = StartTag.Matches(Html).Where(t => t.Index < start && t.Groups[2].Value.Contains("data-ks-live=\"", StringComparison.Ordinal) && ElementEnd(t) > start)
                 .LastOrDefault() ?? throw call.Error($"{call.Display}: '{label}' isn't inside a live block, so it has nothing to run.", ErrorTypes.Context);
-            Run(call, eventName, label, block, number, args, ev ?? new Dictionary<string, object> { ["type"] = eventName }, 0);
+            Run(call, eventName, label, block, number, args, ev ?? new ScriptMap { ["type"] = eventName }, 0);
         }
 
         /// <summary>The most times events may set off other events (one block's handler emitting to the next), as in the browser.</summary>
         private const int MaxEventHops = 16;
 
         /// <summary>Runs handler <paramref name="number"/> of <paramref name="block"/>, redraws it, then delivers the events it emitted.</summary>
-        private void Run(CallContext call, string eventName, string label, Match block, string number, string args, Dictionary<string, object> ev, int hop)
+        private void Run(CallContext call, string eventName, string label, Match block, string number, string args, ScriptMap ev, int hop)
         {
             int blockEnd = ElementEnd(block);
             string blockHtml = Html[block.Index..blockEnd];
             var blockBinds = binds.Where(b => blockHtml.Contains($"data-ks-bind=\"{Values.HtmlEscape(b.Key)}\"", StringComparison.Ordinal))
-                .ToDictionary(b => b.Key, b => b.Value, StringComparer.Ordinal);
+                .ToScriptMap(b => b.Key, b => b.Value, StringComparer.Ordinal);
             var parents = StartTag.Matches(Html).Where(t => t.Index < block.Index && t.Groups[2].Value.Contains("data-ks-live=\"", StringComparison.Ordinal) && ElementEnd(t) > block.Index)
-                .Select(t => (object)new Dictionary<string, object>
+                .Select(t => (object)new ScriptMap
                 {
                     ["id"] = System.Net.WebUtility.HtmlDecode(Attribute(t, "data-ks-live")),
                     ["state"] = System.Net.WebUtility.HtmlDecode(Attribute(t, "data-ks-state") ?? string.Empty),
                 }).ToList();
-            var payload = new Dictionary<string, object>
+            var payload = new ScriptMap
             {
                 ["page"] = Path,
                 ["block"] = System.Net.WebUtility.HtmlDecode(Attribute(block, "data-ks-live")),
@@ -385,7 +385,7 @@ namespace KScript.Pages
                 if (redrawn) DeliverEvents(call, block.Index, source, hop);
                 return;
             }
-            PageResult result = PageServer.HandleLive(site, json, new Dictionary<string, object>());
+            PageResult result = PageServer.HandleLive(site, json, new ScriptMap());
             Status = result.Status;
             if (result.Status != 200) throw call.Error($"{call.Display} on '{label ?? eventName}' failed ({result.Status}): {result.Body}", ErrorTypes.Http);
             foreach (string key in blockBinds.Keys) binds.Remove(key);
@@ -405,7 +405,7 @@ namespace KScript.Pages
             // The attribute is read once, as the browser removes it.
             Html = Html[..sender.Index] + Regex.Replace(sender.Value, @"\sdata-ks-events=""[^""]*""", string.Empty) + Html[(sender.Index + sender.Length)..];
             if (hop >= MaxEventHops || PageLive.ParseJson(System.Net.WebUtility.HtmlDecode(encoded)) is not List<object> effects) return;
-            foreach (Dictionary<string, object> effect in effects.OfType<Dictionary<string, object>>())
+            foreach (ScriptMap effect in effects.OfType<ScriptMap>())
             {
                 string name = effect.GetValueOrDefault("name") is object n ? Values.ToStr(n) : null;
                 string target = effect.GetValueOrDefault("target") is object t ? Values.ToStr(t) : null;
@@ -420,7 +420,7 @@ namespace KScript.Pages
                         && (Attribute(m, "event-name") is not string only || System.Net.WebUtility.HtmlDecode(only) == name));
                     if (listener == null) continue;
                     string number = Attribute(listener, "data-ks-on-event");
-                    var ev = new Dictionary<string, object>(StringComparer.Ordinal)
+                    var ev = new ScriptMap(StringComparer.Ordinal)
                     {
                         ["type"] = "component",
                         ["name"] = name,
@@ -458,7 +458,7 @@ namespace KScript.Pages
         /// </summary>
         private bool FireRouted(CallContext call, string eventName, string label, string json, string proof, int blockStart, int blockEnd)
         {
-            var extra = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+            var extra = new ScriptMap(StringComparer.OrdinalIgnoreCase)
             {
                 ["content-type"] = "application/json",
                 ["x-kscript-live"] = proof,

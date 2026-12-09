@@ -27,7 +27,7 @@ namespace KScript.Http
 
         private readonly List<Frame> frames = new List<Frame>();
 
-        public RequestContext(HttpApp app, Dictionary<string, object> request)
+        public RequestContext(HttpApp app, ScriptMap request)
         {
             App = app;
             Request = request;
@@ -53,10 +53,10 @@ namespace KScript.Http
         public HttpSettings Settings => App.Settings;
         /// <summary>The routes: built by this context's run of the route files, or a warm worker's, which this request uses.</summary>
         public RouteTable Table { get; set; } = new RouteTable();
-        public Dictionary<string, object> Request { get; }
+        public ScriptMap Request { get; }
 
         /// <summary>Headers for the controller's answer, set before it exists: @etag() puts the ETag here.</summary>
-        public Dictionary<string, object> ResponseHeaders { get; } = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        public ScriptMap ResponseHeaders { get; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The records the route's path parameters name, once found: a typed controller parameter or @inject() finds each once.</summary>
         public Dictionary<string, Record> Bound { get; } = new Dictionary<string, Record>(StringComparer.Ordinal);
@@ -73,7 +73,7 @@ namespace KScript.Http
             if (ctx?.Route == null) return false;
             string model = request.Type.Name;
             string name = request.Name;
-            var parameters = (Dictionary<string, object>)ctx.Request["params"];
+            var parameters = (ScriptMap)ctx.Request["params"];
             if (ctx.Bound.TryGetValue(name, out Record held) && !SameModel(held.Type, request.Type))
                 throw request.Call.Error($"The route's {{{name}}} is a {held.Type.Name}, not a {model}.", ErrorTypes.Context);
             if (held == null && !parameters.ContainsKey(name))
@@ -130,7 +130,7 @@ namespace KScript.Http
             Live = Live,
             HostItems = { [HttpPackage.ContextKey] = this, [AuthRequest.HostKey] = AuthSource },
             StartupConfig = App.StartupConfig,
-            RoutedLiveProof = () => PageLive.Sign(new Dictionary<string, object>(), LiveProofScope),
+            RoutedLiveProof = () => PageLive.Sign(new ScriptMap(), LiveProofScope),
             LiveUnavailable = LiveUnavailable,
         };
 
@@ -222,7 +222,7 @@ namespace KScript.Http
             PageResult result;
             try
             {
-                result = PageRenderer.RenderFile(Page, file, Route == null ? null : (Request["params"] as Dictionary<string, object>), data);
+                result = PageRenderer.RenderFile(Page, file, Route == null ? null : (Request["params"] as ScriptMap), data);
             }
             finally
             {
@@ -243,7 +243,7 @@ namespace KScript.Http
             bool api = Route?.Api ?? App.IsApiPath(Values.ToStr(Request.TryGetValue("path", out object p) ? p : "/"));
             string text = message ?? HttpPackage.ReasonPhrase(status);
             if (api)
-                return HttpResponse.Json(new Dictionary<string, object> { ["error"] = text, ["status"] = (double)status }, status);
+                return HttpResponse.Json(new ScriptMap { ["error"] = text, ["status"] = (double)status }, status);
             return new HttpResponse(status,
                 "<!doctype html><meta charset=\"utf-8\"><title>" + Values.HtmlEscape(HttpPackage.ReasonPhrase(status)) + "</title>"
                 + "<style>body{font:15px/1.5 system-ui,sans-serif;margin:40px;color:#222}</style>"

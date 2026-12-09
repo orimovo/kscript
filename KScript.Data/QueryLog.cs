@@ -14,7 +14,7 @@ namespace KScript.Data
 
         private static readonly ConditionalWeakTable<Interpreter, QueryLog> Logs = new ConditionalWeakTable<Interpreter, QueryLog>();
 
-        private readonly Queue<Dictionary<string, object>> entries = new Queue<Dictionary<string, object>>();
+        private readonly Queue<ScriptMap> entries = new Queue<ScriptMap>();
 
         /// <summary>True once the running test has started its own list.</summary>
         private bool inTest;
@@ -26,7 +26,7 @@ namespace KScript.Data
             lock (log.entries)
             {
                 if (log.entries.Count == Limit) log.entries.Dequeue();
-                log.entries.Enqueue(new Dictionary<string, object>(StringComparer.Ordinal)
+                log.entries.Enqueue(new ScriptMap(StringComparer.Ordinal)
                 {
                     ["sql"] = statement.Text,
                     ["bindings"] = statement.Parameters.Select(Shown).ToList(),
@@ -49,7 +49,7 @@ namespace KScript.Data
         public static List<object> Of(Interpreter interpreter)
         {
             QueryLog log = For(interpreter);
-            lock (log.entries) return log.entries.Select(e => (object)new Dictionary<string, object>(e, StringComparer.Ordinal)).ToList();
+            lock (log.entries) return log.entries.Select(e => (object)new ScriptMap(e, StringComparer.Ordinal)).ToList();
         }
 
         private static QueryLog For(Interpreter interpreter)

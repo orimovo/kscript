@@ -176,7 +176,7 @@ namespace KScript.Runtime
                         foreach (object item in list) hash = hash * 31 + Hash(Values.Unwrap(item), depth + 1);
                         return hash;
                     }
-                    case Dictionary<string, object> map:
+                    case ScriptMap map:
                     {
                         // Keys in any order: a map equals another with the same keys and values.
                         int hash = 23 + map.Count;

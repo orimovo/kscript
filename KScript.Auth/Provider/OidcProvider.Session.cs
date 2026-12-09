@@ -11,7 +11,7 @@ namespace KScript.Auth.Provider
         /// /session/end: an app asks for the person to be signed out. The app's logout page asks them first, with a
         /// form (<c>form</c>, raw HTML holding the one-use xsrf value) that posts to /session/end/confirm.
         /// </summary>
-        private ProviderAnswer EndSessionStart(AuthRequest auth, Dictionary<string, object> input)
+        private ProviderAnswer EndSessionStart(AuthRequest auth, ScriptMap input)
         {
             string clientId = Text(input, "client_id"), hint = Text(input, "id_token_hint"), back = Text(input, "post_logout_redirect_uri");
             if (hint != null)
@@ -28,7 +28,7 @@ namespace KScript.Auth.Provider
             if (back != null && (client == null || !client.PostLogoutRedirectUris.Contains(back, StringComparer.Ordinal))) return ErrorPage("invalid_request");
 
             string xsrf = NewId();
-            var record = new Dictionary<string, object> { ["expires"] = Now() + settings.InteractionLifetime };
+            var record = new ScriptMap { ["expires"] = Now() + settings.InteractionLifetime };
             if (client != null) record["client_id"] = client.Id;
             if (back != null) record["post_logout_redirect_uri"] = back;
             if (Text(input, "state") is string state) record["state"] = state;
@@ -38,7 +38,7 @@ namespace KScript.Auth.Provider
             var answer = new ProviderAnswer
             {
                 Page = settings.LogoutPage,
-                Values = new Dictionary<string, object>
+                Values = new ScriptMap
                 {
                     ["form"] = form,
                     ["xsrf"] = xsrf,
@@ -52,10 +52,10 @@ namespace KScript.Auth.Provider
             return answer;
         }
 
-        private ProviderAnswer EndSessionFinish(AuthRequest auth, Dictionary<string, object> form)
+        private ProviderAnswer EndSessionFinish(AuthRequest auth, ScriptMap form)
         {
             string xsrf = Text(form, "xsrf");
-            Dictionary<string, object> record = xsrf == null ? null : Logouts.Take(AuthApp.KeyOf(xsrf));
+            ScriptMap record = xsrf == null ? null : Logouts.Take(AuthApp.KeyOf(xsrf));
             if (record == null || Expired(record)) return ErrorPage("invalid_request");
             if (Text(form, "logout") is string yes && yes.Length > 0) auth.Logout(everywhere: false);
             string clientId = AuthApp.Text(record.GetValueOrDefault("client_id"));
@@ -74,7 +74,7 @@ namespace KScript.Auth.Provider
             var answer = new ProviderAnswer
             {
                 Page = settings.LoggedOutPage,
-                Values = new Dictionary<string, object> { ["client_id"] = client?.Id, ["client_name"] = client?.Name },
+                Values = new ScriptMap { ["client_id"] = client?.Id, ["client_name"] = client?.Name },
             };
             answer.Headers["Cache-Control"] = "no-store";
             return answer;

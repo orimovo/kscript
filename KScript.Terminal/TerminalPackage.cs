@@ -384,8 +384,8 @@ namespace KScript.Terminal
             object options = run.Eval("options");
             List<(string Label, object Value)> choices = options switch
             {
-                List<object> list => list.Select(x => (x is Dictionary<string, object> m && m.TryGetValue("label", out object l) ? Values.ToStr(l) : Values.ToStr(x), x)).ToList(),
-                Dictionary<string, object> map => map.Select(kv => (kv.Key, kv.Value)).ToList(),
+                List<object> list => list.Select(x => (x is ScriptMap m && m.TryGetValue("label", out object l) ? Values.ToStr(l) : Values.ToStr(x), x)).ToList(),
+                ScriptMap map => map.Select(kv => (kv.Key, kv.Value)).ToList(),
                 _ => throw run.Error($"options needs a list or a map, but got {Values.Describe(options)}.", "options", ErrorTypes.Type),
             };
             if (choices.Count == 0) throw run.Error("The menu has no options.", "options", ErrorTypes.Argument);

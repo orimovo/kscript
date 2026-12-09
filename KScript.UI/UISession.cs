@@ -117,13 +117,13 @@ namespace KScript.UI
         }
 
         /// <summary>Runs a node's handler (on_click, on_tick…) and redraws. Returns false if it has no such handler.</summary>
-        public bool Fire(UINode node, string handler, Dictionary<string, object> evt = null)
+        public bool Fire(UINode node, string handler, ScriptMap evt = null)
         {
             if (!node.Handlers.TryGetValue(handler, out UIHandler h)) return false;
             try
             {
                 Scope scope = h.Scope.Child();
-                scope.Declare("event", evt ?? new Dictionary<string, object>());
+                scope.Declare("event", evt ?? new ScriptMap());
                 Interpreter.RunHandler(h.Statements, scope, h.Module);
             }
             catch (KScriptException ex)
@@ -160,7 +160,7 @@ namespace KScript.UI
                 Redrawn?.Invoke();
                 return;
             }
-            var evt = new Dictionary<string, object> { ["value"] = value };
+            var evt = new ScriptMap { ["value"] = value };
             if (!Fire(node, "on_change", evt)) Redraw();
         }
 

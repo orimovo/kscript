@@ -105,6 +105,6 @@ namespace KScript.Runtime
         }
 
         internal static NativeText Of(List<string> parts) =>
-            new NativeText("slash_path", "/" + string.Join("/", parts), new Dictionary<string, object> { ["segments"] = parts.Cast<object>().ToList() });
+            new NativeText("slash_path", "/" + string.Join("/", parts), new ScriptMap { ["segments"] = parts.Cast<object>().ToList() });
     }
 }

@@ -132,8 +132,8 @@ public sealed class ModelFormTests : DataFixture
         Assert.Contains($"data-ks-autosave=\"{milliseconds}\"", page.Body);
         Assert.Contains("role=\"status\"", page.Body);
         Assert.Contains("/_ks/live.js", page.Body);
-        var headers = new Dictionary<string, object> { ["x-kscript-model-form"] = "save" };
-        var form = new Dictionary<string, object> { ["_key"] = "1", ["title"] = "Updated", ["_token"] = browser.Token };
+        var headers = new ScriptMap { ["x-kscript-model-form"] = "save" };
+        var form = new ScriptMap { ["_key"] = "1", ["title"] = "Updated", ["_token"] = browser.Token };
         PageResult saved = browser.Send("POST", Action, form, headers);
         Assert.Equal(204, saved.Status);
         Assert.Empty(saved.Body);
@@ -154,7 +154,7 @@ public sealed class ModelFormTests : DataFixture
         browser.Get("/login-test/alice");
         browser.Get(View);
         string token = browser.Token;
-        notes.Update(notes.Find("1"), new Dictionary<string, object> { ["user_id"] = "bob" });
+        notes.Update(notes.Find("1"), new ScriptMap { ["user_id"] = "bob" });
         PageResult response = browser.Send("POST", Action, new() { ["_key"] = "1", ["_token"] = token, ["score"] = "9" });
         Assert.Equal(404, response.Status);
         Assert.Equal(1d, notes.Find("1")["score"]);

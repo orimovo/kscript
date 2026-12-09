@@ -288,7 +288,7 @@ namespace KScript.Runtime
         private sealed class ItemOrMapSetStep(Statement fallback, TypedStep item, TypedStep map, int slot) : TypedStep(fallback)
         {
             internal override int Fast(ref NumberEnv env) =>
-                env.Slots[slot].O is Dictionary<string, object> ? map.Fast(ref env) : item.Fast(ref env);
+                env.Slots[slot].O is ScriptMap ? map.Fast(ref env) : item.Fast(ref env);
         }
 
         /// <summary><c>$list[$i] = v</c> on a list of the region that its variable owns (see Ownership), at an index it has.</summary>
@@ -560,14 +560,14 @@ namespace KScript.Runtime
         private static object ReadMap(TypedEntry item, ref NumberEnv env)
         {
             string key = item.Key.Eval(ref env);
-            if (key == null || env.Slots[item.Slot].O is not Dictionary<string, object> map) return Bail();
+            if (key == null || env.Slots[item.Slot].O is not ScriptMap map) return Bail();
             return map.TryGetValue(key, out object value) ? value : null;
         }
 
         private sealed class ItemOrMapNumber(TypedItem item, TypedEntry entry) : NumberNode
         {
             public override double Eval(ref NumberEnv env) =>
-                (env.Slots[entry.Slot].O is Dictionary<string, object> ? ReadMap(entry, ref env) : ReadItem(item, ref env)) is double d ? d : Bail();
+                (env.Slots[entry.Slot].O is ScriptMap ? ReadMap(entry, ref env) : ReadItem(item, ref env)) is double d ? d : Bail();
         }
 
         private sealed class MapNumber(TypedEntry item) : NumberNode

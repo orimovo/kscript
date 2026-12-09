@@ -36,17 +36,17 @@ public class ShorthandModifierTests
     private static string Attr(string html, string name) =>
         System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, name + "=\"([^\"]*)\"").Groups[1].Value);
 
-    private static PageResult Event(TempSite site, int handler, string html, Dictionary<string, object> ev = null, Dictionary<string, object> binds = null) =>
-        PageServer.HandleLive(new PageSite(site.Root), Values.ToJson(new Dictionary<string, object>
+    private static PageResult Event(TempSite site, int handler, string html, ScriptMap ev = null, ScriptMap binds = null) =>
+        PageServer.HandleLive(new PageSite(site.Root), Values.ToJson(new ScriptMap
         {
             ["page"] = "/index",
             ["block"] = "b",
             ["handler"] = (double)handler,
             ["state"] = Attr(html, "data-ks-state"),
             ["args"] = Attr(html, "data-ks-args-" + handler) is { Length: > 0 } args ? args : null,
-            ["binds"] = binds ?? new Dictionary<string, object>(),
-            ["event"] = ev ?? new Dictionary<string, object>(),
-        }), new Dictionary<string, object>());
+            ["binds"] = binds ?? new ScriptMap(),
+            ["event"] = ev ?? new ScriptMap(),
+        }), new ScriptMap());
 
     private static string Line(string html) => System.Text.RegularExpressions.Regex.Match(html, "<p>([^<]*)</p>").Groups[1].Value;
 

@@ -153,11 +153,11 @@ namespace KScript.Queueing
                     }).ToList();
                     if (json)
                     {
-                        output.WriteLine(Values.ToJson(new Dictionary<string, object>
+                        output.WriteLine(Values.ToJson(new ScriptMap
                         {
                             ["connection"] = driver.Name,
                             ["driver"] = driver.Kind,
-                            ["queues"] = rows.Select(r => (object)new Dictionary<string, object> { ["queue"] = r.Queue, ["waiting"] = (double)r.Waiting, ["delayed"] = (double)r.Delayed, ["running"] = (double)r.Running, ["failed"] = (double)r.Failed }).ToList(),
+                            ["queues"] = rows.Select(r => (object)new ScriptMap { ["queue"] = r.Queue, ["waiting"] = (double)r.Waiting, ["delayed"] = (double)r.Delayed, ["running"] = (double)r.Running, ["failed"] = (double)r.Failed }).ToList(),
                         }, indented: true));
                         return 0;
                     }

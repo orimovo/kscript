@@ -43,7 +43,7 @@ public class TypedFunctionTests
     public void SchemasForOtherNamesAndUnknownTypes()
     {
         var scope = new Scope();
-        var defs = new Dictionary<string, object>();
+        var defs = new ScriptMap();
         Assert.Equal("uri", Shapes.SchemaFor("url", scope, null, defs, "#/components/schemas/")["format"]);
         Assert.Null(Shapes.SchemaFor("Nope", scope, null, defs, "#/components/schemas/"));
         Assert.Null(Shapes.ResolveNamed("Nope", scope, null));

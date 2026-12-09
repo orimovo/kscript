@@ -212,8 +212,8 @@ namespace KScript.Http
                     // The binder refuses a name that isn't nonempty text (name: string(min: 1)).
                     string name = (string)Values.Unwrap(c.Need(0));
                     RouteTable table = RouteCatalog.Current(c).Table;
-                    var values = new Dictionary<string, object>(c.Named, StringComparer.Ordinal);
-                    if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;
+                    var values = new ScriptMap(c.Named, StringComparer.Ordinal);
+                    if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is ScriptMap map) foreach (var kv in map) values[kv.Key] = kv.Value;
                     return table.Url(name, values);
                 }, "<a href=\"{ @route('people.show', id: $p.id) }\">{ $p.name }</a>").Info.Role = CallableRole.RouteUrl;
 
@@ -222,10 +222,10 @@ namespace KScript.Http
                 KType.String, c =>
                 {
                     string to = c.Str(0);
-                    var values = new Dictionary<string, object>(c.Named, StringComparer.Ordinal);
+                    var values = new ScriptMap(c.Named, StringComparer.Ordinal);
                     values.Remove("to");
                     values.Remove("expires");
-                    if (c.Count > 2 && Values.Unwrap(c.Arg(2)) is Dictionary<string, object> map) foreach (var kv in map) values[kv.Key] = kv.Value;
+                    if (c.Count > 2 && Values.Unwrap(c.Arg(2)) is ScriptMap map) foreach (var kv in map) values[kv.Key] = kv.Value;
                     string url = to.StartsWith('/')
                         ? (values.Count == 0 ? to : to + (to.Contains('?') ? "&" : "?") + string.Join("&", values.Where(kv => kv.Value != null).Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(Values.ToStr(kv.Value)))))
                         : RouteCatalog.Current(c).Table.Url(to, values);
@@ -530,8 +530,8 @@ namespace KScript.Http
         private static object View(CallContext c)
         {
             RequestContext ctx = RequestContext.Current(c.Host) ?? throw c.Error("@view() works while kscript serve handles a request.", ErrorTypes.Http);
-            var data = new Dictionary<string, object>(StringComparer.Ordinal);
-            if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is Dictionary<string, object> map)
+            var data = new ScriptMap(StringComparer.Ordinal);
+            if (c.Count > 1 && Values.Unwrap(c.Arg(1)) is ScriptMap map)
             {
                 foreach (var kv in map) data[kv.Key] = kv.Value;
             }
@@ -562,7 +562,7 @@ namespace KScript.Http
             // An answer passed in (a redirect, a 404 view) keeps its own status unless one is given here.
             if (statusGiven) response.Status = status;
             if (c.Has(2, "type") && c.Arg(2, "type") != null) response.ContentType = Values.ToStr(c.Arg(2, "type"));
-            if (c.Has(3, "headers") && Values.Unwrap(c.Arg(3, "headers")) is Dictionary<string, object> headers)
+            if (c.Has(3, "headers") && Values.Unwrap(c.Arg(3, "headers")) is ScriptMap headers)
             {
                 foreach (var kv in headers) response.Headers[kv.Key] = Values.ToStr(kv.Value);
             }

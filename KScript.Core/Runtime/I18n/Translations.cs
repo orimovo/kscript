@@ -16,7 +16,7 @@ namespace KScript.Runtime
 
         private readonly KScriptHost host;
         private readonly string directory;
-        private readonly Dictionary<string, Dictionary<string, object>> loaded = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ScriptMap> loaded = new Dictionary<string, ScriptMap>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> reported = new HashSet<string>(StringComparer.Ordinal);
         private List<string> available;
         private string locale;
@@ -45,7 +45,7 @@ namespace KScript.Runtime
             {
                 if (host.Items.TryGetValue(nameof(Translator), out object existing) && existing is Translator t) return t;
             }
-            Dictionary<string, object> settings = ConfigValue.For(host, directory).Values.TryGetValue("i18n", out object s) ? s as Dictionary<string, object> : null;
+            ScriptMap settings = ConfigValue.For(host, directory).Values.TryGetValue("i18n", out object s) ? s as ScriptMap : null;
             if (settings == null && s != null) throw new KScriptException("i18n should be a map, such as { folder: 'locales', default: 'en' }.", ErrorTypes.Config);
             var created = new Translator(host, directory, Text(settings, "folder"), Text(settings, "default"));
             string chosen = Text(settings, "locale");
@@ -54,12 +54,12 @@ namespace KScript.Runtime
                 if (host.Items.TryGetValue(nameof(Translator), out object raced) && raced is Translator r) return r;
                 host.Items[nameof(Translator)] = created;
             }
-            if (host.Items.TryGetValue(RequestKey, out object request) && request is Dictionary<string, object> req) chosen = created.FromRequest(req) ?? chosen;
+            if (host.Items.TryGetValue(RequestKey, out object request) && request is ScriptMap req) chosen = created.FromRequest(req) ?? chosen;
             created.Locale = chosen ?? System.Environment.GetEnvironmentVariable("KSCRIPT_LOCALE") ?? created.Best(new[] { CultureInfo.CurrentUICulture.Name }) ?? created.Default;
             return created;
         }
 
-        private static string Text(Dictionary<string, object> map, string key) => map != null && map.TryGetValue(key, out object v) && v != null ? Values.ToStr(v) : null;
+        private static string Text(ScriptMap map, string key) => map != null && map.TryGetValue(key, out object v) && v != null ? Values.ToStr(v) : null;
 
         /// <summary>Changes where translations come from (the &lt;translations&gt; element).</summary>
         public void Configure(string folder, string defaultLocale)
@@ -161,13 +161,13 @@ namespace KScript.Runtime
         /// A page's locale: the /fr/ path prefix, then ?lang=, then the lang cookie, then the browser's
         /// Accept-Language. Null when none of them names an available locale.
         /// </summary>
-        public string FromRequest(Dictionary<string, object> request)
+        public string FromRequest(ScriptMap request)
         {
             var wishes = new List<string>();
             if (request.TryGetValue("locale", out object l) && l is string fromPath) wishes.Add(fromPath);
-            if (request.TryGetValue("query", out object q) && q is Dictionary<string, object> query && query.TryGetValue("lang", out object lang)) wishes.Add(Values.ToStr(lang));
-            if (request.TryGetValue("cookies", out object c) && c is Dictionary<string, object> cookies && cookies.TryGetValue("lang", out object cookie)) wishes.Add(Values.ToStr(cookie));
-            if (request.TryGetValue("headers", out object h) && h is Dictionary<string, object> headers && headers.TryGetValue("accept-language", out object accept))
+            if (request.TryGetValue("query", out object q) && q is ScriptMap query && query.TryGetValue("lang", out object lang)) wishes.Add(Values.ToStr(lang));
+            if (request.TryGetValue("cookies", out object c) && c is ScriptMap cookies && cookies.TryGetValue("lang", out object cookie)) wishes.Add(Values.ToStr(cookie));
+            if (request.TryGetValue("headers", out object h) && h is ScriptMap headers && headers.TryGetValue("accept-language", out object accept))
                 wishes.AddRange(AcceptLanguage(Values.ToStr(accept)));
             return Best(wishes);
         }
@@ -202,7 +202,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>A locale's translations: locales/fr.json (or .yaml), merged with locales/fr/*.json under their file names.</summary>
-        public Dictionary<string, object> Strings(string name)
+        public ScriptMap Strings(string name)
         {
             if (loaded.TryGetValue(name, out var strings)) return strings;
             strings = ConfigLoader.NewMap();
@@ -226,13 +226,13 @@ namespace KScript.Runtime
             return strings;
         }
 
-        private Dictionary<string, object> Read(string file)
+        private ScriptMap Read(string file)
         {
             host.CheckPath(file);
             string text = KScript.Runtime.Dependencies.DependencyTrace.ReadText(file);
             object value = file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? Values.ParseJson(text) : Yaml.Parse(text, Path.GetFileName(file));
             if (value == null) return ConfigLoader.NewMap();
-            if (value is not Dictionary<string, object> map)
+            if (value is not ScriptMap map)
                 throw new KScriptException($"{Path.GetFileName(file)} should hold translations by key (a map), but holds {Values.Describe(value)}.", ErrorTypes.Format);
             var copy = ConfigLoader.NewMap();
             ConfigLoader.Merge(copy, map);
@@ -240,9 +240,9 @@ namespace KScript.Runtime
         }
 
         /// <summary>The translation of a key, with {name} filled in from <paramref name="values"/> and plurals picked by count.</summary>
-        public string Translate(string key, Dictionary<string, object> values, string wanted = null)
+        public string Translate(string key, ScriptMap values, string wanted = null)
         {
-            values ??= new Dictionary<string, object>();
+            values ??= new ScriptMap();
             string target = Normalise(wanted) ?? Locale;
             foreach (string name in Chain(target))
             {
@@ -261,11 +261,11 @@ namespace KScript.Runtime
         private static readonly string[] Categories = { "zero", "one", "two", "few", "many", "other" };
 
         /// <summary>Text, or for a map of plural forms ({ one, other, =0 }) the form for values.count.</summary>
-        private static string Pick(object found, Dictionary<string, object> values, string locale, string key)
+        private static string Pick(object found, ScriptMap values, string locale, string key)
         {
             if (found is string s) return s;
-            if (found is not Dictionary<string, object> forms || !forms.Keys.Any(k => Categories.Contains(k, StringComparer.OrdinalIgnoreCase) || k.StartsWith('=')))
-                return found is Dictionary<string, object> || found is List<object> ? null : Values.ToStr(found);
+            if (found is not ScriptMap forms || !forms.Keys.Any(k => Categories.Contains(k, StringComparer.OrdinalIgnoreCase) || k.StartsWith('=')))
+                return found is ScriptMap || found is List<object> ? null : Values.ToStr(found);
             if (!values.TryGetValue("count", out object count) || !Values.TryNumber(count, out double n))
                 throw new KScriptException($"The translation '{key}' has plural forms, so it needs a count: @t('{key}', {{ count: $n }}).", ErrorTypes.Argument);
             string exact = "=" + n.ToString(CultureInfo.InvariantCulture);
@@ -278,7 +278,7 @@ namespace KScript.Runtime
         private static readonly Regex Placeholder = new Regex(@"\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}");
 
         /// <summary>Puts values into {name} placeholders. Numbers are formatted for the locale.</summary>
-        private static string Fill(string text, Dictionary<string, object> values, string locale) =>
+        private static string Fill(string text, ScriptMap values, string locale) =>
             Placeholder.Replace(text, m => ConfigLoader.TryGet(values, m.Groups[1].Value, out object v) && v != null
                 ? (Values.Unwrap(v) is double d ? Formats.Number(d, null, locale) : Values.ToStr(v))
                 : m.Value);

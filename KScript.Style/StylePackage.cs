@@ -17,7 +17,7 @@ namespace KScript.Style
         internal const string VarsKey = "KScript.Style.Vars";
 
         /// <summary>The screen widths @up('md') and friends use when the stylesheet doesn't set $breakpoints.</summary>
-        public static readonly Dictionary<string, object> DefaultBreakpoints = new Dictionary<string, object>
+        public static readonly ScriptMap DefaultBreakpoints = new ScriptMap
         {
             ["sm"] = 640.0,
             ["md"] = 768.0,
@@ -42,7 +42,7 @@ namespace KScript.Style
             }, ownsContent: true);
 
             p.Variable("vars", KType.Map, "Values given to the stylesheet: @stylesheet(path, vars) or kscript css --var name=value.", (i, m) =>
-                i.Host.Items.TryGetValue(VarsKey, out object v) ? v : new Dictionary<string, object>());
+                i.Host.Items.TryGetValue(VarsKey, out object v) ? v : new ScriptMap());
 
             p.Command("stylesheet", "path, vars?", "Compiles a stylesheet written in KScript and returns the CSS (or Sass).", KType.String, c =>
             {
@@ -131,19 +131,19 @@ namespace KScript.Style
             h.Config = parent.Config;
         };
 
-        private static Dictionary<string, object> Vars(object value, string where) => value switch
+        private static ScriptMap Vars(object value, string where) => value switch
         {
             null => null,
-            Dictionary<string, object> map => map,
+            ScriptMap map => map,
             _ => throw new KScriptException($"{where} should be a map, such as {{ brand: '#3355ff' }}, but got {Values.Describe(value)}.", ErrorTypes.Argument),
         };
 
-        private static void Flatten(Dictionary<string, object> map, string prefix, List<string> lines)
+        private static void Flatten(ScriptMap map, string prefix, List<string> lines)
         {
             foreach (var kv in map)
             {
                 string name = prefix == null ? kv.Key : prefix + "-" + kv.Key;
-                if (kv.Value is Dictionary<string, object> nested) Flatten(nested, name, lines);
+                if (kv.Value is ScriptMap nested) Flatten(nested, name, lines);
                 else lines.Add($"--{name}: {Stylesheets.Format(kv.Value)};");
             }
         }
@@ -156,8 +156,8 @@ namespace KScript.Style
             {
                 if (name.EndsWith("em", StringComparison.Ordinal) && double.TryParse(name.TrimEnd('m', 'e', 'r'), NumberStyles.Float, CultureInfo.InvariantCulture, out double em)) return em * 16;
                 // The stylesheet's own breakpoints change or add to the defaults; the ones it doesn't name stay.
-                var points = new Dictionary<string, object>(DefaultBreakpoints);
-                if (c.Scope != null && c.Scope.TryGet("breakpoints", out object b) && b is Dictionary<string, object> mine)
+                var points = new ScriptMap(DefaultBreakpoints);
+                if (c.Scope != null && c.Scope.TryGet("breakpoints", out object b) && b is ScriptMap mine)
                 {
                     foreach (var point in mine) points[point.Key] = point.Value;
                 }

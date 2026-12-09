@@ -21,7 +21,7 @@ namespace KScript.Auth.Provider
         /// The app calling the token or revocation endpoint, proved the one way its entry allows: its secret (in a
         /// Basic header or the form) or a fresh assertion signed by one of its keys. Throws invalid_client otherwise.
         /// </summary>
-        private ProviderClient Authenticate(AuthRequest auth, Dictionary<string, object> form)
+        private ProviderClient Authenticate(AuthRequest auth, ScriptMap form)
         {
             string header = auth.Header("authorization");
             bool basic = header != null && header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase);
@@ -92,7 +92,7 @@ namespace KScript.Auth.Provider
             lock (Assertions)
             {
                 if (Assertions.Get(seen) is { } earlier && !Expired(earlier)) return false;
-                Assertions.Put(seen, new Dictionary<string, object> { ["expires"] = exp + ClockSkew });
+                Assertions.Put(seen, new ScriptMap { ["expires"] = exp + ClockSkew });
             }
             return true;
         }
@@ -101,7 +101,7 @@ namespace KScript.Auth.Provider
 
         #region The token endpoint
 
-        private ProviderAnswer TokenEndpoint(AuthRequest auth, Dictionary<string, object> form)
+        private ProviderAnswer TokenEndpoint(AuthRequest auth, ScriptMap form)
         {
             ProviderClient client = Authenticate(auth, form);
             string grantType = Text(form, "grant_type");
@@ -112,7 +112,7 @@ namespace KScript.Auth.Provider
             ProviderAnswer Invalid(string why) => BadRequest("invalid_grant", "grant request is invalid");
 
             string key = AuthApp.KeyOf(code);
-            Dictionary<string, object> record = Codes.Take(key);
+            ScriptMap record = Codes.Take(key);
             if (record == null || Expired(record)) return Invalid("not found");
             if (record.ContainsKey("used"))
             {
@@ -121,7 +121,7 @@ namespace KScript.Auth.Provider
                 Codes.Put(key, record);
                 return Invalid("replayed");
             }
-            Codes.Put(key, new Dictionary<string, object>
+            Codes.Put(key, new ScriptMap
             {
                 ["used"] = true, ["client_id"] = record["client_id"], ["subject"] = record["subject"], ["expires"] = Now() + settings.CodeLifetime * 10,
             });
@@ -136,17 +136,17 @@ namespace KScript.Auth.Provider
             string subject = AuthApp.Text(record["subject"]);
             var scopes = AuthApp.Text(record["scope"]).Split(' ');
             if (!Granted(subject, client.Id, scopes)) return Invalid("no grant");
-            Dictionary<string, object> user = FindUser(subject);
+            ScriptMap user = FindUser(subject);
             if (user == null) return Invalid("no account");
 
             double now = Now();
             string accessToken = NewId();
-            Tokens.Put(AuthApp.KeyOf(accessToken), new Dictionary<string, object>
+            Tokens.Put(AuthApp.KeyOf(accessToken), new ScriptMap
             {
                 ["client_id"] = client.Id, ["subject"] = subject, ["scope"] = record["scope"], ["issued"] = now, ["expires"] = now + settings.AccessTokenLifetime,
             });
 
-            var claims = new Dictionary<string, object>
+            var claims = new ScriptMap
             {
                 ["iss"] = Issuer,
                 ["sub"] = subject,
@@ -160,23 +160,23 @@ namespace KScript.Auth.Provider
             if (record.GetValueOrDefault("amr") is List<object> amr && amr.Count > 0) claims["amr"] = amr;
             foreach (var (claim, value) in ClaimsFor(user, scopes)) claims[claim] = value;
 
-            return Json(new Dictionary<string, object>
+            return Json(new ScriptMap
             {
                 ["access_token"] = accessToken,
                 ["token_type"] = "Bearer",
                 ["expires_in"] = settings.AccessTokenLifetime,
-                ["id_token"] = Jose.Sign(keys[0], new Dictionary<string, object> { ["typ"] = "JWT" }, claims),
+                ["id_token"] = Jose.Sign(keys[0], new ScriptMap { ["typ"] = "JWT" }, claims),
                 ["scope"] = record["scope"],
             });
         }
 
         /// <summary>The user apps know by this subject, or null.</summary>
-        private Dictionary<string, object> FindUser(string subject) =>
+        private ScriptMap FindUser(string subject) =>
             settings.Subject == "id" ? new UserStore(app).Record(subject)
             : app.Users.FindBy(settings.Subject, subject) is { } user && AuthApp.Text(user.GetValueOrDefault(settings.Subject)) == subject ? user : null;
 
         /// <summary>The user fields each granted scope gives, by claim name; empty ones are left out.</summary>
-        private IEnumerable<KeyValuePair<string, object>> ClaimsFor(Dictionary<string, object> user, IEnumerable<string> scopes)
+        private IEnumerable<KeyValuePair<string, object>> ClaimsFor(ScriptMap user, IEnumerable<string> scopes)
         {
             foreach (string scope in scopes)
             {
@@ -193,11 +193,11 @@ namespace KScript.Auth.Provider
 
         #region Userinfo and revocation
 
-        private ProviderAnswer UserInfoEndpoint(AuthRequest auth, Dictionary<string, object> input)
+        private ProviderAnswer UserInfoEndpoint(AuthRequest auth, ScriptMap input)
         {
             string token = auth.BearerToken ?? (Text(input, "access_token") is string given && auth.Header("authorization") == null ? given : null);
-            Dictionary<string, object> record = token == null ? null : Tokens.Get(AuthApp.KeyOf(token));
-            Dictionary<string, object> user = null;
+            ScriptMap record = token == null ? null : Tokens.Get(AuthApp.KeyOf(token));
+            ScriptMap user = null;
             if (record != null && !Expired(record))
             {
                 string subject = AuthApp.Text(record["subject"]), clientId = AuthApp.Text(record["client_id"]);
@@ -212,12 +212,12 @@ namespace KScript.Auth.Provider
                 refused.Headers["WWW-Authenticate"] = "Bearer realm=\"userinfo\", error=\"invalid_token\"";
                 return refused;
             }
-            var claims = new Dictionary<string, object> { ["sub"] = record["subject"] };
+            var claims = new ScriptMap { ["sub"] = record["subject"] };
             foreach (var (claim, value) in ClaimsFor(user, AuthApp.Text(record["scope"]).Split(' '))) claims[claim] = value;
             return Json(claims);
         }
 
-        private ProviderAnswer RevocationEndpoint(AuthRequest auth, Dictionary<string, object> form)
+        private ProviderAnswer RevocationEndpoint(AuthRequest auth, ScriptMap form)
         {
             ProviderClient client = Authenticate(auth, form);
             string token = Text(form, "token");
