@@ -44,8 +44,9 @@ namespace KScript.Running
                 "<let name=\"result\" value=\"@run('git', args: ['rev-parse', '--short', 'HEAD'], capture)\" />\n<echo>{ $result.output->trim() }</echo>");
 
             // Setup first: Provider's signature names it. Host extends Provider. A project's copy (kscript publish) replaces
-            // Host; Setup and Provider are the package's contract.
-            p.Source("setup.kscript", Embedded("setup.kscript"));
+            // Host; Setup and Provider are the package's contract. A Setup is a handle: builds and providers fill in the
+            // one they are passed, whether kscript run made it or a script did (Setup(name: 'local', root: ...) in a test).
+            p.Source("setup.kscript", Embedded("setup.kscript"), handles: new[] { "Setup" });
             p.Source("provider.kscript", Embedded("provider.kscript"));
             p.Source("host.kscript", Embedded("host.kscript"), replaceable: true);
         }

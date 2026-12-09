@@ -996,6 +996,10 @@ namespace KScript.Runtime
                 }
                 imported.PackageOrigin = source;
                 RunModule(imported);
+                foreach (string handle in source.Handles)
+                {
+                    if (imported.Exports.TryGetValue(handle, out object type) && type is RecordType record) record.IsHandle = true;
+                }
                 foreach (KeyValuePair<string, object> export in imported.Exports)
                 {
                     if (export.Value is UserFunction)
