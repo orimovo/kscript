@@ -306,6 +306,11 @@ public class ErrorReportTests
             Assert.Equal("FileNotFound", error.Type);
             Assert.Contains($"({dir}) no longer exists", error.Message);
             Assert.Throws<KScriptException>(WorkingFolder.Check);
+            // The check kscript serve makes before requests trusts a look for a moment, then looks again, and keeps
+            // looking while the folder is gone.
+            Thread.Sleep(WorkingFolder.CheckEvery + 50);
+            Assert.Throws<KScriptException>(WorkingFolder.CheckNowAndThen);
+            Assert.Throws<KScriptException>(WorkingFolder.CheckNowAndThen);
 
             // Started in a folder that is already gone: the shell's PWD is what kscript remembers.
             string pwd = Environment.GetEnvironmentVariable("PWD");
