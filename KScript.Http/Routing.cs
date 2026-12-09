@@ -324,6 +324,12 @@ namespace KScript.Http
 
         /// <summary>The first route whose path matched, even if its method didn't.</summary>
         public Route PathRoute { get; init; }
+
+        /// <summary>
+        /// Where <see cref="Route"/> is in its table's routes: a table built from the same route files has the same
+        /// route there, so a match need not be searched for twice.
+        /// </summary>
+        public int Index { get; init; } = -1;
     }
 
     /// <summary>The routes of a site, in the order they were declared. The first route that matches wins.</summary>
@@ -353,10 +359,11 @@ namespace KScript.Http
             ScriptMap pathParams = null;
             List<string> allowed = null;
             string[] parts = RoutePattern.PartsOf(path);
-            foreach (Route route in routes)
+            for (int i = 0; i < routes.Count; i++)
             {
+                Route route = routes[i];
                 if (!route.Pattern.TryMatch(parts, out ScriptMap values)) continue;
-                if (route.Allows(method)) return new RouteMatch { Route = route, Parameters = values, PathRoute = route };
+                if (route.Allows(method)) return new RouteMatch { Route = route, Parameters = values, PathRoute = route, Index = i };
                 if (pathRoute == null)
                 {
                     pathRoute = route;
@@ -369,6 +376,18 @@ namespace KScript.Http
             allowed ??= new List<string>();
             if (allowed.Contains("GET") && !allowed.Contains("HEAD")) allowed.Add("HEAD");
             return new RouteMatch { Allowed = allowed, PathRoute = pathRoute, Parameters = pathParams };
+        }
+
+        /// <summary>
+        /// <paramref name="found"/>, a match in <paramref name="from"/>, as this table's: the route at the same place.
+        /// Null unless this table was built from the same route files (as many routes, the same path there).
+        /// </summary>
+        internal RouteMatch Same(RouteMatch found, RouteTable from)
+        {
+            if (found?.Route == null || from == null || from.routes.Count != routes.Count) return null;
+            Route route = routes[found.Index];
+            if (route.Pattern.Path != found.Route.Pattern.Path) return null;
+            return new RouteMatch { Route = route, Parameters = found.Parameters, PathRoute = route, Index = found.Index };
         }
 
         /// <summary>True when a route has this name.</summary>

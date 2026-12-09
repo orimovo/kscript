@@ -335,7 +335,9 @@ namespace KScript.Http
             if (ServesOpenApi && OpenApiPage(path, table) is PageResult docs) return docs;
 
             bool live = PageServer.IsLiveRequest(request);
-            if (table.Match(live ? "GET" : request.Method, path) == null && !IsApiPath(path)) return null;
+            string matchedMethod = live ? "GET" : request.Method;
+            RouteMatch found = table.Match(matchedMethod, path);
+            if (found == null && !IsApiPath(path)) return null;
 
             var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
@@ -346,7 +348,7 @@ namespace KScript.Http
                 }, error.Status), request.Method);
             if (error != null) return error;
             map[RouteRequestFields.Ip.Name] = ClientIp(request);
-            return await HandleOnBigStackAsync(map);
+            return await HandleOnBigStackAsync(map, new MatchHint(found, table, matchedMethod, path));
         }
 
         /// <summary>The client's address: the connection's, or the one a trusted reverse proxy forwards (http.proxy).</summary>
@@ -415,7 +417,7 @@ namespace KScript.Http
         /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
         /// thread pool keeps taking requests.
         /// </summary>
-        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request)
+        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request, MatchHint hint = default)
         {
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -423,7 +425,7 @@ namespace KScript.Http
             if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
                 return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
-            await BigStacks.RunAsync(() => result = HandleHere(request));
+            await BigStacks.RunAsync(() => result = HandleHere(request, hint));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
             List<string> cookies = RequestHooks.Finish(request);
             result?.Cookies.AddRange(cookies);
@@ -571,7 +573,15 @@ namespace KScript.Http
             worker.Fresh = false;
         }
 
-        private PageResult HandleHere(ScriptMap request)
+        /// <summary>The route <see cref="HandleAsync"/> already found for a request, so it isn't searched for again.</summary>
+        private readonly record struct MatchHint(RouteMatch Match, RouteTable Table, string Method, string Path)
+        {
+            /// <summary>The match in a worker's table, when it was built from the same route files and the request is the one matched.</summary>
+            public RouteMatch For(Worker worker, string method, string path) =>
+                Match != null && ReferenceEquals(Table, worker.BuiltFor) && Method == method && Path == path ? worker.Routes.Same(Match, Table) : null;
+        }
+
+        private PageResult HandleHere(ScriptMap request, MatchHint hint = default)
         {
             string method = (string)request["method"];
             string path = Values.ToStr(request["path"]);
@@ -590,7 +600,7 @@ namespace KScript.Http
                 Interpreter interpreter = worker.Interpreter;
                 keep = true;
 
-                RouteMatch match = ctx.Table.Match(method, path);
+                RouteMatch match = hint.For(worker, method, path) ?? ctx.Table.Match(method, path);
                 if (match == null)
                 {
                     return IsApiPath(path) ? ToPage(ctx.ErrorResponse(404, $"No route for {method} {path}."), method) : null;
@@ -723,7 +733,7 @@ namespace KScript.Http
             object json = null;
             string body = Values.ToStr(request.TryGetValue("body", out object b) ? b : string.Empty);
             string type = request["headers"] is ScriptMap h && h.TryGetValue("content-type", out object t) ? Values.ToStr(t) : string.Empty;
-            if (body.Trim().Length > 0 && type.Contains("json", StringComparison.OrdinalIgnoreCase))
+            if (type.Contains("json", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(body))
             {
                 try
                 {
@@ -737,10 +747,8 @@ namespace KScript.Http
             }
             request[RouteRequestFields.Json.Name] = json;
             var input = new ScriptMap(StringComparer.Ordinal);
-            foreach (string part in new[] { "query", "form" })
-            {
-                if (request[part] is ScriptMap values) foreach (var kv in values) input[kv.Key] = kv.Value;
-            }
+            if (request["query"] is ScriptMap query) foreach (var kv in query) input[kv.Key] = kv.Value;
+            if (request["form"] is ScriptMap form) foreach (var kv in form) input[kv.Key] = kv.Value;
             if (json is ScriptMap fields) foreach (var kv in fields) input[kv.Key] = kv.Value;
             request[RouteRequestFields.Input.Name] = input;
             return true;
