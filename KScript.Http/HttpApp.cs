@@ -780,37 +780,44 @@ namespace KScript.Http
         /// <summary>The parameter names a controller can ask for, besides the route's {parameters}.</summary>
         public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
+        /// <summary>The names a route's code is given besides its path parameters, in the order CallController fills them.</summary>
+        private static readonly string[] ControllerNames = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
+
         private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request)
         {
             var parameters = (ScriptMap)request["params"];
             if (route.View != null) return ctx.RenderView(route.View, parameters);
             if (route.RedirectTo != null) return HttpPackage.Redirect(route.RedirectTo, route.RedirectStatus);
 
-            var available = new ScriptMap(parameters, StringComparer.Ordinal)
+            // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
+            var names = new string[ControllerNames.Length + parameters.Count];
+            var values = new object[names.Length];
+            ControllerNames.CopyTo(names, 0);
+            values[0] = request;
+            values[1] = request[RouteRequestFields.Json.Name];
+            values[2] = request["json"] ?? request["body"];
+            values[3] = request["query"];
+            values[4] = request["form"];
+            values[5] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap();
+            values[6] = request[RouteRequestFields.Input.Name];
+            values[7] = request["headers"];
+            values[8] = request["cookies"];
+            int count = ControllerNames.Length;
+            foreach (var kv in parameters)
             {
-                ["request"] = request,
-                ["json"] = request[RouteRequestFields.Json.Name],
-                ["body"] = request["json"] ?? request["body"],
-                ["query"] = request["query"],
-                ["form"] = request["form"],
-                ["files"] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap(),
-                ["input"] = request[RouteRequestFields.Input.Name],
-                ["headers"] = request["headers"],
-                ["cookies"] = request["cookies"],
-            };
-            foreach (var kv in parameters) available[kv.Key] = kv.Value;
+                int at = Array.IndexOf(names, kv.Key, 0, count);
+                if (at < 0) names[at = count++] = kv.Key;
+                values[at] = kv.Value;
+            }
+            if (count < names.Length)
+            {
+                Array.Resize(ref names, count);
+                Array.Resize(ref values, count);
+            }
 
             if (route.Inline != null)
             {
                 Scope scope = route.Scope.Child();
-                var names = new string[available.Count];
-                var values = new object[available.Count];
-                int at = 0;
-                foreach (var kv in available)
-                {
-                    names[at] = kv.Key;
-                    values[at++] = kv.Value;
-                }
                 scope.DeclareFresh(names, values);
                 try
                 {
@@ -825,6 +832,9 @@ namespace KScript.Http
                 }
                 return null;
             }
+
+            var available = new ScriptMap(names.Length, StringComparer.Ordinal);
+            for (int i = 0; i < names.Length; i++) available[names[i]] = values[i];
 
             IEnumerable<string> wanted = route.Controller switch
             {

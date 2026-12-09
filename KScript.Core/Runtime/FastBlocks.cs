@@ -110,6 +110,13 @@ namespace KScript.Runtime
             internal TestNode Test;
             private int misses;
 
+            /// <summary>
+            /// Whether a call's frame can be used again by the next call: 1 when nothing in the body can keep hold of
+            /// it (no lambda inside captures it), -1 when something can, 0 until asked. Kept here, with the compiled
+            /// body, so a lambda made again for each request doesn't look through its body again.
+            /// </summary>
+            internal int FrameKept;
+
             /// <summary>The body given one number, run typed: false (having done nothing) when the typed nodes can't answer.</summary>
             public bool TryNumber(Interpreter interpreter, Scope closure, double value, out object result)
             {
@@ -2316,7 +2323,8 @@ namespace KScript.Runtime
 
                 case MapNode map:
                 {
-                    string[] keys = map.Entries.Select(entry => entry.Key).ToArray();
+                    // Interned, so reading a field by a name written in the code finds it by reference.
+                    string[] keys = map.Entries.Select(entry => entry.Key == null ? null : string.Intern(entry.Key)).ToArray();
                     Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
                     if (map.Entries.Any(entry => entry.KeyExpr != null))
                     {
@@ -2332,6 +2340,16 @@ namespace KScript.Runtime
                                 dict[key] = Ownership.Share(values[i](env));
                             }
                             return dict;
+                        };
+                    }
+                    if (keys.Length > 0 && keys.Distinct(StringComparer.Ordinal).Count() == keys.Length)
+                    {
+                        // Every map this literal makes has the same names, so they share one array of them.
+                        return env =>
+                        {
+                            var made = new object[keys.Length];
+                            for (int i = 0; i < made.Length; i++) made[i] = Ownership.Share(values[i](env));
+                            return ScriptMap.WithSharedNames(keys, made);
                         };
                     }
                     return env =>
@@ -2370,7 +2388,8 @@ namespace KScript.Runtime
                 case MemberNode member:
                 {
                     Expr target = Compile(member.Target, ctx, lex);
-                    string name = member.Name;
+                    // Interned like a map literal's names, so the field is found by reference.
+                    string name = member.Name == null ? null : string.Intern(member.Name);
                     return env =>
                     {
                         object t = target(env);
