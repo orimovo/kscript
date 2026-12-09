@@ -3,7 +3,7 @@
 Runs a KScript project in Docker: an image with kscript and the project in it, and a container for each service the other providers describe (MySQL, Redis), all started together by Docker Compose. There is no Dockerfile to keep by hand: the provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts.
 
 ```sh
-kscript lib add docker
+kscript provider add docker
 ```
 
 ## Use it in an environment

@@ -177,15 +177,18 @@ public static partial class LibCommand
     /// kscript lib update [name[@version]]: moves one library (or every one) to its newest release, or to the version
     /// asked for. One that has never been released moves to the newest commit on its branch.
     /// </summary>
-    private static async Task Update(HttpClient client, ProjectConfig project, Folders folders, string only, VersionRequest wanted, TextWriter output)
+    private static async Task Update(HttpClient client, ProjectConfig project, IReadOnlyDictionary<string, LibraryDependency> recorded, string table,
+        Folders folders, string only, VersionRequest wanted, TextWriter output)
     {
-        var dependencies = project.Libraries.Values.Where(d => only == null || d.Name.Equals(only, StringComparison.OrdinalIgnoreCase)).ToArray();
+        bool providers = table == LibraryDependency.ProvidersTable;
+        string command = providers ? "kscript provider add" : "kscript lib add";
+        var dependencies = recorded.Values.Where(d => only == null || d.Name.Equals(only, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (only != null && dependencies.Length == 0)
-            throw new ProjectConfigException($"{only} is not in kscript.json's libraries. Install it with kscript lib add {only}.");
-        if (dependencies.Length == 0) output.WriteLine("No project libraries to update.");
+            throw new ProjectConfigException($"{only} is not in kscript.json's {table}. Install it with {command} {only}.");
+        if (dependencies.Length == 0) output.WriteLine(providers ? "No providers to update." : "No project libraries to update.");
         foreach (var dependency in dependencies)
         {
-            var source = Source.FromDependency(dependency);
+            var source = providers ? ProviderSource(dependency) : Source.FromDependency(dependency);
             var release = await FindRelease(client, source, wanted);
             string commit = release?.Commit ?? await ResolveCommit(client, source with { Ref = source.Ref ?? "HEAD" });
             string was = dependency.Version ?? dependency.Commit[..7], now = release?.Version ?? commit[..7];
@@ -209,7 +212,7 @@ public static partial class LibCommand
                 throw;
             }
             if (installed) Directory.Delete(aside, recursive: true);
-            ProjectLibraries.Record(project.Directory, updated with { Name = dependency.Name }, replace: true);
+            ProjectLibraries.Record(project.Directory, updated with { Name = dependency.Name }, replace: true, table);
             output.WriteLine($"Updated {dependency.Name} from {was} to {now}.");
         }
     }

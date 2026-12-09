@@ -183,7 +183,7 @@ namespace KScript.Scaffolding
             // The providers the Docker environment uses, installed by name and pinned in kscript.json.
             if (dockerProviders != null)
             {
-                if (dryRun) notes.Add("Note: --dry-run leaves out the providers environments/docker.kscript uses (" + string.Join(", ", dockerProviders) + "), installed with kscript lib add once the project is made.");
+                if (dryRun) notes.Add("Note: --dry-run leaves out the providers environments/docker.kscript uses (" + string.Join(", ", dockerProviders) + "), installed with kscript provider add once the project is made.");
                 else
                 {
                     foreach (string install in DockerMaker.Install(dir, dockerProviders))

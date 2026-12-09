@@ -44,7 +44,7 @@ mv out/KScript out/kscript-full && cp lean/KScriptLean out/kscript
 | `KScript.Language/`, `KScript.LanguageServer/` | The analyzer and editor features, and the LSP server behind `kscript lsp` and `kscript check`. They read what each package registers, so the editor always matches the interpreter. |
 | `KScript.Tests/`, `KScript.Language.Tests/` | xUnit tests for the interpreter and packages, and for the language tools (including contract tests that keep them in step with the packages). |
 | `libraries/` | KScript source libraries published by `orimovo/kscript`. Libraries and providers kept outside this repository, such as the Isolink SDK, live in the repositories [`library-sources.json`](../library-sources.json) lists. |
-| `library-sources.json` | The one list of repositories `kscript lib add` takes libraries and providers from. When a library moves, change it here. |
+| `library-sources.json` | The one list of repositories `kscript lib add` takes libraries from, and the provider namespaces `kscript provider add` reads, such as `kscript` for `kscript/docker`. When a library or provider moves, change it here. |
 | `editors/vscode/` | The VS Code extension. |
 | `samples/scripts/` | Sample scripts. Every sample is a `.kscript` file. |
 | `samples/xml/` | The scripts of `samples/scripts/` in the XML form: the one set of samples kept in XML. |
