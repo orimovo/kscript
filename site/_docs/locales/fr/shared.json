@@ -876,7 +876,6 @@
 "YfV7QiQJcJKNziTW6VA3Jh":"La durée en secondes obtenue en retranchant celle-ci : 1h30m->subtract(45m) donne 45m.",
 "Ygk2pbwsKg91gKK9axNJYE":"<a href=\"../guide/convert.html\">Conversion de formats</a>",
 "YgonED5s3e5ottHEYUVWJC":"La variable qui reçoit la réponse.",
-"Yk1cjtZPZK3hjtMbKhYrun":"Met en forme le nombre (format .NET, N0 par défaut : 1,234).",
 "YpxrubTBjn0ATfCwBxBECG":"Écrit le CSV dans un fichier. Ajoute .csv si le chemin n'a pas d'extension.",
 "YuhDhWx6mp0FR-06hGmxSL":"Exécution des scripts",
 "YulAn38zFraFB5cpFSvQmb":"Le plus grand commun diviseur de deux nombres entiers, exact quelle que soit leur taille.",

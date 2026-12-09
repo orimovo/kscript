@@ -115,7 +115,7 @@ public class WebCoverageTests
         PageResult located = PageServer.ErrorPage(new PageException("it broke") { Location = "bad.html" });
         Assert.Equal(500, located.Status);
         Assert.Contains("bad.html: Page: it broke", located.Body);
-        // A .NET exception shows as a KScript error; its stack trace only with --stack-trace.
+        // A runtime exception shows as a KScript error, never with the runtime's own trace.
         string odd = PageServer.ErrorPage(new InvalidOperationException("odd")).Body;
         Assert.Contains("Error: odd", odd);
         Assert.DoesNotContain("System.InvalidOperationException", odd);
@@ -123,7 +123,7 @@ public class WebCoverageTests
         KScript.Runtime.ErrorReport.StackTrace = true;
         try
         {
-            Assert.Contains("System.InvalidOperationException: odd", PageServer.ErrorPage(new InvalidOperationException("odd")).Body);
+            Assert.DoesNotContain("System.InvalidOperationException", PageServer.ErrorPage(new InvalidOperationException("odd")).Body);
         }
         finally
         {

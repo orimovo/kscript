@@ -424,7 +424,7 @@ echo "{ '22-11-2026'->to_date(dd-MM-yyyy)->format(dddd) } { $uk.example } { $uk.
 | `m`, `mm`, `s`, `ss`, `fff` | Minutes, seconds and milliseconds |
 | `zzz`, `K` | The offset from UTC (`+01:00`) and the time zone (`Z` for UTC) |
 
-Anything else that is a letter goes in quotes, such as `'at' HH:mm`, apart from `T` and `Z`, which stand for themselves in ISO 8601 (`yyyy-MM-ddTHH:mm:ssZ`). Spaces and punctuation are kept as written. A format of one letter is a standard .NET format: `o` is the round-trip ISO 8601 form, and `d` on its own is the short date. A format without quotes can't hold spaces or a `:` when it is an argument; write `'d MMMM yyyy'` and `'HH:mm'` there, or declare it first (`$at: date_format = d MMMM yyyy, HH:mm`).
+Anything else that is a letter goes in quotes, such as `'at' HH:mm`, apart from `T` and `Z`, which stand for themselves in ISO 8601 (`yyyy-MM-ddTHH:mm:ssZ`). Spaces and punctuation are kept as written. A format of one letter is a standard format: `o` is the round-trip ISO 8601 form, and `d` on its own is the short date. A format without quotes can't hold spaces or a `:` when it is an argument; write `'d MMMM yyyy'` and `'HH:mm'` there, or declare it first (`$at: date_format = d MMMM yyyy, HH:mm`).
 
 `.tokens` lists its parts (`['dd', '-', 'MM', '-', 'yyyy']`), `.example` shows Saturday 7 March 2026 at 14:05:09 written that way, and `->parse(text)` reads text written that way. The editor suggests the letters as you type a date format.
 

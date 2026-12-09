@@ -16,7 +16,6 @@
 "MMAv8WatgGWC2JvSzkMtRb":"<strong>KScript: Ejecutar script</strong>",
 "N4SRneyY637VTspxoOvEwr":"<strong>KScript: Recargar lo que Make puede crear</strong>",
 "Nt27q1_VelSkFw9SEFwC_b":"Muestra el registro del servidor de lenguaje. Hacer clic en <strong>KScript</strong> en la barra de estado hace lo mismo.",
-"NzpU1GtHhmnNbK_T7Hdh4E":"El ejecutable <code>kscript</code> que ejecuta el servidor de lenguaje. Déjalo vacío para usar el KScript instalado (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, y después tu <code>PATH</code>). También funciona un <code>KScript.dll</code> de una compilación desde el código fuente (ejecútalo con <code>dotnet</code>). <code>~</code> y <code>${env:NAME}</code> se expanden.",
 "OHHGKMiShpWxCZKvKNLYYH":"Muestra los problemas de todos los archivos de KScript del proyecto, tal como los informa <code>kscript check</code>, no solo los de los archivos abiertos.",
 "OxKIOVlQTVw-JR4ZUrqFj-":"Ejecuta <code>kscript check</code> en todo el proyecto y muestra lo que encuentra en Problemas.",
 "U_T9VYbEGbaUWzcm6ldX-u":"Ejecuta <code>kscript test</code> para el proyecto en una tarea.",
@@ -48,5 +47,6 @@
 "u630Crz7Sl5BrrfdFlfclC":"<strong>KScript: Nuevo proyecto…</strong>",
 "uVxZEA_o86dfxUpVyJUvkg":"Muestra <strong>Ejecutar</strong> encima de un script, <strong>Ejecutar prueba</strong> encima de cada prueba y cuántas veces se usa cada función.",
 "vtE84mfaB7c2CM659I4lzo":"Guarda el script abierto y lo ejecuta en el depurador, deteniéndose en sus puntos de interrupción. <strong>F5</strong> hace lo mismo, y <strong>Depurar</strong> encima de la primera línea de un script. Consulta <a href=\"../guide/debugging.html\">Depuración</a>.",
-"ySQykwmWXnipFCt_aGuCVd":"Todos los comandos y ajustes de la extensión de KScript para VS Code, con sus claves y valores por defecto."
+"ySQykwmWXnipFCt_aGuCVd":"Todos los comandos y ajustes de la extensión de KScript para VS Code, con sus claves y valores por defecto.",
+"zMsRTI-kNlsb_tf0z8ggfv":"El ejecutable <code>kscript</code> que ejecuta el servidor de lenguaje. Déjalo vacío para usar el KScript instalado (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code> y después tu <code>PATH</code>). También sirve un kscript compilado desde el código fuente. <code>~</code> y <code>${env:NAME}</code> se expanden."
 }
