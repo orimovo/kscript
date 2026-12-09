@@ -8,7 +8,7 @@ using KScript.Projects;
 namespace KScript.Testing
 {
     /// <summary>
-    /// <c>kscript test [file-or-folder]... [--all | --failed] [--filter text] [--timeout seconds] [--junit file] [--compact]</c>:
+    /// <c>kscript test [file-or-folder]... [--all | --failed] [--filter text] [--timeout seconds] [--junit file] [--compact] [--parallel [workers]]</c>:
     /// runs test files and prints each result (with --compact, each file and only the failed tests). With no paths it runs the tests of the current project (the folder of the
     /// nearest kscript.json), or of the current folder. In a project it runs only the tests that a change since the last
     /// run can affect (see <see cref="TestSelection"/>), unless --all is given, files or --filter are named, or CI is
@@ -47,6 +47,7 @@ namespace KScript.Testing
             for (int i = 0; i < args.Length && first == null; i++)
             {
                 if (args[i] is "--filter" or "-f" or "--timeout" or "--junit") i++;
+                else if (args[i] is "--parallel" or "-p" && i + 1 < args.Length && args[i + 1].Length > 0 && args[i + 1].All(char.IsAsciiDigit)) i++;
                 else if (!args[i].StartsWith('-')) first = args[i];
             }
             string start = first == null ? cwd : Path.GetFullPath(Path.Combine(cwd, first));
@@ -61,16 +62,24 @@ namespace KScript.Testing
             }
         }
 
+        /// <summary>Where a worker (<c>kscript test --worker</c>) reads the files to run: the console, unless a test gives another.</summary>
+        internal static Func<TextReader> WorkerInput = () => Console.In;
+
         private static int RunTests(string[] args, TextWriter output, TextWriter error, CancellationToken cancellation, bool? color, string cwd)
         {
             // Tests hash passwords at the lowest cost, as Laravel's test settings do, unless the run says otherwise.
             if (Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing) == null)
                 Environment.SetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing, "1");
+            // A worker of a parallel run: it takes its files and settings from the run that started it.
+            if (args.Length == 1 && args[0] == TestWorkers.WorkerFlag) return TestWorkers.Serve(WorkerInput(), output, cancellation);
             var paths = new List<string>();
             var settings = new TestRunSettings { Cancellation = cancellation, BaseDirectory = cwd };
             string junit = null;
             bool runAll = false, failedOnly = false, changed = false, watch = false, compact = false;
             string changedBase = null;
+            // --parallel [workers] or --no-parallel; null leaves it to test.parallel in kscript.json.
+            bool? parallel = null;
+            int? workers = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -118,12 +127,28 @@ namespace KScript.Testing
                     case "--compact":
                         compact = true;
                         break;
+                    case "--parallel":
+                    case "-p":
+                        parallel = true;
+                        // The number of workers is optional: the next word is one when it is a whole number.
+                        if (i + 1 < args.Length && args[i + 1].Length > 0 && args[i + 1].All(char.IsAsciiDigit))
+                        {
+                            if (!int.TryParse(args[++i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < 1)
+                                return Fail(error, "--parallel takes a number of workers of 1 or more, e.g. --parallel 4 (or nothing, for one per CPU core).");
+                            workers = n;
+                        }
+                        break;
+                    case "--no-parallel":
+                        parallel = false;
+                        workers = null;
+                        break;
                     case "--help":
                     case "-h":
                         output.WriteLine("Usage: " + Usage);
                         output.WriteLine("Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests.");
                         output.WriteLine("In a project, runs only the tests a change since the last run can affect. --all runs every test; --failed runs the tests that failed last time;");
                         output.WriteLine("--changed runs the tests git's uncommitted changes (or the changes since a base, such as --changed master) can affect; --watch runs again as you save, only the tests a change can affect.");
+                        output.WriteLine("--parallel runs the files across worker processes, one per CPU core (or --parallel 4 for four); test.parallel in kscript.json turns it on by default and --no-parallel off.");
                         return 0;
                     default:
                         if (arg.StartsWith("--", StringComparison.Ordinal)) return Fail(error, CliFlags.Retired("test", arg) ?? CliReference.UnknownOption("test", arg));
@@ -133,6 +158,12 @@ namespace KScript.Testing
             }
 
             if ((runAll ? 1 : 0) + (failedOnly ? 1 : 0) + (changed ? 1 : 0) > 1) return Fail(error, "Use one of --all, --failed and --changed.");
+            if (parallel == null && ParallelSetting(paths, cwd) is TestSettings fromProject && fromProject.Parallel)
+            {
+                parallel = true;
+                workers = fromProject.Workers;
+            }
+            int workerCount = parallel == true ? workers ?? TestWorkers.DefaultCount : 1;
             bool namedFiles = paths.Any(p => File.Exists(Path.Combine(cwd, p)));
 
             if (paths.Count == 0)
@@ -198,11 +229,36 @@ namespace KScript.Testing
             }
             var clock = Stopwatch.StartNew();
             var results = new List<TestFileResult>();
-            foreach (string file in files)
+            int ranIn = 1;
+            if (workerCount > 1)
             {
-                string display = Path.GetRelativePath(settings.BaseDirectory, file).Replace('\\', '/');
-                if (display.StartsWith("..", StringComparison.Ordinal)) display = file;
-
+                // Parallel: workers run the files, and each file's results are shown here as they come back, in order.
+                var setup = new TestWorkerSetup
+                {
+                    BaseDirectory = settings.BaseDirectory,
+                    Filter = settings.Filter,
+                    Timeout = settings.Timeout,
+                    ProjectRoot = settings.Selection?.ProjectRoot,
+                    Mode = settings.Selection?.Mode ?? TestSelectionMode.All,
+                    ChangedBase = settings.Selection?.Mode == TestSelectionMode.Changed ? changedBase ?? string.Empty : null,
+                };
+                try
+                {
+                    ranIn = TestWorkers.Run(files, settings, setup, workerCount, result =>
+                    {
+                        var lines = new StringWriter { NewLine = output.NewLine };
+                        foreach (TestResult r in result.Tests) PrintResult(lines, style, r, compact);
+                        Show(result, lines);
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                    error.WriteLine("Stopped.");
+                    return 130;
+                }
+            }
+            else foreach (string file in files)
+            {
                 // A file's results are collected, then shown under a PASS or FAIL label, as Pest and artisan test do.
                 var lines = new StringWriter { NewLine = output.NewLine };
                 TestFileResult result;
@@ -216,8 +272,15 @@ namespace KScript.Testing
                     error.WriteLine("Stopped.");
                     return 130;
                 }
+                Show(result, lines);
+            }
+
+            void Show(TestFileResult result, StringWriter lines)
+            {
                 results.Add(result);
-                if (result.NotRun) continue;
+                if (result.NotRun) return;
+                string display = Path.GetRelativePath(settings.BaseDirectory, result.Path).Replace('\\', '/');
+                if (display.StartsWith("..", StringComparison.Ordinal)) display = result.Path;
 
                 if (result.Error != null)
                 {
@@ -227,7 +290,7 @@ namespace KScript.Testing
                 else if (result.Tests.Count == 0)
                 {
                     // With --filter, files without a match are left out of the output, as are files whose tests all stayed the same.
-                    if (!string.IsNullOrEmpty(settings.Filter) || result.Unchanged > 0) continue;
+                    if (!string.IsNullOrEmpty(settings.Filter) || result.Unchanged > 0) return;
                     lines.WriteLine(style.Dim("  (no tests in this file)"));
                 }
 
@@ -263,6 +326,7 @@ namespace KScript.Testing
             int failedFiles = results.Count(r => r.Failed);
             int notRun = results.Count(r => r.NotRun);
             output.WriteLine($"  {style.Gray("Files:")}    {(failedFiles > 0 ? style.Apply($"{failedFiles} failed", "1;31") + ", " : string.Empty)}{(notRun > 0 ? style.Dim($"{notRun} unchanged") + ", " : string.Empty)}{results.Count} total{(brokenFiles > 0 ? $" ({brokenFiles} could not run)" : string.Empty)}");
+            if (ranIn > 1) output.WriteLine($"  {style.Gray("Parallel:")} {ranIn} workers");
             output.WriteLine($"  {style.Gray("Duration:")} {clock.Elapsed.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)}s");
 
             if (junit != null)
@@ -297,6 +361,21 @@ namespace KScript.Testing
                 return 1;
             }
             return failed == 0 && brokenFiles == 0 ? 0 : 1;
+            }
+        }
+
+        /// <summary>The test settings of the project around the first path (or the current folder), for test.parallel.</summary>
+        private static TestSettings ParallelSetting(List<string> paths, string cwd)
+        {
+            string start = paths.Count == 0 ? cwd : Path.GetFullPath(Path.Combine(cwd, paths[0]));
+            if (File.Exists(start)) start = Path.GetDirectoryName(start);
+            try
+            {
+                return Directory.Exists(start) ? ProjectConfig.FindAndLoad(start)?.Test : null;
+            }
+            catch (ProjectConfigException)
+            {
+                return null;
             }
         }
 
