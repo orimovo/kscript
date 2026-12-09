@@ -161,7 +161,7 @@
     "bench": {
       "kicker": "Benchmarks",
       "title": "Quick to serve, measured in the open",
-      "lede": "Requests per second for the same three pages, served by KScript, PHP and FastAPI on the same {cores}-core machine. A longer bar is more requests answered. Node.js and Go ran in the same test, and their numbers are in the full results.",
+      "lede": "Requests per second for the same three pages, served by KScript, PHP and FastAPI on the same {cores}-core machine. A longer bar is more requests answered. Node.js ran in the same test, and its numbers are in the full results.",
       "page": {
         "hello": "A short text reply",
         "api": "A small JSON object built from the address",
@@ -205,7 +205,7 @@
   },
   "benchmarks": {
     "title": "Benchmarks",
-    "description": "How fast kscript serve answers web pages next to PHP, FastAPI, Node.js and Go: every result, how it was run, and the fine print.",
+    "description": "How fast kscript serve answers web pages next to PHP, FastAPI and Node.js: every result, how it was run, and the fine print.",
     "lede": "Every result from the latest run of <a href=\"{code}\">benchmarks/web</a>: the same three pages served by each server in turn on one machine, measured with wrk.",
     "page_kicker": "Measured on {date}",
     "setups": "How each server was set up",
@@ -214,7 +214,7 @@
     "results": "Every result from the run",
     "server": "Server",
     "memory": "Memory",
-    "table_key": "Requests per second, with the median and 99th-percentile response times under each figure. Memory is what the server's processes held at the end of the run.",
+    "table_key": "Requests per second, with the median and 99th-percentile response times under each figure. Memory is what all of the server's processes held together at the end of the run, with the number of processes under it: KScript is one process, while Node.js as a cluster runs a worker process per core plus the one that starts them. Best marks the most requests per second, the lowest 99th-percentile time and the least memory in each column.",
     "how": "How it was run",
     "when": "Date",
     "machine": "Machine",
@@ -223,10 +223,13 @@
     "fine_print": "The fine print",
     "legal_synthetic": "These figures come from one run of synthetic tests on three small pages, with the load generator on the same machine as the server. They are not a promise of how any real application will perform. Results change with hardware, operating system, settings, network and workload, so measure your own app before you rely on them.",
     "legal_fair": "Each server was set up the way its own documentation suggests for production, with the settings listed above. <a href=\"{code}\">All of the code and settings are public</a>, so anyone can check them or run the test again. If you think a server is set up unfairly, <a href=\"{issues}\">open an issue</a> and we will look at it and run the test again.",
-    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx and other names here are trademarks of their owners. They are named only to compare like with like, and no endorsement by or link with their owners is implied.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, nginx and other names here are trademarks of their owners. They are named only to compare like with like, and no endorsement by or link with their owners is implied.",
     "variant": {
       "cluster": "one process per core",
       "single": "one process"
-    }
+    },
+    "best": "Best",
+    "processes_one": "1 process",
+    "processes_many": "{count} processes"
   }
 }

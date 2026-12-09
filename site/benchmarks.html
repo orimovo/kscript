@@ -31,6 +31,7 @@
             </tr>
           </thead>
           <tbody>
+            <let name="least_memory" value="$bench.servers->map(fn(s) => $s.memory_mb)->min()" />
             <for each="s" in="$bench.servers">
               <tr class="{$s.id == 'kscript' ? 'is-ks' : ''}">
                 <th scope="row">
@@ -39,12 +40,26 @@
                 </th>
                 <for each="p" in="$bench.pages">
                   <let name="r" value="$s.results[$p.id]" />
+                  <let name="most_rps" value="$bench.servers->map(fn(o) => $o.results[$p.id].rps)->max()" />
+                  <let name="least_p99" value="$bench.servers->map(fn(o) => $o.results[$p.id].p99)->min()" />
                   <td>
-                    <span class="bench-rps">{@format_number($r.rps)} <small>{@t('benchmarks.rps')}</small></span>
-                    <span class="bench-sub">{@format_number($r.p50, 1)} / {@format_number($r.p99, 1)} ms</span>
+                    <span class="bench-rps {$r.rps == $most_rps ? 'is-best' : ''}">
+                      <if test="$r.rps == $most_rps"><span class="bench-best">{@t('benchmarks.best')}</span></if>
+                      {@format_number($r.rps)} <small>{@t('benchmarks.rps')}</small>
+                    </span>
+                    <span class="bench-sub">
+                      {@format_number($r.p50, 1)} / <span class="{$r.p99 == $least_p99 ? 'is-best' : ''}">{@format_number($r.p99, 1)}</span> ms
+                      <if test="$r.p99 == $least_p99"><span class="bench-best">{@t('benchmarks.best')}</span></if>
+                    </span>
                   </td>
                 </for>
-                <td><span class="bench-rps">{@format_number($s.memory_mb)} <small>MB</small></span></td>
+                <td>
+                  <span class="bench-rps {$s.memory_mb == $least_memory ? 'is-best' : ''}">
+                    <if test="$s.memory_mb == $least_memory"><span class="bench-best">{@t('benchmarks.best')}</span></if>
+                    {@format_number($s.memory_mb)} <small>MB</small>
+                  </span>
+                  <span class="bench-sub">{$s.processes == 1 ? @t('benchmarks.processes_one') : @t('benchmarks.processes_many', { count: $s.processes })}</span>
+                </td>
               </tr>
             </for>
           </tbody>
