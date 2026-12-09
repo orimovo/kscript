@@ -24,6 +24,16 @@ namespace KScript.Projects
         /// <summary>The port the docs are served on; null picks 4180, or a free port if that is in use.</summary>
         public int? DocsPort { get; set; }
         public DockerServeSettings Docker { get; } = new DockerServeSettings();
+
+        /// <summary>
+        /// serve.restart: on_failure runs the site in a child process and starts it again when it crashes; no serves it
+        /// in kscript's own process. Null (not set) is on_failure in production and no elsewhere.
+        /// </summary>
+        public string Restart { get; set; }
+
+        public const string OnFailure = "on_failure";
+
+        public const string No = "no";
     }
 
     /// <summary>How kscript serve launches the project's Docker Compose service.</summary>

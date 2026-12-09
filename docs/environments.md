@@ -42,7 +42,7 @@ Keep one environment per file in `environments/`, named for it: `environments/pr
 | `as:` | `script` (runs and ends, the default), `site` (`kscript serve`) or `service` (keeps running) |
 | `port:` | The port a site listens on |
 | `name:` | The name a service runs under |
-| `restart:` | When a service starts again: `no`, `on_failure` (the default), `always` or `unless_stopped` |
+| `restart:` | When a service starts again: `no`, `on_failure` (the default), `always` or `unless_stopped`. Docker follows it. On this machine (`Host`), a site is started again after a crash in production, as `serve.restart` says (see [Staying up](http.md#staying-up)) |
 | `entry:` | A script to run instead of the project's main script |
 | `args:` | The arguments the entry script gets, as a list |
 | `reload` | Start again when a file changes |

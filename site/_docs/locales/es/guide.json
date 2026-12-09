@@ -253,6 +253,7 @@
 "GsAmNe5x_yzbousV0VBxA2":"<a href=\"guide/http.html#uploaded-files\">Archivos subidos</a>",
 "GtXTQ1lCvbMgZFNmFCSu-U":"<a href=\"guide/upgrading/statements-that-were-renamed.html\">Sentencias que se renombraron</a>",
 "H-xZOoykBdi1eefPUgJ_Sl":"<a href=\"guide/getting-started/packages.html\">Paquetes</a>",
+"HPrNU7PcsZ_Pq-EjA8G4uq":"<a href=\"guide/http.html#health-checks\">Comprobaciones de estado</a>",
 "HU7FN6jbyZY2oENLHr7Ngt":"<a href=\"guide/code-format/converting.html\">Conversión</a>",
 "Hn0u0Z74x772kC3XpUPP4P":"Contenido",
 "HoGv7T3CC4KnUwWqFC_imU":"<a href=\"guide/shapes/cells-that-fit-anything-blank.html\">Celdas que encajan con cualquiera: blank</a>",
@@ -283,6 +284,7 @@
 "Jf13e-x1lsbKQjeYUBpt-v":"<a href=\"guide/language.html#throw-with-a-value-and-a-cause\">Lanzar con un valor y una causa</a>",
 "Jlfnqa_FtvmEHtw3pTakB-":"<a href=\"guide/web.html#how-saves-are-checked\">Cómo se comprueban los guardados</a>",
 "JoHJ5EOopMiJfxndFzxiLg":"<a href=\"guide/projects.html#the-setup-wizard\">El asistente de configuración</a>",
+"Ju_CuvekL5rDOHKlBmpICB":"<a href=\"guide/http/staying-up.html\">Mantenerse en línea</a>",
 "K7BCqEJ8Vgb0dgJt8BjhRx":"<a href=\"guide/handling-errors.html#queues\">Colas</a>",
 "KHQazr7XQpVzbkbWe9Nre4":"<a href=\"guide/handling-errors.html#when-kscript-itself-fails\">Cuando falla el propio KScript</a>",
 "KOtWt71AUuuSn4AaSb5z0Q":"<a href=\"guide/auth/users.html\">Usuarios</a>",
@@ -328,9 +330,11 @@
 "MoMixQEg-2hyyta3t1JhZ2":"<a href=\"guide/convert/both-at-once.html\">Ambos a la vez</a>",
 "MtRSLS5EkpIIbWuoozjHe-":"<a href=\"guide/errors/ks1003.html\">KS1003</a>",
 "Mupv33zRVrlODxKja_qNlU":"<a href=\"guide/errors/ks5015.html\">KS5015</a>",
+"N-6fO7BEtroYTKEcZpnjR8":"<a href=\"guide/http.html#hearing-about-errors\">Enterarse de los errores</a>",
 "N0ag07Z38pN_BCl-aEUPoj":"<a href=\"guide/timings.html#phases\">Fases</a>",
 "NAIO0kfDvFZ-A-WXO8gLbd":"<a href=\"guide/queues.html#queues-and-connections\">Colas y conexiones</a>",
 "NE9Bo1PKLMOZJ4MoZCPZAO":"<a href=\"guide/install.html#building-from-source\">Compilar desde el código fuente</a>",
+"NKL1Kq3FGDdlXjigsO8BJy":"<a href=\"guide/http.html#when-memory-runs-low\">Cuando queda poca memoria</a>",
 "NOTQgaaNH9abzpflqjJ2W6":"<a href=\"guide/agents/watching.html\">Observar cambios</a>",
 "NTmm5LXEWun_qsnGf8bz5J":"<a href=\"guide/code-format/doc-comments.html\">Comentarios de documentación</a>",
 "NV57Bw6DdjVyOli2daeLPI":"<a href=\"guide/types/date-formats.html\">Formatos de fecha</a>",
@@ -808,6 +812,7 @@
 "wIrfC5EOr6oNNmVdDWMbMx":"<a href=\"guide/data.html#relations-in-conditions\">Relaciones en condiciones</a>",
 "wNlqN3cG3LOBo0CPqiC3yu":"<a href=\"guide/sequences/every-order-permutations.html\">Cada orden: permutations</a>",
 "wVlGAS4B2QTxfRQLnSrvy3":"<a href=\"guide/projects.html#restoring-a-projects-libraries\">Restaurar las bibliotecas de un proyecto</a>",
+"wf0ENnUvS_9qUxim5vgzdO":"<a href=\"guide/http.html#starting-again-after-a-crash\">Volver a iniciarse tras un fallo</a>",
 "wgU8zSjnxG_SCQvNTHR6bq":"<a href=\"guide/graphs.html#edges-that-carry-more-than-a-number\">Aristas que llevan algo más que un número</a>",
 "whrP89CSBAfI-1yTH7YhzE":"<a href=\"guide/language.html#enums-and-consts\">Enumeraciones y constantes</a>",
 "wo1jtmvS_ve2gn3fgvJVWX":"<a href=\"guide/storage.html#writing-files\">Escribir archivos</a>",
@@ -856,5 +861,6 @@
 "zgEjvofj8WYooS15He-p2i":"<a href=\"guide/environments.html#providers-provide-and-without\">Proveedores: provide() y without()</a>",
 "zjThmdTRP_qSS3mPEtv9sZ":"<a href=\"guide/web.html#components-and-includes\">Componentes e inclusiones</a>",
 "zs1Bclpv2Vl9vrb-shIWZG":"<a href=\"guide/queues/managing-queues.html\">Gestionar colas</a>",
-"zt008ZaWhiVnGa3E9GZZ6J":"<a href=\"guide/shapes/stamping-a-mask-repeated.html\">Estampar una máscara: repeated</a>"
+"zt008ZaWhiVnGa3E9GZZ6J":"<a href=\"guide/shapes/stamping-a-mask-repeated.html\">Estampar una máscara: repeated</a>",
+"zymZ9TAq1beMmBF_4_UfQD":"<a href=\"guide/http.html#your-own-error-page\">Tu propia página de error</a>"
 }

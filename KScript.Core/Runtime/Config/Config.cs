@@ -473,6 +473,9 @@ namespace KScript.Runtime
             this.options = options ?? new ConfigOptions();
         }
 
+        /// <summary>The folder the settings were read for: the project's.</summary>
+        internal string Directory => directory;
+
         /// <summary>The shared $config of a run, made on first use from the host's options.</summary>
         public static ConfigValue For(KScriptHost host, string directory)
         {

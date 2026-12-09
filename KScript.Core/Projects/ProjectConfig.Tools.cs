@@ -39,6 +39,11 @@ namespace KScript.Projects
                     case "docker":
                         ReadDockerServe(p.Value, config);
                         break;
+                    case "restart":
+                        string restart = String(p.Value, "serve.restart", config);
+                        if (restart is ServeSettings.OnFailure or ServeSettings.No) config.Serve.Restart = restart;
+                        else if (restart != null) config.Errors.Add($"serve.restart should be on_failure or no, not '{restart}'.");
+                        break;
                     default:
                         config.Warnings.Add(SettingsSections.Serve.Unknown(p.Name));
                         break;

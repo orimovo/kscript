@@ -387,7 +387,7 @@ These error types are built in, so `throw Forbidden "Admins only"` works without
 
 Give an error type a status of its own with `error PaymentFailed(status: 402)`. Unlike `@abort()`, these are ordinary errors, so a `try` in the controller can still catch them. An error without a status answers `500`, with the file and line.
 
-While you work on a site, a `500` shows the error's message, file and line, as JSON on API routes, and the server log shows it too. In production (`kscript serve --env production`, or `KSCRIPT_ENV=production`) the answer is only `Something went wrong on our side. Please try again later.`, and the details go to the server's log. Errors with a status of their own, and `@abort()`, say the same in both.
+While you work on a site, a `500` shows the error's message, file and line, as JSON on API routes, and the server log shows it too. In production (`kscript serve --env production`, or `KSCRIPT_ENV=production`) the answer is only `Something went wrong on our side. Please try again later.`, or your own [`_500.html`](#your-own-error-page) on a page, and the details go to the server's log. Errors with a status of their own, and `@abort()`, say the same in both. [Staying up](#staying-up) says what else happens when something fails, and how to hear about it.
 
 A request whose body can't be read answers `413` when it is over a size or field limit, and `400` when it is cut short or isn't what its `Content-Type` says, as JSON on API paths.
 
@@ -916,6 +916,109 @@ Scripts you run yourself, tests and queue workers can call anything.
 **CORS with cookies needs a list of sites.** `"credentials": true` with `"origins": ["*"]` (the default) would let any website make requests as the person signed in, so it is a settings error, and `kscript serve` won't start with it. List the sites that may.
 
 `kscript serve` also warns when it listens where other computers can reach it outside production, where visitors see each error's file and line, and when production runs without `KSCRIPT_SECRET`.
+
+## Staying up
+
+A site that a business runs has to keep answering when something goes wrong. `kscript serve` is built so that one failure stays one failure:
+
+- **An error fails only its own request.** Whatever goes wrong while a route, page or live action answers (an error nothing catches, a bug in kscript itself, a request that runs out of time or steps), that visitor gets a `500` (or a `503` for time), the log says what happened, and every other request carries on as before. The request's worker is thrown away, so nothing it changed is seen by the next one.
+- **Deep recursion is stopped, not fatal.** A function that calls itself too deeply ends with a `Limit` error at 200 calls deep in a request, on threads with room for far more, so it can't overflow the stack.
+- **A request can't run the server out of memory** while it is the one asking for more ([below](#when-memory-runs-low)).
+- **If the server stops anyway, it starts again**, in production, by itself ([below](#starting-again-after-a-crash)).
+
+The sections below are what you can add to that: your own error page, somewhere to send errors, and a health check for whatever watches the server.
+
+### Your own error page
+
+In production, a page or route that fails shows `_500.html` from the site folder when there is one, with a `500` status, instead of the plain `500 Internal Server Error` page. It is drawn like any page, so it can use the site's layout, components and `$request`:
+
+```html
+<!-- _500.html -->
+<layout path="_layout.html" title="Something went wrong">
+  <h1>Sorry, that didn't work</h1>
+  <p>We have been told, and we are looking at it. <a href="/">Back to the home page</a></p>
+</layout>
+```
+
+It never shows the error, which is in the log. API routes still answer JSON, and while you work on the site you see the error itself, with its file and line, instead of the page. If drawing `_500.html` fails too (its layout is what broke), the plain page is sent and the log says so. `_404.html` is the page for addresses the site has nothing at, in the same way.
+
+### Hearing about errors
+
+Every failure, in development and production, also goes to the log providers in `$config.logging`, as an `error` entry in the `http` category. Its message is the request and the error (`GET /checkout failed: the payment service didn't answer`), and its fields are the request's `method`, `path` and `status`, the error's `type`, `file` and `line`, and the `calls` it came up through. With no providers in the settings, the server log is the only place it goes.
+
+Give each provider `level: 'error'` to send only errors to it, while scripts' own `$log` entries go wherever they went before:
+
+```jsonc
+// kscript.json
+{
+  "config": {
+    "logging": {
+      "providers": [
+        { "type": "file", "path": "logs/app.log", "format": "json" },                        // everything, as before
+        { "type": "sentry", "level": "error", "environment": "production" },                 // each error as a Sentry event
+        { "type": "http", "level": "error", "url": "https://hooks.example.com/kscript" },    // a webhook: a JSON array of entries
+        { "type": "mail", "level": "error", "to": "ops@example.com" }                         // one email, at most every 5 minutes
+      ]
+    }
+  }
+}
+```
+
+- **`sentry`** sends each entry as a Sentry event, with the error's type, file and line as its exception and the request as its `request`. The project's DSN comes from the `SENTRY_DSN` environment variable (`dsn_env` names another), so the key isn't in kscript.json. `environment` and `release` tag the events.
+- **`http`** posts the entries to a URL as a JSON array, `batch` at a time (20 by default). `headers` adds headers, such as `{ Authorization: 'Bearer ...' }`.
+- **`mail`** gathers entries into one email, sent through `config.mail` like `@send_mail`, at most once every `every` (`5m` by default), so a burst of errors is one email rather than hundreds. `to` takes an address or a list, and `subject` replaces the one made from the first error.
+- **`file`** and **`console`** work as they do for scripts ([Logging](language.md#logging-log)).
+
+The server only queues each failure. A thread of its own, started by the first one, hands them to the providers, so a slow webhook or mail server never holds a visitor up. At most 1,000 wait to be sent; when errors come faster than that, the rest are counted, and the next entry has a `left_out` field saying how many. What is queued when the server stops is sent before it ends.
+
+### When memory runs low
+
+Each request's interpreter looks at how much it has allocated every 1,024 steps. Each time it has allocated another 64 MB, it checks how full memory was at the last garbage collection. When the machine, or the container's memory limit, is above 90% full, the request still asking for more is stopped with a `Limit` error, which answers `500` and is reported like any other, and what it held is freed:
+
+```text
+Limit: The server was nearly out of memory, so this request was stopped while it was still asking for more (it had allocated 1,216 MB).
+```
+
+Without this, the system would end the whole server to get its memory back, and every visitor would lose their request. Ordinary requests never come near 64 MB, so they never look, and the check costs a few nanoseconds.
+
+### Starting again after a crash
+
+A few things can still end the server's process: the system ending it to get memory back, a stack overflow inside kscript itself, or a bug in kscript. In production, `kscript serve` starts the site in a process of its own and looks after it, so the site comes back by itself:
+
+```text
+   ERROR  The site stopped unexpectedly. Starting it again in 1 second.
+          Limit: The system stopped the site, most likely because the machine ran out of memory.
+```
+
+The first time it starts again at once (after a second). If it keeps stopping, the wait doubles each time, up to 30 seconds, so a site that can't start doesn't use the machine up trying. Once it has stayed up for a minute, the wait goes back to a second. A site started again doesn't apply migrations a second time (`--migrate`).
+
+Only a crash starts it again. Stopping the server (Ctrl+C, `SIGTERM`, `docker stop`) stops both processes, and a mistake kscript reports before it serves, such as a wrong setting or a port in use, ends `kscript serve` with that error, as it would without the supervisor. When kscript itself crashed, what the runtime said goes into a [crash report](handling-errors.md) instead of the log, and the log names the file.
+
+The process that looks after the site does nothing else: requests never pass through it, it holds a few megabytes, and the site's output and errors come through as before. Outside production it is off, so a crash while you work stops the server where you can see it. `serve.restart` in kscript.json turns it on or off anywhere:
+
+```json
+{ "serve": { "restart": "no" } }
+```
+
+| `serve.restart` | What it does |
+| --- | --- |
+| `on_failure` | Starts the site again after a crash. The default in production. |
+| `no` | Serves in `kscript serve`'s own process, with nothing to start it again. The default everywhere else. |
+
+`kscript serve` itself ending (the machine restarting, someone ending it) is for what runs it: a [run environment](environments.md)'s `restart:` (which Docker follows), systemd's `Restart=always`, or your platform's own restart setting. Compiled sites (`kscript compile`) look after themselves in the same way.
+
+### Health checks
+
+Every `kscript serve` answers `GET /_health` with `200` and `{"status":"ok"}` while it is up and answering requests, for a load balancer, a container's health check or an uptime monitor. It runs no script, isn't in the request log, and is never cached:
+
+```yaml
+# compose.yaml
+healthcheck:
+  test: ["CMD", "curl", "-f", "http://localhost:8080/_health"]
+  interval: 10s
+```
+
+Like `/_api`, addresses starting with `/_` are kscript's own, so a route can't use `/_health`.
 
 ## API docs: OpenAPI
 

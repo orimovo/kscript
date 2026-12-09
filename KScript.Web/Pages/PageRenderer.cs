@@ -26,6 +26,12 @@ namespace KScript.Pages
 
         /// <summary>For static files: the file to send instead of <see cref="Body"/>.</summary>
         public string FilePath { get; set; }
+
+        /// <summary>
+        /// The error this answer is for, when the site failed (a 500, or a request that ran out of time): the server
+        /// sends it to the log providers and, in production, answers a page's failure with the site's _500.html.
+        /// </summary>
+        public Exception Failure { get; set; }
     }
 
     /// <summary>Thrown by &lt;respond&gt; to stop rendering and send a specific response.</summary>

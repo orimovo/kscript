@@ -1444,6 +1444,7 @@ namespace KScript.Runtime
             stepStop = 0;
             stepDue = 1024;
             stepLimit = long.MaxValue;
+            memoryFrom = memoryLookAt = 0;
         }
 
         internal void Step()
@@ -1488,7 +1489,30 @@ namespace KScript.Runtime
                 Options.Cancellation.ThrowIfCancellationRequested();
                 if (Options.Timeout is TimeSpan limit && DateTime.UtcNow - started > limit)
                     throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", ErrorTypes.Limit);
+                if (Options.ShortLived) WatchMemory();
             }
+        }
+
+        // What this thread had allocated when the request's first look at memory came, and when the next look is due.
+        private long memoryFrom, memoryLookAt;
+
+        /// <summary>
+        /// For an interpreter answering a request: every <see cref="MemoryGuard.Every"/> bytes the thread allocates, it
+        /// stops the request if the server is nearly out of memory (see <see cref="MemoryGuard"/>).
+        /// </summary>
+        private void WatchMemory()
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            if (allocated < memoryLookAt) return;
+            if (memoryLookAt == 0 || allocated < memoryFrom)
+            {
+                // The request's first look (or it moved to another thread): count from here.
+                memoryFrom = allocated;
+                memoryLookAt = allocated + MemoryGuard.Every;
+                return;
+            }
+            memoryLookAt = allocated + MemoryGuard.Every;
+            if (MemoryGuard.Low()) throw MemoryGuard.Stopped(allocated - memoryFrom);
         }
 
         /// <summary>
