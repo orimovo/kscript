@@ -747,6 +747,8 @@ namespace KScript.Runtime
             NotSupportedException n => new KScriptException(InternalErrors.Words(n.Message), ErrorTypes.Platform, n),
             // Not errors: they stop the run, and whoever started it takes them.
             ControlSignal or OperationCanceledException or ThreadInterruptedException => null,
+            // kscript's own exceptions (a page's, a prompt's, a live block's) go on to the code that expects them.
+            _ when ex.GetType().Namespace?.StartsWith("System", StringComparison.Ordinal) != true => null,
             _ => InternalErrors.From(ex),
         };
 

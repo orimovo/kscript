@@ -151,11 +151,11 @@ public class ErrorReportTests
         Assert.Equal("calls.kscript:4:26: Name: Numbers have no method ->length().", error.ToString());
         Assert.Equal(new[]
         {
-            "in total(), called at calls.kscript:9:39",
+            "in @total(), called at calls.kscript:9:39",
             "in fn(row), called by ->map() at calls.kscript:9:24",
-            "in report(), called at calls.kscript:13:12",
-            "in deep(), called at calls.kscript:15:10 (12 times)",
-            "in deep(), called at calls.kscript:18:6",
+            "in @report(), called at calls.kscript:13:12",
+            "in @deep(), called at calls.kscript:15:10 (12 times)",
+            "in @deep(), called at calls.kscript:18:6",
         }, ErrorReport.CallChainText(error, all: false).Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal(16, error.CallChain.Count);
 
@@ -176,15 +176,15 @@ public class ErrorReportTests
         var deep = Assert.Throws<KScriptException>(() => ScriptRunner.Run(chain, path: Path.Combine(Path.GetTempPath(), "chain.kscript")));
         string[] shown = ErrorReport.CallChainText(deep, all: false).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(9, shown.Length);
-        Assert.Equal("in j(), called at chain.kscript:9:12", shown[0]);
+        Assert.Equal("in @j(), called at chain.kscript:9:12", shown[0]);
         Assert.Equal("... and 2 more calls (--stack-trace shows them all)", shown[8]);
         string[] all = ErrorReport.CallChainText(deep, all: true).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(10, all.Length);
-        Assert.Equal("in a(), called at chain.kscript:11:6", all[^1]);
+        Assert.Equal("in @a(), called at chain.kscript:11:6", all[^1]);
 
         // Printed, the calls go under the message; an error outside any function has none.
         string printed = Written(deep).Replace("\r\n", "\n");
-        Assert.Contains("ERROR  chain.kscript:10:16: Name: Numbers have no method ->length().\n          in j(), called at", printed);
+        Assert.Contains("ERROR  chain.kscript:10:16: Name: Numbers have no method ->length().\n          in @j(), called at", printed);
         var top = Assert.Throws<KScriptException>(() => ScriptRunner.Run("echo 1->length()", path: Path.Combine(Path.GetTempPath(), "top.kscript")));
         Assert.Empty(top.CallChain);
         Assert.Equal(string.Empty, ErrorReport.CallChainText(top));

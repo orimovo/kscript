@@ -5,7 +5,7 @@ namespace KScript.Runtime
 {
     /// <summary>
     /// One call an error came up through: the function it left and where that function was called from, such as
-    /// <c>in total(), called at day7.kscript:12:9</c>.
+    /// <c>in @total(), called at day7.kscript:12:9</c>.
     /// </summary>
     public sealed class CallFrame
     {
@@ -107,7 +107,7 @@ namespace KScript.Runtime
         private static string NameOf(UserFunction function)
         {
             string type = function.Receiver is IKObject o ? o.TypeName : null;
-            return type != null ? $"{type}->{function.Name}()" : function.Name + "()";
+            return type != null ? $"{type}->{function.Name}()" : "@" + function.Name + "()";
         }
 
         /// <summary>

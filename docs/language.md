@@ -912,27 +912,24 @@ An error nothing catches is printed as a KScript error, with where it happened a
 When the error happened inside a function, the lines under it say which calls led there, innermost first, each with the function it left and where that function was called from. A function that calls itself is one line with how many times:
 
 ```kscript
-fn total(items) {
-  $sum = 0
-  for item in $items {
-    $sum = $sum + $item->length()   // fails: numbers have no ->length()
-  }
-  return $sum
+fn average(scores: list): number {
+  $total = $scores->sum()
+  return $total / $scores->count()   // fails when a class has no scores
 }
 
-fn report() => [1, 2]->map(fn(row) => total([$row]))
+fn report(classes: list): list => $classes->map(fn(class) => @average($class))
 
-echo report()
+echo @report([[4, 6], []])
 ```
 
 ```text
-   ERROR  app.kscript:4:26: Name: Numbers have no method ->length().
-          in total(), called at app.kscript:9:39
-          in fn(row), called by ->map() at app.kscript:9:24
-          in report(), called at app.kscript:11:6
+   ERROR  app.kscript:3:28: Math: Division by zero in '$total / $scores->count()'.
+          in @average(), called at app.kscript:6:62
+          in fn(class), called by ->map() at app.kscript:6:45
+          in @report(), called at app.kscript:8:6
 ```
 
-The first line is where it broke; `total()` was called from the callback on line 9, which `->map()` called for each row, and `report()` was called on line 11. An error lists the innermost eight calls and counts the rest; `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or `KSCRIPT_STACK_TRACE=1` lists them all, which also works for `kscript serve` and compiled programs.
+The first line is where it broke; `@average()` was called from the callback on line 6, which `->map()` called for each class, and `@report()` was called on line 8. An error lists the innermost eight calls and counts the rest; `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or `KSCRIPT_STACK_TRACE=1` lists them all, which also works for `kscript serve` and compiled programs.
 
 kscript shows every failure this way, in scripts, `kscript serve` error pages, `kscript test` and all the other commands. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on). One kscript didn't expect is an `Internal` error: a bug in kscript, not in the script. It still says where in the script it happened and which built-in failed (`->at() failed: an index was past the end of a list.`), and it saves a crash report, a text file in `~/.kscript/crash-reports` (`%LOCALAPPDATA%\kscript\crash-reports` on Windows) that the message names, to attach when you [report it](https://github.com/orimovo/kscript/issues).
 

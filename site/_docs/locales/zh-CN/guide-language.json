@@ -138,6 +138,7 @@
 "Gg0-b_pUs7SwG5sn9obLms":"<a href=\"#typed-lists-keep-their-item-type\">带类型的列表保留其项类型</a>",
 "Gg_P4GeHaNqMm6ZPYONp4f":"<a href=\"#type-parameters\">类型参数</a>",
 "GnP3ZvNJCivFfi9fGkq5iv":"<a href=\"#values-that-may-be-null\">可能为 null 的值</a>",
+"GprUFpSh1OcWu8c9fjOKX9":"第一行是出错的位置；<code>@average()</code> 从第 6 行的回调中被调用，<code>-&gt;map()</code> 为每个班级调用了这个回调，而 <code>@report()</code> 在第 8 行被调用。错误会列出最内层的八个调用并统计其余调用的数量；<code>--stack-trace</code>（放在脚本路径之前：<code>kscript --stack-trace app.kscript</code>）或 <code>KSCRIPT_STACK_TRACE=1</code> 会列出全部调用，这也适用于 <code>kscript serve</code> 和编译后的程序。",
 "H92hoZHhZnVqZOHmgQJpZ4":"<a class=\"prev\" href=\"../../guide/language/packages.html\"><span>上一页</span>软件包</a><a class=\"next\" href=\"../../guide/language/writing-portable-scripts.html\"><span>下一页</span>编写可移植脚本</a>",
 "HYPMpvZxlNBErS8i__Bl67":"块函数",
 "HjevukLfNFw3YtXRDgupL2":"<code>kscript check</code>和编辑器还会指出不起作用的代码。在编辑器中,这些代码会以淡色显示,并提供快速修复:删除它,或在名称前加上前导<code>_</code>,以表明它被有意标记为未使用(<code>_</code>名称永远不会被报告)。",

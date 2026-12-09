@@ -496,6 +496,7 @@
 "rgrcxaEkJq2uz69rh26nCu":"<a href=\"../../guide/language/control-flow.html\" aria-current=\"page\">제어 흐름</a>",
 "rlXsurosURFDUgzQNbDUQr":"<a href=\"#values-and-methods\">값과 메서드</a>",
 "rocOayxDb2iCMy3fyQ3bif":"<code>overwrite: true</code> 또는 <code>recursive: false</code>로 써도 동작하지만, 편집기는 대신 플래그를 제안합니다(<a href=\"../guide/errors.html#ks6024\">KS6024</a>). 이 수정은 이를 <code>overwrite</code> 또는 <code>not recursive</code>로 다시 씁니다.",
+"rxjEKwbw23Odg2Nhuyh2xI":"첫 줄이 문제가 생긴 곳입니다. <code>@average()</code>은 6번 줄의 콜백에서 호출되었고, 그 콜백은 <code>-&gt;map()</code>가 클래스마다 호출했으며, <code>@report()</code>은 8번 줄에서 호출되었습니다. 오류는 가장 안쪽의 호출 8개를 보여 주고 나머지는 개수만 셉니다. <code>--stack-trace</code>(스크립트 경로 앞에: <code>kscript --stack-trace app.kscript</code>)나 <code>KSCRIPT_STACK_TRACE=1</code>을 쓰면 모두 보여 주며, <code>kscript serve</code>와 컴파일된 프로그램에서도 동작합니다.",
 "rziQP570XqbjlBl6vcjnd4":"<strong>대체 값.</strong> 번역이 없으면 <code>fr-CA</code>에서 찾은 다음 <code>fr</code>에서 찾고, 그다음 기본 로케일(설정하지 않았다면 <code>en</code>)에서 찾아요. 어디에도 없으면 키 자체를 반환하고, <code>i18n</code> 카테고리 아래에 경고를 한 번 기록해요.",
 "sePLUkep1HGzDyLHqnlXl4":"내장 옵션도 같은 방식으로 타입이 지정되며, 호버, 시그니처 도움말, 참조 문서는 각 옵션의 타입을 보여 줍니다:",
 "stphE3WYfEpFfo3LPuB4H4":"괄호 안에 <code>$line |&gt; trim()</code>라고 쓰면 항목이 아니라 <code>$line</code>라는 변수를 전달합니다. <code>$</code>가 붙은 이름은 항상 읽기이며 선언이 아닙니다. 대신 콜백을 <code>|&gt;</code>로 시작하세요. <code>|&gt;</code> 뒤의 <code>.method()</code> 단계는 지금까지의 값에 그 메서드를 호출하므로 <code>$text |&gt; .trim()</code>는 <code>$text-&gt;trim()</code>와 같습니다.",

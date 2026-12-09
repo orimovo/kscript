@@ -376,6 +376,7 @@
 "cSy5u3gOIT5xK4maSNDY47":"strict な型",
 "cba3tCOjfwHM5nS9DIulqo":"すべてのエラー。<code>catch Error</code>はすべてをcatchします。",
 "cdfwPrVpPG1ECpzERgfqVx":"<a href=\"#types-from-types\">型から型を作る</a>",
+"ceVhQKsy7NmOhY2mXoJ6wV":"1 行目が壊れた場所です。<code>@average()</code> は 6 行目のコールバックから呼ばれ、そのコールバックは <code>-&gt;map()</code> がクラスごとに呼び、<code>@report()</code> は 8 行目で呼ばれました。エラーは内側から 8 つの呼び出しを表示し、残りは数だけを示します。<code>--stack-trace</code>（スクリプトのパスの前に: <code>kscript --stack-trace app.kscript</code>）または <code>KSCRIPT_STACK_TRACE=1</code> ですべて表示でき、<code>kscript serve</code> やコンパイルしたプログラムでも使えます。",
 "cho-QD0nY30eVnSVm-60kS":"括弧は共用体をまとめます。ここではそのリストを作るために使っています。",
 "csfEWEDhtDHDrailbbM4kR":"これらの規則より前の名前はエラーになり、新しい名前（<code>'to' is now into.</code>）を示します。<code>kscript check --fix</code> で名前を変更できます。文に代入を許すこと（<code>$name = input &quot;Name? &quot;</code>）は、まだ言語の一部ではありません。",
 "cyfIZdxkFk1pDqcbXaibUN":"<a href=\"#names-of-statements-and-arguments\">文と引数の名前</a>",
