@@ -18,21 +18,12 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
       - name: Publish
+        run: dotnet publish KScriptApp/KScriptApp.csproj -c Release -r osx-arm64 -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output aot > /dev/null
+      - name: Scripts
         run: |
-          dotnet publish KScriptApp/KScriptApp.csproj -c Release -r osx-arm64 -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output aot > /dev/null
-          ls -l aot
-      - name: Script
-        run: |
-          for n in 1 2 3; do aot/KScript dbg/big.kscript | tail -3; done
-          KSCRIPT_NO_TYPED_LOOPS=1 aot/KScript dbg/big.kscript | tail -1
-      - name: One test file, 30 times
-        run: |
-          for n in $(seq 1 30); do aot/KScript test samples/scripts/tests/language/typed-loops.test.kscript --compact 2>&1 | grep -E "Expected|Tests:" ; done | sort | uniq -c
-      - name: Whole folder, 8 times
-        run: |
-          for n in $(seq 1 8); do aot/KScript test samples/scripts --compact 2>&1 | grep -E "Expected|Tests:" ; done | sort | uniq -c
-      - name: Whole folder with debug script among them, 8 times
-        run: |
-          cp dbg/big.kscript samples/scripts/tests/zz-big.test.kscript
-          printf '\ndescribe(name: "dbg") {\n  test(name: "big") {\n    expect($big, equals: 9007199256739000)\n  }\n}\n' >> samples/scripts/tests/zz-big.test.kscript
-          for n in $(seq 1 8); do aot/KScript test samples/scripts --compact 2>&1 | grep -E "Expected|Tests:|^ *4[0-9] |^ *5[0-9] " ; done | sort | uniq -c
+          sysctl -n machdep.cpu.brand_string || true
+          aot/KScript dbg/big.kscript
+          echo "--- no typed loops"; KSCRIPT_NO_TYPED_LOOPS=1 aot/KScript dbg/big.kscript | tail -1
+          echo "--- no regions"; KSCRIPT_NO_REGIONS=1 aot/KScript dbg/big.kscript | tail -1
+          echo "--- plain"; aot/KScript dbg/plain.kscript
+          echo "--- plain no regions"; KSCRIPT_NO_REGIONS=1 aot/KScript dbg/plain.kscript

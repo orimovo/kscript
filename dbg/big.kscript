@@ -1,6 +1,6 @@
 $big = 9007199254740000
 for i in 0..2000 {
   $big += $i
-  if $i > 40 && $i < 60 => echo "{ $i } { $big }"
+  if $i > 42 and $i < 50 => echo "{ $i } { $big }"
 }
 echo "end { $big }"
