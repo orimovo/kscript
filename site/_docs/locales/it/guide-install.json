@@ -80,6 +80,7 @@
 "LfcgeUyVD2tPXFKEXTWiBE":"il <code>kscript.json</code> più vicino con un'impostazione <code>&quot;kscript&quot;</code>",
 "Lnp2PlfyDlO2lKdQ2wyTzp":"Script",
 "LyJPd5QK4D9dgFsnhOhxED":"<a href=\"#the-jit-runtime\">Il runtime JIT</a>",
+"MQWH-fifDmjVoGNudBXBKI":"<code>kscript serve</code> gira sul runtime JIT. La prima volta, kscript scarica quello della propria versione, lo verifica con il <code>SHA256SUMS</code> della release e lo conserva in <code>~/.kscript/runtimes</code> (<code>%LOCALAPPDATA%\\kscript\\runtimes</code> su Windows), segnalandolo in una riga. Poi il runtime serve al suo posto, con gli stessi argomenti, cartella, ambiente e terminale, quindi Ctrl+C, <code>docker stop</code> e il codice di uscita funzionano come prima. Mantiene la memoria bassa quanto il kscript installato: kscript dà al runtime gli stessi 32 MB di spazio per i nuovi valori tra una raccolta e l'altra, dove altrimenti il runtime dimensionerebbe questo spazio in base alla cache del processore (centinaia di megabyte su alcuni server). Quando il runtime non può essere scaricato, per esempio offline o in un kscript compilato da te, il server gira nel kscript installato e lo dice in una riga.",
 "MXx6MMFE3XXFtOMRyrkaYy":"<a href=\"../guide/install/installing.html\">Installazione</a>",
 "Mamix90_URxs8A8LRwoPEH":"Installazione manuale",
 "My-eR9bfejUP1R9sKqVdBh":"A volte un computer ha bisogno di più di una versione di KScript. Un progetto più vecchio potrebbe essere scritto per la release con cui è iniziato, una libreria potrebbe dover essere testata con le ultime…",

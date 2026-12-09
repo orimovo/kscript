@@ -43,6 +43,39 @@ public class TagDirectiveTests
     }
 
     [Fact]
+    public void LoopRowsKeepTheirOrderAndTextWhateverTheirLengthOrNumbers()
+    {
+        // Rows are written into a buffer and then into the page: an item of another kind in between keeps its place,
+        // and texts longer than a few characters, numbers past the remembered ones and more rows than the buffer
+        // first holds all come out as the full evaluator writes them.
+        using var site = new TempSite(("index.html", """
+            <let name="rows" value="[{ id: 4096, name: 'a long name that is well past sixteen <b>' }, { id: 123456789 }, { id: -12345.25 }]" />
+            <p><span @each($rows, as: row)>{$row.id}={$row.name};</span></p>
+            <ol><li @each([{ id: 1 }, 'plain', { id: 2 }], as: row)>{$row}</li></ol>
+            <let name="many" value="(1..=600)->map(fn(n) => { id: $n, name: 'Name number' })" />
+            <ul><li @each($many, as: row)>{$row.id}: {$row.name}</li></ul>
+            """));
+        string body = site.Render("index.html").Body;
+        Assert.Contains("<p><span>4096=a long name that is well past sixteen &lt;b&gt;;</span><span>123456789=;</span><span>-12345.25=;</span></p>", body);
+        Assert.Contains("<ol><li>{&quot;id&quot;:1}</li><li>plain</li><li>{&quot;id&quot;:2}</li></ol>", body);
+        Assert.Contains("<ul><li>1: Name number</li><li>2: Name number</li>", body);
+        Assert.Contains("<li>600: Name number</li></ul>", body);
+    }
+
+    [Fact]
+    public void ARowEscapesEachOfTheFiveCharactersAsHtmlEscapeDoes()
+    {
+        var row = new KScript.Pages.PageRenderer.Row(new List<object> { "<i>", new KScript.Pages.PageRenderer.RowField("name", true), "|", new KScript.Pages.PageRenderer.RowField("name", false), "</i>" });
+        string name = "a<b>c&d\"e'f" + new string('x', 5000);
+        var sb = new System.Text.StringBuilder();
+        KScript.Pages.RowWriter rows = KScript.Pages.RowWriter.Take();
+        rows.Row(row, new ScriptMap { ["name"] = name });
+        rows.FlushTo(sb);
+        KScript.Pages.RowWriter.Give(rows);
+        Assert.Equal("<i>" + KScript.Runtime.Values.HtmlEscape(name) + "|" + name + "</i>", sb.ToString());
+    }
+
+    [Fact]
     public void TagsInsidePreLoopAndKeepTheirSpacing()
     {
         // A <pre>'s spacing is output as written, but its tags are still read, so @each and <for> repeat.

@@ -153,6 +153,17 @@ public sealed class JitHandoverTests : IDisposable
         // The runtime never hands over again, and doesn't look for another version of KScript.
         Assert.Equal("1", one.Variables[JitHandover.HandoverVariable]);
         Assert.Equal("0.60.0", one.Variables[VersionSwitch.SwitchedVariable]);
+        // The same 32 MB young generation as the installed kscript, rather than one sized from the processor's cache.
+        Assert.Equal("2000000", one.Variables[JitHandover.YoungGenerationVariable]);
+    }
+
+    [Fact]
+    public void A_young_generation_size_already_set_is_kept()
+    {
+        KeepRuntime();
+        var launched = new List<Launched>();
+        Run(Env(variables: new() { [JitHandover.YoungGenerationVariable] = "4000000" }, launched: launched), JitWork.Serve, null, "serve");
+        Assert.False(Assert.Single(launched).Variables.ContainsKey(JitHandover.YoungGenerationVariable));
     }
 
     [Fact]

@@ -266,7 +266,7 @@ namespace KScript.Runtime
                 {
                     case null: text.Append("null"); return true;
                     case bool b: text.Append(b ? "true" : "false"); return true;
-                    case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
+                    case double d when IsWhole(d):
                         text.Append((long)d);
                         return true;
                     case string s: return Text(text, s);
@@ -333,7 +333,7 @@ namespace KScript.Runtime
                 case null: w.WriteNullValue(); break;
                 case bool b: w.WriteBooleanValue(b); break;
                 case double d when double.IsNaN(d) || double.IsInfinity(d): w.WriteNullValue(); break;
-                case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole: w.WriteNumberValue((long)d); break;
+                case double d when IsWhole(d): w.WriteNumberValue((long)d); break;
                 case double d: w.WriteNumberValue(d); break;
                 case System.Numerics.BigInteger big: w.WriteRawValue(WholeNumbers.Format(big), skipInputValidation: true); break;
                 case string s: CheckSize(s.Length); w.WriteStringValue(s); break;
@@ -397,6 +397,13 @@ namespace KScript.Runtime
         private const double ExactWhole = 9007199254740992d;
 
         /// <summary>
+        /// True when <paramref name="d"/> is a whole number written without an exponent (below 2^53 either way), as
+        /// <c>d == Math.Floor(d)</c> with the range check, without the call: AOT code doesn't inline Math.Floor.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal static bool IsWhole(double d) => (long)d == d && Math.Abs(d) < ExactWhole;
+
+        /// <summary>
         /// A number as text: always plain digits, never an exponent. A fraction shows 15 significant digits, which
         /// hides the noise of binary arithmetic (0.1 + 0.2 reads 0.3); a number of 1e15 and above shows the shortest
         /// digits that read back as the same number, so a 16 digit id keeps every digit.
@@ -404,17 +411,28 @@ namespace KScript.Runtime
         public static string FormatNumber(double d)
         {
             if (double.IsNaN(d) || double.IsInfinity(d)) return d.ToString(CultureInfo.InvariantCulture);
-            if (d == Math.Floor(d) && Math.Abs(d) < ExactWhole) return WholeText((long)d) ?? ((long)d).ToString(CultureInfo.InvariantCulture);
+            if (IsWhole(d)) return WholeText((long)d) ?? ((long)d).ToString(CultureInfo.InvariantCulture);
             return Plain(d.ToString(Math.Abs(d) < 1e15 ? "G15" : "R", CultureInfo.InvariantCulture));
         }
 
         // The text of each small whole number, made the first time it is written: ids and counts in a page or a
         // template are mostly small, and each was formatted again every time.
-        private static readonly string[] WholeTexts = new string[4096];
+        // They live in a class of their own: Values has statics the AOT compiler can't set up ahead of time, so reading
+        // any of its static fields first checks it was set up, a call each time. This one has only the array.
+        private static class WholeTexts
+        {
+            internal static readonly string[] Known = new string[4096];
+        }
 
         /// <summary>The text of <paramref name="n"/> when it is from 0 to 4095, else null.</summary>
-        internal static string WholeText(long n) =>
-            (ulong)n < (ulong)WholeTexts.Length ? WholeTexts[n] ??= n.ToString(CultureInfo.InvariantCulture) : null;
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal static string WholeText(long n)
+        {
+            string[] known = WholeTexts.Known;
+            return (ulong)n < (ulong)known.Length ? known[n] ?? KnowWhole(known, n) : null;
+        }
+
+        private static string KnowWhole(string[] known, long n) => known[n] = n.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Rewrites a number .NET wrote with an exponent (1.5E-07, 1E+20) as plain digits (0.00000015).</summary>
         private static string Plain(string text)
@@ -758,7 +776,7 @@ namespace KScript.Runtime
         /// is true: the same text as <see cref="ToStr"/> then <see cref="HtmlEscape"/>, without the copies between.
         /// </summary>
         // A short value (a name, a title) is checked a character at a time: quicker than setting up a vector search.
-        private static bool NeedsEscape(string text)
+        internal static bool NeedsEscape(string text)
         {
             if (text.Length >= 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
             // All five are below 64, so one bit test a character: a row of a page asks this for every value it writes.
@@ -775,7 +793,7 @@ namespace KScript.Runtime
                     if (!html || !NeedsEscape(text)) sb.Append(text);
                     else sb.Append(HtmlEscape(text));
                     return;
-                case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
+                case double d when IsWhole(d):
                     // A whole number has only digits and a sign: nothing to escape.
                     if (WholeText((long)d) is string whole)
                     {
@@ -800,7 +818,7 @@ namespace KScript.Runtime
         /// </summary>
         public static string JoinText(string text, object value, bool textFirst)
         {
-            if (value is double d && d == Math.Floor(d) && Math.Abs(d) < ExactWhole)
+            if (value is double d && IsWhole(d))
             {
                 if (WholeText((long)d) is string whole) return textFirst ? string.Concat(text, whole) : string.Concat(whole, text);
                 Span<char> digits = stackalloc char[24];
