@@ -2,7 +2,7 @@
 
 ## Introduction
 
-When you share a script with someone, they shouldn't need to install kscript first. `kscript compile` turns a script into a program that runs on computers without kscript or .NET. It works for all three kinds of KScript:
+When you share a script with someone, they shouldn't need to install kscript first. `kscript compile` turns a script into a program that runs on computers without kscript installed. It works for all three kinds of KScript:
 
 - A terminal script becomes a command-line program.
 - A desktop app (a script with a `Window { }` block) becomes a Mac `.app`, a Windows `.exe` with its icon, or a Linux program with a launcher entry.
@@ -56,9 +56,9 @@ fn configure(environment: string) {
 
 ### Size and start-up
 
-For a sense of size: on Linux, a terminal script is about 35 MB, Life Lab about 42 MB and a site about 46 MB, where the whole `kscript` is 60 MB. Most of what remains is .NET itself.
+For a sense of size: on Linux, a terminal script is about 35 MB, Life Lab about 42 MB and a site about 46 MB, where the whole `kscript` is 60 MB. Most of what remains is the runtime every program carries.
 
-When a program starts for the first time, the .NET host unpacks its scripts and native libraries into a folder under `.net` in the home folder (`%TEMP%\.net` on Windows), named after the program and a hash of its contents. Later starts reuse that folder, so they take about as long as `kscript` itself, a fifth of a second for a small script. A changed program gets a new hash, so it never runs stale files.
+When a program starts for the first time, it unpacks its scripts and native libraries into a folder under `.net` in the home folder (`%TEMP%\.net` on Windows), named after the program and a hash of its contents. Later starts reuse that folder, so they take about as long as `kscript` itself, a fifth of a second for a small script. A changed program gets a new hash, so it never runs stale files.
 
 ## Targets
 
@@ -87,7 +87,7 @@ A program is built from a runtime: the single-file build of `kscript` for the ta
 kscript compile app.kscript --runtime ~/Downloads/kscript-runtime-win-x64.zip
 ```
 
-A `kscript` built from the repository with `dotnet build` can only build programs with `--runtime`.
+A `kscript` built from source can only build programs with `--runtime`.
 
 ## Names, icons and versions
 

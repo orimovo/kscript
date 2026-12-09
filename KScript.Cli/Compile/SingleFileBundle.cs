@@ -98,7 +98,7 @@ namespace KScript.Compile
             reader.BaseStream.Position = headerOffset;
             var bundle = new SingleFileBundle { MajorVersion = reader.ReadUInt32(), MinorVersion = reader.ReadUInt32() };
             if (bundle.MajorVersion != 6)
-                throw new CompileException($"{name} was built with a .NET version kscript compile doesn't know (bundle format {bundle.MajorVersion}).");
+                throw new CompileException($"{name} is a runtime this kscript compile doesn't know (bundle format {bundle.MajorVersion}). Use the runtime of the same kscript version.");
             int count = reader.ReadInt32();
             bundle.BundleId = reader.ReadString();
             reader.ReadInt64(); reader.ReadInt64(); // deps.json offset and size: also listed among the files
