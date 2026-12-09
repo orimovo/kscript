@@ -13,7 +13,10 @@ test-weights-<system>.json:
     gh run download <run id> --pattern 'test-times-windows-*' --dir /tmp/windows
     python3 .github/scripts/test-weights.py /tmp/windows > .github/test-weights-windows.json
 
-Usage: test-weights.py <folder>... (searched for *.tsv, a shard's files added to the others')
+Several runs' times can be given together, to even out one run's noise: --runs N divides the sums by N, so the
+weights stay seconds a run (.github/scripts/plan-shards.py reads them as that).
+
+Usage: test-weights.py [--runs N] <folder>... (searched for *.tsv, a shard's files added to the others')
 """
 import json
 import os
@@ -28,7 +31,7 @@ def class_of(name):
     return method.rsplit(".", 1)[0]
 
 
-def main(folders):
+def main(folders, runs=1):
     seconds = defaultdict(lambda: defaultdict(float))
     for folder in folders:
         for root, _, files in os.walk(folder):
@@ -45,7 +48,7 @@ def main(folders):
         sys.exit(f"No test times (*.tsv) in {', '.join(folders)}.")
     weights = {
         "made": time.strftime("%Y-%m-%d", time.gmtime()),
-        "assemblies": {a: {c: round(s, 1) for c, s in sorted(classes.items())} for a, classes in sorted(seconds.items())},
+        "assemblies": {a: {c: round(s / runs, 1) for c, s in sorted(classes.items())} for a, classes in sorted(seconds.items())},
     }
     json.dump(weights, sys.stdout, indent=1)
     sys.stdout.write("\n")
@@ -54,4 +57,8 @@ def main(folders):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    main(sys.argv[1:])
+    args = sys.argv[1:]
+    runs = 1
+    if args[:1] == ["--runs"]:
+        runs, args = int(args[1]), args[2:]
+    main(args, runs)
