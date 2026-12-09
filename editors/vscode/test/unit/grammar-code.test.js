@@ -126,6 +126,16 @@ test('double quotes highlight expressions inside braces', async () => {
   assert.match(scopeOf(tokens, 'a'), /string\.quoted\.single\.kscript/);
 });
 
+test('a double-quoted string inside braces nests, with its own braces, and the outer string carries on after it', async () => {
+  const tokens = tokenize(await load(), 'echo "a { @dim("x {$y}") } b"\n$after = 1');
+  assert.match(scopeOf(tokens, '@dim'), /meta\.interpolation\.kscript .*entity\.name\.function\.kscript/);
+  assert.match(scopeOf(tokens, 'x'), /meta\.interpolation\.kscript .*string\.quoted\.double\.kscript/);
+  assert.match(scopeOf(tokens, '$y'), /meta\.interpolation\.kscript .*meta\.interpolation\.kscript .*variable\.other\.kscript/);
+  assert.match(scopeOf(tokens, 'b'), /string\.quoted\.double\.kscript/);
+  assert.doesNotMatch(scopeOf(tokens, 'b'), /meta\.interpolation/);
+  assert.doesNotMatch(scopeOf(tokens, '$after'), /string\.quoted/);
+});
+
 test('negation and a negated method are highlighted inside interpolation', async () => {
   const tokens = tokenize(await load(), 'echo "{ ! null->!is_null() }"');
   assert.match(scopeOf(tokens, '!'), /keyword\.operator\.kscript/);
