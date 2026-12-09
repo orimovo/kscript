@@ -2828,6 +2828,7 @@
 "eLRXLY1gwSBTIGtjVgbbKb":"KS2004",
 "eLupoxhJsThULC0T2UQ-pR":"Mettre des tâches en ordre",
 "eLyn1dPMUMwUeiOyUjsMBT":"Un dossier standard : home, desktop, documents, downloads, music, pictures, videos, appdata ou temp.",
+"eMEnTwzbI1mtOYpgRAsKYZ":"Hooks : deploying() et serving()",
 "eMleFv0VmlkyWKDTCfBTCr":"Arrondi par défaut.",
 "ePgyg5dBCSaEAjDO8VTrSs":"string->to_date()",
 "eRC3YqU8g6SFAQYrEt4dgu":"Un magasin de cache : memory (par défaut, comme $cache), file, qui conserve les valeurs dans des fichiers du dossier de cache de l'application pour qu'elles survivent entre deux exécutions, ou database, qui les conserve dans la…",

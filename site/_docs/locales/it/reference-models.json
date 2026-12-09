@@ -68,5 +68,6 @@
 "tQ7E1B_vU7BVdFnmlx4geW":"<a href=\"#option-with\">with</a>",
 "uCzFwslpMSC6K5OvrCtMx2":"<a href=\"#options\">Opzioni</a>",
 "xanfvin5q6yXfvDVtb14QC":"I campi di un modello breve su una sola riga: <code>name: string, email: email</code>. I modelli più grandi elencano un &lt;field&gt; per riga.",
+"xdumcrkGYWSyzsmwVJ8gYd":"Ogni provider può anche avere hook: deploying(setup) viene eseguito quando parte kscript deploy, prima del provider di deploy (un errore ferma il deploy), e serving(setup) viene eseguito dentro il sito appena risponde, poi ogni giorno finché è in esecuzione, ad esempio per ottenere e rinnovare il suo certificato HTTPS.",
 "zgGf6S5fZ6b2-Ra2T5pbMA":"Quando hanno dimostrato che l'indirizzo è loro (@verify_email), oppure null."
 }

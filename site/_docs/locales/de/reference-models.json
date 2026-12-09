@@ -65,6 +65,7 @@
 "pw1VdLH37r9O18OcTBEZAI":"Modelle: Optionen und eingebaute Mixins",
 "rvDN76sgUppT1m2JNZ-LVo":"<a href=\"#options\">Optionen</a>",
 "sio0Epv82mWJkbQ9CioZvW":"Dieser Rechner: Das Projekt läuft hier, als kscript selbst, was eine\nUmgebung tut, wenn sie nichts anderes sagt. Dienste, die Provider beschreiben,\nmüssen hier bereits laufen, aus den Paketen, die sie nennen.",
+"t4KkoVSA-vxsCq83Zvo9K-":"Jeder Provider kann außerdem Hooks haben: deploying(setup) läuft, wenn kscript deploy startet, vor dem Deploy-Provider (ein Fehler stoppt den Deploy), und serving(setup) läuft innerhalb der Website, sobald sie antwortet, und danach jeden Tag, solange sie läuft, etwa um ihr HTTPS-Zertifikat zu holen und zu erneuern.",
 "u98v8HGuumnKtHKujIHmoG":"<code>Guest</code> <span class=\"muted\">Modell in <a href=\"../reference/auth.html\">KScript.Auth</a></span>",
 "w8gJ-J79ca4YrTOfYqWwjE":"<code>Timestamps</code> <span class=\"muted\">Mixin in <a href=\"../reference/data.html\">KScript.Data</a></span>",
 "xzR1f3NkD6XOs3rUBtYnVC":"<code>User</code> <span class=\"muted\">Modell in <a href=\"../reference/auth.html\">KScript.Auth</a></span>",

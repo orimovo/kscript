@@ -120,6 +120,14 @@ namespace KScript
         /// serve.https with --https, --no-https and --https-port over it: null for plain HTTP only. Without a cert file
         /// HTTPS uses kscript's development certificate for localhost, which production refuses.
         /// </summary>
+        /// <summary>
+        /// The serving(setup) hooks of the environment being served, when one of its providers has one: kscript serve
+        /// runs them once the site answers, and every day after, and waits for certificate files a provider is to
+        /// write. A delegate rather than the EnvironmentLaunch, so that serving never loads KScript.Run, which a
+        /// compiled site doesn't carry.
+        /// </summary>
+        Func<Func<System.Threading.Tasks.Task>, Action, TextWriter, System.Threading.CancellationToken, System.Threading.Tasks.Task> servingHooks;
+
         KScript.Pages.ServeHttps ServeHttpsFor(KScript.Projects.ProjectConfig project, bool? withHttps, int? httpsPort, int plainPort, bool production)
         {
             var settings = project?.Serve.Https ?? new KScript.Projects.HttpsServeSettings();
@@ -142,8 +150,31 @@ namespace KScript
                 if (password == null)
                     throw new KScript.Pages.HttpsCertificateException($"serve.https.password_env names {settings.PasswordEnv}, but that environment variable isn't set.");
             }
-            return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.FromFiles(
-                Path.GetFullPath(settings.Cert, baseFolder), settings.Key == null ? null : Path.GetFullPath(settings.Key, baseFolder), password, Out), settings.Redirect);
+            string certFile = Path.GetFullPath(settings.Cert, baseFolder), keyFile = settings.Key == null ? null : Path.GetFullPath(settings.Key, baseFolder);
+            // A provider that looks after the running site (serving hook) may be the one that writes the files, such
+            // as one that gets the certificate from Let's Encrypt: until it has, a stand-in answers.
+            if (servingHooks != null && password == null)
+                return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.WhenWritten(certFile, keyFile, Out), settings.Redirect);
+            return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.FromFiles(certFile, keyFile, password, Out), settings.Redirect);
+        }
+
+        /// <summary>Waits until something takes connections on the port on this machine (the site, once it is up).</summary>
+        static async System.Threading.Tasks.Task UntilAnswering(int port, System.Threading.CancellationToken cancel)
+        {
+            while (true)
+            {
+                cancel.ThrowIfCancellationRequested();
+                try
+                {
+                    using var client = new System.Net.Sockets.TcpClient();
+                    await client.ConnectAsync(System.Net.IPAddress.Loopback, port, cancel).ConfigureAwait(false);
+                    return;
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    await System.Threading.Tasks.Task.Delay(200, cancel).ConfigureAwait(false);
+                }
+            }
         }
 
         int Serve(string[] args, bool allowDocs = true, bool watch = true)
@@ -374,6 +405,11 @@ namespace KScript
             using var certificates = https?.Certificates;
 
             using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            if (servingHooks != null)
+            {
+                int answersOn = port ?? 8080;
+                _ = servingHooks(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
+            }
             try
             {
                 if (watch && !inDocker) WatchOutputs(root, watching.Token);
@@ -1105,6 +1141,7 @@ namespace KScript
                 var serve = new List<string> { launch.Built.Root, "--no-docker" };
                 if (launch.Port is int port) serve.AddRange(new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) });
                 if (!launch.Reload) serve.Add("--no-reload");
+                servingHooks = launch.HasServingHooks ? launch.RunServingHooksAsync : null;
                 code = Serve(serve.ToArray());
             }
             else
