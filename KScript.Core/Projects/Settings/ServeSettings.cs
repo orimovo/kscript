@@ -25,6 +25,15 @@ namespace KScript.Projects
         public int? DocsPort { get; set; }
         public DockerServeSettings Docker { get; } = new DockerServeSettings();
 
+        /// <summary>
+        /// serve.restart: on_failure runs the site in a child process and starts it again when it crashes; no serves it
+        /// in kscript's own process. Null (not set) is on_failure in production and no elsewhere.
+        /// </summary>
+        public string Restart { get; set; }
+
+        public const string OnFailure = "on_failure";
+
+        public const string No = "no";
         /// <summary>serve.https: HTTPS served by kscript serve itself, next to the plain port.</summary>
         public HttpsServeSettings Https { get; } = new HttpsServeSettings();
     }

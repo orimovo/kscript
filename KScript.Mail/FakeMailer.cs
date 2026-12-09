@@ -18,6 +18,9 @@ namespace KScript.Mail
 
         public string ToText() => $"fake mailer ({messages.Count} sent)";
 
+        /// <summary>What was sent, each as @send_mail returns it.</summary>
+        internal IReadOnlyList<ScriptMap> Messages => messages;
+
         /// <summary>The run's fake mailer, or null when there is none (and <paramref name="create"/> is false).</summary>
         internal static FakeMailer Of(KScriptHost host, bool create = false)
         {

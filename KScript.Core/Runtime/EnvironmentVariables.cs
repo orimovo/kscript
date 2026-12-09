@@ -25,6 +25,8 @@ namespace KScript.Runtime
         public const string ProjectDataRoot = "KSCRIPT_PROJECT_DATA_ROOT";
         public const string ServeInDocker = "KSCRIPT_SERVE_IN_DOCKER";
         public const string ServeMigrate = "KSCRIPT_SERVE_MIGRATE";
+        public const string Supervisor = "KSCRIPT_SUPERVISOR";
+        public const string Supervised = "KSCRIPT_SUPERVISED";
         public const string LiveReload = "KSCRIPT_LIVE_RELOAD";
         public const string Source = "KSCRIPT_SOURCE";
         public const string Templates = "KSCRIPT_TEMPLATES";
@@ -108,6 +110,12 @@ namespace KScript.Runtime
             new Variable(ServeInDocker, "Serving and Docker", "`kscript serve` hands over to Docker when the project has a Compose file",
                 "Tells `kscript serve` it is already inside a container, so it starts the web server instead of handing over to Docker. The Dockerfiles `kscript make docker` writes set it. Set it yourself in a custom image that runs `kscript serve`.",
                 "docker run -e KSCRIPT_SERVE_IN_DOCKER=1 my-app kscript serve", "/guide/projects"),
+            new Variable(Supervisor, "Serving and Docker", "not set",
+                "Set by `kscript serve` for the small process it becomes in production, which starts the site in a child process and starts it again if it crashes (`serve.restart`). You don't set it.",
+                "kscript serve --env production", "/guide/http#staying-up"),
+            new Variable(Supervised, "Serving and Docker", "not set",
+                "Set by `kscript serve` for the site it starts and looks after: `1` the first time, `restart` after a crash, when migrations aren't applied again. You don't set it.",
+                "kscript serve --env production", "/guide/http#staying-up"),
             new Variable(ServeMigrate, "Serving and Docker", "migrations are left to `kscript db migrate`",
                 "Set to `1` and `kscript serve` applies pending migrations before it serves, and stops if one fails. `kscript serve --docker` sets it in the container, so you don't need to.",
                 "KSCRIPT_SERVE_MIGRATE=1 kscript serve", "/guide/projects"),

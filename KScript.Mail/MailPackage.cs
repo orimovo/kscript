@@ -29,6 +29,8 @@ namespace KScript.Mail
             PackageJobs.Register(Name, SendJob, (interpreter, fields) =>
                 Mailer.Deliver(interpreter, null, MailSettings.For(interpreter.Host, interpreter.Host.WorkingDirectory), Message.FromFields(fields)));
 
+            p.LogProvider("mail", "Emails log entries through config.mail, gathered into one email at most every 5 minutes (to, subject, every).", c => new MailLogProvider(c));
+
             p.Command("send_mail", SendParameters,
                 "Sends an email and returns it as a map. to (and cc and bcc) take an address, a user with an email, or a list of them. The body is html, text, or a view from the views folder (mail/welcome is views/mail/welcome.html or .md) given data as its variables; HTML mail gets a plain-text copy too. from defaults to config.mail.from. attachments are file paths. queue sends it from kscript worker instead of now, on config.mail.queue. config.mail.driver picks how it is sent: smtp, log (the default) or fake.",
                 KType.Map, Send,

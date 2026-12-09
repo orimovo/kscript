@@ -8,7 +8,7 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>The attributes of &lt;log_provider&gt; that are passed to the provider as options.</summary>
-        private static readonly string[] ProviderOptions = { "type", "name", "level", "format", "path", "roll", "stream", "color", "time", "url", "batch" };
+        private static readonly string[] ProviderOptions = { "type", "name", "level", "format", "path", "roll", "stream", "color", "time", "url", "batch", "dsn_env", "environment", "release", "subject" };
 
         /// <summary>Logging: $log, &lt;log&gt; and &lt;log_provider&gt;.</summary>
         private static void RegisterLogging(PackageBuilder p)
@@ -48,9 +48,9 @@ namespace KScript.Runtime
             });
 
             p.Element(new ElementInfo("log_provider",
-                "Adds somewhere for log entries to go: the console, a file, memory (for tests), a function, or a type a package adds (KScript.Net adds http). Usually set in config under logging.providers instead.",
+                "Adds somewhere for log entries to go: the console, a file, memory (for tests), a function, or a type a package adds (KScript.Net adds http and sentry, KScript.Mail adds mail). Usually set in config under logging.providers instead.",
                 ContentKind.Empty,
-                new A("type", K.Text, "console, file, memory, or a type from an imported package such as http. Leave it out when using fn."),
+                new A("type", K.Text, "console, file, memory, or a type a package adds: http, sentry or mail. Leave it out when using fn."),
                 new A("fn", K.FunctionReference, "A function called with each entry (a map of time, level, category, message, fields, script and line): `@alert` (in XML, fn=\"alert\")."),
                 new A("level", K.Enum, "The lowest level this provider writes (default: all that logging lets through).") { Type = WordUnion.Write(LogLevels.Names) },
                 new A("format", K.Enum, "text or json (console and file).") { Type = "text|'json'" },
@@ -62,6 +62,12 @@ namespace KScript.Runtime
                 new A("url", K.Template, "Where entries are sent (http, from KScript.Net)."),
                 new A("headers", K.Expression, "A map of request headers (http)."),
                 new A("batch", K.Expression, "How many entries to send at once (http, default 20)."),
+                new A("dsn_env", K.Text, "The environment variable holding the Sentry DSN (sentry, from KScript.Net; default SENTRY_DSN)."),
+                new A("environment", K.Template, "The environment Sentry events are tagged with, such as production (sentry)."),
+                new A("release", K.Template, "The release Sentry events are tagged with, such as 1.4.2 (sentry)."),
+                new A("to", K.Expression, "The address, or list of addresses, entries are emailed to (mail, from KScript.Mail)."),
+                new A("subject", K.Template, "The email's subject, instead of one made from the first entry (mail)."),
+                new A("every", K.Expression, "The shortest time between emails (mail, default 5m).") { Type = Duration.TypeName },
                 new A("name", K.Text, "A name for the provider, used in error messages."),
                 new A("replace", K.Bool, "true removes the providers already set up, including the default console one."))
             {
@@ -81,6 +87,8 @@ namespace KScript.Runtime
                 }
                 if (run.Has("headers")) options["headers"] = run.Eval("headers");
                 if (run.Has("batch")) options["batch"] = run.Eval("batch");
+                if (run.Has("to")) options["to"] = run.Eval("to");
+                if (run.Has("every")) options["every"] = run.Eval("every");
                 if (run.Has("fn"))
                 {
                     string fn = run.Raw("fn").Trim().TrimStart('@', '$');

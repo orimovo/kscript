@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 using KScript.Compile;
+using KScript.Runtime;
 using KScript.Updates;
 
 namespace KScript.Tests;
@@ -351,7 +352,7 @@ public sealed class JitHandoverTests : IDisposable
         Environment.SetEnvironmentVariable("KSCRIPT_TEST_HANDOVER", "kept");
         try
         {
-            List<string> block = ProcessHandover.EnvironmentBlock(new Dictionary<string, string> { [JitHandover.HandoverVariable] = "1" });
+            List<string> block = ChildProcesses.EnvironmentBlock(new Dictionary<string, string> { [JitHandover.HandoverVariable] = "1" });
             Assert.Contains("KSCRIPT_TEST_HANDOVER=kept", block);
             Assert.Contains("KSCRIPT_JIT_HANDOVER=1", block);
         }
@@ -361,8 +362,8 @@ public sealed class JitHandoverTests : IDisposable
         }
         if (!OperatingSystem.IsWindows())
         {
-            Assert.NotEqual(IntPtr.Zero, ProcessHandover.Libc("execve"));
-            Assert.NotEqual(IntPtr.Zero, ProcessHandover.Libc("kill"));
+            Assert.NotEqual(IntPtr.Zero, ChildProcesses.Libc("execve"));
+            Assert.NotEqual(IntPtr.Zero, ChildProcesses.Libc("kill"));
         }
     }
 
@@ -387,18 +388,18 @@ public sealed class JitHandoverTests : IDisposable
         if (OperatingSystem.IsWindows())
         {
             // A Windows console sends its events to the child itself; only Linux and macOS forward signals.
-            Assert.False(ProcessHandover.Forward(Environment.ProcessId, PosixSignal.SIGTERM));
+            Assert.False(ChildProcesses.Forward(Environment.ProcessId, PosixSignal.SIGTERM));
             return;
         }
         string ready = Path.Combine(dir, "ready");
         using var child = Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", $"trap 'exit 42' TERM; : > '{ready}'; while :; do sleep 0.05; done" } })!;
         var waited = Stopwatch.StartNew();
         while (!File.Exists(ready) && waited.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(20);
-        Assert.True(ProcessHandover.Forward(child.Id, PosixSignal.SIGTERM));
+        Assert.True(ChildProcesses.Forward(child.Id, PosixSignal.SIGTERM));
         Assert.True(child.WaitForExit(10000));
         Assert.Equal(42, child.ExitCode);
         // Only termination is forwarded.
-        Assert.False(ProcessHandover.Forward(child.Id, PosixSignal.SIGCHLD));
+        Assert.False(ChildProcesses.Forward(child.Id, PosixSignal.SIGCHLD));
     }
 
     // The command line

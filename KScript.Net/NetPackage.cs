@@ -213,6 +213,7 @@ namespace KScript.Net
                 p.Method(KType.Response, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((ResponseValue)t).TryCallMethod(c, m.Name, out object r) ? r : null);
 
             p.LogProvider("http", "Sends log entries to a web service as a JSON array (url, headers, batch).", c => new HttpLogProvider(c, Client.Value));
+            p.LogProvider("sentry", "Sends log entries to Sentry as events (the DSN from dsn_env, SENTRY_DSN by default; environment, release).", c => new SentryLogProvider(c, Client.Value));
 
             p.Command(new CallableInfo(CallableKind.Command, "api",
                 "Makes an HTTP request and returns the response. Give an absolute HTTP(S) URL or a path such as `'/api/notes'` to call the project's own routes in this process.",
