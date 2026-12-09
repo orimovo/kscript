@@ -355,7 +355,7 @@ Controllers, and actions in views rendered with `@view()`, may read and write fi
 
 ### Errors and status codes
 
-An [error type](language.md#error-types) can carry a status. When a controller, or anything it calls, throws one and nothing catches it, the request is answered with that status and the error's message, without the file and line. API routes answer with JSON that has the error's type and fields as well:
+An [error type](handling-errors.md#your-own-error-types) can carry a status. When a controller, or anything it calls, throws one and nothing catches it, the request is answered with that status and the error's message, without the file and line. API routes answer with JSON that has the error's type and fields as well:
 
 ```kscript
 error PersonNotFound(message: "No person with id {$id}") extends NotFound {

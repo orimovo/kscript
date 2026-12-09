@@ -75,17 +75,33 @@ namespace KScript.Docs
         private void AddErrorTypesPage()
         {
             var sb = new StringBuilder();
-            var md = new StringBuilder("# Error types\n\nThe errors KScript throws, and the ones to throw or extend yourself.\n\n| Error type | Extends | HTTP status | What it means |\n| --- | --- | --- | --- |\n");
+            var md = new StringBuilder("# Error types\n\nThe errors KScript throws, and the ones to throw or extend yourself.\n\n");
             sb.Append("<h1>Error types</h1><p class=\"lead\">The errors KScript throws, and the ones to throw or extend yourself. <code>catch NotFound</code> catches a <code>NotFound</code> and every type that extends it, and <code>catch Error</code> catches everything.</p>");
-            sb.Append("<p>Declare your own with <code>error PersonNotFound extends NotFound { id: int }</code> and throw it with <code>throw PersonNotFound(id: 42)</code>. A type with an HTTP status answers with that status when a route doesn't catch it. More in <a href=\"/guide/language#errors\">The language</a>.</p>");
-            var page = new DocPage { Path = "/reference/errors", Title = "Error types", NavTitle = "Error types", Section = "Reference", Description = "Every built-in error type, what it extends and its HTTP status." };
-            sb.Append("<div class=\"table\"><table><thead><tr><th>Error type</th><th>Extends</th><th>HTTP status</th><th>What it means</th></tr></thead><tbody>");
+            sb.Append("<p>Declare your own with <code>error PersonNotFound extends NotFound { id: int }</code> and throw it with <code>throw PersonNotFound(id: 42)</code>. A type with an HTTP status answers with that status when a route doesn't catch it. <a href=\"/guide/handling-errors\">Errors</a> covers throwing, catching and every type with an example.</p>");
+            var page = new DocPage { Path = "/reference/errors", Title = "Error types", NavTitle = "Error types", Section = "Reference", Description = "Every built-in error type, what it extends, its HTTP status and the fields it carries." };
+
+            // The fields every error has, then each type with the fields it adds: the same lists the editor completes.
+            sb.Append("<h2 id=\"fields\">Fields every error has</h2><p>A caught error (<code>catch err</code>, <code>catch NotFound as e</code>) is read like a map: <code>$err.message</code>. Every error, whatever its type, has these fields:</p>");
+            sb.Append("<div class=\"table\"><table><thead><tr><th>Field</th><th>Type</th><th>What it holds</th></tr></thead><tbody>");
+            md.Append("## Fields every error has\n\n| Field | Type | What it holds |\n| --- | --- | --- |\n");
+            foreach (ErrorField f in ErrorTypes.CommonFields)
+            {
+                sb.Append($"<tr id=\"field-{Html.Slug(f.Name)}\"><td><code>{Html.H(f.Name)}</code></td><td><code>{Html.H(f.Type)}</code></td><td>{Html.Inline(f.Description)}</td></tr>");
+                md.Append($"| `{f.Name}` | `{f.Type}` | {f.Description} |\n");
+            }
+            sb.Append("</tbody></table></div>");
+
+            sb.Append("<h2 id=\"types\">The types</h2><p>The <em>Fields</em> column lists what a type adds to the fields above, its own and the ones it inherits. A field you pass when you throw a built-in type, as in <code>throw Validation(field: 'email', message: 'Taken')</code>, is there too.</p>");
+            md.Append("\n## The types\n\n| Error type | Extends | HTTP status | Fields | What it means |\n| --- | --- | --- | --- | --- |\n");
+            sb.Append("<div class=\"table\"><table><thead><tr><th>Error type</th><th>Extends</th><th>HTTP status</th><th>Fields</th><th>What it means</th></tr></thead><tbody>");
             foreach (ErrorType e in ErrorTreeOrder())
             {
                 string id = "error-" + Html.Slug(e.Name);
                 string parent = e.Parent == null ? string.Empty : $"<a href=\"#error-{Html.Slug(e.Parent.Name)}\"><code>{Html.H(e.Parent.Name)}</code></a>";
-                sb.Append($"<tr id=\"{id}\"><td><code>{Html.H(e.Name)}</code></td><td>{parent}</td><td>{e.Status?.ToString() ?? string.Empty}</td><td>{Html.Inline(e.Description)}</td></tr>");
-                md.Append($"| `{e.Name}` | {(e.Parent == null ? "" : "`" + e.Parent.Name + "`")} | {e.Status?.ToString() ?? ""} | {e.Description} |\n");
+                var carried = e.AllCarried.ToList();
+                string fields = string.Join("<br>", carried.Select(f => $"<code title=\"{Html.H(f.Description)}\">{Html.H(f.Name)}: {Html.H(f.Type)}</code>"));
+                sb.Append($"<tr id=\"{id}\"><td><code>{Html.H(e.Name)}</code></td><td>{parent}</td><td>{e.Status?.ToString() ?? string.Empty}</td><td>{fields}</td><td>{Html.Inline(e.Description)}{FieldNotes(carried)}</td></tr>");
+                md.Append($"| `{e.Name}` | {(e.Parent == null ? "" : "`" + e.Parent.Name + "`")} | {e.Status?.ToString() ?? ""} | {string.Join(", ", carried.Select(f => $"`{f.Name}: {f.Type}`"))} | {e.Description} |\n");
                 Search.Add(new SearchEntry { Title = e.Name, Url = "/reference/errors#" + id, Section = "Error types", Kind = "error", Text = Shorten(e.Description) });
             }
             sb.Append("</tbody></table></div>");
@@ -93,6 +109,11 @@ namespace KScript.Docs
             page.Markdown = md.ToString();
             Add(page);
         }
+
+        /// <summary>What each field a type adds holds, under its description.</summary>
+        private static string FieldNotes(List<ErrorField> fields) =>
+            fields.Count == 0 ? string.Empty
+                : "<ul class=\"fields\">" + string.Concat(fields.Select(f => $"<li><code>{Html.H(f.Name)}</code>: {Html.Inline(f.Description)}</li>")) + "</ul>";
 
         /// <summary>The built-in error types, each followed by the ones that extend it.</summary>
         internal static IEnumerable<ErrorType> ErrorTreeOrder()

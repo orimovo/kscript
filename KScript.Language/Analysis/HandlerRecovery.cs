@@ -94,7 +94,8 @@ internal sealed class HandlerRecovery
         LiteralNode literal => literal.Kind != LiteralKind.Null,
         MapNode or ListNode or RangeNode or LambdaNode or UnaryNode => true,
         VariableNode v => v.Name == binding || v.Name == "this" || nonNullParameters.Contains(region.Scope.Lookup(v.Name, region.Source.ToSource(v.Span.Start))),
-        MemberNode { Target: VariableNode v, Name: "message" or "type" } => v.Name == binding,
+        // A field every error has that is never null: type, message, calls.
+        MemberNode { Target: VariableNode v } member when v.Name == binding => KScript.Runtime.ErrorTypes.CommonFields.Any(f => f.Name == member.Name && !f.Type.EndsWith('?')),
         ConditionalNode choice => NonNull(choice.WhenTrue, binding, region) && NonNull(choice.WhenFalse, binding, region),
         BinaryNode { Operator: "??" } coalesce => NonNull(coalesce.Left, binding, region) || NonNull(coalesce.Right, binding, region),
         BinaryNode => true,

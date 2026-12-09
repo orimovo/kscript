@@ -1,6 +1,6 @@
 # Errors
 
-An error is what `catch` gives when something goes wrong: a built-in type such as `NotFound` or `FileNotFound`, or one you declare with `error PersonNotFound extends NotFound`. Its fields hold the details, such as `.message`, `.type` and `.status`. Error types build on each other, so a `FileNotFound` is also an `IO` error. [Errors](../language.md#errors) covers throwing and catching; the methods below ask what kind an error is.
+An error is what `catch` gives when something goes wrong: a built-in type such as `NotFound` or `FileNotFound`, or one you declare with `error PersonNotFound extends NotFound`. Its fields hold the details, such as `.message`, `.type` and `.status`. Error types build on each other, so a `FileNotFound` is also an `IO` error. [Errors](../handling-errors.md) covers throwing and catching; the methods below ask what kind an error is.
 
 ## ->chain()
 

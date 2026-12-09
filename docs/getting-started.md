@@ -163,6 +163,8 @@ try {
 }
 ```
 
+`throw` stops the work with an error of a type, here `Validation`, and `catch` takes it back, so the script carries on. The caught error says what went wrong: its `type`, its `message`, where it was thrown and more. [Errors](handling-errors.md) covers catching one type at a time, `finally`, your own error types and every type built into KScript.
+
 ## Packages
 
 Everything above is KScript.Core, which every script has. The rest comes in packages you import: files and folders, the terminal, maths, HTTP, web pages, desktop windows and more. See the [package list](/reference#packages).

@@ -430,7 +430,7 @@ namespace KScript.Runtime
                 Example = "<let name=\"text\" value=\"'not json'\" />\n<try>\n  <let name=\"data\" value=\"$text->convert(from: json)\" />\n  <catch as=\"err\" when=\"$err.type eq 'Json'\">\n    <echo>That isn't JSON: {$err.message}</echo>\n  </catch>\n  <finally><echo>done</echo></finally>\n</try>",
             }, Try);
 
-            p.Element(new ElementInfo("catch", "Handles matching errors in a try block, a function call, or calls to methods of a type or model. The nearest matching handler runs first. The bound error exposes its type, message, location, status, cause and custom fields. A bare throw passes it to the next enclosing handler.", ContentKind.Statements,
+            p.Element(new ElementInfo("catch", "Handles matching errors in a try block, a function call, or calls to methods of a type or model. The nearest matching handler runs first. The bound error exposes its type, message, location, status, cause, the calls it came up through, and custom fields. A bare throw passes it to the next enclosing handler.", ContentKind.Statements,
                 new A("as", K.DeclareVariable, "A variable for the error. Defaults to err."),
                 new A("when", K.Expression, "Only handle errors for which this is true, such as `$err.status == 404`."),
                 new A("type", K.ErrorType, "Only handle errors of these types, or types that extend them: `NotFound`, `[IO, Network]`. Error catches everything."))
@@ -1028,7 +1028,7 @@ namespace KScript.Runtime
             }
             var fields = new RecordType(name, run.Raw("description"), ExtraKeys.Error, run.Scope, run.Module);
             Shapes.AddFields(run, fields);
-            string reserved = fields.Fields.Select(f => f.Name).FirstOrDefault(f => f is "type" or "message" or "cause" or "status" or "line" or "column" or "file");
+            string reserved = fields.Fields.Select(f => f.Name).FirstOrDefault(ErrorTypes.IsCommonField);
             if (reserved != null) throw run.Error($"'{reserved}' is part of every error, so <error name=\"{name}\"> can't have a field with that name.", "fields", ErrorTypes.Syntax);
             string parent = run.Raw("extends")?.Trim();
             if (parent != null && parent.Length == 0) parent = null;

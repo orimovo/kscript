@@ -110,7 +110,7 @@ match $choice {
 }
 ```
 
-Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `$label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. There, an arm's `{ }` block gives the value its `return` gives, and an arm can [throw](#throw-where-a-value-goes) instead of giving one. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
+Each arm of a `match` is `pattern => result`. The pattern is one value or several (`2, 3 =>`), or `_` for anything, and a `when` test can follow it (`_ when $it > 9 =>`). The result is one statement on the same line, or a `{ }` block of them. A match used as a value writes its arms the same way, with a value as each result: `$label = match $choice { 1 => 'one', 2, 3 => 'a few', _ => 'many' }`. There, an arm's `{ }` block gives the value its `return` gives, and an arm can [throw](handling-errors.md#throw-where-a-value-goes) instead of giving one. Arms are separated by a new line or a comma, and the first arm that fits is taken. In XML the arms are `<case is="2, 3">`, `<case when="…">` and `<default>`.
 
 ### One-line if
 
@@ -856,239 +856,19 @@ The editor completes the fields and methods for each type and shows what they do
 
 ## Errors
 
-Use `guard condition else { ... }` to continue only when a precondition holds. The failure block must leave the current flow with `return`, `throw`, `break`, `continue`, or `exit`.
+An error stops the work and goes back up through the functions that called it until a `catch` takes it. `throw Validation "Age must be positive"` throws one, `try { } catch NotFound as err { }` catches one type, and `@load() catch => 'default'` gives a value instead. A caught error has a `type`, a `message`, the `line` and `file` it was thrown at, its `status`, its `cause`, the `calls` it came up through, and any fields its type carries.
 
 ```kscript try
-fn save_age(age: int, enabled: bool) {
-  guard $enabled else {
-    return 'Skipped'
-  }
-
-  throw if $age < 0 {
-    type: 'Validation'
-    message: "Age cannot be negative: { $age }"
-  }
-
-  return 'Saved'
+fn check_age(age: int): int {
+  if $age < 0 => throw Validation "Age must be positive, got { $age }"
+  return $age
 }
 
-echo @save_age(-1, true) catch => $err.message
+echo @check_age(30) catch => 0                // 30 because 30 is a valid age
+echo @check_age(-1) catch => $err.message     // 'Age must be positive, got -1'
 ```
 
-A postfix `catch` preserves the value on its left when evaluation succeeds. When it throws, KScript binds the error to `$err` and evaluates the fallback. Use `catch Validation => $err.message` to recover from one error type, or `catch Validation as problem => $problem.message` to name the binding. A null fallback propagates the original error.
-
-In `@a() + @b() catch => 0`, the handler covers both calls and the addition. In `@a() + (@b() catch => 0)`, it covers only `@b()`.
-
-Use `throw if` to raise an error only when a condition holds. Inside its block, write one field per line. KScript evaluates the condition once. It evaluates the fields only when the condition is true, so a successful reply can omit `e` entirely.
-
-```kscript
-fn result(reply: map) {
-  throw if $reply->has('e') {
-    type: 'Network'
-    message: "Host refused: {$reply.e.message}"
-    code: $reply.e.code
-  }
-  return $reply.r
-}
-try {
-  echo @result({ r: 'ready' })
-} catch Network as err {
-  echo "Request failed ({$err['code']}): {$err.message}"
-}
-```
-
-```kscript
-try {
-  $data = @read($path)
-} catch FileNotFound {
-  echo "No file at {$path}, using defaults."
-} catch err {
-  echo "Failed: {$err.message} (line {$err.line})"
-} finally {
-  echo 'done'
-}
-throw Validation "Age must be positive, got {$age}"
-```
-
-`catch` takes the error types it handles, joined by `|`, and `as` names the error: `catch FileNotFound | Permission as e`. A catch with only a lower-case name (`catch err`) handles every error. `when` adds a test: `catch Network as e when $e.status == 503`. Catches are tried in order and the first that fits runs. Error type names start with a capital letter, which is how `catch` tells them from the variable's name.
-
-Unknown elements, attributes and syntax errors are reported before a script starts, so a typo near the end doesn't leave a job half done.
-
-An error nothing catches is printed as a KScript error, with where it happened and its type, and the script exits with code 3:
-
-```text
-   ERROR  app.kscript:2:11: Name: Unknown command @nope().
-```
-
-When the error happened inside a function, the lines under it say which calls led there, innermost first, each with the function it left and where that function was called from. A function that calls itself is one line with how many times:
-
-```kscript
-fn average(scores: list): number {
-  $total = $scores->sum()
-  return $total / $scores->count()   // fails when a class has no scores
-}
-
-fn report(classes: list): list => $classes->map(fn(class) => @average($class))
-
-echo @report([[4, 6], []])
-```
-
-```text
-   ERROR  app.kscript:3:28: Math: Division by zero in '$total / $scores->count()'.
-          in @average(), called at app.kscript:6:62
-          in fn(class), called by ->map() at app.kscript:6:45
-          in @report(), called at app.kscript:8:6
-```
-
-The first line is where it broke; `@average()` was called from the callback on line 6, which `->map()` called for each class, and `@report()` was called on line 8. An error lists the innermost eight calls and counts the rest; `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or `KSCRIPT_STACK_TRACE=1` lists them all, which also works for `kscript serve` and compiled programs.
-
-kscript shows every failure this way, in scripts, `kscript serve` error pages, `kscript test` and all the other commands. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on). One kscript didn't expect is an `Internal` error: a bug in kscript, not in the script. It still says where in the script it happened and which built-in failed (`->at() failed: an index was past the end of a list.`), and it saves a crash report, a text file in `~/.kscript/crash-reports` (`%LOCALAPPDATA%\kscript\crash-reports` on Windows) that the message names, to attach when you [report it](https://github.com/orimovo/kscript/issues).
-
-### Throw where a value goes
-
-`throw` is a value as well as a statement, so a `match` arm, the right of `??` or one side of `? :` can stop with an error instead of giving a value. It is written as the statement is: a type and a message in double quotes, a message alone, an error made from a type, or a caught error. It never gives a value, so it fits wherever any type is expected, and the checker reads the type of the rest: a function that says it returns an `int` can end its `match` with a `throw` arm.
-
-```kscript try
-fn press(display: int, button: string): int {
-  return match $button {
-    '[oct]' => $display * 8
-    '[two]' => $display * 2
-    // Every other button stops here, with the button in the message.
-    _ => throw Validation "No press for { $button } yet"
-  }
-}
-
-// 32 because [oct] has an arm
-echo @press(4, '[oct]') catch => $err.message
-// 'No press for [mem] yet' because no arm fits [mem]
-echo @press(4, '[mem]') catch => $err.message
-```
-
-After `??` a throw runs only when the value on the left is missing, so a lookup that must find something says so in one line:
-
-```kscript try
-$prices = { tea: 3, coffee: 4 }
-
-fn price_of(item: string, prices: map): int {
-  return $prices[$item] ?? throw NotFound "There is no price for { $item }"
-}
-
-echo @price_of('tea', $prices) catch NotFound => 0      // 3 because tea has a price, so the throw never ran
-echo @price_of('cake', $prices) catch NotFound => 0     // 0 because cake has no price, so the throw ran
-```
-
-The same goes for `? :`, where only the side that is chosen runs: `$count > 0 ? $count : throw Validation "A basket holds at least one item"`. A bare `throw` in a catch's fallback gives the caught error again, unchanged: `@load() catch => throw`.
-
-An arm that needs more than one value can hold a `{ }` block of statements, as an arm of a `match` statement does. Its `return` gives the arm's value, and the block sees `$it` and the variables around the match:
-
-```kscript
-$limit = 2
-$label = match 3 {
-  1 => 'one'
-  _ => {
-    if $it > $limit {
-      // 'more than 2' because 3 is over the limit
-      return "more than { $limit }"
-    }
-    return 'a few'
-  }
-}
-echo $label                            // 'more than 2'
-```
-
-A `{` after an arm's `=>` opens a map when a key and a colon come first (`_ => { name: 'Ada' }`), and a block of statements otherwise, an empty `{ }` included. The editor checks both the same way: it completes error types after `throw ` and statements inside an arm's block, colours `throw` and its type, and warns when an error thrown this way can escape the script ([KS5016](errors.md#ks5016)).
-
-### Handlers on functions and types
-
-Attach a `catch` to a function or method to handle errors for every caller. Attach it to a type to share a handler across its methods.
-
-The nearest matching handler runs first. Return a non-null value to recover. Values such as `false`, `0`, and `''` all work. A bare `throw`, a `null` return, or reaching the end of the handler passes the original error to the next enclosing handler.
-
-```kscript try
-type Directory {
-  fallback: string
-
-  fn lookup(key: string) {
-    if !$key->is_blank() => return $key
-    if !$this.fallback->is_blank() => return $this.fallback
-    throw Validation "A key is required"
-  }
-} catch Validation as err {
-  return $err.message
-}
-
-$directory = Directory(fallback: 'guest')
-echo $directory->lookup('owner')  // owner
-echo $directory->lookup('')       // guest
-
-$empty = Directory(fallback: '')
-echo $empty->lookup('')           // A key is required
-```
-
-Inside a handler, `throw if condition` rethrows the current error when the condition holds. Add a payload block to raise a new error. A handler that only logs the error lets it propagate. The [runnable catch tests](../samples/scripts/tests/language/catch-propagation.test.kscript) show a method handler passing an error to its type's handler and a caller catching an error after it was logged.
-
-Use `/// @throws Network` to document an error that can reach the caller. Hover and signature help show known errors. At the top level of a script, `kscript check` and the editor warn when a known error can escape ([KS5016](errors.md#ks5016)).
-
-For a single call, recover the result inline with `catch`.
-
-```kscript try
-echo @testing(1, 2) catch Error => $err.message
-
-fn testing(arg1: number, arg2: number) {
-  throw Error(message: "{ $arg1 } and { $arg2 }")
-}
-```
-
-### Throw with a value and a cause
-
-Use `throw Error(message: ..., value: ..., cause: ...)` to raise a generic error with extra data. The name before the parentheses sets the error type. Use `Error` for a generic error, a built-in type such as `Validation`, or a type you declare yourself. The named arguments become fields. `message:` sets the explanation and `cause:` holds the earlier error when you wrap one.
-
-```kscript try
-$age = -1
-try {
-  try {
-    throw Validation "Age must be positive, got {$age}"
-  } catch Validation as original {
-    throw Error(
-      message: 'Could not save profile',
-      value: $age,
-      cause: $original
-    )
-  }
-} catch Error as err {
-  echo "{ $err.type }: { $err.message }"
-  echo "Rejected value: { $err.value }"
-  echo "Caused by: { $err.cause.message }"
-}
-```
-
-```text
-Error: Could not save profile
-Rejected value: -1
-Caused by: Age must be positive, got -1
-```
-
-Omit `cause:` when raising the first error. A field added to a built-in error, like `value:` here, is read with dot syntax (`$err.value`) in any catch of that type, or of a type it extends, in the same file, and the editor completes it. When the error is thrown in another file, read it with bracket lookup, `$err['value']`. For fields every caller can discover and type-check, [declare an error type](#error-types) and catch that type.
-
-If you already have a map with `type`, `message`, and other fields, throw the map directly with `throw $payload`. Passing the map as the first argument to `Error($payload)` converts it to message text. The error constructor offers named arguments in editor completion.
-
-In XML, the same throw is `<throw value="Error(message: 'Could not save profile', value: $age, cause: $original)" />`. The outer XML `value` attribute holds the entire error expression. The inner `value:` argument is the extra field on that error. For a type and message alone, `<throw type="Validation" message="Invalid age" />` corresponds to `throw Validation "Invalid age"`.
-
-### Trying again
-
-Some failures go away on their own: a busy database, a network blip, an API that is rate limiting you. `@retry(times, work)` calls `work`, and calls it again each time it throws, up to `times` calls in all. It returns what `work` returns, or throws the last error. `work` is given the attempt, `1` for the first:
-
-```kscript
-fn fetch_rates(attempt: int) {
-  if $attempt < 3 => throw Timeout "The rates service is busy"
-  return { eur: 0.86 }
-}
-
-$rates = @retry(3, @fetch_rates, backoff: 100ms)
-echo $rates.eur
-```
-
-`backoff` waits between calls. `when` is given the error and says whether to try again, so a mistake that will never succeed fails at once: `@retry(5, @charge, when: fn(err) => $err.type == 'Timeout')`.
+[Errors](handling-errors.md) covers it all with examples: throwing (also where a value goes, as in `?? throw`), catching by type, `finally`, what an error holds, throwing again and wrapping, declaring your own error types, every built-in type and the fields it carries, errors in web routes and tests, `@retry()`, and what KScript prints when nothing catches an error.
 
 ### Trying each in turn
 
@@ -1128,57 +908,6 @@ The last line may be `_ => value`, as in a `match`, for when no item accepts the
 Inside a call's brackets the items' commas would read as the call's own, so put the `try each` in brackets of its own: `expect((try each 'one' |> @digits, @word), same: 1)`.
 
 A type's [factory](types.md#factories-one-type-several-kinds) is usually a `try each` over the types made from it.
-
-### Error types
-
-Declare your own error types with `error`. Fields work as in a [`type`](#typed-data), the message can use them, and `extends` says what kind of error it is:
-
-```kscript try
-/// No person has that id.
-error PersonNotFound(message: "No person with id {$id}") extends NotFound {
-  id: int
-}
-error OutOfStock(status: 409, message: "{$item} is out of stock") {
-  item: string
-  left: int = 0
-}
-
-fn find_person(id: int) {
-  throw PersonNotFound(id: $id)
-}
-
-try {
-  @find_person(42)
-} catch NotFound as e {
-  echo "{ $e.message } ({ $e.type }, status { $e.status })"
-}
-```
-
-- **Throwing.** `throw PersonNotFound(id: 42)` makes the error and throws it. Its arguments are its fields, by name, plus `message:` (instead of the type's message) and `cause:` (the error that led to this one). A field without a default must be given, and the editor flags missing and unknown fields. `throw Validation "Too short"` still works for a type with no fields, and `throw Validation(field: 'name', message: 'Too short')` adds fields to a built-in one.
-- **Catching.** `catch NotFound` catches `PersonNotFound` too, because it extends `NotFound`. In the catch, `$e.id` reads a field, and the editor completes the fields of the types the catch names. Every error has `type`, `message`, `line`, `column`, `file`, `status` and `cause`. `$e->is(NotFound)` checks the type in code, and `$e->chain()` lists it: `['PersonNotFound', 'NotFound', 'Error']`.
-- **Rethrowing and wrapping.** A bare `throw` inside a catch rethrows the error it is handling, unchanged. `throw $e` does the same with a saved error. To add context, wrap it: `throw ConfigBroken(path: $path, cause: $e)`, then `$err.cause.message` reads the original.
-- **Making one without throwing.** `OutOfStock(item: 'tea')` gives the error as a value, to return or throw later.
-- **Status.** `status` is the HTTP status a [KScript.Http route](http.md#errors-and-status-codes) answers with when nothing catches the error. A type inherits it, and its fields and message, from the type it extends.
-- **Exports.** Top-level error types are exported, like functions and types, so `import "errors/payment-failed.kscript"` brings them in. `kscript make error PaymentFailed --status 402 --extends Validation --fields "order: int"` writes one to `errors/`.
-
-The built-in error types, which KScript itself raises, form a tree that `catch` follows:
-
-| Type | Extends | Raised for |
-| --- | --- | --- |
-| `Error` | | Every error. `catch Error` catches everything. |
-| `Syntax`, `Name`, `Null`, `Argument`, `Value`, `Const`, `Math` | `Error` | Mistakes in a script: bad syntax, an unknown name, null where a value is needed, wrong arguments, a bad value, changing a const, dividing by zero. `Index` extends `Value`, for a position outside a list. |
-| `Type` | `Error` | A value of the wrong type. `Shape` extends it, for data that doesn't fit a `type` (`$e.problems` lists each problem). |
-| `Format` | `Error` | Text in the wrong format. `Json` and `Yaml` extend it. |
-| `IO` | `Error` | Files. `FileNotFound`, `Permission` and `Access` extend it. |
-| `Network` | `Error` | Requests. `Timeout` extends it, and `$e.status` is the response's status. |
-| `Import`, `Config`, `Input`, `Limit`, `Context`, `Platform`, `Cancelled`, `Retired`, `Http`, `AI`, `UI`, `Reference`, `Assertion`, `Internal` | `Error` | Imports, settings, input, limits such as recursion, the wrong place, the OS, a stopped script, retired features, KScript.Http apps, language models, desktop windows, a document's references, failed test checks, a fault in KScript itself. |
-| `Validation` (422), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `Conflict` (409), `TooManyRequests` (429) | `Error` | For your own code to throw or extend. The number is the HTTP status. |
-| `Query`, `Connection` (503) | `Error` | [KScript.Data](data.md#errors): a query the database refused, a database that can't be opened. `Migration`: a migration that can't be read or run, or a `kscript db` command that can't go ahead. `ModelNotFound` extends `NotFound`; `UniqueViolation` and `ForeignKeyViolation` extend `Conflict`; `MultipleRecordsFound` (from `->sole()`) extends `Query`. |
-| `JobFailed` | `Error` | [KScript.Queue](queues.md): a job that used up its tries. `JobTimeout` extends `Timeout`. |
-
-No type's name ends in `Error`: they are all errors. (`QueryError` and `ConnectionError` are now `Query` and `Connection`, and `catch QueryError` says so.)
-
-A name in `catch` or `throw` that is neither declared nor built in still works (as a kind of `Error`), but the editor warns about it (KS5011), since it is usually a typo.
 
 ## Settings: $config
 

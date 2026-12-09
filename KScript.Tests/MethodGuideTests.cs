@@ -226,13 +226,13 @@ public class MethodGuideTests
     private static readonly Regex ProjectFile = new Regex(@"^(`{3,})[a-z]*[^\n]* file=([^\s]+)[^\n]*\n(.*?)^\1[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline);
     private static readonly Regex Claim = new Regex(@"^(?<indent>[ \t]*)(?:echo (?<expr>.+?)|\$(?<name>[a-z_][a-z0-9_]*) = (?<value>.+?))[ \t]+// (?<claim>.+)$");
     private static readonly Regex ValueStart = new Regex(@"^([\[\{'\-0-9]|true\b|false\b|null\b)");
-    private static readonly Regex Result = new Regex(@"@@(\d+)@@(.*?)@@(.*?)@@", RegexOptions.Singleline);
+    internal static readonly Regex Result = new Regex(@"@@(\d+)@@(.*?)@@(.*?)@@", RegexOptions.Singleline);
 
     /// <summary>
     /// The example with each line whose comment opens with a value (<c>// [1, 2] because ...</c>) turned into a check:
     /// the line's value and the comment's, both as JSON, printed side by side.
     /// </summary>
-    private static (string Code, List<string> Lines) Claims(string example)
+    internal static (string Code, List<string> Lines) Claims(string example)
     {
         var code = new StringBuilder();
         var lines = new List<string>();
