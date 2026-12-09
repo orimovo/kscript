@@ -67,4 +67,29 @@ public class JsonOutputTests
     {
         Assert.False(RunBody(Person + "<echo>$p</echo>").Contains('\u001b'));
     }
+    /// <summary>Compact JSON comes from a quick writer for the usual values; it must match the full writer exactly.</summary>
+    [Fact]
+    public void CompactJsonIsTheSameFromBothWriters()
+    {
+        static string Full(object value)
+        {
+            using var stream = new MemoryStream();
+            Values.WriteJson(stream, value);
+            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        }
+
+        var every = new System.Text.StringBuilder();
+        for (char c = ' '; c <= '~'; c++) every.Append(c);
+        object[] values =
+        {
+            null, true, false, 0d, -3d, 42d, 1e15, 9007199254740991d, 9007199254740993d, 0.5, -1.25, 1e-7, double.NaN,
+            "", "plain", every.ToString(), "tab\there", "new\nline", "é", "😀", "<b>&'</b>",
+            new List<object> { 1d, "two", new List<object>(), new ScriptMap() },
+            new ScriptMap { ["id"] = 42d, ["name"] = "User 42", ["roles"] = new List<object> { "admin", "editor" }, ["active"] = true, ["none"] = null },
+            new ScriptMap { ["quote\"key"] = 1d },
+            new ScriptMap { ["nested"] = new ScriptMap { ["deeper"] = new List<object> { new ScriptMap { ["x"] = "y" } } } },
+            new DateTime(2026, 12, 9),
+        };
+        foreach (object value in values) Assert.Equal(Full(value), Values.ToJson(value));
+    }
 }

@@ -33,6 +33,10 @@
       "microseconds": 1,
       "bytes": 306
     },
+    "@abort": {
+      "microseconds": 15,
+      "bytes": 1904
+    },
     "@abs": {
       "microseconds": 3.7,
       "bytes": 1304
@@ -93,6 +97,10 @@
       "microseconds": 1.9,
       "bytes": 95
     },
+    "@broadcast": {
+      "microseconds": 40.3,
+      "bytes": 5190
+    },
     "@cache": {
       "microseconds": 20,
       "bytes": 27992
@@ -128,6 +136,10 @@
     "@color": {
       "microseconds": 1.8,
       "bytes": 394
+    },
+    "@connect": {
+      "microseconds": 554.1,
+      "bytes": 31067
     },
     "@convert_length": {
       "microseconds": 3.4,
@@ -528,6 +540,10 @@
     "@slugify": {
       "microseconds": 16.2,
       "bytes": 2776
+    },
+    "@sockets": {
+      "microseconds": 5.3,
+      "bytes": 5140
     },
     "@sql": {
       "microseconds": 24.7,
@@ -2521,6 +2537,30 @@
       "microseconds": 2.4,
       "bytes": 2192
     },
+    "socket-\u003Eclose": {
+      "microseconds": 7.4,
+      "bytes": 1424
+    },
+    "socket-\u003Ejoin": {
+      "microseconds": 4,
+      "bytes": 1602
+    },
+    "socket-\u003Eleave": {
+      "microseconds": 6.1,
+      "bytes": 968
+    },
+    "socket-\u003Esend": {
+      "microseconds": 1.2,
+      "bytes": 296
+    },
+    "socket_client-\u003Eclose": {
+      "microseconds": 46.1,
+      "bytes": 1128
+    },
+    "socket_client-\u003Esend": {
+      "microseconds": 196.3,
+      "bytes": 1430
+    },
     "statement AddField": {
       "microseconds": 0.6,
       "bytes": 924
@@ -2572,6 +2612,10 @@
     "statement Routes": {
       "microseconds": 3.5,
       "bytes": 1164
+    },
+    "statement Socket": {
+      "microseconds": 11.2,
+      "bytes": 3746
     },
     "statement after_each": {
       "microseconds": 0.8,
