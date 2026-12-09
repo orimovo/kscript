@@ -68,5 +68,6 @@
 "xA5c4OFKmq1m-FIL1kvQBU":"Opções: <code>guarded: [user, guest]</code>.",
 "xqzIQ33o3CeVuC7s_i_7_z":"O que todo provedor é: um tipo que adiciona o que ele traz (um serviço,\nconfigurações, variáveis) ao setup de um ambiente. Escreva um como type Varnish\nextends Provider { fn provide(setup: Setup) { ... } }; seus campos são suas\nopções, então Varnish(port: 6081) funciona onde um provedor vai.",
 "yk-2kbJPTnZMTL5lDVLpMZ":"<a href=\"#decl-softdeletes\">SoftDeletes</a>",
+"zlBrE4dIRJSmb2VBqI1Jpg":"Qualquer provedor também pode ter hooks: deploying(setup) roda quando o kscript deploy começa, antes do provedor de deploy (um erro para o deploy), e serving(setup) roda dentro do site assim que ele responde, e depois todo dia enquanto roda, como para obter e renovar o certificado HTTPS.",
 "zvsEShZ2Fv1QtMwN6IOzqw":"<a href=\"#option-index\">index</a>"
 }

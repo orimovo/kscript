@@ -2790,6 +2790,7 @@
 "eiwiT2xL_kAdK-daqbdfU3":"フォルダ内のファイル名のリストを返します(例: ['notes/a.txt', 'settings.json'])。pattern には ' .json' のようなワイルドカード、または /^notes/.md$/ のような正規表現を指定でき、名前全体と照合されます。",
 "ejrkAMwwtBJl32bVguCrMr":"リアクティブなブロックです。その on-* ハンドラーはサーバー側で実行され、このブロックだけが再描画されます。ページ側のJavaScriptは不要です。",
 "elVx-g-M3C-w6uY5Y3a48Z":"スクリプトのロガーです。例: $log->info('Saved', { id: $id })、$log->named('db')->debug(...)。プロバイダーとログレベルは$config.loggingから取得されます。",
+"em7mJfH0Qw__MX9cdmy0CG":"フック: deploying() と serving()",
 "emjqjL-6HA3LBfkUNhEooX":"@passkey()",
 "emsUdQUbNMb44il3b3mRrs":"プログラムに含まれるもの",
 "enEXkJcyP4NtUfDCwyv2ZV":"@reset_password()",

@@ -1338,6 +1338,7 @@
 "J7CW-y2NVbSVKOwY8kOfmO":"serve.docs",
 "J964Pi-5o9h4k7llKuj78M":"@format_ordinal()",
 "J9RZG0NK6X2Qx89knpKS1n":"Um tamanho que cresce com a tela: min (px) em telas até from (padrão 640px), max em telas a partir de to (padrão 1280px), e entre os dois valores ele escala. Gera clamp(...) em rem.",
+"J9sG61pGLmHjppUyCWiE0S":"Hooks: deploying() e serving()",
 "J9vSP8OwOd6QJeVKcqdYGQ":"model->order_by()",
 "JAkdMetTOHfqO35a0sbGNu":"Iniciando um projeto: kscript make project",
 "JCFcoN_mTk8iyIUs2L52SA":"Configurações do projeto: kscript.json",

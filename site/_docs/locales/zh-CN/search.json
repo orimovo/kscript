@@ -963,6 +963,7 @@
 "DbG9_uxzjPEi3xBG-mbMa7":"@cache()",
 "DbLemfgmGvcZjI4NC-zkPx":"list->sort()",
 "DbThmFeY6iy9tYWTO0hZW1":"使用缓存",
+"Dcm021JucLr-gViKWwTGB5":"钩子：deploying() 和 serving()",
 "DdsKl7DH-tmZKPFtUdkMI-":"cidr",
 "DeXzfGJWgWGg_WU-3aFug-":"设为 1 时，会像 kscript --stack-trace 一样列出错误经过的每一次调用，而不只是最内层的八次。0 和 false 则保持关闭。",
 "Dec5C0Ypg4vy60PKpF06Jn":"password_hash 方法",

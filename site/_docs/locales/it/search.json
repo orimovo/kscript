@@ -1094,6 +1094,7 @@
 "F_-HPmvVyFb-pJPIdB5Bbs":"Formatta il numero con un formato numerico (N0 di default: 1,234; N2 per due decimali, 0.00 o #,##0 come modello).",
 "F_M0dECqQeapo4zVP_tNJV":"kscript make module",
 "FaqCyB3Mmx7W97HzGBSX1j":"KS3005",
+"Fca-N9jlKTI2suUOcaUn-9":"Hook: deploying() e serving()",
 "FelF9x2cuUm46_HqqZdMHZ":"Un nuovo grafo con il nodo aggiunto, ancora senza archi. Con x: e y:, il nodo viene posizionato lì, come legge ->position(of:). Un nodo già nel grafo resta dov'è.",
 "Ff8UXraxCifaf6bdnbV2Hc":"@read_markdown()",
 "FfXTwobF4mc15K_AAC-j8_":"Gli elementi per i quali fn(item, index) è vera.",
