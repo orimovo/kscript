@@ -5,8 +5,7 @@
     "skip": "Vai al contenuto",
     "home": "Home di KScript",
     "github_label": "KScript su GitHub",
-    "language": "Lingua",
-    "docs_english": "La documentazione è in inglese."
+    "language": "Lingua"
   },
   "nav": {
     "label": "Principale",
@@ -189,7 +188,7 @@
     "results": "Tutti i risultati del test",
     "server": "Server",
     "memory": "Memoria",
-    "table_key": "Richieste al secondo, con sotto ogni numero il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata da tutti i processi del server insieme alla fine del test, con sotto il numero di processi: KScript è un solo processo, mentre Node.js in cluster avvia un processo worker per core più quello che li avvia. «Migliore» indica in ogni colonna il maggior numero di richieste al secondo, il tempo al 99° percentile più basso e la memoria più bassa.",
+    "table_key": "Richieste al secondo, poi il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata da tutti i processi del server insieme alla fine del test, con sotto il numero di processi: KScript è un solo processo, mentre Node.js in cluster avvia un processo worker per core più quello che li avvia. Una sfumatura più scura indica un valore migliore nella sua colonna: più richieste al secondo, un tempo al 99° percentile più basso o meno memoria.",
     "how": "Come è stato eseguito",
     "when": "Data",
     "machine": "Macchina",
@@ -203,7 +202,6 @@
       "cluster": "un processo per core",
       "single": "un processo"
     },
-    "best": "Migliore",
     "processes_one": "1 processo",
     "processes_many": "{count} processi"
   }

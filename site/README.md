@@ -26,7 +26,8 @@ kscript check site
   to that language. The switcher and `?lang=` set that cookie on
   `orimovo.co.uk`, holding just the language (`pt`, `zh`), so the other Orimovo
   sites share the choice. A new string goes in `en.json` and every other file; a missing one
-  shows in English. Code examples, release notes and the docs stay in English.
+  shows in English. Release notes stay in English; the docs are
+  translated too (see `_docs/README.md`).
 - The homepage's benchmark section and `benchmarks.html` (every result, how it
   was run, and the fine print) read `_data/benchmarks.json`: the date, the
   machine, the load settings, how each server was set up and every result from
