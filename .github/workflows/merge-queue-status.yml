@@ -2,7 +2,9 @@ name: Merge queue status
 
 # Turns a pull request red when the merge queue takes it out for failing checks, as a "Merge queue" commit status
 # that links to the batch run that failed, and clears it when the pull request goes back in and merges.
-# .github/scripts/merge-queue-status.sh reads Mergify's queue status comment and says how.
+# The first time the queue fails a head commit it is put back in once (a flaky test or a crashed runner shouldn't
+# leave a green pull request out of the queue). .github/scripts/merge-queue-status.sh reads Mergify's queue status
+# comment and says how.
 on:
   issue_comment:
     types: [ created, edited ]
@@ -14,7 +16,7 @@ concurrency:
 
 permissions:
   statuses: write
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   status:
@@ -37,5 +39,7 @@ jobs:
           PR: ${{ github.event.issue.number }}
           AUTHOR: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
+          REQUEUE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.QUEUE_TOKEN }}
         run: .github/scripts/merge-queue-status.sh
