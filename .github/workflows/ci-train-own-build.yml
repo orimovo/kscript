@@ -8,6 +8,8 @@ on:
       full: { type: boolean, required: true }
       # VERSION changed: merging this train tags a release, so Linux publishes Native AOT (see native-aot).
       release: { type: boolean, required: false, default: false }
+      # The test machines, from .github/scripts/plan-shards.py (ci.yml's Changes job): name, system, os, shard, samples.
+      matrix: { type: string, required: true }
 
 env:
   DOTNET_NOLOGO: 'true'
@@ -24,10 +26,13 @@ jobs:
   # (.github/test-weights-<system>.json: KScript.Tests takes 1.7 times as long on Windows as on Linux). Shard 1 also
   # checks the samples (about a minute), so it takes half a share less of the tests (head start).
   #
+  # How many machines each system gets comes from the test weights (.github/scripts/plan-shards.py, in ci.yml's
+  # Changes job): enough for about 90 seconds of tests each. macOS has at most 3: the account has 5 macOS runners for
+  # every repository, and Native AOT takes one.
+  #
   # Every machine builds for itself (about 2.5 minutes with setting up .NET and the NuGet cache). One build that the
   # test machines download was tried: they still set up .NET and download it (about a minute), after the build, so it
-  # finished later than 6 machines building their own. macOS has 3 machines: the account has 5 macOS runners for every
-  # repository, and Native AOT takes one.
+  # finished later than 6 machines building their own.
   test:
     name: Build and test (${{ matrix.name }})
     if: inputs.full
@@ -36,16 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: 'windows, 1/6', system: windows, os: windows-latest, shard: 1/6, samples: true }
-          - { name: 'windows, 2/6', system: windows, os: windows-latest, shard: 2/6 }
-          - { name: 'windows, 3/6', system: windows, os: windows-latest, shard: 3/6 }
-          - { name: 'windows, 4/6', system: windows, os: windows-latest, shard: 4/6 }
-          - { name: 'windows, 5/6', system: windows, os: windows-latest, shard: 5/6 }
-          - { name: 'windows, 6/6', system: windows, os: windows-latest, shard: 6/6 }
-          - { name: 'macos, 1/3', system: macos, os: macos-latest, shard: 1/3, samples: true }
-          - { name: 'macos, 2/3', system: macos, os: macos-latest, shard: 2/3 }
-          - { name: 'macos, 3/3', system: macos, os: macos-latest, shard: 3/3 }
+        include: ${{ fromJSON(inputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
 
