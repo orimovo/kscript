@@ -45,6 +45,7 @@ namespace KScript.Runtime
         public const string NoTypedLoops = "KSCRIPT_NO_TYPED_LOOPS";
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
+        public const string TestWorker = "KSCRIPT_TEST_WORKER";
 
         /// <summary>The headings of the docs page, in order.</summary>
         public static readonly string[] Areas = { "Running scripts", "Serving and Docker", "Projects and data", "Language models", "Installing and updating", "Terminal output" };
@@ -72,6 +73,9 @@ namespace KScript.Runtime
             new Variable(FastPasswordHashing, "Running scripts", "full cost: argon2id with 19 MiB and 2 passes, bcrypt cost 12; `kscript test` sets it to `1`",
                 "Set to `1` and `->hash()` uses the lowest argon2id and bcrypt costs, so tests that hash passwords run in milliseconds. Hashes made this way still verify, and `->needs_rehash()` is true for them once the variable is off, so a real run makes them again at the next sign-in. Never set it where real passwords are stored.",
                 "KSCRIPT_FAST_PASSWORD_HASHING=1 kscript seed.kscript", "/guide/testing#running-tests"),
+            new Variable(TestWorker, "Running scripts", "not set",
+                "Set by `kscript test --parallel` in each worker it starts, to the worker's number (`1`, `2`, ...). With `test.database` set to `config`, KScript.Data gives each worker a database of its own named after it, such as `app_test_2`, so workers never share rows. Read it with `@env('KSCRIPT_TEST_WORKER')` to keep anything else a test makes apart; you don't set it yourself.",
+                "kscript test --parallel 4", "/guide/testing#running-tests-in-parallel"),
             new Variable(Interpret, "Running scripts", "loop and function bodies are compiled the first time they run",
                 "Set to `1` to run every statement through the interpreter instead of compiling loop and function bodies, to check whether the compiler changes what a script does. Scripts run several times slower.",
                 "KSCRIPT_INTERPRET=1 kscript solve.kscript", "/guide/language"),

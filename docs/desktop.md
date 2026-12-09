@@ -41,9 +41,7 @@ Window(title: 'Shopping') {
     for name in $items {
       Text "{$name}"
     }
-    if $items->count() == 0 {
-      Text(color: 'gray') "Nothing to buy"
-    }
+    if $items->is_empty() => Text(color: 'gray') "Nothing to buy"
     TextBox(bind: $item, placeholder: 'Add an item', on_enter: $items = $items->push($item))
   }
 }

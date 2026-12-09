@@ -45,9 +45,7 @@ fn language_redirect(request: map) {
   locale(from: [$wish])
   $chosen = @locale()
   locale(set: $page)
-  if not @knows($wish, $chosen) or $chosen == $page {
-    return null
-  }
+  if not @knows($wish, $chosen) or $chosen == $page => return null
   $path = @locale_path($request.path, $chosen)
   return $asked == null ? $path : $path + '?lang=' + $chosen
 }
@@ -68,9 +66,7 @@ fn language(code: string): map {
 /// A path on this site in the page's language: /fr/download for /download on
 /// a French page. The docs are only in English, so /docs/ stays as it is.
 fn site_path(path: string): string {
-  if $path->starts_with('/docs') or $path->starts_with('/v/') {
-    return $path
-  }
+  if $path->starts_with('/docs') or $path->starts_with('/v/') => return $path
   $hash = $path->contains('#') ? '#' + $path->after('#') : ''
   $plain = $path->contains('#') ? $path->before('#') : $path
   $local = @locale_path($plain == '' ? '/' : $plain)

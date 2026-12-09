@@ -88,7 +88,7 @@ namespace KScript.Language.Tests.Editor
             // A block that never returns, or only throws, and ->each(), which ignores what its block gives.
             yield return Script("argument-kind-block-never-returns", "echo $rolls->map(fn(roll) {‸\n  $doubled = $roll * 2\n})",
                 Reports("KS5005", DiagnosticSeverity.Error, "This fn block never returns a value"));
-            yield return Script("argument-kind-block-returns-in-if", "echo $rolls->map(fn(roll) {‸\n  if $roll > 4 {\n    return 'high'\n  }\n  return 'low'\n})", ReportsNothing());
+            yield return Script("argument-kind-block-returns-in-if", "echo $rolls->map(fn(roll) {‸\n  if $roll > 4 => return 'high'\n  return 'low'\n})", ReportsNothing());
             yield return Script("argument-kind-block-throws", "echo $rolls->map(fn(roll) {‸\n  throw Argument(\"{ $roll } isn't wanted\")\n})", ReportsNothing());
             yield return Script("argument-kind-each-without-return", "$rolls->each(fn(roll) {‸\n  echo $roll\n})", ReportsNothing());
             yield return Script("argument-kind-nested-return-is-not-the-outer", "echo $rolls->map(fn(roll) {‸\n  $inner = [1]->map(fn(one) {\n    return $one\n  })\n  echo $inner\n})",

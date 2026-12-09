@@ -46,7 +46,7 @@ When a statement and its body share a line, the line is one stop. Here the debug
 
 ```kscript
 $ready = true
-if $ready { echo 'ready to go' }
+if $ready => echo 'ready to go'
 echo 'done'
 ```
 

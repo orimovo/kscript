@@ -152,22 +152,16 @@ type Docker extends Provider {
     // The runtime kscript serve runs on, kept in the image so a container
     // doesn't download it each time it starts. A kscript built from source
     // has no release to fetch it from.
-    if not .source {
-      $lines = $lines + ['RUN kscript version jit']
-    }
+    if not .source => $lines = $lines + ['RUN kscript version jit']
     $lines = $lines + ["WORKDIR {$this->workdir($setup)}"]
-    if not .mount {
-      $lines = $lines + $this->copies($setup)
-    }
+    if not .mount => $lines = $lines + $this->copies($setup)
     return $lines + ['CMD ' + $this->command($setup)->convert(to: json)]
   }
 
   /// The lines that put kscript in the image: copied from the source build's
   /// stage, or installed from its release.
   private fn kscript_install(version: string): list {
-    if .source {
-      return ['COPY --from=kscript /opt/kscript /opt/kscript']
-    }
+    if .source => return ['COPY --from=kscript /opt/kscript /opt/kscript']
     $install_kscript = 'curl -fsSL \
       https://raw.githubusercontent.com/orimovo/kscript/master/install.sh -o \
       /tmp/install-kscript.sh && KSCRIPT_VERSION=$KSCRIPT_VERSION \
@@ -189,14 +183,10 @@ type Docker extends Provider {
     $joined = .networks
     $published = []
     for service in $setup.services {
-      if $service.image == null {
-        continue
-      }
+      if $service.image == null => continue
       $services[$service.name] = $this->service_entry($service, $on_server)
       $joined = $joined + ($service.networks ?? [])
-      if not $on_server {
-        $published = $published + $service.ports
-      }
+      if not $on_server => $published = $published + $service.ports
       // The project starts once a service with a ready check passes it.
       $needs[$service.name] = {
         condition: $service.ready ? 'service_healthy' : 'service_started',
@@ -240,9 +230,7 @@ type Docker extends Provider {
         dockerfile: $this->from_context('.kscript/docker/Dockerfile', $setup),
       },
     }
-    if $setup.service_name != null {
-      $app.container_name = $setup.service_name
-    }
+    if $setup.service_name != null => $app.container_name = $setup.service_name
     $app.environment = $variables
     $app.env_file = $this->env_files($setup, $on_server)
     $app.volumes = ['kscript_data:/var/lib/kscript'] + $this->mounts(
@@ -263,12 +251,8 @@ type Docker extends Provider {
     if $on_server or $setup.runs_as == 'service' {
       $app.restart = $setup.restart->replace('_', '-')
     }
-    if $needs->count() > 0 {
-      $app.depends_on = $needs
-    }
-    if .networks->count() > 0 {
-      $app.networks = ['default'] + .networks
-    }
+    if $needs->count() > 0 => $app.depends_on = $needs
+    if .networks->count() > 0 => $app.networks = ['default'] + .networks
     $app = $this->harden($app, .read_only, .memory)
     if $setup.health != null {
       $port = $setup.port ?? 8080
@@ -297,16 +281,12 @@ type Docker extends Provider {
     if $service.variables->count() > 0 {
       $entry.environment = $service.variables
     }
-    if $service.command != null {
-      $entry.command = $service.command
-    }
+    if $service.command != null => $entry.command = $service.command
     $volumes = $this->mounts($service.files, $on_server)
     if ($service.data ?? null) != null {
       $volumes = ["{$service.name}_data:{$service.data}"] + $volumes
     }
-    if $volumes->count() > 0 {
-      $entry.volumes = $volumes
-    }
+    if $volumes->count() > 0 => $entry.volumes = $volumes
     if ($service.networks ?? [])->count() > 0 {
       $entry.networks = ['default'] + $service.networks
     }
@@ -335,9 +315,7 @@ type Docker extends Provider {
       $hardened.cap_drop = ['ALL']
       $hardened.security_opt = ['no-new-privileges:true']
     }
-    if $memory != null {
-      $hardened.mem_limit = $memory
-    }
+    if $memory != null => $hardened.mem_limit = $memory
     return $hardened
   }
 
@@ -355,9 +333,7 @@ type Docker extends Provider {
   /// here, from the deploy folder on a server.
   private fn from_compose(path: string, on_server: bool): string {
     $clean = $path->strip(prefix: './')
-    if $on_server {
-      return $clean == '.' ? '.' : "./{$clean}"
-    }
+    if $on_server => return $clean == '.' ? '.' : "./{$clean}"
     return $clean == '.' ? '../..' : "../../{$clean}"
   }
 
@@ -367,18 +343,14 @@ type Docker extends Provider {
 
   /// A path in the project as the build context sees it.
   private fn from_context(path: string, setup: Setup): string {
-    if .include->count() == 0 {
-      return $path
-    }
+    if .include->count() == 0 => return $path
     return "{@file($setup.root).name}/{$path}"
   }
 
   /// Where the project is in the image: /app, or /app/<project> beside the
   /// folders it includes.
   private fn workdir(setup: Setup): string {
-    if .include->count() == 0 {
-      return '/app'
-    }
+    if .include->count() == 0 => return '/app'
     return "/app/{@file($setup.root).name}"
   }
 
@@ -390,9 +362,7 @@ type Docker extends Provider {
   /// The COPY lines that put the project (and the folders it includes) in the
   /// image.
   private fn copies(setup: Setup): list {
-    if .include->count() == 0 {
-      return ['COPY . .']
-    }
+    if .include->count() == 0 => return ['COPY . .']
     $lines = ["COPY {@file($setup.root).name} ."]
     for folder in .include {
       $lines = $lines + [
@@ -405,15 +375,11 @@ type Docker extends Provider {
   /// The kscript the image runs: .kscript, else the one kscript.json pins,
   /// else the newest.
   private fn kscript_version(setup: Setup): string {
-    if .kscript != null {
-      return .kscript
-    }
+    if .kscript != null => return .kscript
     $manifest = @join_path($setup.root, 'kscript.json')
     if @is_file($manifest) {
       $pinned = @read($manifest).kscript ?? null
-      if $pinned != null {
-        return "{$pinned}"->strip(prefix: 'v')
-      }
+      if $pinned != null => return "{$pinned}"->strip(prefix: 'v')
     }
     return 'latest'
   }
@@ -449,9 +415,7 @@ type Docker extends Provider {
   /// The .env files the container reads, each only if it is there: the
   /// project's here, and on a server the variables kscript deploy keeps there.
   private fn env_files(setup: Setup, on_server: bool): list {
-    if $on_server {
-      return [{ path: '.secret', required: false }]
-    }
+    if $on_server => return [{ path: '.secret', required: false }]
     $own = $setup.env_file ?? ".env.{$setup.name}"
     return ['.env', $own]
       ->map(fn(file) => { path: "../../{$file}", required: false })

@@ -21,9 +21,7 @@ fn build_order(steps: Step[]): string[] {
     $order = $order->push($next)
     for later in $unlocks[$next] ?? [] {
       $waiting[$later] -= 1
-      if $waiting[$later] == 0 {
-        $ready = $ready->push($later)->sort()
-      }
+      if $waiting[$later] == 0 => $ready = $ready->push($later)->sort()
     }
   }
   if $order->count() < $steps->count() {

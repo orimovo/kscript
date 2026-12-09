@@ -19,9 +19,7 @@ type Groups {
   fn join(first: string, second: string): bool {
     $a = .root($first)
     $b = .root($second)
-    if $a == $b {
-      return false
-    }
+    if $a == $b => return false
     // The smaller group goes under the bigger one, so paths stay short.
     $big = (.size[$a] ?? 1) >= (.size[$b] ?? 1) ? $a : $b
     $small = $big == $a ? $b : $a

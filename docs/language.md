@@ -137,6 +137,8 @@ else => echo 'Warm'
 
 The statement after `=>` can be anything that fits on a line: a call (`if $continue => @method_call()`), an assignment (`if $count > 2 => $label = 'many'`), `echo`, `return`, `break`, `continue`, `throw` or `exit`. It ends where the line ends, so `if $ready => echo 1; echo 2` prints `2` either way. For more than one statement, or for a loop, a `match` or another `if`, use a `{ }` block. The first `=>` outside brackets ends the condition, so `fn(fruit) => ...` inside a call and `@load() catch => false` stay part of it. `if $ready => { }` is an error: a block follows the condition without an arrow. XML has no one-line form, so `kscript convert` writes `<if>` with the statement inside.
 
+An `if` whose `{ }` block holds just one such statement is reported ([KS6027](errors.md#ks6027)), and **Write it on one line** or `kscript check --fix` rewrites it.
+
 Leaving the arrow out, as in `if $tie == null break`, is an error that asks "Did you mean =>?", and so is writing `then` where the arrow goes (`if $tie == null then break`). The quick fix writes the arrow for you.
 
 In XML, `<if>`, `<elif>`, `<while>` and `<match>` take their expression straight in the start tag: `<if $user.is_logged_in>` is short for `<if test="$user.is_logged_in">`, and `<match $choice>` for `<match value="$choice">`. Both forms work in scripts and pages; use the long one when the tag has other attributes. Inside the tag, `<`, `>` and quotes need no escaping, so `<if $n > 3>` and `<if $name == "Joan">` work. A `>` ends the tag unless it has a space on both sides with more of the condition after it, so write `$n > 3`, not `$n>3`. `kscript convert` and the editor's `<if>` snippet use the short form.
@@ -291,9 +293,7 @@ A block can decide with `if` and leave early with `return`:
 $scores = [42, 97, 61, 88]
 
 $passed = $scores->filter(fn(score) {
-  if $score < 60 {
-    return false                // 42 is dropped here, because it is under 60
-  }
+  if $score < 60 => return false  // 42 is dropped here, because it is under 60
   return $score % 2 == 0        // 97 and 61 are dropped, because they are odd
 })
 // $passed is [88]

@@ -73,30 +73,22 @@ type Server extends Provider {
         'ghcr.io/you/{@file($setup.root).name}')) in the environment."
       return 2
     }
-    if not $this->ready() {
-      return 2
-    }
+    if not $this->ready() => return 2
     $image = "{$docker.image}:{$this->tag($setup)}"
     $this->login_here($docker.image)
     echo "Building {$image}"
-    if $docker->build_image($setup, $image) != 0 {
-      return 1
-    }
+    if $docker->build_image($setup, $image) != 0 => return 1
     if @run('docker', args: ['push', $image], allow_failure).code != 0 {
       return 1
     }
     $code = $this->ship($setup, $docker)
-    if $code != 0 {
-      return $code
-    }
+    if $code != 0 => return $code
     return $this->swap($setup, $docker, $image)
   }
 
   /// Starts the image that ran before the last deploy again.
   fn rollback(setup: Setup): int {
-    if not $this->ready() {
-      return 2
-    }
+    if not $this->ready() => return 2
     $docker: Docker = $setup.runs_in
     return $this->swap($setup, $docker, '')
   }
@@ -104,9 +96,7 @@ type Server extends Provider {
   /// Copies a folder into the deploy folder (to: is a path below it), replacing
   /// what was there in one step, then runs the on_upload scripts.
   fn upload(setup: Setup, from: string, to: string): int {
-    if not $this->ready() {
-      return 2
-    }
+    if not $this->ready() => return 2
     if $to->contains('..') or $to->starts_with('/') or $to == '' {
       echo "--to is a path below {.folder}, such as v/0.63.0, not {$to}."
       return 2
@@ -118,9 +108,7 @@ type Server extends Provider {
       ```,
       { INCOMING: $incoming }
     )
-    if $code != 0 {
-      return $code
-    }
+    if $code != 0 => return $code
     // One compressed tar stream over one connection: a file at a time would
     // pay a round trip for each of thousands of files.
     $stream = @run(
@@ -133,9 +121,7 @@ type Server extends Provider {
       variables: { FROM: $from, INCOMING: "{.folder}/{$incoming}" },
       allow_failure,
     )
-    if $stream.code != 0 {
-      return $stream.code
-    }
+    if $stream.code != 0 => return $stream.code
     return $this->remote(
       ```sh
       find "$INCOMING" -type d -exec chmod 755 {} + && find "$INCOMING" -type f -exec chmod 644 {} +
@@ -186,17 +172,13 @@ type Server extends Provider {
       )
       $commit = $git.code == 0 ? $git.output->trim() : ''
     }
-    if $commit != '' {
-      return $commit->slice(0, 12)
-    }
+    if $commit != '' => return $commit->slice(0, 12)
     return @now()->format('yyyyMMdd-HHmmss')
   }
 
   /// Signs this machine in to the image's registry, for the push.
   private fn login_here(image: string) {
-    if .registry == null {
-      return
-    }
+    if .registry == null => return
     @run(
       'docker',
       args: [
@@ -229,9 +211,7 @@ type Server extends Provider {
       {},
       not in_folder
     )
-    if $code != 0 {
-      return $code
-    }
+    if $code != 0 => return $code
     $compose = @join_path($this->scratch(), 'compose.yaml')
     @write(
       $compose,
@@ -244,9 +224,7 @@ type Server extends Provider {
     }
     for source in $sources->unique() {
       $local = @join_path($setup.root, $source)
-      if $code == 0 and @is_file($local) {
-        $code = $this->copy($local, $source)
-      }
+      if $code == 0 and @is_file($local) => $code = $this->copy($local, $source)
     }
     return $code
   }
@@ -357,9 +335,7 @@ type Server extends Provider {
       $text = "{$value}"
       $lines = $lines + ["export {$name}={$this->quoted($text)}"]
     }
-    if $in_folder {
-      $lines = $lines + ['cd "$FOLDER"']
-    }
+    if $in_folder => $lines = $lines + ['cd "$FOLDER"']
     $result = @run(
       'ssh',
       args: $this->ssh_args() + ['bash', '-s'],
@@ -383,9 +359,7 @@ type Server extends Provider {
       ```,
       { TO: $to }
     )
-    if $made != 0 {
-      return $made
-    }
+    if $made != 0 => return $made
     $result = @run(
       'scp',
       args: ['-q', '-P', "{.port}"] + $this->ssh_options() + [
@@ -414,9 +388,7 @@ type Server extends Provider {
     }
     $known = @join_path($scratch, 'known_hosts')
     $host_keys = .known_hosts ?? ''
-    if $host_keys != '' {
-      @write($known, [$host_keys->trim()], as: lines)
-    }
+    if $host_keys != '' => @write($known, [$host_keys->trim()], as: lines)
     if $host_keys == '' and not @is_file($known) {
       echo "No known_hosts for {.host}: trusting its host key the first time."
       $scan = @run(

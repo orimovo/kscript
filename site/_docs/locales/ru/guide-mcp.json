@@ -6,6 +6,7 @@
 "17cJ7x7qvtFBtfzJkcF6RE":"VS Code",
 "1e4_S6WZ7bqD6ij9_Sgcdu":"Gemini CLI",
 "2Z0zT02v-1kpf3tYVtHklM":"<a class=\"prev\" href=\"../../guide/mcp/setting-it-up.html\"><span>Назад</span>Настройка</a><a class=\"next\" href=\"../../guide/agents.html\"><span>Далее</span>Агенты для программирования</a>",
+"2qA_8eOmTUlSt5yPUPvqpy":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>Назад</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>Далее</span>Введение</a>",
 "2vqgFYW8iOFBkq7TCn6Xjk":"Для других ассистентов <a href=\"../../guide/mcp.html#setting-it-up\">добавьте его один раз</a>, и ассистент будет запускать его, когда он понадобится:",
 "34iO9GPJh-Po69ggMtqyKA":"<strong>Claude Code</strong> читает файл проекта <code>.mcp.json</code>, который <code>kscript make project</code> и <code>kscript agents</code> записывают с этим сервером. Перед запуском сервера из файла проекта Claude Code один раз спрашивает разрешение.",
 "3nfUZa5pwiXXvv0paRPDtP":"Claude Code.",

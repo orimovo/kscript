@@ -13,5 +13,5 @@ type Repo {
   license?: string from license.name
   visibility: Visibility
   updated: date from updated_at
-  label => $name + ' (' + $stars + ' stars)'
+  label => "{$name} ({$stars} stars)"
 }

@@ -34,6 +34,27 @@ namespace KScript.Language.Tests
             Assert.Equal("hi", text.Substring(echo.ContentSpan.Start, echo.ContentSpan.Length));
         }
 
+        [Theory]
+        [InlineData("<p>{! 'a<code>429</code>' }</p>")]
+        [InlineData("<p>{! @th('k', { name: '<strong>' + $v + '</strong>' }) }</p>")]
+        [InlineData("<p>{ $a ? '<b>' : '' }</p>")]
+        public void KeepsTagsInsideATextExpressionsStringsAsText(string text)
+        {
+            MarkupDocument doc = Html(text);
+            Assert.Empty(doc.Diagnostics);
+            MarkupElement p = Assert.Single(doc.RootElements);
+            Assert.Equal("p", p.Name);
+            Assert.Empty(p.ChildElements);
+        }
+
+        [Fact]
+        public void StillReadsTagsAfterABraceThatIsText()
+        {
+            MarkupDocument doc = Html("<p>{ <b>bold</b></p>");
+            MarkupElement p = Assert.Single(doc.RootElements);
+            Assert.Equal("b", Assert.Single(p.ChildElements).Name);
+        }
+
         [Fact]
         public void DecodesEntitiesAndMapsBackToTheSource()
         {
