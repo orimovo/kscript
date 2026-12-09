@@ -15,7 +15,7 @@ namespace KScript.Scaffolding;
 /// <summary>
 /// <c>kscript make docker</c> and <c>kscript make project --docker</c>: an environment that runs the project in Docker
 /// (environments/docker.kscript, run with <c>kscript run --env docker</c>), beside the database its kscript.json connects
-/// to, with the providers it names installed by name with <c>kscript lib add</c> (from the repositories library-sources.json lists). Docker writes its own
+/// to, with the providers it names installed by name with <c>kscript provider add</c> (from the kscript namespace library-sources.json names). Docker writes its own
 /// Dockerfile and compose.yaml from the environment, so there are none to keep in the project.
 /// </summary>
 internal static class DockerMaker
@@ -97,7 +97,7 @@ internal static class DockerMaker
     }
 
     /// <summary>
-    /// Runs kscript lib add for each provider in the project, and returns the ones that couldn't be installed (no
+    /// Runs kscript provider add for each provider in the project, and returns the ones that couldn't be installed (no
     /// network, GitHub unreachable), each with the command that installs it.
     /// </summary>
     internal static List<string> Install(string root, IEnumerable<string> providers)
@@ -107,11 +107,11 @@ internal static class DockerMaker
         {
             var output = new StringWriter();
             var error = new StringWriter();
-            string[] args = { "add", provider }; // by name: library-sources.json says where it lives
+            string[] args = { "add", provider }; // kscript/<name>: library-sources.json says where that namespace lives
             int code = Handler is { } handler
-                ? LibCommand.Run(args, output, error, root, handler())
-                : LibCommand.Run(args, output, error, root, new HttpClientHandler { AllowAutoRedirect = false });
-            if (code != ExitCodes.Ok) missing.Add($"kscript lib add {provider}");
+                ? LibCommand.RunProviders(args, output, error, root, handler())
+                : LibCommand.RunProviders(args, output, error, root, new HttpClientHandler { AllowAutoRedirect = false });
+            if (code != ExitCodes.Ok) missing.Add($"kscript provider add {provider}");
         }
         return missing;
     }

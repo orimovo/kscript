@@ -1,7 +1,10 @@
 {
-  "description": "The repositories KScript takes libraries and providers from, in search order. kscript lib add <name> looks in each for libraries/<name>/, a root package named <name>, then providers/<name>/. This is the one place that says where a library lives: when one moves, change this list. kscript lib add reads it from master, the CLI help and docs are built from it, and the tests check nothing else names these repositories.",
+  "description": "The repositories KScript takes libraries and providers from. kscript lib add <name> looks in each repository, in order, for libraries/<name>/, then a root package named <name>. kscript provider add <namespace>/<name> looks in the repository its namespace names for providers/<name>/; kscript provider add <name> means the kscript namespace. This is the one place that says where a library or provider lives: when one moves, change this list. kscript reads it from master, the CLI help and docs are built from it, and the tests check nothing else names these repositories.",
   "repositories": [
     "orimovo/kscript",
     "orimovo/kscript-libs"
-  ]
+  ],
+  "namespaces": {
+    "kscript": "orimovo/kscript-libs"
+  }
 }

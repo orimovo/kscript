@@ -475,7 +475,7 @@ public class ScaffolderTests
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "postgres", "postgres.kscript")));
         using (var project = System.Text.Json.JsonDocument.Parse(Read(site, "kscript.json")))
             Assert.Equal("https://github.com/" + FakeProviders.Repository + "/tree/HEAD/providers/postgres",
-                project.RootElement.GetProperty("libraries").GetProperty("postgres").GetProperty("source").GetString());
+                project.RootElement.GetProperty("providers").GetProperty("kscript/postgres").GetProperty("source").GetString());
 
         // There already: replaced only with --force.
         File.WriteAllText(Path.Combine(site.Root, "environments", "docker.kscript"), "mine");
@@ -495,7 +495,7 @@ public class ScaffolderTests
         {
             var made = Make(site.Root, "docker");
             Assert.Equal(0, made.Code);
-            Assert.Contains("Run kscript lib add docker once GitHub can be reached", made.Out);
+            Assert.Contains("Run kscript provider add docker once GitHub can be reached", made.Out);
             Assert.DoesNotContain("Postgres", Read(site, "environments/docker.kscript"));
             Assert.False(Directory.Exists(Path.Combine(site.Root, "providers")));
         }

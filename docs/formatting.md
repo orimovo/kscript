@@ -17,7 +17,7 @@ kscript fmt scripts/ index.html   # format these files and folders
 kscript fmt --check               # change nothing; list unformatted files and exit 1 if there are any
 ```
 
-A folder covers the same files as `kscript check`: scripts everywhere, and `.html` pages in folders that look like a site (`_layout.html`, `_components/`, `_layouts/` or `kscript.json`). Inside a project, `format.include` and `format.exclude` in `kscript.json` decide instead. Markdown pages are never reformatted, because their whitespace is part of the Markdown. A library that `kscript lib add` installed (a folder holding its `.kscript-lib.json`, such as `providers/docker/`) is left as its authors wrote it, so a folder's `kscript fmt --check` doesn't fail on code that isn't yours; name one of its files to format it anyway.
+A folder covers the same files as `kscript check`: scripts everywhere, and `.html` pages in folders that look like a site (`_layout.html`, `_components/`, `_layouts/` or `kscript.json`). Inside a project, `format.include` and `format.exclude` in `kscript.json` decide instead. Markdown pages are never reformatted, because their whitespace is part of the Markdown. A library or provider that `kscript lib add` or `kscript provider add` installed (a folder holding its `.kscript-lib.json`, such as `providers/docker/`) is left as its authors wrote it, so a folder's `kscript fmt --check` doesn't fail on code that isn't yours; name one of its files to format it anyway.
 
 ## What it changes
 
