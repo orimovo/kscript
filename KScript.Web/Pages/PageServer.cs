@@ -104,21 +104,33 @@ namespace KScript.Pages
             ["X-Frame-Options"] = "SAMEORIGIN",
         };
 
+        /// <summary>
+        /// Puts <see cref="HeadersFor"/>'s headers on a response without making the map: the defaults, then
+        /// http.headers, then the response's own, each one replacing (or, when empty, removing) the one before.
+        /// </summary>
+        internal void WriteHeaders(PageResult result, Microsoft.AspNetCore.Http.IHeaderDictionary target)
+        {
+            const string Policy = "Content-Security-Policy";
+            string policy = result.Headers.TryGetValue(Policy, out string own) ? own : Headers.TryGetValue(Policy, out string site) ? site : null;
+            bool framing = policy != null && policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase);
+            foreach (var h in DefaultHeaders)
+                if (!(framing && h.Key == "X-Frame-Options")) Put(h.Key, h.Value);
+            foreach (var h in Headers) Put(h.Key, h.Value);
+            foreach (var h in result.Headers) Put(h.Key, h.Value);
+
+            void Put(string name, string value)
+            {
+                if (string.IsNullOrEmpty(value)) target.Remove(name);
+                else target[name] = value;
+            }
+        }
+
         /// <summary>The headers to send with a response: its own, then http.headers, then <see cref="DefaultHeaders"/>.</summary>
         internal Dictionary<string, string> HeadersFor(PageResult result)
         {
-            var headers = new Dictionary<string, string>(result.Headers, StringComparer.OrdinalIgnoreCase);
-            foreach (var h in Headers) headers.TryAdd(h.Key, h.Value);
-            // A Content-Security-Policy that says who may frame the site is the newer way to say it, and wins.
-            bool framing = headers.TryGetValue("Content-Security-Policy", out string policy) && policy != null &&
-                policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase);
-            foreach (var h in DefaultHeaders)
-                if (!(framing && h.Key == "X-Frame-Options")) headers.TryAdd(h.Key, h.Value);
-            List<string> unset = null;
-            foreach (var h in headers)
-                if (string.IsNullOrEmpty(h.Value)) (unset ??= new List<string>()).Add(h.Key);
-            if (unset != null) foreach (string name in unset) headers.Remove(name);
-            return headers;
+            var written = new Microsoft.AspNetCore.Http.HeaderDictionary();
+            WriteHeaders(result, written);
+            return written.ToDictionary(h => h.Key, h => h.Value.ToString(), StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>The page for addresses the site has nothing at.</summary>
@@ -506,7 +518,7 @@ namespace KScript.Pages
                         if (revision != null) BrowserReload.Inject(result, http.Request, revision);
                         http.Response.StatusCode = result.Status;
                         http.Response.Headers.Server = KScript.Runtime.HttpIdentity.Product;
-                        foreach (var h in site.HeadersFor(result)) http.Response.Headers[h.Key] = h.Value;
+                        site.WriteHeaders(result, http.Response.Headers);
                         foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
                         if (result.Status != 304 && !(result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
                         {
@@ -516,7 +528,7 @@ namespace KScript.Pages
                             else if (result.BodyBytes is byte[] bytes)
                                 await http.Response.Body.WriteAsync(bytes, http.RequestAborted);
                             else
-                                await http.Response.WriteAsync(result.Body, Encoding.UTF8);
+                                await WriteTextAsync(http.Response, result.Body);
                         }
                     }
                 }
@@ -766,6 +778,18 @@ namespace KScript.Pages
         /// break, a control character or (anywhere but Location) a character outside ASCII. A Location with such
         /// characters is sent percent-encoded, as browsers expect.
         /// </summary>
+        /// <summary>
+        /// Sends text as UTF-8 with its length up front (so the response isn't chunked), encoded straight into the
+        /// server's output buffer rather than into a byte array first.
+        /// </summary>
+        internal static Task WriteTextAsync(HttpResponse response, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return Task.CompletedTask;
+            response.ContentLength ??= Encoding.UTF8.GetByteCount(text);
+            Encoding.UTF8.GetBytes(text.AsSpan(), response.BodyWriter);
+            return response.BodyWriter.FlushAsync().AsTask();
+        }
+
         internal static string ResponseProblem(PageResult result)
         {
             if (result.Status < 100 || result.Status > 999)
@@ -973,14 +997,16 @@ namespace KScript.Pages
 
         private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
         {
-            var query = request.Query.ToDictionary(q => q.Key, q => RequestValue(q.Value));
-            var headers = request.Headers.ToDictionary(h => h.Key.ToLowerInvariant(), h => (object)h.Value.ToString());
-            var cookies = request.Cookies.ToDictionary(c => c.Key, c => (object)c.Value);
+            // A request with no query string or cookies doesn't make the server parse them.
+            var query = request.QueryString.HasValue ? request.Query.ToDictionary(q => q.Key, q => RequestValue(q.Value)) : new Dictionary<string, object>();
+            var headers = new Dictionary<string, object>(request.Headers.Count);
+            foreach (var h in request.Headers) headers[LowerHeaderName(h.Key)] = h.Value.ToString();
+            var cookies = request.Headers.Cookie.Count == 0 ? new Dictionary<string, object>() : request.Cookies.ToDictionary(c => c.Key, c => (object)c.Value);
             var form = new Dictionary<string, object>();
             var files = new Dictionary<string, object>(StringComparer.Ordinal);
             string body = readBody ?? string.Empty;
 
-            bool formContent = readBody == null && request.HasFormContentType;
+            bool formContent = readBody == null && !string.IsNullOrEmpty(request.ContentType) && request.HasFormContentType;
             if (formContent && !IsUrlEncodedForm(request))
             {
                 // A multipart post: text fields go to $request.form and files to $request.files, within http.upload_limit.
@@ -1025,6 +1051,18 @@ namespace KScript.Pages
             };
             LiveActionStream.Bind(request, built);
             return built;
+        }
+
+        // Header names as $request.headers keys them, lower case. The usual names come up on every request, so each
+        // is lowered once; a name the cache hasn't room for is lowered each time.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> LowerNames = new(StringComparer.Ordinal);
+
+        private static string LowerHeaderName(string name)
+        {
+            if (LowerNames.TryGetValue(name, out string lower)) return lower;
+            lower = name.ToLowerInvariant();
+            if (LowerNames.Count < 512) LowerNames[name] = lower;
+            return lower;
         }
 
         private static bool IsUrlEncodedForm(HttpRequest request) => IsUrlEncodedForm(request.ContentType);
