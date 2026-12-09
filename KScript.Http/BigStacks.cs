@@ -12,6 +12,14 @@ namespace KScript.Http
     {
         internal const int StackSize = 64 * 1024 * 1024;
 
+        /// <summary>
+        /// Whether the thread pool's threads have stacks as big as these (System.Threading.DefaultStackSize in the
+        /// program's runtime configuration, as KScriptApp sets it): then work runs where it is, with no hop to another
+        /// thread and back.
+        /// </summary>
+        internal static readonly bool PoolStacksBig =
+            AppContext.GetData("System.Threading.DefaultStackSize") is { } size && long.TryParse(size.ToString(), out long bytes) && bytes >= StackSize;
+
         /// <summary>How long a spare thread waits for work before it ends.</summary>
         private static readonly TimeSpan Linger = TimeSpan.FromSeconds(30);
 
@@ -24,6 +32,18 @@ namespace KScript.Http
         /// <summary>Runs <paramref name="work"/> on a big-stack thread; the task ends when it has, with what it threw.</summary>
         internal static Task RunAsync(Action work)
         {
+            if (PoolStacksBig)
+            {
+                try
+                {
+                    work();
+                    return Task.CompletedTask;
+                }
+                catch (Exception ex)
+                {
+                    return Task.FromException(ex);
+                }
+            }
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // The caller's async-local values (the request's deadline, what a dependency trace is recording) go with
             // the work, as they did to a thread started for it.
