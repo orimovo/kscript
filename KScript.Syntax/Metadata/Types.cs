@@ -42,6 +42,12 @@ namespace KScript.Metadata
         public const string Error = "error";
         public const string Request = "request";
         public const string HttpResponse = "http_response";
+
+        /// <summary>KScript.Http: one WebSocket connection, as a Socket route's open, message and close functions get it.</summary>
+        public const string Socket = "socket";
+
+        /// <summary>KScript.Http: a test's own end of a WebSocket, from <c>@connect('/chat')</c>.</summary>
+        public const string SocketClient = "socket_client";
         public const string Storage = "storage";
         public const string Cache = "cache";
         public const string RateLimit = "rate_limit";

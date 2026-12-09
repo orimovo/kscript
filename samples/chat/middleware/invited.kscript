@@ -1,0 +1,7 @@
+import KScript.Http
+
+/// Lets a socket open only when its address carries the invite code.
+fn invited(request: map, next: fn) {
+  if $request.query.code != 'kscript' => @abort(401, message: 'Invite only.')
+  return $next($request)
+}
