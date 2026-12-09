@@ -4,10 +4,10 @@ using System.Text;
 namespace KScript.Runtime
 {
     /// <summary>
-    /// How kscript shows an error to a person: always as a KScript error (<c>file:line: Type: message</c>), never as a
-    /// .NET exception with a stack trace. Exceptions that didn't come from a script are turned into the KScript error
-    /// type that fits (FileNotFound, IO, Network, ...), or Internal when nothing does. The .NET details are shown only
-    /// with <c>kscript --stack-trace</c> or <c>KSCRIPT_STACK_TRACE=1</c>.
+    /// How kscript shows an error to a person: always as a KScript error (<c>file:line: Type: message</c>) with the
+    /// KScript calls it came up through, never as the runtime's exception and stack. Exceptions that didn't come from a
+    /// script are turned into the KScript error type that fits (FileNotFound, IO, Network, ...), or Internal when
+    /// nothing does; an Internal error's runtime details go to a crash report file for a bug report, never on screen.
     /// </summary>
     /// <summary>
     /// An exception from a part of kscript that isn't a script (kscript.json, a template, a page) that knows which
@@ -38,7 +38,7 @@ namespace KScript.Runtime
         /// <summary>The environment variable that turns on <see cref="StackTrace"/>.</summary>
         public const string StackTraceVariable = EnvironmentVariables.StackTrace;
 
-        /// <summary>True when errors also show the .NET exception and stack trace: --stack-trace, or KSCRIPT_STACK_TRACE set (and not 0 or false).</summary>
+        /// <summary>True when errors list every call they came up through, not only the innermost few: --stack-trace, or KSCRIPT_STACK_TRACE set (and not 0 or false).</summary>
         public static bool StackTrace { get; set; } = IsOn(Environment.GetEnvironmentVariable(StackTraceVariable));
 
         internal static bool IsOn(string value) => KScript.Syntax.Text.FlagText.Read(value) != false;
@@ -56,9 +56,7 @@ namespace KScript.Runtime
             {
                 ControlSignal => new KScriptException(ex.Message, ErrorTypes.Context, ex),
                 OperationCanceledException => new KScriptException("The work was stopped.", ErrorTypes.Cancelled, ex),
-                InsufficientExecutionStackException => new KScriptException("The script went too deep (too much recursion).", ErrorTypes.Limit, ex),
-                OutOfMemoryException => new KScriptException("kscript ran out of memory.", ErrorTypes.Limit, ex),
-                _ => new KScriptException(ex.Message, InternalType, ex),
+                _ => InternalErrors.From(ex),
             };
         }
 
@@ -85,8 +83,9 @@ namespace KScript.Runtime
         }
 
         /// <summary>
-        /// The error as plain text: <c>file:line: Type: message</c>, each cause on its own line, and with
-        /// <see cref="StackTrace"/> the .NET details. This is what the CLI prints after its ERROR label and what error pages show.
+        /// The error as plain text: <c>file:line: Type: message</c>, each cause on its own line, then the calls it came
+        /// up through (all of them with <see cref="StackTrace"/>). This is what the CLI prints after its ERROR label and
+        /// what error pages show. An Internal error also says where its crash report is.
         /// </summary>
         public static string Format(Exception ex, bool? stackTrace = null)
         {
@@ -94,31 +93,22 @@ namespace KScript.Runtime
             var text = new StringBuilder(error.ToString());
             for (KScriptException cause = error.Cause; cause != null; cause = cause.Cause)
                 text.Append("\nCaused by ").Append(cause.ToString());
+            text.Append(CallChain.Text(error, stackTrace ?? StackTrace));
 
-            if (stackTrace ?? StackTrace)
+            if (error.Type == InternalType)
             {
-                text.Append("\n\n.NET details (shown because of --stack-trace or ").Append(StackTraceVariable).Append("):\n").Append(DotNetDetails(ex));
-            }
-            else if (error.Type == InternalType)
-            {
-                text.Append("\nThis is a problem in kscript, not in your script. Run the command again with --stack-trace to see the details,")
-                    .Append(" and report it at " + GitHubProject.Url + "/issues.");
+                string report = CrashReports.Save(ex, error);
+                text.Append("\nThis is a problem in kscript, not in your script. Please report it at " + GitHubProject.Url + "/issues");
+                text.Append(report != null ? $" with the crash report in {report}." : ".");
             }
             return text.ToString();
         }
 
-        /// <summary>Every exception in the chain, with its .NET type and stack trace.</summary>
-        internal static string DotNetDetails(Exception ex)
-        {
-            var text = new StringBuilder();
-            for (Exception e = ex; e != null; e = e.InnerException)
-            {
-                if (text.Length > 0) text.Append("--- inner exception ---\n");
-                text.Append(e.GetType().FullName).Append(": ").Append(e.Message).Append('\n');
-                if (e.StackTrace != null) text.Append(e.StackTrace.TrimEnd()).Append('\n');
-            }
-            return text.ToString().TrimEnd();
-        }
+        /// <summary>
+        /// The calls an error came up through, one per line, each line starting with a line break (empty when it came
+        /// from no function): the innermost few, or all of them with <see cref="StackTrace"/> or <paramref name="all"/>.
+        /// </summary>
+        public static string CallChainText(KScriptException error, bool? all = null) => CallChain.Text(error, all ?? StackTrace);
 
         /// <summary>
         /// Prints the error in the CLI's style: <c>  ERROR  message</c>, the label bold white on red when

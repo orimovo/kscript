@@ -1,6 +1,5 @@
 {
 "1INWxWqQivXXOBuqLU3hr0":"<strong>KScript: Reiniciar Servidor de Linguagem</strong>",
-"1TO4HSgOT--wf7ahUqiY36":"O executável <code>kscript</code> que executa o servidor de linguagem. Deixe vazio para usar o KScript instalado (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code> e depois seu <code>PATH</code>). Um <code>KScript.dll</code> de uma compilação a partir do código-fonte também funciona (executado com <code>dotnet</code>). <code>~</code> e <code>${env:NAME}</code> são expandidos.",
 "2tO3W2VJJuQVAc6UYtSe0L":"<strong>KScript: Verificar Este Arquivo</strong>",
 "43PgwCSpDavMVd8LuKDpPz":"Executa <code>kscript fmt</code> no projeto inteiro.",
 "4JOj8v5C0-nssKeW1dCzrD":"Executa os testes no arquivo de teste aberto (<code>*.test.kscript</code> ou <code>*.test.ks.xml</code>). Cada teste também aparece na visualização de Testes, onde pode ser executado isoladamente.",
@@ -8,6 +7,7 @@
 "60JcPahlj6YhNzPwn1tV47":"Reinicia o servidor de linguagem, por exemplo após alterar uma configuração. Ele reinicia sozinho quando <code>kscript</code> é atualizado.",
 "6BWZSIhrOYH1myGBYcjRi6":"Executa <code>kscript docs</code>, que abre estes docs no navegador. O link <strong>Open docs</strong> em um hover os abre no assunto do hover. Se os docs já estiverem rodando, a partir do editor, de um terminal ou do <code>kscript serve --with-docs</code>, ele abre esses em vez de iniciar outro servidor.",
 "BybAzPoDxJtpr9OoiqMY47":"Abre o guia de instalação. Funciona em uma janela vazia, antes de o KScript estar instalado.",
+"CKWJ6FYT7eJn-r2V5Lwnea":"O executável <code>kscript</code> que roda o servidor de linguagem. Deixe vazio para usar o KScript instalado (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code> e depois o seu <code>PATH</code>). Um kscript compilado a partir do código-fonte também funciona. <code>~</code> e <code>${env:NAME}</code> são expandidos.",
 "CcBU327mZGRMuGX5bCcQZs":"Salva o script aberto e o executa no terminal. Erros de execução apontam para o arquivo e a linha. Um arquivo novo que ainda não foi salvo também é executado.",
 "DFpfep2d6sGZ_u85fTeg8C":"Execute estes comandos pela Paleta de Comandos (<code>Ctrl+Shift+P</code>, ou <code>Cmd+Shift+P</code> no macOS). Em um workspace com várias pastas, os comandos de projeto usam a pasta do arquivo aberto e salvam primeiro os arquivos alterados dela.",
 "FnUBVRlQn6r9tkMmljqtJV":"Executa <code>kscript serve</code> na pasta do projeto.",
