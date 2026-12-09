@@ -3,7 +3,7 @@
 Deploys a KScript project to any machine that has Docker, over SSH. `kscript deploy` builds the project's image, pushes it to its registry, copies the compose file into a folder on the machine, swaps the containers to the new image and waits for the environment's check. If the check doesn't pass in time, the image that ran before comes back. There is no deploy script or compose file to keep in the project.
 
 ```sh
-kscript lib add server
+kscript provider add server
 ```
 
 ## Use it in an environment

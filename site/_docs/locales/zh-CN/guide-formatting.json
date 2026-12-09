@@ -166,5 +166,6 @@
 "zTAunQ76IpzVCt_f7MQX4N":"开始标签会被整理：属性之间保留一个空格，<code>&lt;let name=&quot;x&quot;/&gt;</code>改为<code>&lt;let name=&quot;x&quot; /&gt;</code>。当带有多个属性的标签会超过<code>print_width</code>时，每个属性单独占一行；如果你原本就以这种方式书写标签，也会保持这种格式。",
 "zl3i9aDHPTOwgumAej4hel":"<strong>调用、数组或映射</strong>每项单独一行。",
 "zmc7ss9S3Moe5c8Lwg9hvN":"超过 <code>print_width</code> 的行（默认 80 列，除非你 <a href=\"../../guide/formatting.html#settings\">另行设置</a>）会被换行，详见 <a href=\"#long-lines\">长行</a>。",
-"zvtB1XHxPqDaOT7fVNCZz0":"声明为<code>Component</code>的函数返回的HTML代码块使用页面格式化器。它会缩进嵌套标记并换行过长的标签，空白处理规则与HTML页面相同。作为字符串值使用的代码块保持其内容不变。"
+"zvtB1XHxPqDaOT7fVNCZz0":"声明为<code>Component</code>的函数返回的HTML代码块使用页面格式化器。它会缩进嵌套标记并换行过长的标签，空白处理规则与HTML页面相同。作为字符串值使用的代码块保持其内容不变。",
+"zzvbXYNAQ5pqGKwa7oCacS":"文件夹涵盖的文件与 <code>kscript check</code> 相同：所有位置的脚本，以及看起来像网站的文件夹（<code>_layout.html</code>、<code>_components/</code>、<code>_layouts/</code> 或 <code>kscript.json</code>）中的 <code>.html</code> 页面。在项目内部，则由 <code>kscript.json</code> 中的 <code>format.include</code> 和 <code>format.exclude</code> 决定。Markdown 页面从不重新格式化，因为其中的空白是 Markdown 的一部分。由 <code>kscript lib add</code> 或 <code>kscript provider add</code> 安装的库或提供程序（含有 <code>.kscript-lib.json</code> 的文件夹，例如 <code>providers/docker/</code>）会保持作者写的样子，这样对文件夹运行的 <code>kscript fmt --check</code> 不会因不属于你的代码而失败；若仍想格式化，请指明其中的某个文件。"
 }

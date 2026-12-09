@@ -14,9 +14,9 @@ internal static class ProjectLibraries
     /// Writes <paramref name="dependency"/> into kscript.json's libraries. An entry already there under that name must
     /// match it, unless <paramref name="replace"/> (kscript lib update moving it to another version).
     /// </summary>
-    internal static void Record(string root, LibraryDependency dependency, bool replace = false)
+    internal static void Record(string root, LibraryDependency dependency, bool replace = false, string table = LibraryDependency.LibrariesTable)
     {
-        dependency.Validate();
+        dependency.Validate(table);
         string file = ProjectConfig.Find(root) ?? Path.GetFullPath(Path.Combine(root, ProjectConfig.FileName));
         string directory = Path.GetDirectoryName(file);
         LibCommand.CheckDestination(directory, file);
@@ -25,7 +25,7 @@ internal static class ProjectLibraries
         LibCommand.CheckDestination(directory, lockFile);
         Directory.CreateDirectory(Path.GetDirectoryName(lockFile));
         using var writeLock = Acquire(lockFile);
-        RecordUnderLock(file, dependency, replace);
+        RecordUnderLock(file, dependency, replace, table);
     }
 
     // Leave the empty file in place. Deleting it while another process is opening it
@@ -44,7 +44,7 @@ internal static class ProjectLibraries
         }
     }
 
-    private static void RecordUnderLock(string file, LibraryDependency dependency, bool replace)
+    private static void RecordUnderLock(string file, LibraryDependency dependency, bool replace, string table)
     {
         bool exists = File.Exists(file);
         Encoding encoding = new UTF8Encoding(false);
@@ -58,7 +58,7 @@ internal static class ProjectLibraries
         try
         {
             using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            var installed = LibraryDependency.ReadAll(document.RootElement);
+            var installed = LibraryDependency.ReadAll(document.RootElement, table);
             if (installed.TryGetValue(dependency.Name, out var prior))
             {
                 if (prior == dependency) return;
@@ -73,7 +73,7 @@ internal static class ProjectLibraries
         string value = "{ \"source\": " + JsonConfigEdit.Quote(dependency.Source)
             + (dependency.Version == null ? "" : ", \"version\": " + JsonConfigEdit.Quote(dependency.Version))
             + ", \"commit\": " + JsonConfigEdit.Quote(dependency.Commit) + " }";
-        json = JsonConfigEdit.SetProperty(json, new[] { "libraries", dependency.Name }, value);
+        json = JsonConfigEdit.SetProperty(json, new[] { table, dependency.Name }, value);
         string temporary = Path.Combine(Path.GetDirectoryName(file), ".kscript-libraries-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
