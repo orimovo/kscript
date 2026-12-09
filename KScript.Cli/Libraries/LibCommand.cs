@@ -22,7 +22,7 @@ namespace KScript.Cli
     {
         private const string Receipt = LibraryDependency.ReceiptFileName;
         private const long SizeLimit = 64L * 1024 * 1024;
-        private const string Usage = "Usage: kscript lib add <library | owner/repo@library | owner/repo | GitHub URL> or kscript lib restore";
+        private static string Usage => CliReference.Usage("lib");
 
         public static int Run(string[] args, TextWriter output, TextWriter error) =>
             Run(args, output, error, WorkingFolder.Current, new HttpClientHandler { AllowAutoRedirect = false });
@@ -32,14 +32,22 @@ namespace KScript.Cli
             // The handler itself follows no redirects; GitHubRedirects follows the ones a renamed repository answers with.
             using var client = new HttpClient(new GitHubRedirects(handler)) { MaxResponseContentBufferSize = SizeLimit };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("kscript-lib/1");
-            if (args is ["add" or "restore", "--help" or "-h"])
+            if (args is ["add" or "restore" or "update", "--help" or "-h"])
             {
                 CliReference.PrintCommand(output, CliReference.Find("lib"));
                 return ExitCodes.Ok;
             }
             bool restore = args is ["restore"];
+            bool update = args is ["update"] or ["update", _];
             Source source = null;
-            if (!restore && (args.Length != 2 || args[0] != "add" || !Source.TryParse(args[1], out source)))
+            VersionRequest version = null;
+            string input = args.Length == 2 ? SplitVersion(args[1], out version) : null;
+            if (update && input != null && (!IsLibraryName(input) || input.StartsWith('.')))
+            {
+                error.WriteLine($"kscript lib update takes the name a library has in kscript.json, such as docker or docker@1.2.0.");
+                return ExitCodes.Usage;
+            }
+            if (!restore && !update && (args.Length != 2 || args[0] != "add" || !Source.TryParse(input, out source)))
             {
                 error.WriteLine(Usage);
                 return ExitCodes.Usage;
@@ -47,9 +55,9 @@ namespace KScript.Cli
             try
             {
                 ProjectConfig project = ProjectConfig.FindAndLoad(workingDirectory);
-                if (restore && project == null)
+                if ((restore || update) && project == null)
                 {
-                    error.WriteLine($"No {ProjectConfig.FileName} was found. Run kscript lib restore in your project.");
+                    error.WriteLine($"No {ProjectConfig.FileName} was found. Run kscript lib {args[0]} in your project.");
                     return ExitCodes.Usage;
                 }
                 project ??= ProjectConfig.Default(workingDirectory);
@@ -59,19 +67,21 @@ namespace KScript.Cli
                 CheckDestination(project.Directory, libraryFolder.Providers);
                 if (restore)
                 {
-                    var pins = project.Libraries.Values.Select(d => (Source: Source.FromDependency(d), d.Commit)).ToArray();
+                    var pins = project.Libraries.Values.Select(d => (Source: Source.FromDependency(d), d.Commit, d.Version)).ToArray();
                     foreach (var pin in pins)
                     {
                         source = pin.Source;
                         Install(client, source, pin.Commit, libraryFolder, project.SiteRoot, output,
-                            requested: source.Url, requireCommit: true).GetAwaiter().GetResult();
+                            requested: source.Url, requireCommit: true, pin.Version).GetAwaiter().GetResult();
                     }
                     if (project.Libraries.Count == 0) output.WriteLine("No project libraries to restore.");
                 }
+                else if (update)
+                    Update(client, project, libraryFolder, input, version, output).GetAwaiter().GetResult();
                 else
                 {
-                    bool bareName = source.Named && args[1] == source.Name;
-                    var installed = Add(client, source, bareName, project, libraryFolder, output).GetAwaiter().GetResult();
+                    bool bareName = source.Named && input == source.Name;
+                    var installed = Add(client, source, bareName, version, project, libraryFolder, output).GetAwaiter().GetResult();
                     ProjectLibraries.Record(project.Directory, installed);
                 }
                 return ExitCodes.Ok;
@@ -79,7 +89,7 @@ namespace KScript.Cli
             catch (ProjectConfigException ex) { error.WriteLine(ex.Message); return ExitCodes.Usage; }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or JsonException)
             {
-                error.WriteLine($"Could not {(restore ? "restore" : "add")} {source?.Name ?? "project libraries"}: {ex.Message}");
+                error.WriteLine($"Could not {args[0]} {source?.Name ?? input ?? "project libraries"}: {ex.Message}");
                 return ExitCodes.Failed;
             }
         }
@@ -218,7 +228,7 @@ namespace KScript.Cli
             }
         }
 
-        private static async Task<LibraryDependency> Add(HttpClient client, Source source, bool bareName, ProjectConfig project, Folders libraryFolder, TextWriter output)
+        private static async Task<LibraryDependency> Add(HttpClient client, Source source, bool bareName, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output)
         {
             var candidates = source.Interpretations().ToArray();
             foreach (var candidate in candidates)
@@ -229,8 +239,11 @@ namespace KScript.Cli
                     || await RootReferencesPin(client, candidate, pinned, dependency.Commit))
                 {
                     if (!bareName && source.Named && pinned.IsRoot) pinned = pinned with { RootPackageName = candidate.Name };
+                    // Already in kscript.json: add installs what it records. Another version is kscript lib update's job.
+                    if (version != null && (dependency.Version == null || !version.Matches(SemanticVersion.Parse(dependency.Version))))
+                        throw new IOException($"kscript.json already has {dependency.Name} at {dependency.Version ?? dependency.Commit}. Run kscript lib update {dependency.Name}@{version.Text} to change it.");
                     return await Install(client, pinned, dependency.Commit, libraryFolder, project.SiteRoot,
-                        output, pinned.Url, requireCommit: true);
+                        output, pinned.Url, requireCommit: true, dependency.Version);
                 }
             }
             if (source.Named && !LibraryRepositories.Contains(project.Directory, source.Repository))
@@ -244,20 +257,23 @@ namespace KScript.Cli
                 string destination = Path.Combine(folder, possibilities.Key);
                 if (source.Ambiguous && new DirectoryInfo(destination).LinkTarget != null) continue;
                 CheckDestination(folder, destination);
+                // A folder already there from an earlier add keeps its version; asking for one checks it against it.
                 var existing = Existing(possibilities, null, destination, project.SiteRoot, output, probe: source.Ambiguous,
                     published: source.Named ? url => Source.Published(url, source.Name,
                         repo => bareName ? LibraryRepositories.Contains(project.Directory, repo) : repo == source.Repository) : null);
+                if (existing != null && version != null && (existing.Version == null || !version.Matches(SemanticVersion.Parse(existing.Version))))
+                    throw new IOException($"{destination} holds {existing.Name} {existing.Version ?? "at " + existing.Commit}, not {version.Text}. Move it before installing another version.");
                 if (existing != null) return existing;
             }
             if (bareName)
             {
                 var published = await FindPublisherLibrary(client, source.Name, project.Directory);
-                return await Install(client, published.Source, published.Commit, libraryFolder, project.SiteRoot, output, published.Source.Url, requireCommit: true);
+                return await InstallRelease(client, published.Source, published.Commit, version, libraryFolder, project.SiteRoot, output, published.Source.Url, requireCommit: true);
             }
-            return await Download(client, source, project, libraryFolder, output);
+            return await Download(client, source, version, project, libraryFolder, output);
         }
 
-        private static async Task<LibraryDependency> Download(HttpClient client, Source source, ProjectConfig project, Folders libraryFolder, TextWriter output)
+        private static async Task<LibraryDependency> Download(HttpClient client, Source source, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output)
         {
             string requested = source.Url;
             bool ambiguous = source.Ambiguous;
@@ -283,7 +299,7 @@ namespace KScript.Cli
                 }
             }
             if (project.Libraries.ContainsKey(source.Name)) throw Conflict(source.Name);
-            try { return await Install(client, source, commit, libraryFolder, project.SiteRoot, output, requested, requireCommit: false); }
+            try { return await InstallRelease(client, source, commit, version, libraryFolder, project.SiteRoot, output, requested, requireCommit: false); }
             catch (MissingCatalogEntry) when (source.Named && !source.Provider)
             {
                 // owner/repo@roots: a package declared at the repository's root, else a provider (providers/docker/).
@@ -291,11 +307,11 @@ namespace KScript.Cli
                 if (!await PublisherRootMatches(client, root, source.Name, commit))
                 {
                     var provider = source with { Folder = ProvidersFolder + "/" + source.Name };
-                    try { return await Install(client, provider, commit, libraryFolder, project.SiteRoot, output, provider.Url, requireCommit: false); }
+                    try { return await InstallRelease(client, provider, commit, version, libraryFolder, project.SiteRoot, output, provider.Url, requireCommit: false); }
                     catch (MissingCatalogEntry) { }
                     throw;
                 }
-                return await Install(client, root, commit, libraryFolder, project.SiteRoot, output, root.Url, requireCommit: true);
+                return await InstallRelease(client, root, commit, version, libraryFolder, project.SiteRoot, output, root.Url, requireCommit: true);
             }
         }
 
@@ -313,7 +329,7 @@ namespace KScript.Cli
             new IOException($"A dependency named '{name}' already exists in kscript.json with a different source.");
 
         private static async Task<LibraryDependency> Install(HttpClient client, Source source, string commit, Folders folders,
-            string site, TextWriter output, string requested, bool requireCommit)
+            string site, TextWriter output, string requested, bool requireCommit, string release = null)
         {
             string libraryFolder = folders.For(source);
             string destination = Path.Combine(libraryFolder, source.Name);
@@ -356,6 +372,7 @@ namespace KScript.Cli
                 }
                 if (submodule != null) receipt["submodule"] = new JsonObject { ["repository"] = archiveRepo, ["commit"] = archiveCommit };
                 if (requested != source.Url) receipt["requested"] = requested;
+                if (release != null) receipt["release"] = release;
                 File.WriteAllText(Path.Combine(stage, Receipt), receipt.ToJsonString() + "\n");
                 try { Directory.Move(stage, destination); }
                 catch (IOException) when (Directory.Exists(destination))
@@ -364,8 +381,8 @@ namespace KScript.Cli
                     if (existing != null) return existing;
                     throw;
                 }
-                Report(output, "Installed", archiveCommit, site, destination, entry, manifest?.Version, source.Provider);
-                return new LibraryDependency(source.Name, source.Url, commit);
+                Report(output, "Installed", archiveCommit, site, destination, entry, release ?? manifest?.Version, source.Provider);
+                return new LibraryDependency(source.Name, source.Url, commit, release);
             }
             catch (ProjectConfigException ex) { throw new InvalidDataException($"Invalid library manifest: {ex.Message}", ex); }
             finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
@@ -430,8 +447,10 @@ namespace KScript.Cli
                     CheckDestination(destination, Path.Combine(destination, entry));
                     if (!File.Exists(Path.Combine(destination, entry))) throw new IOException($"The installed library is missing {entry}.");
                     string pinned = (saved["submodule"] as JsonObject)?["commit"]?.ToString();
-                    Report(output, "Already installed", IsCommit(pinned) ? pinned : commit, site, destination, entry, saved["version"]?.ToString(), source.Provider);
-                    return new LibraryDependency(source.Name, source.Url, commit);
+                    string release = saved["release"]?.ToString();
+                    if (!LibraryDependency.IsVersion(release)) release = null;
+                    Report(output, "Already installed", IsCommit(pinned) ? pinned : commit, site, destination, entry, release ?? saved["version"]?.ToString(), source.Provider);
+                    return new LibraryDependency(source.Name, source.Url, commit, release);
                 }
             }
             if (probe) return null;

@@ -48,7 +48,13 @@ public sealed class PublisherDiscoveryTests : IDisposable
             if (uri.Host == "api.github.com" && parts[0] == "repos")
             {
                 string repository = parts[1] + "/" + parts[2];
-                if (parts[3] == "commits")
+                if (parts[3] == "git")
+                {
+                    // No releases: every install here is from the default branch.
+                    Assert.StartsWith("git/matching-refs/tags/", string.Join('/', parts.Skip(3)));
+                    response.Content = new StringContent("[]");
+                }
+                else if (parts[3] == "commits")
                 {
                     Assert.Equal("HEAD", parts[4]);
                     response.Content = new StringContent(JsonSerializer.Serialize(new { sha = Sha }));
