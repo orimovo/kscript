@@ -263,14 +263,23 @@ jobs:
   # says which and why), so a pull request that breaks its own tests fails here, before it joins a batch. It is a
   # quick early check, not the gate: the batch runs every test on every system, so a test missed here is still caught
   # before anything merges. A change to the build, CI or the tests' shared code runs every test here too.
-  affected-tests:
-    name: Affected tests (linux)
-    needs: [ changes, build-linux ]
+  #
+  # The picking is its own job, so it runs beside the build, and says how many machines to split the tests across
+  # (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs): every test is 4 machines of about a
+  # couple of minutes each, where one machine took about 5.
+  pick-tests:
+    name: Pick the affected tests
+    needs: changes
     if: needs.changes.outputs.train != 'true' && needs.changes.outputs.dotnet == 'true'
-    timeout-minutes: 20
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      mode: ${{ steps.pick.outputs.mode }}
+      filter: ${{ steps.pick.outputs.filter }}
+      classes: ${{ steps.pick.outputs.classes }}
+      shards: ${{ steps.shards.outputs.shards }}
     steps:
       - uses: actions/checkout@v5
 
@@ -301,36 +310,73 @@ jobs:
           fi
           gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py "${map[@]}"
 
+      # Every test: 4 machines. Over 40 classes: 2. Fewer: 1, as a machine takes about 30 seconds to set up.
+      - name: Split them
+        id: shards
+        env:
+          MODE: ${{ steps.pick.outputs.mode }}
+          CLASSES: ${{ steps.pick.outputs.classes }}
+        run: |
+          count=1
+          if [ "$MODE" = all ]; then count=4; elif [ "${CLASSES:-0}" -gt 40 ]; then count=2; fi
+          echo "shards=$(python3 -c "import json,sys; n=int(sys.argv[1]); print(json.dumps([f'{i}/{n}' for i in range(1, n + 1)]))" "$count")" >> "$GITHUB_OUTPUT"
+
+  affected-tests:
+    name: Affected tests (linux${{ matrix.shard != '1/1' && format(', {0}', matrix.shard) || '' }})
+    needs: [ changes, build-linux, pick-tests ]
+    if: needs.pick-tests.outputs.mode != 'none'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.pick-tests.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v5
+
       - uses: actions/setup-dotnet@v5
-        if: steps.pick.outputs.mode != 'none'
         with:
           dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v7
-        if: steps.pick.outputs.mode != 'none'
         with:
           name: kscript-linux-release
           path: ${{ runner.temp }}
 
       - name: Unpack the Linux build
-        if: steps.pick.outputs.mode != 'none'
         run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
 
-      # As the batch's Test (linux) runs them: the same time limit, failures only in the log.
-      - name: Test (${{ steps.pick.outputs.mode == 'all' && 'every test' || format('{0} classes', steps.pick.outputs.classes) }})
-        if: steps.pick.outputs.mode != 'none'
+      # As the batch's Test (linux) runs them: the same time limit, failures only in the log, and a line every 20
+      # seconds with how many tests have finished (.github/scripts/run-tests.sh).
+      - name: Test (${{ needs.pick-tests.outputs.mode == 'all' && 'every test' || format('{0} classes', needs.pick-tests.outputs.classes) }}${{ matrix.shard != '1/1' && format(', shard {0}', matrix.shard) || '' }})
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
-          FILTER: ${{ steps.pick.outputs.mode == 'some' && steps.pick.outputs.filter || '' }}
+          KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
+          FILTER: ${{ needs.pick-tests.outputs.mode == 'some' && needs.pick-tests.outputs.filter || '' }}
         run: >-
-          dotnet test KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
+          .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
           ${FILTER:+--filter "$FILTER"} -- RunConfiguration.MaxCpuCount=0
 
+      - name: List the tests over 500 ms
+        if: always()
+        run: .github/scripts/slow-tests.sh "$RUNNER_TEMP/test-times" 500 >> "$GITHUB_STEP_SUMMARY"
+
       - name: List the failed tests
-        if: failure() && hashFiles('.github/scripts/test-failures.sh') != ''
-        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Affected tests (linux)"
+        if: failure()
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Affected tests (linux, ${{ matrix.shard }})"
+
+      # Each test's time, for .github/scripts/test-weights.py: the weights the shards are split by.
+      - uses: actions/upload-artifact@v6
+        if: always() && needs.pick-tests.outputs.mode == 'all'
+        with:
+          name: test-times-linux-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-times/*.tsv
+          retention-days: 14
+          if-no-files-found: ignore
 
   # The rest of CI, on a merge queue batch only. They are separate files so that a pull request's own checks show two
   # skipped lines here, not a skipped line for every job and matrix name in them.
@@ -367,7 +413,7 @@ jobs:
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # actions: read, to name the step that failed (below).
     permissions:
       actions: read
@@ -402,7 +448,7 @@ jobs:
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, affected-tests, kscript-samples, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:
