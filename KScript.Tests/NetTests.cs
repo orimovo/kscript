@@ -79,7 +79,7 @@ public sealed class NetTests : IDisposable
         string output = Run(
             $"<let name=\"r\" value=\"@api('{server.Url}/json')\" />" +
             "<echo>{ $r.status } { $r.is_ok } { $r.reason } { $r->convert(from: json).name } { $r->convert(from: json).tags[1] } { $r->header('content-type') } { $r->header('X-None') ?? 'none' }</echo>" +
-            "<echo>{ $r.status } { $r.is_ok } { $r.text->count() } { $r.headers['Content-Type'] } { $r.url == $r.url } { $r.text == $r.text } { $r.headers->count() > 0 } { $r.nothing ?? 'n' }</echo>" +
+            "<echo>{ $r.status } { $r.is_ok } { $r.body->count() } { $r.headers['Content-Type'] } { $r.url == $r.url } { $r.body == $r.body } { $r.headers->count() > 0 } { $r.nothing ?? 'n' }</echo>" +
             "<echo>{ $r->check().status } {$r}</echo>");
         Assert.Equal("200 true OK Ann 2 application/json none\n200 true 33 application/json true true true n\n200 { \"name\": \"Ann\", \"tags\": [1, 2] }\n", output);
     }
@@ -88,9 +88,9 @@ public sealed class NetTests : IDisposable
     public void Api_sends_methods_headers_and_bodies()
     {
         string output = Run(
-            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'X-Key': 'k' }} }}, post: {{ a: 1 }}).text }}</echo>" +
-            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'user-agent': 'example-app/1.0' }} }}, put: 'plain').text }}</echo>" +
-            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'Content-Type': 'application/x-www-form-urlencoded' }} }}, patch: 'a=1').text }}</echo>" +
+            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'X-Key': 'k' }} }}, post: {{ a: 1 }}).body }}</echo>" +
+            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'user-agent': 'example-app/1.0' }} }}, put: 'plain').body }}</echo>" +
+            $"<echo>{{ @api('{server.Url}/echo', {{ headers: {{ 'Content-Type': 'application/x-www-form-urlencoded' }} }}, patch: 'a=1').body }}</echo>" +
             $"<echo>{{ @api('{server.Url}/echo', null).status }}</echo>");
         Assert.Equal("POST application/json {\"a\":1} k\nPUT text/plain; charset=utf-8 plain \nPATCH application/x-www-form-urlencoded a=1 \n201\n", output);
         Assert.Equal(new[] { "kscript", "example-app/1.0", "kscript", "kscript" }, server.Requests.Select(r => r.Headers["User-Agent"]));
@@ -100,7 +100,7 @@ public sealed class NetTests : IDisposable
     public void Api_sends_forms_multipart_and_query_values()
     {
         string output = Run(
-            $"<echo>{{ @api('{server.Url}/echo', post: {{ grant_type: 'client_credentials', scope: ['a', 'b'] }}, encoding: form).text }}</echo>" +
+            $"<echo>{{ @api('{server.Url}/echo', post: {{ grant_type: 'client_credentials', scope: ['a', 'b'] }}, encoding: form).body }}</echo>" +
             $"<echo>{{ @api('{server.Url}/echo?x=1', query: {{ page: 2, tag: ['a b'] }}).url }}</echo>");
         Assert.Equal($"POST application/x-www-form-urlencoded grant_type=client_credentials&scope=a&scope=b \n{server.Url}/echo?x=1&page=2&tag=a%20b\n", output);
         Assert.Equal("/echo?x=1&page=2&tag=a%20b", server.Requests[1].Path);
@@ -181,7 +181,7 @@ public sealed class NetTests : IDisposable
     [Fact]
     public void AClientPathIsAddedToTheBaseUrl()
     {
-        const string stub = "<let name=\"seen\" value=\"fn(path) => @with_http_stub(fn(request) => { body: $request.url }, fn() => $client($path).text)\" />";
+        const string stub = "<let name=\"seen\" value=\"fn(path) => @with_http_stub(fn(request) => { body: $request.url }, fn() => $client($path).body)\" />";
         string Urls(string root, params string[] paths) => Run(
             $"<let name=\"client\" value=\"@http_client('{root}')\" />" + stub
             + string.Concat(paths.Select(path => $"<echo>{{ $seen('{path}') }}</echo>")));
@@ -246,7 +246,7 @@ public sealed class NetTests : IDisposable
         var big = Fails($"<do>@api('{server.Url}/big', options: {{ max_size: 1000 }})</do>");
         Assert.Equal("Limit", big.Type);
         Assert.Contains("is larger than 1000 bytes", big.Message);
-        Assert.Equal("5000", Run($"<echo>{{ @api('{server.Url}/big', options: {{ max_size: 5000 }}).text->count() }}</echo>").Trim());
+        Assert.Equal("5000", Run($"<echo>{{ @api('{server.Url}/big', options: {{ max_size: 5000 }}).body->count() }}</echo>").Trim());
         Assert.Contains("max_size must be a whole number", Fails($"<do>@api('{server.Url}/big', options: {{ max_size: 0 }})</do>").Message);
     }
 
