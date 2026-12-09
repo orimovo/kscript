@@ -229,12 +229,85 @@ namespace KScript.Runtime
 
         public static string ToJson(object value, bool indented = false)
         {
+            if (!indented && PlainJson.TryWrite(value) is string plain) return plain;
             using var stream = new MemoryStream();
             WriteJson(stream, value, indented);
             string json = Encoding.UTF8.GetString(stream.ToArray());
             // The writer ends lines the way the computer does. Line breaks inside strings are escaped, so every
             // carriage return here is layout: the text is the same on every computer without them.
             return indented ? json.Replace("\r\n", "\n") : json;
+        }
+
+        /// <summary>
+        /// JSON written straight into text for the usual values (maps, lists, plain ASCII text, whole numbers, true,
+        /// false and null), which is most of what an API answers: Utf8JsonWriter and its stream cost far more than the
+        /// text for a small value. Anything else (text that needs escaping, a fraction, a date) gives null, and the
+        /// writer below does the whole value, so the two never differ.
+        /// </summary>
+        private static class PlainJson
+        {
+            [ThreadStatic]
+            private static StringBuilder cached;
+
+            public static string TryWrite(object value)
+            {
+                StringBuilder text = cached ?? new StringBuilder(256);
+                cached = null;
+                text.Clear();
+                string json = Write(text, value, 0) ? text.ToString() : null;
+                if (text.Capacity <= 16 * 1024) cached = text;
+                return json;
+            }
+
+            private static bool Write(StringBuilder text, object value, int depth)
+            {
+                if (depth > 64) return false;
+                switch (Unwrap(value))
+                {
+                    case null: text.Append("null"); return true;
+                    case bool b: text.Append(b ? "true" : "false"); return true;
+                    case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
+                        text.Append((long)d);
+                        return true;
+                    case string s: return Text(text, s);
+                    case List<object> list:
+                        text.Append('[');
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            if (i > 0) text.Append(',');
+                            if (!Write(text, list[i], depth + 1)) return false;
+                        }
+                        text.Append(']');
+                        return true;
+                    case ScriptMap map:
+                        HashSet<string> hidden = (map as Record)?.Type.Unlisted;
+                        text.Append('{');
+                        bool first = true;
+                        foreach (var kv in map)
+                        {
+                            if (hidden != null && hidden.Contains(kv.Key)) continue;
+                            if (!first) text.Append(',');
+                            first = false;
+                            if (!Text(text, kv.Key)) return false;
+                            text.Append(':');
+                            if (!Write(text, kv.Value, depth + 1)) return false;
+                        }
+                        text.Append('}');
+                        return true;
+                    default: return false;
+                }
+            }
+
+            // Printable ASCII other than a quote and a backslash is written as it is by both writers.
+            private static readonly System.Buffers.SearchValues<char> AsIs = System.Buffers.SearchValues.Create(
+                " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~");
+
+            private static bool Text(StringBuilder text, string s)
+            {
+                if (s.AsSpan().IndexOfAnyExcept(AsIs) >= 0) return false;
+                text.Append('"').Append(s).Append('"');
+                return true;
+            }
         }
 
         /// <summary>Writes KScript's JSON representation, optionally bounding the UTF-8 payload while building it.</summary>
