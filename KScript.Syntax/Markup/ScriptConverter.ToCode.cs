@@ -1324,7 +1324,18 @@ namespace KScript.Syntax.Markup
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];
-                if (c == '"')
+                if (c == '{' && (i + 1 == text.Length || text[i + 1] != '{') && Quotes.InterpolationEnd(text, i, text.Length) is int end and > 0)
+                {
+                    // A { } is code, written as it is: a "string" inside it nests ("{ @dim("x {$y}") }").
+                    sb.Append(text, i, end - i + 1);
+                    i = end;
+                }
+                else if (c == '{' && i + 1 < text.Length && text[i + 1] == '{')
+                {
+                    sb.Append("{{");
+                    i++;
+                }
+                else if (c == '"')
                 {
                     sb.Append("\\\"");
                 }
