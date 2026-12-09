@@ -1934,7 +1934,7 @@ namespace KScript.Runtime
             {
                 return it.InvokeMethod(target, method.Name, args, null, scope, ctx, method);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, method, ctx))
             {
                 throw Place(ex, method, ctx);
             }
@@ -1975,7 +1975,7 @@ namespace KScript.Runtime
                 }
                 return it.CallResolvedPlain(target, name, args, scope, ctx, command, site.Call);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, command, ctx))
             {
                 throw Place(ex, command, ctx);
             }
@@ -2011,7 +2011,7 @@ namespace KScript.Runtime
             {
                 return it.CallPlain(target, args);
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, command, site.Ctx))
             {
                 throw Place(ex, command, site.Ctx);
             }
@@ -2040,7 +2040,7 @@ namespace KScript.Runtime
                 if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
                 return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");
             }
-            catch (Exception ex) when (NeedsPlace(ex))
+            catch (Exception ex) when (NeedsPlace(ex, unary, ctx))
             {
                 throw Place(ex, unary, ctx);
             }

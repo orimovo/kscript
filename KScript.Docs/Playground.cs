@@ -140,7 +140,7 @@ namespace KScript.Docs
             catch (KScriptException ex)
             {
                 result.ExitCode = 3;
-                result.Error = Explain(ex.ToString().Replace(path, file).Replace(folder + Path.DirectorySeparatorChar, string.Empty).Replace(folder, "."), format);
+                result.Error = Explain((ex.ToString() + ErrorReport.CallChainText(ex, all: false)).Replace(path, file).Replace(folder + Path.DirectorySeparatorChar, string.Empty).Replace(folder, "."), format);
             }
             catch (OperationCanceledException)
             {

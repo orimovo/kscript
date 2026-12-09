@@ -86,7 +86,7 @@
       },
       "binary": {
         "title": "Eine Binärdatei, jedes Betriebssystem",
-        "body": "Ein natives Programm, das kein .NET braucht und in Millisekunden startet. Skripte verhalten sich auf allen drei Plattformen gleich."
+        "body": "Ein natives Programm, für das nichts weiter installiert werden muss und das in Millisekunden startet. Skripte verhalten sich auf allen drei Plattformen gleich."
       },
       "no_build": {
         "title": "Kein Build-Schritt",

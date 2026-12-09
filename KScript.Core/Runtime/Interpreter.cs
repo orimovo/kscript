@@ -724,7 +724,7 @@ namespace KScript.Runtime
             return ex;
         }
 
-        /// <summary>The path in .NET's "Could not find a part of the path '...'".</summary>
+        /// <summary>The path in the runtime's "Could not find a part of the path '...'".</summary>
         private static readonly System.Text.RegularExpressions.Regex MissingFolderPath = new System.Text.RegularExpressions.Regex(@"'(.+)'", System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>Turns .NET exceptions from file, network and conversion code into KScript errors with a type a script can catch.</summary>
@@ -739,13 +739,17 @@ namespace KScript.Runtime
             IOException io => new KScriptException(io.Message, ErrorTypes.IO, io),
             HttpRequestException h => new KScriptException(h.Message, ErrorTypes.Network, h),
             TaskCanceledException t => new KScriptException("The request timed out.", ErrorTypes.Timeout, t),
-            FormatException fe => new KScriptException(fe.Message, ErrorTypes.Format, fe),
-            OverflowException o => new KScriptException(o.Message, ErrorTypes.Type, o),
-            ArgumentException a => new KScriptException(a.Message, ErrorTypes.Argument, a),
-            InvalidOperationException i => new KScriptException(i.Message, ErrorTypes.Root, i),
-            PlatformNotSupportedException p => new KScriptException(p.Message, ErrorTypes.Platform, p),
-            NotSupportedException n => new KScriptException(n.Message, ErrorTypes.Platform, n),
-            _ => null,
+            FormatException fe => new KScriptException(InternalErrors.Words(fe.Message), ErrorTypes.Format, fe),
+            OverflowException o => new KScriptException(InternalErrors.Words(o.Message), ErrorTypes.Type, o),
+            ArgumentException a => new KScriptException(InternalErrors.Words(a.Message), ErrorTypes.Argument, a),
+            InvalidOperationException i => new KScriptException(InternalErrors.Words(i.Message), ErrorTypes.Root, i),
+            PlatformNotSupportedException p => new KScriptException(InternalErrors.Words(p.Message), ErrorTypes.Platform, p),
+            NotSupportedException n => new KScriptException(InternalErrors.Words(n.Message), ErrorTypes.Platform, n),
+            // Not errors: they stop the run, and whoever started it takes them.
+            ControlSignal or OperationCanceledException or ThreadInterruptedException => null,
+            // kscript's own exceptions (a page's, a prompt's, a live block's) go on to the code that expects them.
+            _ when ex.GetType().Namespace?.StartsWith("System", StringComparison.Ordinal) != true => null,
+            _ => InternalErrors.From(ex),
         };
 
         #endregion

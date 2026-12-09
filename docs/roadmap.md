@@ -26,7 +26,7 @@ The plan:
 - **Language first.** The first version would cover what doesn't depend on the machine: values, expressions, `->` methods, `|>` pipes, lambdas, `<fn>`, `<if>`/`<match>`/loops, `<try>`, named arguments, enums and consts. It would also cover typed JSON records, which become TypeScript `interface`s.
 - **A small runtime library.** KScript's methods (`->map()`, `->round(digits:)`, date and string helpers) would come from a small `@kscript/runtime` package. Packages would map to the closest native API, such as KScript.IO to `node:fs` and KScript.Net to `fetch`. Elements with no equivalent (terminal prompts, desktop windows) would be reported as unsupported, not guessed at.
 - **Readable output.** The generated code should look like code a person would write: the same names, comments carried over, and source maps back to the `.ks.xml` lines.
-- **More targets later.** Once the TypeScript target is solid, the same design could add Python, C# or Go. Each target would be a separate emitter behind `--to`.
+- **More targets later.** Once the TypeScript target is solid, the same design could add Python, Go or Java. Each target would be a separate emitter behind `--to`.
 - **Tested both ways.** Every sample and the language test suite would run both through the interpreter and as compiled output, and the results would have to match.
 
 `kscript compile` already builds programs (`--to exe`, the default; see [Programs](compile.md)), so converters are new `--to` targets of the same command.
