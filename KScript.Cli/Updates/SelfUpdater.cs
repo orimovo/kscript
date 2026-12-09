@@ -276,7 +276,7 @@ namespace KScript.Updates
             {
                 try
                 {
-                    archive = new MemoryStream(await releases.DownloadAsync(release, assetName, new KScript.Output.CliOutput(output).Info));
+                    archive = new MemoryStream(await releases.DownloadAsync(release, assetName));
                 }
                 catch (ReleaseException ex)
                 {

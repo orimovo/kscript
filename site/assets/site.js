@@ -105,7 +105,7 @@
     });
   }
 
-  // The releases page: an address naming a release (/releases#v0.56.1) opens it, and scrolls to it.
+  // The releases page: an address naming a release (/releases#v0.65.3) opens it, and scrolls to it.
   var openRelease = function () {
     var id = decodeURIComponent(location.hash.slice(1));
     var release = id && document.getElementById(id);

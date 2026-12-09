@@ -19,12 +19,6 @@ namespace KScript.Updates
     {
         public const string FileName = "SHA256SUMS";
 
-        /// <summary>The first release that has to have a SHA256SUMS file. Earlier ones were published without.</summary>
-        private static readonly Version FirstListed = new Version(0, 26, 0);
-
-        /// <summary>Whether a release must list its checksums: one that doesn't is refused, not installed unchecked.</summary>
-        public static bool Required(string version) => SelfUpdater.TryParseVersion(version, out Version parsed) && parsed >= FirstListed;
-
         /// <summary>The SHA-256 a SHA256SUMS file lists for a file name, in lower case, or null when it doesn't list it.</summary>
         public static string Listed(string sums, string name)
         {
@@ -55,7 +49,5 @@ namespace KScript.Updates
 
         /// <summary>What to say when a release has no SHA256SUMS file.</summary>
         public static string Missing(string release) => $"Release {release} has no {FileName} file, so the download can't be checked. Nothing was installed.";
-
-        public static string Unchecked(string release) => $"Release {release} was published before releases listed checksums, so the download wasn't checked.";
     }
 }
