@@ -88,6 +88,7 @@
 "g2O-5fnRZd1Z4r4d3SlhE-":"KScript.Data가 각 테스트 파일에 제공하는 데이터베이스입니다. memory(마이그레이션 또는 모델로 만든 메모리 내 새 SQLite 데이터베이스) 또는 config(설정에 지정된 데이터베이스) 중 하나입니다. 각 테스트의 변경 사항은 테스트가 끝날 때 되돌려집니다.",
 "g52BtoUqmZJFG5CzfG8nC1":"<a href=\"#setting-make-section\">make</a>",
 "g7C3AlGU5R4wTF6vNtyjxj":" <span class=\"type\">smtp 또는 log 또는 fake</span>",
+"gl8xySDKaKWy2Lanr_dSx-":"응답에 KScript가 응답했다는 Server 헤더를 붙일지 여부입니다. false(기본값)는 아무것도 보내지 않아, 사이트를 탐색하는 사람에게 어떤 소프트웨어와 버전을 시도할지 알려 주지 않습니다. true는 Server: kscript를, &quot;version&quot;은 Server: kscript/0.65.3을 보냅니다. 객체는 {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true}처럼 환경을 지정하며, 그 밖의 환경은 아무것도 보내지 않습니다.",
 "hP-Bz7sTC_kjFEQAFr2XR9":"쿠키의 SameSite 값입니다.",
 "iwQutliTUS0GZu2DigjL-I":"서버가 응답하는 모든 항목(페이지, 파일, 라우트, 로그인)에 보내는 응답 헤더입니다. 응답이 직접 같은 헤더를 설정하지 않은 경우에 적용됩니다(예: {\"X-Frame-Options\": \"DENY\"}). 값 안의 {client_origins}는 로그인 제공자 앱들의 출처를 뜻합니다.",
 "jA0LgAjztfQz87HzLsr-SN":"@send_mail에서 다른 주소를 지정하지 않으면 메일을 보내는 주소입니다(예: \"hello@example.com\" 또는 { \"address\": \"hello@example.com\", \"name\": \"Shop\" }).",

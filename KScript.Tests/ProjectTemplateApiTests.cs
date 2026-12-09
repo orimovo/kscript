@@ -446,7 +446,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
     public void LocalApiProvidesRequestAndResponseIdentityHeadersWithOverrides()
     {
         using var site = new TempSite(
-            ("kscript.json", "{}"),
+            ("kscript.json", """{ "http": { "server_header": true } }"""),
             ("routes/api.kscript", """
                 import KScript.Http
                 Routes {
