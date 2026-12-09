@@ -171,7 +171,8 @@ namespace KScript.Http
             values = null;
             // A path that can't match (too few or too many parts) is turned away before anything is made.
             if (parts.Length > segments.Count && (segments.Count == 0 || !segments[^1].CatchAll)) return false;
-            var found = new ScriptMap(StringComparer.Ordinal);
+            // Made once a parameter is found: most routes tried don't match, and an app tries each in turn.
+            ScriptMap found = null;
             int i = 0;
             foreach (Segment seg in segments)
             {
@@ -179,14 +180,14 @@ namespace KScript.Http
                 {
                     string rest = string.Join("/", parts.Skip(i));
                     if (seg.Constraint != null && !seg.Constraint.IsMatch(rest)) return false;
-                    found[seg.Param] = rest;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = rest;
                     i = parts.Length;
                     continue;
                 }
                 if (i >= parts.Length)
                 {
                     if (!seg.Optional) return false;
-                    found[seg.Param] = null;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = null;
                     continue;
                 }
                 string part = parts[i];
@@ -197,12 +198,12 @@ namespace KScript.Http
                 else
                 {
                     if (seg.Constraint != null && !seg.Constraint.IsMatch(part)) return false;
-                    found[seg.Param] = part;
+                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = part;
                 }
                 i++;
             }
             if (i != parts.Length) return false;
-            values = found;
+            values = found ?? new ScriptMap(StringComparer.Ordinal);
             return true;
         }
 
@@ -287,6 +288,9 @@ namespace KScript.Http
         public Scope Scope { get; init; }
 
         /// <summary>The ability the model's policy must allow before the controller runs (<c>can: update</c>), or null.</summary>
+        /// <summary>For a Socket route: the functions that answer its WebSocket's open, messages and close.</summary>
+        public SocketHandlers Socket { get; init; }
+
         public string Can { get; init; }
 
         /// <summary>For a Resource with a model: the model the ability is asked about, and the path parameter that holds its key.</summary>
@@ -308,9 +312,12 @@ namespace KScript.Http
 
         /// <summary>What answers the route, for <c>kscript routes</c>.</summary>
         public string Target =>
-            ControllerName ?? (View != null ? "view " + View : RedirectTo != null ? "redirect " + RedirectTo : Inline != null ? "inline" : "-");
+            Socket != null ? Socket.Describe() : ControllerName ?? (View != null ? "view " + View : RedirectTo != null ? "redirect " + RedirectTo : Inline != null ? "inline" : "-");
 
-        public override string ToString() => $"{(Methods.Count == 0 ? "ANY" : string.Join("|", Methods))} {Pattern.Path}";
+        /// <summary>The methods as <c>kscript routes</c> shows them: GET|POST, ANY, or SOCKET for a WebSocket route.</summary>
+        public string MethodText => Socket != null ? "SOCKET" : Methods.Count == 0 ? "ANY" : string.Join("|", Methods);
+
+        public override string ToString() => $"{MethodText} {Pattern.Path}";
     }
 
     /// <summary>The result of looking up a request in a route table.</summary>

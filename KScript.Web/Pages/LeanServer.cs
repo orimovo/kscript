@@ -257,7 +257,8 @@ namespace KScript.Pages
         /// </summary>
         private sealed class Connection<TContext> : Connection, IFeatureCollection, IHostContextContainer<TContext>,
             IHttpRequestFeature, IHttpResponseFeature, IHttpResponseBodyFeature, IHttpConnectionFeature,
-            IHttpRequestLifetimeFeature, IHttpRequestBodyDetectionFeature, IHttpMaxRequestBodySizeFeature, IHttpBodyControlFeature
+            IHttpRequestLifetimeFeature, IHttpRequestBodyDetectionFeature, IHttpMaxRequestBodySizeFeature, IHttpBodyControlFeature,
+            IHttpUpgradeFeature
             where TContext : notnull
         {
             private readonly LeanServer server;
@@ -302,6 +303,11 @@ namespace KScript.Pages
             private CancellationTokenSource aborted;
             private volatile bool closed, stopRequested;
             private bool keepAlive;
+
+            // A GET that asked to switch protocols (Connection: Upgrade with an Upgrade header, such as a WebSocket), and
+            // whether it was switched: the connection then belongs to the new protocol until it closes.
+            private bool upgradable, upgradeWord, upgradeHeader;
+            private volatile bool upgraded;
 
             // The request being answered.
             private bool http10, expectContinue, sentContinue, isHead;
@@ -376,8 +382,8 @@ namespace KScript.Pages
             public override void Stop()
             {
                 stopRequested = true;
-                // Between requests: nothing is lost by closing now.
-                if (Volatile.Read(ref Deadline) != 0) Abort();
+                // Between requests nothing is lost by closing now, and a switched connection (a WebSocket) has no end of its own.
+                if (Volatile.Read(ref Deadline) != 0 || upgraded) Abort();
             }
 
             public async Task RunAsync()
@@ -672,7 +678,11 @@ namespace KScript.Pages
                                 string word = option.Trim();
                                 if (word.Equals("close", StringComparison.OrdinalIgnoreCase)) connectionClose = true;
                                 else if (word.Equals("keep-alive", StringComparison.OrdinalIgnoreCase)) connectionClose ??= false;
+                                else if (word.Equals("upgrade", StringComparison.OrdinalIgnoreCase)) upgradeWord = true;
                             }
+                            break;
+                        case "Upgrade":
+                            upgradeHeader = value.Length > 0;
                             break;
                         case "Expect":
                             if (value.Equals("100-continue", StringComparison.OrdinalIgnoreCase)) expectContinue = true;
@@ -689,6 +699,7 @@ namespace KScript.Pages
                     chunkedRequest = true;
                 }
                 keepAlive = http10 ? connectionClose == false : connectionClose != true;
+                upgradable = upgradeWord && upgradeHeader && !http10 && !HasBody && ReferenceEquals(method, HttpMethods.Get);
                 return 0;
             }
 
@@ -715,6 +726,7 @@ namespace KScript.Pages
                 "Sec-Fetch-Dest", "Sec-Fetch-User", "Sec-Ch-Ua", "Sec-Ch-Ua-Mobile", "Sec-Ch-Ua-Platform", "Priority",
                 "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-IP", "X-Requested-With", "DNT", "Range",
                 "X-KScript-Live", "X-KScript-Stream", "Accept-Charset", "If-Match", "Forwarded", "TE",
+                "Upgrade", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions",
             };
 
             private static string HeaderName(ReadOnlySpan<byte> bytes)
@@ -852,6 +864,7 @@ namespace KScript.Pages
                 maxBodySizeFixed = false;
                 keepAlive = true;
                 scheme = certificates != null ? "https" : "http";
+                upgradable = upgradeWord = upgradeHeader = false;
             }
 
             /// <summary>Reads the request body into <paramref name="destination"/>; 0 at its end.</summary>
@@ -1117,7 +1130,8 @@ namespace KScript.Pages
                     }
                 }
                 if (stopRequested) keepAlive = false;
-                if (!keepAlive) responseHeaders["Connection"] = "close";
+                if (upgraded) responseHeaders["Connection"] = "Upgrade";
+                else if (!keepAlive) responseHeaders["Connection"] = "close";
                 else if (http10) responseHeaders["Connection"] = "keep-alive";
                 WriteHead();
             }
@@ -1163,6 +1177,18 @@ namespace KScript.Pages
 
             private static int Ascii(string text, Span<byte> destination)
             {
+                if (text.Length < 24 && text.Length <= destination.Length)
+                {
+                    // Most names and values are short: a plain loop beats setting up the vectors below.
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        char c = text[i];
+                        if ((uint)(c - ' ') > '~' - ' ' && c != '\t')
+                            throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)c:X4}");
+                        destination[i] = (byte)c;
+                    }
+                    return text.Length;
+                }
                 // Printable ASCII is checked and copied a vector at a time; a tab is the one other character allowed.
                 int bad = text.AsSpan().IndexOfAnyExceptInRange(' ', '~');
                 while (bad >= 0)
@@ -1398,7 +1424,7 @@ namespace KScript.Pages
             {
                 if (key == typeof(IHttpRequestFeature) || key == typeof(IHttpResponseFeature) || key == typeof(IHttpResponseBodyFeature)
                     || key == typeof(IHttpConnectionFeature) || key == typeof(IHttpRequestLifetimeFeature) || key == typeof(IHttpRequestBodyDetectionFeature)
-                    || key == typeof(IHttpMaxRequestBodySizeFeature) || key == typeof(IHttpBodyControlFeature))
+                    || key == typeof(IHttpMaxRequestBodySizeFeature) || key == typeof(IHttpBodyControlFeature) || key == typeof(IHttpUpgradeFeature))
                     return this;
                 return null;
             }
@@ -1419,6 +1445,7 @@ namespace KScript.Pages
             {
                 typeof(IHttpRequestFeature), typeof(IHttpResponseFeature), typeof(IHttpResponseBodyFeature), typeof(IHttpConnectionFeature),
                 typeof(IHttpRequestLifetimeFeature), typeof(IHttpRequestBodyDetectionFeature), typeof(IHttpMaxRequestBodySizeFeature), typeof(IHttpBodyControlFeature),
+                typeof(IHttpUpgradeFeature),
             };
 
             public IEnumerator<KeyValuePair<Type, object>> GetEnumerator()
@@ -1483,6 +1510,96 @@ namespace KScript.Pages
             {
                 keepAlive = false;
                 Abort();
+            }
+
+            #endregion
+
+            #region Upgrade
+
+            bool IHttpUpgradeFeature.IsUpgradableRequest => upgradable;
+
+            /// <summary>
+            /// Switches the connection to another protocol (ASP.NET's WebSocket support calls this once it has set the
+            /// handshake's headers): the 101 head is sent, and the stream returned reads and writes the socket itself.
+            /// The connection is closed once the request's handler returns.
+            /// </summary>
+            async Task<Stream> IHttpUpgradeFeature.UpgradeAsync()
+            {
+                if (!upgradable) throw new InvalidOperationException("This request can't be upgraded: it isn't a GET with Connection: Upgrade and an Upgrade header.");
+                if (started) throw new InvalidOperationException("The response has already started, so the connection can't be upgraded.");
+                upgraded = true;
+                keepAlive = false;
+                StatusCode = StatusCodes.Status101SwitchingProtocols;
+                ReasonPhrase = null;
+                await StartResponseAsync(final: false).ConfigureAwait(false);
+                await SendPendingAsync().ConfigureAwait(false);
+                return new UpgradedStream(this);
+            }
+
+            /// <summary>Reads what the client sends after the switch: bytes already read first, then the connection (through TLS on HTTPS).</summary>
+            private async ValueTask<int> UpgradedReadAsync(Memory<byte> destination, CancellationToken cancel)
+            {
+                if (watch != null)
+                {
+                    // The read started while the handshake was answered may already hold the first frames.
+                    Task<int> read = watch;
+                    watch = null;
+                    if (await read.ConfigureAwait(false) == 0 && consumed == filled) return 0;
+                }
+                if (consumed < filled)
+                {
+                    int count = Math.Min(destination.Length, filled - consumed);
+                    input.AsMemory(consumed, count).CopyTo(destination);
+                    consumed += count;
+                    return count;
+                }
+                if (closed) return 0;
+                try
+                {
+                    return await Read(destination, cancel).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is SocketException or ObjectDisposedException or IOException)
+                {
+                    return 0;
+                }
+            }
+
+            /// <summary>The connection after a switch of protocol, as <see cref="IHttpUpgradeFeature.UpgradeAsync"/> gives it.</summary>
+            private sealed class UpgradedStream : Stream
+            {
+                private readonly Connection<TContext> connection;
+
+                public UpgradedStream(Connection<TContext> connection) => this.connection = connection;
+
+                public override bool CanRead => true;
+                public override bool CanWrite => true;
+                public override bool CanSeek => false;
+                public override long Length => throw new NotSupportedException();
+                public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+                public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    connection.UpgradedReadAsync(buffer, cancellationToken);
+
+                public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+                public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+                    new ValueTask(connection.SendRawAsync(buffer, cancellationToken));
+
+                public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                    connection.SendRawAsync(buffer.AsMemory(offset, count), cancellationToken);
+
+                public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+                public override void Flush() { }
+
+                public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count).GetAwaiter().GetResult();
+
+                public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count).GetAwaiter().GetResult();
+
+                public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+                public override void SetLength(long value) => throw new NotSupportedException();
             }
 
             #endregion

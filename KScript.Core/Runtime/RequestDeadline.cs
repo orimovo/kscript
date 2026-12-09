@@ -72,7 +72,7 @@ namespace KScript.Runtime
         public bool Expired => timeUp.IsCancellationRequested && !aborted.IsCancellationRequested;
 
         /// <summary>The deadline of the request this code is answering, or null outside one (or with no limit).</summary>
-        public static RequestDeadline Current => current.Value;
+        public static RequestDeadline Current => current.Value is { disposed: false } deadline ? deadline : null;
 
         /// <summary>Starts the deadline for a request; null <paramref name="limit"/> means none. Dispose it when the request ends.</summary>
         public static RequestDeadline Start(TimeSpan? limit, CancellationToken aborted)
@@ -87,14 +87,18 @@ namespace KScript.Runtime
         /// The token an interpreter answering this request stops on: the deadline's (which includes the visitor going
         /// away), else <paramref name="fallback"/>.
         /// </summary>
-        public static CancellationToken TokenOr(CancellationToken fallback) => current.Value?.Token ?? fallback;
+        public static CancellationToken TokenOr(CancellationToken fallback) => Current?.Token ?? fallback;
 
         /// <summary>The message for a request that ran out of time.</summary>
         public string Message => $"The request took longer than {Limit.TotalSeconds:0.#} seconds (http.timeout), so it was stopped.";
 
+        // Set by Dispose: the deadline is then no one's (see Current). Clearing the flowing value instead cost as much
+        // as the rest of a small request's bookkeeping, and a request's async method drops it when it returns anyway.
+        private bool disposed;
+
         public void Dispose()
         {
-            if (current.Value == this) current.Value = null;
+            disposed = true;
             source?.Dispose();
         }
     }

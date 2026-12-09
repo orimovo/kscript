@@ -137,6 +137,8 @@ namespace KScript.Language.Analysis
                     TypeShape inferred = InferredParameterShape(p, e.Span.Start);
                     TypeShape shape = inferred ?? (routeHandler && p.Name == "request" && p.Type is null or KType.Map && !p.HasDefault
                         ? MatchedRequestParameter(p.Type != null)
+                        : p.Name == "socket" && p.Type == null && !p.HasDefault && IsSocketParameterScript(e)
+                        ? new TypeShape(KType.Socket)
                         : ParameterShape(p, e.Span.Start));
                     Symbol symbol = NewVariable(p.Name, p.Span, e, SymbolKind.Parameter, shape);
                     symbol.TypeFromCalls = inferred != null;

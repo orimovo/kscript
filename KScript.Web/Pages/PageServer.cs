@@ -507,6 +507,8 @@ namespace KScript.Pages
             if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port, site.Https));
 
             var app = builder.Build();
+            // WebSocket handshakes (Socket routes in KScript.Http): the request is offered as one, and the route accepts it.
+            app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
             using var reload = reloadRoot == null ? null : new BrowserReload(reloadRoot);
             var types = new FileExtensionContentTypeProvider();
 
@@ -551,6 +553,16 @@ namespace KScript.Pages
                 {
                     result = ErrorPage(ex, !site.HideErrorDetails);
                     if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", ex);
+                }
+
+                // A WebSocket the route accepted: the connection is the socket's now, without the request's time limit.
+                if (result.Takeover != null)
+                {
+                    deadline?.Dispose();
+                    if (requests != null) LogRequest(requests, http.Request.Method, LogText(http.Request.Path + http.Request.QueryString), (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
+                    try { await result.Takeover(http); }
+                    catch (OperationCanceledException) { }
+                    return;
                 }
 
                 // A status or header the server can't send is the page's mistake: say so, instead of an empty 500.

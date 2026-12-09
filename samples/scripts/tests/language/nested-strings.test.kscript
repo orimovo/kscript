@@ -36,3 +36,10 @@ describe(name: 'Strings inside a { }') {
     expect("\"{ @shout("{$name}") }\" {{kept}}", same: '"ADA" {kept}')
   }
 }
+
+describe(name: 'Single quotes where text is read') {
+  // Were @shout() read as a call here, it would run before the test (and fail).
+  test(name: 'a test name keeps @shout() and a@b.com as written') {
+    expect('@shout()', same: '@shout()')
+  }
+}

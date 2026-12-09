@@ -18,7 +18,7 @@ namespace KScript.Http
     /// middleware and calls its controller. The route table is also kept between requests, so requests that no route
     /// matches (static files, pages) go straight to the pages without running anything.
     /// </summary>
-    public sealed class HttpApp
+    public sealed partial class HttpApp
     {
         /// <summary>A route file, where its routes are mounted, and whether they are API routes.</summary>
         public sealed class RouteFileInfo
@@ -338,6 +338,7 @@ namespace KScript.Http
             string matchedMethod = live ? "GET" : request.Method;
             RouteMatch found = table.Match(matchedMethod, path);
             if (found == null && !IsApiPath(path)) return null;
+            if (found?.Route?.Socket != null && !live) return await SocketHandshakeAsync(request, found, table, path);
 
             var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
@@ -417,7 +418,7 @@ namespace KScript.Http
         /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
         /// thread pool keeps taking requests.
         /// </summary>
-        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request, MatchHint hint = default)
+        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request, MatchHint hint = default, bool upgrading = false)
         {
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -425,7 +426,7 @@ namespace KScript.Http
             if (ProviderEndpoints.Handles(this, Values.ToStr(request["path"])))
                 return ProviderEndpoints.Handle(this, request);
             PageResult result = null;
-            await BigStacks.RunAsync(() => result = HandleHere(request, hint));
+            await BigStacks.RunAsync(() => result = HandleHere(request, hint, upgrading));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
             List<string> cookies = RequestHooks.Finish(request);
             result?.Cookies.AddRange(cookies);
@@ -594,7 +595,7 @@ namespace KScript.Http
                 Match != null && ReferenceEquals(Table, worker.BuiltFor) && Method == method && Path == path ? worker.Routes.Same(Match, Table) : null;
         }
 
-        private PageResult HandleHere(ScriptMap request, MatchHint hint = default)
+        private PageResult HandleHere(ScriptMap request, MatchHint hint = default, bool upgrading = false)
         {
             string method = (string)request["method"];
             string path = Values.ToStr(request["path"]);
@@ -602,7 +603,7 @@ namespace KScript.Http
             // A worker goes back for the next request only when this one ended as expected; after anything else a new
             // one runs the route files again, so nothing a failure left half done is seen twice.
             bool keep = false;
-            var ctx = new RequestContext(this, request);
+            var ctx = new RequestContext(this, request) { Upgrading = upgrading };
             try
             {
                 if (RestoreLiveRequest(ctx) is PageResult error) return error;
@@ -804,40 +805,47 @@ namespace KScript.Http
         /// <summary>The names a route's code is given besides its path parameters, in the order CallController fills them.</summary>
         private static readonly string[] ControllerNames = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
+        /// <summary>The value of <see cref="ControllerNames"/>[<paramref name="at"/>] for a request.</summary>
+        private static object ControllerValue(ScriptMap request, int at) => at switch
+        {
+            0 => request,
+            1 => request[RouteRequestFields.Json.Name],
+            2 => request["json"] ?? request["body"],
+            3 => request["query"],
+            4 => request["form"],
+            5 => request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap(),
+            6 => request[RouteRequestFields.Input.Name],
+            7 => request["headers"],
+            _ => request["cookies"],
+        };
+
         private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request)
         {
             var parameters = (ScriptMap)request["params"];
+            if (route.Socket != null) return ctx.Upgrading ? SocketAccepted : ctx.App.UpgradeRequired(ctx);
             if (route.View != null) return ctx.RenderView(route.View, parameters);
             if (route.RedirectTo != null) return HttpPackage.Redirect(route.RedirectTo, route.RedirectStatus);
 
-            // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
-            var names = new string[ControllerNames.Length + parameters.Count];
-            var values = new object[names.Length];
-            ControllerNames.CopyTo(names, 0);
-            values[0] = request;
-            values[1] = request[RouteRequestFields.Json.Name];
-            values[2] = request["json"] ?? request["body"];
-            values[3] = request["query"];
-            values[4] = request["form"];
-            values[5] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap();
-            values[6] = request[RouteRequestFields.Input.Name];
-            values[7] = request["headers"];
-            values[8] = request["cookies"];
-            int count = ControllerNames.Length;
-            foreach (var kv in parameters)
-            {
-                int at = Array.IndexOf(names, kv.Key, 0, count);
-                if (at < 0) names[at = count++] = kv.Key;
-                values[at] = kv.Value;
-            }
-            if (count < names.Length)
-            {
-                Array.Resize(ref names, count);
-                Array.Resize(ref values, count);
-            }
-
             if (route.Inline != null)
             {
+                // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
+                var names = new string[ControllerNames.Length + parameters.Count];
+                var values = new object[names.Length];
+                ControllerNames.CopyTo(names, 0);
+                for (int i = 0; i < ControllerNames.Length; i++) values[i] = ControllerValue(request, i);
+                int count = ControllerNames.Length;
+                foreach (var kv in parameters)
+                {
+                    int at = Array.IndexOf(names, kv.Key, 0, count);
+                    if (at < 0) names[at = count++] = kv.Key;
+                    values[at] = kv.Value;
+                }
+                if (count < names.Length)
+                {
+                    Array.Resize(ref names, count);
+                    Array.Resize(ref values, count);
+                }
+
                 Scope scope = route.Scope.Child();
                 scope.DeclareFresh(names, values);
                 try
@@ -854,7 +862,8 @@ namespace KScript.Http
                 return null;
             }
 
-            // The controller's parameters that name one of these, in its order.
+            // The controller's parameters that name a path parameter (which wins a clash) or a part of the request, in
+            // its order. Only those are read: most controllers name one or two, or none.
             ScriptMap named = null;
             if (route.Controller is UserFunction or Lambda)
             {
@@ -866,8 +875,8 @@ namespace KScript.Http
 
                 void Take(string name)
                 {
-                    int at = Array.IndexOf(names, name);
-                    if (at >= 0) named.TryAdd(name, values[at]);
+                    if (parameters.TryGetValue(name, out object fromPath)) named.TryAdd(name, fromPath);
+                    else if (Array.IndexOf(ControllerNames, name) is int at and >= 0) named.TryAdd(name, ControllerValue(request, at));
                 }
             }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
@@ -1059,7 +1068,7 @@ namespace KScript.Http
         {
             var rows = table.Routes.Select(r => new[]
             {
-                r.Methods.Count == 0 ? "ANY" : string.Join("|", r.Methods),
+                r.MethodText,
                 r.Pattern.Path,
                 r.Name ?? string.Empty,
                 r.Target,
@@ -1085,13 +1094,14 @@ namespace KScript.Http
             var text = new StringWriter { NewLine = "\n" };
             cli = cli == null ? new KScript.Output.CliOutput(text, colour: false) : new KScript.Output.CliOutput(text, cli.Style.Enabled, cli.Width);
             var style = cli.Style;
-            string Methods(Route r) => r.Methods.Count == 0 ? "ANY" : string.Join("|", r.Methods);
+            string Methods(Route r) => r.MethodText;
             int methodWidth = table.Routes.Count == 0 ? 3 : table.Routes.Max(r => Methods(r).Length);
 
             string Colour(string method) => method switch
             {
                 "GET" => style.Blue(method),
                 "HEAD" or "OPTIONS" => style.Gray(method),
+                "SOCKET" => style.Magenta(method),
                 "POST" or "PUT" or "PATCH" => style.Yellow(method),
                 _ => style.Red(method),
             };
