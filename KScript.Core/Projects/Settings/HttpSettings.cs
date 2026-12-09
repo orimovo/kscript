@@ -35,6 +35,11 @@ namespace KScript.Projects
         /// </summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// http.server_header: whether responses carry a Server header naming KScript (and its version). None by default.
+        /// </summary>
+        public ServerHeaderSetting ServerHeader { get; } = new ServerHeaderSetting();
+
         /// <summary>http.proxy.secret_env: the environment variable with the secret a reverse proxy sends, so its X-Forwarded-For is believed.</summary>
         public string ProxySecretEnv { get; set; }
 
