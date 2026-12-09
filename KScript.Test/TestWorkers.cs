@@ -84,8 +84,9 @@ namespace KScript.Testing
         {
             string self = Environment.ProcessPath ?? throw new InvalidOperationException("kscript can't tell where its own program is, so it can't start test workers.");
             if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
-                && System.Reflection.Assembly.GetEntryAssembly()?.Location is { Length: > 0 } dll)
-                return (self, new[] { dll });
+                && Environment.GetCommandLineArgs() is { Length: > 0 } args && args[0].EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                // Run through dotnet: the first argument is kscript's dll (Assembly.Location is empty in a single-file build).
+                return (self, new[] { args[0] });
             return (self, Array.Empty<string>());
         }
 
