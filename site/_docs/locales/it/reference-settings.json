@@ -46,6 +46,7 @@
 "Mrri0vRUssD9rtdh4yR7zE":"Il documento OpenAPI 3.1 generato dalle route. kscript serve risponde a /_openapi.json, /_openapi.yaml e alla pagina /_api, tranne in produzione a meno che questo valore non sia true; kscript openapi lo scrive su file. false disattiva ovunque le copie servite.",
 "NMUOaV6XfwTByKfhG1YN4X":"<a href=\"#setting-paths-section\">percorsi</a>",
 "NupNXJYumCI4_JsqTXizyo":"<span class=\"type\">number o string</span>",
+"OB3wZ9opGvAuGS9tLUTzde":"Se le risposte portano un header Server che dice che KScript le ha date. false (il valore predefinito) non ne invia nessuno, così il sito non dice a chi lo sonda quale software e versione provare; true invia Server: kscript; &quot;version&quot; invia Server: kscript/0.65.3. Un oggetto nomina gli ambienti, come {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true}, e ogni altro ambiente non ne invia nessuno.",
 "PW-p-OH6n5aroMbTqT21UB":"Le connessioni al database di KScript.Data.",
 "Q95l7Y0UnoItvg6J6aYalD":"Usato da kscript fmt e da Formatta documento dell'editor. I valori impostati qui hanno la precedenza sulle impostazioni di tabulazione dell'editor.",
 "Qb5nlDPJKN5_QDJgJ39Oos":"I file delle rotte, relativi alla cartella del sito. Senza questa impostazione, kscript serve carica routes.kscript e api.kscript (sotto /api), o le loro forme .ks.xml.",
