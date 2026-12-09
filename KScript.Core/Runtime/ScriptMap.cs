@@ -165,6 +165,8 @@ namespace KScript
             }
             string[] names = keys;
             int n = count;
+            // The name a shared array expects next isn't among the names before it (a shared array's names are distinct).
+            if (namesShared && n < names.Length && (object)names[n] == key) return -1;
             if (comparer == null)
             {
                 // Names are mostly the same interned strings, so a quick pass on references finds most before any text is compared.
