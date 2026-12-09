@@ -59,17 +59,37 @@ namespace KScript.Pages
         private string stamp;
         private SslServerAuthenticationOptions options;
 
-        private HttpsCertificates(string certFile, string keyFile, string password, TextWriter log, bool development)
+        private HttpsCertificates(string certFile, string keyFile, string password, TextWriter log, bool development, bool waiting = false)
         {
             this.certFile = certFile;
             this.keyFile = keyFile;
             this.password = password;
             this.log = log;
             Development = development;
-            stamp = Stamp();
-            Use(Load(certFile, keyFile, password));
+            if (waiting)
+            {
+                // Nothing to load yet: a stand-in answers HTTPS until a provider writes the files, which Recheck loads.
+                stamp = "waiting";
+                Waiting = true;
+                byte[] standIn = MakeDevelopmentCertificate();
+                Use((X509CertificateLoader.LoadPkcs12(standIn, null), new X509Certificate2Collection()));
+            }
+            else
+            {
+                stamp = Stamp();
+                Use(Load(certFile, keyFile, password));
+            }
             if (!development) recheck = new Timer(_ => Recheck(), null, RecheckEvery, RecheckEvery);
         }
+
+        /// <summary>
+        /// True while a stand-in certificate is in use because the files aren't there yet: a provider (such as one that
+        /// gets certificates from Let's Encrypt) writes them once the site is running, and they are loaded then.
+        /// </summary>
+        public bool Waiting { get; private set; }
+
+        /// <summary>The certificate's file.</summary>
+        public string CertFile => certFile;
 
         /// <summary>True for the development certificate kscript made for localhost.</summary>
         public bool Development { get; }
@@ -86,6 +106,13 @@ namespace KScript.Pages
         /// <summary>Loads a certificate from files. Throws <see cref="HttpsCertificateException"/> with a fix when it can't.</summary>
         public static HttpsCertificates FromFiles(string certFile, string keyFile = null, string password = null, TextWriter log = null) =>
             new HttpsCertificates(certFile, keyFile, password, log, development: false);
+
+        /// <summary>
+        /// Certificate files a provider is still to write: a self-signed stand-in is used until they are there, and the
+        /// files are loaded as soon as they are (<see cref="Recheck"/>, every 30 seconds or when the provider is done).
+        /// </summary>
+        public static HttpsCertificates WhenWritten(string certFile, string keyFile = null, TextWriter log = null) =>
+            File.Exists(certFile) ? FromFiles(certFile, keyFile, null, log) : new HttpsCertificates(certFile, keyFile, null, log, development: false, waiting: true);
 
         /// <summary>
         /// The development certificate for localhost, 127.0.0.1 and ::1, kept in <paramref name="folder"/> and made
@@ -134,7 +161,14 @@ namespace KScript.Pages
         }
 
         /// <summary>Looks at the files again and loads them if they changed; true when a new certificate is in use.</summary>
-        internal bool Recheck()
+        public bool Recheck()
+        {
+            lock (recheckLock) return RecheckNow();
+        }
+
+        private readonly object recheckLock = new object();
+
+        private bool RecheckNow()
         {
             string now;
             try
@@ -145,12 +179,13 @@ namespace KScript.Pages
             {
                 return false;
             }
-            if (now == stamp) return false;
+            if (now == stamp || now.StartsWith("missing", StringComparison.Ordinal)) return false;
             stamp = now;
             try
             {
                 Use(Load(certFile, keyFile, password));
-                log?.WriteLine($"HTTPS: loaded the renewed certificate from {certFile} ({Describe(Certificate)}).");
+                log?.WriteLine($"HTTPS: loaded the {(Waiting ? "" : "renewed ")}certificate from {certFile} ({Describe(Certificate)}).");
+                Waiting = false;
                 return true;
             }
             catch (HttpsCertificateException ex)

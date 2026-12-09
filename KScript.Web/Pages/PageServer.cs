@@ -303,9 +303,13 @@ namespace KScript.Pages
             return File.Exists(full) ? new PageRoute { Kind = PageRoute.RouteKind.Static, File = rel, Folder = PublicRoot } : null;
         }
 
+        private const string WellKnown = ".well-known";
+
         private bool IsHidden(IReadOnlyList<string> segments, string relative)
         {
-            if (segments.Any(s => s == ".." || s.StartsWith("_", StringComparison.Ordinal) || s.StartsWith(".", StringComparison.Ordinal)))
+            // .well-known (RFC 8615) is the one folder starting with a dot that is served: certificate challenges
+            // (/.well-known/acme-challenge/), security.txt and app links live there.
+            if (segments.Where((s, i) => !(i == 0 && s == WellKnown)).Any(s => s == ".." || s.StartsWith("_", StringComparison.Ordinal) || s.StartsWith(".", StringComparison.Ordinal)))
                 return true;
             if (HiddenFiles.Contains(relative) || HiddenFolders.Any(folder => folder == "." ||
                     relative.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
@@ -515,9 +519,11 @@ namespace KScript.Pages
             ServeHttps redirect = site.Https?.Redirect == true ? site.Https : null;
             app.Run(async http =>
             {
-                if (redirect != null && !http.Request.IsHttps)
+                if (redirect != null && !http.Request.IsHttps
+                    && !http.Request.Path.StartsWithSegments("/.well-known/acme-challenge", StringComparison.Ordinal))
                 {
-                    // serve.https.redirect: plain HTTP only points the way to HTTPS.
+                    // serve.https.redirect: plain HTTP only points the way to HTTPS, apart from the answers to a
+                    // certificate authority's challenges, which it asks for over plain HTTP.
                     http.Response.StatusCode = 308;
                     http.Response.Headers.Location = redirect.RedirectTarget(http.Request.Host.Value, http.Request.PathBase, http.Request.Path, http.Request.QueryString.Value);
                     http.Response.ContentLength = 0;
@@ -621,6 +627,8 @@ namespace KScript.Pages
                     if (site.Https is ServeHttps https)
                         cli.Comment(https.Certificates.Development
                             ? "  HTTPS uses a development certificate for localhost: browsers warn about it until you trust it, or name your own with serve.https.cert."
+                            : https.Certificates.Waiting
+                            ? $"  HTTPS waits for a provider to write {https.Certificates.CertFile}; a stand-in certificate answers until then."
                             : $"  HTTPS certificate: {HttpsCertificates.Describe(https.Certificates.Certificate)}{(https.Redirect ? "; plain HTTP redirects to it" : string.Empty)}.");
                     cli.NewLine();
                     cli.Comment("  Press Ctrl+C to stop the server");

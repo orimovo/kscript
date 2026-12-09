@@ -66,6 +66,7 @@
 "vzx1jMJvGhrRUSsa8aJQzx":"Tâches ayant échoué à chaque tentative, avec le pilote de file d'attente en base de données. <code>kscript queue failed</code> les liste. <a href=\"../guide/queues.html\">Plus</a>.",
 "wAkXe2Duk8NgZp_fuSShCZ":"<a href=\"#option-mixin\">mixin</a>",
 "wuyaiB5RuRORVB75vTpT4X":"<a href=\"#option-table\">table</a>",
+"x0ESbb4SllY3phU3tLaXMG":"Tout fournisseur peut aussi avoir des hooks : deploying(setup) s'exécute au démarrage de kscript deploy, avant le fournisseur de déploiement (une erreur arrête le déploiement), et serving(setup) s'exécute dans le site dès qu'il répond, puis chaque jour tant qu'il tourne, par exemple pour obtenir et renouveler son certificat HTTPS.",
 "xU9tEuFOeYkBml8RxiL9Aq":"<a href=\"#option-hidden\">hidden</a>",
 "xn7BDInIDDhtbO6mm0dG5N":"<a href=\"#option-auto-create\">auto_create</a>",
 "zdgRy1jz04YkSlYQwbODrw":"<a href=\"#options\">Options</a>"
