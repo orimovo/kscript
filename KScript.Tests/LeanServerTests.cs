@@ -250,6 +250,15 @@ public sealed class LeanServerTests
         Assert.StartsWith("HTTP/1.1 431 ", answer);
     }
 
+    [Fact]
+    public async Task A_refused_request_still_sending_gets_its_answer()
+    {
+        // The server answers 431 while most of this is still on its way: closing with those bytes unread would reset
+        // the connection and the client would lose the answer (always on Windows), so the server reads them first.
+        string answer = await Exchange(Hello, "GET / HTTP/1.1\r\nHost: x\r\nX-Big: " + new string('a', 512 * 1024) + "\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 431 ", answer);
+    }
+
     [Theory]
     [InlineData("/a/./b/../c", "/a/c")]
     [InlineData("/../../etc/passwd", "/etc/passwd")]
