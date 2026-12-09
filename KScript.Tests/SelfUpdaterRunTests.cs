@@ -265,6 +265,45 @@ public sealed class SelfUpdaterRunTests : IDisposable
     }
 
     [Fact]
+    public void Starts_the_downloaded_kscript_beside_the_rest_of_its_release()
+    {
+        // From 0.65 a release's kscript is the lean one: it hands --version to the kscript-full beside it. Started on its
+        // own, it failed, and kscript update refused every lean release.
+        if (OperatingSystem.IsWindows()) return;
+        var (github, env) = Setup();
+        env.RunVersion = binary => SelfUpdater.RunVersion(binary);
+        string Executable(string text) => "#!/bin/sh\n" + text + "\n";
+        var archive = new MemoryStream();
+        using (var gz = new GZipStream(archive, CompressionLevel.Fastest, leaveOpen: true))
+        using (var tar = new TarWriter(gz))
+        {
+            const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./kscript")
+            {
+                Mode = mode,
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes(Executable("exec \"$(dirname \"$0\")/kscript-full\" \"$@\""))),
+            });
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./kscript-full")
+            {
+                Mode = mode,
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes(Executable("echo 'kscript 0.2.0'"))),
+            });
+        }
+        github.Routes[Download] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(archive.ToArray()) };
+        // The kscript-full of the release being replaced, which must not be the one asked.
+        string oldFull = Path.Combine(dir, "kscript-full");
+        File.WriteAllText(oldFull, Executable("exit 1"));
+        File.SetUnixFileMode(oldFull, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var (code, output, error) = Update(env);
+
+        Assert.True(code == 0, error);
+        Assert.Contains("Updated kscript 0.1.0 -> 0.2.0", output);
+        Assert.Equal("kscript 0.2.0", SelfUpdater.RunVersion(env.TargetPath));
+        Assert.Equal(new[] { "kscript", "kscript-full" }, Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Skips_files_in_folders_so_a_macos_dsym_never_replaces_kscript()
     {
         // v0.6.0's macOS archive held KScript.dsym/Contents/Resources/DWARF/KScript. Flattened beside kscript on a
