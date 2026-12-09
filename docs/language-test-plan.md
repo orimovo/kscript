@@ -1,6 +1,6 @@
 # Language test coverage plan
 
-The v0.15.1 baseline runs 214 script cases across 40 suites. The protocol smoke test opens those suites and compares six negative fixtures with CLI diagnostics. Keep those fixtures and add coverage where several language features meet.
+The baseline runs 214 script cases across 40 suites. The protocol smoke test opens those suites and compares six negative fixtures with CLI diagnostics. Keep those fixtures and add coverage where several language features meet.
 
 ## 1. Close the import diagnostic gap
 

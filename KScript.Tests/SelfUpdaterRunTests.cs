@@ -22,10 +22,25 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
         public List<HttpRequestMessage> Requests { get; } = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        /// <summary>The body of the last archive downloaded, which <see cref="ListedSums"/> lists.</summary>
+        public byte[] LastDownload { get; private set; }
+
+        /// <summary>A SHA256SUMS listing the last archive downloaded under each platform's name, as a real release does.</summary>
+        public string ListedSums() => LastDownload == null ? "" : string.Concat(
+            new[] { "kscript-linux-x64.tar.gz", "kscript-win-x64.zip", "kscript-osx-arm64.tar.gz" }.Select(name => $"{Sha(LastDownload)}  {name}\n"));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
-            return Task.FromResult(Routes.TryGetValue(request.RequestUri!.ToString(), out var answer) ? answer() : new HttpResponseMessage(HttpStatusCode.NotFound));
+            string url = request.RequestUri!.ToString();
+            if (!Routes.TryGetValue(url, out var answer)) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            HttpResponseMessage response = answer();
+            if (url == Download && response.IsSuccessStatusCode)
+            {
+                LastDownload = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                response.Content = new ByteArrayContent(LastDownload);
+            }
+            return response;
         }
     }
 
@@ -59,7 +74,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
     private static HttpResponseMessage Json(string tag, string asset = "kscript-linux-x64.tar.gz") => new(HttpStatusCode.OK)
     {
-        Content = new StringContent($"{{ \"tag_name\": \"{tag}\", \"assets\": [ {{ \"name\": \"other.zip\", \"browser_download_url\": \"x\" }}, {{ \"name\": \"{asset}\", \"browser_download_url\": \"{Download}\" }} ] }}"),
+        Content = new StringContent($"{{ \"tag_name\": \"{tag}\", \"assets\": [ {{ \"name\": \"other.zip\", \"browser_download_url\": \"x\" }}, {{ \"name\": \"{asset}\", \"browser_download_url\": \"{Download}\" }}, {{ \"name\": \"SHA256SUMS\", \"browser_download_url\": \"{Sums}\" }} ] }}"),
     };
 
     private static byte[] Tarball(string content, params string[] libraries)
@@ -97,6 +112,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
         var github = new FakeGitHub();
         github.Routes[Latest] = () => Json(tag);
         github.Routes[Download] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Tarball("new binary")) };
+        github.Routes[Sums] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(github.ListedSums()) };
         string target = Path.Combine(dir, "kscript");
         File.WriteAllText(target, "old binary");
         return (github, new UpdateEnvironment
@@ -134,7 +150,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
 
     private const string Sums = "https://example.test/SHA256SUMS";
 
-    /// <summary>A release that lists its checksums, as every release from 0.26.0 does.</summary>
+    /// <summary>A release that lists its checksums, as every release does.</summary>
     private (FakeGitHub GitHub, UpdateEnvironment Env) SetupListed(string sums, string tag = "v0.26.0")
     {
         var (github, env) = Setup(tag);
@@ -162,8 +178,9 @@ public sealed class SelfUpdaterRunTests : IDisposable
         var (code, output, error) = Update(env);
         Assert.True(code == 0, error);
         Assert.Contains("Updated kscript 0.1.0 -> 0.26.0", output);
-        Assert.DoesNotContain("wasn't checked", output);
         Assert.Equal("new binary", File.ReadAllText(env.TargetPath));
+        // Another repository's releases are named.
+        Assert.Contains("Using releases from me/ks (KSCRIPT_REPO).", output);
     }
 
     [Fact]
@@ -189,7 +206,7 @@ public sealed class SelfUpdaterRunTests : IDisposable
     }
 
     [Fact]
-    public void A_release_that_should_list_checksums_and_doesnt_is_refused()
+    public void A_release_that_doesnt_list_checksums_is_refused()
     {
         var (github, env) = SetupListed(null);
         var (code, _, error) = Update(env);
@@ -197,15 +214,6 @@ public sealed class SelfUpdaterRunTests : IDisposable
         Assert.Equal("Release v0.26.0 has no SHA256SUMS file, so the download can't be checked. Nothing was installed.\n", error);
         Assert.DoesNotContain(github.Requests, r => r.RequestUri!.ToString() == Download);
         Assert.Equal("old binary", File.ReadAllText(env.TargetPath));
-
-        // Releases before 0.26.0 never had the list: they install, and the output says they weren't checked.
-        (_, env) = SetupListed(null, "v0.25.0");
-        string output;
-        (code, output, error) = Update(env);
-        Assert.True(code == 0, error);
-        Assert.Contains("Release v0.25.0 was published before releases listed checksums, so the download wasn't checked.", output);
-        // Another repository's releases are named.
-        Assert.Contains("Using releases from me/ks (KSCRIPT_REPO).", output);
     }
 
     [Theory]
@@ -218,14 +226,6 @@ public sealed class SelfUpdaterRunTests : IDisposable
     [InlineData("", "kscript.zip", null)]
     [InlineData(null, "kscript.zip", null)]
     public void Reads_a_checksum_list(string sums, string name, string expected) => Assert.Equal(expected, Checksums.Listed(sums, name));
-
-    [Theory]
-    [InlineData("0.26.0", true)]
-    [InlineData("v1.2.0", true)]
-    [InlineData("v0.25.0", false)]
-    [InlineData("0.25.9", false)]
-    [InlineData("nonsense", false)]
-    public void Releases_from_0_26_must_list_checksums(string version, bool required) => Assert.Equal(required, Checksums.Required(version));
 
     [Fact]
     public void Installs_a_newer_release()

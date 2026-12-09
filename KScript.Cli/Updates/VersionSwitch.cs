@@ -86,7 +86,7 @@ namespace KScript.Updates
                     if (release.Version == env.CurrentVersion) return null;
                     var say = new CliOutput(error);
                     say.Info($"KScript {release.Version} is asked for by {wanted.Describe()}. Downloading it (only this once)...");
-                    store.InstallAsync(releases, release, env.RuntimeId, env.RunVersion, say.Info).GetAwaiter().GetResult();
+                    store.InstallAsync(releases, release, env.RuntimeId, env.RunVersion).GetAwaiter().GetResult();
                     version = release.Version;
                 }
                 if (version == env.CurrentVersion) return null;

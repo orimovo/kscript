@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/orimovo/kscript/master/install.sh | sh
 #
 # Options (environment variables):
-#   KSCRIPT_VERSION=v0.1.0    install a specific release instead of the latest
+#   KSCRIPT_VERSION=v0.65.3   install a specific release instead of the latest
 #   KSCRIPT_INSTALL=~/.kscript where to install (the binary goes in $KSCRIPT_INSTALL/bin)
 #   KSCRIPT_NO_MODIFY_PATH=1  don't add the bin folder to your shell profile
 set -eu
@@ -70,19 +70,17 @@ say "Downloading $asset ($VERSION)..."
 download "$url" "$tmp/$asset" || fail "could not download $url"
 
 # The release lists the SHA-256 of each of its files in SHA256SUMS: check the download before unpacking it.
-if download "${url%/*}/SHA256SUMS" "$tmp/SHA256SUMS" 2>/dev/null; then
-  expected="$(awk -v name="$asset" '{ file = $2; sub(/^\*/, "", file); if (file == name) { print tolower($1); exit } }' "$tmp/SHA256SUMS")"
-  [ -n "$expected" ] || fail "SHA256SUMS doesn't list $asset, so the download can't be checked"
-  actual="$(sha256 "$tmp/$asset")"
-  if [ -z "$actual" ]; then
-    say "sha256sum, shasum or openssl is needed to check the download, and none is installed: it wasn't checked."
-  elif [ "$actual" = "$expected" ]; then
-    say "Checked $asset against the release's SHA256SUMS."
-  else
-    fail "the checksum of $asset is wrong: SHA256SUMS lists $expected but the download is $actual. It may be damaged or not the released file. Nothing was installed"
-  fi
+download "${url%/*}/SHA256SUMS" "$tmp/SHA256SUMS" 2>/dev/null \
+  || fail "this release has no SHA256SUMS file, so the download can't be checked. Nothing was installed"
+expected="$(awk -v name="$asset" '{ file = $2; sub(/^\*/, "", file); if (file == name) { print tolower($1); exit } }' "$tmp/SHA256SUMS")"
+[ -n "$expected" ] || fail "SHA256SUMS doesn't list $asset, so the download can't be checked"
+actual="$(sha256 "$tmp/$asset")"
+if [ -z "$actual" ]; then
+  say "sha256sum, shasum or openssl is needed to check the download, and none is installed: it wasn't checked."
+elif [ "$actual" = "$expected" ]; then
+  say "Checked $asset against the release's SHA256SUMS."
 else
-  say "This release has no SHA256SUMS file (releases before 0.26 don't), so the download wasn't checked."
+  fail "the checksum of $asset is wrong: SHA256SUMS lists $expected but the download is $actual. It may be damaged or not the released file. Nothing was installed"
 fi
 mkdir -p "$BIN_DIR"
 package_dir="$(mktemp -d "$BIN_DIR/.kscript-install.XXXXXX")"

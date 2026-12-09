@@ -794,7 +794,6 @@ public sealed class CompileTests : IDisposable
         Assert.True(code == 0, error);
         Assert.True(File.Exists(cached));
         Assert.DoesNotContain("KSCRIPT_REPO", output);
-        Assert.DoesNotContain("wasn't checked", output);
     }
 
     [Fact]
@@ -803,12 +802,17 @@ public sealed class CompileTests : IDisposable
         string script = Write("tool/hello.ks.xml", "<kscript />");
         byte[] linux = Runtime(ElfHost()).ToBytes();
         byte[] win = Runtime(PeHost()).ToBytes();
+        byte[] linuxArchive = TarGz("kscript", linux);
+        byte[] winArchive = Zip("kscript.exe", win);
+        string Sums(params (byte[] Archive, string Name)[] files) =>
+            string.Concat(files.Select(f => $"{Convert.ToHexString(SHA256.HashData(f.Archive)).ToLowerInvariant()}  {f.Name}\n"));
+        string sums = Sums((linuxArchive, "kscript-runtime-linux-arm64.tar.gz"), (winArchive, "kscript-runtime-win-x64.zip"));
         var releases = new FakeReleases
         {
-            Respond = r => r.RequestUri!.AbsolutePath.EndsWith("/SHA256SUMS") ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            Respond = r => r.RequestUri!.AbsolutePath.EndsWith("/SHA256SUMS") ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(sums) }
                 : r.RequestUri!.AbsolutePath.EndsWith(".zip")
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip("kscript.exe", win)) }
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(TarGz("kscript", linux)) },
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(winArchive) }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(linuxArchive) },
         };
         var (code, output, error) = Compile(Env(releases), script, "--target", "linux-arm64,win-x64");
         Assert.True(code == 0, error);
@@ -820,8 +824,7 @@ public sealed class CompileTests : IDisposable
             "https://github.com/example/kscript/releases/download/v0.4.0/kscript-runtime-win-x64.zip",
             "https://github.com/example/kscript/releases/download/v0.4.0/SHA256SUMS",
         }, releases.Urls);
-        // 0.4.0 was published before releases listed checksums, and a release from another repository is named.
-        Assert.Contains("Release v0.4.0 was published before releases listed checksums, so the download wasn't checked.", output);
+        // A release from another repository is named.
         Assert.Contains("Using releases from example/kscript (KSCRIPT_REPO).", output);
         Assert.True(File.Exists(Path.Combine(dir, "cache", "0.4.0", "win-x64", "kscript.exe")));
         Assert.True(File.Exists(Path.Combine(dir, "tool", "dist", "win-x64", "hello.exe")));
@@ -832,8 +835,10 @@ public sealed class CompileTests : IDisposable
 
         // A missing release, a broken archive, and no network.
         Assert.Contains("Couldn't download", Compile(Env(), script, "--target", "mac-x64").Err);
-        releases.Respond = r => r.RequestUri!.AbsolutePath.EndsWith("/SHA256SUMS") ? new HttpResponseMessage(HttpStatusCode.NotFound)
-            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(TarGz("readme.txt", new byte[1])) };
+        byte[] broken = TarGz("readme.txt", new byte[1]);
+        string brokenSums = Sums((broken, "kscript-runtime-osx-x64.tar.gz"));
+        releases.Respond = r => r.RequestUri!.AbsolutePath.EndsWith("/SHA256SUMS") ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(brokenSums) }
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(broken) };
         Assert.Contains("has no kscript binary inside", Compile(Env(releases), script, "--target", "mac-x64").Err);
         releases.Respond = _ => throw new HttpRequestException("offline");
         string offline = Compile(Env(releases), script, "--target", "mac-arm64").Err;
