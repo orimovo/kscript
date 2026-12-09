@@ -110,12 +110,24 @@ namespace KScript.Pages
             ["X-Frame-Options"] = "SAMEORIGIN",
         };
 
+        private static readonly Microsoft.Extensions.Primitives.StringValues NoSniff = DefaultHeaders["X-Content-Type-Options"];
+        private static readonly Microsoft.Extensions.Primitives.StringValues ReferrerPolicy = DefaultHeaders["Referrer-Policy"];
+        private static readonly Microsoft.Extensions.Primitives.StringValues SameOrigin = DefaultHeaders["X-Frame-Options"];
+
         /// <summary>
         /// Puts <see cref="HeadersFor"/>'s headers on a response without making the map: the defaults, then
         /// http.headers, then the response's own, each one replacing (or, when empty, removing) the one before.
         /// </summary>
         internal void WriteHeaders(PageResult result, Microsoft.AspNetCore.Http.IHeaderDictionary target)
         {
+            if (Headers.Count == 0 && result.Headers.Count == 0)
+            {
+                // Most responses: only the defaults, put by the server's own setters rather than looked up by name.
+                target.XContentTypeOptions = NoSniff;
+                target["Referrer-Policy"] = ReferrerPolicy;
+                target.XFrameOptions = SameOrigin;
+                return;
+            }
             const string Policy = "Content-Security-Policy";
             string policy = result.Headers.TryGetValue(Policy, out string own) ? own : Headers.TryGetValue(Policy, out string site) ? site : null;
             bool framing = policy != null && policy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase);
@@ -546,13 +558,8 @@ namespace KScript.Pages
 
                 if (requests != null)
                 {
-                    // As artisan serve: the time, the request, dots, then how long it took and the status.
-                    CliStyle style = requests.Style;
-                    string status = result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    string coloured = result.Status >= 500 ? style.Apply(status, "1;31") : result.Status >= 400 ? style.Apply(status, "1;33") : result.Status >= 300 ? style.Cyan(status) : style.Green(status);
                     long took = (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds);
-                    requests.TwoColumn($"{style.Gray(LogClock.Now())} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
-                        $"{style.Gray($"~ {took}ms")} {coloured}");
+                    LogRequest(requests, http.Request.Method, LogText(http.Request.Path + http.Request.QueryString), took, result.Status);
                 }
             });
 
@@ -600,6 +607,50 @@ namespace KScript.Pages
                 var made = new Stamp(second, now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Volatile.Write(ref last, made);
                 return made.Text;
+            }
+        }
+
+        [ThreadStatic] private static StringBuilder logLine;
+
+        /// <summary>
+        /// As artisan serve: the time, the request, dots, then how long it took and the status, laid out as
+        /// <see cref="CliOutput.TwoColumn"/> lays out a line, but built in one go: every request writes one.
+        /// </summary>
+        internal static void LogRequest(CliOutput requests, string method, string target, long took, int status, string time = null)
+        {
+            CliStyle style = requests.Style;
+            time ??= LogClock.Now();
+            string code = status >= 500 ? "1;31" : status >= 400 ? "1;33" : status >= 300 ? "36" : "32";
+            int tookDigits = Digits(took), statusDigits = Digits(status);
+            int left = time.Length + 1 + method.Length + 1 + target.Length;
+            int right = 2 + tookDigits + 2 + 1 + statusDigits;
+            int dots = Math.Max(2, requests.Width - 4 - left - right - 1);
+
+            StringBuilder line = logLine ??= new StringBuilder(160);
+            line.Clear();
+            line.Append("  ");
+            Styled(line, style, "90").Append(time);
+            Unstyled(line, style).Append(' ').Append(method).Append(' ').Append(target).Append(' ');
+            Styled(line, style, "90").Append('.', dots);
+            Unstyled(line, style).Append(' ');
+            Styled(line, style, "90").Append("~ ").Append(took).Append("ms");
+            Unstyled(line, style).Append(' ');
+            Styled(line, style, code).Append(status);
+            Unstyled(line, style);
+            string text = line.ToString();
+            if (line.Capacity > 1024) logLine = null;
+            requests.Line(text);
+
+            static StringBuilder Styled(StringBuilder sb, CliStyle style, string code) =>
+                style.Enabled ? sb.Append("\u001b[").Append(code).Append('m') : sb;
+
+            static StringBuilder Unstyled(StringBuilder sb, CliStyle style) => style.Enabled ? sb.Append("\u001b[0m") : sb;
+
+            static int Digits(long number)
+            {
+                int digits = number < 0 ? 2 : 1;
+                for (long rest = Math.Abs(number) / 10; rest > 0; rest /= 10) digits++;
+                return digits;
             }
         }
 

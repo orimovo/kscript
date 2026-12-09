@@ -12,9 +12,12 @@ namespace KScript.Runtime
 
         private readonly CancellationTokenSource source;
 
+        private readonly CancellationToken aborted;
+
         private RequestDeadline(TimeSpan limit, CancellationToken aborted)
         {
             Limit = limit;
+            this.aborted = aborted;
             source = CancellationTokenSource.CreateLinkedTokenSource(aborted);
             source.CancelAfter(limit);
         }
@@ -25,8 +28,11 @@ namespace KScript.Runtime
         /// <summary>Cancelled when the time runs out or the visitor goes away.</summary>
         public CancellationToken Token => source.Token;
 
-        /// <summary>True once the time has run out (not when the visitor went away first).</summary>
-        public bool Expired { get; private set; }
+        /// <summary>
+        /// True once the time has run out, unless the visitor has gone away: then nobody waits for the answer. Read
+        /// rather than set by a callback, which every request would pay for.
+        /// </summary>
+        public bool Expired => source.IsCancellationRequested && !aborted.IsCancellationRequested;
 
         /// <summary>The deadline of the request this code is answering, or null outside one (or with no limit).</summary>
         public static RequestDeadline Current => current.Value;
@@ -36,7 +42,6 @@ namespace KScript.Runtime
         {
             if (limit is not TimeSpan time || time <= TimeSpan.Zero) return null;
             var deadline = new RequestDeadline(time, aborted);
-            deadline.source.Token.Register(() => deadline.Expired = !aborted.IsCancellationRequested);
             current.Value = deadline;
             return deadline;
         }

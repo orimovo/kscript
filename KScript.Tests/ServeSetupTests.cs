@@ -2,6 +2,7 @@ using KScript;
 using KScript.Http;
 using KScript.Pages;
 using KScript.Runtime;
+using KScript.Output;
 using KScript.Tests;
 
 /// <summary>The per-request work kscript serve keeps small: route info, text joins and the production request log.</summary>
@@ -121,6 +122,31 @@ public class ServeSetupTests
         {
             stop.Cancel();
             await server;
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 200, 3)]
+    [InlineData(true, 200, 0)]
+    [InlineData(true, 404, 12)]
+    [InlineData(true, 503, 1234)]
+    [InlineData(true, 302, 10)]
+    [InlineData(false, 500, 99999)]
+    public void TheRequestLogLineIsLaidOutAsTwoColumns(bool colour, int status, long took)
+    {
+        foreach (string target in new[] { "/", "/people/42?sort=name", "/" + new string('x', 120) })
+        {
+            var built = new StringWriter();
+            PageServer.LogRequest(new CliOutput(built, colour, 80), "GET", target, took, status, "12:34:56");
+
+            var expected = new StringWriter();
+            var cli = new CliOutput(expected, colour, 80);
+            CliStyle style = cli.Style;
+            string code = status.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string coloured = status >= 500 ? style.Apply(code, "1;31") : status >= 400 ? style.Apply(code, "1;33") : status >= 300 ? style.Cyan(code) : style.Green(code);
+            cli.TwoColumn($"{style.Gray("12:34:56")} GET {target}", $"{style.Gray($"~ {took}ms")} {coloured}");
+
+            Assert.Equal(expected.ToString(), built.ToString());
         }
     }
 }
