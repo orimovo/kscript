@@ -6,6 +6,7 @@
 "07xcxSr0ZzsShqUro3-LYL":"Объявляет значение, которое нельзя изменить: то же, что и &lt;let const=&quot;true&quot;&gt;. Константы верхнего уровня экспортируются скриптам, которые импортируют этот файл.",
 "0FfWb6Siriw4_l_QBBdXKX":"<a class=\"anchor\" href=\"#cmd-locale\">#</a><code>@<span class=\"name\">locale</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/string.html\">string</a></span>",
 "0NLtxy4h0-fikznxOOQRPQ":"Переменная, которую нужно изменить.",
+"0Sx6R1fzVQ_Trqak8LUCeK":"Обрабатывает подходящие ошибки в блоке try, в вызове функции или в вызовах методов типа или модели. Первым выполняется ближайший подходящий обработчик. У связанной ошибки доступны тип, сообщение, место, статус, причина, вызовы, через которые она поднялась, и пользовательские поля. Голый throw передаёт её следующему внешнему обработчику.",
 "0azbZ6Qis-keL9H34fLMzi":"<a href=\"#el-log\"><span class=\"f-xml\">&lt;log&gt;</span><span class=\"f-ks\">log</span></a>",
 "0baFGAti0yvIkFUHoP2KUW":"<span class=\"f-xml\">Содержит инструкции.</span><span class=\"f-ks\">Содержит инструкции в <code>{ }</code>.</span> Располагается внутри <span class=\"f-xml\"><code>&lt;type&gt;</code></span><span class=\"f-ks\"><code>type</code></span>.",
 "0f24rdA6IHr-bNB1FN_UA8":"<a href=\"#el-extend\"><span class=\"f-xml\">&lt;extend&gt;</span><span class=\"f-ks\">extend</span></a>",

@@ -260,6 +260,7 @@
 "_fnwg8NWPWasQZ_vJAIFcC":"<span class=\"f-xml\">Autofechado.</span><span class=\"f-ks\">Uma instrução isolada.</span>",
 "_k66jHpkHnfa7cvoJexWnR":"Trata apenas erros desses tipos, ou de tipos que os estendam: <code>NotFound</code>, <code>[IO, Network]</code>. Error captura tudo.",
 "aqrE6UP6ZLEXO3R8YnP26H":"<a href=\"#el-normalize\"><span class=\"f-xml\">&lt;normalize&gt;</span><span class=\"f-ks\">normalize</span></a>",
+"awbDI102fXwCmYi0JxC_fC":"Trata erros correspondentes em um bloco try, em uma chamada de função ou em chamadas a métodos de um tipo ou model. O tratador correspondente mais próximo é executado primeiro. O erro vinculado expõe seu tipo, mensagem, local, status, causa, as chamadas pelas quais subiu e campos personalizados. Um throw sozinho o repassa para o próximo tratador ao redor.",
 "b6UwaLToQd7qiI89a5Y2Kn":"A própria linguagem: variáveis, desvios, laços, funções, erros, importações e echo. Sempre importado.",
 "bEF-Igapu1g-iUAO4IFw31":"Em valores <a href=\"../reference/methods/date_format.html\">date_format</a>: <a href=\"../reference/methods/date_format.html#m-format\"><code>-&gt;format()</code></a>, <a href=\"../reference/methods/date_format.html#m-parse\"><code>-&gt;parse()</code></a>",
 "bfSNiKqjRPaCLsxUuvnO8L":"<span class=\"f-xml\">Executa após o corpo do &lt;try&gt; e qualquer &lt;catch&gt;, tenha ou não ocorrido um erro.</span><span class=\"f-ks\">Executa após o corpo do try e qualquer catch err, tenha ou não ocorrido um erro.</span>",

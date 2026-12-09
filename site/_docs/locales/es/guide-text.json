@@ -54,6 +54,7 @@
 "qwNdX9-tDMYxKSyx1O3Xqc":"Números en un texto: numbers",
 "rQbt6wO4tdzED8y0DSU-Db":"<a href=\"#empty-and-blank-text\">Texto vacío y en blanco</a>",
 "sIVrteakuzQaAsiU4fXV4y":"<a href=\"../guide/text/lines-and-blocks.html\">Líneas y bloques</a>",
+"tQ61cCVCXG9ogZpvqX65Gw":"<a class=\"prev\" href=\"../guide/handling-errors/error-codes.html\"><span>Anterior</span>Códigos de error</a><a class=\"next\" href=\"../guide/text/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "ti6hcoi0kh3qxzpurvZ97b":"<code>.lines()</code> en lugar de una función es una forma abreviada de <code>fn(block) =&gt; $block-&gt;lines()</code>: el método se llama sobre cada elemento, igual que <code>.name</code> lee el campo de cada elemento. Funciona en cualquier lugar donde vaya una función, como <code>-&gt;filter(.is_empty())</code> o <code>-&gt;sort(by: .age)</code>.",
 "wbloAxtoOue_L80tniTOUY":"<a href=\"../../guide/text/working-with-text.html\">Trabajar con texto</a>",
 "yTVUpkhebFHudH9VPRhLbz":"<a class=\"prev\" href=\"../../guide/text/characters-and-emoji.html\"><span>Anterior</span>Caracteres y emoji</a><a class=\"next\" href=\"../../guide/text/numbers-in-text-numbers.html\"><span>Siguiente</span>Números en texto: numbers</a>",

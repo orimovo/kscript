@@ -8,6 +8,7 @@
 "SebnlojDa9SK9QM0nPHotr":"<a href=\"../guide/extending.html\" aria-current=\"page\">Расширение типов</a>",
 "TUMZUh3jBvlwgBDd74DvRd":"<strong>Где применяются расширения.</strong> Блоки <code>extend</code> в файле применяются в этом файле и в каждом файле, который его импортирует. В проекте (папке с <code>kscript.json</code>) каждый файл в папке <code>extensions/</code> применяется ко всем скриптам, тестам и страницам проекта без импорта. Разбивайте их как угодно, например по одному файлу на тип:",
 "_BI0bE7pNCLZSi_rz6zVPO":"<a href=\"../../guide/extending/introduction.html\" aria-current=\"page\">Введение</a>",
+"_Y0behFPryop5JSL7PuuSt":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>Назад</span>Расширение типов</a><a class=\"next\" href=\"../../guide/handling-errors.html\"><span>Далее</span>Ошибки</a>",
 "a_2AjFPwJrlZRP-cr_6796":"<code>extend</code> добавляет ваши собственные методы к типу, встроенному или вашему. Внутри каждый <code>fn</code> — это метод, а <code>$this</code> — значение, у которого он вызван:",
 "hp4hDQFXdLXJTGXKzERlGV":"Метод не может получить имя уже существующего у типа, поэтому опечатка или конфликт никогда не меняют работу встроенного метода. Чтобы заменить его намеренно, напишите <code>override</code>:",
 "i5DrdH2cP-anpJ2SuCWZ5u":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>Назад:</span> Расширение типов</a><a class=\"next\" href=\"../../guide/text.html\"><span>Далее:</span> Текст</a>",

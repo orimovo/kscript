@@ -94,7 +94,7 @@ namespace KScript.Runtime
 
         /// <summary>
         /// The error as a map, which is what <c>&lt;catch as="err"&gt;</c> declares: type, message, line, column, file,
-        /// status (from its type, for KScript.Http), cause, and its fields.
+        /// status (from its type, for KScript.Http), cause, calls (the call chain so far), and its fields.
         /// </summary>
         public ErrorValue ToValue()
         {
@@ -107,6 +107,7 @@ namespace KScript.Runtime
                 ["file"] = File,
                 ["status"] = ErrorTypes.StatusOf(this) is int status ? (double)status : null,
                 ["cause"] = Cause?.ToValue(),
+                ["calls"] = KScript.Runtime.CallChain.Lines(this, all: true).Select(line => (object)line).ToList(),
             };
             foreach (var kv in Fields) map[kv.Key] = kv.Value;
             return map;

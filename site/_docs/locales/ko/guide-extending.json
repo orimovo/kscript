@@ -4,6 +4,7 @@
 "EBaww-onzq4MnCqR6EQoUz":"<code>extend</code>는 내장 타입이든 직접 만든 타입이든 거기에 나만의 메서드를 추가해요. 블록 안에서 각 <code>fn</code>가 메서드이고, <code>$this</code>는 메서드가 호출된 값이에요:",
 "F9IEcjXCrz_ZuTZ-FvTwSk":"<a href=\"../guide/extending/introduction.html\">소개</a>",
 "IRt63knJcAeJlusVXUF5ZC":"편집기는 확장 메서드를 적용되는 곳에서만 자동 완성하고 검사해요. 파일이 선언하거나 가져오지 않고, 프로젝트를 통해서도 받지 않았다면 날짜에 대한 <code>-&gt;api_date()</code>는 여전히 알 수 없는 메서드예요. 마우스를 올리면 메서드의 <code>///</code> 문서와 어떤 파일이 추가했는지 보이고, 정의로 이동하면 그 파일이 열려요. <code>@today()-&gt;api_date()</code>",
+"IwCVKy0gm-ZsgMpA0YGJcx":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>이전</span>타입 확장하기</a><a class=\"next\" href=\"../../guide/handling-errors.html\"><span>다음</span>오류</a>",
 "R8Iiqh3146uKtUvoApeDfy":"타입 확장 · KScript 문서",
 "VmT7ykwVzUiitXHnIu-AoO":"<code>string</code>, <code>number</code>(또는 <code>int</code>와 <code>float</code>), <code>bool</code>, <code>list</code>, <code>set</code>, <code>map</code>, <code>fn</code>, <code>date</code>, <code>email</code>, <code>password</code>, <code>handle</code>, <code>uuid</code>, <code>regex</code>를 확장할 수 있고, <code>file</code>나 <code>response</code> 같은 패키지 값도 확장할 수 있어요. 직접 만든 <code>type</code>에도 쓸 수 있는데, 그 메서드에서는 <code>$this</code>(레코드)와 그 필드를 <code>$this.name</code>로 볼 수 있어요. 메서드도 모든 <code>fn</code>처럼 매개변수, 기본값, 이름 있는 인자를 받을 수 있어요.",
 "WfsFrnC29PZCe7Iq5SIYkQ":"<a class=\"prev\" href=\"../guide/types/ideas-for-later.html\"><span>이전</span>나중을 위한 아이디어</a><a class=\"next\" href=\"../guide/extending/introduction.html\"><span>다음</span>소개</a>",

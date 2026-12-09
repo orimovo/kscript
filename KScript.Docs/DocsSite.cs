@@ -84,6 +84,7 @@ namespace KScript.Docs
             new Guide("code-format", "code-format.md", "Language", "The .kscript format", "kscript"),
             new Guide("types", "types.md", "Language", "Types and validation", "kscript"),
             new Guide("extending", "extending.md", "Language", "Extending types", "kscript"),
+            new Guide("handling-errors", "handling-errors.md", "Language", "Errors", "kscript"),
             new Guide("text", "text.md", "Working with data", "Text", "kscript"),
             new Guide("numbers", "numbers.md", "Working with data", "Numbers and maths", "kscript"),
             new Guide("dates", "dates.md", "Working with data", "Dates and durations", "kscript"),

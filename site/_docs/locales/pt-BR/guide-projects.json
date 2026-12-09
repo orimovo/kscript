@@ -113,7 +113,6 @@
 "OufR-_KI1n_53Yid3VgdNI":"O <a href=\"../guide/cache.html\">cache</a> do app, cujo armazenamento e tempo limite vêm de <code>cache</code> em <code>kscript.json</code>.",
 "Oyr1BxFAlzhNx3izHbh01r":"Login. No template api: <code>POST /api/register</code>, <code>/api/tokens</code>, <code>GET /api/me</code>, e notas que pertencem a quem está logado. No template fullstack também executa <a href=\"../guide/auth.html\"><code>kscript make auth</code></a> para as páginas de login; as páginas chamam a API como quem as está visualizando.",
 "P5WOYfg0J17djR2ON7gkcO":"Apenas a API: routes/api.kscript, controllers/hello.kscript e seu teste.",
-"PKDqhLlSJJNWxACIDfg1jm":"Errors/payment-failed.kscript.",
 "PMy9uTEWXyC547NGP0GmnG":"<code>types</code> dá aos tipos integrados, como <code>uuid</code>, <code>email</code> e <code>password</code>, os mesmos argumentos em todo o projeto. Argumentos escritos onde um tipo é usado, como <code>uuid(v: 8)</code>, prevalecem (veja <a href=\"../../guide/types.html#project-defaults-in-kscriptjson\">Tipos e validação</a>).",
 "PZpGxMxd9_rjSde-VjGuIr":"Um projeto é uma pasta com um kscript.json dentro. O arquivo informa a todos os comandos do kscript sobre o projeto: quais scripts e páginas ele tem, como servi-lo e testá-lo, e como o código é escrito…",
 "PznS0MppLZ8bzcJLbiOrC6":"Resource(path: /people, to: people), com todas as cinco funções.",

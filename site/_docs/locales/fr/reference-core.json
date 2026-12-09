@@ -52,6 +52,7 @@
 "72JSFGZ4S4quWuYO6c_DgC":"<code>rate</code> <span class=\"req\">obligatoire</span>",
 "76ea4nqv8puwaKlgGZa8qD":"un nombre, une date, une longueur ou un compte",
 "7GlElPae_J0OzdX3pBb3Vw":"<a href=\"#el-call\"><span class=\"f-xml\">&lt;call&gt;</span><span class=\"f-ks\">call</span></a>",
+"7R3zmV3r8hVCgIPn26p-jm":"Traite les erreurs correspondantes dans un bloc try, un appel de fonction, ou les appels aux méthodes d'un type ou d'un modèle. Le gestionnaire correspondant le plus proche s'exécute en premier. L'erreur liée expose son type, son message, son emplacement, son statut, sa cause, les appels qu'elle a traversés en remontant, et ses champs personnalisés. Un throw seul la transmet au gestionnaire englobant suivant.",
 "7TbFVLW8gDUG1kvIf0R8ZV":"Ne gérer les erreurs que si cette condition est vraie, par exemple <code>$err.status == 404</code>.",
 "7XX4r8m2shqxWizfsf9b1o":"<span class=\"f-xml\">Auto-fermant.</span><span class=\"f-ks\">Une instruction autonome.</span> Se place dans <span class=\"f-xml\"><code>&lt;fn&gt;</code></span><span class=\"f-ks\"><code>fn</code></span>.",
 "7Yxu2N3B7qukh6pbIcvTXK":"<a href=\"#el-validate\"><span class=\"f-xml\">&lt;validate&gt;</span><span class=\"f-ks\">validate</span></a>",

@@ -160,7 +160,6 @@
 "Sym4afxw1DG1n4DJbf_Hle":"A pattern without a <code>/</code> (such as <code>_templates</code> or <code>*.draft.html</code>) matches a file or folder of that name anywhere. Otherwise it is matched against the path from <code>kscript.json</code>: <code>*</code> stays within a folder, <code>**</code> spans folders, and a folder matches everything in it.",
 "T9pA9vF4cfFnE8Fl3BQ4Lp":"_components/post-card.kscript。ルートの post を @inject(can: read) で受け取ります。",
 "TGB8697pSShgCGUDjgAKsZ":"スクリプトがエラーで停止しました(または <code>exit</code> に渡されたコード)。",
-"TcumsWnDX_1GzxgMqZFv-Y":"Errors/payment-failed.kscript。",
 "ULwhm19sb2bumz4io9Okom":"<code>COMPOSE_PROJECT_NAME=myapp-test kscript serve --docker --env test</code>を使うと、テスト用サービスとそのComposeで管理されるボリュームを、別のプロジェクトに分けられます。両方のサイトを同時に実行する場合は、テスト用のComposeファイルで別のホストポートを使用してください。",
 "UPlACPkV-tvXYP9mgKCNWB":"ライブラリと一緒にテストや例を置くリポジトリでは、ルートの<code>kscript.json</code>からパッケージフォルダーを指せます。例えば、<code>acme/slug-tools</code>は次のルートマニフェストにテスト設定を置けます。",
 "Uqnpf5IMwsrckUCA7KRsTN":"新しいプロジェクトには必ず<code>Makefile</code>があるため、よく使うコマンドは短く書けます: <code>make serve</code>、<code>make test</code>、<code>make check</code>、<code>make fmt</code>、<code>make agents</code>、<code>make compile</code>、そしてAPIやデスクトップアプリがある場合は<code>make routes</code>、<code>make desktop</code>、<code>make app</code>です。その他のターゲットは<code>kscript make</code>に渡されます。名前には<code>name=</code>を、オプションには<code>args=</code>を使います:",

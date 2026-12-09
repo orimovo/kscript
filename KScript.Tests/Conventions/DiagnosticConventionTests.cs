@@ -168,19 +168,24 @@ public sealed class DiagnosticConventionTests
     [Fact]
     public void Every_built_in_error_type_has_a_description_and_is_in_the_docs_table()
     {
-        string language = File.ReadAllText(Path.Combine(Root, "docs", "language.md"));
-        int start = language.IndexOf("The built-in error types", StringComparison.Ordinal);
-        Assert.True(start > 0, "docs/language.md lost its table of built-in error types.");
-        string table = language.Substring(start, language.IndexOf("\n## ", start, StringComparison.Ordinal) - start);
+        string guide = File.ReadAllText(Path.Combine(Root, "docs", "handling-errors.md"));
+        int start = guide.IndexOf("\n## The built-in error types", StringComparison.Ordinal);
+        Assert.True(start > 0, "docs/handling-errors.md lost its section on the built-in error types.");
+        string table = guide.Substring(start, guide.IndexOf("\n## ", start + 1, StringComparison.Ordinal) - start);
 
         Assert.All(ErrorTypes.BuiltIn.Values, t => Assert.False(string.IsNullOrWhiteSpace(t.Description), $"{t.Name} has no description."));
         var missing = ErrorTypes.BuiltIn.Values.Where(t => !table.Contains("`" + t.Name + "`", StringComparison.Ordinal)).Select(t => t.Name).ToList();
-        Assert.True(missing.Count == 0, "Built-in error types missing from the table in docs/language.md: " + string.Join(", ", missing));
+        Assert.True(missing.Count == 0, "Built-in error types missing from the built-in error types in docs/handling-errors.md: " + string.Join(", ", missing));
 
-        // And the table names nothing that isn't one.
+        // Each field a type comes with is named there too, so the guide says what a caught error holds.
+        var fields = ErrorTypes.BuiltIn.Values.Distinct().SelectMany(t => t.Carries.Select(f => (t.Name, f.Name)))
+            .Where(f => !table.Contains("`" + f.Item2, StringComparison.Ordinal)).Select(f => $"{f.Item1}.{f.Item2}").ToList();
+        Assert.True(fields.Count == 0, "Fields of built-in error types missing from docs/handling-errors.md: " + string.Join(", ", fields));
+
+        // And the section names nothing that isn't one.
         var extra = Regex.Matches(table, @"`([A-Z][A-Za-z]*)`").Select(m => m.Groups[1].Value).Distinct()
             .Where(n => !ErrorTypes.BuiltIn.ContainsKey(n) && !ErrorTypes.Renamed.ContainsKey(n)).ToList();
-        Assert.True(extra.Count == 0, "docs/language.md lists error types that aren't built in: " + string.Join(", ", extra));
+        Assert.True(extra.Count == 0, "docs/handling-errors.md lists error types that aren't built in: " + string.Join(", ", extra));
     }
 
     [Fact]

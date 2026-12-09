@@ -59,7 +59,6 @@
 "CSZn86_wqlAR6i1hVM0D36":"数据库、登录、缓存和 Docker",
 "Cf5LVASTJgD1bAFY7_NRUu":"笔记资源:<code>index</code>、<code>store</code>、<code>show</code>、<code>update</code> 和 <code>destroy</code>,均以 JSON 响应。其导入的 <code>NoteInput</code> <a href=\"../guide/types.html\">类型</a>会检查提交的内容(不符合时返回 422),而不存在(或不属于你)的笔记返回 404。",
 "CqeSBuaco2mUTYh8t0lm-8":"容器在何处保存数据",
-"CtnKZOOGlrlsxbMQCPx_an":"Errors/payment-failed.kscript。",
 "DJFvx-fKOfGdxE1istSZGx":"Styles/theme.ks.css,以 /styles/theme.css 提供。",
 "DNa0pxnxbQY4MZJeQOt_n4":"登录。在 api 模板中：<code>POST /api/register</code>、<code>/api/tokens</code>、<code>GET /api/me</code>，以及属于已登录用户的 notes。在 fullstack 模板中，它还会为登录页面运行 <a href=\"../../guide/auth.html\"><code>kscript make auth</code></a>；页面会以查看者的身份调用 API。",
 "DRBMqwClkbDv8QfZaFTk9u":"<code>--web</code> 添加 <code>index.html</code>、<code>_layout.html</code> 和 <code>site.css</code>；<code>--api</code> 添加 <code>routes/api.kscript</code>（在 <code>/api</code> 下提供的 <code>Routes</code> 文件）、<code>controllers/hello.kscript</code> 和 <code>tests/hello.test.kscript</code>；<code>--desktop</code> 添加 <code>desktop.kscript</code> 以及 <code>kscript.json</code> 的 <code>app</code> 部分。只要存在网站或 API，<code>kscript.json</code> 就会获得 <code>serve</code> 设置（以及 <code>--port</code>）。",
