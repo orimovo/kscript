@@ -2230,7 +2230,12 @@ namespace KScript.Runtime
                 case 1:
                 {
                     int c = candidates[0];
-                    return env => env.Slots[c].Value is var value && value != Unset ? value : outer(env);
+                    return env =>
+                    {
+                        // A number or text in its slot is the value itself: the usual read, asked nothing else.
+                        object o = env.Slots[c].O;
+                        return o is double or string ? o : SlotOrOuter(env, c, outer);
+                    };
                 }
                 default:
                     return env =>
@@ -2244,6 +2249,8 @@ namespace KScript.Runtime
                     };
             }
         }
+
+        private static object SlotOrOuter(Env env, int c, Expr outer) => env.Slots[c].Value is var value && value != Unset ? value : outer(env);
 
         /// <summary>"Text with { $values }", as the interpreter's FillIn: each part, made text, in turn.</summary>
         private Expr FillIn(Template template, EvalContext ctx, Lex lex)

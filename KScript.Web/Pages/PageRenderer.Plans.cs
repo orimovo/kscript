@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using KScript.Runtime;
 
@@ -54,9 +55,9 @@ namespace KScript.Pages
             /// (<c>{ $item }</c>) or one of its fields (<c>{ $item.name }</c>): fixed strings and <see cref="RowField"/>s,
             /// filled from each item with no scope and no evaluating. Null when any text needs more.
             /// </summary>
-            internal object[] RowFor(string name, PageRuntime runtime, Module module)
+            internal Row RowFor(string name, PageRuntime runtime, Module module)
             {
-                if (rowName == name && row != null) return row as object[];
+                if (rowName == name && row != null) return row as Row;
                 var parts = new List<object>();
                 var text = new StringBuilder();
                 bool fits = true;
@@ -106,8 +107,8 @@ namespace KScript.Pages
                 }
                 if (text.Length > 0) parts.Add(text.ToString());
                 rowName = name;
-                row = fits ? parts.ToArray() : NoRow;
-                return row as object[];
+                row = fits ? new Row(parts) : NoRow;
+                return row as Row;
             }
         }
 
@@ -117,27 +118,57 @@ namespace KScript.Pages
         internal sealed record RowField(string Field, bool Html);
 
         /// <summary>
+        /// A row of a loop (see <see cref="PagePlan.RowFor"/>) laid out for writing: the fixed text before each field
+        /// and after the last, and each field's name (null for the item itself) and whether it is escaped.
+        /// </summary>
+        internal sealed class Row
+        {
+            public readonly string[] Texts;
+            public readonly string[] Fields;
+            public readonly bool[] Html;
+            // The steps reading the row counts: one for each { }, and one more for each field read.
+            public readonly int Steps;
+
+            public Row(List<object> parts)
+            {
+                var texts = new List<string>();
+                var fields = new List<RowField>();
+                string pending = string.Empty;
+                foreach (object part in parts)
+                {
+                    if (part is string html)
+                    {
+                        pending += html;
+                        continue;
+                    }
+                    texts.Add(pending);
+                    pending = string.Empty;
+                    fields.Add((RowField)part);
+                }
+                texts.Add(pending);
+                Texts = texts.ToArray();
+                Fields = fields.Select(f => f.Field).ToArray();
+                Html = fields.Select(f => f.Html).ToArray();
+                Steps = fields.Count + fields.Count(f => f.Field != null);
+            }
+        }
+
+        /// <summary>
         /// Writes one row of a loop from <paramref name="row"/> (see <see cref="PagePlan.RowFor"/>) for a plain map item,
         /// counting the steps reading it would. The same text as rendering the plan with the item in scope.
         /// </summary>
-        private static void RenderRow(object[] row, ScriptMap item, StringBuilder sb, Interpreter interpreter)
+        private static void RenderRow(Row row, ScriptMap item, StringBuilder sb, Interpreter interpreter)
         {
-            foreach (object part in row)
+            interpreter.Step(row.Steps);
+            string[] texts = row.Texts, fields = row.Fields;
+            bool[] html = row.Html;
+            if (texts[0].Length > 0) sb.Append(texts[0]);
+            for (int i = 0; i < fields.Length; i++)
             {
-                if (part is string html)
-                {
-                    sb.Append(html);
-                    continue;
-                }
-                var field = (RowField)part;
-                interpreter.Step();
-                object value = item;
-                if (field.Field != null)
-                {
-                    interpreter.Step();
-                    value = item.TryGetValue(field.Field, out object found) ? found : null;
-                }
-                Values.AppendText(sb, value, field.Html);
+                string field = fields[i];
+                object value = field == null ? item : item.TryGetValue(field, out object found) ? found : null;
+                Values.AppendText(sb, value, html[i]);
+                if (texts[i + 1].Length > 0) sb.Append(texts[i + 1]);
             }
         }
 
