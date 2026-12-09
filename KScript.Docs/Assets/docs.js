@@ -145,7 +145,9 @@
   }
 
   // A \ at the end of a line carries a string on to the next, so an escape can be followed by a new line.
-  var KS = new RegExp("(\\/\\/[^\\n]*)|(\"(?:[^\"\\\\]|\\\\[\\s\\S])*\")|('(?:[^'\\\\]|\\\\[\\s\\S])*')|" + LITERALS
+  // A { } that closes on its line is code, so a "string" in it doesn't end the outer one: "{ @dim("x {$y}") }".
+  var INTERP = "\\{(?:[^{}\"'\\n]|'[^'\\n]*'|\"(?:[^\"\\\\\\n{]|\\\\.|\\{[^{}\\n]*\\})*\"|\\{[^{}\\n]*\\})*\\}";
+  var KS = new RegExp("(\\/\\/[^\\n]*)|(\"(?:[^\"\\\\{]|\\\\[\\s\\S]|" + INTERP + "|\\{)*\")|('(?:[^'\\\\]|\\\\[\\s\\S])*')|" + LITERALS
     + "|(\\$[A-Za-z_]\\w*)|(@[A-Za-z_][\\w.]*)|(->\\s*[A-Za-z_]\\w*)|\\b(\\d+(?:\\.\\d+)?)\\b"
     + "|(:\\s*)(" + TYPES + "|[A-Z]\\w*)(?![\\w-])"
     + "|^(\\s*)(min|max|pattern|one_of|not|factory|validate|normalize|parse)(?=\\s*:\\s*(?![A-Za-z_][\\w.\\[\\]?]*\\s*(?:=|$))|\\s*\\()"
