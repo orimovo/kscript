@@ -2278,6 +2278,7 @@
 "hb5y9m7F0SGfP6R_ki8R58":"<code>mask</code> <span class=\"req\">必須</span>",
 "hc2wnvQe7ZolJHOwwKfcro":"<a href=\"#m-transaction\">->transaction</a>",
 "hcpn0_6IzAPa3a-yVJb0NX":"<a class=\"anchor\" href=\"#m-join\">#</a><code><span class=\"recv\">url</span>-&gt;<span class=\"name\">join</span>(<span class=\"param\">path: string</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/url.html\">url</a></span>",
+"hePux24uPkFagzjXeqo8pj":"<code>@api()</code> から <code>KScript.Net</code> を呼び出すと返ってくるのが応答です。ステータスコード、ヘッダー、本文です。<code>/</code> で始まるパスは、サーバーなしでプロジェクト自身のルートを呼び出します。テストが API を呼び出す方法です。<code>https://api.example.com/orders</code> のような完全なアドレスはネットワーク経由で送られます。そのフィールドは <code>.status</code>、<code>.text</code>、<code>.headers</code>、<code>.is_ok</code> です。<code>-&gt;convert(from: json)</code> は JSON の本文を読み取ります。<a href=\"../../guide/http.html#calling-your-own-api\">自分の API の呼び出し</a>では、詳しく説明しています。",
 "hevJr5TjCeKjSs70K-rkkb":"マスクを使わず、グラフもパターンとして使えます。各ノードは任意のノードを表し、そのエッジが存在する必要があります。一致には <code>kind: 'graph'</code> が付きます。",
 "hhLUbZCJbGBDrPtrNE5-m6":"<a href=\"#m-decode\">->decode</a>",
 "hhYFz_k21NVph4H-Jr-fUg":"<a class=\"anchor\" href=\"#m-iso\">#</a><code><span class=\"recv\">duration</span>-&gt;<span class=\"name\">iso</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/string.html\">string</a></span>",
