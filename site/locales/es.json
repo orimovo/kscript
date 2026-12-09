@@ -162,7 +162,7 @@
     "bench": {
       "kicker": "Pruebas de rendimiento",
       "title": "Rápido al servir, medido a la vista de todos",
-      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js y Go se ejecutaron en la misma prueba, y sus cifras están en los resultados completos más abajo.",
+      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js y Go se ejecutaron en la misma prueba, y sus cifras están en los resultados completos.",
       "page": {
         "hello": "Una respuesta de texto corta",
         "api": "Un pequeño objeto JSON creado a partir de la dirección",
@@ -171,24 +171,7 @@
       "per_second": "/s",
       "p99": "El 99 % de las respuestas en {ms} ms o menos",
       "note": "Medido el {date} en una sola máquina. Son pruebas sintéticas, así que tu hardware y tu aplicación darán cifras distintas. <a href=\"{code}\">El código de cada servidor está en benchmarks/web</a>, para que puedas revisar la configuración y ejecutarlo tú mismo.",
-      "more": "Cómo lo medimos, y la letra pequeña",
-      "results": "Todos los resultados de la ejecución",
-      "server": "Servidor",
-      "memory": "Memoria",
-      "table_key": "Peticiones por segundo, con la mediana y el percentil 99 del tiempo de respuesta entre paréntesis. La memoria es la que tenían los procesos del servidor al final de la ejecución.",
-      "how": "Cómo se ejecutó",
-      "when": "Fecha",
-      "machine": "Máquina",
-      "load": "Carga",
-      "load_detail": "{tool} en la misma máquina que el servidor, {threads} hilos y {connections} conexiones abiertas, un calentamiento de {warm_up} segundos y después {seconds} segundos por página, un servidor cada vez.",
-      "fine_print": "La letra pequeña",
-      "legal_synthetic": "Estas cifras proceden de una sola ejecución de pruebas sintéticas sobre tres páginas pequeñas, con el generador de carga en la misma máquina que el servidor. No son una promesa del rendimiento de ninguna aplicación real. Los resultados cambian con el hardware, el sistema operativo, la configuración, la red y la carga de trabajo, así que mide tu propia aplicación antes de fiarte de ellas.",
-      "legal_fair": "Cada servidor se configuró como su propia documentación sugiere para producción, con los ajustes indicados arriba. <a href=\"{code}\">Todo el código y los ajustes son públicos</a>, así que cualquiera puede revisarlos o repetir la prueba. Si crees que algún servidor está configurado de forma injusta, <a href=\"{issues}\">abre una incidencia</a> y lo revisaremos y repetiremos la prueba.",
-      "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx y los demás nombres que aparecen aquí son marcas de sus respectivos propietarios. Se nombran solo para comparar en igualdad de condiciones, y no implican respaldo ni vínculo alguno con sus propietarios.",
-      "variant": {
-        "cluster": "un proceso por núcleo",
-        "single": "un proceso"
-      }
+      "link": "Todos los resultados, cómo lo medimos y la letra pequeña"
     }
   },
   "download": {
@@ -220,5 +203,31 @@
     "heading": "Aquí no hay nada",
     "lede": "Esa página no existe, o se ha movido.",
     "home": "Inicio"
+  },
+  "benchmarks": {
+    "title": "Pruebas de rendimiento",
+    "description": "Qué tan rápido responde kscript serve a páginas web frente a PHP, FastAPI, Node.js y Go: todos los resultados, cómo se ejecutó y la letra pequeña.",
+    "lede": "Todos los resultados de la última ejecución de <a href=\"{code}\">benchmarks/web</a>: las mismas tres páginas servidas por cada servidor por turnos en una sola máquina, medidas con wrk.",
+    "page_kicker": "Medido el {date}",
+    "setups": "Cómo se configuró cada servidor",
+    "rps": "pet./s",
+    "latency": "mediana / 99 %",
+    "results": "Todos los resultados de la ejecución",
+    "server": "Servidor",
+    "memory": "Memoria",
+    "table_key": "Peticiones por segundo, con la mediana y el percentil 99 del tiempo de respuesta debajo de cada cifra. La memoria es la que tenían los procesos del servidor al final de la ejecución.",
+    "how": "Cómo se ejecutó",
+    "when": "Fecha",
+    "machine": "Máquina",
+    "load": "Carga",
+    "load_detail": "{tool} en la misma máquina que el servidor, {threads} hilos y {connections} conexiones abiertas, un calentamiento de {warm_up} segundos y después {seconds} segundos por página, un servidor cada vez.",
+    "fine_print": "La letra pequeña",
+    "legal_synthetic": "Estas cifras proceden de una sola ejecución de pruebas sintéticas sobre tres páginas pequeñas, con el generador de carga en la misma máquina que el servidor. No son una promesa del rendimiento de ninguna aplicación real. Los resultados cambian con el hardware, el sistema operativo, la configuración, la red y la carga de trabajo, así que mide tu propia aplicación antes de fiarte de ellas.",
+    "legal_fair": "Cada servidor se configuró como su propia documentación sugiere para producción, con los ajustes indicados arriba. <a href=\"{code}\">Todo el código y los ajustes son públicos</a>, así que cualquiera puede revisarlos o repetir la prueba. Si crees que algún servidor está configurado de forma injusta, <a href=\"{issues}\">abre una incidencia</a> y lo revisaremos y repetiremos la prueba.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx y los demás nombres que aparecen aquí son marcas de sus respectivos propietarios. Se nombran solo para comparar en igualdad de condiciones, y no implican respaldo ni vínculo alguno con sus propietarios.",
+    "variant": {
+      "cluster": "un proceso por núcleo",
+      "single": "un proceso"
+    }
   }
 }
