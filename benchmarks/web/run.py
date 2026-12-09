@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Load-tests the same three pages served by kscript serve, Node, PHP (nginx + PHP-FPM) and Go.
+"""Load-tests the same three pages served by kscript serve, Node, PHP (nginx + PHP-FPM),
+FastAPI (uvicorn) and Go.
 
   python3 benchmarks/web/run.py --kscript native=/path/to/kscript [--kscript jit="dotnet /path/KScript.dll"]
       [--only node,go] [--duration 10] [--connections 64]
@@ -9,8 +10,9 @@ Each server answers:
   /api/users/{id}  a small JSON object built from the path
   /page            an HTML page listing 100 items through the language's usual templates
 
-Needs wrk. PHP needs php-fpm8.3 and nginx; a server whose program is missing is skipped. Every server and wrk share
-this machine, so compare servers within one run, not across machines.
+Needs wrk. PHP needs php-fpm8.3 and nginx; FastAPI needs `pip install fastapi uvicorn uvloop httptools jinja2`.
+A server whose program is missing is skipped. Every server and wrk share this machine, so compare servers within one
+run, not across machines.
 """
 import argparse, os, re, shlex, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
 
@@ -55,6 +57,12 @@ def servers(args):
         with open(pool, 'w') as f:
             f.write(text)
         yield 'php (nginx + fpm)', 8103, [fpm_command, [nginx, '-c', conf, '-e', '/dev/stderr']], {}
+    try:
+        import fastapi, uvicorn, uvloop, httptools, jinja2  # noqa: F401
+        yield f'fastapi (uvicorn, {os.cpu_count()} workers)', 8105, [[sys.executable, os.path.join(HERE, 'python', 'app.py')]], \
+            {'PORT': '8105', 'WORKERS': str(os.cpu_count())}
+    except ImportError:
+        pass
     if shutil.which('go'):
         binary = os.path.join(tmp, 'webbench-go')
         subprocess.run(['go', 'build', '-o', binary, '.'], cwd=os.path.join(HERE, 'go'), check=True)
