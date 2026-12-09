@@ -201,6 +201,41 @@ public sealed class ServeHttpsTests : IDisposable
     }
 
     [Fact]
+    public async Task Certificate_files_a_provider_is_to_write_are_loaded_once_written()
+    {
+        string cert = Path.Combine(folder, "live", "fullchain.pem"), key = Path.Combine(folder, "live", "privkey.pem");
+        var log = new StringWriter();
+        using var certificates = HttpsCertificates.WhenWritten(cert, key, log);
+        Assert.True(certificates.Waiting);
+        string standIn = certificates.Certificate.Thumbprint;
+        var (app, _, secure) = await Start(certificates, Echo);
+        try
+        {
+            // Until the files are there, a stand-in answers.
+            Assert.Equal(standIn, (await ExchangeTls(secure, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")).thumbprint);
+            Assert.False(certificates.Recheck());
+
+            var (written, writtenKey, thumbprint) = WritePem("issued");
+            Directory.CreateDirectory(Path.GetDirectoryName(cert)!);
+            File.Copy(written, cert);
+            File.Copy(writtenKey, key);
+            Assert.True(certificates.Recheck());
+            Assert.False(certificates.Waiting);
+            Assert.Contains("loaded the certificate from", log.ToString());
+            Assert.Equal(thumbprint, (await ExchangeTls(secure, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")).thumbprint);
+        }
+        finally
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+
+        // Files that are already there are simply loaded.
+        using var ready = HttpsCertificates.WhenWritten(cert, key);
+        Assert.False(ready.Waiting);
+    }
+
+    [Fact]
     public void A_renewal_that_cannot_be_read_keeps_the_certificate_in_use()
     {
         var (cert, key, first) = WritePem();
@@ -294,6 +329,18 @@ public sealed class ServeHttpsTests : IDisposable
 
             using var trusting = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true });
             Assert.Contains("<p>42</p>", await trusting.GetStringAsync($"https://127.0.0.1:{secure}/"));
+
+            // A certificate authority asks for its challenge answer over plain HTTP: that path isn't redirected, and
+            // .well-known is the one dot folder that is served. Other dot folders stay hidden.
+            Directory.CreateDirectory(Path.Combine(site, ".well-known", "acme-challenge"));
+            File.WriteAllText(Path.Combine(site, ".well-known", "acme-challenge", "token-1"), "token-1.thumbprint");
+            HttpResponseMessage challenge = await noRedirects.GetAsync($"http://127.0.0.1:{plain}/.well-known/acme-challenge/token-1");
+            Assert.Equal(200, (int)challenge.StatusCode);
+            Assert.Equal("token-1.thumbprint", await challenge.Content.ReadAsStringAsync());
+            Directory.CreateDirectory(Path.Combine(site, ".secret"));
+            File.WriteAllText(Path.Combine(site, ".secret", "a.txt"), "no");
+            Assert.Equal(404, (int)(await trusting.GetAsync($"https://127.0.0.1:{secure}/.secret/a.txt")).StatusCode);
+            Assert.Equal(404, (int)(await trusting.GetAsync($"https://127.0.0.1:{secure}/.well-known/.secret/a.txt")).StatusCode);
         }
         finally
         {

@@ -54,6 +54,7 @@
 "jjoSNw6DLaGhmTAGBRs98m":"Tabla",
 "kdzhgr8Ey7-o_PruOQw0vg":"Un ámbito. Conserva las filas del propietario actual. Fuera de una petición (una prueba, un job o un script), indica el usuario: ->mine(as: $user).",
 "lsJEr0SoaHfn9a_GdHJIxj":"Su contraseña, guardada como hash.",
+"mA4PSWdaa8BZyaGFc709t7":"Cualquier proveedor también puede tener hooks: deploying(setup) se ejecuta cuando empieza kscript deploy, antes del proveedor de despliegue (un error detiene el despliegue), y serving(setup) se ejecuta dentro del sitio en cuanto responde y luego cada día mientras sigue en marcha, por ejemplo para obtener y renovar su certificado HTTPS.",
 "ne8VJf4UFHEgj6nupGRxNf":"<a class=\"prev\" href=\"../reference/variables.html\"><span>Anterior</span>Variables integradas</a><a class=\"next\" href=\"../reference/directives.html\"><span>Siguiente</span>Directivas y manejadores de página</a>",
 "ox6W1-XJbaFbp4nkvttvFB":"<a href=\"#decl-host\">Host</a>",
 "p1kjaifBSb_n8OzhdgoOur":"<a href=\"#option-with\">with</a>",

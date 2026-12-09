@@ -86,6 +86,8 @@ To serve a real site over HTTPS, name its certificate in `kscript.json`:
 
 When certbot, acme.sh or your platform renews the certificate, `kscript serve` notices the new files within 30 seconds and uses them for new connections, with no restart. If the new files can't be read yet, it keeps the certificate it has and says so in its log. The production environment never uses the development certificate: without `cert`, `kscript serve --env production` stops and says what to set. `--no-https` serves plain HTTP only, whatever `kscript.json` says, and `--https-port 9443` picks another port.
 
+A provider can get the certificate for you, such as one for Let's Encrypt. Its [serving hook](environments.md#hooks-deploying-and-serving) writes the files `cert` and `key` name. Until it has, the production environment starts with a stand-in certificate instead of stopping, and loads the real one as soon as the hook is done. Requests below `/.well-known/acme-challenge/` are never redirected, since certificate authorities ask for them over plain HTTP.
+
 HTTPS stays fast: a connection does the expensive handshake once, and every request after that on the same connection costs only the encryption, which the processor does in hardware. `kscript serve` speaks HTTP/1.1 over HTTPS, as it does over plain HTTP. To tell browsers to always use HTTPS, send `Strict-Transport-Security` with [`http.headers`](http.md#settings-kscriptjson).
 
 ## Templates

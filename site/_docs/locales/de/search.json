@@ -3218,6 +3218,7 @@
 "k1X_sYtqCjfviGSY-9e-nH":"Legt im Test fest, für wen @can, @authorize und @user() prüfen, bis der Test endet, im Test selbst und in Routen, die er mit @api(/...) aufruft: @acting_as($editor). Mit null übergeben, um als Gast zu handeln.",
 "k1rgPV-tz2kdJzOJaNT62G":"In einem Layout oder einer Komponente: die Stelle, an der der Inhalt der Seite (bzw. des Aufrufers) erscheint. Im render einer Komponente für ein Fenster, ein Dokument oder das Terminal zeichnet er das, was innerhalb des… geschrieben wurde.",
 "k2t4DDOZ1NmWvo5WCAgd7Y":"Handler-Kurzformen",
+"k3c1AK3s7FzrUCqHh7G5ZY":"Hooks: deploying() und serving()",
 "k4y82AhhtwrvEKGBjV-D4s":"uuid",
 "k543dglHlk-I776eeEd8oI":"ip.version",
 "k5fSMHUpdKhjiySjO9j6Qf":"Header in jeder Antwort",

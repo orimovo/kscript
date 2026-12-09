@@ -189,6 +189,23 @@ namespace KScript.Running
         public int Deploy(string method, params object[] args)
         {
             Record target = Built.DeploysTo;
+            if (method == "deploy")
+            {
+                // Providers with a deploying(setup) hook get the setup first, to add what the deploy needs (a port,
+                // a folder that outlives the deploy) or stop it with an error that says what is missing.
+                foreach (Record provider in Built.With("deploying").Where(p => !ReferenceEquals(p, target)))
+                {
+                    try
+                    {
+                        Built.Call(provider, "deploying");
+                    }
+                    catch (KScriptException ex)
+                    {
+                        new CliOutput(error).Error($"{provider.Type.Name}: {ex.Message}");
+                        return ExitCodes.ScriptError;
+                    }
+                }
+            }
             if (!Environments.HasMethod(target, method))
             {
                 string signature = method == "upload" ? "fn upload(setup: Setup, from: string, to: string): int" : $"fn {method}(setup: Setup): int";
@@ -198,6 +215,49 @@ namespace KScript.Running
             object result = Built.Call(target, method, args);
             return result is double code ? (int)code : 0;
         }
+
+        /// <summary>True when a provider has a serving(setup) hook, run while the site is up.</summary>
+        public bool HasServingHooks => Built.With("serving").Any();
+
+        /// <summary>How often the serving hooks run again while the site is up.</summary>
+        public static TimeSpan ServingEvery { get; set; } = TimeSpan.FromDays(1);
+
+        /// <summary>
+        /// Runs each provider's serving(setup) hook, once the site answers and then every day it stays up: where a
+        /// provider looks after the running site, such as getting and renewing its HTTPS certificate. A hook that
+        /// fails is written to <paramref name="log"/>; the site keeps running. <paramref name="after"/> runs after
+        /// each round (kscript serve looks at the certificate files again).
+        /// </summary>
+        public async Task RunServingHooksAsync(Func<Task> ready, Action after, TextWriter log, CancellationToken cancel)
+        {
+            try
+            {
+                await ready().ConfigureAwait(false);
+                while (!cancel.IsCancellationRequested)
+                {
+                    foreach (Record provider in Built.With("serving"))
+                    {
+                        try
+                        {
+                            lock (Built) Built.Call(provider, "serving");
+                        }
+                        catch (Exception ex) when (ex is KScriptException or IOException)
+                        {
+                            log.WriteLine($"{provider.Type.Name}->serving() failed: {ex.Message} The site keeps running; it is tried again in {Durations(ServingEvery)}.");
+                        }
+                    }
+                    after?.Invoke();
+                    await Task.Delay(ServingEvery, cancel).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The site stopped.
+            }
+        }
+
+        private static string Durations(TimeSpan every) => every >= TimeSpan.FromDays(1) && every.TotalDays % 1 == 0
+            ? $"{every.TotalDays:0} day{(every.TotalDays == 1 ? "" : "s")}" : $"{every.TotalSeconds:0} seconds";
 
         /// <summary>The first line kscript deploy prints: the environment, why it was picked, and where it goes.</summary>
         public void WriteDeployHeader()

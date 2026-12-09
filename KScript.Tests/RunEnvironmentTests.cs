@@ -381,5 +381,85 @@ public sealed class RunEnvironmentTests : IDisposable
         Assert.Equal(ExitCodes.Usage, cant.Code);
         Assert.Contains("Target can't deploy: it has no fn deploy(setup: Setup): int.", cant.Err);
     }
-}
 
+    /// <summary>A provider with both hooks: deploying writes before the deploy, serving counts the rounds it ran.</summary>
+    private void Certificates(string deploying = "@write(@join_path($setup.root, 'prepared.txt'), \"ports for {$setup.name}\")")
+    {
+        Write("providers/certificates.kscript", $$"""
+            import KScript.IO
+            import KScript.Run
+
+            /// Looks after a site's certificate, for the tests.
+            type Certificates extends Provider {
+              fn provide(setup: Setup) {
+              }
+
+              fn deploying(setup: Setup) {
+                {{deploying}}
+              }
+
+              fn serving(setup: Setup) {
+                $file = @join_path($setup.root, 'served.txt')
+                $rounds = @exists($file) ? @read($file) + 'x' : 'x'
+                @write($file, $rounds)
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Kscript_deploy_runs_each_providers_deploying_hook_first()
+    {
+        Shop();
+        Target();
+        Certificates();
+        Write("environments/production.kscript", "import KScript.Run\n\n/// Live.\nenvironment production {\n  fn build(setup: Setup) => $setup->provide([Certificates])->deploy(to: Target)\n}\n");
+        var deployed = Kscript("deploy", "production");
+        Assert.True(deployed.Code == 0, deployed.Out + deployed.Err);
+        Assert.Equal("ports for production", File.ReadAllText(Path.Combine(dir, "prepared.txt")));
+        Assert.Equal("deploy production to /srv", File.ReadAllText(Path.Combine(dir, "deployed.txt")));
+
+        // A hook that throws stops the deploy before the deploy provider starts, with the provider's reason.
+        File.Delete(Path.Combine(dir, "deployed.txt"));
+        Certificates("throw Validation \"port 80 must be open for Let's Encrypt\"");
+        var stopped = Kscript("deploy", "production");
+        Assert.True(stopped.Code == ExitCodes.ScriptError, stopped.Out + stopped.Err);
+        Assert.Contains("Certificates: port 80 must be open for Let's Encrypt", stopped.Err);
+        Assert.False(File.Exists(Path.Combine(dir, "deployed.txt")));
+    }
+
+    [Fact]
+    public async Task Serving_hooks_run_once_the_site_answers_and_again_while_it_runs()
+    {
+        Shop();
+        Certificates();
+        Write("environments/production.kscript", "import KScript.Run\n\n/// Live.\nenvironment production {\n  fn build(setup: Setup) => $setup->run(as: site)->provide([Certificates])\n}\n");
+        Environment.SetEnvironmentVariable("KSCRIPT_ENV", "production");
+        var output = new StringWriter();
+        var launch = KScript.Running.EnvironmentLaunch.Prepare(dir, output, output, out int failed);
+        Assert.Equal(0, failed);
+        Assert.True(launch.HasServingHooks);
+
+        TimeSpan every = KScript.Running.EnvironmentLaunch.ServingEvery;
+        KScript.Running.EnvironmentLaunch.ServingEvery = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            var site = new TaskCompletionSource();
+            int afterRounds = 0;
+            using var stop = new CancellationTokenSource();
+            Task hooks = launch.RunServingHooksAsync(() => site.Task, () => Interlocked.Increment(ref afterRounds), output, stop.Token);
+            await Task.Delay(100);
+            Assert.False(File.Exists(Path.Combine(dir, "served.txt")), "the hooks wait for the site to answer");
+            site.SetResult();
+            for (int i = 0; i < 100 && Volatile.Read(ref afterRounds) < 2; i++) await Task.Delay(20);
+            stop.Cancel();
+            await hooks;
+            Assert.True(afterRounds >= 2);
+            Assert.StartsWith("xx", File.ReadAllText(Path.Combine(dir, "served.txt")));
+        }
+        finally
+        {
+            KScript.Running.EnvironmentLaunch.ServingEvery = every;
+        }
+    }
+}
