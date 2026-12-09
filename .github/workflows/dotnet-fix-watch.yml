@@ -1,0 +1,40 @@
+name: Watch dotnet/runtime fixes
+
+# Directory.Build.targets works around a .NET bug that breaks numbers after a caught exception in macOS arm64 Native
+# AOT builds (dotnet/runtime#135616). Once a week this checks the issue, and when it has closed it opens an issue here
+# to remove the workaround, once the SDK global.json pins ships the fix. Run it by hand to check now.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  watch:
+    name: Check dotnet/runtime#135616
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Remove the macOS arm64 compact unwind workaround (dotnet/runtime#135616)
+    steps:
+      - run: |
+          state=$(gh api repos/dotnet/runtime/issues/135616 --jq '.state + " " + (.state_reason // "")')
+          echo "dotnet/runtime#135616: $state"
+          case "$state" in
+            "closed completed") ;;
+            *) exit 0 ;;
+          esac
+          # Opened once: an issue with this title, open or closed, means it is tracked already.
+          if [ -n "$(gh api -X GET search/issues -f q="repo:$GH_REPO is:issue in:title \"$TITLE\"" --jq '.items[0].number // empty')" ]; then
+            echo "Tracked already."
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/issues" -f title="$TITLE" -f body="dotnet/runtime#135616 (macOS arm64 Native AOT writes the wrong compact unwind bits for d8-d15) has closed.
+
+          Once a .NET 10 SDK with the fix is out, bump global.json to it. The macOS AOT publish (release.yml, or CI run by hand) then warns \`FixArm64CompactUnwind: nothing to correct\`. When it does, delete \`Directory.Build.targets\` and \`.github/workflows/dotnet-fix-watch.yml\`, and the note in docs/contributing.md (Native AOT).
+
+          Until that warning shows, keep them: a closed issue doesn't mean the SDK pinned here has the fix."
