@@ -3,8 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace KScript.Projects;
 
-/// <summary>An installed source library and the immutable revision its consumer expects.</summary>
-public sealed record LibraryDependency(string Name, string Source, string Commit)
+/// <summary>
+/// An installed source library and the immutable revision its consumer expects. <paramref name="Version"/> is the
+/// released version that revision was tagged as (docker/v1.2.0 in a catalog, v1.2.0 for a whole repository), or null
+/// when it was installed from a branch.
+/// </summary>
+public sealed record LibraryDependency(string Name, string Source, string Commit, string Version = null)
 {
     public const string ReceiptFileName = ".kscript-lib.json";
 
@@ -21,7 +25,13 @@ public sealed record LibraryDependency(string Name, string Source, string Commit
             throw new ProjectConfigException($"libraries.{Name}.source must be a nonempty string.");
         if (Commit == null || !Regex.IsMatch(Commit, @"\A[0-9a-f]{40}\z"))
             throw new ProjectConfigException($"libraries.{Name}.commit must be a full 40-character lowercase hexadecimal Git commit.");
+        if (Version != null && !IsVersion(Version))
+            throw new ProjectConfigException($"libraries.{Name}.version must be a released version such as 1.2.0, the tag kscript lib add installed.");
     }
+
+    /// <summary>A full released version: 1.2.0, or a pre-release such as 2.0.0-beta.1.</summary>
+    public static bool IsVersion(string value) =>
+        value != null && Regex.IsMatch(value, @"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?\z");
 
     /// <summary>Reads only the dependency table, without resolving standards or other project settings.</summary>
     public static IReadOnlyDictionary<string, LibraryDependency> ReadAll(JsonElement root)
@@ -41,18 +51,19 @@ public sealed record LibraryDependency(string Name, string Source, string Commit
             {
                 string name = entry.Name;
                 if (entry.Value.ValueKind != JsonValueKind.Object)
-                    throw new ProjectConfigException($"libraries.{name} must be an object with source and commit strings.");
+                    throw new ProjectConfigException($"libraries.{name} must be an object with source, commit and (optionally) version strings.");
                 var fields = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var field in entry.Value.EnumerateObject())
                 {
-                    if (field.Name is not ("source" or "commit"))
-                        throw new ProjectConfigException($"Unknown libraries.{name}.{field.Name} setting. Expected source or commit.");
+                    if (field.Name is not ("source" or "commit" or "version"))
+                        throw new ProjectConfigException($"Unknown libraries.{name}.{field.Name} setting. Expected source, commit or version.");
                     if (field.Value.ValueKind != JsonValueKind.String)
                         throw new ProjectConfigException($"libraries.{name}.{field.Name} must be a string.");
                     if (!fields.TryAdd(field.Name, field.Value.GetString()))
                         throw new ProjectConfigException($"Duplicate libraries.{name}.{field.Name} setting.");
                 }
-                var dependency = new LibraryDependency(name, fields.GetValueOrDefault("source"), fields.GetValueOrDefault("commit"));
+                var dependency = new LibraryDependency(name, fields.GetValueOrDefault("source"), fields.GetValueOrDefault("commit"),
+                    fields.GetValueOrDefault("version"));
                 dependency.Validate();
                 if (!dependencies.TryAdd(name, dependency))
                     throw new ProjectConfigException($"Duplicate library directory '{name}'. Every name in libraries must be unique ignoring case.");

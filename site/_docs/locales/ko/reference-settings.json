@@ -58,6 +58,7 @@
 "QHMKZZS_v489-iCgZCrnp6":"요청에 응답하는 코드가 @api와 @download로 호출할 수 있는 주소예요. 서버 네트워크 안의 주소(localhost, 10.x, 172.16-31.x, 192.168.x, 클라우드가 메타데이터를 두는 169.254.x)는 거부돼요. 그래서 방문자가 준 주소를 가져오는 라우트가 서버 자체의 서비스에 닿을 수 없어요.",
 "QsQ4LPK92v9Jj9NQbpd8Ia":"모든 라우트에 적용되는 미들웨어로, 예를 들면 [\"log\"]입니다. 내장 미들웨어: log, cors, auth, guest, csrf, throttle, etag, cache_control, cache_response (throttle:30, auth:session, auth:token, auth:OTHER_TOKEN, cache_control:300, cache_response:5m).",
 "RUuGEn7X7NM7Ih5OcuHR_m":"kscript make가 스크립트, 테스트, 라우트, 데스크톱 앱을 작성할 때 사용하는 문법입니다. kscript(.kscript 파일) 또는 xml(.ks.xml 파일) 중 하나입니다. 명령줄의 --syntax 옵션이 이 설정보다 우선합니다.",
+"RXC5oYnvEPQTKeO026dfkD":"폴더 이름별로 설치된 소스 라이브러리와 프로바이더. kscript lib add는 릴리스된 버전(최신 태그 또는 name@1.2.0으로 요청한 버전)과 정확한 커밋을 기록하고, kscript lib restore는 그 커밋을 다시 설치하며, kscript lib update는 더 새로운 버전으로 올립니다.",
 "S30I-qiGMqLrpRtbu9h4Q0":"게스트가 로그인하면 그 게스트의 Ownable 모델 행을 해당 계정으로 옮깁니다.",
 "SQ7j7wNYRgueaO0J8eidGa":"kscript.json에 있는 모든 설정, 각 설정의 역할과 기본값입니다.",
 "T0NWGHYIgQetd9O484Qdu9":"<span class=\"type\">integer or string</span>",
