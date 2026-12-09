@@ -220,7 +220,7 @@ namespace KScript.Runtime
             FastBlocks.LambdaBody body = plainBody;
             if (body == null || !ReferenceEquals(plainFor, interpreter))
             {
-                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
                 plainBody = body = made;
                 plainFor = interpreter;
@@ -229,6 +229,14 @@ namespace KScript.Runtime
             Ownership.ShareItems(args);
             result = Ownership.Share(body.RunArgs(Closure, args, Node.Parameters.Count));
             return true;
+        }
+
+        // Whether a parameter has a written type: a loop, as this is asked once per request for each lambda.
+        private static bool AnyTyped(List<ParameterNode> parameters)
+        {
+            for (int i = 0; i < parameters.Count; i++)
+                if (parameters[i].Type != null) return true;
+            return false;
         }
 
         // A frame a finished plain call left behind for the next one (see TryCallPlain below), when nothing in the body
@@ -247,7 +255,7 @@ namespace KScript.Runtime
             FastBlocks.LambdaBody body = plainBody;
             if (body == null || !ReferenceEquals(plainFor, interpreter))
             {
-                if (Node.Body is FunctionBlockNode || Node.Parameters.Any(p => p.Type != null)
+                if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
                 plainBody = body = made;
                 plainFor = interpreter;

@@ -113,6 +113,19 @@ namespace KScript.Pages
         public string ResolveSitePath(string path, string where = null)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new PageException($"Missing file path{(where != null ? $" ({where})" : string.Empty)}.");
+            // Only the text of the paths decides the answer (no file is looked at), so a path inside the site is
+            // worked out once. A page and its views are resolved on every request.
+            if (ResolvedPaths.TryGetValue((SiteRoot, path), out string known)) return known;
+            string resolved = ResolveSitePathOnce(path, where);
+            if (ResolvedPaths.Count >= 4096) ResolvedPaths.Clear();
+            ResolvedPaths[(SiteRoot, path)] = resolved;
+            return resolved;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Root, string Path), string> ResolvedPaths = new();
+
+        private string ResolveSitePathOnce(string path, string where)
+        {
             string full = Path.GetFullPath(Path.Combine(SiteRoot, path.TrimStart('/', '\\')));
             string root = SiteRoot.EndsWith(Path.DirectorySeparatorChar) ? SiteRoot : SiteRoot + Path.DirectorySeparatorChar;
             if (!full.StartsWith(root, StringComparison.Ordinal) && full != SiteRoot)
@@ -364,7 +377,8 @@ namespace KScript.Pages
                 }
             }
 
-            var sb = new StringBuilder();
+            // Room for what the file made last time: the page is then written without growing the builder.
+            var sb = new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
             var explicitRoot = nodes.OfType<PageElement>().FirstOrDefault();
             PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
             if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
@@ -390,6 +404,7 @@ namespace KScript.Pages
                 if (style != null) sb.Append(style.Text);
                 RenderNodes(nodes, scope, sb, state);
             }
+            if (state.Module != null) state.Module.RenderedLength = Math.Min(sb.Length + sb.Length / 8, 1 << 20);
             return sb.ToString();
         }
 
