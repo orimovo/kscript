@@ -142,7 +142,21 @@ namespace KScript.Runtime
         internal EvalContext Context { get; }
         public string Source { get; }
 
-        public IReadOnlyList<string> Parameters => Node.Parameters.Select(p => p.Name).ToList();
+        public IReadOnlyList<string> Parameters => Shape.Names;
+
+        /// <summary>The names and the positional signature of a lambda's parameters: worked out once for each place one is written.</summary>
+        internal sealed class ParameterShape(LambdaNode node)
+        {
+            public readonly string[] Names = node.Parameters.Select(p => p.Name).ToArray();
+            public Signature Signature => signature ??= new Signature(Names.Select(name => new ParameterInfo(name)).ToArray());
+            private Signature signature;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LambdaNode, ParameterShape> ParameterShapes = new();
+
+        /// <summary>See <see cref="ParameterShape"/>: asked by every built-in a lambda is given to, for each call.</summary>
+        internal ParameterShape Shape => shape ??= ParameterShapes.GetValue(Node, static node => new ParameterShape(node));
+        private ParameterShape shape;
 
         // The parameters' names when they can be declared together (distinct, and few enough), else empty.
         private string[] names;
