@@ -1,5 +1,6 @@
 {
 "-AK5o4L1Id7dcEqV78sjDt":"<a href=\"../../guide/install/installing-by-hand.html\" aria-current=\"page\">手動インストール</a>",
+"-XYFq9sppvIMrXoLcy1Wua":"<code>kscript serve</code>は JIT ランタイムで動作します。初回は、kscript がそのバージョン用のものをダウンロードし、リリースの<code>SHA256SUMS</code>と照合して、<code>~/.kscript/runtimes</code>（Windows では<code>%LOCALAPPDATA%\\kscript\\runtimes</code>）に保存します。その旨を1行で表示します。その後は、同じ引数、フォルダー、環境、ターミナルのまま、ランタイムがサーバーの代わりに動作するため、Ctrl+C、<code>docker stop</code>、終了コードはこれまでどおり機能します。メモリ使用量もインストール済みの kscript と同じくらい低く保ちます。<code>DOTNET_GCgen0size</code>がまだ設定されていなければ、kscript はランタイムに、ガベージコレクションの間に新しい値を置く領域として同じ 32 MB を与えます。設定しない場合、.NET はこの大きさをプロセッサのキャッシュから決めます（サーバーによっては数百メガバイトになります）。オフラインや自分でビルドした kscript など、ランタイムをダウンロードできない場合は、インストール済みの kscript でサーバーが動作し、その理由を1行で表示します。",
 "-eTSY4UCNU_4aSbS6yJw7M":"kscript.json から &quot;kscript&quot; を取り除きますが、他の設定やコメントはそのままにします。",
 "-fmypcFvkmeBf7ajoDfiDE":"kscript update は、現在のバージョンより新しいリリースがある場合に最新版をインストールします:",
 "-iu4F1Kfhsfkhar5hSkTCA":"<code>kscript update</code> は、拡張機能がインストールされているすべてのエディター(VS Code、Insiders、Cursor、VSCodium、Windsurf)の <a href=\"../../guide/install.html#editor-support\">エディター拡張機能</a> も同じリリースに更新し、更新されたエディターを表示します。拡張機能がないエディターには何もしません。バイナリが既に最新である場合でもこの処理は行われるため、遅れていた拡張機能は更新されます。<code>--check</code> は古い拡張機能も報告し、<code>--force</code> は再インストールします。その後、エディターのウィンドウを再読み込みしてください。",

@@ -721,6 +721,25 @@ public class PageLiveTests
         Assert.Contains("/_ks/live.js", site.Render("navigation.html").Body);
     }
 
+    [Theory]
+    [InlineData("<p>plain-text with-hyphens</p>", false, false)]
+    [InlineData("<div data-ks-live=\"a\">", true, false)]
+    [InlineData("data-ks-", true, false)]
+    [InlineData("<a LIVE-NAVIGATE href=\"/\">", false, true)]
+    [InlineData("<a href=\"/\" Live-Navigate>", false, true)]
+    [InlineData("<a live-navigate> <i data-ks-passkey=\"x\">", true, true)]
+    [InlineData("<a data-ks-passkey=\"x\" live-navigate>", true, true)]
+    [InlineData("live-navigate", false, false)]
+    [InlineData(" live-navigat", false, false)]
+    [InlineData("ata-ks-", false, false)]
+    public void Live_marks_find_data_ks_and_live_navigate_in_any_case(string html, bool dataKs, bool navigate)
+    {
+        // What the three searches it replaces found: "data-ks-" as written, " live-navigate" in any case.
+        Assert.Equal((dataKs, navigate), PageRenderer.LiveMarks(html));
+        Assert.Equal(html.Contains("data-ks-", StringComparison.Ordinal), dataKs);
+        Assert.Equal(html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase), navigate);
+    }
+
     [Fact]
     public void Events_run_the_handler_and_return_only_the_block()
     {

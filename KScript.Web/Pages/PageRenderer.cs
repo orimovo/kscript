@@ -264,18 +264,38 @@ namespace KScript.Pages
             }
         }
 
-        // Looked for in every page, in any case: a vectorised search, many times quicker than Contains ignoring case.
-        private static readonly System.Buffers.SearchValues<string> LiveNavigate =
-            System.Buffers.SearchValues.Create([" live-navigate"], StringComparison.OrdinalIgnoreCase);
+        /// <summary>
+        /// Whether <paramref name="html"/> holds "data-ks-", and " live-navigate" in any case. Both have a hyphen, and a
+        /// page has few, so it looks only around each one: a search for one character is the quickest there is, where
+        /// searching for each text in turn read the whole page two or three times.
+        /// </summary>
+        internal static (bool DataKs, bool Navigate) LiveMarks(string html)
+        {
+            ReadOnlySpan<char> text = html;
+            bool dataKs = false;
+            int from = 0;
+            while (true)
+            {
+                int found = text.Slice(from).IndexOf('-');
+                if (found < 0) return (dataKs, false);
+                int at = from + found;
+                // The hyphen that ends "data-ks-", and the one in " live-navigate".
+                if (!dataKs && at >= 7 && text.Slice(at - 7, 8).SequenceEqual("data-ks-")) dataKs = true;
+                if (at >= 5 && text.Length - at >= 9 && text.Slice(at - 5, 14).Equals(" live-navigate", StringComparison.OrdinalIgnoreCase))
+                    return (dataKs || html.Contains("data-ks-", StringComparison.Ordinal), true);
+                from = at + 1;
+            }
+        }
 
         /// <summary>Live blocks and passkey buttons share one delegated browser runtime.</summary>
         private static string AddLiveRuntime(string html)
         {
-            // Most pages have no data-ks- attribute at all: one quick look rules out all three.
-            bool marked = html.Contains("data-ks-", StringComparison.Ordinal) &&
+            // Most pages have neither data-ks- nor live-navigate: one quick look at each hyphen rules out all four.
+            (bool dataKs, bool navigate) = LiveMarks(html);
+            bool marked = dataKs &&
                           (html.Contains("data-ks-live=\"", StringComparison.Ordinal) || html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
                            || html.Contains("data-ks-autosave=\"", StringComparison.Ordinal));
-            if (!marked && html.AsSpan().IndexOfAny(LiveNavigate) < 0) return html;
+            if (!marked && !navigate) return html;
             const string tag = "<script src=\"/_ks/live.js\" defer></script>";
             int body = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
             return body >= 0 ? html.Insert(body, tag + "\n") : html + "\n" + tag;
@@ -865,15 +885,37 @@ namespace KScript.Pages
                     Interpreter interpreter = state.Ctx.Runtime.Interpreter;
                     // A row that reads only the item's fields is filled straight from each plain map item.
                     Row row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
-                    for (int i = 0; i < plain.Count; i++)
+                    if (row == null)
                     {
-                        if (row != null && plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
+                        for (int i = 0; i < plain.Count; i++)
                         {
-                            RenderRow(row, map, sb, interpreter);
-                            continue;
+                            bodyScope.Declare(name, plain[i]);
+                            RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                         }
-                        bodyScope.Declare(name, plain[i]);
-                        RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                        return plain.Count > 0;
+                    }
+                    // The rows go into one buffer and then into the page at once (see RowWriter).
+                    RowWriter rows = RowWriter.Take();
+                    try
+                    {
+                        for (int i = 0; i < plain.Count; i++)
+                        {
+                            if (plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
+                            {
+                                // The steps reading the row counts, as rendering its plan would.
+                                interpreter.Step(row.Steps);
+                                rows.Row(row, map);
+                                continue;
+                            }
+                            rows.FlushTo(sb);
+                            bodyScope.Declare(name, plain[i]);
+                            RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                        }
+                        rows.FlushTo(sb);
+                    }
+                    finally
+                    {
+                        RowWriter.Give(rows);
                     }
                     return plain.Count > 0;
                 }

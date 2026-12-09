@@ -201,6 +201,7 @@
 "nFsetmrseaXP-WVYPhGQul":"KScript는 kscript이라는 하나의 프로그램으로, 스크립트를 실행하고, 사이트를 제공하고, 코드를 검사하고, 앱을 빌드합니다. 네이티브 프로그램이라 미리 다른 것을 설치할 필요가 없습니다. 설치 스크립트가 컴퓨터에 맞는 빌드를 골라 PATH에 넣어 줍니다.",
 "nNT0NkqipZrCz6XXYMVi-s":"확장을 다시 제거합니다.",
 "nf3zDKDVMfaHl0hXmlqJRV":"<a href=\"../guide/install/introduction.html\">소개</a>",
+"np7pzFSRxDZ5gHVw5f_o9t":"<code>kscript serve</code>은 JIT 런타임에서 실행됩니다. 처음에는 kscript가 자기 버전에 맞는 런타임을 내려받아 릴리스의 <code>SHA256SUMS</code>와 대조한 뒤 <code>~/.kscript/runtimes</code>에 보관합니다(Windows에서는 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>). 이 과정은 한 줄로 알려 줍니다. 그다음부터는 런타임이 같은 인수, 폴더, 환경, 터미널로 대신 서빙하므로 Ctrl+C, <code>docker stop</code>, 종료 코드가 이전과 같이 동작합니다. 메모리도 설치된 kscript만큼 낮게 유지합니다. <code>DOTNET_GCgen0size</code>이(가) 이미 설정되어 있지 않으면, kscript는 런타임에 가비지 컬렉션 사이에 새 값을 둘 공간으로 같은 32MB를 줍니다. 그러지 않으면 .NET은 이 크기를 프로세서 캐시에 맞춰 정합니다(일부 서버에서는 수백 메가바이트). 오프라인이거나 직접 빌드한 kscript처럼 런타임을 내려받을 수 없으면, 서버는 설치된 kscript에서 실행되고 그 이유를 한 줄로 알려 줍니다.",
 "o3yRUQKyctzMAmUlYjZ-wf":"설치된 kscript가 실행됩니다",
 "oFjy8RUgZBGoqaceRzejOU":"에디터 지원 · KScript 문서",
 "oGYiuVo8JEMV6pMR00BT3W":"kscript update는 현재 버전보다 새로운 최신 릴리스가 있을 때 이를 설치해요:",

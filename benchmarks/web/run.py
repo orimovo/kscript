@@ -49,6 +49,11 @@ def certificate(tmp):
     return cert, key
 
 
+# kscript's own settings for a server: a secret, and the young generation size the installed kscript gives the JIT
+# runtime it hands kscript serve to (JitHandover), so a JIT build run here directly measures what installs run.
+KSCRIPT_ENV = {'KSCRIPT_SECRET': 'x' * 40, 'DOTNET_GCgen0size': '2000000'}
+
+
 def servers(args):
     tmp = tempfile.mkdtemp(prefix='webbench')
     if args.https:
@@ -60,7 +65,7 @@ def servers(args):
             f.write('{ "name": "web-bench", "serve": { "https": { "port": 8101, "cert": "%s", "key": "%s" } } }\n' % (cert, key))
         for name, command in args.kscript:
             yield f'kscript {name}', 8101, [shlex.split(command) + ['serve', site, '--port', '8111', '--no-reload', '--env', 'production']], \
-                {'KSCRIPT_SECRET': 'x' * 40}
+                KSCRIPT_ENV
         if shutil.which('node'):
             tls = {'PORT': '8102', 'CERT': cert, 'KEY': key}
             yield 'node', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], tls
@@ -68,7 +73,7 @@ def servers(args):
         return
     for name, command in args.kscript:
         yield f'kscript {name}', 8101, [shlex.split(command) + ['serve', os.path.join(HERE, 'kscript'), '--port', '8101',
-                                                                  '--no-reload', '--env', 'production']], {'KSCRIPT_SECRET': 'x' * 40}
+                                                                  '--no-reload', '--env', 'production']], KSCRIPT_ENV
     if shutil.which('node'):
         yield 'node', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], {'PORT': '8102'}
         yield f'node cluster ({os.cpu_count()})', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], {'PORT': '8102', 'WORKERS': str(os.cpu_count())}

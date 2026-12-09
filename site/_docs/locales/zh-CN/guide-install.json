@@ -177,6 +177,7 @@
 "iLjpLu9W8JP33BvfcRZo1A":"这会把整个 kscript 构建为一个名为 <code>KScript</code> 的二进制文件。要按发布版本的方式布置，还需发布 <code>KScriptLean</code>，然后将其命名为 <code>kscript</code>，并将第一个命名为 <code>kscript-full</code>：",
 "itomHCy9FxL1Tu7IlOhGBI":"如果有更新的发布版，则安装最新版本。",
 "jAtDP5J37e9HswtARKlPJf":"<a href=\"../guide/install/editor-support.html\">编辑器支持</a>",
+"jKmEEX_OQivKQeV3iloe8z":"<code>kscript serve</code> 在 JIT 运行时上运行。首次运行时，kscript 会下载与其自身版本对应的运行时，对照发布版的 <code>SHA256SUMS</code> 进行校验，并将其保存在 <code>~/.kscript/runtimes</code> 中（Windows 上为 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>），同时用一行文字说明。之后，运行时会代替它提供服务，参数、文件夹、环境变量和终端都保持不变，因此 Ctrl+C、<code>docker stop</code> 和退出码的行为与之前相同。它的内存占用与已安装的 kscript 一样低：除非已设置 <code>DOTNET_GCgen0size</code>，kscript 会给运行时同样的 32 MB 空间，用于在两次垃圾回收之间存放新值；否则 .NET 会根据处理器缓存来决定这个大小（在某些服务器上可达数百兆字节）。若无法下载运行时（例如离线，或在你自行构建的 kscript 中），服务器会在已安装的 kscript 中运行，并用一行文字说明原因。",
 "jW04O_Tl7WimmytPOThT30":"使用 <code>kscript</code> 和文件名运行脚本。文件名之后的任何内容都会放入 <code>$args</code> 中，即一个列表：",
 "jdMPF1wUtYDeZNDWfZJzui":"<code>kscript version use</code>为本机上的每个文件夹选择运行的版本，除非某个项目另有要求。尚未安装到本机的版本会先被下载，并依据其发布版本的<code>SHA256SUMS</code>进行校验，校验方式与<a href=\"../../guide/install.html#updating\"><code>kscript update</code></a>相同：",
 "jhDCZG2aNoSsQYTJPEb_Nt":"在 Linux 和 macOS 上,运行:",
