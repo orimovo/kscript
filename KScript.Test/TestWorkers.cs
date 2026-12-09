@@ -379,7 +379,7 @@ namespace KScript.Testing
             var tests = new JsonArray();
             foreach (TestResult t in r.Tests)
             {
-                tests.Add(new JsonObject
+                tests.Add((JsonNode)new JsonObject
                 {
                     ["file"] = t.File,
                     ["name"] = t.Name,
