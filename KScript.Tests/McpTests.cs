@@ -670,12 +670,13 @@ public sealed class McpTests : IDisposable
             using var client = new HttpClient();
             using var response = await client.PostAsync(endpoint, new StringContent("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"ping\"}", Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal(HttpIdentity.Product, Assert.Single(response.Headers.Server).ToString());
+            // Like a served site, the docs' MCP endpoint doesn't say what answers it.
+            Assert.Empty(response.Headers.Server);
             Assert.Contains("\"id\":7", await response.Content.ReadAsStringAsync());
 
             using var rejected = await client.GetAsync(endpoint);
             Assert.Equal(HttpStatusCode.MethodNotAllowed, rejected.StatusCode);
-            Assert.Equal(HttpIdentity.Product, Assert.Single(rejected.Headers.Server).ToString());
+            Assert.Empty(rejected.Headers.Server);
         }
         finally
         {
