@@ -8,6 +8,8 @@ on:
       dotnet: { type: boolean, required: true }
       full: { type: boolean, required: true }
       vscode: { type: boolean, required: true }
+      # The test machines' shards, from .github/scripts/plan-shards.py (ci.yml's Changes job): ["1/5", ...].
+      shards: { type: string, required: true }
 
 env:
   DOTNET_NOLOGO: 'true'
@@ -16,7 +18,7 @@ env:
 
 jobs:
   # The Linux tests, from the build above. They were steps of that job, so every job that needs the build waited
-  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded. They are split across 4
+  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded. They are split across
   # machines by class (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs), weighed by how long
   # each class took (.github/test-weights.json): on one machine they took about 5 minutes.
   test-linux:
@@ -27,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [ 1/4, 2/4, 3/4, 4/4 ]
+        shard: ${{ fromJSON(inputs.shards) }}
     steps:
       - uses: actions/checkout@v5
 
