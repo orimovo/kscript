@@ -69,16 +69,23 @@ def servers(args):
         yield 'go', 8104, [[binary]], {'PORT': '8104'}
 
 
-def rss_kb(pids):
-    total = 0
-    for pid in pids:
-        try:
-            out = subprocess.run(['ps', '--ppid', str(pid), '-o', 'rss=', '--no-headers'], capture_output=True, text=True).stdout
-            own = subprocess.run(['ps', '-p', str(pid), '-o', 'rss=', '--no-headers'], capture_output=True, text=True).stdout
-            total += sum(int(x) for x in (out + own).split())
-        except Exception:
-            pass
-    return total
+def memory_of(pids):
+    """The resident memory (KB) and the number of processes of each server: the processes started and every process
+    under them (Node's cluster workers, uvicorn's workers, PHP-FPM's pool and nginx's workers), all added up."""
+    children, rss = {}, {}
+    out = subprocess.run(['ps', '-e', '-o', 'pid=,ppid=,rss='], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        pid, ppid, kb = (int(x) for x in line.split())
+        children.setdefault(ppid, []).append(pid)
+        rss[pid] = kb
+    seen, todo = set(), list(pids)
+    while todo:
+        pid = todo.pop()
+        if pid in seen or pid not in rss:
+            continue
+        seen.add(pid)
+        todo.extend(children.get(pid, []))
+    return sum(rss[p] for p in seen), len(seen)
 
 
 def wrk(port, page, seconds, connections):
@@ -116,9 +123,10 @@ def main():
             for page in PAGES:
                 wrk(port, page, 3, args.connections)  # warm up
                 results.append(wrk(port, page, args.duration, args.connections))
-            memory = rss_kb([p.pid for p in procs]) / 1024
-            rows.append((name, results, memory))
-            print(f'{name}: ' + ', '.join(f'{p} {r[0]:,.0f}/s' for p, r in zip(PAGES, results)) + f', {memory:.0f} MB', file=sys.stderr)
+            kb, count = memory_of([p.pid for p in procs])
+            memory = kb / 1024
+            rows.append((name, results, memory, count))
+            print(f'{name}: ' + ', '.join(f'{p} {r[0]:,.0f}/s' for p, r in zip(PAGES, results)) + f', {memory:.0f} MB in {count} processes', file=sys.stderr)
         finally:
             for p in procs:
                 try:
@@ -129,11 +137,11 @@ def main():
                 p.wait()
             time.sleep(1)
     print(f'\nRequests per second (p50 / p99 latency), {args.connections} connections, {args.duration} s each, {os.cpu_count()} cores\n')
-    print('| server | ' + ' | '.join(PAGES) + ' | memory |')
-    print('|---' * (len(PAGES) + 2) + '|')
-    for name, results, memory in rows:
+    print('| server | ' + ' | '.join(PAGES) + ' | memory (all processes) | processes |')
+    print('|---' * (len(PAGES) + 3) + '|')
+    for name, results, memory, count in rows:
         cells = [f'{r[0]:,.0f} ({r[1]:.1f} / {r[2]:.1f} ms)' + (f' {r[3]} errors' if r[3] else '') for r in results]
-        print(f'| {name} | ' + ' | '.join(cells) + f' | {memory:.0f} MB |')
+        print(f'| {name} | ' + ' | '.join(cells) + f' | {memory:.0f} MB | {count} |')
 
 
 if __name__ == '__main__':

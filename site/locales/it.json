@@ -136,7 +136,7 @@
     "bench": {
       "kicker": "Benchmark",
       "title": "Veloce nel servire, misurato alla luce del sole",
-      "lede": "Richieste al secondo per le stesse tre pagine, servite da KScript, PHP e FastAPI sulla stessa macchina a {cores} core. Una barra più lunga indica più richieste servite. Node.js e Go hanno partecipato allo stesso test, e i loro numeri sono nei risultati completi.",
+      "lede": "Richieste al secondo per le stesse tre pagine, servite da KScript, PHP e FastAPI sulla stessa macchina a {cores} core. Una barra più lunga indica più richieste servite. Node.js ha partecipato allo stesso test, e i suoi numeri sono nei risultati completi.",
       "page": {
         "hello": "Una breve risposta di testo",
         "api": "Un piccolo oggetto JSON costruito a partire dall'indirizzo",
@@ -180,7 +180,7 @@
   },
   "benchmarks": {
     "title": "Benchmark",
-    "description": "Quanto velocemente kscript serve risponde alle pagine web rispetto a PHP, FastAPI, Node.js e Go: tutti i risultati, come è stato eseguito e le note legali.",
+    "description": "Quanto velocemente kscript serve risponde alle pagine web rispetto a PHP, FastAPI e Node.js: tutti i risultati, come è stato eseguito e le note legali.",
     "lede": "Tutti i risultati dell'ultima esecuzione di <a href=\"{code}\">benchmarks/web</a>: le stesse tre pagine servite a turno da ogni server su una sola macchina, misurate con wrk.",
     "page_kicker": "Misurato il {date}",
     "setups": "Come è stato configurato ogni server",
@@ -189,7 +189,7 @@
     "results": "Tutti i risultati del test",
     "server": "Server",
     "memory": "Memoria",
-    "table_key": "Richieste al secondo, con sotto ogni numero il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata dai processi del server alla fine del test.",
+    "table_key": "Richieste al secondo, con sotto ogni numero il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata da tutti i processi del server insieme alla fine del test, con sotto il numero di processi: KScript è un solo processo, mentre Node.js in cluster avvia un processo worker per core più quello che li avvia. «Migliore» indica in ogni colonna il maggior numero di richieste al secondo, il tempo al 99° percentile più basso e la memoria più bassa.",
     "how": "Come è stato eseguito",
     "when": "Data",
     "machine": "Macchina",
@@ -198,10 +198,13 @@
     "fine_print": "Le note legali",
     "legal_synthetic": "Questi numeri provengono da un'unica esecuzione di test sintetici su tre piccole pagine, con il generatore di carico sulla stessa macchina del server. Non sono una garanzia delle prestazioni di nessuna applicazione reale. I risultati cambiano con hardware, sistema operativo, impostazioni, rete e carico di lavoro, quindi misura la tua app prima di farci affidamento.",
     "legal_fair": "Ogni server è stato configurato come suggerisce la sua documentazione per la produzione, con le impostazioni elencate sopra. <a href=\"{code}\">Tutto il codice e le impostazioni sono pubblici</a>, quindi chiunque può controllarli o ripetere il test. Se pensi che un server sia configurato in modo scorretto, <a href=\"{issues}\">apri una issue</a>: lo esamineremo e ripeteremo il test.",
-    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx e gli altri nomi citati sono marchi dei rispettivi proprietari. Sono nominati solo per un confronto alla pari, e non implicano alcuna approvazione da parte dei proprietari né alcun legame con loro.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, nginx e gli altri nomi citati sono marchi dei rispettivi proprietari. Sono nominati solo per un confronto alla pari, e non implicano alcuna approvazione da parte dei proprietari né alcun legame con loro.",
     "variant": {
       "cluster": "un processo per core",
       "single": "un processo"
-    }
+    },
+    "best": "Migliore",
+    "processes_one": "1 processo",
+    "processes_many": "{count} processi"
   }
 }

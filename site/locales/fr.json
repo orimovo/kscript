@@ -162,7 +162,7 @@
     "bench": {
       "kicker": "Benchmarks",
       "title": "Rapide à servir, mesuré au grand jour",
-      "lede": "Requêtes par seconde pour les trois mêmes pages, servies par KScript, PHP et FastAPI sur la même machine à {cores} cœurs. Une barre plus longue signifie plus de requêtes traitées. Node.js et Go ont tourné dans le même test, et leurs chiffres figurent dans les résultats complets.",
+      "lede": "Requêtes par seconde pour les trois mêmes pages, servies par KScript, PHP et FastAPI sur la même machine à {cores} cœurs. Une barre plus longue signifie plus de requêtes traitées. Node.js a tourné dans le même test, et ses chiffres figurent dans les résultats complets.",
       "page": {
         "hello": "Une courte réponse texte",
         "api": "Un petit objet JSON construit à partir de l'adresse",
@@ -206,7 +206,7 @@
   },
   "benchmarks": {
     "title": "Benchmarks",
-    "description": "La vitesse à laquelle kscript serve répond aux pages web face à PHP, FastAPI, Node.js et Go : tous les résultats, la méthode et les petits caractères.",
+    "description": "La vitesse à laquelle kscript serve répond aux pages web face à PHP, FastAPI et Node.js : tous les résultats, la méthode et les petits caractères.",
     "lede": "Tous les résultats du dernier passage de <a href=\"{code}\">benchmarks/web</a> : les trois mêmes pages servies tour à tour par chaque serveur sur une seule machine, mesurées avec wrk.",
     "page_kicker": "Mesuré le {date}",
     "setups": "Comment chaque serveur a été configuré",
@@ -215,7 +215,7 @@
     "results": "Tous les résultats du test",
     "server": "Serveur",
     "memory": "Mémoire",
-    "table_key": "Requêtes par seconde, avec sous chaque chiffre le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient les processus du serveur à la fin du test.",
+    "table_key": "Requêtes par seconde, avec sous chaque chiffre le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient ensemble tous les processus du serveur à la fin du test, avec le nombre de processus en dessous : KScript est un seul processus, tandis que Node.js en cluster lance un processus de travail par cœur, plus celui qui les démarre. « Meilleur » signale dans chaque colonne le plus de requêtes par seconde, le temps au 99e centile le plus bas et la mémoire la plus faible.",
     "how": "Comment il a été lancé",
     "when": "Date",
     "machine": "Machine",
@@ -224,10 +224,13 @@
     "fine_print": "Les petits caractères",
     "legal_synthetic": "Ces chiffres proviennent d'une seule exécution de tests synthétiques sur trois petites pages, avec le générateur de charge sur la même machine que le serveur. Ils ne garantissent en rien les performances d'une application réelle. Les résultats varient selon le matériel, le système d'exploitation, les réglages, le réseau et la charge : mesurez votre propre application avant de vous y fier.",
     "legal_fair": "Chaque serveur a été configuré comme sa propre documentation le recommande pour la production, avec les réglages indiqués ci-dessus. <a href=\"{code}\">Tout le code et les réglages sont publics</a> : chacun peut les vérifier ou relancer le test. Si vous pensez qu'un serveur est configuré de manière injuste, <a href=\"{issues}\">ouvrez un ticket</a> et nous l'examinerons puis relancerons le test.",
-    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx et les autres noms cités ici sont des marques de leurs propriétaires respectifs. Ils ne sont nommés que pour comparer à conditions égales, sans aucune approbation ni lien avec leurs propriétaires.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, nginx et les autres noms cités ici sont des marques de leurs propriétaires respectifs. Ils ne sont nommés que pour comparer à conditions égales, sans aucune approbation ni lien avec leurs propriétaires.",
     "variant": {
       "cluster": "un processus par cœur",
       "single": "un processus"
-    }
+    },
+    "best": "Meilleur",
+    "processes_one": "1 processus",
+    "processes_many": "{count} processus"
   }
 }
