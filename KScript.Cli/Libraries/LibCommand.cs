@@ -52,6 +52,12 @@ namespace KScript.Cli
                 error.WriteLine(Usage);
                 return ExitCodes.Usage;
             }
+            // Providers have their own command, and a section of kscript.json of their own.
+            if (source?.Provider == true)
+            {
+                error.WriteLine($"{source.Name} is a provider: kscript lib add no longer installs providers. Run kscript provider add {source.Name}.");
+                return ExitCodes.Usage;
+            }
             try
             {
                 ProjectConfig project = ProjectConfig.FindAndLoad(workingDirectory);
@@ -77,7 +83,7 @@ namespace KScript.Cli
                     if (project.Libraries.Count == 0) output.WriteLine("No project libraries to restore.");
                 }
                 else if (update)
-                    Update(client, project, libraryFolder, input, version, output).GetAwaiter().GetResult();
+                    Update(client, project, project.Libraries, LibraryDependency.LibrariesTable, libraryFolder, input, version, output).GetAwaiter().GetResult();
                 else
                 {
                     bool bareName = source.Named && input == source.Name;
@@ -172,7 +178,7 @@ namespace KScript.Cli
             {
                 if (!TryParseDirect(url, out var parsed) || parsed.Url != url || !eligible(parsed.Repository)) return null;
                 if (parsed.IsRoot) return parsed with { RootPackageName = name };
-                return parsed.Ref == "HEAD" && (parsed.Folder == LibrariesFolder + "/" + name || parsed.Folder == ProvidersFolder + "/" + name) ? parsed : null;
+                return parsed.Ref == "HEAD" && parsed.Folder == LibrariesFolder + "/" + name ? parsed : null;
             }
 
             internal static bool TryParse(string input, out Source source)
@@ -235,7 +241,7 @@ namespace KScript.Cli
             {
                 if (!project.Libraries.TryGetValue(candidate.Name, out var dependency)) continue;
                 var pinned = Source.FromDependency(dependency);
-                if (bareName || pinned.Url == candidate.Url || source.Named && (pinned.IsRoot || pinned.Provider) && pinned.Repository == source.Repository
+                if (bareName || pinned.Url == candidate.Url || source.Named && pinned.IsRoot && pinned.Repository == source.Repository
                     || await RootReferencesPin(client, candidate, pinned, dependency.Commit))
                 {
                     if (!bareName && source.Named && pinned.IsRoot) pinned = pinned with { RootPackageName = candidate.Name };
@@ -300,15 +306,14 @@ namespace KScript.Cli
             }
             if (project.Libraries.ContainsKey(source.Name)) throw Conflict(source.Name);
             try { return await InstallRelease(client, source, commit, version, libraryFolder, project.SiteRoot, output, requested, requireCommit: false); }
-            catch (MissingCatalogEntry) when (source.Named && !source.Provider)
+            catch (MissingCatalogEntry) when (source.Named)
             {
-                // owner/repo@roots: a package declared at the repository's root, else a provider (providers/docker/).
+                // owner/repo@roots: a package declared at the repository's root.
                 var root = source with { Folder = "", RootPackageName = source.Name };
                 if (!await PublisherRootMatches(client, root, source.Name, commit))
                 {
-                    var provider = source with { Folder = ProvidersFolder + "/" + source.Name };
-                    try { return await InstallRelease(client, provider, commit, version, libraryFolder, project.SiteRoot, output, provider.Url, requireCommit: false); }
-                    catch (MissingCatalogEntry) { }
+                    if (await PublishesProvider(client, source.Repository, commit, source.Name))
+                        throw new IOException($"{source.Name} is a provider, not a library. Run kscript provider add {source.Name}.");
                     throw;
                 }
                 return await InstallRelease(client, root, commit, version, libraryFolder, project.SiteRoot, output, root.Url, requireCommit: true);

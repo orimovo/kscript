@@ -922,6 +922,21 @@ namespace KScript.Pages
         internal static Task WriteTextAsync(HttpResponse response, string text)
         {
             if (string.IsNullOrEmpty(text)) return Task.CompletedTask;
+            if (response.ContentLength == null && System.Text.Ascii.IsValid(text))
+            {
+                // Most pages are all ASCII: one byte a character, copied across a piece at a time, with no count first.
+                response.ContentLength = text.Length;
+                var writer = response.BodyWriter;
+                for (int from = 0; from < text.Length;)
+                {
+                    Span<byte> span = writer.GetSpan(Math.Min(text.Length - from, 16 * 1024));
+                    int take = Math.Min(span.Length, text.Length - from);
+                    System.Text.Ascii.FromUtf16(text.AsSpan(from, take), span, out int written);
+                    writer.Advance(written);
+                    from += written;
+                }
+                return writer.FlushAsync().AsTask();
+            }
             response.ContentLength ??= Encoding.UTF8.GetByteCount(text);
             Encoding.UTF8.GetBytes(text.AsSpan(), response.BodyWriter);
             return response.BodyWriter.FlushAsync().AsTask();

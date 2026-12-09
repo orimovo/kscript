@@ -171,6 +171,9 @@ namespace KScript.Projects
         /// <summary>The source libraries installed by this project, keyed by directory name.</summary>
         public IReadOnlyDictionary<string, LibraryDependency> Libraries { get; private set; } = System.Collections.ObjectModel.ReadOnlyDictionary<string, LibraryDependency>.Empty;
 
+        /// <summary>The providers kscript provider add installed, by namespace/name (kscript/docker).</summary>
+        public IReadOnlyDictionary<string, LibraryDependency> Providers { get; private set; } = System.Collections.ObjectModel.ReadOnlyDictionary<string, LibraryDependency>.Empty;
+
         /// <summary>
         /// Where the project's extension files are: folders (everything inside, subfolders too) or globs, relative
         /// to kscript.json. Their <c>extend date { fn ... }</c> blocks apply to every script in the project, as if
@@ -481,6 +484,9 @@ namespace KScript.Projects
                             break;
                         case "libraries":
                             config.Libraries = LibraryDependency.ReadAll(doc.RootElement);
+                            break;
+                        case "providers":
+                            config.Providers = LibraryDependency.ReadAll(doc.RootElement, LibraryDependency.ProvidersTable);
                             break;
                         case "name":
                             config.Name = String(prop.Value, "name", config);

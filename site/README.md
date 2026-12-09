@@ -50,7 +50,7 @@ All of that is the `production` environment,
 [`environments/production.kscript`](environments/production.kscript): the site
 runs in Docker, `Nginx` (with `_deploy/nginx.conf`) is in front, and `Server`
 deploys it to `/opt/kscript-site`. The providers are installed in `providers/`
-(`kscript lib add docker`, `server`, `nginx`), and `kscript.json` pins the
+(`kscript provider add docker`, `server`, `nginx`), and `kscript.json` pins the
 KScript release the image runs.
 
 ```sh

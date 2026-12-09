@@ -17,7 +17,7 @@ namespace KScript.Tests
         }
 
         /// <summary>
-        /// kscript make docker and make project --docker install providers with kscript lib add: in the suite, a fake
+        /// kscript make docker and make project --docker install providers with kscript provider add: in the suite, a fake
         /// GitHub serves them (<see cref="FakeProviders"/>), so no test reaches the network.
         /// </summary>
         [System.Runtime.CompilerServices.ModuleInitializer]

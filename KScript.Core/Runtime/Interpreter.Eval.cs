@@ -1176,6 +1176,17 @@ namespace KScript.Runtime
             double count = NumberRange.CountOf(start, end, step, range.Inclusive);
             if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
             var list = new List<object>((int)Math.Ceiling(Math.Max(0, count)));
+            if (step is 1 or -1 && count >= 1 && start == Math.Floor(start) && !(start == 0 && double.IsNegative(start))
+                && Math.Min(start, start + (count - 1) * step) >= Boxes.Low && Math.Max(start, start + (count - 1) * step) < Boxes.High)
+            {
+                // (1..=100): every number already has its shared box, so they are copied across with no arithmetic.
+                int n = (int)count, first = (int)start - Boxes.Low, direction = (int)step;
+                System.Runtime.InteropServices.CollectionsMarshal.SetCount(list, n);
+                Span<object> items = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
+                object[] boxes = Boxes.Numbers;
+                for (int i = 0; i < n; i++) items[i] = boxes[first + i * direction];
+                return list;
+            }
             // Small whole numbers share one box each (see Boxes).
             for (int i = 0; i < count; i++) list.Add(Boxes.Of(start + i * step));
             return list;

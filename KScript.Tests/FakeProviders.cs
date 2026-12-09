@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace KScript.Tests;
 
 /// <summary>
-/// GitHub as kscript lib add sees it, with library-sources.json listing one stand-in repository that publishes the
+/// GitHub as kscript provider add sees it, with library-sources.json naming one stand-in repository as the kscript namespace, which publishes the
 /// providers the Docker kit installs: docker, postgres and mysql, each a small stand-in with the fields the generated
 /// environment gives it.
 /// </summary>
@@ -30,7 +30,7 @@ internal sealed class FakeProviders : HttpMessageHandler
         string path = request.RequestUri.AbsolutePath;
         var response = new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("") };
         if (request.RequestUri.AbsoluteUri == LibrarySources.LiveUrl)
-            response = Ok(new StringContent(JsonSerializer.Serialize(new { repositories = new[] { Repository } })));
+            response = Ok(new StringContent(JsonSerializer.Serialize(new { repositories = new[] { Repository }, namespaces = new { kscript = Repository } })));
         else if (request.RequestUri.Host == "api.github.com" && path == "/repos/" + Repository + "/commits/HEAD")
             response = Ok(new StringContent(JsonSerializer.Serialize(new { sha = Sha })));
         else if (request.RequestUri.Host == "api.github.com" && path.StartsWith("/repos/" + Repository + "/contents/providers/", StringComparison.Ordinal)

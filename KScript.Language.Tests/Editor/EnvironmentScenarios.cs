@@ -64,7 +64,7 @@ namespace KScript.Language.Tests.Editor
                 yield return Script($"environment-provider-flag-after-not-{spacing}", Flagged($"Docker(not{(s == "" ? " " : s)}‸)", s), Completes("mount"));
                 // A provider the project hasn't installed says how to install it, and its flag isn't a stray word too.
                 yield return Script($"environment-provider-not-installed-{spacing}", Environment($"$setup->run(in:{s}Docker(mount)‸)", s),
-                    Expect.All(Reports(DiagnosticCodes.UnknownCommand, message: "This project has no provider called Docker. Install it with kscript lib add docker"),
+                    Expect.All(Reports(DiagnosticCodes.UnknownCommand, message: "This project has no provider called Docker. Install it with kscript provider add docker"),
                         DoesNotReport(DiagnosticCodes.BareIdentifier)));
                 yield return Script($"environment-provider-flag-unknown-{spacing}", Flagged($"Docker({s}mounted‸)", s), ReportsError());
 
