@@ -17,8 +17,8 @@ namespace KScript.Http
         /// program's runtime configuration, as KScriptApp sets it): then work runs where it is, with no hop to another
         /// thread and back.
         /// </summary>
-        internal static readonly bool PoolStacksBig = Environment.GetEnvironmentVariable("KSCRIPT_BIG_STACK_THREADS") != "1"
-            && AppContext.GetData("System.Threading.DefaultStackSize") is { } size && long.TryParse(size.ToString(), out long bytes) && bytes >= StackSize;
+        internal static readonly bool PoolStacksBig =
+            AppContext.GetData("System.Threading.DefaultStackSize") is { } size && long.TryParse(size.ToString(), out long bytes) && bytes >= StackSize;
 
         /// <summary>How long a spare thread waits for work before it ends.</summary>
         private static readonly TimeSpan Linger = TimeSpan.FromSeconds(30);
