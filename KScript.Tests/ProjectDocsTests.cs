@@ -228,7 +228,7 @@ public sealed class ProjectDocsTests : IDisposable
         Assert.Null(config.Serve.DocsPort);
         Assert.Contains("serve.docs should be true or false.", config.Warnings);
         Assert.Contains("serve.docs_port should be a number from 1 to 65535.", config.Warnings);
-        Assert.Contains("unknown setting 'serve.nope' (expected root, public, port, host, docs, docs_port, docker or https).", config.Warnings);
+        Assert.Contains("unknown setting 'serve.nope' (expected root, public, port, host, docs, docs_port, docker, https or restart).", config.Warnings);
     }
 
     [Fact]

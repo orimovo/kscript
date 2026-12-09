@@ -565,6 +565,22 @@ namespace KScript.Runtime
 
         public static PackageRegistry Default => DefaultInstance.Value;
 
+        /// <summary>
+        /// The built-in package that adds each kind of log provider, so a type named in logging.providers is found
+        /// without loading every package. A test checks it against what the packages register.
+        /// </summary>
+        internal static readonly IReadOnlyDictionary<string, string> LogProviderPackages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["http"] = "KScript.Net",
+            ["sentry"] = "KScript.Net",
+            ["mail"] = "KScript.Mail",
+        };
+
+        /// <summary>The log provider type a built-in package adds, by name, or null.</summary>
+        public LogProviderType LogProvider(string type) =>
+            LogProviderPackages.TryGetValue(type, out string package) && Get(package) is KScriptPackage found
+            && found.LogProviders.TryGetValue(type, out LogProviderType provider) ? provider : null;
+
         /// <summary>The tables of a script that has imported nothing yet; the tables every set of imports leads to hang off it.</summary>
         internal PackageTables Tables { get; } = new PackageTables();
 

@@ -398,7 +398,8 @@ Projects pinned to an older version keep it until they run `kscript lib update`,
     "port": 8080,         // --port and --host on the command line still win
     "host": "localhost",
     "docs": true,         // also serve the docs, with a page about this project (see docs/web.md)
-    "https": { "cert": "certs/fullchain.pem", "key": "certs/privkey.pem" } // also serve HTTPS (see docs/web.md#https)
+    "https": { "cert": "certs/fullchain.pem", "key": "certs/privkey.pem" }, // also serve HTTPS (see docs/web.md#https)
+    "restart": "on_failure" // start the site again after a crash; the default in production (see docs/http.md)
   },
   "http": {
     "middleware": ["log"],                     // routes, middleware and their settings (see docs/http.md)

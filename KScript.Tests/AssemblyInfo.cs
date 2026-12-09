@@ -25,8 +25,12 @@ namespace KScript.Tests
 
         /// <summary>Internal errors the suite makes on purpose keep their crash reports in the temp folder, not the home folder.</summary>
         [System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void KeepCrashReportsInTemp() =>
+        internal static void KeepCrashReportsInTemp()
+        {
             KScript.Runtime.CrashReports.Folder = Path.Combine(Path.GetTempPath(), "kscript-tests-crash-reports");
+            // A test that reports an unhandled error must not end the test run.
+            KScript.Program.EndOnUnhandled = false;
+        }
 
         /// <summary>Passwords are hashed at the lowest cost, as kscript test does, so the tests that hash take milliseconds.</summary>
         [System.Runtime.CompilerServices.ModuleInitializer]

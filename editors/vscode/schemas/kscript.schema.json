@@ -159,6 +159,7 @@
         "host": { "type": "string", "default": "localhost", "description": "localhost, an IP address to listen on, or * for every address." },
         "docs": { "type": "boolean", "default": false, "description": "Also serve the KScript docs, with a page about this project's routes, functions and types, on localhost while you work (like kscript serve --with-docs). Never on for compiled programs or the production environment." },
         "docs_port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 4180, "description": "The port the docs are served on. Without it, 4180, or a free port if that is in use." },
+        "restart": { "type": "string", "enum": ["on_failure", "no"], "description": "on_failure runs the site in a process of its own and starts it again if it crashes (the default in production); no serves in kscript serve's own process (the default elsewhere)." },
         "https": {
           "type": ["boolean", "object"],
           "description": "Also serve HTTPS, on its own port next to the plain one. true uses a development certificate kscript makes for localhost (never in production); an object names your certificate. kscript serve --https and --no-https win.",

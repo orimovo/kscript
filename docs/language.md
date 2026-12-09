@@ -1015,12 +1015,17 @@ Levels are `trace`, `debug`, `info`, `warn`, `error` and `fatal`. **Providers** 
       "providers": [
         { "type": "console", "level": "warn" },                  // stderr, coloured at a terminal; stream: stdout, format: json, time: HH:mm:ss.fff
         { "type": "file", "path": "logs/app.log", "format": "json" }, // text, or json lines; roll: daily writes app-2026-11-20.log
+        { "type": "http", "url": "https://hooks.example.com/logs" },   // posts entries as a JSON array, batch at a time (20)
+        { "type": "sentry", "level": "error" },                  // each entry as a Sentry event; the DSN from SENTRY_DSN
+        { "type": "mail", "level": "error", "to": "ops@example.com" }, // one email at most every 5 minutes (every: 5m)
         { "fn": "notify", "level": "error" }                     // a fn in the script, called with each entry
       ]
     }
   }
 }
 ```
+
+`http` and `sentry` come from KScript.Net and `mail` from KScript.Mail, so a script that logs to them imports that package. `kscript serve` also sends every failed request to these providers, without an import, as an `error` entry in the `http` category (see [Hearing about errors](http.md#hearing-about-errors)).
 
 `log_provider(…)` adds one from a script, with the same options (`replace` removes the ones already set up, including the default console one). A `memory` provider keeps entries for `$log->entries()`, which is handy in tests. Entries that a provider holds back, such as an http batch, are sent when the script ends or on `$log->flush()`. A provider that fails is reported once on stderr, and the others carry on.
 

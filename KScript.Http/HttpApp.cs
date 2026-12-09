@@ -668,7 +668,7 @@ namespace KScript.Http
             catch (KScriptException ex)
             {
                 keep = false;
-                return ToPage(Failure(ctx, ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), method);
+                return Failed(ToPage(Failure(ctx, ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), method), ex);
             }
             catch (PageException ex) when (StatusError(ex) is KScriptException inner)
             {
@@ -678,7 +678,7 @@ namespace KScript.Http
             catch (PageException ex)
             {
                 keep = false;
-                return ToPage(Failure(ctx, (ex.Location != null ? ex.Location + ": " : string.Empty) + ex.Message), method);
+                return Failed(ToPage(Failure(ctx, (ex.Location != null ? ex.Location + ": " : string.Empty) + ex.Message), method), ex);
             }
             catch
             {
@@ -733,6 +733,13 @@ namespace KScript.Http
         private HttpResponse StatusAnswer(RequestContext ctx, ScriptMap request, KScriptException ex, int status) =>
             status == 401 && ex.Message == Policies.SignIn && BuiltInMiddleware.SignIn(ctx, request) is HttpResponse signIn
                 ? signIn : ErrorAnswer(ctx, ex, status);
+
+        /// <summary>Marks an answer as the site's failure, so the server reports it (and, in production, shows _500.html).</summary>
+        private static PageResult Failed(PageResult page, Exception ex)
+        {
+            page.Failure = ex;
+            return page;
+        }
 
         private HttpResponse Failure(RequestContext ctx, string message)
         {
@@ -1005,7 +1012,7 @@ namespace KScript.Http
         }
 
         private PageResult ErrorPage(KScriptException ex) =>
-            PageServer.ErrorPage(new PageException(ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), !PageSite.HideErrorDetails);
+            Failed(PageServer.ErrorPage(new PageException(ex.Location != null ? $"{ex.Location}: {ex.Message}" : ex.Message), !PageSite.HideErrorDetails), ex);
 
         private KScript.Caching.CacheStore throttleStore;
 
