@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -466,6 +467,9 @@ namespace KScript.Pages
         /// null, the request goes to the site's pages and files. <paramref name="onStarted"/> gets the address once the
         /// server is listening.
         /// </summary>
+        /// <summary>True to serve with Kestrel rather than <see cref="LeanServer"/>: for tests that compare the two.</summary>
+        internal static bool UseKestrel;
+
         public static async Task<int> RunAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, Task<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null)
         {
             CliOutput cli = log == null ? null : new CliOutput(log);
@@ -481,6 +485,9 @@ namespace KScript.Pages
                 if (host == "localhost") o.ListenLocalhost(port);
                 else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port);
             });
+            // kscript serve's own HTTP/1.1 server answers in Kestrel's place (see LeanServer); Kestrel stays for tests
+            // that compare the two.
+            if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port));
 
             var app = builder.Build();
             using var reload = reloadRoot == null ? null : new BrowserReload(reloadRoot);
