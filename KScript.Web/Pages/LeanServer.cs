@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipelines;
@@ -50,6 +51,43 @@ namespace KScript.Pages
         private long nextId;
         private volatile bool stopping;
 
+        // The event loops connections are shared out to (null where there are none: they're Linux only), and the next
+        // one a connection goes to.
+        private LeanLoop[] loops;
+        private int nextLoop;
+
+        /// <summary>
+        /// Until when (Environment.TickCount64) requests are answered on the thread pool rather than on the loops. A
+        /// request that waits (on a database server or another site) would hold up every other connection on its loop,
+        /// so for a second after one has (see <see cref="KScript.Runtime.ServeLoad"/>), or after a loop has been held
+        /// by one request for longer than <see cref="HeldTooLong"/> (a wait nothing said was one), each request moves
+        /// to the pool first.
+        /// </summary>
+        internal long PoolUntil;
+
+        /// <summary>How long one request may keep a loop before requests move to the pool, in milliseconds.</summary>
+        private const long HeldTooLong = 20;
+
+        private Timer loopWatch;
+
+        /// <summary>Whether a request read on a loop should be answered on the thread pool instead.</summary>
+        internal bool AnswerOnPool()
+        {
+            long now = Environment.TickCount64;
+            return now < Volatile.Read(ref PoolUntil) || now - KScript.Runtime.ServeLoad.LastWait < 1000;
+        }
+
+        private void WatchLoops()
+        {
+            long now = Environment.TickCount64;
+            foreach (LeanLoop loop in loops)
+            {
+                long since = Volatile.Read(ref loop.BusySince);
+                if (since != 0 && now - since > HeldTooLong) Volatile.Write(ref PoolUntil, now + 1000);
+            }
+        }
+
+
         /// <summary>The server for <paramref name="host"/> ("localhost", "*" or an address) and <paramref name="port"/>.</summary>
         public LeanServer(string host, int port)
         {
@@ -90,6 +128,8 @@ namespace KScript.Pages
                 _ = AcceptAsync(socket, application);
             }
             clock = new Timer(_ => Tick(), null, 1000, 1000);
+            loops = LeanLoop.Start();
+            if (loops != null) loopWatch = new Timer(_ => WatchLoops(), null, HeldTooLong, HeldTooLong);
             return Task.CompletedTask;
         }
 
@@ -107,6 +147,11 @@ namespace KScript.Pages
                 catch (SocketException) { continue; }
                 socket.NoDelay = true;
                 var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application);
+                if (loops != null)
+                {
+                    try { connection.Waiter = loops[(int)((uint)Interlocked.Increment(ref nextLoop) % (uint)loops.Length)].Join(socket); }
+                    catch (Exception) { socket.Dispose(); continue; }
+                }
                 connections[connection.Id] = connection;
                 _ = connection.RunAsync();
             }
@@ -139,6 +184,14 @@ namespace KScript.Pages
             }
             foreach (Connection connection in connections.Values) connection.Abort();
             clock?.Dispose();
+            StopLoops();
+        }
+
+        private void StopLoops()
+        {
+            loopWatch?.Dispose();
+            if (loops == null) return;
+            foreach (LeanLoop loop in loops) loop.Stop();
         }
 
         public void Dispose()
@@ -147,6 +200,7 @@ namespace KScript.Pages
             foreach (Socket listener in listeners) listener.Dispose();
             foreach (Connection connection in connections.Values) connection.Abort();
             clock?.Dispose();
+            StopLoops();
         }
 
         /// <summary>The Date header, as bytes, made once a second rather than for every response.</summary>
@@ -186,6 +240,9 @@ namespace KScript.Pages
         {
             private readonly LeanServer server;
             private readonly Socket socket;
+
+            /// <summary>The connection's place on an event loop, or null when it uses .NET's sockets alone.</summary>
+            internal LeanLoop.Waiter Waiter;
             private readonly IHttpApplication<TContext> application;
 
             // Bytes read from the socket: [consumed, filled) is not yet used.
@@ -265,6 +322,8 @@ namespace KScript.Pages
                 if (closed) return;
                 closed = true;
                 try { aborted?.Cancel(); } catch (ObjectDisposedException) { }
+                // Off the loop before the socket closes, so its number is never armed again once another socket has it.
+                Waiter?.Close();
                 try { socket.Dispose(); } catch { }
             }
 
@@ -351,7 +410,7 @@ namespace KScript.Pages
                         watch = WatchAsync();
                     }
 
-                    await AnswerAsync().ConfigureAwait(false);
+                    await AnswerOnAsync().ConfigureAwait(false);
                     if (!keepAlive || stopRequested || closed)
                     {
                         await SendPendingAsync().ConfigureAwait(false);
@@ -368,9 +427,12 @@ namespace KScript.Pages
                         Task<int> read = watch;
                         watch = null;
                         await SendPendingAsync().ConfigureAwait(false);
-                        // Idle until the next request: the keep-alive limit applies, and a stop closes it now.
-                        Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
-                        if (stopRequested && !read.IsCompleted) return;
+                        if (!read.IsCompleted)
+                        {
+                            // Idle until the next request: the keep-alive timeout runs, and stopping closes it now.
+                            Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
+                            if (stopRequested) return;
+                        }
                         if (await read.ConfigureAwait(false) == 0) return;
                     }
                     // Pipelined requests already here are answered before anything is sent: one send for them all.
@@ -381,11 +443,43 @@ namespace KScript.Pages
                 }
             }
 
+            private ValueTask<int> SocketReceiveAsync(Memory<byte> into, CancellationToken cancel) =>
+                Waiter != null ? Waiter.ReceiveAsync(into, cancel) : socket.ReceiveAsync(into, SocketFlags.None, cancel);
+
+            private ValueTask<int> SocketSendAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel) =>
+                Waiter != null ? Waiter.SendAsync(bytes, cancel) : socket.SendAsync(bytes, SocketFlags.None, cancel);
+
+            /// <summary>
+            /// Answers the request: on this thread when it is a loop's and requests haven't been waiting lately,
+            /// otherwise on the thread pool (see <see cref="PoolUntil"/>).
+            /// </summary>
+            private async Task AnswerOnAsync()
+            {
+                LeanLoop loop = Waiter != null && !Thread.CurrentThread.IsThreadPoolThread ? Waiter.Loop : null;
+                if (loop == null)
+                {
+                    await AnswerAsync().ConfigureAwait(false);
+                    return;
+                }
+                if (server.AnswerOnPool())
+                {
+                    await Task.Yield();
+                    await AnswerAsync().ConfigureAwait(false);
+                    return;
+                }
+                // On the loop: the watch notices one request keeping it too long.
+                Volatile.Write(ref loop.BusySince, Environment.TickCount64 | 1);
+                Task answering;
+                try { answering = AnswerAsync(); }
+                finally { Volatile.Write(ref loop.BusySince, 0); }
+                await answering.ConfigureAwait(false);
+            }
+
             private async Task<int> WatchAsync()
             {
                 try
                 {
-                    int read = await socket.ReceiveAsync(input.AsMemory(filled), SocketFlags.None).ConfigureAwait(false);
+                    int read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
                     if (read == 0) Gone();
                     filled += read;
                     return read;
@@ -431,7 +525,7 @@ namespace KScript.Pages
                 int read;
                 try
                 {
-                    read = await socket.ReceiveAsync(input.AsMemory(filled), SocketFlags.None).ConfigureAwait(false);
+                    read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
                 }
                 catch (Exception) when (closed)
                 {
@@ -738,7 +832,7 @@ namespace KScript.Pages
                     else
                     {
                         Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
-                        read = await socket.ReceiveAsync(destination[..want], SocketFlags.None, cancel).ConfigureAwait(false);
+                        read = await SocketReceiveAsync(destination[..want], cancel).ConfigureAwait(false);
                         Volatile.Write(ref Deadline, 0);
                         if (read == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
                     }
@@ -1134,7 +1228,7 @@ namespace KScript.Pages
                     int sent;
                     try
                     {
-                        sent = await socket.SendAsync(bytes, SocketFlags.None, cancel).ConfigureAwait(false);
+                        sent = await SocketSendAsync(bytes, cancel).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
                     {
@@ -1373,7 +1467,7 @@ namespace KScript.Pages
                 if (closed) return 0;
                 try
                 {
-                    return await socket.ReceiveAsync(destination, SocketFlags.None, cancel).ConfigureAwait(false);
+                    return await SocketReceiveAsync(destination, cancel).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
                 {

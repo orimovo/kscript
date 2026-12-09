@@ -135,6 +135,8 @@ namespace KScript.Http
         /// <summary>Answers one event of a socket, with the request's time limit (http.timeout), on a warm worker.</summary>
         internal async Task DispatchAsync(SocketConnection socket, string kind, string text)
         {
+            // A socket's reads finish on the server's connection loop; the script runs off it, so other connections keep moving.
+            if (!Thread.CurrentThread.IsThreadPoolThread) await Task.Yield();
             using RequestDeadline deadline = RequestDeadline.Start(Settings.Timeout, kind == Close ? CancellationToken.None : socket.Aborted.Token);
             try
             {

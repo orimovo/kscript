@@ -73,6 +73,67 @@ public sealed class LeanServerTests
     }
 
     [Fact]
+    public async Task Stopping_closes_a_kept_alive_connection_waiting_for_its_next_request()
+    {
+        int port = TestServer.FreePort();
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<IServer>(new LeanServer("127.0.0.1", port));
+        WebApplication app = builder.Build();
+        app.Run(Hello);
+        await app.StartAsync();
+        using var client = new TcpClient();
+        await client.ConnectAsync("127.0.0.1", port);
+        NetworkStream stream = client.GetStream();
+        await stream.WriteAsync(Encoding.UTF8.GetBytes("GET /one HTTP/1.1\r\nHost: x\r\n\r\n"));
+        var buffer = new byte[1024];
+        Assert.True(await stream.ReadAsync(buffer) > 0);
+
+        // The connection is idle, kept alive for a next request that never comes: stopping mustn't wait for it.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await app.StopAsync();
+        await app.DisposeAsync();
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Stopping took {watch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task Many_connections_at_once_each_get_all_their_answers_including_large_ones()
+    {
+        int port = TestServer.FreePort();
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<IServer>(new LeanServer("127.0.0.1", port));
+        WebApplication app = builder.Build();
+        // Every fifth answer is 2 MB: more than a socket's buffer, so sending it waits for the client to read.
+        app.Run(http =>
+        {
+            int size = http.Request.Path.Value.EndsWith("/big") ? 2 * 1024 * 1024 : 5;
+            http.Response.ContentLength = size;
+            return http.Response.Body.WriteAsync(new byte[size]).AsTask();
+        });
+        await app.StartAsync();
+        try
+        {
+            using var handler = new SocketsHttpHandler { MaxConnectionsPerServer = 40 };
+            using var http = new HttpClient(handler);
+            var clients = Enumerable.Range(0, 40).Select(async client =>
+            {
+                long total = 0;
+                for (int i = 0; i < 15; i++)
+                    total += (await http.GetByteArrayAsync($"http://127.0.0.1:{port}/{client}/{i}/{(i % 5 == 4 ? "big" : "small")}")).Length;
+                return total;
+            });
+            long[] totals = await Task.WhenAll(clients);
+            Assert.All(totals, total => Assert.Equal(3L * 2 * 1024 * 1024 + 12 * 5, total));
+        }
+        finally
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task Pipelined_requests_are_answered_in_order()
     {
         string answer = await Exchange(Hello,
