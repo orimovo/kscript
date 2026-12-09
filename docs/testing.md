@@ -293,6 +293,33 @@ test(name: 'adding a task clears the box') {
 
 samples/task-board has a page whose buttons are all handler shorthands, with a test for each.
 
+### Sockets
+
+`@connect(path)` (from KScript.Http) opens a WebSocket to one of the project's [Socket routes](http.md#websockets), as a browser would: the handshake goes through the route's middleware, and its `open:` function runs. `->send(value)` sends a message and answers it there and then, so what the server sent back is already in `.received` on the next line. `->close()` closes it, and the route's `close:` function runs.
+
+- `.received` lists every message the server sent this client, oldest first, as text. `->convert(from: json)` reads a JSON one.
+- `.status` is 101 once the socket opened, or the status that refused it, such as 401, with the refusal's text in `.body`.
+- `.is_open`, `.close_code` and `.close_reason` say whether it is open, and how it closed.
+
+Two clients in one test talk to each other, so a test can check what a broadcast reaches. `@acting_as()` signs the socket in, and `@connect(path, { headers: {...} })` sends headers of its own:
+
+```kscript
+import KScript.Http
+
+test(name: 'a message reaches the rest of the room') {
+  $ada = @connect('/chat/lobby')
+  $bob = @connect('/chat/lobby')
+  $ada->send('hello')
+  expect($bob.received->last(), contains: 'hello')
+}
+
+test(name: 'only signed-in people can connect') {
+  expect(@connect('/board/1').status, equals: 401)
+}
+```
+
+samples/chat tests a chat room this way.
+
 ## Running tests
 
 `kscript test` with no paths runs every test file in the current project: the folder of the nearest `kscript.json`, or the current folder if there isn't one. Folders whose names start with `.`, and `node_modules`, `bin` and `obj`, are skipped. You may also name folders and files, or pick tests by name:

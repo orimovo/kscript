@@ -236,5 +236,78 @@ namespace KScript.Language.Tests
             Assert.Contains("Resource", labels);
             Assert.Contains("Group", labels);
         }
+
+        private static List<string> CompletionsAt(string text, string file)
+        {
+            int offset = text.IndexOf('‸');
+            DocumentAnalysis analysis = Service.Analyze(text.Remove(offset, 1), Path.Combine(Site, file));
+            return Service.GetCompletions(analysis, offset).Select(i => i.Label).ToList();
+        }
+
+        private const string ChatController = "import KScript.Http\n\nfn join(socket, room: string) {\n  $socket->join($room)\n}\n\nfn say(socket, message: string) => $message\n";
+
+        [Fact]
+        public void A_socket_route_and_its_functions_are_clean()
+        {
+            // socket needs no type in a socket's function (no KS6007), and the path gives room.
+            // With no route file around it, only the waiting-for-a-route warning (KS6002) is expected, which WithoutUnused drops.
+            TestHelpers.AssertClean(TestHelpers.WithoutUnused(Analyzer.Analyze(ChatController, Path.Combine(Site, "controllers", "chat.kscript"), Files)));
+            TestHelpers.AssertClean(Analyzer.Analyze(
+                "import KScript.Http\n\nfn join(socket, room: string) => $socket->join($room)\n\nfn say(socket, room: string, message: string, request: map) => \"{$room} {$request.path} {$socket.id}: {$message}\"\n\nRoutes {\n  Socket(path: /chat/{room}, open: @join, message: @say, where: { room: slug })\n}\n",
+                Path.Combine(Site, "routes.kscript"), Files));
+        }
+
+        [Fact]
+        public void A_socket_function_must_get_its_parameters_from_the_path()
+        {
+            DocumentAnalysis a = Analyzer.Analyze(
+                "import KScript.Http\n\nfn join(socket, room: string) => $socket->join($room)\n\nRoutes {\n  Socket(path: /chat, open: @join)\n}\n",
+                Path.Combine(Site, "routes.kscript"), Files);
+            Diagnostic d = Assert.Single(a.Diagnostics, x => x.Code == DiagnosticCodes.InvalidAttributeValue);
+            Assert.Contains("needs room, but the path /chat doesn't give it", d.Message);
+            Assert.Contains("A socket's functions are also given socket, message and request.", d.Message);
+        }
+
+        [Theory]
+        [InlineData("open: @misisng")]
+        [InlineData("message: @nothing_here")]
+        public void A_socket_function_that_does_not_exist_is_reported(string handler)
+        {
+            DocumentAnalysis a = Analyzer.Analyze("import KScript.Http\n\nRoutes {\n  Socket(path: /chat, " + handler + ")\n}\n", Path.Combine(Site, "routes.kscript"), Files);
+            Assert.Contains(a.Diagnostics, d => d.Code == DiagnosticCodes.UndefinedFunction);
+        }
+
+        [Fact]
+        public void The_socket_parameter_offers_the_socket_methods_and_fields()
+        {
+            List<string> methods = CompletionsAt("import KScript.Http\n\nfn join(socket, room: string) {\n  $socket->‸\n}\n", Path.Combine("controllers", "chat.kscript"));
+            Assert.Contains("send", methods);
+            Assert.Contains("join", methods);
+            Assert.Contains("leave", methods);
+            Assert.Contains("close", methods);
+            List<string> fields = CompletionsAt("import KScript.Http\n\nfn join(socket, room: string) {\n  echo $socket.‸\n}\n", Path.Combine("controllers", "chat.kscript"));
+            Assert.Contains("data", fields);
+            Assert.Contains("rooms", fields);
+            Assert.Contains("is_open", fields);
+        }
+
+        [Fact]
+        public void Socket_is_offered_inside_routes_with_its_arguments()
+        {
+            Assert.Contains("Socket", CompletionsAt("import KScript.Http\n\nRoutes {\n  Sock‸\n}\n", "routes.kscript"));
+            List<string> arguments = CompletionsAt("import KScript.Http\n\nRoutes {\n  Socket(path: /chat, ‸)\n}\n", "routes.kscript");
+            Assert.Contains("open", arguments);
+            Assert.Contains("message", arguments);
+            Assert.Contains("close", arguments);
+            Assert.Contains("middleware", arguments);
+        }
+
+        [Fact]
+        public void A_test_client_offers_its_methods()
+        {
+            List<string> labels = CompletionsAt("import KScript.Http\n\n$client = @connect('/chat')\n$client->‸\n", Path.Combine("tests", "chat.test.kscript"));
+            Assert.Contains("send", labels);
+            Assert.Contains("close", labels);
+        }
     }
 }
