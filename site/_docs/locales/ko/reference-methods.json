@@ -1822,6 +1822,7 @@
 "_bhy5DdawGE4lN6NOJ9WAA":"<a href=\"#m-remove\">-&gt;remove</a>",
 "_cO1-Iz_eSgMGzfbhCWzpz":"<a class=\"anchor\" href=\"#m-type\">#</a><code><span class=\"recv\">any</span>-&gt;<span class=\"name\">type</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/string.html\">string</a></span>",
 "_d3myOnDxyis6b6JZyOKm6":"<a class=\"anchor\" href=\"#m-value\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">value</span>(<span class=\"param\">column: Self.fields</span>)</code> <span class=\"returns\">→ <span class=\"type\">Self[column]</span></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
+"_dOmTVnRIniw8-yJkj7GZh":"숫자를 숫자 형식으로 서식화합니다(기본값 N0: 1,234. 소수 두 자리는 N2, 패턴으로 0.00 또는 #,##0).",
 "_ecAYnAdEaBmZGoyrH3uiZ":"정확히 일치하는 접두사, 접미사 또는 둘 다를 있는 경우에 한해 제거한 텍스트예요: 'v1.2'-&gt;strip(prefix: 'v'), 'a.txt'-&gt;strip(suffix: '.txt').",
 "_f9dcF49Rbqb3dRoxsq0Nb":"<code>etag</code>은 응답 본문의 해시로 응답에 태그를 붙이고, <code>etag_from: $value</code>는 지정한 값의 해시로 태그를 붙입니다. 예를 들어 레코드의 <code>updated_at</code> 같은 값이 해당합니다. <code>weak</code>는 태그를 약한(weak) 태그로 지정합니다. 이미 그 버전을 가지고 있는 브라우저는 본문 없이 <code>304</code>를 받습니다.",
 "_hEGStHvnu5KAG14L_R2Ev":"<a class=\"anchor\" href=\"#m-filter\">#</a><code><span class=\"recv\">set</span>-&gt;<span class=\"name\">filter</span>(<span class=\"param\">fn(item)</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/set.html\">set</a></span>",

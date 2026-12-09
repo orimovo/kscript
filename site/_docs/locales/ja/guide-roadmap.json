@@ -1,6 +1,7 @@
 {
 "--nDPriZrbzXPrvIrK7vS2":"フォルダー全体。",
 "-d3rAH3OiHqzzrUZEeNxw1":"ロードマップ · KScript ドキュメント",
+"031XHBlroCXl67k2VClXhr":"<strong>今後さらにターゲットを追加。</strong> TypeScript ターゲットが安定すれば、同じ設計で Python、Go、Java も追加できます。各ターゲットは <code>--to</code> の背後にある個別のエミッターになります。",
 "10mLIoiEp2WZRuRJRhoDpl":"KScript.Queue は現在、ファイル、データベース、またはメモリにジョブを保存し、バッチ処理とジョブのミドルウェアに対応しています。次は Redis ドライバーです。",
 "1F488scq6LD4SLWkEuD2yQ":"<a href=\"../../guide/roadmap/converters-compiling-kscript-to-other-languages.html\" aria-current=\"page\">コンバーター: KScript を他の言語にコンパイル</a>",
 "1TXd5Q2YSdAOSSiKVTmbQz":"キューのための機能",
@@ -21,7 +22,6 @@
 "I9-DBzeBzYMAeLqqOLGC1z":"このページに以前記載されていたアイデアの一部は、既に実装されています:",
 "KMRkI7NgyiD5uBCxRpY6QH":"コンバーター: KScript を他の言語にコンパイル",
 "KZ2iGSrID7sByzVLq0Q1Pp":"<a href=\"../../guide/builtin-api-gaps.html\">組み込み API</a>: ルートの検出とローカライズされたルートラベル、および Web、コレクション、IO、データ、キャッシュ、テストにわたって挙げられていた未実装の部分。",
-"N7ZaVvVUunPUHfpC5JhxnL":"<strong>後の対象言語の追加。</strong> TypeScript 対象が安定したら、同じ設計で Python、C#、Go を追加できます。各対象は <code>--to</code> の背後にある独立したエミッターになります。",
 "PN_ya3axDZHlY6EtHnl9pX":"<a href=\"../../guide/roadmap/more-for-queues.html\">キューの機能強化</a>",
 "Pr46ll8-0-Ukpr9G0EPDt7":"<a href=\"../../guide/mail.html\">メール</a>: SMTP による <code>@send_mail</code>、ログまたはフェイクへの送信、<code>queue</code> によるキュー投入、テスト用の <code>@fake_mail()</code>。<code>kscript make auth</code> は、これを使用してパスワードリセットと <a href=\"../../guide/auth.html#email-verification\">メール確認</a>のリンクを送信します。",
 "RzLH3JqSZz8Av3dT7XxzwU":"<a href=\"#already-built\">ビルド済み</a>",

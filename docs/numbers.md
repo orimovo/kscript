@@ -33,7 +33,7 @@ Operators bind in this order, tightest first, so `2 + 3 * 4` is 14 because `*` b
 | 9 | `==` `!=` `===` `!==` | one per comparison: join more with `and` |
 | 10 | `not`, `and`, `or`, `??`, `a ? b : c` | |
 
-`%` and `%%` only differ when a sign is negative. The remainder keeps the sign of the left side, like C# and JavaScript. Mod takes the sign of the right side, so it wraps round: an hour before midnight is 23, not -1. Use `%%` for clocks, weekdays and positions in a list that wrap at the end:
+`%` and `%%` only differ when a sign is negative. The remainder keeps the sign of the left side, like JavaScript and Java. Mod takes the sign of the right side, so it wraps round: an hour before midnight is 23, not -1. Use `%%` for clocks, weekdays and positions in a list that wrap at the end:
 
 ```kscript
 $hour = 9 - 12                // -3 because 3 hours before 9
@@ -82,7 +82,7 @@ $week = $monday..=$monday + 6d // seven dates because ..= takes in the Sunday
 
 Like `..`, a range counts down when its end is below its start, so `3..=1` is `[3, 2, 1]` and `1..=0` is `[1, 0]`. To count up to a value that may be 0, as in `1..($count + 1)`, keep `..`, which gives no values when `$count` is 0.
 
-`^` isn't power in KScript (in C# and JavaScript it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
+`^` isn't power in KScript (in JavaScript and Java it is a bitwise operator), so `2 ^ 10` is an error whose fix writes `2 ** 10`.
 
 Bits are worked on with one method, `->bits()`, rather than symbols, because `&` and `|` are so easily mistaken for `and` and `or`. It takes one step at a time, on whole numbers:
 
