@@ -414,15 +414,9 @@ namespace KScript.Syntax.Markup
 
         private void SkipQuoted(char quote)
         {
-            int start = pos++;
-            while (pos < text.Length && text[pos] != quote)
-            {
-                if (Quotes.IsEscape(text, pos, text.Length, quote))
-                {
-                    pos++;
-                }
-                pos++;
-            }
+            int start = pos;
+            int close = Quotes.Close(text, start, text.Length);
+            pos = close < 0 ? text.Length : close;
             if (pos >= text.Length || ClosesAnotherString(start, pos))
             {
                 Error(new TextSpan(start, 1), DiagnosticCodes.MarkupSyntax, $"This string is missing its closing {quote}.");
@@ -487,6 +481,24 @@ namespace KScript.Syntax.Markup
             List<int> map = new List<int>();
             while (pos < text.Length && text[pos] != '"')
             {
+                if (text[pos] == '{' && Peek(1) != '{' && Quotes.InterpolationEnd(text, pos, text.Length) is int end and > 0)
+                {
+                    // A { } is code: a string inside it ("{ @dim("x {$y}") }") is kept as written, escapes and all.
+                    for (; pos <= end; pos++)
+                    {
+                        map.Add(pos);
+                        value.Append(text[pos]);
+                    }
+                    continue;
+                }
+                if (text[pos] == '{' && Peek(1) == '{')
+                {
+                    map.Add(pos);
+                    map.Add(pos + 1);
+                    value.Append("{{");
+                    pos += 2;
+                    continue;
+                }
                 if (text[pos] == '\\' && (Peek(1) == '"' || Peek(1) == '\\'))
                 {
                     map.Add(pos);
