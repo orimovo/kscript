@@ -656,14 +656,17 @@ namespace KScript.Runtime
             {
                 return EvaluateCore(node, scope, ctx);
             }
+            // Never true: notes the call in the error's call chain when the error is coming out of a function this called.
+            catch (Exception ex) when (CallChain.Passing(ex, node, ctx)) { throw; }
             catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
             {
                 ex.Offset = ctx.ToSource(PointAt(node, ex, ctx.Origin?.Value));
                 ex.OffsetModule = ctx.Module;
                 throw;
             }
-            catch (Exception ex) when (ex is not ControlSignal && ex is not KScriptException && Wrap(ex) is KScriptException wrapped)
+            catch (Exception ex) when (ex is not ControlSignal && ex is not KScriptException && Wrap(ex) is KScriptException found)
             {
+                KScriptException wrapped = InternalErrors.Naming(found, node);
                 wrapped.Offset = ctx.ToSource(PointAt(node, null, ctx.Origin?.Value));
                 wrapped.OffsetModule = ctx.Module;
                 throw wrapped;
@@ -924,7 +927,7 @@ namespace KScript.Runtime
                 case ErrorNode:
                     throw Fail(node, ctx, "This expression has a syntax error.", ErrorTypes.Syntax);
             }
-            throw Fail(node, ctx, $"Can't evaluate {node.GetType().Name}.");
+            throw Fail(node, ctx, "kscript can't work out this expression.", ErrorReport.InternalType);
         }
 
         /// <summary>

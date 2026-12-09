@@ -1632,4 +1632,47 @@ public sealed class DocsTests : IClassFixture<DocsTests.BuiltSite>
         Assert.Contains("Save the example as a .kscript file", Playground.Run("import KScript.Net", "kscript").Error);
         Assert.Contains("Save the example as a .ks.xml file", Playground.Run("<import package=\"KScript.Net\" />", "xml").Error);
     }
+
+    /// <summary>
+    /// Words that name what kscript is built on rather than what a person gets. Users read about one native program
+    /// that starts fast; how it is made is for docs/contributing.md, which the site leaves out.
+    /// </summary>
+    private static readonly Regex RuntimeNames = new Regex(@"\.NET|\bdotnet\b|DOTNET_|\bC#|Native AOT|NuGet|\bCLR\b|\bcsproj\b");
+
+    private static IEnumerable<string> RuntimeNamesIn(string where, string text) =>
+        RuntimeNames.Matches(text ?? string.Empty).Select(m => $"{where}: ...{text.Substring(Math.Max(0, m.Index - 40), Math.Min(text.Length - Math.Max(0, m.Index - 40), 80 + m.Length))}...");
+
+    [Fact]
+    public void The_docs_never_name_what_kscript_is_built_on()
+    {
+        var found = new List<string>();
+        foreach (DocPage page in Site.Value.Pages)
+        {
+            found.AddRange(RuntimeNamesIn(page.Path, page.Title));
+            found.AddRange(RuntimeNamesIn(page.Path, page.Description));
+            found.AddRange(RuntimeNamesIn(page.Path, page.Body));
+        }
+        foreach ((string file, string markdown) in GuideSources())
+            if (!DocsSite.NotGuides.ContainsKey(file.Replace("docs/", string.Empty))) found.AddRange(RuntimeNamesIn(file, markdown));
+        found.AddRange(RuntimeNamesIn("site/locales/en.json", File.ReadAllText(ScriptRunner.RepoFile("site", "locales", "en.json"))));
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
+    [Fact]
+    public void The_cli_never_names_what_kscript_is_built_on()
+    {
+        var found = new List<string>();
+        var usage = new StringWriter();
+        KScript.CliReference.PrintUsage(usage, "1.0.0");
+        found.AddRange(RuntimeNamesIn("kscript --help", usage.ToString()));
+        foreach (KScript.CliCommand command in KScript.CliReference.Commands)
+        {
+            var help = new StringWriter();
+            KScript.CliReference.PrintCommand(help, command);
+            found.AddRange(RuntimeNamesIn($"kscript help {command.Name}", help.ToString()));
+        }
+        foreach (EnvironmentVariables.Variable variable in EnvironmentVariables.All)
+            found.AddRange(RuntimeNamesIn(variable.Name, $"{variable.Default} {variable.Description} {variable.Example}"));
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
 }

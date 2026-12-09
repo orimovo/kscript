@@ -2,7 +2,7 @@
 
 ## Introduction
 
-KScript.UI lets a script open a native window on macOS, Windows or Linux. You describe the window's layout and its state in the script, and KScript draws it. There is nothing else to write: no Swift, C#, XAML or shell scripts.
+KScript.UI lets a script open a native window on macOS, Windows or Linux. You describe the window's layout and its state in the script, and KScript draws it. There is nothing else to write: no Swift, XAML or shell scripts.
 
 To get started, import the package and write a `Window { }` block (`<KScript.Window>` in XML):
 
@@ -178,7 +178,7 @@ A [component](components.md#components-in-windows-and-the-terminal) with a windo
 
 ## Building the app
 
-`kscript compile` turns a window script into an app that runs on computers without kscript or .NET:
+`kscript compile` turns a window script into an app that runs on computers without kscript:
 
 ```sh
 kscript compile counter.kscript --name "Counter"   # for this computer
