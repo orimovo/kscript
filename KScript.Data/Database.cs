@@ -31,6 +31,9 @@ namespace KScript.Data
         /// <summary>True for a SQLite database in memory, which lasts while one connection to it is open.</summary>
         public bool Memory { get; init; }
 
+        /// <summary>Where a server database is, or null for SQLite.</summary>
+        public ServerAddress Address { get; init; }
+
         public const string DefaultName = "main";
 
         public const string DefaultFile = "data/app.sqlite";
@@ -147,6 +150,7 @@ namespace KScript.Data
             {
                 Name = name,
                 Dialect = dialect,
+                Address = address,
                 ConnectionString = string.Join(";", parts.Select(p => p.Item1 + "=" + ConnectionValue(p.Item2))),
                 Where = (address.User != null ? address.User + "@" : string.Empty) + address.Host + ":" + address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + (address.Database != null ? "/" + address.Database : string.Empty),
@@ -172,15 +176,30 @@ namespace KScript.Data
                     Memory = true,
                 };
             }
-            string path = AppFolders.ProjectDataPath(root, file);
-            return new DatabaseSettings
-            {
-                Name = name,
-                Dialect = SqliteDialect.Instance,
-                ConnectionString = "Data Source=\"" + path.Replace("\"", "\"\"") + "\";Mode=ReadWriteCreate",
-                Where = path,
-                File = path,
-            };
+            return SqliteFile(name, AppFolders.ProjectDataPath(root, file));
+        }
+
+        private static DatabaseSettings SqliteFile(string name, string path) => new DatabaseSettings
+        {
+            Name = name,
+            Dialect = SqliteDialect.Instance,
+            ConnectionString = "Data Source=\"" + path.Replace("\"", "\"\"") + "\";Mode=ReadWriteCreate",
+            Where = path,
+            File = path,
+        };
+
+        /// <summary>
+        /// The database a worker of a parallel <c>kscript test</c> uses instead of this one, so workers never share
+        /// rows: <c>data/app_test_2.sqlite</c> beside <c>data/app.sqlite</c>, or <c>app_test_2</c> on the same server.
+        /// Null for a database in memory, which is each process's own already.
+        /// </summary>
+        public DatabaseSettings ForTestWorker(int worker)
+        {
+            string suffix = "_test_" + worker.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (File != null)
+                return SqliteFile(Name, Path.Combine(Path.GetDirectoryName(File), Path.GetFileNameWithoutExtension(File) + suffix + Path.GetExtension(File)));
+            if (Address != null) return Server(Name, Dialect, Address.WithDatabase((Address.Database ?? "kscript") + suffix));
+            return null;
         }
 
         // Connection strings are written by hand: SqliteConnectionStringBuilder brings in reflection that Native AOT warns about.
@@ -795,8 +814,10 @@ namespace KScript.Data
                 ProjectConfig project = ProjectConfig.FindAndLoad(folder);
                 if (project?.Test.Database == "config")
                 {
-                    host.Items[TestKey] = "config";
-                    return null;
+                    // A worker of a parallel run has a copy of its own, so workers never see each other's rows.
+                    Database copy = TestWorker.Number is int worker ? ForWorker(host, folder, project, worker) : null;
+                    host.Items[TestKey] = (object)copy ?? "config";
+                    return copy;
                 }
                 Database db = InMemory(host, "memory, for " + Path.GetFileName(host.TestFile));
                 host.Items[TestKey] = db;
@@ -821,6 +842,63 @@ namespace KScript.Data
                 }
                 host.Items[TestBuiltFromKey] = builtFrom;
                 return db;
+            }
+        }
+
+        /// <summary>The worker databases this process has made fresh for this run.</summary>
+        private static readonly HashSet<string> WorkerDatabasesMade = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// For test.database config in a parallel run: the worker's own copy of the configured database (see
+        /// <see cref="DatabaseSettings.ForTestWorker"/>), made fresh the first time the worker uses it and brought to the
+        /// project's schema from its migrations (or its models), as a test file's database in memory is.
+        /// </summary>
+        private static Database ForWorker(KScriptHost host, string folder, ProjectConfig project, int worker)
+        {
+            DatabaseSettings configured = DatabaseSettings.Resolve(host, folder, null);
+            DatabaseSettings mine = configured.ForTestWorker(worker);
+            if (mine == null) return null;
+            string key = mine.Dialect.Name + "|" + mine.ConnectionString;
+            Database db = Open.GetOrAdd(key, _ => new Database(mine));
+            lock (WorkerDatabasesMade)
+            {
+                if (WorkerDatabasesMade.Contains(key)) return db;
+                Recreate(configured, mine);
+                host.Items[TestKey] = db;
+                try
+                {
+                    new Migrations.Migrator(project.Directory ?? folder, host, project).Build();
+                }
+                finally
+                {
+                    host.Items.Remove(TestKey);
+                }
+                WorkerDatabasesMade.Add(key);
+            }
+            return db;
+        }
+
+        /// <summary>Empties a worker's database: a new SQLite file, or the server database dropped and created again.</summary>
+        private static void Recreate(DatabaseSettings configured, DatabaseSettings mine)
+        {
+            if (mine.File != null)
+            {
+                SqliteDialect.Instance.ClearPools();
+                foreach (string end in new[] { string.Empty, "-wal", "-shm", "-journal" })
+                {
+                    if (System.IO.File.Exists(mine.File + end)) System.IO.File.Delete(mine.File + end);
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(mine.File));
+                return;
+            }
+            string name = mine.Dialect.Quote(mine.Address.Database);
+            mine.Dialect.ClearPools();
+            using DbConnection connection = configured.Dialect.Open(configured);
+            foreach (string sql in new[] { "DROP DATABASE IF EXISTS " + name, "CREATE DATABASE " + name })
+            {
+                using DbCommand command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
             }
         }
 

@@ -118,6 +118,8 @@
 "xHXF1VAQ4IWt2BBcIHboTv":"仅 .kscript 文件：超过 print_width 的单行函数（fn name() =&gt; body），其函数体移到下一行。关闭时：保持单行。",
 "xTsukynVDO31asOrpJMgyk":"本应用的回调地址，必须与提供方中记录的完全一致。",
 "xW9TH26S_1H21oS_jdepUT":"<a href=\"#setting-paths-section\">paths</a>",
+"xYbYBHQucpZLhXWtjEJniK":"<span class=\"type\">boolean 或 integer</span>",
 "xm7dq6bQobcjLmtLJDyYsu":"<a href=\"#setting-config-section\">config</a>",
-"yuWNJ4J1kaqvqb6z1A3sEe":"通行密钥的存储位置：file（应用数据文件夹中的 SQLite 文件）或 database（项目数据库中的 kscript_passkeys 表，由所有服务器共享）。"
+"yuWNJ4J1kaqvqb6z1A3sEe":"通行密钥的存储位置：file（应用数据文件夹中的 SQLite 文件）或 database（项目数据库中的 kscript_passkeys 表，由所有服务器共享）。",
+"yxCaAvdLIDZsc55iEJ8w6S":"像 kscript test --parallel 一样在并行工作进程中运行测试文件：true 表示每个 CPU 核心一个工作进程，或者填工作进程的数量。每个工作进程都有自己的应用文件夹，当 test.database 为 config 时还有自己的数据库。--no-parallel 优先。"
 }
