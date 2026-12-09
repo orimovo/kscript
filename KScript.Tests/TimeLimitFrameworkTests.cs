@@ -16,6 +16,75 @@ public class TimeLimitFrameworkTests
     [Fact]
     public void TheVariableIsMilliseconds() => Assert.Equal(1.5m, TimeLimitFramework.Limit("1500"));
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void NoShardUnlessTheVariableIsSet(string value) => Assert.Null(TestShards.Parse(value));
+
+    [Fact]
+    public void TheShardVariableIsShardOfCount() => Assert.Equal((2, 4), TestShards.Parse("2/4"));
+
+    [Theory]
+    [InlineData("0/4")]
+    [InlineData("5/4")]
+    [InlineData("2")]
+    [InlineData("two/four")]
+    public void AShardOutsideItsCountSaysHowToWriteIt(string value) =>
+        Assert.Contains("i/n", Assert.Throws<ArgumentException>(() => TestShards.Parse(value)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void ShardsSplitTheClassesByTimeWithTheHeaviestFirst()
+    {
+        // FastLoop alone is as long as the rest together, so it gets a shard to itself.
+        var classes = new Dictionary<string, int> { ["FastLoop"] = 10, ["Docs"] = 10, ["Queue"] = 10, ["Dates"] = 10 };
+        var weights = new Dictionary<string, double> { ["FastLoop"] = 120, ["Docs"] = 60, ["Queue"] = 40, ["Dates"] = 20 };
+        Dictionary<string, int> shards = TestShards.Split(classes, 2, weights);
+        Assert.Equal(1, shards["FastLoop"]);
+        Assert.Equal(new[] { 2, 2, 2 }, new[] { shards["Docs"], shards["Queue"], shards["Dates"] });
+    }
+
+    [Fact]
+    public void AHeadStartGivesShardOneLessOfTheTests()
+    {
+        // 120 s over 2 shards is 60 each; a head start of 0.5 counts 30 s on shard 1 before any class, so shard 1
+        // ends with 50 s of tests (Dates, Maps) and shard 2 with 70 (Docs, Queue).
+        var classes = new Dictionary<string, int> { ["Docs"] = 1, ["Queue"] = 1, ["Dates"] = 1, ["Maps"] = 1 };
+        var weights = new Dictionary<string, double> { ["Docs"] = 40, ["Queue"] = 30, ["Dates"] = 30, ["Maps"] = 20 };
+        Dictionary<string, int> shards = TestShards.Split(classes, 2, weights, headStart: 0.5);
+        Assert.Equal(new[] { 2, 2, 1, 1 }, new[] { shards["Docs"], shards["Queue"], shards["Dates"], shards["Maps"] });
+        Assert.Equal(0.5, TestShards.HeadStart("0.5"));
+        Assert.Equal(0, TestShards.HeadStart(null));
+        Assert.Throws<ArgumentException>(() => TestShards.HeadStart("2"));
+    }
+
+    [Fact]
+    public void AClassTheWeightsDontHaveYetWeighsItsTestCount()
+    {
+        // New has 2,000 tests, so 100 s at 0.05 s a test: more than Old's 60, so it is placed first, on shard 1.
+        var shards = TestShards.Split(new Dictionary<string, int> { ["Old"] = 5, ["New"] = 2000 }, 2, new Dictionary<string, double> { ["Old"] = 60 });
+        Assert.Equal(1, shards["New"]);
+        Assert.Equal(2, shards["Old"]);
+    }
+
+    [Fact]
+    public void EveryClassIsInExactlyOneShardAndEveryMachineWorksOutTheSameSplit()
+    {
+        var classes = Enumerable.Range(0, 50).ToDictionary(i => "Class" + i, i => i % 7 + 1);
+        Dictionary<string, int> first = TestShards.Split(classes, 4, null);
+        Dictionary<string, int> again = TestShards.Split(classes.Reverse().ToDictionary(c => c.Key, c => c.Value), 4, null);
+        Assert.Equal(classes.Keys.OrderBy(k => k), first.Keys.OrderBy(k => k));
+        Assert.All(first.Values, shard => Assert.InRange(shard, 1, 4));
+        Assert.Equal(first.OrderBy(c => c.Key), again.OrderBy(c => c.Key));
+    }
+
+    [Fact]
+    public void TheWeightsFileIsEachAssemblysClassesAndSeconds()
+    {
+        var weights = TestShards.ReadWeights("""{ "made": "2026-12-09", "assemblies": { "KScript.Tests": { "KScript.Tests.FastLoopTests": 150.5 } } }""");
+        Assert.Equal(150.5, weights["KScript.Tests"]["KScript.Tests.FastLoopTests"]);
+    }
+
     [Fact]
     public void OnlyAnUnmarkedTestOverTheLimitBreaksIt()
     {

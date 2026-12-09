@@ -1381,7 +1381,7 @@ public class FastLoopTests
         }
     }
 
-    private static IEnumerable<long> Limits(long from, long below, long step)
+    internal static IEnumerable<long> Limits(long from, long below, long step)
     {
         for (long max = from; max < below; max += step) yield return max;
     }
@@ -1393,7 +1393,7 @@ public class FastLoopTests
         return with;
     }
 
-    private const string Counted = """
+    internal const string Counted = """
         fn run(n) {
             $t = 0
             for a in 0..$n {
@@ -1428,26 +1428,21 @@ public class FastLoopTests
     private static IEnumerable<object[]> Cases(IEnumerable<long> limits) =>
         Enumerable.Range(0, (limits.Count() + LimitsPerCase - 1) / LimitsPerCase).Select(n => new object[] { n });
 
-    private static long[] Case(IEnumerable<long> limits, int n) => limits.Skip(n * LimitsPerCase).Take(LimitsPerCase).ToArray();
+    internal static long[] Case(IEnumerable<long> limits, int n) => limits.Skip(n * LimitsPerCase).Take(LimitsPerCase).ToArray();
 
     /// <summary>Each case's limits, with and without the second copies, stop at the same statement.</summary>
-    private static void SameAt(string code, long[] limits)
+    internal static void SameAt(string code, long[] limits)
     {
         var differ = BothAt(code, limits).Where(r => r.With != r.Without)
             .Select(r => $"{r.Max}: {r.Without.Error?.Split('@')[1]} / {r.With.Error?.Split('@')[1]}").ToList();
         Assert.True(differ.Count == 0, differ.Count + ": " + string.Join("; ", differ));
     }
 
-    private static IEnumerable<long> CountedLimits => Limits(1, 1200, 5);
+    internal static IEnumerable<long> CountedLimits => Limits(1, 1200, 5);
 
     public static IEnumerable<object[]> CountedCases => Cases(CountedLimits);
 
-    /// <summary>The limit on steps stops a loop at the same statement with its second copy and without, wherever that is.</summary>
-    [Theory]
-    [MemberData(nameof(CountedCases))]
-    public void StepsAreCountedTheSame(int part) => SameAt(Counted, Case(CountedLimits, part));
-
-    /// <summary>The limits <see cref="StepsAreCountedTheSame"/> tries land all through the program, and past its end.</summary>
+    /// <summary>The limits <see cref="FastLoopCountedStepTests.StepsAreCountedTheSame"/> tries land all through the program, and past its end.</summary>
     [Fact]
     public void StepsAreCountedTheSameThroughTheProgram()
     {
@@ -1460,7 +1455,7 @@ public class FastLoopTests
         Assert.Null(ends[2].With.Error);
     }
 
-    private const string WithLists = """
+    internal const string WithLists = """
         fn run(n) {
             $list = []
             for i in 0..$n {
@@ -1481,12 +1476,7 @@ public class FastLoopTests
 
     public static IEnumerable<object[]> ListCases => Cases(Limits(1, 600, 3));
 
-    /// <summary>Reading and setting lists as well.</summary>
-    [Theory]
-    [MemberData(nameof(ListCases))]
-    public void StepsAreCountedTheSameWithLists(int part) => SameAt(WithLists, Case(Limits(1, 600, 3), part));
-
-    private const string WithCommands = """
+    internal const string WithCommands = """
         import KScript.Math
         fn run(n) {
             $list = []
@@ -1505,7 +1495,7 @@ public class FastLoopTests
         }
         echo @run(12)
         """;
-    private const string Walked = """
+    internal const string Walked = """
         fn run(n) {
             $list = [3, 1, 4, 1, 5]
             $t = 0
@@ -1534,16 +1524,6 @@ public class FastLoopTests
 
     public static IEnumerable<object[]> WalkedCases => Cases(Limits(1, 900, 2));
 
-    /// <summary>With the commands, powers and counts the second copy works out itself.</summary>
-    [Theory]
-    [MemberData(nameof(CommandCases))]
-    public void StepsAreCountedTheSameWithCommands(int part) => SameAt(WithCommands, Case(Limits(1, 700, 3), part));
-
-    /// <summary>With a list that grows while it is walked, and a break and continue inside the walks.</summary>
-    [Theory]
-    [MemberData(nameof(WalkedCases))]
-    public void StepsAreCountedTheSameInWalks(int part) => SameAt(Walked, Case(Limits(1, 900, 2), part));
-
     [Fact]
     public void CommandsAndWalksRunTheSameEveryWay()
     {
@@ -1551,7 +1531,7 @@ public class FastLoopTests
         Assert.Null(Same(Walked).Error);
     }
 
-    private const string WholeNumbersAndWalks = """
+    internal const string WholeNumbersAndWalks = """
         import KScript.Math
         fn run(n) {
             $list = [3, 1, 4, 1, 5]
@@ -1597,7 +1577,7 @@ public class FastLoopTests
         """;
 
     /// <summary>Every limit through the first turns, then every seventh, up to past the one it runs to the end under.</summary>
-    private static IEnumerable<long> WholeNumberLimits
+    internal static IEnumerable<long> WholeNumberLimits
     {
         get
         {
@@ -1611,16 +1591,7 @@ public class FastLoopTests
     public static IEnumerable<object[]> WholeNumberCases => Cases(WholeNumberLimits.Where(limit => limit <= WholeNumbersEnd));
 
     // The first of the limits it runs to the end under; the cases stop there.
-    private const long WholeNumbersEnd = 454;
-
-    /// <summary>
-    /// With whole numbers that turn into fractions part way, a for-each over a list that grows and is replaced, and
-    /// returns from inside the loops: wherever the limit lands, it stops at the same statement.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(WholeNumberCases))]
-    public void StepsAreCountedTheSameWithWholeNumbersAndWalks(int part) =>
-        SameAt(WholeNumbersAndWalks, Case(WholeNumberLimits.Where(limit => limit <= WholeNumbersEnd), part));
+    internal const long WholeNumbersEnd = 454;
 
     /// <summary>The program gives its answer every way, and the limits stop it up to <see cref="WholeNumbersEnd"/> and no further.</summary>
     [Fact]
@@ -1655,4 +1626,49 @@ public class FastLoopTests
         Assert.NotNull(SameSteps(code, 2000001).Error);
         Assert.Null(SameSteps(code, 5000000).Error);
     }
+}
+
+// The step-limit sweeps of FastLoopTests, each a class of its own. Together they take about 100 seconds, and a test
+// class runs whole on one machine, so as one class they set the length of whichever CI machine ran them (CI splits the
+// suite across machines by class: TestShards in TimeLimitFramework.cs).
+
+public class FastLoopCountedStepTests
+{
+    /// <summary>The limit on steps stops a loop at the same statement with its second copy and without, wherever that is.</summary>
+    [Theory]
+    [MemberData(nameof(FastLoopTests.CountedCases), MemberType = typeof(FastLoopTests))]
+    public void StepsAreCountedTheSame(int part) => FastLoopTests.SameAt(FastLoopTests.Counted, FastLoopTests.Case(FastLoopTests.CountedLimits, part));
+
+    /// <summary>Reading and setting lists as well.</summary>
+    [Theory]
+    [MemberData(nameof(FastLoopTests.ListCases), MemberType = typeof(FastLoopTests))]
+    public void StepsAreCountedTheSameWithLists(int part) => FastLoopTests.SameAt(FastLoopTests.WithLists, FastLoopTests.Case(FastLoopTests.Limits(1, 600, 3), part));
+}
+
+public class FastLoopCommandStepTests
+{
+    /// <summary>With the commands, powers and counts the second copy works out itself.</summary>
+    [Theory]
+    [MemberData(nameof(FastLoopTests.CommandCases), MemberType = typeof(FastLoopTests))]
+    public void StepsAreCountedTheSameWithCommands(int part) => FastLoopTests.SameAt(FastLoopTests.WithCommands, FastLoopTests.Case(FastLoopTests.Limits(1, 700, 3), part));
+}
+
+public class FastLoopWalkStepTests
+{
+    /// <summary>With a list that grows while it is walked, and a break and continue inside the walks.</summary>
+    [Theory]
+    [MemberData(nameof(FastLoopTests.WalkedCases), MemberType = typeof(FastLoopTests))]
+    public void StepsAreCountedTheSameInWalks(int part) => FastLoopTests.SameAt(FastLoopTests.Walked, FastLoopTests.Case(FastLoopTests.Limits(1, 900, 2), part));
+}
+
+public class FastLoopWholeNumberStepTests
+{
+    /// <summary>
+    /// With whole numbers that turn into fractions part way, a for-each over a list that grows and is replaced, and
+    /// returns from inside the loops: wherever the limit lands, it stops at the same statement.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(FastLoopTests.WholeNumberCases), MemberType = typeof(FastLoopTests))]
+    public void StepsAreCountedTheSameWithWholeNumbersAndWalks(int part) =>
+        FastLoopTests.SameAt(FastLoopTests.WholeNumbersAndWalks, FastLoopTests.Case(FastLoopTests.WholeNumberLimits.Where(limit => limit <= FastLoopTests.WholeNumbersEnd), part));
 }
