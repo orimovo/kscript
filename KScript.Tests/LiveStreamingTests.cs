@@ -27,7 +27,7 @@ public sealed class LiveStreamingTests
             <live id="job">
               <state name="finished" value="''"/>
               <p live-stream="progress">{$finished}</p>
-              <button on-click="@stream('progress', text: 'first'); finished = @api('{{gate.Url}}', options: { timeout: 15s })->check().text; @stream('progress', text: '<em>last</em>', mode: 'replace', html: true)">Run</button>
+              <button on-click="@stream('progress', text: 'first'); finished = @api('{{gate.Url}}', options: { timeout: 15s })->check().body; @stream('progress', text: '<em>last</em>', mode: 'replace', html: true)">Run</button>
               <button on-click="finished = 'ordinary'">Ordinary</button>
             </live>
             """, async (http, token) =>

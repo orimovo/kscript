@@ -1942,6 +1942,7 @@
 "Sf4ghAzN-PbzAQWcD7YjXT":"list->contains()",
 "SfOb6-p9nY1VSwvQRJqOor":"true или false.",
 "SgpfJWuThOQN8vdDcE1QXi":"timezone->is_dst()",
+"Sis1cGMe9z02WoOi6spGer":"response.body",
 "SizsKiPhjScEtFXPvp1zWB":"@chain()",
 "SjejHzQbcJLof2jA90lNfq":"http.auth.passkey_remember",
 "SlBn6fqtFC2dy8vS6qjXjb":"file_path.segments",

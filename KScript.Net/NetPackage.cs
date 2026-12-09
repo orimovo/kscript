@@ -6,7 +6,7 @@ using KScript.Runtime;
 
 namespace KScript.Net
 {
-    /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.text</c>, <c>->convert(from: json)</c>, <c>->header(name)</c>.</summary>
+    /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.body</c>, <c>->convert(from: json)</c>, <c>->header(name)</c>.</summary>
     public sealed class ResponseValue : IKObject, IConvertibleText
     {
         public ResponseValue(string url, int status, string reason, string body, ScriptMap headers, byte[] bytes = null)
@@ -47,7 +47,7 @@ namespace KScript.Net
                 "url" => Url,
                 "headers" => Headers,
                 "cookies" => Cookies(),
-                "text" => Body,
+                "body" => Body,
                 "bytes" => Base64Type.EncodeBytes(BinaryBody),
                 _ => null,
             };
@@ -118,7 +118,7 @@ namespace KScript.Net
             ("reason", KType.String, "The status text, such as OK or Not Found."),
             ("is_ok", KType.Bool, "True when the status is 2xx."),
             ("url", KType.String, "The address that was fetched."),
-            ("text", KType.String, "The body as text."),
+            ("body", KType.String, "The body as text."),
             ("bytes", "base64", "The bytes of the response body, held as a base64 value."),
             ("headers", KType.Map, "The response headers as a map. A header sent more than once, such as Set-Cookie, is a list of its values."),
             ("cookies", KType.Map, "The cookies the response sets (its Set-Cookie headers), as a map of names to values: $reply.cookies.session."),

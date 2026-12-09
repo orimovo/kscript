@@ -2239,6 +2239,7 @@
 "Y1uIPFsZYnkN6pCydXDLK6":"Verificação de e-mail",
 "Y2COshQwTZkUPLYe-8bMmp":"Devolve um campo (ou uma lista de campos) ao seu valor padrão declarado: reset: $draft ou reset: [$title, $done].",
 "Y3km2sVKS1wKktw46EtRcU":"Combina os itens em um único valor: fn(total, item) gera o próximo total a partir do anterior e do próximo item, começando de initial: [1, 2, 3]->reduce(fn(total, n) => $total + $n…",
+"Y5NULmnoJ81VL4i7v1jxPB":"response.body",
 "Y5VyrLAp8FOwPawaJGI5Ka":"Quando o próprio KScript falha",
 "Y6CIylBMqo3UwwMZ3j1eOm":"Pacotes que todo arquivo de teste importa, além dos pacotes do projeto. O KScript.Test é sempre importado nos arquivos de teste.",
 "Y6H8WC6Rv1yUdqfQG1pfCv":"Operadores",

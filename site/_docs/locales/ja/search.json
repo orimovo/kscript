@@ -444,6 +444,7 @@
 "5bng2bug_JZhxnrGsWU6jZ":"KScript.Http",
 "5d4g42LXsnhL0ZpA6Y0B9O":"NAME=value 形式の機密情報を記述する .env ファイルです。.env、または環境ごとの .env.<env> を使用します。配信されることはありません。",
 "5gEG50BQTEawfFdUW7Wqd_":"semver[]->latest()",
+"5gJdU3v2xIem3k8mNOYPlL":"response.body",
 "5hjFuDcu2DNW5xB6d40rYb":"改行で終わる UTF-8 の JSON オブジェクトを 1 つ (最大 256 KiB) 書き込みます。",
 "5i_IGousFhx52rxp_D4g4o":"Retired",
 "5idN_MK12FNSJd2lN20v-w":"ユーザーを保持する、models フォルダ内の KScript.Data モデルの名前(例: \"User\")です。既定ではアプリの data フォルダ内の JSON ファイルになります。",
