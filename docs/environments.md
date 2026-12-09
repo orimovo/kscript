@@ -275,7 +275,38 @@ type MySql extends Provider {
 
 A runtime provider such as Docker starts them; on this machine they're expected to be running already.
 
-A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `fn deploy(setup: Setup): int`, and can have `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)`, the list of steps `kscript deploy --plan` shows (see [Deploying](#deploying)). Docker, the web servers, databases and deploy targets are providers like this one, kept in the repositories that [`library-sources.json`](../library-sources.json) names, and installed by name with `kscript provider add`.
+A provider can also have [hooks](#hooks-deploying-and-serving) that run when the project is deployed and while it is served. A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `fn deploy(setup: Setup): int`, and can have `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)`, the list of steps `kscript deploy --plan` shows (see [Deploying](#deploying)). Docker, the web servers, databases and deploy targets are providers like this one, kept in the repositories that [`library-sources.json`](../library-sources.json) names, and installed by name with `kscript provider add`.
+
+### Hooks: deploying() and serving()
+
+A provider can also look after the project while it is deployed and while it runs, with two more methods. kscript calls each one on every provider that has it, with the setup:
+
+- `fn deploying(setup: Setup)` runs when `kscript deploy` starts, before the deploy provider does anything. It can add what the deploy needs, or stop it: an error it throws ends the deploy with the provider's name and message, and nothing is deployed.
+- `fn serving(setup: Setup)` runs inside the site once it answers requests, and again every day while it keeps running. It looks after the running site, such as getting its HTTPS certificate and renewing it before it expires. A hook that fails is written to the site's log, and the site keeps running.
+
+```kscript
+import KScript.IO
+import KScript.Run
+
+/// Writes the site's robots.txt from the environment it runs in.
+type Robots extends Provider {
+  fn provide(setup: Setup) {
+  }
+
+  fn deploying(setup: Setup) {
+    if $setup.name == 'production' and not @exists(@join_path($setup.root, 'public')) {
+      throw Validation "Production needs a public folder for robots.txt."
+    }
+  }
+
+  fn serving(setup: Setup) {
+    $rules = $setup.name == 'production' ? 'Allow: /' : 'Disallow: /'
+    @write(@join_path($setup.root, 'public', 'robots.txt'), "User-agent: *\n{$rules}\n")
+  }
+}
+```
+
+A certificate provider (such as one for Let's Encrypt) uses both. The site's `serve.https` in `kscript.json` names the files it writes, and kscript serve starts with a stand-in certificate while they aren't there yet. Its `serving` hook answers the certificate authority's challenge with a file in `.well-known/acme-challenge/` (the one folder starting with a dot that kscript serve sends, and never redirects to HTTPS) and writes the certificate. kscript serve loads it as soon as the hook returns, with no restart. See [HTTPS](web.md#https) for the settings.
 
 ### Installing a provider
 

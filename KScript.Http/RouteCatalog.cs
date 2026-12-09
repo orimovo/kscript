@@ -153,7 +153,7 @@ namespace KScript.Http
         internal static ScriptMap RequestInfo(Route route)
         {
             ScriptMap kept = route.KeptInfo ??= HttpInfo(route, null);
-            var copy = new ScriptMap(kept);
+            var copy = kept.CopySharingNames();
             copy["methods"] = new List<object>((List<object>)kept["methods"]);
             copy["parameters"] = new List<object>((List<object>)kept["parameters"]);
             return copy;

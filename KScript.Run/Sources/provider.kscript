@@ -11,6 +11,11 @@ import KScript.Run
 /// deploys (->deploy(to: Server(...))) has deploy(setup), rollback(setup),
 /// upload(setup, from, to) and plan(setup), the steps kscript deploy --plan
 /// lists.
+///
+/// Any provider can also have hooks: deploying(setup) runs when kscript
+/// deploy starts, before the deploy provider (an error stops the deploy), and
+/// serving(setup) runs inside the site once it answers, then every day while
+/// it runs, such as to get and renew its HTTPS certificate.
 type Provider {
   fn provide(setup: Setup);
 }

@@ -3,12 +3,16 @@
 FastAPI (uvicorn) and Go.
 
   python3 benchmarks/web/run.py --kscript native=/path/to/kscript [--kscript jit="dotnet /path/KScript.dll"]
-      [--only node,go] [--duration 10] [--connections 64]
+      [--only node,go] [--duration 10] [--connections 64] [--https]
 
 Each server answers:
   /hello           a short text body
   /api/users/{id}  a small JSON object built from the path
   /page            an HTML page listing 100 items through the language's usual templates
+
+--https serves and loads every page over HTTPS (TLS 1.3, one ECDSA P-256 certificate made for the run, kept-alive
+connections as browsers use), for the servers that answer HTTPS themselves: kscript serve and Node (http and cluster).
+Its table adds /hello on a new connection for every request, which is mostly the TLS handshake.
 
 Needs wrk. PHP needs php-fpm8.3 and nginx; FastAPI needs `pip install fastapi uvicorn uvloop httptools jinja2`.
 A server whose program is missing is skipped. Every server and wrk share this machine, so compare servers within one
@@ -20,19 +24,48 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = ['/hello', '/api/users/42', '/page']
 
 
+SCHEME = 'http'
+
+
 def wait_for(port, timeout=30):
+    import ssl
+    unverified = ssl._create_unverified_context()
     end = time.time() + timeout
     while time.time() < end:
         try:
-            urllib.request.urlopen(f'http://127.0.0.1:{port}/hello', timeout=2).read()
+            urllib.request.urlopen(f'{SCHEME}://127.0.0.1:{port}/hello', timeout=2, context=unverified).read()
             return True
         except Exception:
             time.sleep(0.2)
     return False
 
 
+def certificate(tmp):
+    """A self-signed ECDSA P-256 certificate for 127.0.0.1, as PEM files, for --https."""
+    cert, key = os.path.join(tmp, 'cert.pem'), os.path.join(tmp, 'key.pem')
+    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
+                    '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
+                   check=True, capture_output=True)
+    return cert, key
+
+
 def servers(args):
     tmp = tempfile.mkdtemp(prefix='webbench')
+    if args.https:
+        cert, key = certificate(tmp)
+        # The same site, with serve.https naming the certificate: plain HTTP moves to a port nobody loads.
+        site = os.path.join(tmp, 'kscript')
+        shutil.copytree(os.path.join(HERE, 'kscript'), site)
+        with open(os.path.join(site, 'kscript.json'), 'w') as f:
+            f.write('{ "name": "web-bench", "serve": { "https": { "port": 8101, "cert": "%s", "key": "%s" } } }\n' % (cert, key))
+        for name, command in args.kscript:
+            yield f'kscript {name}', 8101, [shlex.split(command) + ['serve', site, '--port', '8111', '--no-reload', '--env', 'production']], \
+                {'KSCRIPT_SECRET': 'x' * 40}
+        if shutil.which('node'):
+            tls = {'PORT': '8102', 'CERT': cert, 'KEY': key}
+            yield 'node', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], tls
+            yield f'node cluster ({os.cpu_count()})', 8102, [['node', os.path.join(HERE, 'node', 'server.js')]], {**tls, 'WORKERS': str(os.cpu_count())}
+        return
     for name, command in args.kscript:
         yield f'kscript {name}', 8101, [shlex.split(command) + ['serve', os.path.join(HERE, 'kscript'), '--port', '8101',
                                                                   '--no-reload', '--env', 'production']], {'KSCRIPT_SECRET': 'x' * 40}
@@ -88,8 +121,9 @@ def memory_of(pids):
     return sum(rss[p] for p in seen), len(seen)
 
 
-def wrk(port, page, seconds, connections):
-    out = subprocess.run(['wrk', '-t', '2', '-c', str(connections), '-d', f'{seconds}s', '--latency', f'http://127.0.0.1:{port}{page}'],
+def wrk(port, page, seconds, connections, new_connections=False):
+    close = ['-H', 'Connection: close'] if new_connections else []
+    out = subprocess.run(['wrk', '-t', '2', '-c', str(connections), '-d', f'{seconds}s', '--latency', *close, f'{SCHEME}://127.0.0.1:{port}{page}'],
                          capture_output=True, text=True).stdout
     rps = float(re.search(r'Requests/sec:\s+([\d.]+)', out).group(1))
     def ms(label):
@@ -106,7 +140,13 @@ def main():
     parser.add_argument('--only', help='comma-separated server name prefixes')
     parser.add_argument('--duration', type=int, default=10)
     parser.add_argument('--connections', type=int, default=64)
+    parser.add_argument('--https', action='store_true', help='serve and load over HTTPS (kscript and Node only)')
     args = parser.parse_args()
+    global SCHEME
+    SCHEME = 'https' if args.https else 'http'
+    # Over HTTPS, a fourth column: /hello with a new connection (a full TLS handshake) for every request.
+    runs = [(page, False) for page in PAGES] + ([('/hello', True)] if args.https else [])
+    columns = [page for page in PAGES] + (['/hello, new connection each'] if args.https else [])
     if not shutil.which('wrk'):
         sys.exit('wrk is needed: apt-get install wrk')
     rows = []
@@ -120,13 +160,13 @@ def main():
                 print(f'{name}: did not start', file=sys.stderr)
                 continue
             results = []
-            for page in PAGES:
-                wrk(port, page, 3, args.connections)  # warm up
-                results.append(wrk(port, page, args.duration, args.connections))
+            for page, new in runs:
+                wrk(port, page, 3, args.connections, new)  # warm up
+                results.append(wrk(port, page, args.duration, args.connections, new))
             kb, count = memory_of([p.pid for p in procs])
             memory = kb / 1024
             rows.append((name, results, memory, count))
-            print(f'{name}: ' + ', '.join(f'{p} {r[0]:,.0f}/s' for p, r in zip(PAGES, results)) + f', {memory:.0f} MB in {count} processes', file=sys.stderr)
+            print(f'{name}: ' + ', '.join(f'{p} {r[0]:,.0f}/s' for p, r in zip(columns, results)) + f', {memory:.0f} MB in {count} processes', file=sys.stderr)
         finally:
             for p in procs:
                 try:
@@ -136,9 +176,9 @@ def main():
             for p in procs:
                 p.wait()
             time.sleep(1)
-    print(f'\nRequests per second (p50 / p99 latency), {args.connections} connections, {args.duration} s each, {os.cpu_count()} cores\n')
-    print('| server | ' + ' | '.join(PAGES) + ' | memory (all processes) | processes |')
-    print('|---' * (len(PAGES) + 3) + '|')
+    print(f'\nRequests per second (p50 / p99 latency){" over HTTPS" if args.https else ""}, {args.connections} connections, {args.duration} s each, {os.cpu_count()} cores\n')
+    print('| server | ' + ' | '.join(columns) + ' | memory (all processes) | processes |')
+    print('|---' * (len(columns) + 3) + '|')
     for name, results, memory, count in rows:
         cells = [f'{r[0]:,.0f} ({r[1]:.1f} / {r[2]:.1f} ms)' + (f' {r[3]} errors' if r[3] else '') for r in results]
         print(f'| {name} | ' + ' | '.join(cells) + f' | {memory:.0f} MB | {count} |')

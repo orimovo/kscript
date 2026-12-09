@@ -10,6 +10,7 @@
 "6xJe9Pr4hPjPh2JPWEMcsU":"<a href=\"#option-table\">テーブル</a>",
 "76-7-ha3DzIbw9FmcQV5PI":"データベースキュードライバーで、すべての試行に失敗したジョブです。<code>kscript queue failed</code>に一覧を示します。<a href=\"../guide/queues.html\">詳細</a>。",
 "AVbPMsD7bES0Bbn-wHyMBD":"すべてのプロバイダーが何であるか: 持ち込むもの（サービス、設定、変数）を環境のセットアップに追加する型です。type Varnish extends Provider { fn provide(setup: Setup) { ... } } のように書きます。フィールドがオプションになるので、Varnish(port: 6081) はプロバイダーを置く場所で使えます。",
+"AY6Cs99aRatESPgYIG-11v":"どのプロバイダーもフックを持てます: deploying(setup) は kscript deploy の開始時、デプロイ用プロバイダーより前に実行され (エラーでデプロイは止まります)、serving(setup) はサイトが応答し始めるとサイトの中で実行され、その後も動いている間は毎日実行されます。たとえば HTTPS 証明書の取得と更新に使います。",
 "BejJW6ebv8M9Zu6aFMy8VW":"<a href=\"#decl-softdeletes\">SoftDeletes</a>",
 "CC2kTaT1TicZF7n0lMjRrv":"<a href=\"#decl-host\">Host</a>",
 "Cq2K_J22fTBO4INnCMgvH1":"<code>Setup</code> <span class=\"muted\"><a href=\"../reference/run.html\">KScript.Run</a> の型</span>",

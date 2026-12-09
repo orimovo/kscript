@@ -150,6 +150,67 @@ namespace KScript
             return child.ToArray();
         }
 
+        /// <summary>
+        /// serve.https with --https, --no-https and --https-port over it: null for plain HTTP only. Without a cert file
+        /// HTTPS uses kscript's development certificate for localhost, which production refuses.
+        /// </summary>
+        /// <summary>
+        /// The serving(setup) hooks of the environment being served, when one of its providers has one: kscript serve
+        /// runs them once the site answers, and every day after, and waits for certificate files a provider is to
+        /// write. A delegate rather than the EnvironmentLaunch, so that serving never loads KScript.Run, which a
+        /// compiled site doesn't carry.
+        /// </summary>
+        Func<Func<System.Threading.Tasks.Task>, Action, TextWriter, System.Threading.CancellationToken, System.Threading.Tasks.Task> servingHooks;
+
+        KScript.Pages.ServeHttps ServeHttpsFor(KScript.Projects.ProjectConfig project, bool? withHttps, int? httpsPort, int plainPort, bool production)
+        {
+            var settings = project?.Serve.Https ?? new KScript.Projects.HttpsServeSettings();
+            if (!(withHttps ?? settings.Enabled)) return null;
+            int securePort = httpsPort ?? settings.Port;
+            if (securePort != 0 && securePort == plainPort)
+                throw new KScript.Pages.HttpsCertificateException($"HTTPS and plain HTTP can't share port {securePort}. Set serve.https.port (or --https-port) to another, such as {KScript.Projects.HttpsServeSettings.DefaultPort}.");
+            if (settings.Cert == null)
+            {
+                if (production)
+                    throw new KScript.Pages.HttpsCertificateException("HTTPS in production needs a real certificate: set serve.https.cert and serve.https.key in kscript.json, such as \"cert\": \"/etc/letsencrypt/live/example.com/fullchain.pem\".");
+                return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.ForDevelopment(
+                    Path.Combine(KScript.Runtime.AppFolders.Folder("kscript", "data"), "https"), Out), settings.Redirect);
+            }
+            string baseFolder = project?.Directory ?? Directory.GetCurrentDirectory();
+            string password = null;
+            if (settings.PasswordEnv != null)
+            {
+                password = Environment.GetEnvironmentVariable(settings.PasswordEnv);
+                if (password == null)
+                    throw new KScript.Pages.HttpsCertificateException($"serve.https.password_env names {settings.PasswordEnv}, but that environment variable isn't set.");
+            }
+            string certFile = Path.GetFullPath(settings.Cert, baseFolder), keyFile = settings.Key == null ? null : Path.GetFullPath(settings.Key, baseFolder);
+            // A provider that looks after the running site (serving hook) may be the one that writes the files, such
+            // as one that gets the certificate from Let's Encrypt: until it has, a stand-in answers.
+            if (servingHooks != null && password == null)
+                return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.WhenWritten(certFile, keyFile, Out), settings.Redirect);
+            return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.FromFiles(certFile, keyFile, password, Out), settings.Redirect);
+        }
+
+        /// <summary>Waits until something takes connections on the port on this machine (the site, once it is up).</summary>
+        static async System.Threading.Tasks.Task UntilAnswering(int port, System.Threading.CancellationToken cancel)
+        {
+            while (true)
+            {
+                cancel.ThrowIfCancellationRequested();
+                try
+                {
+                    using var client = new System.Net.Sockets.TcpClient();
+                    await client.ConnectAsync(System.Net.IPAddress.Loopback, port, cancel).ConfigureAwait(false);
+                    return;
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    await System.Threading.Tasks.Task.Delay(200, cancel).ConfigureAwait(false);
+                }
+            }
+        }
+
         int Serve(string[] args, bool allowDocs = true, bool watch = true)
         {
             string folder = null;
@@ -160,6 +221,8 @@ namespace KScript
             bool withWorker = false;
             bool withScheduler = false;
             bool? withDocker = null;
+            bool? withHttps = null;
+            int? httpsPort = null;
             bool migrate = watch && Environment.GetEnvironmentVariable(DockerServe.MigrateSetting) == "1";
             bool liveReload = Environment.GetEnvironmentVariable(DockerServe.ReloadSetting) != "0";
 
@@ -186,6 +249,19 @@ namespace KScript
                         break;
                     case "--with-docs":
                         withDocs = true;
+                        break;
+                    case "--https":
+                    case "--no-https":
+                        withHttps = args[i] == "--https";
+                        break;
+                    case "--https-port":
+                        if (i + 1 >= args.Length || !int.TryParse(args[++i], out int hp) || hp < 0 || hp > 65535)
+                        {
+                            Error.WriteLine("--https-port needs a number, e.g. --https-port 8443");
+                            return ExitCodes.Usage;
+                        }
+                        httpsPort = hp;
+                        withHttps ??= true;
                         break;
                     case "--no-docs":
                         withDocs = false;
@@ -256,7 +332,7 @@ namespace KScript
             bool inDocker = DockerServe.IsContainer(Environment.GetEnvironmentVariable(DockerServe.ContainerMarker));
             bool subfolder = folder != null && project != null && !Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Equals(
                 root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler;
+            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler || withHttps.HasValue;
             var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
             bool docker = watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions);
 
@@ -360,12 +436,29 @@ namespace KScript
             if (withScheduler && allowDocs)
                 scheduler = StartScheduler(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
 
+            KScript.Pages.ServeHttps https;
+            try
+            {
+                https = ServeHttpsFor(project, withHttps, httpsPort, port ?? 8080, production);
+            }
+            catch (KScript.Pages.HttpsCertificateException ex)
+            {
+                Error.WriteLine(ex.Message);
+                return ExitCodes.Usage;
+            }
+            using var certificates = https?.Certificates;
+
             using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            if (servingHooks != null)
+            {
+                int answersOn = port ?? 8080;
+                _ = servingHooks(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
+            }
             try
             {
                 if (watch && !inDocker) WatchOutputs(root, watching.Token);
                 return KScript.Http.HttpServer.RunAsync(folder ?? ".", project, port ?? 8080, host ?? "localhost", Out, Cancellation,
-                    liveReload: watch && liveReload && !production, production: production, environment: environment).GetAwaiter().GetResult();
+                    liveReload: watch && liveReload && !production, production: production, environment: environment, https: https).GetAwaiter().GetResult();
             }
             catch (DirectoryNotFoundException ex)
             {
@@ -1092,6 +1185,7 @@ namespace KScript
                 var serve = new List<string> { launch.Built.Root, "--no-docker" };
                 if (launch.Port is int port) serve.AddRange(new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) });
                 if (!launch.Reload) serve.Add("--no-reload");
+                servingHooks = launch.HasServingHooks ? launch.RunServingHooksAsync : null;
                 code = Serve(serve.ToArray());
             }
             else

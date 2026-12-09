@@ -1,0 +1,20 @@
+import KScript.Http
+import "../types/reaction.kscript"
+
+/// What open or message return goes back to the client that sent it.
+fn reply(message: string) => $message
+
+/// A typed message is read from JSON into the type first: one that doesn't fit
+/// gets a 422 answer, and this function doesn't run.
+fn react(message: Reaction) => {
+  reacted: $message.emoji,
+  to: $message.to
+}
+
+/// The invite-only room says hello, and 'bye' closes the socket from the
+/// server.
+fn welcome() => 'Welcome in'
+
+fn farewell(socket, message: string) {
+  if $message == 'bye' => $socket->close(code: 4000, reason: 'See you soon')
+}

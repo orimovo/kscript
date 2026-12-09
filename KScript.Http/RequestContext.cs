@@ -55,6 +55,9 @@ namespace KScript.Http
         public RouteTable Table { get; set; } = new RouteTable();
         public ScriptMap Request { get; }
 
+        /// <summary>True for a WebSocket handshake to a Socket route: its middleware decide whether the socket opens.</summary>
+        public bool Upgrading { get; init; }
+
         /// <summary>Headers for the controller's answer, set before it exists: @etag() puts the ETag here.</summary>
         public ScriptMap ResponseHeaders { get; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
 

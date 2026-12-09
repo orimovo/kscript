@@ -39,6 +39,9 @@ namespace KScript.Projects
                     case "docker":
                         ReadDockerServe(p.Value, config);
                         break;
+                    case "https":
+                        ReadHttpsServe(p.Value, config);
+                        break;
                     case "restart":
                         string restart = String(p.Value, "serve.restart", config);
                         if (restart is ServeSettings.OnFailure or ServeSettings.No) config.Serve.Restart = restart;
@@ -49,6 +52,48 @@ namespace KScript.Projects
                         break;
                 }
             }
+        }
+
+        private static void ReadHttpsServe(JsonElement value, ProjectConfig config)
+        {
+            var https = config.Serve.Https;
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                https.Enabled = value.GetBoolean();
+                return;
+            }
+            if (!Object(value, "serve.https", config)) return;
+            https.Enabled = true;
+            foreach (var property in value.EnumerateObject())
+            {
+                switch (property.Name)
+                {
+                    case "enabled":
+                        https.Enabled = Bool(property.Value, "serve.https.enabled", config) ?? false;
+                        break;
+                    case "port":
+                        if (property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out int port) && port > 0 && port < 65536) https.Port = port;
+                        else config.Warnings.Add("serve.https.port should be a number from 1 to 65535.");
+                        break;
+                    case "cert":
+                        https.Cert = String(property.Value, "serve.https.cert", config);
+                        break;
+                    case "key":
+                        https.Key = String(property.Value, "serve.https.key", config);
+                        break;
+                    case "password_env":
+                        https.PasswordEnv = String(property.Value, "serve.https.password_env", config);
+                        break;
+                    case "redirect":
+                        https.Redirect = Bool(property.Value, "serve.https.redirect", config) ?? false;
+                        break;
+                    default:
+                        config.Warnings.Add($"serve.https has no setting called '{property.Name}'. Use enabled, port, cert, key, password_env or redirect.");
+                        break;
+                }
+            }
+            if (https.Key != null && https.Cert == null)
+                config.Errors.Add("serve.https.key names a private key but serve.https.cert names no certificate. Add \"cert\": \"certs/fullchain.pem\" next to it.");
         }
 
         private static void ReadDockerServe(JsonElement value, ProjectConfig config)

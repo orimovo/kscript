@@ -13,14 +13,14 @@ $k samples/scripts/oldest.kscript
 
 group "Check KScript 2 samples"
 $k check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage samples/documents \
-  samples/queue-app samples/data samples/task-board samples/programs --warnings-as-errors
+  samples/queue-app samples/data samples/task-board samples/chat samples/programs --warnings-as-errors
 
 group "Check KScript formatting"
 $k fmt --check libraries samples/scripts samples/xml samples/life-lab samples/http-app samples/auth-app samples/storage \
-  samples/documents samples/queue-app samples/data samples/task-board samples/types samples/programs "Example Sites/team"
+  samples/documents samples/queue-app samples/data samples/task-board samples/chat samples/types samples/programs "Example Sites/team"
 
 group "Run KScript tests"
-$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board --compact --parallel
+$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board samples/chat --compact --parallel
 # samples/programs hold time budgets: run them alone, so other workers don't slow them down.
 $k test samples/programs --compact
 
@@ -64,21 +64,28 @@ $k make route people --resource --api
 $k make route about --view about
 $k make request NewPerson --fields "name: string, age?: int"
 $k make middleware secure-headers
+# Use it from a route file, as make's hint says, so check below has nothing to warn about.
+perl -0pi -e 's|(import "\.\./controllers/hello\.kscript" as hello\n)|$1import "../middleware/secure-headers.kscript"\n|; s|Routes \{\n|Routes {\n  Middleware(use: secure_headers)\n|' routes/api.kscript
 $k make type Repo --fields "name: string, stars: int"
 $k make enum Size --values small,medium,large
 $k make error PaymentFailed --status 402 --extends Validation --fields "order: int, reason?: string"
 $k make css theme
-$k check .
+$k check . --warnings-as-errors
 $k fmt --check .
 $k routes .
 $k test . --compact --parallel
 # A message whose {$name} the shell has swapped for {} is refused, not written as code that doesn't parse.
+echo "The ERROR below is expected: make error must refuse this message and write nothing."
 if $k make error OrderNotFound --message "No order {}" --fields "id: int" -n; then
   echo "kscript make error wrote a message with an empty {}" >&2
   exit 1
 fi
+if [ -e errors/order-not-found.kscript ]; then
+  echo "kscript make error wrote errors/order-not-found.kscript after refusing its message" >&2
+  exit 1
+fi
 $k make error OrderNotFound --extends NotFound --message 'No order {$id}' --fields "id: int"
-$k check .
+$k check . --warnings-as-errors
 cd ..
 
 group "kscript make auth on a one-line kscript.json"

@@ -54,17 +54,19 @@ namespace KScript.Language.Analysis
         private void CheckRouteTarget(MarkupElement route, MarkupAttribute to, Scope scope)
         {
             if (RouteFunction(route, to, scope) is not Symbol fn) return;
+            bool socket = to.Name is "open" or "message" or "close";
             string path = route.GetAttributeValue("path");
             foreach (MarkupElement group in route.Ancestors().Where(parent => ElementInfo.BareName(parent.Name) is "Routes" or "Group"))
                 path = RoutePattern.Join(group.GetAttributeValue("prefix"), path);
             var given = System.Text.RegularExpressions.Regex.Matches(path ?? string.Empty, @"\{(\w+)[?*]?\}").Select(m => m.Groups[1].Value).ToList();
             foreach (FunctionParameter p in fn.Parameters.Where(p => !p.HasDefault && !p.InGroup))
             {
-                if (given.Contains(p.Name) || HttpApp.RequestParameters.Contains(p.Name)) continue;
+                if (given.Contains(p.Name) || (socket ? HttpApp.SocketParameters : HttpApp.RequestParameters).Contains(p.Name)) continue;
                 string unused = given.FirstOrDefault(g => !fn.Parameters.Any(q => q.Name == g));
                 Report(TrimmedSpan(to.Value), DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
                     $"{fn.Signature} needs {p.Name}, but the path {path} doesn't give it."
-                    + (unused != null ? $" Name the path's {{{unused}}} {{{p.Name}}}, or the parameter {unused}." : $" Add {{{p.Name}}} to the path, or give {p.Name} a default."));
+                    + (unused != null ? $" Name the path's {{{unused}}} {{{p.Name}}}, or the parameter {unused}." : $" Add {{{p.Name}}} to the path, or give {p.Name} a default.")
+                    + (socket ? " A socket's functions are also given socket, message and request." : string.Empty));
             }
         }
 
@@ -112,10 +114,27 @@ namespace KScript.Language.Analysis
             // Local functions in route files also run after matching when named as a controller or middleware.
             routeHandlerNames ??= result.Markup.DescendantElements()
                 .Where(e => catalog.GetElement(ElementInfo.BareName(e.Name))?.IsRouting == true)
-                .SelectMany(e => e.Attributes.Where(a => a.Name is "to" or "middleware" or "use"))
+                .SelectMany(e => e.Attributes.Where(a => a.Name is "to" or "middleware" or "use" or "open" or "message" or "close"))
                 .SelectMany(a => NameList.Names(a.ValueText)).Select(n => n.TrimStart('@')).ToHashSet(StringComparer.Ordinal);
             return routeHandlerNames.Contains(fn.GetAttributeValue("name"));
         }
+
+        /// <summary>Middleware rather than a controller action: it lives in the middleware folder, or takes the
+        /// <c>next</c> handler that a controller action never gets.</summary>
+        private bool IsMiddleware(MarkupElement fn)
+        {
+            if (InHttpFolder("middleware")) return true;
+            MarkupAttribute parameters = fn.GetAttribute("params");
+            return parameters?.Value != null && ParseParameters(parameters.Value, report: false).Any(p => p.Name == "next");
+        }
+
+        /// <summary>
+        /// True where a parameter named socket is a WebSocket connection (KScript.Http's socket type), so it needs no
+        /// type of its own: a route handler, or any function of a script that imports KScript.Http, such as a helper
+        /// a socket's functions hand the socket to.
+        /// </summary>
+        private bool IsSocketParameterScript(MarkupElement fn) =>
+            Kind == DocumentKind.Script && (importedPackages.Contains("KScript.Http") || IsRouteHandler(fn));
 
         private TypeShape MatchedRequestParameter(bool declared) => ShapeWithFields(KType.Map,
             catalog.FieldsOf(KType.Request).Values.Concat(RouteRequestFields.Matched), declared);

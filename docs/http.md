@@ -796,6 +796,121 @@ A header sent more than once, such as `Set-Cookie`, is a list in `.headers`, and
 
 The Notes example in the [fullstack project template](projects.md#a-web-app-with-its-api---template-fullstack) works this way: its pages get their notes from `/api/notes`, so the pages and other clients share one API.
 
+## WebSockets
+
+A WebSocket keeps a connection open between the browser and the server, so either side can send a message at any time: a chat, live notifications, a board several people edit together, a game. A `Socket` route answers WebSockets at a path. Instead of one controller, it has a function for each thing that happens to a connection:
+
+```kscript
+// routes.kscript
+import KScript.Http
+import "controllers/chat.kscript" as chat
+
+Routes {
+  Socket(
+    path: /chat/{room},
+    open: @chat.join,
+    message: @chat.say,
+    close: @chat.leave
+  )
+}
+```
+
+- `open:` runs when a client connects.
+- `message:` runs for each text message the client sends.
+- `close:` runs once the client has gone, however it went.
+
+Each is an ordinary `fn`, and its parameters are filled by name, as a controller's are: `socket` (the connection), `message` (the text the client sent), `request` (the handshake request, with its headers, cookies and query), and the path's `{parameters}`. In a script that imports KScript.Http, a parameter named `socket` is always the connection, so it needs no type, in a helper you hand it to as well. Whatever `open:` or `message:` returns is sent back to that client, so an echo is one line:
+
+```kscript
+// controllers/chat.kscript
+import KScript.Http
+
+fn join(socket, room: string) {
+  $socket->join($room)
+  $socket.data.name = "guest {@sockets()->count()}"
+  @broadcast({ joined: $socket.data.name }, to: $room, except: $socket)
+  return { room: $room, online: @sockets(room: $room)->count() }
+}
+
+fn say(socket, room: string, message: string) {
+  @broadcast({ from: $socket.data.name, text: $message }, to: $room)
+}
+
+fn leave(socket, room: string) {
+  @broadcast({ left: $socket.data.name }, to: $room)
+}
+```
+
+In the browser, the page connects with the WebSocket every browser has:
+
+```js
+const socket = new WebSocket(`ws://${location.host}/chat/lobby`);
+socket.onmessage = event => console.log(JSON.parse(event.data));
+socket.send('Hello, everyone');
+```
+
+A plain request for a Socket route's address, such as a browser opening it as a page, gets `426 Upgrade Required`. [`samples/chat`](../samples/chat) is a whole chat room: its page, its routes and its tests.
+
+### Sockets and rooms
+
+`$socket` is the connection, the same one for every function of that client:
+
+| | What it does |
+| --- | --- |
+| `$socket->send(value)` | Sends a message to this client. Text goes as it is; a map, list, number, true or false goes as JSON. |
+| `$socket->join(room)`, `->leave(room)` | Puts the socket in a room, or takes it out. A room is only a name. |
+| `$socket->close(code?, reason?)` | Closes it from the server: 1000 by default, or 4000 to 4999 for codes of your own. `close:` still runs. |
+| `$socket.data` | A map kept for as long as the socket is open: what one message learns, the next can read (`$socket.data.name`). |
+| `.id`, `.rooms`, `.path`, `.params`, `.is_open` | The socket's own id, its rooms, its address and path parameters, and whether it is still open. |
+
+`@broadcast(value, to: room, except: $socket)` sends a message to every open socket in a room, leaving out the sender when you say so. Without `to:` it goes to every open socket; `to:` takes a list of rooms too. It returns how many sockets it went to. `@sockets(room: 'lobby')` lists the open sockets, of one room or all of them.
+
+`@broadcast()` works from any route, not only a socket's functions. A form post can tell every open page about a new comment:
+
+```kscript
+fn store(json: NewComment) {
+  $comment = Comment->create($json)
+  @broadcast({ comment: $comment }, to: "post-{$comment.post_id}")
+  return @response($comment, status: 201)
+}
+```
+
+Each message is answered on its own, as a request is, with the [request time limit](#limits-for-a-public-server) (`http.timeout`), so between messages an open socket costs no more than its connection. Messages to one client are sent in order, and a client that stops reading for thousands of messages is closed rather than kept waiting. A message can be at most 1 MB of UTF-8 text.
+
+### Typed messages
+
+Give `message` a type and the client's JSON is read into it before the function runs, as a [typed request body](#typed-input) is:
+
+```kscript
+// types/reaction.kscript
+type Reaction {
+  emoji: string(min: 1, max: 8)
+  to: int
+}
+```
+
+```kscript
+fn react(message: Reaction) => { reacted: $message.emoji, to: $message.to }
+```
+
+A message that doesn't fit gets `{ "error": "...", "status": 422, "problems": [...] }` back, the function doesn't run, and the socket stays open.
+
+### Middleware and errors
+
+The handshake that opens a socket is an ordinary GET request, so the route's middleware (`middleware:`, a `Group`'s, the file's, `http.middleware`) run on it first. `auth` keeps out anyone not signed in, `throttle` limits how often a client may connect, and a function of your own can turn a socket away with `@abort()`: the socket never opens, and the browser sees the status. After that, `$request` in every function is the handshake request, and `@user()` is whoever signed in.
+
+```kscript
+Routes {
+  Socket(path: /board/{id}, message: @board.change, middleware: auth)
+}
+```
+
+An error in a socket's function doesn't close the socket: the client gets `{ "error": "...", "status": 500 }` (in production, without the details) and the log has the rest. An error with a status, such as `throw Validation 'Too long'`, sends that status. `@abort(403, message: 'Not yours')` in a socket's function closes the socket with code 4403 and the message as its reason.
+
+### Testing sockets
+
+`@connect(path)` opens a socket to one of your routes from a test, through its middleware, as a browser would. `->send()` answers a message there and then, so `.received` already holds the answer on the next line. See [Testing sockets](testing.md#sockets).
+
 ## Settings: kscript.json
 
 The `http` section of `kscript.json` holds the settings for routes and their middleware. Every one is optional:
