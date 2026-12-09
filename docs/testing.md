@@ -309,6 +309,7 @@ kscript test --filter "cart › adds"       # only tests whose full name contain
 kscript test --timeout 30                 # seconds per test (0: no limit)
 kscript test --junit test-results.xml     # also write a JUnit XML report
 kscript test --compact                    # a line for each file, and only the failed tests in full
+kscript test --parallel                   # run the files across one worker per CPU core
 ```
 
 `kscript tests/cart.test.kscript` runs one file too.
@@ -331,6 +332,58 @@ Colours are used when the output is a terminal; set `NO_COLOR` to turn them off 
 ```
 
 `--junit` writes the results in the JUnit XML format that GitHub Actions reporters, GitLab, Jenkins and Azure Pipelines can show. A failed check is a `<failure>`, another error is an `<error>`, and a file that couldn't run is reported as an `<error>` on a test named `(load)`.
+
+### Running tests in parallel
+
+By default `kscript test` runs your test files one after another, in one process. A project with hundreds of test files finishes much sooner when the files run side by side, so `--parallel` shares them out between worker processes, as Pest's and Laravel's `--parallel` do:
+
+```sh
+kscript test --parallel                   # one worker per CPU core
+kscript test --parallel 4                 # four workers
+kscript test --no-parallel                # one process, even when kscript.json turns parallel on
+```
+
+Each worker is a kscript of its own that takes one test file at a time, so a slow file never holds up the others: while one worker is busy with it, the rest carry on through the queue. The results come back in the order the files were found, so the output reads exactly as it does in one process, with one more line in the totals saying how many workers ran:
+
+```text
+   PASS  tests/cart.test.kscript
+   PASS  tests/checkout.test.kscript
+   PASS  tests/prices.test.kscript
+
+  Tests:    124 passed, 124 total
+  Files:    31 total
+  Parallel: 8 workers                     // one per CPU core on this machine
+  Duration: 2.41s                         // the same files took 9.80s in one process
+```
+
+A run with a single file to run (or one worker) starts no workers at all, since there would be nothing to share out.
+
+Everything else works the same way. `--all`, `--failed`, `--changed` and `--watch` pick the same tests, and what each worker's tests reached goes into the same record (`.kscript/cache/tests.json`), so the next run still runs only what a change can affect. `--junit` writes one report with every file from every worker, and `--filter`, `--timeout` and `--compact` apply in each worker.
+
+Tests in different workers never get in each other's way:
+
+- each test file already has its own [database in memory](data.md#testing-with-a-database) and its own temporary app folders for `@storage()`, the cache and file-backed auth, whichever worker runs it;
+- with `test.database` set to `config`, each worker gets a database of its own beside the configured one, named after it: `data/app_test_1.sqlite`, `data/app_test_2.sqlite` and so on for SQLite, or `app_test_1`, `app_test_2` on the same Postgres or MySQL server. Each is made fresh at the start of the run and brought up to date with your migrations (or your models, when there are none), so add the rows your tests need in the tests themselves or in a `before_each` hook. The configured database itself isn't touched;
+- each worker has its number in the `KSCRIPT_TEST_WORKER` environment variable (`1`, `2`, ...), for anything else a test makes that must not be shared, such as a file outside the app folders:
+
+```kscript
+// tests/export.test.kscript
+test(name: 'writes the report') {
+  $worker = @env('KSCRIPT_TEST_WORKER', default: '1')   // '3' in the third worker, '1' when not parallel
+  $file = "/tmp/report-{$worker}.csv"                   // so two workers never write the same file
+  expect($file, contains: "-{$worker}.")                 // passes: "/tmp/report-3.csv" in the third worker
+}
+```
+
+To run in parallel every time, turn it on in `kscript.json`; `true` means one worker per CPU core, and a number picks how many:
+
+```jsonc
+{
+  "test": {
+    "parallel": true                        // or 4 for four workers
+  }
+}
+```
 
 ## Running only what changed
 
@@ -402,7 +455,8 @@ kscript test --watch                      # run the affected tests each time you
     "timeout": 10,                          // seconds per test; 0 for no limit (default 10)
     "packages": ["KScript.Terminal"],       // imported by test files only
     "env": "test",                          // the environment tests run in (KSCRIPT_ENV)
-    "database": "memory"                    // KScript.Data: a database in memory per test file, or config
+    "database": "memory",                   // KScript.Data: a database in memory per test file, or config
+    "parallel": false                       // true (one worker per CPU core) or a number of workers
   }
 }
 ```
