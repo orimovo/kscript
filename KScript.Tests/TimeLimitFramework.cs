@@ -327,7 +327,10 @@ internal static class TestShards
     /// <summary>The time guessed for each test of a class the weights don't have yet.</summary>
     internal const double UnknownCaseSeconds = 0.05;
 
-    /// <summary>Where the weights are, if not at <c>.github/test-weights.json</c> above the test assembly.</summary>
+    /// <summary>
+    /// Where the weights are, if not at <c>.github/test-weights.json</c> above the test assembly: Windows and macOS CI
+    /// name their own (<c>.github/test-weights-windows.json</c>), as some classes take twice as long there.
+    /// </summary>
     internal const string WeightsVariable = "KSCRIPT_TEST_WEIGHTS";
 
     /// <summary>
@@ -394,7 +397,9 @@ internal static class TestShards
     /// </summary>
     internal static IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> Weights()
     {
+        // A system's own weights when CI names them and they exist yet, else the Linux ones.
         string path = Environment.GetEnvironmentVariable(WeightsVariable);
+        if (!string.IsNullOrEmpty(path) && !File.Exists(path)) path = null;
         for (DirectoryInfo dir = new DirectoryInfo(AppContext.BaseDirectory); string.IsNullOrEmpty(path) && dir != null; dir = dir.Parent)
         {
             string candidate = Path.Combine(dir.FullName, ".github", "test-weights.json");

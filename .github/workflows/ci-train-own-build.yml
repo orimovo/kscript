@@ -15,31 +15,37 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
 
 jobs:
-  # Windows and macOS build their own: a Linux build can't stand in for them. They run on GitHub-hosted runners,
+  # Windows and macOS build their own: a Linux build can't stand in for them (the samples the tests read and the
+  # templates built into kscript take the system's line endings from the checkout). They run on GitHub-hosted runners,
   # which are free for this public repo and faster than queueing for a Windows machine at home.
+  #
+  # Each system splits both test assemblies across machines by class (KSCRIPT_TEST_SHARD, TestShards in
+  # KScript.Tests/TimeLimitFramework.cs), weighed by how long each class took on that system
+  # (.github/test-weights-<system>.json: KScript.Tests takes 1.7 times as long on Windows as on Linux). Shard 1 also
+  # checks the samples (about a minute), so it takes half a share less of the tests (head start).
+  #
+  # Every machine builds for itself (about 2.5 minutes with setting up .NET and the NuGet cache). One build that the
+  # test machines download was tried: they still set up .NET and download it (about a minute), after the build, so it
+  # finished later than 6 machines building their own. macOS has 3 machines: the account has 5 macOS runners for every
+  # repository, and Native AOT takes one.
   test:
     name: Build and test (${{ matrix.name }})
     if: inputs.full
     timeout-minutes: 20
     runs-on: ${{ matrix.os }}
-    # Each system splits both test assemblies across machines by class (KSCRIPT_TEST_SHARD, TestShards in
-    # KScript.Tests/TimeLimitFramework.cs), weighed by how long each class took (.github/test-weights.json), so each
-    # machine gets about the same time of tests. Before, Windows ran KScript.Language.Tests on one machine (7 minutes,
-    # the longest job of every batch) and KScript.Tests as two hand-picked halves that came out 3 and 4 minutes.
-    # Shard 1 also checks the samples (about a minute), so it takes half a share less of the tests (head start).
-    # macOS has 3 machines, as the account has 5 macOS runners and Native AOT takes one.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: 'windows, 1/4', os: windows-latest, shard: 1/4, samples: true }
-          - { name: 'windows, 2/4', os: windows-latest, shard: 2/4 }
-          - { name: 'windows, 3/4', os: windows-latest, shard: 3/4 }
-          - { name: 'windows, 4/4', os: windows-latest, shard: 4/4 }
-          - { name: 'macos, 1/3', os: macos-latest, shard: 1/3, samples: true }
-          - { name: 'macos, 2/3', os: macos-latest, shard: 2/3 }
-          - { name: 'macos, 3/3', os: macos-latest, shard: 3/3 }
-
+          - { name: 'windows, 1/6', system: windows, os: windows-latest, shard: 1/6, samples: true }
+          - { name: 'windows, 2/6', system: windows, os: windows-latest, shard: 2/6 }
+          - { name: 'windows, 3/6', system: windows, os: windows-latest, shard: 3/6 }
+          - { name: 'windows, 4/6', system: windows, os: windows-latest, shard: 4/6 }
+          - { name: 'windows, 5/6', system: windows, os: windows-latest, shard: 5/6 }
+          - { name: 'windows, 6/6', system: windows, os: windows-latest, shard: 6/6 }
+          - { name: 'macos, 1/3', system: macos, os: macos-latest, shard: 1/3, samples: true }
+          - { name: 'macos, 2/3', system: macos, os: macos-latest, shard: 2/3 }
+          - { name: 'macos, 3/3', system: macos, os: macos-latest, shard: 3/3 }
     steps:
       - uses: actions/checkout@v5
 
@@ -70,6 +76,7 @@ jobs:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
           KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
           KSCRIPT_TEST_SHARD_HEAD_START: ${{ matrix.samples && '0.5' || '0' }}
+          KSCRIPT_TEST_WEIGHTS: ${{ github.workspace }}/.github/test-weights-${{ matrix.system }}.json
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll
           KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
@@ -86,6 +93,15 @@ jobs:
         if: matrix.samples
         shell: bash
         run: .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
+
+      # Each test's time on this system, for .github/scripts/test-weights.py (the weights the shards are split by).
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-times-${{ matrix.system }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-times/*.tsv
+          retention-days: 14
+          if-no-files-found: ignore
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
