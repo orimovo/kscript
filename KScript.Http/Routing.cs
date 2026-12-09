@@ -20,7 +20,8 @@ namespace KScript.Http
             public string Param;
             public bool Optional;
             public bool CatchAll;
-            public Regex Constraint;
+            /// <summary>Whether a value fits the parameter's <c>where</c> rule; null when it has none.</summary>
+            public Func<string, bool> Constraint;
         }
 
         /// <summary>Words that name a common constraint in <c>where</c>.</summary>
@@ -34,12 +35,26 @@ namespace KScript.Http
             ["uuid"] = @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
         };
 
+        /// <summary>
+        /// Checks for the named constraints that match just as their patterns above do, without a regular
+        /// expression: a route such as /users/{id} with <c>where: 'id: int'</c> checks every request.
+        /// </summary>
+        internal static readonly IReadOnlyDictionary<string, Func<string, bool>> NamedChecks = new Dictionary<string, Func<string, bool>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["number"] = NamedMatch.Number,
+            ["int"] = NamedMatch.Int,
+            ["alpha"] = NamedMatch.Alpha,
+            ["alnum"] = NamedMatch.Alnum,
+            ["slug"] = NamedMatch.Slug,
+            ["uuid"] = NamedMatch.Uuid,
+        };
+
         private readonly List<Segment> segments = new List<Segment>();
 
         public RoutePattern(string path, string where = null)
         {
             Path = Normalise(path);
-            Dictionary<string, Regex> constraints = ParseWhere(where, rules);
+            Dictionary<string, Func<string, bool>> constraints = ParseWhere(where, rules);
             var parts = Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < parts.Length; i++)
             {
@@ -59,7 +74,7 @@ namespace KScript.Http
                     if (Parameters.Contains(name))
                         throw new KScriptException($"{{{name}}} is used twice in {Path}.", ErrorTypes.Http);
                     seg.Param = name;
-                    seg.Constraint = constraints.TryGetValue(name, out Regex r) ? r : null;
+                    seg.Constraint = constraints.TryGetValue(name, out Func<string, bool> check) ? check : null;
                     Parameters.Add(name);
                     segments.Add(seg);
                 }
@@ -112,9 +127,9 @@ namespace KScript.Http
             else _ = new RoutePattern(path, where);
         }
 
-        private static Dictionary<string, Regex> ParseWhere(string where, Dictionary<string, string> rules)
+        private static Dictionary<string, Func<string, bool>> ParseWhere(string where, Dictionary<string, string> rules)
         {
-            var result = new Dictionary<string, Regex>(StringComparer.Ordinal);
+            var result = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal);
             if (string.IsNullOrWhiteSpace(where)) return result;
             string text = where.Trim();
             if (text.StartsWith('{') && text.EndsWith('}')) text = text[1..^1];
@@ -132,7 +147,8 @@ namespace KScript.Http
                 rules[name] = rule;
                 try
                 {
-                    result[name] = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+                    var regex = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+                    result[name] = NamedChecks.TryGetValue(rule, out Func<string, bool> check) ? check : regex.IsMatch;
                 }
                 catch (ArgumentException ex)
                 {
@@ -179,7 +195,7 @@ namespace KScript.Http
                 if (seg.CatchAll)
                 {
                     string rest = string.Join("/", parts.Skip(i));
-                    if (seg.Constraint != null && !seg.Constraint.IsMatch(rest)) return false;
+                    if (seg.Constraint != null && !seg.Constraint(rest)) return false;
                     (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = rest;
                     i = parts.Length;
                     continue;
@@ -197,7 +213,7 @@ namespace KScript.Http
                 }
                 else
                 {
-                    if (seg.Constraint != null && !seg.Constraint.IsMatch(part)) return false;
+                    if (seg.Constraint != null && !seg.Constraint(part)) return false;
                     (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = part;
                 }
                 i++;

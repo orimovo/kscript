@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KScript.Http;
 using KScript.Pages;
 using KScript.Projects;
@@ -40,6 +41,35 @@ public class RoutePatternTests
     [InlineData("id: '[a-c]+'", "/p/abd", false)]
     public void WhereConstrainsParameters(string where, string path, bool matches) =>
         Assert.Equal(matches, new RoutePattern("/p/{id}", where).TryMatch(path, out _));
+
+    [Fact]
+    public void NamedConstraintsMatchExactlyWhatTheirPatternsMatch()
+    {
+        string[] values =
+        {
+            "", "0", "12", "-12", "--1", "-", "1-", "1.5", "-1.5", "1.", ".5", "1.5.5", "1e5", " 1", "1 ", "+1",
+            "\u0663\u0664", "\uFF11", "\U0001D7D8", "12\n", "12\n\n", "\n", "1.5\n",
+            "abc", "ABC", "aBc", "ab1", "\u00e9", "a_b", "abc\n",
+            "hello-world", "hello--world", "-hello", "hello-", "Hello-world", "a-1-b", "a", "1",
+            "0f8fad5b-d9cb-469f-a165-70867728950e", "0F8FAD5B-D9CB-469F-A165-70867728950E", "0f8fad5b-d9cb-469f-a165-70867728950e\n",
+            "0f8fad5bd9cb-469f-a165-70867728950e-", "0f8fad5b-d9cb-469f-a165-70867728950g", "0f8fad5b-d9cb-469f-a165-70867728950",
+        };
+        foreach ((string name, string pattern) in RoutePattern.NamedConstraints)
+        {
+            var regex = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant);
+            Func<string, bool> check = RoutePattern.NamedChecks[name];
+            foreach (string value in values)
+                Assert.True(regex.IsMatch(value) == check(value), $"{name} on '{value}': the pattern says {regex.IsMatch(value)}");
+        }
+        Assert.Equal(RoutePattern.NamedConstraints.Keys.OrderBy(k => k), RoutePattern.NamedChecks.Keys.OrderBy(k => k));
+    }
+
+    [Theory]
+    [InlineData("id: INT", "/p/12", true)]
+    [InlineData("id: Int", "/p/x", false)]
+    [InlineData("rest: alpha", "/p/abc", true)]
+    public void NamedConstraintsAreFoundInAnyCase(string where, string path, bool matches) =>
+        Assert.Equal(matches, new RoutePattern("/p/{" + where[..where.IndexOf(':')] + "}", where).TryMatch(path, out _));
 
     [Theory]
     [InlineData("/a/{id}/{id}", "twice")]
