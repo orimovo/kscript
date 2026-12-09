@@ -453,6 +453,8 @@ namespace KScript.Data
         private T With<T>(Interpreter interpreter, string table, Func<DbConnection, DbTransaction, T> work, bool guarded)
         {
             ReadingMigration(interpreter?.Host);
+            // A database server is a wait; SQLite is a file read on this thread.
+            if (Dialect is not SqliteDialect) KScript.Runtime.ServeLoad.Waiting();
             TransactionState open = Current(interpreter) ?? BeginTest(interpreter);
             DbConnection connection = open?.Connection ?? Connect();
             // Postgres ends a transaction at its first error, so in a test's transaction each statement is a

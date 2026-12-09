@@ -161,6 +161,7 @@ namespace KScript.Runtime
             ["session->regenerate"] = "gives the session a new id",
             ["session->clear"] = "removes every value",
             ["logger->flush"] = "writes out what is held back",
+            ["socket_client->close"] = "closes the test's socket and runs the route's close function",
         };
 
         /// <summary>

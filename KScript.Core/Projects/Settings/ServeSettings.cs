@@ -24,6 +24,36 @@ namespace KScript.Projects
         /// <summary>The port the docs are served on; null picks 4180, or a free port if that is in use.</summary>
         public int? DocsPort { get; set; }
         public DockerServeSettings Docker { get; } = new DockerServeSettings();
+
+        /// <summary>serve.https: HTTPS served by kscript serve itself, next to the plain port.</summary>
+        public HttpsServeSettings Https { get; } = new HttpsServeSettings();
+    }
+
+    /// <summary>
+    /// serve.https: kscript serve answers HTTPS on its own port, with a certificate from files (PEM or PKCS#12), or a
+    /// development certificate it makes for localhost when no files are named.
+    /// </summary>
+    public sealed class HttpsServeSettings
+    {
+        /// <summary>The port HTTPS is served on when serve.https.port isn't set.</summary>
+        public const int DefaultPort = 8443;
+
+        /// <summary>True to serve HTTPS (serve.https: true, or an object without enabled: false).</summary>
+        public bool Enabled { get; set; }
+
+        public int Port { get; set; } = DefaultPort;
+
+        /// <summary>The certificate file, as written in kscript.json: .pem/.crt (with key) or .pfx/.p12. Null makes a development certificate.</summary>
+        public string Cert { get; set; }
+
+        /// <summary>The private key file for a PEM certificate; null when the key is in the certificate file.</summary>
+        public string Key { get; set; }
+
+        /// <summary>The environment variable holding the password of a .pfx/.p12 file or an encrypted PEM key.</summary>
+        public string PasswordEnv { get; set; }
+
+        /// <summary>True to answer every plain HTTP request with a redirect to the same address over HTTPS.</summary>
+        public bool Redirect { get; set; }
     }
 
     /// <summary>How kscript serve launches the project's Docker Compose service.</summary>

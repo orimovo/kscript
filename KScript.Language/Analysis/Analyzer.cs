@@ -813,9 +813,10 @@ namespace KScript.Language.Analysis
             {
                 CheckRouteWhere(e, where);
             }
-            if (info.IsRouting && e.GetAttribute("to") is { Value: not null, FormError: null } to && e.GetAttribute("path") != null)
+            if (info.IsRouting && e.GetAttribute("path") != null)
             {
-                CheckRouteTarget(e, to, scope);
+                foreach (string handler in new[] { "to", "open", "message", "close" })
+                    if (e.GetAttribute(handler) is { Value: not null, FormError: null } to) CheckRouteTarget(e, to, scope);
             }
             if (Kind != DocumentKind.Script && info.Name is "layout" or "include")
                 CheckTemplateInputs(e, ResolvePath(e.GetAttributeValue("path")));

@@ -1,0 +1,27 @@
+// A chat room over WebSockets: the page connects to /chat/{room}, and every
+// message a visitor sends goes to everyone in that room.
+import KScript.Http
+import "controllers/chat.kscript" as chat
+import "controllers/echo.kscript" as echo
+import "middleware/invited.kscript"
+
+Routes {
+  Get(path: /, view: 'index')
+  Socket(
+    path: /chat/{room},
+    open: @chat.join,
+    message: @chat.say,
+    close: @chat.leave,
+    where: { room: slug }
+  )
+
+  // Smaller sockets that show the rest: answers, typed messages, middleware.
+  Socket(path: /echo, message: @echo.reply)
+  Socket(path: /react, message: @echo.react)
+  Socket(
+    path: /invited,
+    open: @echo.welcome,
+    message: @echo.farewell,
+    middleware: invited
+  )
+}

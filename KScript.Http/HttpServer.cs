@@ -17,7 +17,7 @@ namespace KScript.Http
         /// </summary>
         public static Task<int> RunAsync(string siteFolder, ProjectConfig project, int port, string host, TextWriter log, CancellationToken stop = default,
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> before = null, Action<string> started = null, bool liveReload = false,
-            bool production = false, string environment = null)
+            bool production = false, string environment = null, ServeHttps https = null)
         {
             var app = new HttpApp(siteFolder, project, log) { Production = production };
             if (environment != null) app.EnvironmentName = environment;
@@ -29,6 +29,7 @@ namespace KScript.Http
             site.HideErrorDetails = production;
             // Responses don't say that KScript answers them unless http.server_header asks for it in this environment.
             site.ServerHeader = app.ServerHeader;
+            site.Https = https;
             site.BatchRequestLog = production;
             site.RequestTimeout = app.Settings.Timeout;
             site.Outbound = new OutboundPolicy(app.Settings.OutboundAllow);

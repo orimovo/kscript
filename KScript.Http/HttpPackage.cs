@@ -233,6 +233,7 @@ namespace KScript.Http
                     return SignedUrls.Sign(url, expires == null ? null : DateTime.UtcNow.AddSeconds(Duration.Seconds(expires, "expires")));
                 }, "<a href=\"{ @signed_url('/unsubscribe', user: 42, expires: 7d) }\">Unsubscribe</a>");
 
+            SocketPackage.Register(p);
             RouteCatalog.Register(p);
             Injection.AddSource(RequestContext.Inject);
 
