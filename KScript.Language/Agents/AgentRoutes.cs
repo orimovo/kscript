@@ -32,6 +32,7 @@ namespace KScript.Language.Agents
                     {
                         "Route" => string.Join("|", NameList.Names(element.GetAttributeValue("methods")).Select(m => m.ToUpperInvariant())),
                         "Resource" => "RESOURCE",
+                        "Socket" => "SOCKET",
                         _ => HttpPackage.MethodElements.FirstOrDefault(item => item.Element == name) is (string _, string verb) ? verb ?? "ANY" : null,
                     };
                     if (string.IsNullOrEmpty(method)) continue;
@@ -53,7 +54,9 @@ namespace KScript.Language.Agents
                     }
 
                     string routeName = RouteText(element, "name");
-                    string target = RouteText(element, "to")?.TrimStart('@')
+                    string target = name == "Socket"
+                        ? string.Join(", ", new[] { "open", "message", "close" }.Where(h => RouteText(element, h) != null).Select(h => h + ": " + RouteText(element, h).TrimStart('@')))
+                        : RouteText(element, "to")?.TrimStart('@')
                         ?? RouteText(element, "view") ?? RouteText(element, "redirect") ?? "inline";
                     if (name == "Resource") routeName ??= target;
                     var middleware = (config?.Http.Middleware ?? new List<string>()).Concat(groups.Append(element)

@@ -1,0 +1,124 @@
+// Talks to the chat room's Socket route as browsers would. Run with:
+// kscript test samples/chat
+import KScript.Http
+
+describe(name: 'chat room') {
+  test(name: 'open: welcomes the visitor with the room and who is online') {
+    $ada = @connect('/chat/lobby')
+    expect($ada.status, equals: 101)
+    expect($ada.is_open, equals: true)
+    $welcome = $ada.received[0]->convert(from: json)
+    expect($welcome.room, equals: 'lobby')
+    expect($welcome.online, equals: 1)
+    $ada->close()
+  }
+
+  test(name: 'message: goes to everyone in the room, the sender too') {
+    $ada = @connect('/chat/lobby')
+    $bob = @connect('/chat/lobby')
+    $ada->send('hello')
+    expect($bob.received->last(), contains: '"text":"hello"')
+    expect($ada.received->last(), contains: '"text":"hello"')
+    $ada->close()
+    $bob->close()
+  }
+
+  test(name: 'a room hears only its own messages') {
+    $ada = @connect('/chat/lobby')
+    $cy = @connect('/chat/garden')
+    $ada->send('just the lobby')
+    expect($cy.received->count(), equals: 1)
+    $ada->close()
+    $cy->close()
+  }
+
+  test(name: 'an empty message gets an answer back instead of a broadcast') {
+    $ada = @connect('/chat/lobby')
+    $ada->send('   ')
+    expect($ada.received->last(), equals: '{"error":"Say something first."}')
+    $ada->close()
+  }
+
+  test(name: 'close: tells the room the visitor left') {
+    $ada = @connect('/chat/lobby')
+    $bob = @connect('/chat/lobby')
+    $bob->close()
+    expect($bob.is_open, equals: false)
+    expect($ada.received->last(), contains: '"left"')
+    $ada->close()
+  }
+
+  test(name: 'where: keeps addresses that are not a slug out') {
+    expect(@connect('/chat/Not_A_Room'), throws: NotFound)
+  }
+}
+
+describe(name: 'socket answers') {
+  test(name: 'what message: returns goes back to the sender') {
+    $client = @connect('/echo')->send('ping')->send('pong')
+    expect($client.received, equals: ['ping', 'pong'])
+    $client->close()
+  }
+
+  test(name: 'a map is sent as JSON') {
+    $client = @connect('/echo')->send({ ok: true })
+    expect($client.received, equals: ['{"ok":true}'])
+    $client->close()
+  }
+
+  test(name: 'a typed message is read from JSON into its type') {
+    $client = @connect('/react')->send({ emoji: '👍', to: 3 })
+    expect(
+      $client.received[0]->convert(from: json),
+      equals: { reacted: '👍', to: 3 }
+    )
+    $client->close()
+  }
+
+  test(name: 'a message that does not fit its type gets a 422 answer') {
+    $client = @connect('/react')->send({ emoji: '' })
+    $answer = $client.received[0]->convert(from: json)
+    expect($answer.status, equals: 422)
+    expect($client.is_open, equals: true)
+    $client->close()
+  }
+
+  test(name: 'middleware can keep a socket from opening') {
+    $client = @connect('/invited')
+    expect($client.status, equals: 401)
+    expect($client.is_open, equals: false)
+    expect($client.body, contains: 'Invite only.')
+  }
+
+  test(name: 'middleware let it open with the invite code') {
+    $client = @connect('/invited?code=kscript')
+    expect($client.received, equals: ['Welcome in'])
+    $client->close()
+  }
+
+  test(name: '->close() on the server closes the socket with its code and reason') {
+    $client = @connect('/invited?code=kscript')->send('bye')
+    expect($client.is_open, equals: false)
+    expect($client.close_code, equals: 4000)
+    expect($client.close_reason, equals: 'See you soon')
+  }
+
+  test(name: 'a closed socket refuses to send') {
+    $client = @connect('/echo')->close()
+    expect($client->send('late'), throws: Http)
+  }
+
+  test(name: '@broadcast() reaches every open socket but those in except:') {
+    $one = @connect('/echo')
+    $two = @connect('/echo')
+    expect(@broadcast('news'), equals: @sockets()->count())
+    expect($one.received, equals: ['news'])
+    $first = @sockets()->first()
+    expect(
+      @broadcast('not you', except: $first),
+      equals: @sockets()->count() - 1
+    )
+    $one->close()
+    $two->close()
+  }
+}
