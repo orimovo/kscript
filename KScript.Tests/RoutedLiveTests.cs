@@ -38,11 +38,11 @@ public sealed class RoutedLiveTests : AuthSiteFixture
     private static PageResult Click(Browser browser, PageResult page, string path = "/edit/7", int handler = 0,
         string field = "draft", string args = null, string state = null) =>
         browser.Send("POST", path, headers: new() { ["x-kscript-live"] = Attribute(page, "data-ks-route") },
-            json: Values.ToJson(new Dictionary<string, object>
+            json: Values.ToJson(new ScriptMap
             {
                 ["block"] = "item-7", ["handler"] = (double)handler,
                 ["state"] = state ?? Attribute(page, "data-ks-state"),
-                ["args"] = args ?? Attribute(page, "data-ks-args-0"), ["binds"] = new Dictionary<string, object> { [field] = "bio" },
+                ["args"] = args ?? Attribute(page, "data-ks-args-0"), ["binds"] = new ScriptMap { [field] = "bio" },
             }));
 
     [Theory]
@@ -364,7 +364,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
         Assert.DoesNotContain("<p>Ready</p>", waiting.Body);
         PageResult Mount(PageResult page, int handler) =>
             browser.Send("POST", "/edit/7", headers: new() { ["x-kscript-live"] = Attribute(page, "data-ks-route") },
-                json: Values.ToJson(new Dictionary<string, object>
+                json: Values.ToJson(new ScriptMap
                 {
                     ["block"] = "item-7", ["handler"] = (double)handler, ["state"] = Attribute(page, "data-ks-state"),
                 }));
@@ -399,7 +399,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
 
         PageResult Update(string block, PageResult component, object parents = null) =>
             browser.Send("POST", "/edit/7", headers: new() { ["x-kscript-live"] = Attribute(page, "data-ks-route") },
-                json: Values.ToJson(new Dictionary<string, object>
+                json: Values.ToJson(new ScriptMap
                 {
                     ["block"] = block, ["handler"] = 0d, ["state"] = Attribute(component, "data-ks-state"),
                     ["args"] = Attribute(component, "data-ks-args-0"), ["parents"] = parents,
@@ -407,7 +407,7 @@ public sealed class RoutedLiveTests : AuthSiteFixture
 
         static List<object> Parents(PageResult parent) => new()
         {
-            new Dictionary<string, object> { ["id"] = "item-7", ["state"] = Attribute(parent, "data-ks-state") },
+            new ScriptMap { ["id"] = "item-7", ["state"] = Attribute(parent, "data-ks-state") },
         };
 
         PageResult child = Update("total-7", firstChild, Parents(page));

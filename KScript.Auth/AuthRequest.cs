@@ -26,11 +26,11 @@ namespace KScript.Auth
 
         private static readonly string[] PasswordMethods = { "pwd" };
 
-        private static readonly ConditionalWeakTable<Dictionary<string, object>, AuthRequest> Requests = new ConditionalWeakTable<Dictionary<string, object>, AuthRequest>();
+        private static readonly ConditionalWeakTable<ScriptMap, AuthRequest> Requests = new ConditionalWeakTable<ScriptMap, AuthRequest>();
 
         private bool loaded;
         private string sessionId;
-        private Dictionary<string, object> session;
+        private ScriptMap session;
         private List<string> aging = new List<string>();
         private bool dirty, sendCookie, clearCookie, started;
 
@@ -41,13 +41,13 @@ namespace KScript.Auth
         /// </summary>
         private bool kept;
         private bool tokenLoaded;
-        private Dictionary<string, object> tokenUser;
-        private Dictionary<string, object> freshUser;
+        private ScriptMap tokenUser;
+        private ScriptMap freshUser;
         private bool freshLoaded;
         private string guestId;
         private bool guestLoaded, sendGuest, clearGuest;
 
-        private AuthRequest(AuthApp app, Dictionary<string, object> request)
+        private AuthRequest(AuthApp app, ScriptMap request)
         {
             App = app;
             Request = request;
@@ -55,12 +55,12 @@ namespace KScript.Auth
 
         public AuthApp App { get; }
 
-        public Dictionary<string, object> Request { get; }
+        public ScriptMap Request { get; }
 
         public UserStore Users => new UserStore(App);
 
         /// <summary>The request's sign-in state, made the first time it is asked for.</summary>
-        public static AuthRequest For(Dictionary<string, object> request, AuthApp app)
+        public static AuthRequest For(ScriptMap request, AuthApp app)
         {
             lock (Requests)
             {
@@ -85,7 +85,7 @@ namespace KScript.Auth
                 // A server that makes the request's sign-in state only when a script first asks for it.
                 if (value is Func<AuthRequest> make) return make();
             }
-            if (host.Items.TryGetValue(Translator.RequestKey, out object request) && request is Dictionary<string, object> map)
+            if (host.Items.TryGetValue(Translator.RequestKey, out object request) && request is ScriptMap map)
                 return For(map, AuthApp.ForFolder(host.FileRoot ?? host.WorkingDirectory));
             return null;
         }
@@ -93,10 +93,10 @@ namespace KScript.Auth
         #region Request data
 
         internal string Header(string name) =>
-            Request.TryGetValue("headers", out object h) && h is Dictionary<string, object> headers && headers.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
+            Request.TryGetValue("headers", out object h) && h is ScriptMap headers && headers.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
 
         private string Cookie(string name) =>
-            Request.TryGetValue("cookies", out object c) && c is Dictionary<string, object> cookies && cookies.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
+            Request.TryGetValue("cookies", out object c) && c is ScriptMap cookies && cookies.TryGetValue(name, out object v) ? AuthApp.Text(v) : null;
 
         /// <summary>The token in an <c>Authorization: Bearer</c> header, or null.</summary>
         public string BearerToken
@@ -117,14 +117,14 @@ namespace KScript.Auth
         #region Session
 
         /// <summary>The session, read from the cookie. With <paramref name="create"/>, a new one is started when there isn't one.</summary>
-        private Dictionary<string, object> Session(bool create)
+        private ScriptMap Session(bool create)
         {
             if (!loaded)
             {
                 loaded = true;
                 string id = Cookie(App.Settings.Cookie);
 
-                Dictionary<string, object> found = string.IsNullOrEmpty(id) || id.Length > 128 ? null : App.Sessions.Get(AuthApp.KeyOf(id));
+                ScriptMap found = string.IsNullOrEmpty(id) || id.Length > 128 ? null : App.Sessions.Get(AuthApp.KeyOf(id));
                 if (found != null && Number(found, Expires) > AuthApp.Now())
                 {
                     sessionId = id;
@@ -143,23 +143,23 @@ namespace KScript.Auth
                 {
                     // An id this app made, with nothing kept under it: a session that holds nothing yet.
                     sessionId = id;
-                    session = Empty(id, new Dictionary<string, object>(StringComparer.Ordinal));
+                    session = Empty(id, new ScriptMap(StringComparer.Ordinal));
                 }
                 // A cookie for a session that has ended is taken away.
                 if (session == null && id != null) clearCookie = true;
             }
-            if (session == null && create) Start(new Dictionary<string, object>(StringComparer.Ordinal));
+            if (session == null && create) Start(new ScriptMap(StringComparer.Ordinal));
             return session;
         }
 
-        private static List<string> Keys(Dictionary<string, object> s) =>
+        private static List<string> Keys(ScriptMap s) =>
             s.TryGetValue(Flashed, out object f) && f is List<object> keys ? keys.Select(Values.ToStr).ToList() : new List<string>();
 
-        private static double Number(Dictionary<string, object> map, string key) =>
+        private static double Number(ScriptMap map, string key) =>
             map.TryGetValue(key, out object v) && v is double d ? d : 0;
 
         /// <summary>Starts a new session with a new id (keeping <paramref name="data"/>), and drops the old one.</summary>
-        private void Start(Dictionary<string, object> data)
+        private void Start(ScriptMap data)
         {
             RequestHooks.RequireWritableCookies(Request);
             if (sessionId != null && kept) App.Sessions.Delete(AuthApp.KeyOf(sessionId));
@@ -172,7 +172,7 @@ namespace KScript.Auth
             clearCookie = false;
         }
 
-        private static Dictionary<string, object> Empty(string id, Dictionary<string, object> data) => new Dictionary<string, object>(StringComparer.Ordinal)
+        private static ScriptMap Empty(string id, ScriptMap data) => new ScriptMap(StringComparer.Ordinal)
         {
             [Data] = data,
             [Flashed] = new List<object>(),
@@ -180,9 +180,9 @@ namespace KScript.Auth
             ["created_at"] = AuthApp.Stamp(),
         };
 
-        private Dictionary<string, object> DataOf(Dictionary<string, object> s)
+        private ScriptMap DataOf(ScriptMap s)
         {
-            if (s[Data] is not Dictionary<string, object> data) s[Data] = data = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (s[Data] is not ScriptMap data) s[Data] = data = new ScriptMap(StringComparer.Ordinal);
             return data;
         }
 
@@ -196,7 +196,7 @@ namespace KScript.Auth
 
         public void Put(string key, object value)
         {
-            Dictionary<string, object> s = Session(create: true);
+            ScriptMap s = Session(create: true);
             DataOf(s)[key] = Stored(value);
             aging.Remove(key);
             dirty = true;
@@ -231,8 +231,8 @@ namespace KScript.Auth
             return count;
         }
 
-        public Dictionary<string, object> All() =>
-            Session(create: false) is { } s ? new Dictionary<string, object>(DataOf(s), StringComparer.Ordinal) : new Dictionary<string, object>();
+        public ScriptMap All() =>
+            Session(create: false) is { } s ? new ScriptMap(DataOf(s), StringComparer.Ordinal) : new ScriptMap();
 
         /// <summary>Values go through JSON, so they are kept the way they will come back; passwords are never kept.</summary>
         private static object Stored(object value)
@@ -244,7 +244,7 @@ namespace KScript.Auth
 
         private static bool Contains(object value, Func<object, bool> test) => test(value) || value switch
         {
-            Dictionary<string, object> map => map.Values.Any(v => Contains(v, test)),
+            ScriptMap map => map.Values.Any(v => Contains(v, test)),
             List<object> list => list.Any(v => Contains(v, test)),
             _ => false,
         };
@@ -252,7 +252,7 @@ namespace KScript.Auth
         /// <summary>A new session id with the same data: after signing in, so an id someone saw before can't be used.</summary>
         public void Regenerate()
         {
-            Dictionary<string, object> old = Session(create: true);
+            ScriptMap old = Session(create: true);
             if (started) return;
             Start(DataOf(old));
             foreach (string key in new[] { UserId, UserCopy, Remember, "stored", AuthTime, Methods }) if (old.TryGetValue(key, out object v)) session[key] = v;
@@ -276,9 +276,9 @@ namespace KScript.Auth
             if (method is "GET" or "HEAD" or "OPTIONS") return true;
             if (BearerToken != null && Cookie(App.Settings.Cookie) == null) return true;
             string sent = Header("x-csrf-token") ?? Header("x-xsrf-token")
-                ?? (Request.GetValueOrDefault("form") is Dictionary<string, object> form && form.TryGetValue("_token", out object f) ? AuthApp.Text(f) : null)
-                ?? (Request.GetValueOrDefault("json") is Dictionary<string, object> json && json.TryGetValue("_token", out object j) ? AuthApp.Text(j) : null);
-            Dictionary<string, object> s = Session(create: false);
+                ?? (Request.GetValueOrDefault("form") is ScriptMap form && form.TryGetValue("_token", out object f) ? AuthApp.Text(f) : null)
+                ?? (Request.GetValueOrDefault("json") is ScriptMap json && json.TryGetValue("_token", out object j) ? AuthApp.Text(j) : null);
+            ScriptMap s = Session(create: false);
             return s != null && AuthApp.SameSecret(sent, AuthApp.Text(s.GetValueOrDefault(Csrf)));
         }
 
@@ -287,17 +287,17 @@ namespace KScript.Auth
         #region Users
 
         /// <summary>The signed-in user: from the session, else from an API token. Null for a guest.</summary>
-        public Dictionary<string, object> User => SessionUser ?? TokenUser;
+        public ScriptMap User => SessionUser ?? TokenUser;
 
         /// <summary>
         /// Whether a test's <c>@acting_as()</c> names who this request is from (an in-process <c>@api()</c> call made
         /// while acting as someone). That user stands in for both the session's and the token's user; null is a guest.
         /// </summary>
-        private bool Acting(out Dictionary<string, object> user)
+        private bool Acting(out ScriptMap user)
         {
             user = null;
             if (!Request.TryGetValue(Policies.ActingKey, out object acting)) return false;
-            user = Values.Unwrap(acting) as Dictionary<string, object>;
+            user = Values.Unwrap(acting) as ScriptMap;
             return true;
         }
 
@@ -305,14 +305,14 @@ namespace KScript.Auth
         /// The session's user, read again from the users so changes show at once. A user who isn't in the app's
         /// users (one signed in with @login() from a store of your own) is the copy made at sign-in.
         /// </summary>
-        public Dictionary<string, object> SessionUser
+        public ScriptMap SessionUser
         {
             get
             {
-                if (Acting(out Dictionary<string, object> acting)) return acting;
+                if (Acting(out ScriptMap acting)) return acting;
                 if (freshLoaded) return freshUser;
                 freshLoaded = true;
-                Dictionary<string, object> s = Session(create: false);
+                ScriptMap s = Session(create: false);
                 string id = s != null ? AuthApp.Text(s.GetValueOrDefault(UserId)) : null;
                 if (id == null) return null;
                 bool stored = Values.Truthy(s.GetValueOrDefault("stored"));
@@ -321,8 +321,8 @@ namespace KScript.Auth
                     Logout(everywhere: false);
                     return null;
                 }
-                Dictionary<string, object> record = Users.Find(id);
-                if (record == null && s.GetValueOrDefault(UserCopy) is Dictionary<string, object> copy && !stored)
+                ScriptMap record = Users.Find(id);
+                if (record == null && s.GetValueOrDefault(UserCopy) is ScriptMap copy && !stored)
                     record = copy;
                 if (record == null)
                 {
@@ -335,17 +335,17 @@ namespace KScript.Auth
         }
 
         /// <summary>The user of the request's API token (Authorization: Bearer), or null.</summary>
-        public Dictionary<string, object> TokenUser
+        public ScriptMap TokenUser
         {
             get
             {
-                if (Acting(out Dictionary<string, object> acting)) return acting;
+                if (Acting(out ScriptMap acting)) return acting;
                 if (tokenLoaded) return tokenUser;
                 tokenLoaded = true;
                 string token = BearerToken;
                 if (string.IsNullOrEmpty(token) || token.Length > 256) return null;
                 string key = AuthApp.KeyOf(token);
-                Dictionary<string, object> record = App.Tokens.Get(key);
+                ScriptMap record = App.Tokens.Get(key);
                 if (record == null || (record.GetValueOrDefault("expires") is double ends && ends <= AuthApp.Now())) return null;
                 tokenUser = Users.Find(AuthApp.Text(record.GetValueOrDefault("user_id")));
                 if (tokenUser != null && AuthApp.Now() - Number(record, "last_used") >= 60)
@@ -363,12 +363,12 @@ namespace KScript.Auth
         /// fields for users from a store of your own. With <paramref name="remember"/> the cookie lasts for
         /// http.auth.remember (30 days) instead of ending with the browser.
         /// </summary>
-        public Dictionary<string, object> Login(object user, bool remember) => Login(user, remember, passkeyVerified: false, Array.Empty<string>());
+        public ScriptMap Login(object user, bool remember) => Login(user, remember, passkeyVerified: false, Array.Empty<string>());
 
         /// <summary>A sign-in with a checked password: as <see cref="Login(object, bool)"/>, noting the password as how they signed in.</summary>
-        public Dictionary<string, object> LoginPassword(object user, bool remember) => Login(user, remember, passkeyVerified: false, PasswordMethods);
+        public ScriptMap LoginPassword(object user, bool remember) => Login(user, remember, passkeyVerified: false, PasswordMethods);
 
-        internal Dictionary<string, object> LoginPasskey(string id) => Login(id, remember: App.Settings.PasskeyRemember, passkeyVerified: true, PasskeyMethods);
+        internal ScriptMap LoginPasskey(string id) => Login(id, remember: App.Settings.PasskeyRemember, passkeyVerified: true, PasskeyMethods);
 
         /// <summary>When the session's user last proved who they are (signed in, or checked a passkey), in seconds since 1970; null when nobody is signed in.</summary>
         public double? SignedInAt => Session(create: false) is { } s && s.GetValueOrDefault(UserId) != null ? Number(s, AuthTime) is double t && t > 0 ? t : null : null;
@@ -389,14 +389,14 @@ namespace KScript.Auth
             dirty = sendCookie = true;
         }
 
-        private Dictionary<string, object> Login(object user, bool remember, bool passkeyVerified, string[] methods)
+        private ScriptMap Login(object user, bool remember, bool passkeyVerified, string[] methods)
         {
             RequestHooks.RequireWritableCookies(Request);
             string id = UserStore.IdOf(user, "@login()");
             if (!passkeyVerified && Users.PasskeyOnly(id))
                 throw new KScriptException("This account signs in with a verified passkey.", ErrorTypes.Unauthorized);
-            Dictionary<string, object> record = Users.Find(id);
-            Dictionary<string, object> copy = record ?? (user is Dictionary<string, object> map ? UserStore.Public(map) : null)
+            ScriptMap record = Users.Find(id);
+            ScriptMap copy = record ?? (user is ScriptMap map ? UserStore.Public(map) : null)
                 ?? throw new KScriptException($"There is no user with the id '{id}'. Give @login() a user map, such as what @register() or @users()->find() return.", ErrorTypes.NotFound);
             Regenerate();
             session[UserId] = id;
@@ -417,7 +417,7 @@ namespace KScript.Auth
         public void Logout(bool everywhere)
         {
             RequestHooks.RequireWritableCookies(Request);
-            Dictionary<string, object> s = Session(create: false);
+            ScriptMap s = Session(create: false);
             if (s != null)
             {
                 string id = AuthApp.Text(s.GetValueOrDefault(UserId));
@@ -479,7 +479,7 @@ namespace KScript.Auth
         /// </summary>
         internal void AdoptGuestRows(CallContext call, string user)
         {
-            Dictionary<string, object> s = Session(create: false);
+            ScriptMap s = Session(create: false);
             if (s == null || s.GetValueOrDefault(Adopt) is not string from) return;
             if (s.GetValueOrDefault(Adopted) is not List<object> done) s[Adopted] = done = new List<object>();
             var tables = done.Select(Values.ToStr).ToList();

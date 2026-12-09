@@ -61,10 +61,10 @@ public class HttpCachingTests
 
     private static PageResult Send(HttpApp app, string method, string path, string ifNoneMatch = null, string authorization = null)
     {
-        var headers = new Dictionary<string, object>();
+        var headers = new ScriptMap();
         if (ifNoneMatch != null) headers["if-none-match"] = ifNoneMatch;
         if (authorization != null) headers["authorization"] = authorization;
-        return app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["url"] = path, ["headers"] = headers });
+        return app.Handle(new ScriptMap { ["method"] = method, ["path"] = path, ["url"] = path, ["headers"] = headers });
     }
 
     [Fact]
@@ -150,11 +150,11 @@ public class HttpCachingTests
     {
         using var site = Site();
         var app = new HttpApp(site.Root);
-        PageResult WithCookie(string path) => app.Handle(new Dictionary<string, object>
+        PageResult WithCookie(string path) => app.Handle(new ScriptMap
         {
             ["method"] = "GET", ["path"] = path, ["url"] = path,
-            ["headers"] = new Dictionary<string, object> { ["cookie"] = "who=ada" },
-            ["cookies"] = new Dictionary<string, object> { ["who"] = "ada" },
+            ["headers"] = new ScriptMap { ["cookie"] = "who=ada" },
+            ["cookies"] = new ScriptMap { ["who"] = "ada" },
         });
 
         // A visitor with a cookie (a session, a login) always gets an answer made for them, and it isn't kept.

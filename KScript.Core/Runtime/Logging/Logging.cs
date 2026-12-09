@@ -46,7 +46,7 @@ namespace KScript.Runtime
         public string Message { get; init; }
 
         /// <summary>Extra values, such as { user: 42 }.</summary>
-        public Dictionary<string, object> Fields { get; init; } = new Dictionary<string, object>();
+        public ScriptMap Fields { get; init; } = new ScriptMap();
 
         /// <summary>The script's file name, and the line of the &lt;log&gt; element when there is one.</summary>
         public string Script { get; init; }
@@ -54,9 +54,9 @@ namespace KScript.Runtime
         public int? Line { get; init; }
 
         /// <summary>The entry as a map: time, level, category, message, fields, script, line.</summary>
-        public Dictionary<string, object> ToMap()
+        public ScriptMap ToMap()
         {
-            var map = new Dictionary<string, object>
+            var map = new ScriptMap
             {
                 ["time"] = Time.ToString("o", CultureInfo.InvariantCulture),
                 ["level"] = LogLevels.Name(Level),
@@ -72,7 +72,7 @@ namespace KScript.Runtime
         /// <summary>One line of JSON: time, level, message, then category, script, line and the fields.</summary>
         public string ToJson()
         {
-            var map = new Dictionary<string, object>
+            var map = new ScriptMap
             {
                 ["time"] = Time.ToString("o", CultureInfo.InvariantCulture),
                 ["level"] = LogLevels.Name(Level),
@@ -114,7 +114,7 @@ namespace KScript.Runtime
     /// <summary>What a provider is made from: its options (from config or &lt;log_provider&gt;) and the script.</summary>
     public sealed class LogProviderContext
     {
-        public Dictionary<string, object> Options { get; init; } = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        public ScriptMap Options { get; init; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
         public Interpreter Interpreter { get; init; }
         public Module Module { get; init; }
         public KScriptHost Host => Interpreter.Host;
@@ -299,14 +299,14 @@ namespace KScript.Runtime
         /// </summary>
         public void Configure(object section, Interpreter interpreter, Module module, bool providers = true)
         {
-            var map = Values.Unwrap(section) as Dictionary<string, object>;
+            var map = Values.Unwrap(section) as ScriptMap;
             if (section != null && map == null)
                 throw new KScriptException($"logging should be a map, such as {{ level: 'debug' }}, but is {Values.Describe(section)}.", ErrorTypes.Config);
             lock (gate) configured = levelsRead = true;
             if (map != null && map.TryGetValue("level", out object level) && level != null) Level = LogLevels.Parse(level, "logging.level");
             if (map != null && map.TryGetValue("levels", out object levels) && levels != null)
             {
-                if (Values.Unwrap(levels) is not Dictionary<string, object> byCategory)
+                if (Values.Unwrap(levels) is not ScriptMap byCategory)
                     throw new KScriptException("logging.levels should be a map of category to level, such as { db: 'debug' }.", ErrorTypes.Config);
                 foreach (var kv in byCategory) SetCategoryLevel(kv.Key, LogLevels.Parse(kv.Value, $"logging.levels.{kv.Key}"));
             }
@@ -320,21 +320,21 @@ namespace KScript.Runtime
             }
             if (list == null)
             {
-                Add(new Dictionary<string, object> { ["type"] = "console" }, interpreter, module, "the console log");
+                Add(new ScriptMap { ["type"] = "console" }, interpreter, module, "the console log");
                 return;
             }
             for (int i = 0; i < list.Count; i++)
             {
-                if (Values.Unwrap(list[i]) is not Dictionary<string, object> options)
+                if (Values.Unwrap(list[i]) is not ScriptMap options)
                     throw new KScriptException($"logging.providers[{i}] should be a map, such as {{ type: 'file', path: 'app.log' }}.", ErrorTypes.Config);
                 Add(options, interpreter, module, $"logging.providers[{i}]");
             }
         }
 
         /// <summary>Creates and adds a provider from options: type (or fn), level, and the type's own options.</summary>
-        public ILogProvider Add(Dictionary<string, object> options, Interpreter interpreter, Module module, string where)
+        public ILogProvider Add(ScriptMap options, Interpreter interpreter, Module module, string where)
         {
-            var copy = new Dictionary<string, object>(options, StringComparer.OrdinalIgnoreCase);
+            var copy = new ScriptMap(options, StringComparer.OrdinalIgnoreCase);
             var context = new LogProviderContext { Options = copy, Interpreter = interpreter, Module = module, Where = where };
             string type = context.Str("type") ?? (context.Get("fn") != null ? "fn" : throw new KScriptException($"{where} needs a type, such as console, file or memory (or fn, a function).", ErrorTypes.Config));
             LogLevel level = context.Get("level") is object l ? LogLevels.Parse(l, where + " level") : LogLevel.Trace;
@@ -567,18 +567,18 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class LoggerValue : IKObject
     {
-        public LoggerValue(Interpreter interpreter, Module module, string category = null, Dictionary<string, object> fields = null)
+        public LoggerValue(Interpreter interpreter, Module module, string category = null, ScriptMap fields = null)
         {
             Interpreter = interpreter;
             Module = module;
             Category = category;
-            Fields = fields ?? new Dictionary<string, object>();
+            Fields = fields ?? new ScriptMap();
         }
 
         public Interpreter Interpreter { get; }
         public Module Module { get; }
         public string Category { get; }
-        public Dictionary<string, object> Fields { get; }
+        public ScriptMap Fields { get; }
 
         public string TypeName => KType.Logger;
 
@@ -610,19 +610,19 @@ namespace KScript.Runtime
         {
             LogHub hub = Hub;
             if (!hub.IsEnabled(level, Category)) return;
-            var fields = new Dictionary<string, object>(Fields);
+            var fields = new ScriptMap(Fields);
             extra = Values.Unwrap(extra);
             switch (extra)
             {
                 case null:
                     break;
-                case Dictionary<string, object> err when IsError(err):
+                case ScriptMap err when IsError(err):
                     // An error from <catch as="err">: its message, type and line, without clashing with the entry's own message.
                     fields["error"] = err["message"];
                     fields["error_type"] = err["type"];
                     if (err["line"] != null) fields["error_line"] = err["line"];
                     break;
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     foreach (var kv in map) fields[kv.Key] = kv.Value;
                     break;
                 default:
@@ -641,7 +641,7 @@ namespace KScript.Runtime
             });
         }
 
-        private static bool IsError(Dictionary<string, object> map) =>
+        private static bool IsError(ScriptMap map) =>
             map.ContainsKey("type") && map.ContainsKey("message") && map.ContainsKey("line") && map.ContainsKey("column") && map.ContainsKey("file");
 
         public bool TryCallMethod(CallContext call, string name, out object result)
@@ -657,7 +657,7 @@ namespace KScript.Runtime
                     return true;
                 case "with":
                 {
-                    var fields = new Dictionary<string, object>(Fields);
+                    var fields = new ScriptMap(Fields);
                     foreach (var kv in call.Map(0)) fields[kv.Key] = kv.Value;
                     result = new LoggerValue(Interpreter, Module, Category, fields);
                     return true;

@@ -23,18 +23,18 @@ namespace KScript.Auth.Provider
         /// <summary>A signed account-purged (or verification) event for one app.</summary>
         public string SignEvent(string clientId, string subject, string verificationState = null)
         {
-            var events = new Dictionary<string, object>();
-            var claims = new Dictionary<string, object>
+            var events = new ScriptMap();
+            var claims = new ScriptMap
             {
                 ["iss"] = Issuer, ["aud"] = clientId, ["iat"] = Math.Floor(Now()), ["jti"] = NewId(16), ["events"] = events,
             };
-            if (verificationState != null) events[Verification] = new Dictionary<string, object> { ["state"] = verificationState };
+            if (verificationState != null) events[Verification] = new ScriptMap { ["state"] = verificationState };
             else
             {
-                events[AccountPurged] = new Dictionary<string, object>();
-                claims["sub_id"] = new Dictionary<string, object> { ["format"] = "iss_sub", ["iss"] = Issuer, ["sub"] = subject };
+                events[AccountPurged] = new ScriptMap();
+                claims["sub_id"] = new ScriptMap { ["format"] = "iss_sub", ["iss"] = Issuer, ["sub"] = subject };
             }
-            return Jose.Sign(keys[0], new Dictionary<string, object> { ["typ"] = "secevent+jwt" }, claims);
+            return Jose.Sign(keys[0], new ScriptMap { ["typ"] = "secevent+jwt" }, claims);
         }
 
         /// <summary>Sends every notice that is due, and says how many apps confirmed. One run at a time.</summary>

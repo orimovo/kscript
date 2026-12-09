@@ -263,7 +263,7 @@ public sealed class NetTests : IDisposable
     [Fact]
     public void Response_values_work_without_a_server()
     {
-        var r = new ResponseValue("u", 500, "Oops", "body", new Dictionary<string, object>());
+        var r = new ResponseValue("u", 500, "Oops", "body", new ScriptMap());
         Assert.False(r.Ok);
         Assert.Equal("response", r.TypeName);
         Assert.False(r.TryCallMethod(null, "nope", out _));

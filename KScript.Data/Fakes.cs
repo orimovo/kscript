@@ -18,16 +18,16 @@ namespace KScript.Data
         /// <summary>How deep fakes of linked records go, so models that need each other don't loop.</summary>
         private const int MaxDepth = 8;
 
-        public static Record Make(CallContext call, ModelInfo model, Dictionary<string, object> given, int depth = 0)
+        public static Record Make(CallContext call, ModelInfo model, ScriptMap given, int depth = 0)
         {
             if (depth > MaxDepth)
                 throw new KScriptException($"Can't make a fake {model.Name}: its required relations go round in a circle. Give one of them yourself.", ErrorTypes.Argument);
             int n = Counters.AddOrUpdate(model, 1, (_, last) => last + 1);
-            var values = new Dictionary<string, object>(given, StringComparer.Ordinal);
+            var values = new ScriptMap(given, StringComparer.Ordinal);
             foreach (Relation r in model.Relations.Values.Where(r => r.Kind == RelationKind.BelongsTo && !r.Optional))
             {
                 if (values.ContainsKey(r.Name) || values.ContainsKey(r.ForeignKey)) continue;
-                values[r.Name] = Make(call, r.Target, new Dictionary<string, object>(StringComparer.Ordinal), depth + 1);
+                values[r.Name] = Make(call, r.Target, new ScriptMap(StringComparer.Ordinal), depth + 1);
             }
             foreach (Column c in model.Columns)
             {
@@ -69,7 +69,7 @@ namespace KScript.Data
                 case ColumnKind.Enum:
                     return c.Words[0];
                 case ColumnKind.Json:
-                    return c.Field.Type.ListDepth > 0 ? new List<object>() : new Dictionary<string, object>(StringComparer.Ordinal);
+                    return c.Field.Type.ListDepth > 0 ? new List<object>() : new ScriptMap(StringComparer.Ordinal);
                 default:
                     string text = $"{model.Name} {c.Name.Replace('_', ' ')} {number}";
                     int least = min != null ? (int)min.Value : 0;

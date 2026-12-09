@@ -93,7 +93,7 @@ namespace KScript.Runtime
 
         /// <summary>An ip value for an address.</summary>
         public static NativeText Of(IPAddress ip) =>
-            new NativeText("ip", ip.ToString(), new Dictionary<string, object> { ["address"] = ip, ["version"] = ip.AddressFamily == AddressFamily.InterNetwork ? 4.0 : 6.0 });
+            new NativeText("ip", ip.ToString(), new ScriptMap { ["address"] = ip, ["version"] = ip.AddressFamily == AddressFamily.InterNetwork ? 4.0 : 6.0 });
 
         /// <summary>The address an ip value holds.</summary>
         public static IPAddress Address(object ip) => (IPAddress)((NativeText)ip).Part("address");

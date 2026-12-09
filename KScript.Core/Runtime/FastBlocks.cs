@@ -1710,7 +1710,7 @@ namespace KScript.Runtime
                     list[i] = Ownership.Share(typedItems == null ? value : it.KeepItemType(typedItems, value, scope, ctx.Module));
                     return;
                 }
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                 {
                     string k = Values.ToStr(key);
                     it.GuardPrivate(map, k, method: false, scope, index, ctx);
@@ -1725,7 +1725,7 @@ namespace KScript.Runtime
         // The member case of Interpreter.AssignValue.
         private void SetMember(AssignmentNode node, MemberNode member, object container, object value, Scope scope, EvalContext ctx)
         {
-            if (container is not Dictionary<string, object> map)
+            if (container is not ScriptMap map)
                 throw it.Fail(member, ctx, $"Only map fields can be set, but {it.ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
             it.GuardPrivate(map, member.Name, method: false, scope, member, ctx);
             if (node.Operator != "=") value = it.Combine(map.TryGetValue(member.Name, out object cur) ? cur : null, node.Operator, value, node, ctx);
@@ -1992,7 +1992,7 @@ namespace KScript.Runtime
                     }
                     if (loopSlot >= 0)
                     {
-                        slots[loopSlot].O = new Dictionary<string, object>
+                        slots[loopSlot].O = new ScriptMap
                         {
                             ["index"] = (double)i,
                             ["first"] = i == 0,
@@ -2324,7 +2324,7 @@ namespace KScript.Runtime
                         Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
                         return env =>
                         {
-                            var dict = new Dictionary<string, object>();
+                            var dict = new ScriptMap();
                             for (int i = 0; i < keys.Length; i++)
                             {
                                 string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
@@ -2336,7 +2336,7 @@ namespace KScript.Runtime
                     return env =>
                     {
                         // Sized for its keys: growing from empty was a third of making a small map.
-                        var dict = new Dictionary<string, object>(keys.Length);
+                        var dict = new ScriptMap(keys.Length);
                         for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
                         return dict;
                     };
@@ -2352,7 +2352,7 @@ namespace KScript.Runtime
                     return env =>
                     {
                         object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
-                        if (owner is Dictionary<string, object> map && map.TryGetValue(field, out object value))
+                        if (owner is ScriptMap map && map.TryGetValue(field, out object value))
                         {
                             if (key == null) return value;
                             object k = key(env);
@@ -2374,7 +2374,7 @@ namespace KScript.Runtime
                     {
                         object t = target(env);
                         if (Ownership.IsPlainMap(t))
-                            return ((Dictionary<string, object>)t).TryGetValue(name, out object found) ? found : null;
+                            return ((ScriptMap)t).TryGetValue(name, out object found) ? found : null;
                         return MemberSlow(t, env, member, ctx);
                     };
                 }
@@ -2423,7 +2423,7 @@ namespace KScript.Runtime
                             try
                             {
                                 Scope scope = Materialize(env, lex);
-                                (List<object> a, Dictionary<string, object> named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
+                                (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
                                 return interpreter.InvokeMethod(t, name, a, named, scope, ctx, method);
                             }
                             catch (Exception ex) when (NeedsPlace(ex))
@@ -2488,7 +2488,7 @@ namespace KScript.Runtime
                             try
                             {
                                 Scope scope = Materialize(env, lex);
-                                (List<object> a, Dictionary<string, object> named) = interpreter.EvaluateArguments(command.Arguments, scope, ctx, name);
+                                (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(command.Arguments, scope, ctx, name);
                                 return interpreter.CallCommand(name, a, named, scope, ctx, command, site);
                             }
                             catch (Exception ex) when (NeedsPlace(ex))

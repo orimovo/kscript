@@ -166,8 +166,8 @@ namespace KScript.Runtime
         private static List<object> OneOrMany(object value) => Values.Unwrap(value) is List<object> many ? many.Select(Values.Unwrap).ToList() : new List<object> { Values.Unwrap(value) };
 
         /// <summary>One match: what kind of shape it is, and its points in reading order.</summary>
-        private static Dictionary<string, object> Match(string kind, IEnumerable<object> points) =>
-            new Dictionary<string, object>(StringComparer.Ordinal) { ["kind"] = kind, ["points"] = points.ToList() };
+        private static ScriptMap Match(string kind, IEnumerable<object> points) =>
+            new ScriptMap(StringComparer.Ordinal) { ["kind"] = kind, ["points"] = points.ToList() };
 
         /// <summary>One cell of a mask: where it sits (layer, row, column) and the character drawn there.</summary>
         private readonly record struct MaskCell(int Layer, int Row, int Column, string Symbol);
@@ -196,13 +196,13 @@ namespace KScript.Runtime
             RecordType maskType = mask as RecordType ?? (mask as Record)?.Type;
             if (maskType is not { IsMask: true }) throw call.Error(MaskContract.NotAMask(Values.Describe(given)), ErrorTypes.Argument);
             string kind = maskType.Name;
-            if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new Dictionary<string, object>());
-            if (mask is not Dictionary<string, object> fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue))
+            if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new ScriptMap());
+            if (mask is not ScriptMap fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue))
                 throw call.Error(MaskContract.NotAMask(Values.Describe(given)), ErrorTypes.Argument);
-            var symbols = new Dictionary<string, object>(StringComparer.Ordinal);
+            var symbols = new ScriptMap(StringComparer.Ordinal);
             if (fields.TryGetValue(MaskContract.Symbols, out object symbolsValue) && Values.Unwrap(symbolsValue) is not null)
             {
-                if (Values.Unwrap(symbolsValue) is not Dictionary<string, object> written)
+                if (Values.Unwrap(symbolsValue) is not ScriptMap written)
                     throw call.Error(MaskContract.SymbolsNotAMap(Values.Describe(symbolsValue)), ErrorTypes.Argument);
                 foreach (var entry in written)
                 {
@@ -251,7 +251,7 @@ namespace KScript.Runtime
             if (repeated)
             {
                 foreach ((_, List<MaskCell> whole) in turns)
-                    if (Stamped(call, input, kind, whole, MeaningOf, Fits, blank) is Dictionary<string, object> match
+                    if (Stamped(call, input, kind, whole, MeaningOf, Fits, blank) is ScriptMap match
                         && seen.Add("repeated:" + string.Join(";", whole.Select(c => $"{c.Layer},{c.Row},{c.Column},{c.Symbol}"))))
                         found.Add(match);
                 return found;
@@ -276,7 +276,7 @@ namespace KScript.Runtime
                                 }
                                 cells.Add((at, value));
                             }
-                            if (!fits || SameValues(cells.Select(x => (x.At.Symbol, x.Value)), MeaningOf, blank) is not Dictionary<string, object> same) continue;
+                            if (!fits || SameValues(cells.Select(x => (x.At.Symbol, x.Value)), MeaningOf, blank) is not ScriptMap same) continue;
                             var ordered = cells.OrderBy(x => x.At.Layer).ThenBy(x => x.At.Row).ThenBy(x => x.At.Column).ToList();
                             if (!seen.Add(string.Join(";", ordered.Select(x => $"{x.At.Layer},{x.At.Row},{x.At.Column}")))) continue;
                             found.Add(Match(kind, ordered.Select(x => Point(input, x.At, blank.Is(x.Value) && same.TryGetValue(x.At.Symbol, out object known) ? known : x.Value))));
@@ -288,7 +288,7 @@ namespace KScript.Runtime
         /// <summary>One point of a mask's match: { row, column, value, symbol }, with layer in 3D.</summary>
         private static object Point(Cells input, MaskCell at, object value)
         {
-            var point = new Dictionary<string, object>(StringComparer.Ordinal);
+            var point = new ScriptMap(StringComparer.Ordinal);
             if (input.Dimensions == 3) point["layer"] = (double)at.Layer;
             point["row"] = (double)at.Row;
             point["column"] = (double)at.Column;
@@ -301,9 +301,9 @@ namespace KScript.Runtime
         /// The value each same character holds in one match, or null when the cells don't agree: every cell drawn with a
         /// same character holds one value (blank cells fit it), and two same characters hold different values.
         /// </summary>
-        private static Dictionary<string, object> SameValues(IEnumerable<(string Symbol, object Value)> cells, Func<string, object> meaningOf, Blank blank)
+        private static ScriptMap SameValues(IEnumerable<(string Symbol, object Value)> cells, Func<string, object> meaningOf, Blank blank)
         {
-            var held = new Dictionary<string, object>(StringComparer.Ordinal);
+            var held = new ScriptMap(StringComparer.Ordinal);
             foreach ((string symbol, object value) in cells)
             {
                 if (Values.Unwrap(meaningOf(symbol)) is not SameSymbol || blank.Is(value)) continue;
@@ -323,7 +323,7 @@ namespace KScript.Runtime
         /// copy holds (blank cells fit, and are filled in from the copies that know). The match is the first copy, with
         /// copies, how many were stamped; null when it doesn't fit.
         /// </summary>
-        private static Dictionary<string, object> Stamped(CallContext call, Cells input, string kind, List<MaskCell> whole,
+        private static ScriptMap Stamped(CallContext call, Cells input, string kind, List<MaskCell> whole,
             Func<string, object> meaningOf, Func<string, object, bool> fits, Blank blank)
         {
             int depth = whole.Max(c => c.Layer) + 1, height = whole.Max(c => c.Row) + 1, across = whole.Max(c => c.Column) + 1;
@@ -354,7 +354,7 @@ namespace KScript.Runtime
             if (SameValues(firstCopy.Select(x => (x.At.Symbol, x.Value)), meaningOf, blank) == null) return null;
             int copies = Copies(input.Layers, depth) * Copies(Enumerable.Range(0, input.Layers).Select(input.Rows).DefaultIfEmpty(0).Max(), height)
                 * Copies(Enumerable.Range(0, input.Layers).Select(input.Width).DefaultIfEmpty(0).Max(), across);
-            Dictionary<string, object> match = Match(kind, firstCopy.Select(x => Point(input, x.At, x.Value)));
+            ScriptMap match = Match(kind, firstCopy.Select(x => Point(input, x.At, x.Value)));
             match["copies"] = (double)copies;
             return match;
         }
@@ -379,7 +379,7 @@ namespace KScript.Runtime
                 if (rotated) rows.AddRange(rows.Select(r => Enumerable.Reverse(r).ToList()).ToList());
                 var whole = new System.Text.RegularExpressions.Regex(@"\A(?:" + regex + @")\z", regex.Options);
                 foreach (var row in rows)
-                    if (ShortestCutter(input, kind, whole, row, blank) is Dictionary<string, object> match
+                    if (ShortestCutter(input, kind, whole, row, blank) is ScriptMap match
                         && seen.Add("repeated:" + string.Join(";", ((List<object>)match["points"]).Select(p => Values.ToStr(p)))))
                         found.Add(match);
                 return found;
@@ -399,7 +399,7 @@ namespace KScript.Runtime
         /// the cell one cutter back holds (blanks fit, and are filled in from the copies that know), and the filled-in
         /// cutter fits the regex whole. Each size stops at its first clash, so it costs little more than one pass.
         /// </summary>
-        private static Dictionary<string, object> ShortestCutter(Cells input, string kind, System.Text.RegularExpressions.Regex whole,
+        private static ScriptMap ShortestCutter(Cells input, string kind, System.Text.RegularExpressions.Regex whole,
             List<(int Layer, int Row, int Column, object Value)> row, Blank blank)
         {
             int n = row.Count;
@@ -426,7 +426,7 @@ namespace KScript.Runtime
                 for (int i = 0; i < size; i++)
                     cutter.Add((row[i].Layer, row[i].Row, row[i].Column, known[i] != null && isBlank[i] ? FilledFrom(row, i, size, known[i]) : row[i].Value));
                 if (RegexPoints(input, whole, cutter, blank).FirstOrDefault() is not { } points) continue;
-                Dictionary<string, object> match = Match(kind, points.Select(p => Point(input, new MaskCell(p.Layer, p.Row, p.Column, p.Symbol), p.Value)));
+                ScriptMap match = Match(kind, points.Select(p => Point(input, new MaskCell(p.Layer, p.Row, p.Column, p.Symbol), p.Value)));
                 match["copies"] = (double)Copies(n, size);
                 return match;
             }
@@ -640,11 +640,11 @@ namespace KScript.Runtime
                     for (int column = 0; column < cells.Count; column++)
                     {
                         if (!blank.Is(cells[column]) && !SymbolMatches(call, of, cells[column])) continue;
-                        spots.Add(new Spot(i, column, new Dictionary<string, object>(StringComparer.Ordinal) { ["row"] = (double)i, ["column"] = (double)column, ["value"] = cells[column] }));
+                        spots.Add(new Spot(i, column, new ScriptMap(StringComparer.Ordinal) { ["row"] = (double)i, ["column"] = (double)column, ["value"] = cells[column] }));
                     }
                     continue;
                 }
-                if (item is not Dictionary<string, object> point || !point.TryGetValue("row", out object row) || !point.TryGetValue("column", out object column2))
+                if (item is not ScriptMap point || !point.TryGetValue("row", out object row) || !point.TryGetValue("column", out object column2))
                     throw call.Error($"->shapes() needs points with a row and a column, such as ->positions_of('#') gives, but item {i} is {Values.Describe(items[i])}.", ErrorTypes.Argument);
                 double r = Values.ToNumber(row, "A row"), col = Values.ToNumber(column2, "A column");
                 if (r != Math.Floor(r) || col != Math.Floor(col))

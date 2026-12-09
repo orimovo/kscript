@@ -13,17 +13,17 @@ namespace KScript.Runtime
     {
         public static void Fill(RecordType type, object data, string file, ElementRun run)
         {
-            Dictionary<string, object> map = data switch
+            ScriptMap map = data switch
             {
-                Dictionary<string, object> m => m,
-                List<object> list when list.Count > 0 && list.All(i => i is Dictionary<string, object>) => MergeMaps(list.Cast<Dictionary<string, object>>().ToList()),
+                ScriptMap m => m,
+                List<object> list when list.Count > 0 && list.All(i => i is ScriptMap) => MergeMaps(list.Cast<ScriptMap>().ToList()),
                 _ => throw run.Error($"The sample file '{file}' must hold a JSON object, or a list of objects.", "path", ErrorTypes.Syntax),
             };
-            HashSet<string> partial = data is List<object> items ? KeysNotInAll(items.Cast<Dictionary<string, object>>().ToList()) : new HashSet<string>();
+            HashSet<string> partial = data is List<object> items ? KeysNotInAll(items.Cast<ScriptMap>().ToList()) : new HashSet<string>();
             foreach (FieldDefinition f in FieldsOf(map, partial, type.Name, type, 0)) type.SetField(f);
         }
 
-        private static IEnumerable<FieldDefinition> FieldsOf(Dictionary<string, object> map, HashSet<string> partial, string owner, RecordType parent, int depth)
+        private static IEnumerable<FieldDefinition> FieldsOf(ScriptMap map, HashSet<string> partial, string owner, RecordType parent, int depth)
         {
             foreach (KeyValuePair<string, object> kv in map)
             {
@@ -52,15 +52,15 @@ namespace KScript.Runtime
                 case string: return TypeRef.Parse("string");
                 case double: return TypeRef.Parse("number");
                 case bool: return TypeRef.Parse("bool");
-                case Dictionary<string, object> m when depth < 8: return TypeRef.Of(Nested(name, m, new HashSet<string>(), parent, depth));
-                case Dictionary<string, object>: return TypeRef.Parse("map");
+                case ScriptMap m when depth < 8: return TypeRef.Of(Nested(name, m, new HashSet<string>(), parent, depth));
+                case ScriptMap: return TypeRef.Parse("map");
                 case List<object> list:
                 {
                     List<object> items = list.Where(i => i != null).ToList();
                     if (items.Count == 0) return TypeRef.Parse("any[]");
-                    if (items.All(i => i is Dictionary<string, object>) && depth < 8)
+                    if (items.All(i => i is ScriptMap) && depth < 8)
                     {
-                        List<Dictionary<string, object>> maps = items.Cast<Dictionary<string, object>>().ToList();
+                        List<ScriptMap> maps = items.Cast<ScriptMap>().ToList();
                         return TypeRef.Of(Nested(name, MergeMaps(maps), KeysNotInAll(maps), parent, depth), 1);
                     }
                     string first = Values.TypeOf(items[0]);
@@ -71,7 +71,7 @@ namespace KScript.Runtime
             }
         }
 
-        private static RecordType Nested(string name, Dictionary<string, object> map, HashSet<string> partial, RecordType parent, int depth)
+        private static RecordType Nested(string name, ScriptMap map, HashSet<string> partial, RecordType parent, int depth)
         {
             var type = new RecordType(name, null, parent.Extra, parent.Closure, parent.Module);
             foreach (FieldDefinition f in FieldsOf(map, partial, name, parent, depth + 1)) type.SetField(f);
@@ -79,10 +79,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>One map with every key any of the maps has (the first non-null value wins).</summary>
-        private static Dictionary<string, object> MergeMaps(List<Dictionary<string, object>> maps)
+        private static ScriptMap MergeMaps(List<ScriptMap> maps)
         {
-            var merged = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (Dictionary<string, object> m in maps)
+            var merged = new ScriptMap(StringComparer.Ordinal);
+            foreach (ScriptMap m in maps)
             {
                 foreach (KeyValuePair<string, object> kv in m)
                 {
@@ -92,7 +92,7 @@ namespace KScript.Runtime
             return merged;
         }
 
-        private static HashSet<string> KeysNotInAll(List<Dictionary<string, object>> maps) =>
+        private static HashSet<string> KeysNotInAll(List<ScriptMap> maps) =>
             new HashSet<string>(maps.SelectMany(m => m.Keys).Distinct().Where(k => maps.Any(m => !m.ContainsKey(k) || m[k] == null)));
     }
 }

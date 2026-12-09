@@ -57,11 +57,11 @@ namespace KScript.Language.Rules
             return interpreter.Evaluate(lambda.Body, scope, new EvalContext(module, null));
         }
 
-        public static Dictionary<string, object> Node(MarkupElement element, DocumentKind kind, SourceSyntax syntax)
+        public static ScriptMap Node(MarkupElement element, DocumentKind kind, SourceSyntax syntax)
         {
-            var attributes = new Dictionary<string, object>(kind == DocumentKind.Script ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+            var attributes = new ScriptMap(kind == DocumentKind.Script ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
             foreach (MarkupAttribute attribute in element.Attributes) attributes.TryAdd(attribute.Name, attribute.ValueText);
-            return new Dictionary<string, object>(StringComparer.Ordinal)
+            return new ScriptMap(StringComparer.Ordinal)
             {
                 ["name"] = element.Name,
                 ["kind"] = kind == DocumentKind.Page ? "html" : syntax == SourceSyntax.Code ? "kscript" : "xml",

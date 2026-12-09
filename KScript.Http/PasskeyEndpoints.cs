@@ -37,9 +37,9 @@ namespace KScript.Http
             }
         }
 
-        internal static PageResult Handle(HttpApp app, Dictionary<string, object> request)
+        internal static PageResult Handle(HttpApp app, ScriptMap request)
         {
-            var headers = (Dictionary<string, object>)request["headers"];
+            var headers = (ScriptMap)request["headers"];
             return Check(app, Values.ToStr(request["path"]), Values.ToStr(request["method"]),
                 Values.ToStr(headers.GetValueOrDefault("content-type")), Values.ToStr(headers.GetValueOrDefault("origin")))
                 ?? Finish(app, request);
@@ -65,7 +65,7 @@ namespace KScript.Http
             return null;
         }
 
-        private static PageResult Finish(HttpApp app, Dictionary<string, object> request)
+        private static PageResult Finish(HttpApp app, ScriptMap request)
         {
             string body = Values.ToStr(request["body"]);
             if (Encoding.UTF8.GetByteCount(body) > MaxBodyBytes) return TooLarge();
@@ -87,7 +87,7 @@ namespace KScript.Http
         private static PageResult TooLarge() => Error(413, "Passkey response is too large.");
 
         private static PageResult Error(int status, string message) =>
-            Json(status, Values.ToJson(new Dictionary<string, object> { ["error"] = message }));
+            Json(status, Values.ToJson(new ScriptMap { ["error"] = message }));
 
         private static PageResult Json(int status, string body)
         {

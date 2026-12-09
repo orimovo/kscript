@@ -147,14 +147,14 @@ namespace KScript.Queueing
         public static string UniqueKey(JobValue job)
         {
             IEnumerable<string> names = job.Type.Options.UniqueBy.Count > 0 ? job.Type.Options.UniqueBy : job.Fields.Keys.OrderBy(k => k, StringComparer.Ordinal);
-            var map = new Dictionary<string, object>(StringComparer.Ordinal);
+            var map = new ScriptMap(StringComparer.Ordinal);
             foreach (string name in names) map[name] = job.Fields.TryGetValue(name, out object v) ? v : null;
             string text = job.Type.Name + ":" + Values.ToJson(map);
             return job.Type.Name + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 24).ToLowerInvariant();
         }
 
         /// <summary>A job's fields as plain JSON data.</summary>
-        public static Dictionary<string, object> Data(JobValue job) =>
-            Values.ParseJson(Values.ToJson(job.Fields)) as Dictionary<string, object> ?? new Dictionary<string, object>(StringComparer.Ordinal);
+        public static ScriptMap Data(JobValue job) =>
+            Values.ParseJson(Values.ToJson(job.Fields)) as ScriptMap ?? new ScriptMap(StringComparer.Ordinal);
     }
 }

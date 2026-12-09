@@ -189,7 +189,7 @@ namespace KScript.Runtime
         public Scope Globals { get; internal set; }
 
         /// <summary>What other scripts get when they import this one: top-level &lt;fn&gt; functions and &lt;let const&gt; values.</summary>
-        public Dictionary<string, object> Exports { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        public ScriptMap Exports { get; } = new ScriptMap(StringComparer.Ordinal);
 
         internal readonly List<KScriptPackage> packages = new List<KScriptPackage>();
         internal readonly HashSet<KScriptPackage> UnqualifiedCommandPackages = new HashSet<KScriptPackage>();

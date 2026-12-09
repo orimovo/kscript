@@ -50,10 +50,10 @@ public sealed class SecurityTests : IDisposable
         return new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")), new StringWriter());
     }
 
-    private static Dictionary<string, object> Json(PageResult r)
+    private static ScriptMap Json(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)Values.ParseJson(r.Body);
+        return (ScriptMap)Values.ParseJson(r.Body);
     }
 
     private static string Run(string body)
@@ -167,9 +167,9 @@ public sealed class SecurityTests : IDisposable
         var taken = Json(b.Send("POST", "/api/take", json: "{}"));
         Assert.Equal(123456d, taken["code"]);
         Assert.Equal("gone", taken["again"]);
-        Assert.Equal("dark", ((Dictionary<string, object>)taken["all"])["theme"]);
+        Assert.Equal("dark", ((ScriptMap)taken["all"])["theme"]);
         var wiped = Json(b.Send("POST", "/api/wipe", json: "{}"));
         Assert.Equal(1d, wiped["cleared"]);
-        Assert.Empty((Dictionary<string, object>)wiped["all"]);
+        Assert.Empty((ScriptMap)wiped["all"]);
     }
 }

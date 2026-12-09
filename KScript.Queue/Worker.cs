@@ -202,9 +202,9 @@ namespace KScript.Queueing
             driver.Push(next);
         }
 
-        internal static Dictionary<string, object> ErrorInfo(KScriptException error)
+        internal static ScriptMap ErrorInfo(KScriptException error)
         {
-            Dictionary<string, object> map = error.ToValue();
+            ScriptMap map = error.ToValue();
             return map;
         }
 
@@ -260,7 +260,7 @@ namespace KScript.Queueing
 
             JobType type;
             JobValue value;
-            var jobContext = new Dictionary<string, object>(StringComparer.Ordinal)
+            var jobContext = new ScriptMap(StringComparer.Ordinal)
             {
                 ["id"] = job.Id,
                 ["name"] = job.Job,
@@ -366,7 +366,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>The job has failed for good: its <c>fn failed(err)</c> runs, with a JobFailed error whose cause is the last error.</summary>
-        private static AttemptResult Final(Interpreter interpreter, JobType type, JobValue value, Dictionary<string, object> jobContext, KScriptException error, Stopwatch clock)
+        private static AttemptResult Final(Interpreter interpreter, JobType type, JobValue value, ScriptMap jobContext, KScriptException error, Stopwatch clock)
         {
             var failed = new KScriptException($"{type.Name} failed: {error.Message}", ErrorTypes.JobFailed, error);
             try

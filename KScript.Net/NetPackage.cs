@@ -9,7 +9,7 @@ namespace KScript.Net
     /// <summary>The answer to <c>@api()</c>: <c>.status</c>, <c>.is_ok</c>, <c>.text</c>, <c>->convert(from: json)</c>, <c>->header(name)</c>.</summary>
     public sealed class ResponseValue : IKObject, IConvertibleText
     {
-        public ResponseValue(string url, int status, string reason, string body, Dictionary<string, object> headers, byte[] bytes = null)
+        public ResponseValue(string url, int status, string reason, string body, ScriptMap headers, byte[] bytes = null)
         {
             Url = url;
             Status = status;
@@ -29,7 +29,7 @@ namespace KScript.Net
         public string Body { get; }
         private byte[] Bytes { get; }
         internal byte[] BinaryBody => Bytes ?? Encoding.UTF8.GetBytes(Body ?? string.Empty);
-        public Dictionary<string, object> Headers { get; }
+        public ScriptMap Headers { get; }
 
         public bool Ok => Status >= 200 && Status < 300;
 
@@ -75,9 +75,9 @@ namespace KScript.Net
         }
 
         /// <summary>The cookies the response sets: each Set-Cookie header's name and value, without its attributes.</summary>
-        private Dictionary<string, object> Cookies()
+        private ScriptMap Cookies()
         {
-            var cookies = new Dictionary<string, object>(StringComparer.Ordinal);
+            var cookies = new ScriptMap(StringComparer.Ordinal);
             object header = Headers.FirstOrDefault(kv => string.Equals(kv.Key, "Set-Cookie", StringComparison.OrdinalIgnoreCase)).Value;
             IEnumerable<object> lines = Values.Unwrap(header) switch
             {
@@ -99,7 +99,7 @@ namespace KScript.Net
         /// Response headers as the map <c>.headers</c> shows: one value per name, except a header sent more than once
         /// (Set-Cookie), which is a list of its values, the way a repeated query value is a list.
         /// </summary>
-        internal static void AddHeader(Dictionary<string, object> headers, string name, IEnumerable<string> values)
+        internal static void AddHeader(ScriptMap headers, string name, IEnumerable<string> values)
         {
             List<string> all = values.ToList();
             if (string.Equals(name, "Set-Cookie", StringComparison.OrdinalIgnoreCase))
@@ -271,7 +271,7 @@ namespace KScript.Net
                     throw c.Error($"'{url}' isn't an http:// or https:// address.", ErrorTypes.Argument);
                 if (c.Host.Items.GetValueOrDefault(HttpStubKey) is ICallable stub)
                 {
-                    ResponseValue reply = StubResponse(c, stub, uri, "GET", new Dictionary<string, object>());
+                    ResponseValue reply = StubResponse(c, stub, uri, "GET", new ScriptMap());
                     if (!reply.Ok) throw c.Error($"{url} answered {reply.Status} {reply.Reason}.", ErrorTypes.Network);
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
                     File.WriteAllBytes(to, reply.BinaryBody);
@@ -334,18 +334,18 @@ namespace KScript.Net
         private static readonly string[] ApiShorthands = { "post", "put", "patch", "delete", "bearer", "timeout", "retries", "as", "encoding", "query" };
 
         /// <summary>A map's name and value pairs, a list giving one pair per item, leaving out nulls.</summary>
-        private static IEnumerable<(string Key, object Value)> Pairs(Dictionary<string, object> map) => map.Where(kv => kv.Value != null)
+        private static IEnumerable<(string Key, object Value)> Pairs(ScriptMap map) => map.Where(kv => kv.Value != null)
             .SelectMany(kv => Values.Unwrap(kv.Value) is List<object> list ? list.Where(item => item != null).Select(item => (kv.Key, Value: item)) : new[] { (kv.Key, kv.Value) });
 
         /// <summary>A map as a URL query, as @query_string writes it.</summary>
-        internal static string QueryString(Dictionary<string, object> map) =>
+        internal static string QueryString(ScriptMap map) =>
             string.Join("&", Pairs(map).Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(Values.ToStr(kv.Value))));
 
         /// <summary>The URL with query: values added to its query string.</summary>
-        private static string WithQuery(CallContext c, string url, Dictionary<string, object> options)
+        private static string WithQuery(CallContext c, string url, ScriptMap options)
         {
             if (options.GetValueOrDefault("query") is not object given || given == null) return url;
-            if (Values.Unwrap(given) is not Dictionary<string, object> query) throw c.Error("query: must be a map, such as { page: 2 }.", ErrorTypes.Type);
+            if (Values.Unwrap(given) is not ScriptMap query) throw c.Error("query: must be a map, such as { page: 2 }.", ErrorTypes.Type);
             string text = QueryString(query);
             if (text.Length == 0) return url;
             int hash = url.IndexOf('#');
@@ -355,7 +355,7 @@ namespace KScript.Net
         }
 
         /// <summary>json, form or multipart: how a map body is sent.</summary>
-        private static string BodyEncoding(CallContext c, Dictionary<string, object> options)
+        private static string BodyEncoding(CallContext c, ScriptMap options)
         {
             string encoding = options.GetValueOrDefault("encoding") is object e && e != null ? Values.ToStr(e).Trim().ToLowerInvariant() : "json";
             if (encoding is not ("json" or "form" or "multipart")) throw c.Error($"encoding: must be json, form or multipart, not '{encoding}'.", ErrorTypes.Argument);
@@ -368,7 +368,7 @@ namespace KScript.Net
         /// </summary>
         private static HttpContent FormBody(CallContext c, object body, string encoding)
         {
-            if (Values.Unwrap(body) is not Dictionary<string, object> map)
+            if (Values.Unwrap(body) is not ScriptMap map)
                 throw c.Error($"encoding: {encoding} sends a map of fields, such as post: {{ grant_type: 'client_credentials' }}.", ErrorTypes.Type);
             if (encoding == "form")
                 return new FormUrlEncodedContent(Pairs(map).Select(kv => new KeyValuePair<string, string>(kv.Key, Values.ToStr(kv.Value))).ToList());
@@ -381,7 +381,7 @@ namespace KScript.Net
                     part.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
                     multipart.Add(part, key, key);
                 }
-                else if (Values.Unwrap(value) is Dictionary<string, object> file && Base64Type.TryDecodeBytes(file.GetValueOrDefault("bytes"), out byte[] content))
+                else if (Values.Unwrap(value) is ScriptMap file && Base64Type.TryDecodeBytes(file.GetValueOrDefault("bytes"), out byte[] content))
                 {
                     var part = new ByteArrayContent(content);
                     string type = file.GetValueOrDefault("type") is object t && t != null ? Values.ToStr(t) : "application/octet-stream";
@@ -398,7 +398,7 @@ namespace KScript.Net
 
         private static object Api(CallContext c)
         {
-            var options = c.Arg(1) == null ? new Dictionary<string, object>(StringComparer.Ordinal) : new Dictionary<string, object>(c.Map(1), StringComparer.Ordinal);
+            var options = c.Arg(1) == null ? new ScriptMap(StringComparer.Ordinal) : new ScriptMap(c.Map(1), StringComparer.Ordinal);
             // The method and body are named arguments now: @api($url, post: $note), not options: { method: 'POST', body: $note }.
             if (options.ContainsKey("method") || options.ContainsKey("body"))
                 throw c.Error("@api() takes the method and body as one argument: post: $body, put: $body, patch: $body or delete: true, not options: { method:, body: }.", ErrorTypes.Argument);
@@ -421,7 +421,7 @@ namespace KScript.Net
             }
             if (Given("bearer"))
             {
-                var headers = options.GetValueOrDefault("headers") is Dictionary<string, object> given ? new Dictionary<string, object>(given, StringComparer.Ordinal) : new Dictionary<string, object>(StringComparer.Ordinal);
+                var headers = options.GetValueOrDefault("headers") is ScriptMap given ? new ScriptMap(given, StringComparer.Ordinal) : new ScriptMap(StringComparer.Ordinal);
                 if (headers.Keys.Any(k => k.Equals("Authorization", StringComparison.OrdinalIgnoreCase)))
                     throw c.Error("@api() was given an Authorization header and bearer:. Give it once.", ErrorTypes.Argument);
                 headers["Authorization"] = "Bearer " + Values.ToStr(Named("bearer"));
@@ -446,7 +446,7 @@ namespace KScript.Net
             return Shapes.MapAs(c.Interpreter, data, Named("as"), $"The response from {response.Url}", c.Scope, c.Module);
         }
 
-        private static ResponseValue Api(CallContext c, string url, Dictionary<string, object> options)
+        private static ResponseValue Api(CallContext c, string url, ScriptMap options)
         {
             url = WithQuery(c, url, options);
             if (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)) return Local(c, url, options);
@@ -497,14 +497,14 @@ namespace KScript.Net
         private static bool IsToken(string text) =>
             text.Length > 0 && text.All(ch => ch < 127 && (char.IsAsciiLetterOrDigit(ch) || "!#$%&'*+-.^_`|~".Contains(ch)));
 
-        private static ResponseValue Send(CallContext c, Uri uri, string method, Dictionary<string, object> options, CancellationToken stop)
+        private static ResponseValue Send(CallContext c, Uri uri, string method, ScriptMap options, CancellationToken stop)
         {
             if (c.Host.Items.GetValueOrDefault(HttpStubKey) is ICallable stub)
                 return StubResponse(c, stub, uri, method, options);
 
             using var request = new HttpRequestMessage(new HttpMethod(method), uri);
             string contentType = null;
-            if (options.GetValueOrDefault("headers") is Dictionary<string, object> headers)
+            if (options.GetValueOrDefault("headers") is ScriptMap headers)
             {
                 foreach (var kv in headers)
                 {
@@ -530,7 +530,7 @@ namespace KScript.Net
                 }
                 else
                 {
-                    bool json = Values.Unwrap(body) is Dictionary<string, object> or List<object>;
+                    bool json = Values.Unwrap(body) is ScriptMap or List<object>;
                     request.Content = new StringContent(json ? Values.ToJson(body) : Values.ToStr(body), System.Text.Encoding.UTF8);
                     defaultType = json ? "application/json" : "text/plain; charset=utf-8";
                 }
@@ -547,7 +547,7 @@ namespace KScript.Net
         private static KScriptException TooLarge(Uri uri, long maxSize) =>
             new KScriptException($"The response from {uri} is larger than {maxSize} bytes, so it wasn't read. Give a larger max_size: if you expect it, or use @download() to save it to a file.", ErrorTypes.Limit);
 
-        private static long MaxSize(CallContext c, Dictionary<string, object> options)
+        private static long MaxSize(CallContext c, ScriptMap options)
         {
             if (options.GetValueOrDefault("max_size") is not object given) return DefaultMaxResponseBytes;
             double size = Values.ToNumber(given, "max_size");
@@ -574,7 +574,7 @@ namespace KScript.Net
                 }
                 byte[] bytes = response.Content.ReadAsByteArrayAsync(stop).GetAwaiter().GetResult();
                 string text = response.Content.ReadAsStringAsync(stop).GetAwaiter().GetResult();
-                var responseHeaders = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                var responseHeaders = new ScriptMap(StringComparer.OrdinalIgnoreCase);
                 foreach (var header in response.Headers.Concat(response.Content.Headers)) ResponseValue.AddHeader(responseHeaders, header.Key, header.Value);
                 return new ResponseValue(uri.OriginalString, (int)response.StatusCode, response.ReasonPhrase, text, responseHeaders, bytes);
             }
@@ -588,11 +588,11 @@ namespace KScript.Net
         /// @api('/api/notes'): a request to the routes of the script's own project, answered in this process. The
         /// method, headers and body options are used; outbound timeout is inapplicable here.
         /// </summary>
-        private static ResponseValue Local(CallContext c, string url, Dictionary<string, object> options)
+        private static ResponseValue Local(CallContext c, string url, ScriptMap options)
         {
             string method = options.TryGetValue("method", out object m) && m != null ? Values.ToStr(m).ToUpperInvariant() : "GET";
-            var headers = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase) { ["user-agent"] = HttpIdentity.Product };
-            if (options.TryGetValue("headers", out object h) && Values.Unwrap(h) is Dictionary<string, object> given)
+            var headers = new ScriptMap(StringComparer.OrdinalIgnoreCase) { ["user-agent"] = HttpIdentity.Product };
+            if (options.TryGetValue("headers", out object h) && Values.Unwrap(h) is ScriptMap given)
             {
                 foreach (var kv in given) headers[kv.Key.ToLowerInvariant()] = Values.ToStr(kv.Value);
             }
@@ -602,7 +602,7 @@ namespace KScript.Net
                 throw c.Error("Multipart bodies are sent to outbound addresses. Call your own routes with encoding: form or json.", ErrorTypes.Argument);
             if (options.TryGetValue("body", out object form) && form != null && encoding == "form")
             {
-                if (Values.Unwrap(form) is not Dictionary<string, object> fields)
+                if (Values.Unwrap(form) is not ScriptMap fields)
                     throw c.Error("encoding: form sends a map of fields, such as post: { name: 'Ann' }.", ErrorTypes.Type);
                 body = QueryString(fields);
                 headers.TryAdd("content-type", "application/x-www-form-urlencoded");
@@ -611,14 +611,14 @@ namespace KScript.Net
             {
                 if (Base64Type.TryDecodeBytes(b, out _))
                     throw c.Error("Binary request bodies are supported for outbound HTTP requests.", ErrorTypes.Argument);
-                bool json = Values.Unwrap(b) is Dictionary<string, object> or List<object>;
+                bool json = Values.Unwrap(b) is ScriptMap or List<object>;
                 body = json ? Values.ToJson(b) : Values.ToStr(b);
                 headers.TryAdd("content-type", json ? "application/json" : "text/plain; charset=utf-8");
             }
 
             int question = url.IndexOf('?');
             string path = question >= 0 ? url.Substring(0, question) : url;
-            var query = new Dictionary<string, object>(StringComparer.Ordinal);
+            var query = new ScriptMap(StringComparer.Ordinal);
             if (question >= 0)
             {
                 foreach (string pair in url.Substring(question + 1).Split('&', StringSplitOptions.RemoveEmptyEntries))
@@ -629,7 +629,7 @@ namespace KScript.Net
                 }
             }
 
-            var request = new Dictionary<string, object>
+            var request = new ScriptMap
             {
                 ["method"] = method,
                 ["path"] = path,
@@ -642,7 +642,7 @@ namespace KScript.Net
             if (response == null)
                 throw c.Error($"@api('{url}') asks this app for a path, but this script isn't in a project with routes. Give a full http:// address instead.", ErrorTypes.Network);
             return new ResponseValue(url, response.Status, response.Reason, response.Body,
-                new Dictionary<string, object>(response.Headers, StringComparer.OrdinalIgnoreCase), response.BodyBytes);
+                new ScriptMap(response.Headers, StringComparer.OrdinalIgnoreCase), response.BodyBytes);
         }
     }
 
@@ -666,7 +666,7 @@ namespace KScript.Net
                 throw new KScriptException($"{c.Where}: url should be an http or https address, but is '{address}'.", ErrorTypes.Config);
             if (c.Get("headers") is object h)
             {
-                if (h is not Dictionary<string, object> map) throw new KScriptException($"{c.Where}: headers should be a map, such as {{ Authorization: 'Bearer ...' }}.", ErrorTypes.Config);
+                if (h is not ScriptMap map) throw new KScriptException($"{c.Where}: headers should be a map, such as {{ Authorization: 'Bearer ...' }}.", ErrorTypes.Config);
                 foreach (var kv in map) headers[kv.Key] = Values.ToStr(kv.Value);
             }
             double size = c.Get("batch") is object b ? Values.ToNumber(b, $"{c.Where} batch") : 20;

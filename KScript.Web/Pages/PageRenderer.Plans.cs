@@ -120,7 +120,7 @@ namespace KScript.Pages
         /// Writes one row of a loop from <paramref name="row"/> (see <see cref="PagePlan.RowFor"/>) for a plain map item,
         /// counting the steps reading it would. The same text as rendering the plan with the item in scope.
         /// </summary>
-        private static void RenderRow(object[] row, Dictionary<string, object> item, StringBuilder sb, Interpreter interpreter)
+        private static void RenderRow(object[] row, ScriptMap item, StringBuilder sb, Interpreter interpreter)
         {
             foreach (object part in row)
             {

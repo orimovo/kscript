@@ -384,17 +384,17 @@ public class MakeProjectTests : IDisposable
         Assert.Contains("kscript routes", output);
         Assert.Equal(new[] { "log" }, config.Http.Middleware);
         var api = new KScript.Http.HttpApp(root, config);
-        PageResult tasks = api.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/api/tasks" });
+        PageResult tasks = api.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/api/tasks" });
         Assert.Equal(200, tasks.Status);
         Assert.Contains("Try the web app", tasks.Body);
-        PageResult added = api.Handle(new Dictionary<string, object>
+        PageResult added = api.Handle(new ScriptMap
         {
             ["method"] = "POST", ["path"] = "/api/tasks", ["body"] = "{\"title\": \"Ship it\"}",
-            ["headers"] = new Dictionary<string, object> { ["content-type"] = "application/json" },
+            ["headers"] = new ScriptMap { ["content-type"] = "application/json" },
         });
         Assert.Equal(201, added.Status);
         Assert.Contains("Ship it", File.ReadAllText(Path.Combine(root, "data", "tasks.json")));
-        Assert.Equal(204, api.Handle(new Dictionary<string, object> { ["method"] = "DELETE", ["path"] = "/api/tasks/1" }).Status);
+        Assert.Equal(204, api.Handle(new ScriptMap { ["method"] = "DELETE", ["path"] = "/api/tasks/1" }).Status);
     }
 
     [Fact]
@@ -408,17 +408,17 @@ public class MakeProjectTests : IDisposable
         Assert.Contains("Try the web app: kscript serve", page.Body);
         Assert.Contains("2 tasks left", page.Body);
 
-        var json = Values.ToJson(new Dictionary<string, object>
+        var json = Values.ToJson(new ScriptMap
         {
             ["page"] = "/tasks",
             ["block"] = "tasks",
             ["handler"] = 0d, // the form's on-submit
             ["state"] = Attr(page.Body, "data-ks-state"),
             ["args"] = null,
-            ["binds"] = new Dictionary<string, object> { ["draft"] = "  Ship it " },
-            ["event"] = new Dictionary<string, object>(),
+            ["binds"] = new ScriptMap { ["draft"] = "  Ship it " },
+            ["event"] = new ScriptMap(),
         });
-        var added = PageServer.HandleLive(site, json, new Dictionary<string, object>());
+        var added = PageServer.HandleLive(site, json, new ScriptMap());
         Assert.True(added.Status == 200, added.Body);
         Assert.Contains("Ship it", added.Body);
         Assert.Contains("3 tasks left", added.Body);

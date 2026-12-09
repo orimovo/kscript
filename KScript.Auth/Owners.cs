@@ -77,7 +77,7 @@ namespace KScript.Auth
             if (guests == null) return Guid.NewGuid().ToString("D");
             FieldDefinition key = guests.Type.Field(guests.Key);
             bool hasDefault = key != null && (key.DefaultNode != null || key.DefaultText != null);
-            var none = new Dictionary<string, object>(StringComparer.Ordinal);
+            var none = new ScriptMap(StringComparer.Ordinal);
             Record guest = hasDefault ? Records.Prepare(call, guests, none) : Records.Create(call, guests, none);
             return Values.ToStr(Values.Unwrap(guest.GetValueOrDefault(guests.Key)));
         }

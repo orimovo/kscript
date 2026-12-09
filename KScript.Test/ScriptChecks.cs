@@ -11,7 +11,7 @@ namespace KScript.Testing
     public static class ScriptChecks
     {
         /// <summary>The problems kscript check finds in a file (a full path): each one's line, column, end, severity, code, message and the titles of its fixes.</summary>
-        public static Func<string, IReadOnlyList<Dictionary<string, object>>> Checker { get; set; }
+        public static Func<string, IReadOnlyList<ScriptMap>> Checker { get; set; }
 
         internal static object Check(CallContext c)
         {
@@ -21,7 +21,7 @@ namespace KScript.Testing
                 throw new KScriptException($"@check_script() can't find {path} (looked for {full}).", ErrorTypes.FileNotFound);
             if (Checker == null)
                 throw new KScriptException("@check_script() needs the kscript command, which brings the checker: run the test with kscript test.", ErrorTypes.Import);
-            return Checker(full).Select(p => (object)new Dictionary<string, object>(p)).ToList();
+            return Checker(full).Select(p => (object)new ScriptMap(p)).ToList();
         }
     }
 }

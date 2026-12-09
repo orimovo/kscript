@@ -22,7 +22,7 @@ public sealed class StyleTests : IDisposable
         return path;
     }
 
-    private string Css(string source, Dictionary<string, object> vars = null) =>
+    private string Css(string source, ScriptMap vars = null) =>
         Stylesheets.CompileText(source, Path.Combine(dir, "test.ks.css"), vars);
 
     private static string Eval(string expression) => ScriptRunner.Eval(expression, "KScript.Style");
@@ -104,7 +104,7 @@ public sealed class StyleTests : IDisposable
             "</for>\n" +
             "    <if test=\"$vars.dark ?? false\">\n" +
             ".dark { color: {!$theme.colors.primary}; }\n" +
-            "    </if>\n", new Dictionary<string, object> { ["dark"] = true });
+            "    </if>\n", new ScriptMap { ["dark"] = true });
         Assert.Equal(":root {\n  --color-primary: #3355ff;\n  --color-text-muted: #666;\n}\n.p-sm { padding: 0.25rem; }\n.p-lg { padding: 1rem; }\n.dark { color: #3355ff; }\n", css);
     }
 

@@ -122,7 +122,7 @@ namespace KScript.Data
         /// <summary>The relation a field of <paramref name="owner"/> is, given the model its type names.</summary>
         public static Relation Infer(ModelInfo owner, FieldDefinition field, ModelInfo target)
         {
-            IReadOnlyDictionary<string, object> args = owner.RelationArgs.GetValueOrDefault(field.Name) ?? new Dictionary<string, object>();
+            IReadOnlyDictionary<string, object> args = owner.RelationArgs.GetValueOrDefault(field.Name) ?? new ScriptMap();
             string Option(string name) => args.TryGetValue(name, out object v) && v != null ? Values.ToStr(v).Trim() : null;
             string by = Option("by");
             string through = Option("through");
@@ -574,7 +574,7 @@ namespace KScript.Data
         }
 
         /// <summary><c>->sync(ids)</c>: links exactly these records. Returns { attached, detached }: the keys added and taken away.</summary>
-        public Dictionary<string, object> Sync(CallContext call, Record owner, object ids, bool toggle = false)
+        public ScriptMap Sync(CallContext call, Record owner, object ids, bool toggle = false)
         {
             string method = toggle ? "toggle" : "sync";
             NeedPivot(method);
@@ -593,7 +593,7 @@ namespace KScript.Data
                 return true;
             });
             owner.Remove(Name);
-            return new Dictionary<string, object>(StringComparer.Ordinal) { ["attached"] = attach, ["detached"] = detach };
+            return new ScriptMap(StringComparer.Ordinal) { ["attached"] = attach, ["detached"] = detach };
         }
 
         #endregion
@@ -698,18 +698,18 @@ namespace KScript.Data
         /// OpenAPI: the key and the timestamps are filled in by the database, so they are read-only; relations are only
         /// in a record's JSON once loaded (<c>->with(author)</c>), so they are never required.
         /// </summary>
-        public void DescribeSchema(RecordType type, Dictionary<string, object> schema)
+        public void DescribeSchema(RecordType type, ScriptMap schema)
         {
-            var properties = (Dictionary<string, object>)schema["properties"];
+            var properties = (ScriptMap)schema["properties"];
             foreach (string generated in new[] { Key, "created_at", "updated_at", "deleted_at" })
             {
-                if (properties.TryGetValue(generated, out object p) && p is Dictionary<string, object> property) property["readOnly"] = true;
+                if (properties.TryGetValue(generated, out object p) && p is ScriptMap property) property["readOnly"] = true;
             }
             foreach (Relation r in Relations.Values)
             {
-                if (!properties.TryGetValue(r.Name, out object p) || p is not Dictionary<string, object> property) continue;
+                if (!properties.TryGetValue(r.Name, out object p) || p is not ScriptMap property) continue;
                 // A $ref can't have siblings in OpenAPI 3.0, so a single record is wrapped.
-                if (property.ContainsKey("$ref")) properties[r.Name] = property = new Dictionary<string, object> { ["allOf"] = new List<object> { property } };
+                if (property.ContainsKey("$ref")) properties[r.Name] = property = new ScriptMap { ["allOf"] = new List<object> { property } };
                 property["description"] = $"Only there when the query loads it: ->with({r.Name}).";
                 if (schema.TryGetValue("required", out object req) && req is List<object> required) required.Remove(r.Name);
             }
@@ -723,7 +723,7 @@ namespace KScript.Data
         }
 
         /// <summary>A model in a path is named by its key: an integer for the usual id.</summary>
-        public Dictionary<string, object> KeySchema(RecordType type) => new Dictionary<string, object>
+        public ScriptMap KeySchema(RecordType type) => new ScriptMap
         {
             ["type"] = KeyColumn.Kind == ColumnKind.Integer ? "integer" : "string",
             ["description"] = $"The {Key} of the {Name}.",

@@ -10,7 +10,7 @@ namespace KScript.Net
         private readonly byte[] buffer = new byte[8192];
         private int offset, available;
 
-        internal static void Write(Stream stream, Dictionary<string, object> value, CancellationToken cancellation)
+        internal static void Write(Stream stream, ScriptMap value, CancellationToken cancellation)
         {
             using var frame = new MemoryStream();
             Values.WriteJson(frame, value, maxBytes: MaxBytes);

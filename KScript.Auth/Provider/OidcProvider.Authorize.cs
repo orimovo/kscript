@@ -14,7 +14,7 @@ namespace KScript.Auth.Provider
 
         #region The authorization endpoint
 
-        private ProviderAnswer Authorization(AuthRequest auth, Dictionary<string, object> input)
+        private ProviderAnswer Authorization(AuthRequest auth, ScriptMap input)
         {
             // Until the app and the address are known good, nothing goes back to the address: a page says what's wrong.
             string clientId = Text(input, "client_id");
@@ -47,7 +47,7 @@ namespace KScript.Auth.Provider
             // Scopes nobody offers are dropped, as OpenID Connect asks; openid comes first.
             var known = new List<string> { "openid" };
             known.AddRange(scopes.Where(s => s != "openid" && settings.Scopes.ContainsKey(s)).Distinct());
-            var request = new Dictionary<string, object>();
+            var request = new ScriptMap();
             foreach (string name in Kept)
             {
                 if (Text(input, name) is string value) request[name] = value;
@@ -89,12 +89,12 @@ namespace KScript.Auth.Provider
         /// Where a valid request goes next: the sign-in page, the consent page, or straight back to the app with a
         /// code. <paramref name="interaction"/> is the step just finished, if any.
         /// </summary>
-        private ProviderAnswer Decide(AuthRequest auth, ProviderClient client, Dictionary<string, object> request, Dictionary<string, object> interaction)
+        private ProviderAnswer Decide(AuthRequest auth, ProviderClient client, ScriptMap request, ScriptMap interaction)
         {
             string redirect = AuthApp.Text(request["redirect_uri"]), state = AuthApp.Text(request.GetValueOrDefault("state"));
             var prompts = (AuthApp.Text(request.GetValueOrDefault("prompt")) ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             bool none = prompts.Contains("none");
-            Dictionary<string, object> user = auth.SessionUser;
+            ScriptMap user = auth.SessionUser;
             double? signedIn = auth.SignedInAt;
             string step = AuthApp.Text(interaction?.GetValueOrDefault("prompt"));
             double started = interaction?.GetValueOrDefault("created") is double t ? t : double.MaxValue;
@@ -124,7 +124,7 @@ namespace KScript.Auth.Provider
             }
 
             string code = NewId();
-            var record = new Dictionary<string, object>
+            var record = new ScriptMap
             {
                 ["client_id"] = client.Id,
                 ["subject"] = subject,
@@ -148,16 +148,16 @@ namespace KScript.Auth.Provider
         }
 
         /// <summary>The value apps know the user by, or null when the user has none.</summary>
-        internal string SubjectOf(Dictionary<string, object> user)
+        internal string SubjectOf(ScriptMap user)
         {
             string subject = AuthApp.Text(user?.GetValueOrDefault(settings.Subject));
             return string.IsNullOrEmpty(subject) ? null : subject;
         }
 
-        private ProviderAnswer StartInteraction(ProviderClient client, Dictionary<string, object> request, string prompt, string subject)
+        private ProviderAnswer StartInteraction(ProviderClient client, ScriptMap request, string prompt, string subject)
         {
             string uid = NewId(16);
-            var record = new Dictionary<string, object>
+            var record = new ScriptMap
             {
                 ["uid"] = uid,
                 ["client_id"] = client.Id,
@@ -180,17 +180,17 @@ namespace KScript.Auth.Provider
         private ProviderAnswer Resume(AuthRequest auth, string uid)
         {
             if (!Holds(auth, uid)) return ErrorPage("session_not_found");
-            Dictionary<string, object> interaction = Interactions.Take(AuthApp.KeyOf(uid));
+            ScriptMap interaction = Interactions.Take(AuthApp.KeyOf(uid));
             if (interaction == null || Expired(interaction)) return ErrorPage("session_not_found");
             ProviderAnswer answer = Continue(auth, interaction);
             answer.Cookies.Insert(0, BindingCookie(uid, 0));
             return answer;
         }
 
-        private ProviderAnswer Continue(AuthRequest auth, Dictionary<string, object> interaction)
+        private ProviderAnswer Continue(AuthRequest auth, ScriptMap interaction)
         {
             if (!clients.TryGetValue(AuthApp.Text(interaction["client_id"]), out ProviderClient client)) return ErrorPage("invalid_client");
-            var request = (Dictionary<string, object>)interaction["request"];
+            var request = (ScriptMap)interaction["request"];
             if (interaction.GetValueOrDefault("error") is string error)
                 return ErrorRedirect(AuthApp.Text(request["redirect_uri"]), error, AuthApp.Text(interaction.GetValueOrDefault("error_description")), AuthApp.Text(request.GetValueOrDefault("state")));
             return Decide(auth, client, request, interaction);
@@ -204,17 +204,17 @@ namespace KScript.Auth.Provider
         /// The sign-in step with this uid, as the app's pages show it: null unless this browser started it, it hasn't
         /// run out, and (for consent) the person it asks is the one signed in.
         /// </summary>
-        public Dictionary<string, object> Interaction(AuthRequest auth, string uid)
+        public ScriptMap Interaction(AuthRequest auth, string uid)
         {
             if (!Holds(auth, uid)) return null;
-            Dictionary<string, object> interaction = Interactions.Get(AuthApp.KeyOf(uid));
+            ScriptMap interaction = Interactions.Get(AuthApp.KeyOf(uid));
             if (interaction == null || Expired(interaction) || interaction.ContainsKey("result") || interaction.ContainsKey("error")) return null;
             if (!clients.TryGetValue(AuthApp.Text(interaction["client_id"]), out ProviderClient client)) return null;
             string prompt = AuthApp.Text(interaction["prompt"]);
             if (prompt == "consent" && AuthApp.Text(interaction.GetValueOrDefault("subject")) != SubjectOf(auth.SessionUser)) return null;
-            var request = (Dictionary<string, object>)interaction["request"];
+            var request = (ScriptMap)interaction["request"];
             string redirect = AuthApp.Text(request["redirect_uri"]);
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["uid"] = uid,
                 ["prompt"] = prompt,
@@ -234,12 +234,12 @@ namespace KScript.Auth.Provider
             var shown = Interaction(auth, uid);
             if (shown == null || shown["prompt"] as string != "consent") return null;
             string key = AuthApp.KeyOf(uid);
-            Dictionary<string, object> interaction = Interactions.Get(key);
+            ScriptMap interaction = Interactions.Get(key);
             if (interaction == null) return null;
             if (allow)
             {
                 string subject = AuthApp.Text(interaction["subject"]);
-                var scopes = AuthApp.Text(((Dictionary<string, object>)interaction["request"])["scope"]).Split(' ');
+                var scopes = AuthApp.Text(((ScriptMap)interaction["request"])["scope"]).Split(' ');
                 Grant(subject, AuthApp.Text(interaction["client_id"]), scopes);
                 interaction["result"] = "consent";
             }
@@ -257,7 +257,7 @@ namespace KScript.Auth.Provider
         {
             if (Interaction(auth, uid) == null) return null;
             string key = AuthApp.KeyOf(uid);
-            Dictionary<string, object> interaction = Interactions.Get(key);
+            ScriptMap interaction = Interactions.Get(key);
             if (interaction == null) return null;
             interaction["error"] = "access_denied";
             interaction["error_description"] = "End-User aborted interaction";

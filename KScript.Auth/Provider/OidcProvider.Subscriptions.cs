@@ -44,11 +44,11 @@ namespace KScript.Auth.Provider
             return apps.Select((app, i) =>
             {
                 var found = answers[i];
-                return (object)new Dictionary<string, object>
+                return (object)new ScriptMap
                 {
                     ["client_id"] = app.Id, ["client_name"] = app.Name, ["blocking"] = app.BlockDeletionWithSubscriptions,
                     ["checked"] = found != null, ["subscriptions"] = found ?? new List<object>(),
-                    ["blocks"] = app.BlockDeletionWithSubscriptions && found != null && found.Any(s => ((Dictionary<string, object>)s)["renews"] is true),
+                    ["blocks"] = app.BlockDeletionWithSubscriptions && found != null && found.Any(s => ((ScriptMap)s)["renews"] is true),
                 };
             }).ToList();
         }
@@ -59,13 +59,13 @@ namespace KScript.Auth.Provider
             object parsed;
             try { parsed = Values.ParseJson(body ?? string.Empty); }
             catch (KScriptException) { return null; }
-            if ((parsed as Dictionary<string, object>)?.GetValueOrDefault("subscriptions") is not List<object> list) return null;
+            if ((parsed as ScriptMap)?.GetValueOrDefault("subscriptions") is not List<object> list) return null;
             var result = new List<object>();
             foreach (object item in list.Take(MaxSubscriptions))
             {
-                if (item is not Dictionary<string, object> s || Text(s, "name", 80) is not string name) continue;
+                if (item is not ScriptMap s || Text(s, "name", 80) is not string name) continue;
                 string ends = Text(s, "ends_at", 40);
-                result.Add(new Dictionary<string, object>
+                result.Add(new ScriptMap
                 {
                     ["name"] = name,
                     ["store"] = Text(s, "store", 30),
@@ -79,7 +79,7 @@ namespace KScript.Auth.Provider
             return result;
         }
 
-        private static string Text(Dictionary<string, object> map, string field, int max) =>
+        private static string Text(ScriptMap map, string field, int max) =>
             map.GetValueOrDefault(field) is string s && s.Trim() is { Length: > 0 } t ? (t.Length > max ? t[..max] : t) : null;
     }
 }
