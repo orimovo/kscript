@@ -35,6 +35,9 @@ namespace KScript.Runtime
             TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
             if (parsed.IsSimple && parsed.IsBuiltIn && parsed.SetItem == null && parsed.Graph == null && TypeDefaults.For(module, parsed.Name) == null)
             {
+                // The usual path parameter, an id: plain digits are the whole number they spell (as ConvertTo reads them).
+                if (parsed.Name == "int" && value is string digits && digits.Length is > 0 and <= 15 && !digits.AsSpan().ContainsAnyExceptInRange('0', '9'))
+                    return (double)long.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
                 if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", ErrorTypes.Type);
                 return Values.ConvertTo(value, parsed.Name, what);
             }

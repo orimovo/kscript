@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -466,6 +467,9 @@ namespace KScript.Pages
         /// null, the request goes to the site's pages and files. <paramref name="onStarted"/> gets the address once the
         /// server is listening.
         /// </summary>
+        /// <summary>True to serve with Kestrel rather than <see cref="LeanServer"/>: for tests that compare the two.</summary>
+        internal static bool UseKestrel;
+
         public static async Task<int> RunAsync(PageSite site, int port, string host, TextWriter log, Func<HttpRequest, Task<PageResult>> handler, CancellationToken stop = default, Action<string> onStarted = null, string reloadRoot = null)
         {
             CliOutput cli = log == null ? null : new CliOutput(log);
@@ -481,8 +485,13 @@ namespace KScript.Pages
                 if (host == "localhost") o.ListenLocalhost(port);
                 else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port);
             });
+            // kscript serve's own HTTP/1.1 server answers in Kestrel's place (see LeanServer); Kestrel stays for tests
+            // that compare the two.
+            if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port));
 
             var app = builder.Build();
+            // WebSocket handshakes (Socket routes in KScript.Http): the request is offered as one, and the route accepts it.
+            app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
             using var reload = reloadRoot == null ? null : new BrowserReload(reloadRoot);
             var types = new FileExtensionContentTypeProvider();
 
@@ -518,6 +527,16 @@ namespace KScript.Pages
                 {
                     result = ErrorPage(ex, !site.HideErrorDetails);
                     if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", ex);
+                }
+
+                // A WebSocket the route accepted: the connection is the socket's now, without the request's time limit.
+                if (result.Takeover != null)
+                {
+                    deadline?.Dispose();
+                    if (requests != null) LogRequest(requests, http.Request.Method, LogText(http.Request.Path + http.Request.QueryString), (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
+                    try { await result.Takeover(http); }
+                    catch (OperationCanceledException) { }
+                    return;
                 }
 
                 // A status or header the server can't send is the page's mistake: say so, instead of an empty 500.
@@ -864,6 +883,21 @@ namespace KScript.Pages
         internal static Task WriteTextAsync(HttpResponse response, string text)
         {
             if (string.IsNullOrEmpty(text)) return Task.CompletedTask;
+            if (response.ContentLength == null && System.Text.Ascii.IsValid(text))
+            {
+                // Most pages are all ASCII: one byte a character, copied across a piece at a time, with no count first.
+                response.ContentLength = text.Length;
+                var writer = response.BodyWriter;
+                for (int from = 0; from < text.Length;)
+                {
+                    Span<byte> span = writer.GetSpan(Math.Min(text.Length - from, 16 * 1024));
+                    int take = Math.Min(span.Length, text.Length - from);
+                    System.Text.Ascii.FromUtf16(text.AsSpan(from, take), span, out int written);
+                    writer.Advance(written);
+                    from += written;
+                }
+                return writer.FlushAsync().AsTask();
+            }
             response.ContentLength ??= Encoding.UTF8.GetByteCount(text);
             Encoding.UTF8.GetBytes(text.AsSpan(), response.BodyWriter);
             return response.BodyWriter.FlushAsync().AsTask();
@@ -1112,25 +1146,37 @@ namespace KScript.Pages
                 body = await ReadBodyAsync(request, bodyLimit);
             }
 
-            // Sized for its fields and the few the server adds (the route, the client's address), so it never grows.
-            var built = new ScriptMap(17)
-            {
-                [RequestFields.Method.Name] = request.Method,
-                [RequestFields.Scheme.Name] = request.Scheme,
-                [RequestFields.Path.Name] = request.Path.Value ?? "/",
-                [RequestFields.Url.Name] = (request.Path.Value ?? "/") + request.QueryString.Value,
-                [RequestFields.Query.Name] = query,
-                [RequestFields.Form.Name] = form,
-                [RequestFields.Files.Name] = files,
-                [RequestFields.Headers.Name] = headers,
-                [RequestFields.Cookies.Name] = cookies,
-                [RequestFields.Body.Name] = body,
-                [RequestFields.Params.Name] = new ScriptMap(),
-                [RequestFields.RouteInfo.Name] = null,
-            };
+            object[] fields = new object[RequestNames.Length];
+            fields[0] = request.Method;
+            fields[1] = request.Scheme;
+            fields[2] = request.Path.Value ?? "/";
+            fields[3] = request.QueryString.HasValue ? (request.Path.Value ?? "/") + request.QueryString.Value : fields[2];
+            fields[4] = query;
+            fields[5] = form;
+            fields[6] = files;
+            fields[7] = headers;
+            fields[8] = cookies;
+            fields[9] = body;
+            fields[10] = new ScriptMap();
+            var built = ScriptMap.WithSharedNames(RequestNames, fields, RequestFieldCount);
             LiveActionStream.Bind(request, built);
             return built;
         }
+
+        /// <summary>
+        /// The names of the request map's fields, shared by every request: the ones made here, then route_info, then
+        /// the ones the route server adds in this order (ip, has_valid_signature, json, input, route), so adding them
+        /// writes into room already made. A request whose fields come in another order just takes its own copy.
+        /// </summary>
+        private static readonly string[] RequestNames =
+        {
+            RequestFields.Method.Name, RequestFields.Scheme.Name, RequestFields.Path.Name, RequestFields.Url.Name,
+            RequestFields.Query.Name, RequestFields.Form.Name, RequestFields.Files.Name, RequestFields.Headers.Name,
+            RequestFields.Cookies.Name, RequestFields.Body.Name, RequestFields.Params.Name, RequestFields.RouteInfo.Name,
+            "ip", "has_valid_signature", "json", "input", "route",
+        };
+
+        private const int RequestFieldCount = 12;
 
         // Header names as $request.headers keys them, lower case. The usual names come up on every request, so each
         // is lowered once; a name the cache hasn't room for is lowered each time.
