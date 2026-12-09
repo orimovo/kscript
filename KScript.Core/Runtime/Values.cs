@@ -404,9 +404,17 @@ namespace KScript.Runtime
         public static string FormatNumber(double d)
         {
             if (double.IsNaN(d) || double.IsInfinity(d)) return d.ToString(CultureInfo.InvariantCulture);
-            if (d == Math.Floor(d) && Math.Abs(d) < ExactWhole) return ((long)d).ToString(CultureInfo.InvariantCulture);
+            if (d == Math.Floor(d) && Math.Abs(d) < ExactWhole) return WholeText((long)d) ?? ((long)d).ToString(CultureInfo.InvariantCulture);
             return Plain(d.ToString(Math.Abs(d) < 1e15 ? "G15" : "R", CultureInfo.InvariantCulture));
         }
+
+        // The text of each small whole number, made the first time it is written: ids and counts in a page or a
+        // template are mostly small, and each was formatted again every time.
+        private static readonly string[] WholeTexts = new string[4096];
+
+        /// <summary>The text of <paramref name="n"/> when it is from 0 to 4095, else null.</summary>
+        internal static string WholeText(long n) =>
+            (ulong)n < (ulong)WholeTexts.Length ? WholeTexts[n] ??= n.ToString(CultureInfo.InvariantCulture) : null;
 
         /// <summary>Rewrites a number .NET wrote with an exponent (1.5E-07, 1E+20) as plain digits (0.00000015).</summary>
         private static string Plain(string text)
@@ -769,6 +777,11 @@ namespace KScript.Runtime
                     return;
                 case double d when d == Math.Floor(d) && Math.Abs(d) < ExactWhole:
                     // A whole number has only digits and a sign: nothing to escape.
+                    if (WholeText((long)d) is string whole)
+                    {
+                        sb.Append(whole);
+                        return;
+                    }
                     Span<char> digits = stackalloc char[24];
                     ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
                     sb.Append(digits[..written]);
@@ -789,6 +802,7 @@ namespace KScript.Runtime
         {
             if (value is double d && d == Math.Floor(d) && Math.Abs(d) < ExactWhole)
             {
+                if (WholeText((long)d) is string whole) return textFirst ? string.Concat(text, whole) : string.Concat(whole, text);
                 Span<char> digits = stackalloc char[24];
                 ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
                 ReadOnlySpan<char> number = digits[..written];
