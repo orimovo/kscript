@@ -4,11 +4,14 @@ wrote (TimeLimitFramework, KSCRIPT_TEST_TIMES_DIR: one "ms<TAB>Passed|Failed<TAB
 <assembly>.tsv). CI splits a full run across machines by these times (TestShards in KScript.Tests/TimeLimitFramework.cs),
 so that each machine gets about the same time of tests.
 
-Every full run on Linux uploads its times as the "test-times-linux-*" artifacts. To refresh the weights, download one
-run's and point this at them:
+Every full run uploads its times as the "test-times-<system>-*" artifacts (linux, windows, macos). To refresh the
+weights, download one run's and point this at them; Linux's go in test-weights.json, the others' in
+test-weights-<system>.json:
 
-    gh run download <run id> --pattern 'test-times-linux-*' --dir /tmp/times
-    python3 .github/scripts/test-weights.py /tmp/times > .github/test-weights.json
+    gh run download <run id> --pattern 'test-times-linux-*' --dir /tmp/linux
+    python3 .github/scripts/test-weights.py /tmp/linux > .github/test-weights.json
+    gh run download <run id> --pattern 'test-times-windows-*' --dir /tmp/windows
+    python3 .github/scripts/test-weights.py /tmp/windows > .github/test-weights-windows.json
 
 Usage: test-weights.py <folder>... (searched for *.tsv, a shard's files added to the others')
 """
