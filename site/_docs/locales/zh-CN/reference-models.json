@@ -43,6 +43,7 @@
 "bAIxJQ0KuGzof_zuNbdiWP":"选项:<code>guarded: [user, guest]</code>。",
 "dzNDTSWRP6OFs2RDKn8M2y":"<code>Ownable</code> 在 <a href=\"../reference/auth.html\">KScript.Auth</a> 中的 <span class=\"muted\">mixin</span>",
 "feo1icumUjBpAOWlqGmkjh":"本机：项目就在这里运行，由 kscript 本身运行，这是\n环境不另作说明时的做法。提供者描述的服务\n应该已经在这里运行，来自它们指定的软件包。",
+"gZ1piPFtDVdH4B4jROoKn-":"任何 provider 都可以有钩子：deploying(setup) 在 kscript deploy 开始时运行，早于部署 provider（出错会停止部署）；serving(setup) 在站点开始响应后在站点内运行，之后只要站点在运行就每天运行一次，例如用来获取和续期 HTTPS 证书。",
 "hB7eRwlwXRZwmqlIZdzze6":"当他们证明该地址属于自己时（@verify_email），或为 null。",
 "hlPvTnihvNRgHNLzUXbKAx":"在未登录账户的情况下使用应用的用户。每个浏览器都会获得一个用户，其标识保存在长期有效的 Cookie 中，并在其首次拥有记录时存储下来。其键即为 @guest() 所返回的值。它随 KScript.Auth 提供；运行 kscript publish Guest 会将它复制到项目的 models 文件夹中，之后即可修改其键和字段。",
 "iPHVChrZAzI90Re5L3DKM8":"<a href=\"#decl-provider\">Provider</a>",
