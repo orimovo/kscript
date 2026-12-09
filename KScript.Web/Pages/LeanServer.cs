@@ -199,12 +199,19 @@ namespace KScript.Pages
             private byte[] body = ArrayPool<byte>.Shared.Rent(4096);
             private int bodyLength;
 
-            private readonly HeaderDictionary requestHeaders = new HeaderDictionary();
-            private readonly HeaderDictionary responseHeaders = new HeaderDictionary();
+            private readonly LeanHeaders requestHeaders = new LeanHeaders();
+            private readonly LeanHeaders responseHeaders = new LeanHeaders();
             private readonly ResponseWriter writer;
             private readonly ResponseStream responseStream;
             private readonly RequestBody requestBody;
-            private Dictionary<Type, object> extra;
+            // Features set on the collection (the host's, middleware's), dropped after each request. A request has a
+            // handful, so they are looked through rather than hashed.
+            private Type[] extraTypes = new Type[8];
+            private object[] extraValues = new object[8];
+            private int extras;
+
+            // Whether a feature this connection is itself has been replaced, so a set one has to be looked for first.
+            private bool ownReplaced;
             private int revision;
 
             private CancellationTokenSource aborted;
@@ -846,7 +853,13 @@ namespace KScript.Pages
             {
                 ResetResponse();
                 unchecked { revision++; }
-                extra?.Clear();
+                if (extras > 0)
+                {
+                    Array.Clear(extraTypes, 0, extras);
+                    Array.Clear(extraValues, 0, extras);
+                    extras = 0;
+                    ownReplaced = false;
+                }
                 if (aborted != null && !aborted.TryReset())
                 {
                     aborted.Dispose();
@@ -957,35 +970,50 @@ namespace KScript.Pages
                 Reserve(date.Length);
                 date.CopyTo(output, pending);
                 pending += date.Length;
-                foreach (KeyValuePair<string, StringValues> header in responseHeaders)
+                for (int i = 0; i < responseHeaders.Stored; i++)
+                    foreach (string value in responseHeaders.ValueAt(i)) WriteHeader(responseHeaders.NameAt(i), value);
+                if (responseHeaders.LengthIsNumber)
                 {
-                    foreach (string value in header.Value)
-                    {
-                        if (value == null) continue;
-                        Reserve(header.Key.Length + value.Length + 4);
-                        pending += Ascii(header.Key, output.AsSpan(pending));
-                        output[pending++] = (byte)':';
-                        output[pending++] = (byte)' ';
-                        pending += Ascii(value, output.AsSpan(pending));
-                        output[pending++] = (byte)'\r';
-                        output[pending++] = (byte)'\n';
-                    }
+                    Reserve(40);
+                    "Content-Length: "u8.CopyTo(output.AsSpan(pending));
+                    pending += 16;
+                    ((long)responseHeaders.ContentLength).TryFormat(output.AsSpan(pending), out int digits, default, CultureInfo.InvariantCulture);
+                    pending += digits;
+                    output[pending++] = (byte)'\r';
+                    output[pending++] = (byte)'\n';
                 }
+                else if (responseHeaders.TryGetValue("Content-Length", out StringValues lengths))
+                    foreach (string value in lengths) WriteHeader("Content-Length", value);
                 Reserve(2);
+                output[pending++] = (byte)'\r';
+                output[pending++] = (byte)'\n';
+            }
+
+            private void WriteHeader(string name, string value)
+            {
+                if (value == null) return;
+                Reserve(name.Length + value.Length + 4);
+                pending += Ascii(name, output.AsSpan(pending));
+                output[pending++] = (byte)':';
+                output[pending++] = (byte)' ';
+                pending += Ascii(value, output.AsSpan(pending));
                 output[pending++] = (byte)'\r';
                 output[pending++] = (byte)'\n';
             }
 
             private static int Ascii(string text, Span<byte> destination)
             {
-                for (int i = 0; i < text.Length; i++)
+                // Printable ASCII is checked and copied a vector at a time; a tab is the one other character allowed.
+                int bad = text.AsSpan().IndexOfAnyExceptInRange(' ', '~');
+                while (bad >= 0)
                 {
-                    char c = text[i];
-                    if (c > 0x7E || c < 0x20 && c != '\t')
-                        throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)c:X4}");
-                    destination[i] = (byte)c;
+                    if (text[bad] != '\t')
+                        throw new InvalidOperationException($"Invalid non-ASCII or control character in header: 0x{(int)text[bad]:X4}");
+                    int next = text.AsSpan(bad + 1).IndexOfAnyExceptInRange(' ', '~');
+                    bad = next < 0 ? -1 : bad + 1 + next;
                 }
-                return text.Length;
+                System.Text.Ascii.FromUtf16(text, destination, out int written);
+                return written;
             }
 
             private static readonly byte[][] StatusLines = new byte[600][];
@@ -1159,14 +1187,36 @@ namespace KScript.Pages
             {
                 get
                 {
-                    if (extra != null && extra.TryGetValue(key, out object set)) return set;
-                    return Own(key);
+                    if (!ownReplaced && Own(key) is object own) return own;
+                    int at = Extra(key);
+                    return at >= 0 ? extraValues[at] : ownReplaced ? Own(key) : null;
                 }
                 set
                 {
-                    extra ??= new Dictionary<Type, object>();
-                    if (value == null) extra.Remove(key);
-                    else extra[key] = value;
+                    int at = Extra(key);
+                    if (value == null)
+                    {
+                        if (at >= 0)
+                        {
+                            extras--;
+                            Array.Copy(extraTypes, at + 1, extraTypes, at, extras - at);
+                            Array.Copy(extraValues, at + 1, extraValues, at, extras - at);
+                            extraTypes[extras] = null;
+                            extraValues[extras] = null;
+                        }
+                    }
+                    else if (at >= 0) extraValues[at] = value;
+                    else
+                    {
+                        if (extras == extraTypes.Length)
+                        {
+                            Array.Resize(ref extraTypes, extras * 2);
+                            Array.Resize(ref extraValues, extras * 2);
+                        }
+                        extraTypes[extras] = key;
+                        extraValues[extras++] = value;
+                        if (Own(key) != null) ownReplaced = true;
+                    }
                     unchecked { revision++; }
                 }
             }
@@ -1178,6 +1228,14 @@ namespace KScript.Pages
                     || key == typeof(IHttpMaxRequestBodySizeFeature) || key == typeof(IHttpBodyControlFeature))
                     return this;
                 return null;
+            }
+
+            private int Extra(Type key)
+            {
+                Type[] types = extraTypes;
+                for (int i = 0; i < extras; i++)
+                    if (types[i] == key) return i;
+                return -1;
             }
 
             public TFeature Get<TFeature>() => (TFeature)this[typeof(TFeature)];
@@ -1193,9 +1251,8 @@ namespace KScript.Pages
             public IEnumerator<KeyValuePair<Type, object>> GetEnumerator()
             {
                 foreach (Type type in OwnTypes)
-                    if (extra == null || !extra.ContainsKey(type)) yield return new KeyValuePair<Type, object>(type, this);
-                if (extra != null)
-                    foreach (var pair in extra) yield return pair;
+                    if (Extra(type) < 0) yield return new KeyValuePair<Type, object>(type, this);
+                for (int i = 0; i < extras; i++) yield return new KeyValuePair<Type, object>(extraTypes[i], extraValues[i]);
             }
 
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
