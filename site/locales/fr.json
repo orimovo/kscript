@@ -158,6 +158,20 @@
       "component": "composant",
       "type": "type",
       "typo": "{typo} n'est pas défini. Vouliez-vous dire {name} ?"
+    },
+    "bench": {
+      "kicker": "Benchmarks",
+      "title": "Rapide à servir, mesuré au grand jour",
+      "lede": "Requêtes par seconde pour les trois mêmes pages, servies par KScript, PHP et FastAPI sur la même machine à {cores} cœurs. Une barre plus longue signifie plus de requêtes traitées. Node.js et Go ont tourné dans le même test, et leurs chiffres figurent dans les résultats complets.",
+      "page": {
+        "hello": "Une courte réponse texte",
+        "api": "Un petit objet JSON construit à partir de l'adresse",
+        "page": "Une page HTML listant 100 éléments via des modèles"
+      },
+      "per_second": "/s",
+      "p99": "99 % des réponses en {ms} ms ou moins",
+      "note": "Mesuré le {date} sur une seule machine. Ce sont des tests synthétiques : votre matériel et votre application donneront d'autres chiffres. <a href=\"{code}\">Le code de chaque serveur se trouve dans benchmarks/web</a>, pour que vous puissiez vérifier la configuration et le lancer vous-même.",
+      "link": "Tous les résultats, notre méthode et les petits caractères"
     }
   },
   "download": {
@@ -189,5 +203,31 @@
     "heading": "Rien ici",
     "lede": "Cette page n’existe pas, ou elle a été déplacée.",
     "home": "Accueil"
+  },
+  "benchmarks": {
+    "title": "Benchmarks",
+    "description": "La vitesse à laquelle kscript serve répond aux pages web face à PHP, FastAPI, Node.js et Go : tous les résultats, la méthode et les petits caractères.",
+    "lede": "Tous les résultats du dernier passage de <a href=\"{code}\">benchmarks/web</a> : les trois mêmes pages servies tour à tour par chaque serveur sur une seule machine, mesurées avec wrk.",
+    "page_kicker": "Mesuré le {date}",
+    "setups": "Comment chaque serveur a été configuré",
+    "rps": "req./s",
+    "latency": "médiane / 99 %",
+    "results": "Tous les résultats du test",
+    "server": "Serveur",
+    "memory": "Mémoire",
+    "table_key": "Requêtes par seconde, avec sous chaque chiffre le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient les processus du serveur à la fin du test.",
+    "how": "Comment il a été lancé",
+    "when": "Date",
+    "machine": "Machine",
+    "load": "Charge",
+    "load_detail": "{tool} sur la même machine que le serveur, {threads} threads et {connections} connexions ouvertes, un échauffement de {warm_up} secondes puis {seconds} secondes par page, un serveur à la fois.",
+    "fine_print": "Les petits caractères",
+    "legal_synthetic": "Ces chiffres proviennent d'une seule exécution de tests synthétiques sur trois petites pages, avec le générateur de charge sur la même machine que le serveur. Ils ne garantissent en rien les performances d'une application réelle. Les résultats varient selon le matériel, le système d'exploitation, les réglages, le réseau et la charge : mesurez votre propre application avant de vous y fier.",
+    "legal_fair": "Chaque serveur a été configuré comme sa propre documentation le recommande pour la production, avec les réglages indiqués ci-dessus. <a href=\"{code}\">Tout le code et les réglages sont publics</a> : chacun peut les vérifier ou relancer le test. Si vous pensez qu'un serveur est configuré de manière injuste, <a href=\"{issues}\">ouvrez un ticket</a> et nous l'examinerons puis relancerons le test.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx et les autres noms cités ici sont des marques de leurs propriétaires respectifs. Ils ne sont nommés que pour comparer à conditions égales, sans aucune approbation ni lien avec leurs propriétaires.",
+    "variant": {
+      "cluster": "un processus par cœur",
+      "single": "un processus"
+    }
   }
 }
