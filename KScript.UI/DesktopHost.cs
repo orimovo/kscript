@@ -265,7 +265,7 @@ namespace KScript.UI
                     t.TextChanged += (s, e) => { if (!patching && NodeOf(t).BindOn == "input") session.SetBound(NodeOf(t), t.Text ?? string.Empty); };
                     t.LostFocus += (s, e) => { if (!patching && NodeOf(t).BindOn != "input") session.SetBound(NodeOf(t), t.Text ?? string.Empty); };
                     t.KeyDown += (s, e) => { if (e.Key == Key.Enter && !NodeOf(t).Flag("multiline") && NodeOf(t).BindOn != "input") session.SetBound(NodeOf(t), t.Text ?? string.Empty);
-                        if (e.Key == Key.Enter && !NodeOf(t).Flag("multiline")) Fire(t, "on_enter", new Dictionary<string, object> { ["value"] = t.Text ?? string.Empty }); };
+                        if (e.Key == Key.Enter && !NodeOf(t).Flag("multiline")) Fire(t, "on_enter", new ScriptMap { ["value"] = t.Text ?? string.Empty }); };
                     return t;
                 }
                 case "CheckBox":
@@ -311,7 +311,7 @@ namespace KScript.UI
 
         private static UINode NodeOf(Control c) => (UINode)c.Tag;
 
-        private void Fire(Control c, string handler, Dictionary<string, object> evt = null)
+        private void Fire(Control c, string handler, ScriptMap evt = null)
         {
             if (patching) return;
             session.Fire(NodeOf(c), handler, evt);
@@ -510,8 +510,8 @@ namespace KScript.UI
 
         private static List<(string Label, object Value)> Options(UINode n) => n.Prop("options") switch
         {
-            Dictionary<string, object> map => map.Select(kv => (kv.Key, kv.Value)).ToList(),
-            List<object> list => list.Select(x => x is Dictionary<string, object> o && o.ContainsKey("value")
+            ScriptMap map => map.Select(kv => (kv.Key, kv.Value)).ToList(),
+            List<object> list => list.Select(x => x is ScriptMap o && o.ContainsKey("value")
                 ? (Values.ToStr(o.TryGetValue("label", out object l) ? l : o["value"]), o["value"])
                 : (Values.ToStr(x), x)).ToList(),
             null => new List<(string, object)>(),

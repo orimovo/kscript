@@ -18,8 +18,8 @@ namespace KScript.Runtime
         /// </summary>
         public static bool IsStructured(object value) => value switch
         {
-            Dictionary<string, object> => true,
-            List<object> list => list.Any(item => item is Dictionary<string, object> || item is List<object>),
+            ScriptMap => true,
+            List<object> list => list.Any(item => item is ScriptMap || item is List<object>),
             _ => false,
         };
 
@@ -57,10 +57,10 @@ namespace KScript.Runtime
             if (depth > 200) throw new KScriptException("The value is nested too deeply (or contains itself) to turn into JSON.");
             switch (value)
             {
-                case Dictionary<string, object> map when map.Count == 0:
+                case ScriptMap map when map.Count == 0:
                     sb.Append("{}");
                     break;
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                 {
                     string inner = indent + "  ";
                     // A record's hidden and private fields are left out, as they are from its compact JSON.

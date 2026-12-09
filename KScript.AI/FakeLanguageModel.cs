@@ -49,7 +49,7 @@ namespace KScript.AI
             if (reply != null) answer = interpreter.Call(reply, new List<object> { prompt }, null, scope, module);
             else if (next < replies.Count) answer = replies[next++];
             else throw new KScriptException($"@fake_llm() was given {replies.Count} {(replies.Count == 1 ? "reply" : "replies")}, but the script asked a model {prompts.Count} times. The last prompt was: {prompt}", ErrorTypes.AI);
-            string text = Values.Unwrap(answer) is Dictionary<string, object> or List<object> ? Values.ToJson(answer) : Values.ToStr(answer);
+            string text = Values.Unwrap(answer) is ScriptMap or List<object> ? Values.ToJson(answer) : Values.ToStr(answer);
             return new AiReply { Blocks = new List<AiBlock> { AiBlock.FromText(text) }, StopReason = "end_turn" };
         }
 

@@ -976,7 +976,7 @@ namespace KScript.Runtime
             PlainKind.Int => value is double d && (Math.Abs(d) < 4503599627370496.0 ? (double)(long)d == d : !double.IsNaN(d)),
             PlainKind.String => value is string,
             PlainKind.Bool => value is bool,
-            PlainKind.Map => value is Dictionary<string, object>,
+            PlainKind.Map => value is ScriptMap,
             PlainKind.List => value is List<object>,
             PlainKind.Any => true,
             _ => false,
@@ -1013,7 +1013,7 @@ namespace KScript.Runtime
     /// </summary>
     public sealed class CallContext
     {
-        private static readonly IReadOnlyDictionary<string, object> NoNamed = new Dictionary<string, object>();
+        private static readonly IReadOnlyDictionary<string, object> NoNamed = new ScriptMap();
 
         public CallContext(Interpreter interpreter, string name, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named = null,
             Scope scope = null, Module module = null, bool isMethod = false, IReadOnlyCollection<int> skipped = null)
@@ -1098,7 +1098,7 @@ namespace KScript.Runtime
 
         public List<object> List(int i) => Values.Unwrap(Need(i)) as List<object> ?? throw Error($"{Display} needs a list as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
 
-        public Dictionary<string, object> Map(int i) => Values.Unwrap(Need(i)) as Dictionary<string, object> ?? throw Error($"{Display} needs a map as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
+        public ScriptMap Map(int i) => Values.Unwrap(Need(i)) as ScriptMap ?? throw Error($"{Display} needs a map as argument {i + 1}, but got {Values.Describe(Arg(i))}.");
 
         public object Need(int i)
         {

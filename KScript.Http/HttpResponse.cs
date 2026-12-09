@@ -21,7 +21,7 @@ namespace KScript.Http
         public string Body { get; set; }
         public byte[] BodyBytes { get; init; }
         public string ContentType { get; set; }
-        public Dictionary<string, object> Headers { get; } = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        public ScriptMap Headers { get; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
 
         public string TypeName => KType.HttpResponse;
 
@@ -147,7 +147,7 @@ namespace KScript.Http
             foreach (object one in all)
             {
                 if (Values.Unwrap(one) is IDictionary<string, object> cookie) yield return cookie;
-                else if (name && Values.Unwrap(one) is string text) yield return new Dictionary<string, object> { ["name"] = text };
+                else if (name && Values.Unwrap(one) is string text) yield return new ScriptMap { ["name"] = text };
                 else throw call.Error(name
                     ? "cookie: takes a cookie's name, or a cookie from @cookie(name, path:, domain:) when it was set with a path or domain."
                     : "cookie: takes a cookie made with @cookie(name, value, expires?: duration, ...): ->with(cookie: @cookie('theme', 'dark', expires: 30d)).", ErrorTypes.Argument);
@@ -165,9 +165,9 @@ namespace KScript.Http
         /// A cookie from @cookie(name, value, expires:, path:, domain:, http_only, secure, same_site:), as a map that
         /// ->with(cookie:) turns into a Set-Cookie header.
         /// </summary>
-        internal static Dictionary<string, object> MakeCookie(CallContext call)
+        internal static ScriptMap MakeCookie(CallContext call)
         {
-            var cookie = new Dictionary<string, object> { ["name"] = call.Str(0), ["value"] = Values.ToStr(call.Arg(1, "value") ?? string.Empty) };
+            var cookie = new ScriptMap { ["name"] = call.Str(0), ["value"] = Values.ToStr(call.Arg(1, "value") ?? string.Empty) };
             foreach (var (option, at) in new[] { ("expires", 2), ("path", 3), ("domain", 4), ("http_only", 5), ("secure", 6), ("same_site", 7) })
                 if (call.Arg(at, option) is object value && value != null) cookie[option] = value;
             return cookie;

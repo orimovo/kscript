@@ -8,7 +8,7 @@ namespace KScript.Http
     /// document is maps, lists and scalars; every type that appears in one is listed here, and writing any other
     /// type fails, in tests as well as in AOT builds.
     /// </summary>
-    [JsonSerializable(typeof(Dictionary<string, object>))]
+    [JsonSerializable(typeof(ScriptMap))]
     [JsonSerializable(typeof(List<object>))]
     // The copies a script's change makes of a list or map it was given (see Ownership).
     [JsonSerializable(typeof(KScript.Runtime.WritableList))]

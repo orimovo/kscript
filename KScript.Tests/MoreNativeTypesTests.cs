@@ -262,7 +262,7 @@ public class MoreNativeTypesTests
         public override (object Value, string Reason) Parse(string text)
         {
             string t = text.Trim().ToUpperInvariant();
-            return System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Z]{3}-\\d{4}$") ? (new NativeText("sku", t, new Dictionary<string, object> { ["family"] = t.Substring(0, 3) }), null) : (null, "it must be three letters, - and four digits");
+            return System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Z]{3}-\\d{4}$") ? (new NativeText("sku", t, new ScriptMap { ["family"] = t.Substring(0, 3) }), null) : (null, "it must be three letters, - and four digits");
         }
 
         protected override void DeclareOperators(NativeOperators o)

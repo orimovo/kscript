@@ -22,7 +22,7 @@ public sealed class PasskeyTests : IDisposable
     public PasskeyTests()
     {
         app = AuthApp.For(site.Root, new AuthSettings { Folder = "storage", PasskeyOrigin = Origin, PasskeyRpId = Rp, PasskeySignup = true });
-        user = app.Users.Add(new Dictionary<string, object> { ["email"] = "pat@example.test" });
+        user = app.Users.Add(new ScriptMap { ["email"] = "pat@example.test" });
         var login = Request();
         login.Login(user, false);
         ownerCookie = Cookie(login);
@@ -35,11 +35,11 @@ public sealed class PasskeyTests : IDisposable
     }
 
     private AuthRequest Request(string cookie = null, string origin = Origin, AuthApp server = null) =>
-        AuthRequest.For(new Dictionary<string, object>
+        AuthRequest.For(new ScriptMap
         {
             ["method"] = "POST",
-            ["headers"] = new Dictionary<string, object> { ["origin"] = origin, ["content-type"] = "application/json" },
-            ["cookies"] = new Dictionary<string, object> { [app.Settings.Cookie] = cookie },
+            ["headers"] = new ScriptMap { ["origin"] = origin, ["content-type"] = "application/json" },
+            ["cookies"] = new ScriptMap { [app.Settings.Cookie] = cookie },
         }, server ?? app);
 
     private static string Cookie(AuthRequest request) => Assert.Single(request.Finish()).Split(';')[0].Split('=')[1];
@@ -174,11 +174,11 @@ public sealed class PasskeyTests : IDisposable
         Assert.Throws<KScriptException>(() => Begin(Request(signedIn), "signup"));
 
         var users = signup.Users;
-        Assert.Single(users.All().OfType<Dictionary<string, object>>(), record => (string)record["id"] == account);
-        users.Update(null, account, new Dictionary<string, object> { ["license"] = "test-license" });
-        Assert.Throws<KScriptException>(() => users.Update(null, account, new Dictionary<string, object> { ["email"] = "pat@example.test" }));
+        Assert.Single(users.All().OfType<ScriptMap>(), record => (string)record["id"] == account);
+        users.Update(null, account, new ScriptMap { ["license"] = "test-license" });
+        Assert.Throws<KScriptException>(() => users.Update(null, account, new ScriptMap { ["email"] = "pat@example.test" }));
         Assert.Throws<KScriptException>(() => users.SetPassword(null, account, "a new sign-in secret"));
-        Assert.Throws<KScriptException>(() => Request().Login(new Dictionary<string, object> { ["id"] = account }, false));
+        Assert.Throws<KScriptException>(() => Request().Login(new ScriptMap { ["id"] = account }, false));
 
         var logout = Request(signedIn);
         logout.Logout(false);
@@ -205,7 +205,7 @@ public sealed class PasskeyTests : IDisposable
         Assert.True(verified.Users.Delete(account));
         Assert.Null(Request(cookie, server: restarted).User);
         Assert.Null(restarted.PasskeyStore.Find(Rp, B64(id)));
-        Assert.Throws<KScriptException>(() => Request(server: restarted).Login(new Dictionary<string, object> { ["id"] = account }, false));
+        Assert.Throws<KScriptException>(() => Request(server: restarted).Login(new ScriptMap { ["id"] = account }, false));
     }
 
     private static TempSite ModelSite(string email, string password) => new(
@@ -234,7 +234,7 @@ public sealed class PasskeyTests : IDisposable
         Assert.True(users.PasskeyOnly(account));
         Assert.False(Passkeys.Revoke(signup, B64(id)));
         Assert.Throws<KScriptException>(() => users.SetPassword(null, account, "a new sign-in secret"));
-        Assert.Throws<KScriptException>(() => Request(server: server).Login(new Dictionary<string, object> { ["id"] = account }, false));
+        Assert.Throws<KScriptException>(() => Request(server: server).Login(new ScriptMap { ["id"] = account }, false));
         string signedIn = Cookie(signup);
 
         var returning = Request(signedIn, server: server);
@@ -284,7 +284,7 @@ public sealed class PasskeyTests : IDisposable
         Assert.Throws<KScriptException>(() => Passkeys.Handle(Request(cookie), "signup", "verify", Attest(duplicate).ToJsonString()));
         // The same conflict at the database write (when two verifications raced past the uniqueness
         // callback) must also roll back the new profile and its handle.
-        var profile = new Dictionary<string, object> { ["id"] = PasskeyStore.NewUserId() };
+        var profile = new ScriptMap { ["id"] = PasskeyStore.NewUserId() };
         Assert.False(app.PasskeyStore.CreateUser(Rp, profile, B64(id), RandomNumberGenerator.GetBytes(32), [1], 0, false));
         Assert.Empty(app.PasskeyStore.Users());
         Assert.Equal(user, app.PasskeyStore.Find(Rp, B64(id)).User);
@@ -298,7 +298,7 @@ public sealed class PasskeyTests : IDisposable
         var options = Begin(Request(ownerCookie), "register");
         string attestation = Attest(options).ToJsonString();
         var other = Request();
-        other.Login(app.Users.Add(new Dictionary<string, object> { ["email"] = "other@example.test" }), false);
+        other.Login(app.Users.Add(new ScriptMap { ["email"] = "other@example.test" }), false);
         string otherCookie = Cookie(other);
         Assert.Throws<KScriptException>(() => Passkeys.Handle(Request(otherCookie), "register", "verify", attestation));
         Passkeys.Handle(Request(ownerCookie), "register", "verify", attestation);

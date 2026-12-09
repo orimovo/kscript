@@ -57,18 +57,18 @@ public sealed class SharedStoreTests : StorageFixture
         return new HttpApp(Project, ProjectConfig.Load(Path.Combine(Project, "kscript.json")), new StringWriter());
     }
 
-    private static Dictionary<string, object> Json(PageResult r)
+    private static ScriptMap Json(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)Values.ParseJson(r.Body);
+        return (ScriptMap)Values.ParseJson(r.Body);
     }
 
-    private static PageResult From(HttpApp app, string ip, string path, string cookie = null) => app.Handle(new Dictionary<string, object>
+    private static PageResult From(HttpApp app, string ip, string path, string cookie = null) => app.Handle(new ScriptMap
     {
         ["method"] = "GET",
         ["path"] = path,
         ["ip"] = ip,
-        ["cookies"] = new Dictionary<string, object> { ["ks_session"] = cookie },
+        ["cookies"] = new ScriptMap { ["ks_session"] = cookie },
     });
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class SharedStoreTests : StorageFixture
         string folder = Path.Combine(Root, "records");
         foreach (RecordStore store in new RecordStore[] { new MemoryRecordStore(), new FileRecordStore(folder), new DatabaseRecordStore(table, "passkey_challenges") })
         {
-            store.Put("abc123", new Dictionary<string, object> { ["options"] = "{}" });
+            store.Put("abc123", new ScriptMap { ["options"] = "{}" });
             Assert.Equal("{}", store.Take("abc123")["options"]);
             Assert.Null(store.Take("abc123"));
             Assert.Null(store.Get("abc123"));

@@ -484,7 +484,7 @@ namespace KScript.Runtime
 
         /// <summary>A map as plain as a script makes one, or a copy a change made (see Ownership).</summary>
         private static Expression PlainMap(Expression o) =>
-            Expression.OrElse(Expression.TypeEqual(o, typeof(Dictionary<string, object>)), Expression.TypeEqual(o, typeof(WritableMap)));
+            Expression.OrElse(Expression.TypeEqual(o, typeof(ScriptMap)), Expression.TypeEqual(o, typeof(WritableMap)));
 
         /// <summary>
         /// Before a copy that sets items of a list variable starts: the list made the variable's own (see Ownership),

@@ -18,7 +18,7 @@ namespace KScript.Runtime
         {
             TypeName = type;
             Text = text;
-            Parts = parts ?? new Dictionary<string, object>();
+            Parts = parts ?? new ScriptMap();
             Display = display;
         }
 

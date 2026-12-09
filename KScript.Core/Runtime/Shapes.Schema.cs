@@ -13,10 +13,10 @@ namespace KScript.Runtime
         #region JSON Schema
 
         /// <summary>The type as a JSON Schema (draft 2020-12) map. Other named types go in $defs.</summary>
-        public static Dictionary<string, object> Schema(RecordType root)
+        public static ScriptMap Schema(RecordType root)
         {
-            var defs = new Dictionary<string, object>(StringComparer.Ordinal);
-            var schema = new Dictionary<string, object> { ["$schema"] = "https://json-schema.org/draft/2020-12/schema" };
+            var defs = new ScriptMap(StringComparer.Ordinal);
+            var schema = new ScriptMap { ["$schema"] = "https://json-schema.org/draft/2020-12/schema" };
             foreach (var kv in ObjectSchema(root, root, defs, "#/$defs/")) schema[kv.Key] = kv.Value;
             if (defs.Count > 0) schema["$defs"] = defs;
             return schema;
@@ -27,7 +27,7 @@ namespace KScript.Runtime
         /// OpenAPI document: named &lt;type&gt;s and &lt;enum&gt;s go in <paramref name="defs"/> and are referred to as
         /// <c>{refBase}Name</c> (<c>#/components/schemas/Person</c>). Null when the type isn't one KScript knows.
         /// </summary>
-        public static Dictionary<string, object> SchemaFor(string type, Scope scope, Module module, Dictionary<string, object> defs, string refBase)
+        public static ScriptMap SchemaFor(string type, Scope scope, Module module, ScriptMap defs, string refBase)
         {
             TypeRef t = TypeRef.Parse(type);
             if (t == null) return null;
@@ -35,7 +35,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>A parameter's type, as written in <paramref name="fn"/>, as JSON Schema: its types are the ones the function can see.</summary>
-        public static Dictionary<string, object> SchemaFor(string type, UserFunction fn, Dictionary<string, object> defs, string refBase) =>
+        public static ScriptMap SchemaFor(string type, UserFunction fn, ScriptMap defs, string refBase) =>
             SchemaFor(type, fn.Closure, fn.Module, defs, refBase);
 
         /// <summary>The named type (a &lt;type&gt; or &lt;enum&gt;) a type refers to, or null: <c>Person</c> for <c>Person[]?</c>.</summary>
@@ -53,9 +53,9 @@ namespace KScript.Runtime
             }
         }
 
-        private static Dictionary<string, object> ObjectSchema(RecordType type, RecordType root, Dictionary<string, object> defs, string refBase)
+        private static ScriptMap ObjectSchema(RecordType type, RecordType root, ScriptMap defs, string refBase)
         {
-            var properties = new Dictionary<string, object>(StringComparer.Ordinal);
+            var properties = new ScriptMap(StringComparer.Ordinal);
             var required = new List<object>();
             IEnumerable<(FieldDefinition Field, RecordType Links)> fields = (type.Tag as IRecordKind)?.SchemaFields(type) ?? type.Fields.Select(f => (f, (RecordType)null));
             foreach ((FieldDefinition f, RecordType links) in fields)
@@ -63,7 +63,7 @@ namespace KScript.Runtime
                 // Hidden fields are never in a record's JSON.
                 if (type.Unlisted?.Contains(f.Name) == true) continue;
                 RecordType owner = f.Owner ?? type;
-                Dictionary<string, object> property = links != null
+                ScriptMap property = links != null
                     ? WithListDepth(RecordSchema(links, root, defs, refBase), f.Type.ListDepth)
                     : SchemaOf(f.Type, owner.Closure, owner.Module, root, defs, refBase, named: false);
                 if (f.Description != null) property["description"] = f.Description;
@@ -71,7 +71,7 @@ namespace KScript.Runtime
                 properties[f.Name] = property;
                 if (!f.Optional && !f.Computed) required.Add(f.Name);
             }
-            var schema = new Dictionary<string, object> { ["type"] = "object", ["title"] = type.Name };
+            var schema = new ScriptMap { ["type"] = "object", ["title"] = type.Name };
             if (type.Description != null) schema["description"] = type.Description;
             schema["properties"] = properties;
             if (required.Count > 0) schema["required"] = required;
@@ -83,9 +83,9 @@ namespace KScript.Runtime
             return schema;
         }
 
-        private static Dictionary<string, object> SchemaOf(TypeRef t, Scope scope, Module module, RecordType root, Dictionary<string, object> defs, string refBase, bool named)
+        private static ScriptMap SchemaOf(TypeRef t, Scope scope, Module module, RecordType root, ScriptMap defs, string refBase, bool named)
         {
-            if (t.ListDepth > 0) return new Dictionary<string, object> { ["type"] = "array", ["items"] = SchemaOf(t.Item, scope, module, root, defs, refBase, named) };
+            if (t.ListDepth > 0) return new ScriptMap { ["type"] = "array", ["items"] = SchemaOf(t.Item, scope, module, root, defs, refBase, named) };
             if (t.Args != null && t.Inline == null) return RefinedSchema(t.Refined(scope, module), root, defs, refBase);
             switch (t.Inline)
             {
@@ -94,23 +94,23 @@ namespace KScript.Runtime
             }
             switch (t.Name)
             {
-                case "email": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "email" };
-                case "handle": return new Dictionary<string, object> { ["type"] = "string", ["pattern"] = "^@[A-Za-z0-9_][A-Za-z0-9_.-]{0,29}$" };
-                case "password": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "password", ["writeOnly"] = true };
-                case "uuid": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "uuid" };
-                case "regex": return new Dictionary<string, object> { ["type"] = "string", ["format"] = "regex" };
-                case "port": return new Dictionary<string, object> { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 65535 };
+                case "email": return new ScriptMap { ["type"] = "string", ["format"] = "email" };
+                case "handle": return new ScriptMap { ["type"] = "string", ["pattern"] = "^@[A-Za-z0-9_][A-Za-z0-9_.-]{0,29}$" };
+                case "password": return new ScriptMap { ["type"] = "string", ["format"] = "password", ["writeOnly"] = true };
+                case "uuid": return new ScriptMap { ["type"] = "string", ["format"] = "uuid" };
+                case "regex": return new ScriptMap { ["type"] = "string", ["format"] = "regex" };
+                case "port": return new ScriptMap { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 65535 };
             }
             if (KScript.Metadata.BasicTypes.Get(t.Name) is { Declarable: true } basic)
             {
-                var schema = new Dictionary<string, object>();
+                var schema = new ScriptMap();
                 if (basic.JsonType != null) schema["type"] = basic.JsonType;
                 if (basic.JsonFormat != null) schema["format"] = basic.JsonFormat;
                 return schema;
             }
             if (KScript.Metadata.NativeTypes.Get(t.Name) is KScript.Metadata.NativeTypeInfo native)
             {
-                var schema = new Dictionary<string, object> { ["type"] = "string" };
+                var schema = new ScriptMap { ["type"] = "string" };
                 if (native.JsonFormat != null) schema["format"] = native.JsonFormat;
                 if (native.Secret) schema["writeOnly"] = true;
                 schema["example"] = native.Example.Trim('\'');
@@ -126,40 +126,40 @@ namespace KScript.Runtime
                 // Names other packages give meaning to, when they are there.
                 return t.Name.ToLowerInvariant() switch
                 {
-                    "url" or "uri" => new Dictionary<string, object> { ["type"] = "string", ["format"] = "uri" },
-                    _ => named ? null : new Dictionary<string, object>(),
+                    "url" or "uri" => new ScriptMap { ["type"] = "string", ["format"] = "uri" },
+                    _ => named ? null : new ScriptMap(),
                 };
             }
             if (resolved is EnumType e)
             {
-                var values = new Dictionary<string, object> { ["type"] = "string", ["enum"] = e.Names.Cast<object>().ToList() };
+                var values = new ScriptMap { ["type"] = "string", ["enum"] = e.Names.Cast<object>().ToList() };
                 if (refBase == "#/$defs/") return values;
                 defs.TryAdd(e.Name, values);
-                return new Dictionary<string, object> { ["$ref"] = refBase + e.Name };
+                return new ScriptMap { ["$ref"] = refBase + e.Name };
             }
             if (resolved is RefinedType r) return RefinedSchema(r, root, defs, refBase);
             return RecordSchema((RecordType)resolved, root, defs, refBase);
         }
 
         /// <summary>A reference to a record type's schema, which is added to <paramref name="defs"/> the first time.</summary>
-        private static Dictionary<string, object> RecordSchema(RecordType record, RecordType root, Dictionary<string, object> defs, string refBase)
+        private static ScriptMap RecordSchema(RecordType record, RecordType root, ScriptMap defs, string refBase)
         {
-            if (root != null && record == root) return new Dictionary<string, object> { ["$ref"] = "#" };
+            if (root != null && record == root) return new ScriptMap { ["$ref"] = "#" };
             if (!defs.ContainsKey(record.Name))
             {
                 defs[record.Name] = null;
                 defs[record.Name] = ObjectSchema(record, root, defs, refBase);
             }
-            return new Dictionary<string, object> { ["$ref"] = refBase + record.Name };
+            return new ScriptMap { ["$ref"] = refBase + record.Name };
         }
 
-        private static Dictionary<string, object> WithListDepth(Dictionary<string, object> schema, int depth) =>
-            depth == 0 ? schema : new Dictionary<string, object> { ["type"] = "array", ["items"] = WithListDepth(schema, depth - 1) };
+        private static ScriptMap WithListDepth(ScriptMap schema, int depth) =>
+            depth == 0 ? schema : new ScriptMap { ["type"] = "array", ["items"] = WithListDepth(schema, depth - 1) };
 
         /// <summary>The base type's schema, with the rules JSON Schema can say: min and max, pattern, and the plain lists of one_of and not.</summary>
-        private static Dictionary<string, object> RefinedSchema(RefinedType type, RecordType root, Dictionary<string, object> defs, string refBase)
+        private static ScriptMap RefinedSchema(RefinedType type, RecordType root, ScriptMap defs, string refBase)
         {
-            Dictionary<string, object> schema = SchemaOf(type.Base, type.Closure, type.Module, root, defs, refBase, named: false);
+            ScriptMap schema = SchemaOf(type.Base, type.Closure, type.Module, root, defs, refBase, named: false);
             TypeRules rules = type.Rules;
             string kind = schema.TryGetValue("type", out object k) ? k as string : null;
             (string min, string max) = kind switch
@@ -174,7 +174,7 @@ namespace KScript.Runtime
             if (max != null && rules.MaxText != null && double.TryParse(rules.MaxText, NumberStyles.Float, CultureInfo.InvariantCulture, out double hi)) schema[max] = hi;
             if (rules.PatternText != null) schema["pattern"] = rules.PatternText;
             if (rules.OneOf != null) schema["enum"] = rules.OneOf;
-            if (rules.Not != null) schema["not"] = new Dictionary<string, object> { ["enum"] = rules.Not };
+            if (rules.Not != null) schema["not"] = new ScriptMap { ["enum"] = rules.Not };
             if (type.Description != null) schema["description"] = type.Description;
             return schema;
         }

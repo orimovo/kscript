@@ -207,10 +207,10 @@ public sealed class I18nTests : IDisposable
         Assert.Null(tr.Best(new[] { "!!", "xx" }));
         Assert.Equal("de", tr.Best(new[] { "de-CH" }));
         Assert.Equal(new[] { "pt-BR", "pt", "en-GB", "en" }, new Translator(KScriptHost.ForText(new StringWriter()), dir, null, "en-GB").Chain("pt-BR"));
-        Assert.Null(tr.FromRequest(new Dictionary<string, object>()));
-        Assert.Equal("de", tr.FromRequest(new Dictionary<string, object> { ["cookies"] = new Dictionary<string, object> { ["lang"] = "de" } }));
-        Assert.Equal("ru", tr.FromRequest(new Dictionary<string, object> { ["query"] = new Dictionary<string, object> { ["lang"] = "ru" }, ["cookies"] = new Dictionary<string, object> { ["lang"] = "de" } }));
-        Assert.Equal("fr", tr.FromRequest(new Dictionary<string, object> { ["headers"] = new Dictionary<string, object> { ["accept-language"] = "fr-FR,en;q=0.5" } }));
+        Assert.Null(tr.FromRequest(new ScriptMap()));
+        Assert.Equal("de", tr.FromRequest(new ScriptMap { ["cookies"] = new ScriptMap { ["lang"] = "de" } }));
+        Assert.Equal("ru", tr.FromRequest(new ScriptMap { ["query"] = new ScriptMap { ["lang"] = "ru" }, ["cookies"] = new ScriptMap { ["lang"] = "de" } }));
+        Assert.Equal("fr", tr.FromRequest(new ScriptMap { ["headers"] = new ScriptMap { ["accept-language"] = "fr-FR,en;q=0.5" } }));
         Assert.Empty(new Translator(KScriptHost.ForText(new StringWriter()), Path.Combine(dir, "nowhere")).Available);
     }
 

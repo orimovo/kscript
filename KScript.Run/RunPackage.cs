@@ -67,7 +67,7 @@ namespace KScript.Running
             if (string.IsNullOrWhiteSpace(program)) throw c.Error("@run() needs the program to run, such as @run('git', args: ['status']).", ErrorTypes.Argument);
             List<string> args = c.Has(1) && c.Arg(1) != null ? c.List(1).Select(Values.ToStr).ToList() : new List<string>();
             string folder = c.Has(2) && c.Arg(2) != null ? c.Host.ResolvePath(c.Str(2), c.Module?.Directory) : c.Module?.Directory ?? c.Host.WorkingDirectory;
-            Dictionary<string, object> variables = c.Has(3) && c.Arg(3) != null ? c.Map(3) : null;
+            ScriptMap variables = c.Has(3) && c.Arg(3) != null ? c.Map(3) : null;
             string input = c.Has(4) && c.Arg(4) != null ? c.Str(4) : null;
             bool capture = c.Bool(5), allowFailure = c.Bool(6);
 
@@ -79,7 +79,7 @@ namespace KScript.Running
                 throw c.Error($"{program} {string.Join(' ', args)} failed with exit code {result.Code}." + (said.Length > 0 ? "\n" + said : string.Empty)
                     + " Add allow_failure to carry on and read .code instead.", ErrorTypes.IO);
             }
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["code"] = (double)result.Code,
                 ["output"] = result.Output ?? string.Empty,

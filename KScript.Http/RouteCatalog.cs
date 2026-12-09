@@ -37,7 +37,7 @@ namespace KScript.Http
                 });
             p.Command("route_is", "name_or_pattern: string", "True if the current request matched this route name or canonical pattern.", KType.Bool, c =>
             {
-                if (Request(c)?.GetValueOrDefault(RequestFields.RouteInfo.Name) is not Dictionary<string, object> row) return false;
+                if (Request(c)?.GetValueOrDefault(RequestFields.RouteInfo.Name) is not ScriptMap row) return false;
                 string value = c.Str(0);
                 return Equals(row.GetValueOrDefault("name"), value) || Equals(row.GetValueOrDefault("path"), value);
             });
@@ -49,8 +49,8 @@ namespace KScript.Http
                 if (path.Split('/').Any(segment => segment is "." or "..") || path.Contains('\\') || path.Any(char.IsControl))
                     throw c.Error("An asset path must be relative to the public asset directory.", ErrorTypes.Argument);
                 var config = ConfigValue.For(c.Host, c.Module.Directory).Values;
-                var assets = config.GetValueOrDefault("assets") as Dictionary<string, object>;
-                var manifest = assets?.GetValueOrDefault("manifest") as Dictionary<string, object>;
+                var assets = config.GetValueOrDefault("assets") as ScriptMap;
+                var manifest = assets?.GetValueOrDefault("manifest") as ScriptMap;
                 string actual = manifest?.GetValueOrDefault(path) as string ?? path;
                 string root = assets?.GetValueOrDefault("base") as string ?? "/";
                 return root.TrimEnd('/') + "/" + actual.TrimStart('/');
@@ -74,8 +74,8 @@ namespace KScript.Http
             });
         }
 
-        private static Dictionary<string, object> Request(CallContext call) =>
-            RequestContext.Current(call.Host)?.Request ?? call.Host.Items.GetValueOrDefault(Translator.RequestKey) as Dictionary<string, object>;
+        private static ScriptMap Request(CallContext call) =>
+            RequestContext.Current(call.Host)?.Request ?? call.Host.Items.GetValueOrDefault(Translator.RequestKey) as ScriptMap;
 
         internal static (HttpApp App, RouteTable Table) Current(CallContext call)
         {
@@ -141,7 +141,7 @@ namespace KScript.Http
             }
         }
 
-        internal static Dictionary<string, object> HttpInfo(Route route, Func<string, string> label, bool includeData = false) =>
+        internal static ScriptMap HttpInfo(Route route, Func<string, string> label, bool includeData = false) =>
             Info("http", route.Pattern.Path, route.Name,
                 route.Methods.Contains("GET") && !route.Methods.Contains("HEAD") ? route.Methods.Append("HEAD") : route.Methods,
                 route.Pattern.Parameters, route.LabelKey, label, route.Methods.Count == 0, includeData ? route.Data?.Copy() : null);
@@ -150,19 +150,19 @@ namespace KScript.Http
         /// <see cref="HttpInfo"/> for a request the route answers: worked out once per route, then copied, lists too, so a
         /// script that changes its copy changes no other request's.
         /// </summary>
-        internal static Dictionary<string, object> RequestInfo(Route route)
+        internal static ScriptMap RequestInfo(Route route)
         {
-            Dictionary<string, object> kept = route.KeptInfo ??= HttpInfo(route, null);
-            var copy = new Dictionary<string, object>(kept);
+            ScriptMap kept = route.KeptInfo ??= HttpInfo(route, null);
+            var copy = new ScriptMap(kept);
             copy["methods"] = new List<object>((List<object>)kept["methods"]);
             copy["parameters"] = new List<object>((List<object>)kept["parameters"]);
             return copy;
         }
 
-        internal static Dictionary<string, object> PageInfo(string path, IEnumerable<string> parameters, string key, Func<string, string> label = null) =>
+        internal static ScriptMap PageInfo(string path, IEnumerable<string> parameters, string key, Func<string, string> label = null) =>
             Info("page", path, null, Array.Empty<string>(), parameters, key, label, true, null);
 
-        private static Dictionary<string, object> Info(string kind, string path, string name, IEnumerable<string> methods,
+        private static ScriptMap Info(string kind, string path, string name, IEnumerable<string> methods,
             IEnumerable<string> parameters, string key, Func<string, string> label, bool any, Record data) => new()
         {
             ["kind"] = kind, ["path"] = path, ["name"] = name, ["methods"] = methods.Cast<object>().ToList(),
@@ -172,7 +172,7 @@ namespace KScript.Http
 
         private static bool OwnsPath(HttpApp app, RouteTable table, string path) => table.Match("GET", path) != null || app.IsApiPath(path);
 
-        private static Dictionary<string, object> Match(CallContext call, string path, string method)
+        private static ScriptMap Match(CallContext call, string path, string method)
         {
             var (app, table) = Current(call);
             string clean = Uri.UnescapeDataString(path.Split('?')[0]);
@@ -189,7 +189,7 @@ namespace KScript.Http
             return Result(404, null, null, Array.Empty<string>());
         }
 
-        private static Dictionary<string, object> Result(int status, object route, object parameters, IEnumerable<string> allowed) => new()
+        private static ScriptMap Result(int status, object route, object parameters, IEnumerable<string> allowed) => new()
         {
             ["status"] = (double)status, ["route"] = route, ["parameters"] = parameters,
             ["allowed"] = allowed.Cast<object>().ToList(),

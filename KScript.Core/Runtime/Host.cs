@@ -161,7 +161,7 @@ namespace KScript.Runtime
         public void FlushLogs() => logs?.Flush();
 
         /// <summary>State that packages keep for the length of a run, by key.</summary>
-        public Dictionary<string, object> Items { get; } = new Dictionary<string, object>();
+        public ScriptMap Items { get; } = new ScriptMap();
 
         /// <summary>Writes a line of output, as &lt;echo&gt; does.</summary>
         public virtual void WriteLine(string text)

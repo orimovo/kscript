@@ -38,17 +38,17 @@ namespace KScript.Pages
     /// <summary>Per-request state: the site folder, the request, and limits that stop runaway pages.</summary>
     public sealed class PageContext
     {
-        public PageContext(string siteRoot, Dictionary<string, object> request = null)
+        public PageContext(string siteRoot, ScriptMap request = null)
         {
             SiteRoot = Path.GetFullPath(siteRoot ?? KScript.Runtime.WorkingFolder.Current);
-            Request = request ?? new Dictionary<string, object>();
+            Request = request ?? new ScriptMap();
         }
 
         public string SiteRoot { get; }
-        public Dictionary<string, object> Request { get; }
+        public ScriptMap Request { get; }
 
         public KScript.Runtime.ConfigValue StartupConfig { get; init; }
-        public Dictionary<string, object> HostItems { get; } = new Dictionary<string, object>();
+        public ScriptMap HostItems { get; } = new ScriptMap();
 
         /// <summary>Maximum evaluation steps for one request, so an endless loop can't hang the server.</summary>
         public long MaxSteps { get; set; } = 5_000_000;
@@ -72,7 +72,7 @@ namespace KScript.Pages
         internal bool InLiveAction { get; set; }
         internal HashSet<string> LiveStreamTargets { get; set; }
         internal string LiveRedirect { get; set; }
-        internal Dictionary<string, object> LiveDownload { get; set; }
+        internal ScriptMap LiveDownload { get; set; }
         internal bool SkipLiveRender { get; set; }
         internal bool ContainsModelForm;
         internal int LiveCounter;
@@ -181,7 +181,7 @@ namespace KScript.Pages
             /// <summary>Inside a &lt;live&gt; block: the block's scope, where its state lives.</summary>
             public Scope LiveScope;
             public string ActionScope;
-            public Dictionary<string, object> BoundFields;
+            public ScriptMap BoundFields;
             public HashSet<string> VisibleActions;
             public HashSet<string> SelectedOptions;
             public HashSet<string> UploadFields;
@@ -212,14 +212,14 @@ namespace KScript.Pages
         }
 
         /// <summary>Renders a page file (relative to the site folder): .html or .md.</summary>
-        public static PageResult RenderFile(PageContext ctx, string relativePath, Dictionary<string, object> parameters = null)
+        public static PageResult RenderFile(PageContext ctx, string relativePath, ScriptMap parameters = null)
             => RenderFile(ctx, relativePath, parameters, variables: null);
 
         /// <summary>
         /// Renders a page file with extra <paramref name="variables"/> declared for it, as a controller's
         /// <c>@view('people/show.html', person: $p)</c> does.
         /// </summary>
-        public static PageResult RenderFile(PageContext ctx, string relativePath, Dictionary<string, object> parameters, IReadOnlyDictionary<string, object> variables)
+        public static PageResult RenderFile(PageContext ctx, string relativePath, ScriptMap parameters, IReadOnlyDictionary<string, object> variables)
         {
             ctx.EntryFile = relativePath;
             var scope = NewScope(ctx, parameters);
@@ -271,11 +271,11 @@ namespace KScript.Pages
             return body >= 0 ? html.Insert(body, tag + "\n") : html + "\n" + tag;
         }
 
-        private static Scope NewScope(PageContext ctx, Dictionary<string, object> parameters)
+        private static Scope NewScope(PageContext ctx, ScriptMap parameters)
         {
             var globals = new Scope();
             var request = ctx.Request;
-            if (parameters != null) request["params"] = parameters.ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (parameters != null) request["params"] = parameters.ToScriptMap(kv => kv.Key, kv => kv.Value);
             globals.Declare("request", request);
             return globals.Child();
         }
@@ -313,7 +313,7 @@ namespace KScript.Pages
 
             if (meta.TryGetValue("layout", out var layout) && layout != null)
             {
-                var layoutInputs = new Dictionary<string, object>(StringComparer.Ordinal);
+                var layoutInputs = new ScriptMap(StringComparer.Ordinal);
                 foreach (var entry in meta) layoutInputs[TemplateContract.VariableName(entry.Key)] = entry.Value;
                 return RenderFileInScope(ctx, Values.ToStr(layout), pageScope, html, layoutInputs);
             }
@@ -349,7 +349,7 @@ namespace KScript.Pages
             CheckInputs(nodes, scope, state);
             if (state.Companion != null || state.Loaded != null)
             {
-                var props = new Dictionary<string, object>(state.Inputs ?? new Dictionary<string, object>(), StringComparer.Ordinal);
+                var props = new ScriptMap(state.Inputs ?? new ScriptMap(), StringComparer.Ordinal);
                 var exports = scope.Child();
                 if (state.Companion != null) state.Ctx.Runtime.ImportCompanion(state.Module, state.Companion, exports);
                 object data = exports.HasOwnFunction("load") && exports.TryGetFunction("load", out object hook, includeMethods: false) && hook is ICallable load
@@ -692,9 +692,9 @@ namespace KScript.Pages
             sb.Append(string.Join("\n" + indent, dedented.Split('\n').Select(l => l.TrimEnd())));
         }
 
-        private static Dictionary<string, object> BindTemplateInputs(PageElement element, Scope caller, Scope target, RenderState state)
+        private static ScriptMap BindTemplateInputs(PageElement element, Scope caller, Scope target, RenderState state)
         {
-            var inputs = new Dictionary<string, object>(StringComparer.Ordinal);
+            var inputs = new ScriptMap(StringComparer.Ordinal);
             foreach (PageAttribute attribute in element.Attributes.Where(a => a.Name != "path"))
             {
                 string name = TemplateContract.VariableName(attribute.Name);
@@ -717,7 +717,7 @@ namespace KScript.Pages
             var root = scope;
             while (root.Parent != null) root = root.Parent;
             var componentScope = root.Child();
-            var inputs = new Dictionary<string, object>(StringComparer.Ordinal);
+            var inputs = new ScriptMap(StringComparer.Ordinal);
             Action<object> loaded = null;
             string liveId = null;
             foreach (var a in el.Attributes)
@@ -834,7 +834,7 @@ namespace KScript.Pages
                     object[] row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
                     for (int i = 0; i < plain.Count; i++)
                     {
-                        if (row != null && plain[i] is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>))
+                        if (row != null && plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
                         {
                             RenderRow(row, map, sb, interpreter);
                             continue;
@@ -849,7 +849,7 @@ namespace KScript.Pages
                     var itemScope = scope.Child();
                     itemScope.Declare(name, plain[i]);
                     if (at != null) itemScope.Declare(at, (double)i);
-                    if (loopVariable) itemScope.Declare("loop", new Dictionary<string, object> { ["index"] = (double)i, ["first"] = i == 0 });
+                    if (loopVariable) itemScope.Declare("loop", new ScriptMap { ["index"] = (double)i, ["first"] = i == 0 });
                     RenderNodes(el.Children, itemScope, sb, state);
                 }
                 return plain.Count > 0;
@@ -858,7 +858,7 @@ namespace KScript.Pages
             {
                 null => Enumerable.Empty<(object, object)>(),
                 List<object> list => list.Select(x => (x, (object)null)),
-                Dictionary<string, object> map => map.Select(kv => (names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)),
+                ScriptMap map => map.Select(kv => (names.Length > 1 ? kv.Value : new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)),
                 double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)),
                 string s => s.Select(ch => ((object)ch.ToString(), (object)null)),
                 _ => throw new PageException($"<for> can't loop over {Values.Describe(source)}."),
@@ -878,7 +878,7 @@ namespace KScript.Pages
                     iter.Declare(names[0], item);
                 }
                 if (indexName != null) iter.Declare(indexName.TrimStart('$'), (double)index);
-                if (loopVariable) iter.Declare("loop", new Dictionary<string, object> { ["index"] = (double)index, ["first"] = index == 0 });
+                if (loopVariable) iter.Declare("loop", new ScriptMap { ["index"] = (double)index, ["first"] = index == 0 });
                 RenderNodes(el.Children, iter, sb, state);
                 index++;
             }

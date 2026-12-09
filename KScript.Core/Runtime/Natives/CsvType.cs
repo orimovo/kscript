@@ -135,7 +135,7 @@ namespace KScript.Runtime
                 int width = names?.Length ?? rows.Select(r => r.Fields.Length).DefaultIfEmpty(0).Max();
                 var columns = Enumerable.Range(0, width).Select(at => Column(call, rows, names, at)).ToList();
                 return names == null ? columns.Cast<object>().ToList()
-                    : names.Zip(columns).ToDictionary(column => column.First, column => (object)column.Second, StringComparer.Ordinal);
+                    : names.Zip(columns).ToScriptMap(column => column.First, column => (object)column.Second, StringComparer.Ordinal);
             }
             var result = new List<object>();
             foreach ((long line, string[] fields) in rows)
@@ -148,7 +148,7 @@ namespace KScript.Runtime
                 if (fields.Length != names.Length)
                     throw call.Error($"Line {line} of the csv has {fields.Length} cell{(fields.Length == 1 ? "" : "s")} and the header has {names.Length}, so it can't be a row of named cells. "
                         + "If the first line is data too, say so: ->cells(not header).", ErrorTypes.Format);
-                result.Add(names.Zip(fields).ToDictionary(field => field.First, field => Csv.Cell(field.Second, typed: true), StringComparer.Ordinal));
+                result.Add(names.Zip(fields).ToScriptMap(field => field.First, field => Csv.Cell(field.Second, typed: true), StringComparer.Ordinal));
             }
             return hasRow ? result[0] : result;
         }

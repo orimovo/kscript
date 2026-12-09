@@ -44,12 +44,12 @@ namespace KScript.Http
             return Handle(app, map);
         }
 
-        internal static PageResult Handle(HttpApp app, Dictionary<string, object> request)
+        internal static PageResult Handle(HttpApp app, ScriptMap request)
         {
             OidcProvider provider = OidcProvider.For(app.Auth);
             string path = Values.ToStr(request["path"]);
             string method = Values.ToStr(request["method"]);
-            var headers = request["headers"] as Dictionary<string, object> ?? new Dictionary<string, object>();
+            var headers = request["headers"] as ScriptMap ?? new ScriptMap();
             // Apps call /token and /me from their servers, and /auth and /session/end by sending the browser. Only the
             // sign-out confirmation is this site's own form, so another site (a sibling subdomain) may not post it.
             if (path == OidcProvider.EndSessionConfirm && method == "POST" && Values.ToStr(headers.GetValueOrDefault("origin")) is { Length: > 0 } origin &&
@@ -72,7 +72,7 @@ namespace KScript.Http
         /// /auth and its steps take at most http.auth.provider.auth_limit requests a minute from one address (an IPv6
         /// visitor by their /64), counted together. Null when the request may go on.
         /// </summary>
-        private static PageResult TooMany(HttpApp app, string path, Dictionary<string, object> request)
+        private static PageResult TooMany(HttpApp app, string path, ScriptMap request)
         {
             int limit = app.Settings.Auth.Provider.AuthLimit;
             if (limit <= 0 || !(path == OidcProvider.Authorize || path.StartsWith(OidcProvider.Authorize + "/", StringComparison.Ordinal))) return null;
@@ -92,7 +92,7 @@ namespace KScript.Http
         }
 
         /// <summary>One of the site's pages, with the provider's values as variables; a plain page when the site has none.</summary>
-        private static PageResult Render(HttpApp app, Dictionary<string, object> request, ProviderAnswer answer)
+        private static PageResult Render(HttpApp app, ScriptMap request, ProviderAnswer answer)
         {
             PageResult page;
             if (File.Exists(Path.Combine(app.SiteRoot, answer.Page)))

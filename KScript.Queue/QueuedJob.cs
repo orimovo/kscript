@@ -23,7 +23,7 @@ namespace KScript.Queueing
         public string Connection { get; set; }
 
         /// <summary>The fields, as JSON data.</summary>
-        public Dictionary<string, object> Fields { get; set; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        public ScriptMap Fields { get; set; } = new ScriptMap(StringComparer.Ordinal);
 
         /// <summary>Attempts so far, counting the one running now.</summary>
         public int Attempts { get; set; }
@@ -54,10 +54,10 @@ namespace KScript.Queueing
         public DateTime? ReservedUntil { get; set; }
 
         /// <summary>The jobs to dispatch, in order, once this one succeeds.</summary>
-        public List<Dictionary<string, object>> Chain { get; set; } = new List<Dictionary<string, object>>();
+        public List<ScriptMap> Chain { get; set; } = new List<ScriptMap>();
 
         /// <summary>The last error: type, message, file, line.</summary>
-        public Dictionary<string, object> LastError { get; set; }
+        public ScriptMap LastError { get; set; }
 
         public DateTime? FailedAt { get; set; }
 
@@ -103,9 +103,9 @@ namespace KScript.Queueing
 
         public QueuedJob Copy() => FromMap(ToMap());
 
-        public Dictionary<string, object> ToMap()
+        public ScriptMap ToMap()
         {
-            var map = new Dictionary<string, object>(StringComparer.Ordinal)
+            var map = new ScriptMap(StringComparer.Ordinal)
             {
                 ["id"] = Id,
                 ["job"] = Job,
@@ -136,9 +136,9 @@ namespace KScript.Queueing
         public string ToJson() => Values.ToJson(ToMap());
 
         public static QueuedJob FromJson(string json) =>
-            Values.ParseJson(json) is Dictionary<string, object> map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", ErrorTypes.Json);
+            Values.ParseJson(json) is ScriptMap map ? FromMap(map) : throw new KScriptException("A queued job file isn't a JSON object.", ErrorTypes.Json);
 
-        public static QueuedJob FromMap(Dictionary<string, object> map)
+        public static QueuedJob FromMap(ScriptMap map)
         {
             object Get(string key) => map.TryGetValue(key, out object v) ? v : null;
             string Str(string key) => Get(key) is object v ? Values.ToStr(v) : null;
@@ -150,7 +150,7 @@ namespace KScript.Queueing
                 File = Str("file"),
                 Queue = Str("queue") ?? "default",
                 Connection = Str("connection"),
-                Fields = Get("fields") as Dictionary<string, object> ?? new Dictionary<string, object>(StringComparer.Ordinal),
+                Fields = Get("fields") as ScriptMap ?? new ScriptMap(StringComparer.Ordinal),
                 Attempts = Get("attempts") is double a ? (int)a : 0,
                 Tries = Get("tries") is double t ? (int)t : 3,
                 Backoff = Get("backoff") is List<object> b ? b.Select(x => Values.ToNumber(x, "backoff")).ToList() : null,
@@ -162,8 +162,8 @@ namespace KScript.Queueing
                 DispatchedAt = ParseTime(Get("dispatched_at")) ?? DateTime.UtcNow,
                 AvailableAt = ParseTime(Get("available_at")) ?? DateTime.UtcNow,
                 ReservedUntil = ParseTime(Get("reserved_until")),
-                Chain = Get("chain") is List<object> c ? c.OfType<Dictionary<string, object>>().ToList() : new List<Dictionary<string, object>>(),
-                LastError = Get("last_error") as Dictionary<string, object>,
+                Chain = Get("chain") is List<object> c ? c.OfType<ScriptMap>().ToList() : new List<ScriptMap>(),
+                LastError = Get("last_error") as ScriptMap,
                 FailedAt = ParseTime(Get("failed_at")),
                 BatchId = Str("batch_id"),
                 BatchCallback = Get("batch_callback") is true,
@@ -171,7 +171,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>The job as a script sees it: in @queue()->waiting(), ->failed() and kscript queue list --output json.</summary>
-        public Dictionary<string, object> ToValue() => new Dictionary<string, object>(StringComparer.Ordinal)
+        public ScriptMap ToValue() => new ScriptMap(StringComparer.Ordinal)
         {
             ["id"] = Id,
             ["job"] = Job,

@@ -39,7 +39,7 @@ namespace KScript.Runtime
                 if (run.Has("root")) options.Root = run.Template("root");
                 if (run.Has("defaults"))
                 {
-                    options.Defaults = Values.Unwrap(run.Eval("defaults")) as Dictionary<string, object>
+                    options.Defaults = Values.Unwrap(run.Eval("defaults")) as ScriptMap
                         ?? throw run.Error($"<config defaults> needs a map, such as defaults=\"{{ server: {{ port: 8080 }} }}\".", "defaults", ErrorTypes.Argument);
                 }
                 if (run.Has("require")) options.Required = List(run.Raw("require"));
@@ -69,7 +69,7 @@ namespace KScript.Runtime
 
             p.Command("parse_env", "text", "Parses .env text (NAME=value lines) into a map. ${NAME} uses earlier lines or the environment.", KType.Map, c =>
             {
-                var map = new Dictionary<string, object>();
+                var map = new ScriptMap();
                 foreach (var pair in DotEnv.Parse(c.Str(0), c.Host.EnvironmentVariable)) map[pair.Key] = pair.Value;
                 return map;
             }, "@parse_env('PORT=8080').PORT");

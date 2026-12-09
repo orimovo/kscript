@@ -29,13 +29,13 @@ namespace KScript.Http
         /// <summary>Stops using an app <see cref="Serve"/> was given, once the server stops.</summary>
         public static void Stop(HttpApp app) => Serving.TryRemove(new KeyValuePair<string, HttpApp>(app.SiteRoot, app));
 
-        internal static LocalResponse Handle(KScriptHost host, string folder, Dictionary<string, object> request)
+        internal static LocalResponse Handle(KScriptHost host, string folder, ScriptMap request)
         {
             HttpApp app = RequestContext.Current(host)?.App ?? AppFor(folder);
             if (app == null) return null;
 
-            Dictionary<string, object> current = RequestContext.Current(host)?.Request
-                ?? (host != null && host.Items.TryGetValue(Translator.RequestKey, out object r) ? r as Dictionary<string, object> : null);
+            ScriptMap current = RequestContext.Current(host)?.Request
+                ?? (host != null && host.Items.TryGetValue(Translator.RequestKey, out object r) ? r as ScriptMap : null);
             if (current != null) Forward(current, request);
             // A test's @acting_as() reaches the routes it calls, as the test database's transaction does.
             if (!request.ContainsKey(KScript.Auth.Policies.ActingKey) && host != null && host.Items.TryGetValue(KScript.Auth.Policies.ActingKey, out object acting))
@@ -43,11 +43,11 @@ namespace KScript.Http
             if (!request.ContainsKey(KScript.Auth.Policies.GuestKey) && host != null && host.Items.TryGetValue(KScript.Auth.Policies.GuestKey, out object guest))
                 request[KScript.Auth.Policies.GuestKey] = guest;
             // A Cookie header the call sends itself is read into $request.cookies, as a server does.
-            if (!request.ContainsKey("cookies") && ((Dictionary<string, object>)request["headers"]).GetValueOrDefault("cookie") is object cookieHeader)
+            if (!request.ContainsKey("cookies") && ((ScriptMap)request["headers"]).GetValueOrDefault("cookie") is object cookieHeader)
                 request["cookies"] = ParseCookies(Values.ToStr(cookieHeader));
 
             // An ordinary form post's fields are read from its body into $request.form (and so _token), as a server does.
-            if (!request.ContainsKey("form") && PageServer.IsUrlEncodedForm(Values.ToStr(((Dictionary<string, object>)request["headers"]).GetValueOrDefault("content-type"))))
+            if (!request.ContainsKey("form") && PageServer.IsUrlEncodedForm(Values.ToStr(((ScriptMap)request["headers"]).GetValueOrDefault("content-type"))))
                 request["form"] = PageServer.UrlEncodedForm(Values.ToStr(request.GetValueOrDefault("body")));
 
             bool routesOnly = request.Remove(LocalRequests.RoutesOnlyKey);
@@ -56,10 +56,10 @@ namespace KScript.Http
             result ??= new PageResult
             {
                 Status = 404,
-                Body = Values.ToJson(new Dictionary<string, object> { ["error"] = $"No route for {request["method"]} {request["path"]}." }),
+                Body = Values.ToJson(new ScriptMap { ["error"] = $"No route for {request["method"]} {request["path"]}." }),
                 ContentType = "application/json; charset=utf-8",
             };
-            var headers = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+            var headers = new ScriptMap(StringComparer.OrdinalIgnoreCase)
             {
                 ["Content-Type"] = result.ContentType,
                 ["Server"] = HttpIdentity.Product,
@@ -109,11 +109,11 @@ namespace KScript.Http
         }
 
         /// <summary>Sends on who is asking: the cookies and Authorization header, unless the call gave its own.</summary>
-        private static void Forward(Dictionary<string, object> from, Dictionary<string, object> to)
+        private static void Forward(ScriptMap from, ScriptMap to)
         {
-            var headers = (Dictionary<string, object>)to["headers"];
+            var headers = (ScriptMap)to["headers"];
             bool ownCookies = headers.ContainsKey("cookie");
-            if (from.GetValueOrDefault("headers") is Dictionary<string, object> given)
+            if (from.GetValueOrDefault("headers") is ScriptMap given)
             {
                 foreach (string name in new[] { "cookie", "authorization" })
                 {
@@ -121,17 +121,17 @@ namespace KScript.Http
                     if (value != null) headers.TryAdd(name, value);
                 }
             }
-            if (!ownCookies && from.GetValueOrDefault("cookies") is Dictionary<string, object> cookies)
-                to["cookies"] = new Dictionary<string, object>(cookies, StringComparer.Ordinal);
+            if (!ownCookies && from.GetValueOrDefault("cookies") is ScriptMap cookies)
+                to["cookies"] = new ScriptMap(cookies, StringComparer.Ordinal);
             if (from.GetValueOrDefault("ip") is object ip) to["ip"] = ip;
             if (from.TryGetValue(KScript.Auth.Policies.ActingKey, out object acting)) to.TryAdd(KScript.Auth.Policies.ActingKey, acting);
             if (from.TryGetValue(KScript.Auth.Policies.GuestKey, out object guest)) to.TryAdd(KScript.Auth.Policies.GuestKey, guest);
         }
 
         /// <summary>A Cookie header (<c>a=1; b=two</c>) as a map of names to values. The first of a repeated name wins.</summary>
-        internal static Dictionary<string, object> ParseCookies(string header)
+        internal static ScriptMap ParseCookies(string header)
         {
-            var cookies = new Dictionary<string, object>(StringComparer.Ordinal);
+            var cookies = new ScriptMap(StringComparer.Ordinal);
             foreach (string part in header.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 int eq = part.IndexOf('=');

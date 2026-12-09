@@ -43,7 +43,7 @@ namespace KScript.Testing
                 throw call.Error("assert_response requires an HTTP response.", ErrorTypes.Type);
             response.TryGetMember("status", out object status);
             response.TryGetMember("headers", out object value);
-            var headers = value as Dictionary<string, object> ?? new Dictionary<string, object>();
+            var headers = value as ScriptMap ?? new ScriptMap();
             if (call.Has(1) && !Values.StrictEquals(status, call.Arg(1))) Fail("status", call.Arg(1), status);
             if (call.Arg(2) is object)
                 foreach (var header in call.Map(2))
@@ -83,7 +83,7 @@ namespace KScript.Testing
 
         private static (string Path, object Expected, object Actual) Difference(string path, object expected, object actual)
         {
-            if (expected is Dictionary<string, object> left && actual is Dictionary<string, object> right)
+            if (expected is ScriptMap left && actual is ScriptMap right)
             {
                 foreach (string key in left.Keys.Concat(right.Keys).Distinct(StringComparer.Ordinal))
                 {

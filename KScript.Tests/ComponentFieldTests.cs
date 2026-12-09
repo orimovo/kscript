@@ -33,7 +33,7 @@ public class ComponentFieldTests
 
     private static TempSite Site(string source = Source) => new(("_components/note-editor.kscript", source));
 
-    private static ComponentTemplate Mount(PageContext ctx, Dictionary<string, object> props) =>
+    private static ComponentTemplate Mount(PageContext ctx, ScriptMap props) =>
         ctx.Runtime.RenderComponent(ctx, "_components/note-editor.kscript", "note-editor", props, out _, out _);
 
     [Fact]
@@ -56,7 +56,7 @@ public class ComponentFieldTests
         Assert.Empty(Assert.IsType<List<object>>(labels));
         Assert.NotSame(record["labels"], labels);
         Assert.True(second.Scope.TryGet("options", out object options));
-        Assert.Empty(Assert.IsType<Dictionary<string, object>>(options));
+        Assert.Empty(Assert.IsType<ScriptMap>(options));
         Assert.NotSame(record["options"], options);
 
         ctx.Runtime.Execute("$count = '41'", first.Scope, first.Module, declare: false);
@@ -126,7 +126,7 @@ public class ComponentFieldTests
     {
         using var site = Site(Source.Replace("label: string", "label: string from details.caption"));
         var ctx = new PageContext(site.Root);
-        var component = Mount(ctx, new() { ["details"] = new Dictionary<string, object> { ["caption"] = "Mapped" } });
+        var component = Mount(ctx, new() { ["details"] = new ScriptMap { ["caption"] = "Mapped" } });
         Assert.True(component.Scope.TryGet("label", out object label));
         Assert.Equal("Mapped", label);
         Assert.True(Mount(ctx, new()).Scope.TryGet("label", out label));

@@ -56,7 +56,7 @@ namespace KScript.Runtime
             const string S = KType.String, N = KType.Number;
             const string Let = "<let name=\"x\" type=\"color\" value=\"'#ff8800'\" />\n";
             m.Method("rgb", "", "Its red, green, blue (0-255) and alpha (0-1): { r, g, b, a }.", KType.Map, (t, c) =>
-                new Dictionary<string, object> { ["r"] = Ch(t, "r"), ["g"] = Ch(t, "g"), ["b"] = Ch(t, "b"), ["a"] = Ch(t, "a") },
+                new ScriptMap { ["r"] = Ch(t, "r"), ["g"] = Ch(t, "g"), ["b"] = Ch(t, "b"), ["a"] = Ch(t, "a") },
                 Let + "<echo>{ $x->rgb() }</echo>");
             m.Method("hex", "", "Its #rrggbb form, without the alpha.", S, (t, c) => ((NativeText)t).Text.Substring(0, 7),
                 Let + "<echo>{ $x->hex() }</echo>");
@@ -134,7 +134,7 @@ namespace KScript.Runtime
         {
             string hex = "#" + string.Concat(new[] { r, g, b }.Select(v => ((int)Math.Clamp(Math.Round(v), 0, 255)).ToString("x2", CultureInfo.InvariantCulture)))
                 + (a < 1 ? ((int)Math.Round(Math.Clamp(a, 0, 1) * 255)).ToString("x2", CultureInfo.InvariantCulture) : string.Empty);
-            return new NativeText("color", hex, new Dictionary<string, object> { ["r"] = r, ["g"] = g, ["b"] = b, ["a"] = a });
+            return new NativeText("color", hex, new ScriptMap { ["r"] = r, ["g"] = g, ["b"] = b, ["a"] = a });
         }
 
         private static double Ch(object color, string channel) => (double)((NativeText)color).Part(channel);

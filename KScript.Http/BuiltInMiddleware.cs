@@ -26,7 +26,7 @@ namespace KScript.Http
     /// </summary>
     internal static class BuiltInMiddleware
     {
-        public static HttpResponse Run(MiddlewareRef middleware, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next) =>
+        public static HttpResponse Run(MiddlewareRef middleware, RequestContext ctx, ScriptMap request, Func<HttpResponse> next) =>
             middleware.Name switch
             {
                 "log" => Log(ctx, request, next),
@@ -43,10 +43,10 @@ namespace KScript.Http
                 _ => throw new KScriptException($"There is no built-in middleware '{middleware.Name}'.", ErrorTypes.Http),
             };
 
-        internal static string Header(Dictionary<string, object> request, string name) =>
-            request.TryGetValue("headers", out object h) && h is Dictionary<string, object> headers && headers.TryGetValue(name, out object v) ? Values.ToStr(v) : null;
+        internal static string Header(ScriptMap request, string name) =>
+            request.TryGetValue("headers", out object h) && h is ScriptMap headers && headers.TryGetValue(name, out object v) ? Values.ToStr(v) : null;
 
-        private static HttpResponse Log(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Log(RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             var watch = Stopwatch.StartNew();
             HttpResponse response = next();
@@ -55,7 +55,7 @@ namespace KScript.Http
             return response;
         }
 
-        private static HttpResponse Cors(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Cors(RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             var settings = ctx.Settings;
             string origin = Header(request, "origin");
@@ -89,13 +89,13 @@ namespace KScript.Http
             return response;
         }
 
-        private static HttpResponse Auth(string argument, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Auth(string argument, RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             string mode = string.IsNullOrWhiteSpace(argument) ? null : argument.Trim();
             if (mode != null && mode != "session" && mode != "token") return SharedToken(mode, ctx, request, next);
 
             AuthRequest auth = ctx.Auth;
-            Dictionary<string, object> user = mode == "session" ? auth.SessionUser : mode == "token" ? auth.TokenUser : auth.User;
+            ScriptMap user = mode == "session" ? auth.SessionUser : mode == "token" ? auth.TokenUser : auth.User;
             if (user != null)
             {
                 request["user"] = user;
@@ -122,7 +122,7 @@ namespace KScript.Http
         /// Sends a person in a browser to sign in, to come back here afterwards (@intended()). Null for an API
         /// route, a request that asks for JSON, or a site with no sign-in page: those get a 401.
         /// </summary>
-        internal static HttpResponse SignIn(RequestContext ctx, Dictionary<string, object> request)
+        internal static HttpResponse SignIn(RequestContext ctx, ScriptMap request)
         {
             string login = ctx.Settings.Auth.Login;
             if (WantsJson(ctx, request) || string.IsNullOrEmpty(login) || Values.ToStr(request["path"]) == login) return null;
@@ -131,7 +131,7 @@ namespace KScript.Http
         }
 
         /// <summary>True for API routes, and for requests that ask for JSON or send a bearer token: they get a 401, not a redirect.</summary>
-        private static bool WantsJson(RequestContext ctx, Dictionary<string, object> request)
+        private static bool WantsJson(RequestContext ctx, ScriptMap request)
         {
             if (ctx.Route?.Api ?? false) return true;
             if (Header(request, "authorization") != null) return true;
@@ -140,7 +140,7 @@ namespace KScript.Http
         }
 
         /// <summary><c>auth:VARIABLE</c>: only the shared bearer token in that environment variable.</summary>
-        private static HttpResponse SharedToken(string variable, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse SharedToken(string variable, RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             string expected = ctx.App.Environment(variable);
             if (string.IsNullOrEmpty(expected))
@@ -160,7 +160,7 @@ namespace KScript.Http
             return next();
         }
 
-        private static HttpResponse Guest(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Guest(RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             if (ctx.Auth.User == null) return next();
             if (WantsJson(ctx, request)) return ctx.ErrorResponse(403, "You're already signed in.");
@@ -170,17 +170,17 @@ namespace KScript.Http
         /// <summary>The route a person whose email isn't verified is sent to, when the app has one (kscript make auth adds it).</summary>
         internal const string VerificationNotice = "verification.notice";
 
-        private static HttpResponse Verified(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Verified(RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             object user = ctx.Auth.User;
             if (user == null) return Auth(null, ctx, request, next);
             if (AuthPackage.IsVerified(user)) return next();
             if (!WantsJson(ctx, request) && ctx.Table.Has(VerificationNotice))
-                return HttpPackage.Redirect(ctx.Table.Url(VerificationNotice, new Dictionary<string, object>()), 302);
+                return HttpPackage.Redirect(ctx.Table.Url(VerificationNotice, new ScriptMap()), 302);
             return ctx.ErrorResponse(403, "Your email address isn't verified yet.");
         }
 
-        private static HttpResponse Signed(RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next) =>
+        private static HttpResponse Signed(RequestContext ctx, ScriptMap request, Func<HttpResponse> next) =>
             request.GetValueOrDefault(RouteRequestFields.HasValidSignature.Name) is true ? next() : ctx.ErrorResponse(403, "This link isn't valid or has run out.");
 
         private static HttpResponse Csrf(RequestContext ctx, Func<HttpResponse> next) =>
@@ -192,7 +192,7 @@ namespace KScript.Http
             return id == null ? null : Values.ToStr(id);
         }
 
-        private static HttpResponse Throttle(string argument, RequestContext ctx, Dictionary<string, object> request, Func<HttpResponse> next)
+        private static HttpResponse Throttle(string argument, RequestContext ctx, ScriptMap request, Func<HttpResponse> next)
         {
             int limit = ctx.Settings.ThrottleLimit;
             bool perUser = false;

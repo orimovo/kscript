@@ -42,9 +42,9 @@ namespace KScript.Pages
         /// Splits a leading <c>---</c> front matter block off a document. Lines are <c>key: value</c>; values
         /// that look like numbers or true/false become those types, and quotes around strings are removed.
         /// </summary>
-        public static (Dictionary<string, object> Meta, string Body, int BodyLine) SplitFrontMatter(string text)
+        public static (ScriptMap Meta, string Body, int BodyLine) SplitFrontMatter(string text)
         {
-            var meta = new Dictionary<string, object>();
+            var meta = new ScriptMap();
             text ??= string.Empty;
             string normalised = text.Replace("\r\n", "\n");
             if (!normalised.StartsWith("---\n", StringComparison.Ordinal)) return (meta, text, 1);

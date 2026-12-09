@@ -23,7 +23,7 @@ namespace KScript.Auth.Provider
 
         /// <summary>A page file of the site to render, with these values.</summary>
         public string Page { get; init; }
-        public Dictionary<string, object> Values { get; init; }
+        public ScriptMap Values { get; init; }
 
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public List<string> Cookies { get; } = new List<string>();
@@ -106,13 +106,13 @@ namespace KScript.Auth.Provider
             string path = AuthApp.Text(request.GetValueOrDefault("path")) ?? "/";
             string method = AuthApp.Text(request.GetValueOrDefault("method")) ?? "GET";
             bool get = method is "GET" or "HEAD";
-            Dictionary<string, object> input = get ? Map(request, "query") : Map(request, "form");
+            ScriptMap input = get ? Map(request, "query") : Map(request, "form");
             try
             {
                 return path switch
                 {
                     Discovery when get => Json(DiscoveryDocument(), cache: true),
-                    Jwks when get => Json(new Dictionary<string, object> { ["keys"] = keys.Select(k => (object)k.PublicJwk()).ToList() }, cache: true),
+                    Jwks when get => Json(new ScriptMap { ["keys"] = keys.Select(k => (object)k.PublicJwk()).ToList() }, cache: true),
                     Authorize when get || method == "POST" => Authorization(auth, input),
                     Token when method == "POST" => TokenEndpoint(auth, input),
                     Revocation when method == "POST" => RevocationEndpoint(auth, input),
@@ -130,11 +130,11 @@ namespace KScript.Auth.Provider
             }
         }
 
-        private static Dictionary<string, object> Map(Dictionary<string, object> request, string field) =>
-            request.GetValueOrDefault(field) as Dictionary<string, object> ?? new Dictionary<string, object>();
+        private static ScriptMap Map(ScriptMap request, string field) =>
+            request.GetValueOrDefault(field) as ScriptMap ?? new ScriptMap();
 
         /// <summary>A parameter given once as text; a parameter given twice is a bad request (RFC 6749 3.1).</summary>
-        private static string Text(Dictionary<string, object> input, string name)
+        private static string Text(ScriptMap input, string name)
         {
             object value = input.GetValueOrDefault(name);
             if (value is List<object>) throw new OidcError(BadRequest("invalid_request", $"'{name}' parameter must only be provided once"));
@@ -150,7 +150,7 @@ namespace KScript.Auth.Provider
         }
 
         private static ProviderAnswer BadRequest(string error, string description, int status = 400) =>
-            Json(new Dictionary<string, object> { ["error"] = error, ["error_description"] = description }, status);
+            Json(new ScriptMap { ["error"] = error, ["error_description"] = description }, status);
 
         /// <summary>An error the provider answers with, thrown from deep in a flow.</summary>
         private sealed class OidcError : Exception
@@ -162,18 +162,18 @@ namespace KScript.Auth.Provider
         /// <summary>The app's error page, for a request that can't go back to its app. Only the error's code reaches it.</summary>
         private ProviderAnswer ErrorPage(string code, int status = 400)
         {
-            var answer = new ProviderAnswer { Status = status, Page = settings.ErrorPage, Values = new Dictionary<string, object> { ["code"] = code, ["status"] = (double)status } };
+            var answer = new ProviderAnswer { Status = status, Page = settings.ErrorPage, Values = new ScriptMap { ["code"] = code, ["status"] = (double)status } };
             answer.Headers["Cache-Control"] = "no-store";
             return answer;
         }
 
-        private Dictionary<string, object> DiscoveryDocument()
+        private ScriptMap DiscoveryDocument()
         {
             var scopes = new List<object> { "openid" };
             scopes.AddRange(settings.Scopes.Keys);
             var claims = new List<object> { "sub", "amr" };
             claims.AddRange(settings.Scopes.Values.SelectMany(v => v).Distinct());
-            var doc = new Dictionary<string, object>
+            var doc = new ScriptMap
             {
                 ["issuer"] = Issuer,
                 ["authorization_endpoint"] = Issuer + Authorize,
@@ -222,7 +222,7 @@ namespace KScript.Auth.Provider
             uid != null && UidPattern.IsMatch(uid) && AppSecret.Verify("oidc-interaction", uid, Cookie(auth, BindingName(uid)));
 
         private static string Cookie(AuthRequest auth, string name) =>
-            auth.Request.GetValueOrDefault("cookies") is Dictionary<string, object> cookies ? AuthApp.Text(cookies.GetValueOrDefault(name)) : null;
+            auth.Request.GetValueOrDefault("cookies") is ScriptMap cookies ? AuthApp.Text(cookies.GetValueOrDefault(name)) : null;
 
         #endregion
 
@@ -230,7 +230,7 @@ namespace KScript.Auth.Provider
 
         private static string NewId(int bytes = 32) => AuthApp.Base64Url(RandomNumberGenerator.GetBytes(bytes));
 
-        private static bool Expired(Dictionary<string, object> record) => record.GetValueOrDefault("expires") is not double ends || ends <= Now();
+        private static bool Expired(ScriptMap record) => record.GetValueOrDefault("expires") is not double ends || ends <= Now();
 
         private static List<string> StringList(object value) => value is List<object> list ? list.Select(AuthApp.Text).ToList() : new List<string>();
     }

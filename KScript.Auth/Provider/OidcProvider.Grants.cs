@@ -8,19 +8,19 @@ namespace KScript.Auth.Provider
     {
         private static string GrantKey(string subject) => AuthApp.KeyOf("grants\n" + subject);
 
-        private Dictionary<string, object> GrantsOf(string subject) =>
-            Grants.Get(GrantKey(subject))?.GetValueOrDefault("clients") as Dictionary<string, object> ?? new Dictionary<string, object>();
+        private ScriptMap GrantsOf(string subject) =>
+            Grants.Get(GrantKey(subject))?.GetValueOrDefault("clients") as ScriptMap ?? new ScriptMap();
 
-        private void SaveGrants(string subject, Dictionary<string, object> apps)
+        private void SaveGrants(string subject, ScriptMap apps)
         {
             if (apps.Count == 0) Grants.Delete(GrantKey(subject));
-            else Grants.Put(GrantKey(subject), new Dictionary<string, object> { ["subject"] = subject, ["clients"] = apps });
+            else Grants.Put(GrantKey(subject), new ScriptMap { ["subject"] = subject, ["clients"] = apps });
         }
 
         /// <summary>The app's grant, unless it has run out.</summary>
-        private Dictionary<string, object> GrantFor(string subject, string clientId)
+        private ScriptMap GrantFor(string subject, string clientId)
         {
-            if (GrantsOf(subject).GetValueOrDefault(clientId) is not Dictionary<string, object> grant) return null;
+            if (GrantsOf(subject).GetValueOrDefault(clientId) is not ScriptMap grant) return null;
             return grant.GetValueOrDefault("granted_at") is double at && at + settings.GrantLifetime > Now() ? grant : null;
         }
 
@@ -36,7 +36,7 @@ namespace KScript.Auth.Provider
                 var existing = GrantFor(subject, clientId);
                 var all = existing == null ? new List<string>() : StringList(existing.GetValueOrDefault("scopes"));
                 all.AddRange(scopes.Where(s => !all.Contains(s)));
-                apps[clientId] = new Dictionary<string, object>
+                apps[clientId] = new ScriptMap
                 {
                     ["scopes"] = all.Cast<object>().ToList(),
                     ["granted_at"] = existing?.GetValueOrDefault("granted_at") ?? Now(),
@@ -52,7 +52,7 @@ namespace KScript.Auth.Provider
             lock (Grants)
             {
                 var apps = GrantsOf(subject);
-                if (apps.GetValueOrDefault(clientId) is not Dictionary<string, object> grant) return;
+                if (apps.GetValueOrDefault(clientId) is not ScriptMap grant) return;
                 grant["last_used_at"] = Now();
                 SaveGrants(subject, apps);
             }
@@ -66,8 +66,8 @@ namespace KScript.Auth.Provider
                 .Where(kv => GrantFor(subject, kv.Key) != null)
                 .Select(kv =>
                 {
-                    var grant = (Dictionary<string, object>)kv.Value;
-                    return (object)new Dictionary<string, object>
+                    var grant = (ScriptMap)kv.Value;
+                    return (object)new ScriptMap
                     {
                         ["client_id"] = kv.Key,
                         ["client_name"] = clients.TryGetValue(kv.Key, out var client) ? client.Name : kv.Key,
@@ -76,7 +76,7 @@ namespace KScript.Auth.Provider
                         ["last_used_at"] = grant.GetValueOrDefault("last_used_at"),
                     };
                 })
-                .OrderByDescending(c => ((Dictionary<string, object>)c)["granted_at"] as double? ?? 0)
+                .OrderByDescending(c => ((ScriptMap)c)["granted_at"] as double? ?? 0)
                 .ToList();
         }
 
@@ -104,7 +104,7 @@ namespace KScript.Auth.Provider
             int queued = 0;
             foreach (ProviderClient client in clients.Values.Where(c => c.AccountDeletionUri != null))
             {
-                Notices.Put(AuthApp.KeyOf("notice\n" + subject + "\n" + client.Id), new Dictionary<string, object>
+                Notices.Put(AuthApp.KeyOf("notice\n" + subject + "\n" + client.Id), new ScriptMap
                 {
                     ["subject"] = subject, ["client_id"] = client.Id, ["attempts"] = 0.0, ["due"] = Now(), ["queued_at"] = Now(),
                 });

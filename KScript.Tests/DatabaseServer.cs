@@ -14,7 +14,7 @@ internal static class DatabaseServer
     public static void Reset(string url)
     {
         Environment.SetEnvironmentVariable("DATABASE_URL", url);
-        DatabaseSettings settings = DatabaseSettings.FromOptions("main", new Dictionary<string, object> { ["url"] = url }, Path.GetTempPath());
+        DatabaseSettings settings = DatabaseSettings.FromOptions("main", new ScriptMap { ["url"] = url }, Path.GetTempPath());
         using DbConnection connection = settings.Dialect.Open(settings);
         var tables = new List<string>();
         using (DbCommand list = connection.CreateCommand())

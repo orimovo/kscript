@@ -21,19 +21,19 @@ namespace KScript.Pages
         /// <summary>The handler's number within the block, or -1 when only bound inputs changed.</summary>
         public int Handler { get; set; } = -1;
 
-        public Dictionary<string, object> State { get; set; } = new Dictionary<string, object>();
-        public Dictionary<string, object> Args { get; set; } = new Dictionary<string, object>();
+        public ScriptMap State { get; set; } = new ScriptMap();
+        public ScriptMap Args { get; set; } = new ScriptMap();
 
         internal string StateToken { get; set; }
         internal string ArgsToken { get; set; }
         internal IReadOnlyList<(string Id, string State)> Parents { get; set; } = Array.Empty<(string, string)>();
 
         /// <summary>Current values of inputs with bind="name".</summary>
-        public Dictionary<string, object> Binds { get; set; } = new Dictionary<string, object>();
+        public ScriptMap Binds { get; set; } = new ScriptMap();
 
         /// <summary>Browser-supplied event details such as input state, key modifiers, coordinates and drag value.</summary>
-        public Dictionary<string, object> Event { get; set; } = new Dictionary<string, object>();
-        public Dictionary<string, object> Files { get; set; }
+        public ScriptMap Event { get; set; } = new ScriptMap();
+        public ScriptMap Files { get; set; }
 
         /// <summary>The re-rendered block, set by the renderer.</summary>
         internal string Output { get; set; }
@@ -47,7 +47,7 @@ namespace KScript.Pages
 
         private static byte[] _key => LiveKey.Value;
 
-        public static string Sign(Dictionary<string, object> values, string scope = null)
+        public static string Sign(ScriptMap values, string scope = null)
         {
             string json = Values.ToJson(values);
             string payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
@@ -59,9 +59,9 @@ namespace KScript.Pages
         private static byte[] SignedBytes(string payload, string scope) =>
             Encoding.UTF8.GetBytes(scope == null ? payload : scope + "\0" + payload);
 
-        public static Dictionary<string, object> Verify(string token, string scope = null)
+        public static ScriptMap Verify(string token, string scope = null)
         {
-            if (string.IsNullOrEmpty(token)) return scope == null ? new Dictionary<string, object>() : throw new LiveExpiredException();
+            if (string.IsNullOrEmpty(token)) return scope == null ? new ScriptMap() : throw new LiveExpiredException();
             int dot = token.LastIndexOf('.');
             if (dot <= 0) throw new LiveExpiredException();
             string payload = token.Substring(0, dot);
@@ -72,7 +72,7 @@ namespace KScript.Pages
             catch (FormatException) { throw new LiveExpiredException(); }
             if (!CryptographicOperations.FixedTimeEquals(expected, actual)) throw new LiveExpiredException();
             string json = Encoding.UTF8.GetString(Convert.FromBase64String(payload));
-            return ParseJson(json) as Dictionary<string, object> ?? new Dictionary<string, object>();
+            return ParseJson(json) as ScriptMap ?? new ScriptMap();
         }
 
         internal static object ParseJson(string json)
@@ -122,7 +122,7 @@ namespace KScript.Pages
         /// <summary>Reads the JSON body the runtime posts to /_ks/live.</summary>
         public static (string Page, LiveEvent Event) ParseRequest(string json, bool routed = false)
         {
-            var body = ParseJson(json) as Dictionary<string, object>
+            var body = ParseJson(json) as ScriptMap
                 ?? throw new PageException("Invalid live request.");
             string Get(string k) => body.TryGetValue(k, out var v) ? Values.ToStr(v) : null;
 
@@ -132,8 +132,8 @@ namespace KScript.Pages
                 Handler = body.TryGetValue("handler", out var h) && h != null && Values.TryNumber(h, out double hn) ? (int)hn : -1,
                 StateToken = Get("state"),
                 ArgsToken = Get("args"),
-                Binds = body.TryGetValue("binds", out var b) && b is Dictionary<string, object> bm ? bm : new Dictionary<string, object>(),
-                Event = body.TryGetValue("event", out var e) && e is Dictionary<string, object> em ? em : new Dictionary<string, object>(),
+                Binds = body.TryGetValue("binds", out var b) && b is ScriptMap bm ? bm : new ScriptMap(),
+                Event = body.TryGetValue("event", out var e) && e is ScriptMap em ? em : new ScriptMap(),
             };
             if (body.TryGetValue("parents", out object parents) && parents != null)
             {
@@ -142,7 +142,7 @@ namespace KScript.Pages
                 var chain = new List<(string, string)>();
                 foreach (object parent in list)
                 {
-                    if (parent is not Dictionary<string, object> record || record.GetValueOrDefault("id") is not string id ||
+                    if (parent is not ScriptMap record || record.GetValueOrDefault("id") is not string id ||
                         record.GetValueOrDefault("state") is not string token)
                         throw new PageException("Invalid live component ancestry.");
                     chain.Add((id, token));
