@@ -122,7 +122,26 @@ A CI job also publishes kscript with Native AOT on each platform (`-p:PublishAot
 - Write JSON with `JsonNode`/`JsonObject` or a source-generated `JsonSerializerContext` (see `OpenApiJsonContext`), not `JsonSerializer.Serialize(object)`. Add to a `JsonArray` with `array.Add((JsonNode)value)`: the generic `Add<T>` isn't AOT-safe.
 - A new built-in package needs a `DynamicDependency` on `PackageRegistry.Get` as well as its line in `PackageRegistry.BuiltIn`; `NativeAotTests` checks the two lists match.
 
+macOS arm64 builds carry a workaround for a .NET bug: ILC writes the wrong compact unwind bits for registers d8 to d15 ([dotnet/runtime#135616](https://github.com/dotnet/runtime/issues/135616)), so a number a method keeps in one of them comes back changed after a caught exception. `Directory.Build.targets` corrects the bits in the object file before it is linked. When the pinned SDK has the fix, the publish warns `FixArm64CompactUnwind: nothing to correct`, and the `macos-arm64-compact-unwind` reminder opens an issue once the .NET issue closes (see [Reminders](#reminders)). Then delete the workaround, this paragraph and the reminder.
+
 To try it locally: `dotnet publish KScriptApp/KScriptApp.csproj -c Release -r linux-x64 -p:PublishAot=true -o aot` (needs `clang` and `zlib1g-dev`). `KScript.AI` calls the Messages API directly rather than through the Anthropic SDK, because the SDK serialises with reflection.
+
+### Reminders
+
+`.github/reminders.json` holds things to come back to: a workaround to delete once an upstream fix ships, a dependency to bump, a date. Each reminder has a shell `check`, an `expect` regular expression searched for in the check's output, `match` (`pass` when a match means all is well, `fail` when a match means it is due), the `files` it is about, and a `message` whose placeholders (`{output}`, `{match}`, `{1}`, a named group, `{id}`) are filled from the check. For example:
+
+```json
+{
+  "id": "macos-arm64-compact-unwind",
+  "check": "gh api repos/dotnet/runtime/issues/135616 --jq '.state'",
+  "expect": "^closed$",
+  "match": "fail",
+  "files": ["Directory.Build.targets"],
+  "message": "dotnet/runtime#135616 is now {output}: bump the SDK, then delete the workaround."
+}
+```
+
+The `Reminders` workflow runs every check daily and when a pull request opens or changes. A reminder that is due opens an issue once and comments once on each open pull request that changes one of its files. CI checks the file on every pull request (`python3 .github/scripts/reminders.py check`), so a bad regular expression, an unknown field or a placeholder the check can't fill fails the pull request. Delete a reminder once it is done.
 
 ## Changing a command, method or element
 

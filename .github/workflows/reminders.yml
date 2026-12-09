@@ -1,0 +1,35 @@
+name: Reminders
+
+# .github/reminders.json: things to do once an upstream issue closes, a pull request merges or a date comes. Every
+# day, and on each pull request as it opens or changes, .github/scripts/reminders.py checks them: one that has come
+# due opens its issue once and comments once on each open pull request that changes one of its files.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  pull_request_target:
+    types: [ opened, reopened, synchronize ]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: reminders-${{ github.event.pull_request.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    name: Reminders
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The script and the list from master: nothing from the pull request's own code runs here.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/reminders.py run --pr "${{ github.event.pull_request.number }}"
