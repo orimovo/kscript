@@ -8,19 +8,26 @@ namespace KScript
     /// <summary>
     /// A KScript map: names to values, kept in the order they were added. A small map (most are: a row, a request, a
     /// record's fields) is two arrays looked through in order, which is quicker to make and to read than a hash table
-    /// and half the memory. Past <see cref="IndexFrom"/> entries a hash index is added, so a big map stays quick.
+    /// and half the memory. Past <see cref="IndexFrom"/> entries a hash index is added once the map is read often, so
+    /// a big map stays quick.
     /// Removing a name keeps the others in their order, and a name added later goes at the end.
     /// </summary>
     [DebuggerDisplay("Count = {Count}")]
     public class ScriptMap : IDictionary<string, object>, IReadOnlyDictionary<string, object>
     {
         /// <summary>How many entries a map holds before it keeps a hash index beside its arrays.</summary>
-        internal const int IndexFrom = 8;
+        internal const int IndexFrom = 16;
 
         private string[] keys;
         private object[] values;
         private int count;
         private int version;
+
+        /// <summary>
+        /// Lookups made by looking through the arrays while the map is past <see cref="IndexFrom"/>: the index is built
+        /// only once a big map is read often, so one made and read a few times (a request, a row) never pays for it.
+        /// </summary>
+        private int scans;
 
         /// <summary>Where each name is in the arrays, once there are more than <see cref="IndexFrom"/> of them.</summary>
         private Dictionary<string, int> index;
@@ -41,6 +48,32 @@ namespace KScript
             values = capacity == 0 ? Array.Empty<object>() : new object[capacity];
         }
 
+        /// <summary>
+        /// A map of these distinct names and values that shares the names array with every other map made from it (a
+        /// map literal's names are the same each time it runs). The array is never written while shared: adding a name
+        /// grows into a new one, and removing or clearing takes a copy first.
+        /// </summary>
+        internal static ScriptMap WithSharedNames(string[] names, object[] values) => new ScriptMap(names, values);
+
+        private ScriptMap(string[] names, object[] values)
+        {
+            keys = names;
+            this.values = values;
+            count = names.Length;
+            namesShared = true;
+        }
+
+        /// <summary>True while <see cref="keys"/> is another map's or a literal's (see <see cref="WithSharedNames"/>).</summary>
+        private bool namesShared;
+
+        /// <summary>Gives the map names it may write, before an in-place change to them.</summary>
+        private void OwnNames()
+        {
+            if (!namesShared) return;
+            keys = (string[])keys.Clone();
+            namesShared = false;
+        }
+
         public ScriptMap(IEqualityComparer<string> comparer) : this() => this.comparer = Plain(comparer) ? null : comparer;
 
         public ScriptMap(int capacity, IEqualityComparer<string> comparer) : this(capacity) => this.comparer = Plain(comparer) ? null : comparer;
@@ -55,11 +88,10 @@ namespace KScript
             ArgumentNullException.ThrowIfNull(entries);
             if (entries is ScriptMap other && other.comparer == this.comparer)
             {
-                // Its names are already distinct under this comparer: the arrays (and the index) are copied as they are.
+                // Its names are already distinct under this comparer: the arrays are copied as they are (an index is built again if needed).
                 Array.Copy(other.keys, keys, other.count);
                 Array.Copy(other.values, values, other.count);
                 count = other.count;
-                if (other.index != null) index = new Dictionary<string, int>(other.index, other.index.Comparer);
                 return;
             }
             foreach (KeyValuePair<string, object> entry in entries)
@@ -105,14 +137,24 @@ namespace KScript
         {
             if (key == null) ThrowNullKey();
             if (index != null) return index.TryGetValue(key, out int found) ? found : -1;
+            if (count > IndexFrom && ++scans > IndexFrom)
+            {
+                BuildIndex();
+                return index.TryGetValue(key, out int built) ? built : -1;
+            }
             string[] names = keys;
             int n = count;
             if (comparer == null)
             {
+                // Names are mostly the same interned strings, so a quick pass on references finds most before any text is compared.
+                for (int i = 0; i < n; i++)
+                {
+                    if ((object)names[i] == key) return i;
+                }
                 for (int i = 0; i < n; i++)
                 {
                     string name = names[i];
-                    if ((object)name == key || string.Equals(name, key)) return i;
+                    if (name.Length == key.Length && string.Equals(name, key)) return i;
                 }
                 return -1;
             }
@@ -134,7 +176,6 @@ namespace KScript
             if (index != null) index[key] = count;
             count++;
             version++;
-            if (index == null && count > IndexFrom) BuildIndex();
         }
 
         private void Grow(int needed)
@@ -142,6 +183,7 @@ namespace KScript
             int size = Math.Max(needed, keys.Length == 0 ? 4 : keys.Length * 2);
             Array.Resize(ref keys, size);
             Array.Resize(ref values, size);
+            namesShared = false;
         }
 
         private void BuildIndex()
@@ -204,6 +246,7 @@ namespace KScript
 
         private void RemoveAt(int at)
         {
+            OwnNames();
             string key = keys[at];
             count--;
             if (at < count)
@@ -227,6 +270,12 @@ namespace KScript
         public void Clear()
         {
             if (count == 0) return;
+            if (namesShared)
+            {
+                keys = Array.Empty<string>();
+                values = Array.Empty<object>();
+                namesShared = false;
+            }
             Array.Clear(keys, 0, count);
             Array.Clear(values, 0, count);
             count = 0;

@@ -258,6 +258,10 @@ namespace KScript.Pages
             }
         }
 
+        // Looked for in every page, in any case: a vectorised search, many times quicker than Contains ignoring case.
+        private static readonly System.Buffers.SearchValues<string> LiveNavigate =
+            System.Buffers.SearchValues.Create([" live-navigate"], StringComparison.OrdinalIgnoreCase);
+
         /// <summary>Live blocks and passkey buttons share one delegated browser runtime.</summary>
         private static string AddLiveRuntime(string html)
         {
@@ -265,7 +269,7 @@ namespace KScript.Pages
             bool marked = html.Contains("data-ks-", StringComparison.Ordinal) &&
                           (html.Contains("data-ks-live=\"", StringComparison.Ordinal) || html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
                            || html.Contains("data-ks-autosave=\"", StringComparison.Ordinal));
-            if (!marked && !html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase)) return html;
+            if (!marked && html.AsSpan().IndexOfAny(LiveNavigate) < 0) return html;
             const string tag = "<script src=\"/_ks/live.js\" defer></script>";
             int body = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
             return body >= 0 ? html.Insert(body, tag + "\n") : html + "\n" + tag;
@@ -362,10 +366,15 @@ namespace KScript.Pages
             }
 
             // <import> elements at the top of the file run first, so everything in the file can use them.
-            state.Imports = new HashSet<PageElement>(ReferenceEqualityComparer.Instance);
-            foreach (var import in nodes.OfType<PageElement>().Where(e => e.Name == "import"))
+            // Plain loops: this runs for every page drawn, and LINQ over the nodes cost more than drawing a small one.
+            state.Imports = null;
+            PageElement explicitRoot = null;
+            foreach (PageNode node in nodes)
             {
-                state.Imports.Add(import);
+                if (node is not PageElement import) continue;
+                explicitRoot ??= import;
+                if (import.Name != "import") continue;
+                (state.Imports ??= new HashSet<PageElement>(ReferenceEqualityComparer.Instance)).Add(import);
                 try
                 {
                     state.Ctx.Runtime.Import(state.Module, import, scope, state.Ctx, state.File);
@@ -379,7 +388,6 @@ namespace KScript.Pages
 
             // Room for what the file made last time: the page is then written without growing the builder.
             var sb = new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
-            var explicitRoot = nodes.OfType<PageElement>().FirstOrDefault();
             PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
             if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
                 nodes.All(n => n == explicitRoot || n is PageText t && string.IsNullOrWhiteSpace(t.Text)))

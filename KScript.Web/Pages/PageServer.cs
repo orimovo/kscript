@@ -550,8 +550,9 @@ namespace KScript.Pages
                     CliStyle style = requests.Style;
                     string status = result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     string coloured = result.Status >= 500 ? style.Apply(status, "1;31") : result.Status >= 400 ? style.Apply(status, "1;33") : result.Status >= 300 ? style.Cyan(status) : style.Green(status);
-                    requests.TwoColumn($"{style.Gray(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
-                        $"{style.Gray($"~ {(DateTime.UtcNow - started).TotalMilliseconds:0}ms")} {coloured}");
+                    long took = (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds);
+                    requests.TwoColumn($"{style.Gray(LogClock.Now())} {http.Request.Method} {LogText(http.Request.Path + http.Request.QueryString)}",
+                        $"{style.Gray($"~ {took}ms")} {coloured}");
                 }
             });
 
@@ -583,9 +584,30 @@ namespace KScript.Pages
         /// A request's address for the server log: a control character a request put in it (%1B, a line break) is
         /// shown as its code, so a request can't write colours, cursor moves or made-up lines into the log.
         /// </summary>
+        /// <summary>The time of day as the request log shows it (HH:mm:ss), formatted once a second rather than for every line.</summary>
+        private static class LogClock
+        {
+            private sealed record Stamp(long Second, string Text);
+
+            private static Stamp last = new Stamp(-1, string.Empty);
+
+            public static string Now()
+            {
+                DateTime now = DateTime.Now;
+                long second = now.Ticks / TimeSpan.TicksPerSecond;
+                Stamp seen = Volatile.Read(ref last);
+                if (seen.Second == second) return seen.Text;
+                var made = new Stamp(second, now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                Volatile.Write(ref last, made);
+                return made.Text;
+            }
+        }
+
         public static string LogText(string text)
         {
-            if (!text.Any(char.IsControl)) return text;
+            bool control = false;
+            foreach (char c in text) control |= char.IsControl(c);
+            if (!control) return text;
             var sb = new StringBuilder(text.Length + 8);
             foreach (char c in text)
             {

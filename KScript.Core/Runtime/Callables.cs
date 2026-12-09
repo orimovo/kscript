@@ -236,7 +236,7 @@ namespace KScript.Runtime
             result = null;
             if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
             FastBlocks.LambdaBody body = plainBody;
-            if (body == null || !ReferenceEquals(plainFor, interpreter))
+            if (body is null || !ReferenceEquals(plainFor, interpreter))
             {
                 if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
@@ -260,7 +260,6 @@ namespace KScript.Runtime
         // A frame a finished plain call left behind for the next one (see TryCallPlain below), when nothing in the body
         // could keep hold of it: no lambda inside it captures the frame.
         private FastBlocks.Cell[] spareFrame;
-        private int frameKept; // 0 not yet known, 1 kept, -1 never
 
         /// <summary>
         /// <see cref="TryCallPlain(Interpreter, object[], out object)"/> with one or two values and no array: a built-in
@@ -281,7 +280,7 @@ namespace KScript.Runtime
             result = null;
             if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
             FastBlocks.LambdaBody body = plainBody;
-            if (body == null || !ReferenceEquals(plainFor, interpreter))
+            if (body is null || !ReferenceEquals(plainFor, interpreter))
             {
                 if (Node.Body is FunctionBlockNode || AnyTyped(Node.Parameters)
                     || interpreter.CompiledLambda(Node, Context) is not { Slotted: true } made) return false;
@@ -290,7 +289,8 @@ namespace KScript.Runtime
             }
             if (first is BareWord or BareList or LatePositional || count > 1 && second is BareWord or BareList or LatePositional) return false;
             if (count == 1 && first is double number && body.TryNumber(interpreter, Closure, number, out result)) return true;
-            if (frameKept == 0) frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
+            int frameKept = body.FrameKept;
+            if (frameKept == 0) body.FrameKept = frameKept = Node.Body.DescendantsAndSelf().Any(n => n is LambdaNode) ? -1 : 1;
             int parameters = Node.Parameters.Count;
             FastBlocks.Cell[] frame = (frameKept > 0 ? Interlocked.Exchange(ref spareFrame, null) : null) ?? FastBlocks.NewFrame(body.Slots);
             if (parameters > 0) frame[0].O = Ownership.Share(first);
