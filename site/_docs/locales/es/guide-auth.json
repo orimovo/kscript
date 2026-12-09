@@ -281,7 +281,6 @@
 "eUHdBTXFerDe2gEtVfmgl0":"<a href=\"../guide/auth/introduction.html\">Introducción</a>",
 "eqtYhEDI8qxH4WSYF9nDQI":"<code>User</code>, <code>Guest</code> y <code>Ownable</code> son modelos de KScript que vienen con KScript.Auth. Para cambiar uno, cópialo en tu proyecto con <code>kscript publish</code> y luego edita la copia. La copia reemplaza el modelo de KScript.Auth en todas partes: en scripts, rutas, pruebas, migraciones y en el editor.",
 "f8pZdAeFRlTHzbA8KQTSp3":"<a class=\"prev\" href=\"../../guide/auth/signing-in-with-another-sites-account.html\"><span>Anterior</span>Iniciar sesión con una cuenta de otro sitio</a><a class=\"next\" href=\"../../guide/auth/policies.html\"><span>Siguiente</span>Políticas</a>",
-"fK8wtaeE6kme271tV-cY3R":"Miembro",
 "fVTyDbXfcSn1gU3XaG0H-4":"Probar como invitado",
 "ff14g3p58ASdNmZzsNn2uk":"Lo mismo, más POST /api/tokens y GET /api/me para los tokens de API.",
 "fkNqDNLfe2KUw_BI59rmoy":"<a href=\"#pages-made-of-components\">Páginas hechas de componentes</a>",

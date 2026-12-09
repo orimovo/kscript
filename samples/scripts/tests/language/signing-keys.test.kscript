@@ -1,0 +1,82 @@
+test(name: 'a new key signs json web signatures that it verifies') {
+  $account = @key()
+  $signed = $account->sign(
+    { termsOfServiceAgreed: true },
+    header: {
+      nonce: 'n-1',
+      url: 'https://acme.example/new-account',
+      jwk: $account.jwk
+    }
+  )
+  expect($account->verify($signed), same: true)
+  expect(@key()->verify($signed), same: false)
+}
+
+test(name: 'the protected header carries the algorithm and what it was given') {
+  $account = @key()
+  $signed = $account->sign(
+    { hello: 'world' },
+    header: { nonce: 'n-2', kid: 'https://acme.example/acct/1' }
+  )
+  $encoded: base64 = $signed.protected
+  $header = $encoded->decode()->convert(from: json)
+  expect($header.alg, same: 'ES256')
+  expect($header.nonce, same: 'n-2')
+  expect($header.kid, same: 'https://acme.example/acct/1')
+}
+
+test(name: 'a null payload signs as empty, which acme reads as post as get') {
+  $signed = @key()->sign(null, header: { kid: 'https://acme.example/acct/1' })
+  expect($signed.payload, same: '')
+}
+
+test(name: 'compact gives header payload and signature text') {
+  $account = @key()
+  $token = $account->sign({ sub: 'ada' }, compact)
+  expect($token->split('.'), count: 3)
+  expect($account->verify($token), same: true)
+  expect($account->verify($token + 'A'), same: false)
+}
+
+test(name: 'naming the key with both jwk and kid is refused') {
+  $account = @key()
+  expect(
+    $account->sign(
+      {},
+      header: { jwk: $account.jwk, kid: 'https://acme.example/acct/1' }
+    ),
+    throws: Argument
+  )
+}
+
+test(name: 'a key saved as pem reads back as the same key') {
+  $account = @key()
+  $saved = $account->pem()
+  expect($saved->starts_with('-----BEGIN PRIVATE KEY-----'), same: true)
+  $again: key = $saved
+  expect($again.thumbprint, same: $account.thumbprint)
+  expect($again == $account, same: true)
+  expect($again->verify($account->sign('hello', compact)), same: true)
+}
+
+test(name: 'a key prints as its thumbprint and never its secret') {
+  $account = @key()
+  expect("{ $account }", same: "ES256 key { $account.thumbprint }")
+  expect($account.jwk->keys(), equals: ['kty', 'crv', 'x', 'y'])
+}
+
+test(name: 'text that is not a private key is refused') {
+  expect(@as_key('not a key'), throws: Type)
+}
+
+test(name: 'a certificate request names the domains') {
+  $site = @key()
+  $request = $site->csr(domains: ['example.com', 'www.example.com'])
+  expect($request->count() > 100, same: true)
+  expect($site->csr(domains: []), throws: Argument)
+}
+
+fn as_key(text: string): key {
+  $value: key = $text
+  return $value
+}

@@ -220,7 +220,6 @@
 "XHTsD9w1i-LUDV3dG00DvL":"Пользователь с этим id или <code>null</code>.",
 "XKiQ-E9JQViQwmLXFb7-XD":"Сохраняйте вход по ключу доступа на <code>remember</code> раз, а не только для сеанса браузера.",
 "XOMAhRDncgxoMyohIhWp5R":"Некоторые приложения позволяют пользоваться ими до регистрации: доска заметок, корзина, черновик. KScript.Auth выдаёт каждому браузеру идентификатор гостя, а миксин <code>Ownable</code> закрепляет каждую строку за тем, кто её создал, гостем или пользователем.",
-"XRwc6tMD92VFs_CWRvPIMy":"Участник",
 "XTw2UrqaRfd9qnglYNm952":"Параметр user",
 "X_7MjPDlHTO_DskVL5-iPa":"<a class=\"prev\" href=\"../../guide/auth/pages-made-of-components.html\"><span>Назад</span>Страницы из компонентов</a><a class=\"next\" href=\"../../guide/auth/passkeys.html\"><span>Далее</span>Passkeys</a>",
 "XdeL6vrvSmY1dT-OWpzRPi":"Правила для паролей задаются типом <code>password</code> в разделе <code>types</code> (см. <a href=\"../../guide/types.html\">Типы и валидация</a>). <code>@register</code>, <code>@reset_password</code> и <code>-&gt;set_password</code> используют эти правила, как и типизированные поля, например <code>password: password</code> в <code>type</code>.",

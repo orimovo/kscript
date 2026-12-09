@@ -126,7 +126,6 @@
 "IXlvtyPQOyiaHMPS3aqQsl":"<code>@verify_email(token)</code> conclui o processo. Ele define o <code>email_verified_at</code> do usuário como agora e retorna o usuário, ou retorna <code>null</code> quando o token está errado, expirou ou foi criado para um e-mail que o usuário não tem mais:",
 "Ie6vc3A85GBhXMGhW5swZ4":"<a href=\"../../guide/auth/users.html\" aria-current=\"page\">Usuários</a>",
 "IgZU3AI7dImw2Wi0v3ciHJ":"O endereço de callback do app, exatamente como o provedor o tem.",
-"J-K9X21B7DPUAA7GudKO1M":"Membro",
 "JCvK3YFh2gM27pCTlt8wKP":"Muitos apps querem saber que as pessoas são donas do endereço com que se cadastraram. O KScript.Auth verifica isso com um link assinado: você envia o link por e-mail, e ao segui-lo o usuário é marcado como verificado.",
 "JQTgsmCaLwXOfMKVBzjT96":"desativado",
 "JR29QXXiOpC_3ZOoDi3tzm":"<a href=\"../../guide/auth/signing-up-and-in.html\" aria-current=\"page\">Cadastro e login</a>",
