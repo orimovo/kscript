@@ -237,8 +237,9 @@ namespace KScript.Syntax
                         result = ExpressionParser.ParseEmbedded(text.Substring(0, end), i + 1, out close);
                         if (close < 0) close = end - 1;
                     }
-                    if (result.Errors.Count > 0)
+                    if (result.Errors.Count > 0 && result.Errors[0].Fix == null)
                     {
+                        // An error with a fix already says what to write; the hint is for braces meant as text.
                         SyntaxError first = result.Errors[0];
                         result.Errors[0] = new SyntaxError(first.Span, first.Words + Wording.Final(LiteralBraceHint), first.Code);
                     }

@@ -157,7 +157,7 @@ public class StdlibBehaviourTests
     [Fact]
     public void A_whole_number_keeps_every_digit_in_json()
     {
-        Assert.Equal("{\"id\":1234567890123457} 1234567890123457", Code("echo \"{ { id: 1234567890123457 }->convert(to: json) } { '{\\\"id\\\": 1234567890123457}'->convert(from: json).id }\""));
+        Assert.Equal("{\"id\":1234567890123457} 1234567890123457", Code("echo \"{ { id: 1234567890123457 }->convert(to: json) } { '{\"id\": 1234567890123457}'->convert(from: json).id }\""));
     }
 
     [Theory]
