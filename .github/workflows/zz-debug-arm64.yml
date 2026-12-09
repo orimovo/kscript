@@ -19,11 +19,16 @@ jobs:
             nuget-${{ runner.os }}-
       - name: Publish
         run: dotnet publish KScriptApp/KScriptApp.csproj -c Release -r osx-arm64 -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output aot > /dev/null
-      - name: Scripts
+      - name: Probes
         run: |
-          sysctl -n machdep.cpu.brand_string || true
-          aot/KScript dbg/big.kscript
-          echo "--- no typed loops"; KSCRIPT_NO_TYPED_LOOPS=1 aot/KScript dbg/big.kscript | tail -1
-          echo "--- no regions"; KSCRIPT_NO_REGIONS=1 aot/KScript dbg/big.kscript | tail -1
-          echo "--- plain"; aot/KScript dbg/plain.kscript
-          echo "--- plain no regions"; KSCRIPT_NO_REGIONS=1 aot/KScript dbg/plain.kscript
+          f=samples/scripts/tests/language/typed-loops.test.kscript
+          probe() { echo "--- $1"; aot/KScript "$2" 2>&1 | tail -2; }
+          (sed -n 1,112p $f; echo 'echo "big { $big }"') > p-all.kscript; probe "all top-level as a script" p-all.kscript
+          (sed -n 27,31p $f; echo 'echo "big { $big }"') > p-loop.kscript; probe "loop only" p-loop.kscript
+          (sed -n 1,31p $f; echo 'echo "big { $big }"') > p-upto.kscript; probe "lines 1-31" p-upto.kscript
+          (sed -n 20,31p $f; echo 'echo "big { $big }"') > p-20.kscript; probe "lines 20-31" p-20.kscript
+          (sed -n 5,19p $f; sed -n 27,31p $f; echo 'echo "big { $big }"') > p-sieve.kscript; probe "sieve + loop" p-sieve.kscript
+          (sed -n 27,112p $f; echo 'echo "big { $big }"') > p-rest.kscript; probe "loop + rest" p-rest.kscript
+          (sed -n 27,31p $f; printf 'describe(name: "d") {\n  test(name: "t") {\n    expect($big, equals: 9007199256739000)\n  }\n}\n') > p-loop.test.kscript; echo "--- loop only as a test"; aot/KScript test p-loop.test.kscript --compact 2>&1 | grep -E "Expected|Tests:"
+          echo "--- test, no typed loops"; KSCRIPT_NO_TYPED_LOOPS=1 aot/KScript test $f --compact 2>&1 | grep -E "Expected|Tests:"
+          echo "--- test, no regions"; KSCRIPT_NO_REGIONS=1 aot/KScript test $f --compact 2>&1 | grep -E "Expected|Tests:"
