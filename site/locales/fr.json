@@ -5,8 +5,7 @@
     "skip": "Aller au contenu",
     "home": "Accueil KScript",
     "github_label": "KScript sur GitHub",
-    "language": "Langue",
-    "docs_english": "La documentation est en anglais."
+    "language": "Langue"
   },
   "nav": {
     "label": "Principal",
