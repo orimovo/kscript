@@ -81,7 +81,7 @@ namespace KScript.LanguageServer
                     }
                     catch (Exception ex)
                     {
-                        Log($"Error reading a message: {ex.Message}");
+                        Log($"Error reading a message: {KScript.Runtime.ErrorReport.ToKScript(ex).Message}");
                         next = new Incoming(null, false);
                     }
                     inbox.Writer.TryWrite(next);
@@ -111,7 +111,7 @@ namespace KScript.LanguageServer
                                 }
                                 catch (Exception ex)
                                 {
-                                    Log($"Error publishing diagnostics: {ex}");
+                                    Log($"Error publishing diagnostics: {KScript.Runtime.ErrorReport.Format(ex)}");
                                 }
                                 continue;
                             }
@@ -125,7 +125,7 @@ namespace KScript.LanguageServer
                             }
                             catch (Exception ex)
                             {
-                                Log($"Error checking a file: {ex}");
+                                Log($"Error checking a file: {KScript.Runtime.ErrorReport.Format(ex)}");
                             }
                             continue;
                         }
@@ -203,9 +203,9 @@ namespace KScript.LanguageServer
                 {
                     if (id != null)
                     {
-                        connection.SendError(id, ErrorCodes.InternalError, ex.Message);
+                        connection.SendError(id, ErrorCodes.InternalError, KScript.Runtime.ErrorReport.ToKScript(ex).Message);
                     }
-                    Log($"Error handling {method}: {ex}");
+                    Log($"Error handling {method}: {KScript.Runtime.ErrorReport.Format(ex)}");
                 }
             }
             return 0;
