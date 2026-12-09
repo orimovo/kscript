@@ -1,0 +1,53 @@
+// The fields a caught error has: the ones every error has, the call chain, and
+// the ones a built-in type comes with.
+
+fn average(scores: list): number => $scores->sum() / $scores->count()
+
+fn report(classes: list): list => $classes->map(fn(class) => @average($class))
+
+test(name: 'every caught error has the common fields') {
+  expect_error(type: NotFound, as: err) {
+    throw NotFound "No cake"
+  }
+  expect($err.type, equals: 'NotFound')
+  expect($err.message, equals: 'No cake')
+  expect($err.line, type: number)
+  expect($err.status, same: 404)
+  expect($err.cause, same: null)
+  expect($err.calls, equals: [])
+}
+
+test(name: 'calls lists the calls an error came up through, innermost first') {
+  expect_error(type: Math, as: err) {
+    @report([[4, 6], []])
+  }
+  expect($err.calls->count(), same: 3)
+  expect(
+    $err.calls[0],
+    equals: 'in @average(), called at error-fields.test.kscript:6:62'
+  )
+  expect(
+    $err.calls[1],
+    equals: 'in fn(class), called by ->map() at error-fields.test.kscript:6:45'
+  )
+  expect(
+    $err.calls[2],
+    equals: 'in @report(), called at error-fields.test.kscript:22:5'
+  )
+}
+
+test(name: 'a built-in error type lists the fields it comes with') {
+  $names = ModelNotFound.fields->map(fn(field) => $field.name)
+  expect($names, equals: ['model', 'id'])
+  expect(
+    UniqueViolation.fields->map(fn(field) => $field.name),
+    equals: ['fields', 'table']
+  )
+  expect(NotFound.fields, equals: [])
+}
+
+test(name: 'a field passed to a built-in error is read back') {
+  $error = Validation(field: 'email', message: 'Already taken')
+  expect($error.field, equals: 'email')
+  expect($error.calls, equals: [])
+}

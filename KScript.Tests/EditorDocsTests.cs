@@ -286,10 +286,10 @@ public sealed class EditorDocsTests
     [Fact]
     public void A_guide_section_is_an_entry_too()
     {
-        JsonObject section = Docs.Value.Entry("/guide/language/errors#error-types");
+        JsonObject section = Docs.Value.Entry("/guide/language/errors#trying-each-in-turn");
         Assert.NotNull(section);
         Assert.Equal("guide", section["kind"]!.GetValue<string>());
-        Assert.Equal("/guide/language/errors#error-types", section["path"]!.GetValue<string>());
+        Assert.Equal("/guide/language/errors#trying-each-in-turn", section["path"]!.GetValue<string>());
         JsonObject page = Docs.Value.Entry("/guide/language/errors");
         Assert.True(page["markdown"]!.GetValue<string>().Length > section["markdown"]!.GetValue<string>().Length, "the anchor picks out one section");
         Assert.Null(Docs.Value.Entry("/guide/no-such-page"));

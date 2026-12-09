@@ -14,7 +14,7 @@ namespace KScript.Language.Analysis
     public sealed partial class Analyzer
     {
         /// <summary>The fields every caught error has.</summary>
-        internal static readonly string[] BaseErrorFields = { "type", "message", "line", "column", "file", "status", "cause" };
+        internal static readonly string[] BaseErrorFields = ErrorTypes.CommonFields.Select(f => f.Name).ToArray();
 
         /// <summary>
         /// The fields this file passes to built-in errors beyond the ones every error has
@@ -333,21 +333,17 @@ namespace KScript.Language.Analysis
         internal static TypeShape BaseErrorShape(int depth = 0)
         {
             TypeShape shape = new TypeShape(KType.Error);
-            foreach (string f in BaseErrorFields)
+            foreach (ErrorField f in ErrorTypes.CommonFields)
             {
-                TypeShape fieldShape = f switch
+                TypeShape fieldShape = f.Name switch
                 {
                     "line" or "column" or "status" => new TypeShape(KType.Number),
                     // A cause is an error too; past a few levels it's left open rather than built forever.
                     "cause" => depth < 3 ? BaseErrorShape(depth + 1) : TypeShape.Unknown,
+                    "calls" => new TypeShape(KType.List) { Element = new TypeShape(KType.String) },
                     _ => new TypeShape(KType.String),
                 };
-                shape.Fields[f] = new FieldInfo(f, fieldShape, null, f switch
-                {
-                    "status" => "The HTTP status its error type carries, such as 404, or null.",
-                    "cause" => "The error that led to this one, or null.",
-                    _ => null,
-                });
+                shape.Fields[f.Name] = new FieldInfo(f.Name, fieldShape, null, f.Description);
             }
             return shape;
         }
@@ -384,9 +380,22 @@ namespace KScript.Language.Analysis
 
         private void AddBuiltInErrorFields(TypeShape shape, string caught)
         {
+            // The fields a built-in type comes with (a ModelNotFound's model and id), from it and the types it extends.
+            if (caught != null && ErrorTypes.BuiltIn.TryGetValue(caught, out ErrorType type))
+            {
+                foreach (ErrorField f in type.AllCarried)
+                {
+                    shape.Fields[f.Name] = new FieldInfo(f.Name, ShapeText.Parse(f.Type) ?? TypeShape.Unknown, null, f.Description);
+                }
+            }
+            // A field this file passes is known to be there, with the type it was given, so it stands in for a carried
+            // one that may be null (Validation's field).
+            var passed = new HashSet<string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, TypeShape> f in BuiltInErrorFieldsCaughtBy(caught))
             {
-                shape.Fields.TryAdd(f.Key, new FieldInfo(f.Key, f.Value, null, "A field this file passes to the error when it throws it."));
+                if (BaseErrorFields.Contains(f.Key) || !passed.Add(f.Key)) continue;
+                string about = shape.Fields.TryGetValue(f.Key, out FieldInfo carried) && carried.Description != null ? carried.Description : "A field this file passes to the error when it throws it.";
+                shape.Fields[f.Key] = new FieldInfo(f.Key, f.Value, null, about);
             }
         }
 

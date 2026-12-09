@@ -12,6 +12,7 @@
 "Ctg7AHvrOz8hDrs14L4yHy":"<code>-&gt;contains()</code>, <code>-&gt;starts_with()</code>, <code>-&gt;ends_with()</code>, <code>-&gt;index_of()</code> (마지막 일치는 <code>last</code>와 함께) 및 <code>-&gt;replace()</code>은 대소문자를 정확히 구분해서 일치시킵니다. 대소문자를 구분하지 않고 일치시키려면 <code>ignore_case</code>을 전달하세요:",
 "DMnPtgj_4utDE5diigtGZm":"<a class=\"prev\" href=\"../../guide/text.html\"><span>이전</span>텍스트</a><a class=\"next\" href=\"../../guide/text/working-with-text.html\"><span>다음</span>텍스트 다루기</a>",
 "E38rWw64JF72MS1u-34mNe":"텍스트에는 자주 반복되는 작업을 위한 도우미가 있습니다. 이름의 대소문자를 바꾸기, 구분자에서 자르기, 공백 정리하기, 페이로드에 서명하기입니다.",
+"EsXyHk2suhE3MJC0B00vhs":"<a class=\"prev\" href=\"../guide/handling-errors/error-codes.html\"><span>이전</span>오류 코드</a><a class=\"next\" href=\"../guide/text/introduction.html\"><span>다음</span>소개</a>",
 "F19Ez8pKbxQbs4CPyGX04c":"<a href=\"../guide/text/introduction.html\">소개</a>",
 "GTwJ0hnDyG2BLnkfb9fAm-":"<a href=\"../guide/text/characters-and-emoji.html\">문자와 이모지</a>",
 "GqvLJSqD9HKNLIAyEtUEeZ":"<a href=\"../../guide/text/introduction.html\" aria-current=\"page\">소개</a>",

@@ -221,7 +221,13 @@ namespace KScript.Language.Analysis
                         TextSpan range = region.Source.ToSource(attempt.Fallback.Span);
                         Scope handler = new Scope(scope, range);
                         TextSpan binding = attempt.BindingSpan.Length > 0 ? region.Source.ToSource(attempt.BindingSpan) : new TextSpan(range.Start, 0);
-                        TypeShape error = scope.Lookup(attempt.ErrorType ?? string.Empty, range.Start)?.Shape.Instance ?? ErrorShape();
+                        TypeShape error = scope.Lookup(attempt.ErrorType ?? string.Empty, range.Start)?.Shape.Instance;
+                        if (error == null)
+                        {
+                            // A built-in type, or any error: the fields it comes with and the ones this file passes to it.
+                            error = ErrorShape();
+                            AddBuiltInErrorFields(error, attempt.ErrorType);
+                        }
                         handler.Declare(NewVariable(attempt.Binding, binding, region.Element, SymbolKind.BuiltIn, error), range.Start);
                         AnalyzeExpr(attempt.Fallback, region, handler, ExprContext.Value);
                     }

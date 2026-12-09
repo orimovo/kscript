@@ -18,8 +18,9 @@ namespace KScript.Runtime
         private bool linked;
         private RecordType allFields;
 
-        internal ErrorType(string name, string parentName, int? status, string description, DecodedText message = null, RecordType fields = null, Scope closure = null, Module module = null)
+        internal ErrorType(string name, string parentName, int? status, string description, DecodedText message = null, RecordType fields = null, Scope closure = null, Module module = null, IReadOnlyList<ErrorField> carries = null)
         {
+            Carries = carries ?? Array.Empty<ErrorField>();
             Name = name;
             this.parentName = parentName;
             OwnStatus = status;
@@ -57,6 +58,16 @@ namespace KScript.Runtime
         internal DecodedText Message { get; }
 
         internal RecordType OwnFields { get; }
+
+        /// <summary>
+        /// The fields a built-in error of this type comes with beyond the ones every error has
+        /// (<see cref="ErrorTypes.CommonFields"/>), such as a ModelNotFound's model and id. Empty for declared types,
+        /// whose fields are <see cref="Fields"/>.
+        /// </summary>
+        public IReadOnlyList<ErrorField> Carries { get; }
+
+        /// <summary>The fields this built-in type and the types it extends come with: <see cref="Carries"/>, nearest last.</summary>
+        public IEnumerable<ErrorField> AllCarried => (Parent?.AllCarried ?? Enumerable.Empty<ErrorField>()).Concat(Carries);
 
         internal Scope Closure { get; }
 
@@ -228,7 +239,13 @@ namespace KScript.Runtime
             ["type"] = f.Type.ToString(),
             ["optional"] = f.Optional,
             ["description"] = f.Description,
-        }).ToList();
+        }).Concat(AllCarried.Select(f => (object)new ScriptMap
+        {
+            ["name"] = f.Name,
+            ["type"] = f.Type.TrimEnd('?'),
+            ["optional"] = f.Type.EndsWith('?'),
+            ["description"] = f.Description,
+        })).ToList();
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
@@ -240,7 +257,7 @@ namespace KScript.Runtime
             ("extends", "string", "The error type it extends, or null."),
             ("status", "number", "The HTTP status errors of this type carry, such as 404, or null."),
             ("description", "string", "What the error type is for, or null."),
-            ("fields", "list", "The error's fields (its own and the ones it inherits): name, type, optional and description."),
+            ("fields", "list", "The fields its errors have beyond the ones every error has (its own and the ones it inherits): name, type, optional and description."),
         };
     }
 
@@ -259,9 +276,34 @@ namespace KScript.Runtime
         public bool Is(string type) => ErrorTypes.Matches(Exception, type);
     }
 
+    /// <summary>
+    /// A field a caught error has: its name, its type as a script writes it (<c>string?</c>,
+    /// <c>{ path: string, message: string }[]</c>) and what it holds. The docs and the editor both read these.
+    /// </summary>
+    public sealed record ErrorField(string Name, string Type, string Description);
+
     /// <summary>The built-in error types, how they extend each other, and helpers for matching errors by type.</summary>
     public static class ErrorTypes
     {
+        /// <summary>
+        /// The fields every caught error has, whatever its type. A declared error type can't have a field with one of
+        /// these names, and they aren't passed on as extra fields when an error is made again from a map.
+        /// </summary>
+        public static readonly IReadOnlyList<ErrorField> CommonFields = new[]
+        {
+            new ErrorField("type", "string", "The error type's name, such as 'NotFound'."),
+            new ErrorField("message", "string", "What went wrong, in words."),
+            new ErrorField("line", "number?", "The line it was thrown on, or null when it didn't come from a script."),
+            new ErrorField("column", "number?", "The column it was thrown at, or null."),
+            new ErrorField("file", "string?", "The file it was thrown in, or null."),
+            new ErrorField("status", "number?", "The HTTP status its type carries, such as 404, or null. A Network error's is the response's status."),
+            new ErrorField("cause", "Error?", "The error that led to this one, or null."),
+            new ErrorField("calls", "string[]", "The calls it came up through before it was caught, innermost first, as the error report lists them: 'in @average(), called at app.kscript:6:62'. Empty when it was thrown where it was caught."),
+        };
+
+        /// <summary>True for a field every error has (<see cref="CommonFields"/>).</summary>
+        public static bool IsCommonField(string name) => CommonFields.Any(f => f.Name == name);
+
         /// <summary>The root of every error type: <c>catch Error</c> catches everything.</summary>
         public const string Root = "Error";
 
@@ -321,16 +363,19 @@ namespace KScript.Runtime
 
         static ErrorTypes()
         {
-            void Add(string name, string parent, string description, int? status = null)
+            void Add(string name, string parent, string description, int? status = null, params ErrorField[] carries)
             {
                 Conventions.Enforce(Conventions.ErrorTypeName(name));
-                builtIn[name] = new ErrorType(name, parent, status, description);
+                builtIn[name] = new ErrorType(name, parent, status, description, carries: carries);
             }
+
+            const string ProblemList = "{ path: string, field: string?, message: string }[]";
 
             Add(Root, null, "Any error. Every error type extends Error.");
             Add(Syntax, Root, "A script that can't be read: bad syntax, an unknown element or a misplaced one.");
             Add(Type, Root, "A value of the wrong type, such as text where a number is needed.");
-            Add(Shape, Type, "Data that doesn't fit a <type>. $err.problems lists each problem with its JSON path.");
+            Add(Shape, Type, "Data that doesn't fit a <type>. $err.problems lists each problem with its JSON path.", null,
+                new ErrorField("problems", ProblemList, "Each problem: where in the data it is (its JSON path, such as $.age), the field, and what is wrong."));
             Add(Name, Root, "A name that doesn't exist: a variable, function, field or method.");
             Add(Null, Root, "Using null where a value is needed.");
             Add(Argument, Root, "A call with the wrong arguments.");
@@ -361,7 +406,9 @@ namespace KScript.Runtime
             Add(Reference, Root, "A document that refers to a section, figure or source it doesn't have, or uses an id twice.");
             Add(Internal, Root, "A fault in KScript itself, not in the script.");
             Add(Assertion, Root, "A failed check in a test.");
-            Add(Validation, Root, "Input that isn't valid. Answers 422 in a KScript.Http route.", 422);
+            Add(Validation, Root, "Input that isn't valid. Answers 422 in a KScript.Http route.", 422,
+                new ErrorField("field", "string?", "The field that isn't valid, when KScript.Auth raises it (such as 'email'), or one you pass: Validation(field: 'email')."),
+                new ErrorField("problems", ProblemList + "?", "Each problem with the field and what is wrong, when KScript.Auth raises it."));
             Add(BadRequest, Root, "A request that can't be handled as sent. Answers 400.", 400);
             Add(Unauthorized, Root, "A request that needs someone to sign in. Answers 401.", 401);
             Add(Forbidden, Root, "A request the signed-in user isn't allowed to make. Answers 403.", 403);
@@ -369,10 +416,16 @@ namespace KScript.Runtime
             Add(Conflict, Root, "A change that clashes with the current state. Answers 409.", 409);
             Add(JobTimeout, Timeout, "A queued job that ran longer than its timeout.");
             Add(JobFailed, Root, "A queued job that used up its tries. $err.cause is the last error.");
-            Add(TooManyRequests, Root, "Too many requests in a short time, such as failed sign-ins. Answers 429, with Retry-After when the error has a retry_after field.", 429);
-            Add(ModelNotFound, NotFound, "A KScript.Data record that isn't in the database: ->find_or_fail() and ->first_or_fail(). $err.model and $err.id say which. Answers 404.", 404);
-            Add(UniqueViolation, Conflict, "A save that would give two records the same value in a unique field. $err.fields names them. Answers 409.", 409);
-            Add(ForeignKeyViolation, Conflict, "A save or delete that would leave a record pointing at one that isn't there. Answers 409.", 409);
+            Add(TooManyRequests, Root, "Too many requests in a short time, such as failed sign-ins. Answers 429, with Retry-After when the error has a retry_after field.", 429,
+                new ErrorField("retry_after", "number?", "The seconds until another try is allowed, when the rate limit knows: @rate_limit() and KScript.Auth's sign-in limit set it."));
+            Add(ModelNotFound, NotFound, "A KScript.Data record that isn't in the database: ->find_or_fail() and ->first_or_fail(). $err.model and $err.id say which. Answers 404.", 404,
+                new ErrorField("model", "string", "The model (or table) that was searched, such as 'Post'."),
+                new ErrorField("id", "any", "The key that was looked for, or null when ->first_or_fail() found no row."));
+            Add(UniqueViolation, Conflict, "A save that would give two records the same value in a unique field. $err.fields names them. Answers 409.", 409,
+                new ErrorField("fields", "string[]", "The fields whose value is already taken, such as ['email']. Empty when the database doesn't say."),
+                new ErrorField("table", "string?", "The table the save was in."));
+            Add(ForeignKeyViolation, Conflict, "A save or delete that would leave a record pointing at one that isn't there. Answers 409.", 409,
+                new ErrorField("table", "string?", "The table the save or delete was in."));
             Add(Query, Root, "A database query that failed, or a condition that can't be turned into SQL.");
             Add(MultipleRecordsFound, Query, "->sole() found more than one row, when it expects exactly one.");
             Add(Connection, Root, "A database that can't be reached or opened. Answers 503.", 503);
@@ -448,7 +501,7 @@ namespace KScript.Runtime
             var error = new KScriptException(message, type);
             foreach (KeyValuePair<string, object> pair in map)
             {
-                if (pair.Key is not ("type" or "message" or "line" or "column" or "file" or "status" or "cause")) error.Fields[pair.Key] = pair.Value;
+                if (!IsCommonField(pair.Key)) error.Fields[pair.Key] = pair.Value;
             }
             return error;
         }

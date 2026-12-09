@@ -9,6 +9,7 @@
 "3HX2Gs9k12kaS4vASwISF0":"<a href=\"../guide/text/introduction.html\">Введение</a>",
 "3PeEvMBFkTtyrPvs--zg0W":"<a href=\"../guide/text/characters-and-emoji.html\">Символы и эмодзи</a>",
 "4TT_u6oPQc1yk-mkr46pI4":"У текста есть помощники для задач, которые встречаются снова и снова: изменение регистра имени, разрезание по разделителю, очистка пробелов и подпись полезной нагрузки.",
+"5qHqKESckZcr-MnBemvDaf":"<a class=\"prev\" href=\"../guide/handling-errors/error-codes.html\"><span>Назад</span>Коды ошибок</a><a class=\"next\" href=\"../guide/text/introduction.html\"><span>Далее</span>Введение</a>",
 "5tzpKeWYrWQ-Ea1HM0Cdnu":"<a href=\"#empty-and-blank-text\">Пустой текст и текст из пробелов</a>",
 "9weF_U5wpGNlMPkPj9Xx7U":"<code>-&gt;before()</code> и <code>-&gt;after()</code> разрезают по первому разделителю, либо по последнему с <code>last</code>, и возвращают весь текст, если разделителя нет. <code>-&gt;wrap(width: 60)</code> переносит текст между словами так, чтобы он помещался в заданную ширину, например <code>@terminal_width()</code>. <code>-&gt;is_numeric()</code> истинен для текста вроде <code>'42'</code> или <code>'-3.5'</code>.",
 "DCFJ4CST0EtYhqpfXviAac":"<code>-&gt;md5()</code>, <code>-&gt;sha1()</code>, <code>-&gt;sha256()</code> и <code>-&gt;sha512()</code> возвращают хеши в шестнадцатеричном виде. <code>@escape_regex(text)</code> экранирует введённое пользователем, чтобы шаблон, построенный из него, совпадал только с этим текстом.",

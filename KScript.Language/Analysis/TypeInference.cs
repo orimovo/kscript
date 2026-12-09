@@ -269,7 +269,7 @@ namespace KScript.Language.Analysis
 
                 case CallNode call when call.Callee is IdentifierNode errorName && ErrorTypeNamed(errorName, region) is TypeShape errorType:
                     // NotFound(id: 42) makes an error of that type.
-                    return errorType.Instance ?? Analyzer.BaseErrorShape();
+                    return errorType.Instance ?? BuiltInErrorValue(errorName.Name, call, region);
 
                 case CallNode call when call.Callee is IdentifierNode jobName && JobTypeNamed(jobName, region) is TypeShape jobType:
                     // SendWelcome(user_id: 7) makes a job.
@@ -594,6 +594,27 @@ namespace KScript.Language.Analysis
         }
 
         /// <summary>The error type a bare name means here: a declared &lt;error&gt;, or a built-in such as Validation.</summary>
+        /// <summary>
+        /// A built-in error made as a value, <c>Validation(field: 'email', message: 'Taken')</c>: the fields every error
+        /// has, the ones the type comes with, and the ones the call passes.
+        /// </summary>
+        private TypeShape BuiltInErrorValue(string name, CallNode call, ExpressionRegion region)
+        {
+            TypeShape shape = Analyzer.BaseErrorShape();
+            if (KScript.Runtime.ErrorTypes.BuiltIn.TryGetValue(name, out KScript.Runtime.ErrorType type))
+            {
+                foreach (KScript.Runtime.ErrorField f in type.AllCarried)
+                {
+                    shape.Fields[f.Name] = new FieldInfo(f.Name, ShapeText.Parse(f.Type) ?? TypeShape.Unknown, null, f.Description);
+                }
+            }
+            foreach (ArgumentNode arg in call.Arguments.Where(a => a.Name != null && !Analyzer.BaseErrorFields.Contains(a.Name)))
+            {
+                shape.Fields[arg.Name] = new FieldInfo(arg.Name, arg.Value == null ? TypeShape.Unknown : Infer(arg.Value, region), null);
+            }
+            return shape;
+        }
+
         private TypeShape ErrorTypeNamed(IdentifierNode id, ExpressionRegion region)
         {
             int offset = region.Source.ToSource(id.Span.Start);
