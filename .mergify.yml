@@ -6,10 +6,10 @@
 # merge_conditions that differ from queue_conditions is what makes Mergify always build that batch, so a pull request
 # is never merged on its quick gate alone, not even when it is alone in the queue and up to date.
 #
-# Stacked pull requests (each based on the branch of the one below it, registered as a GitHub stack) are each tested
-# against master and go in bottom first. Each is queued as soon as it is ready and its PR check passes, so a stack
-# shares a batch only when its pull requests are marked ready together (see docs/contributing.md). Mergify needs the
-# Exempt bypass on the org's "Merge queue" ruleset to merge a GitHub stack.
+# Stacked pull requests (each based on the branch of the one below it) go in as one: stacks.yml registers them as a
+# GitHub stack and queues the top one, which queues the rest; none goes in until all pass their PR check, and they
+# are tested against master together. Mergify needs the Exempt bypass on the org's "Merge queue" ruleset to merge a
+# GitHub stack.
 extends: mergify-config
 queue_rules:
   - name: default
@@ -24,3 +24,19 @@ queue_rules:
     merge_method: squash
     batch_size: 10
     batch_max_wait_time: 10 seconds
+    # From the shared rule, which this one replaces: a batch whose checks fail runs them once more before anything
+    # leaves the queue, so a one-off failure (a timing test on a busy runner, a runner that crashed while setting up)
+    # doesn't leave a green pull request sitting outside the queue until someone requeues it.
+    max_checks_retries: 1
+
+# Leaving draft queues a pull request on its own (the shared policy), except a member of a stack: queued alone it would
+# go in without the rest. .github/workflows/stacks.yml labels a stack's members `stack` and queues the stack from its
+# top once all are ready, so it is tested once against master and lands together.
+merge_protections_settings:
+  auto_merge_conditions:
+    - base~=^(main|master)$
+    - -draft
+    - -conflict
+    - head-repo-full-name~=^orimovo/
+    - -author~=\[bot\]$
+    - label!=stack
