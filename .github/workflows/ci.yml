@@ -265,8 +265,8 @@ jobs:
   # before anything merges. A change to the build, CI or the tests' shared code runs every test here too.
   #
   # The picking is its own job, so it runs beside the build, and says how many machines to split the tests across
-  # (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs): every test is 3 machines of about a
-  # minute and a half each, where one machine took about 5 minutes.
+  # (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs): every test is 4 machines of about a
+  # couple of minutes each, where one machine took about 5.
   pick-tests:
     name: Pick the affected tests
     needs: changes
@@ -310,7 +310,7 @@ jobs:
           fi
           gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py "${map[@]}"
 
-      # Every test: 3 machines. Over 40 classes: 2. Fewer: 1, as a machine takes about 30 seconds to set up.
+      # Every test: 4 machines. Over 40 classes: 2. Fewer: 1, as a machine takes about 30 seconds to set up.
       - name: Split them
         id: shards
         env:
@@ -318,7 +318,7 @@ jobs:
           CLASSES: ${{ steps.pick.outputs.classes }}
         run: |
           count=1
-          if [ "$MODE" = all ]; then count=3; elif [ "${CLASSES:-0}" -gt 40 ]; then count=2; fi
+          if [ "$MODE" = all ]; then count=4; elif [ "${CLASSES:-0}" -gt 40 ]; then count=2; fi
           echo "shards=$(python3 -c "import json,sys; n=int(sys.argv[1]); print(json.dumps([f'{i}/{n}' for i in range(1, n + 1)]))" "$count")" >> "$GITHUB_OUTPUT"
 
   affected-tests:

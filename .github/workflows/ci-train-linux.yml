@@ -16,7 +16,7 @@ env:
 
 jobs:
   # The Linux tests, from the build above. They were steps of that job, so every job that needs the build waited
-  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded. They are split across 3
+  # about 5 more minutes for them; now those jobs start as soon as the build is uploaded. They are split across 4
   # machines by class (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs), weighed by how long
   # each class took (.github/test-weights.json): on one machine they took about 5 minutes.
   test-linux:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [ 1/3, 2/3, 3/3 ]
+        shard: [ 1/4, 2/4, 3/4, 4/4 ]
     steps:
       - uses: actions/checkout@v5
 
