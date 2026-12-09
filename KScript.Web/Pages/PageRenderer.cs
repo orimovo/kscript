@@ -26,6 +26,12 @@ namespace KScript.Pages
 
         /// <summary>For static files: the file to send instead of <see cref="Body"/>.</summary>
         public string FilePath { get; set; }
+
+        /// <summary>
+        /// For a request that switches protocol (a WebSocket): what takes the connection over, run once the request's
+        /// own time limit has ended, since the connection lasts as long as the client keeps it. Nothing else is sent.
+        /// </summary>
+        public Func<Microsoft.AspNetCore.Http.HttpContext, System.Threading.Tasks.Task> Takeover { get; set; }
     }
 
     /// <summary>Thrown by &lt;respond&gt; to stop rendering and send a specific response.</summary>

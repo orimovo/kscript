@@ -1,0 +1,25 @@
+import KScript.Http
+
+/// A visitor joins a room: the others hear about it, and they are told who is
+/// there.
+fn join(socket, room: string) {
+  $socket->join($room)
+  $socket.data.name = "guest {@sockets()->count()}"
+  @broadcast({ joined: $socket.data.name }, to: $room, except: $socket)
+  return {
+    room: $room,
+    name: $socket.data.name,
+    online: @sockets(room: $room)->count()
+  }
+}
+
+/// A message goes to everyone in the room, the sender too.
+fn say(socket, room: string, message: string) {
+  if $message->trim() == '' => return { error: 'Say something first.' }
+  @broadcast({ from: $socket.data.name, text: $message->trim() }, to: $room)
+}
+
+/// The others hear that the visitor has gone.
+fn leave(socket, room: string) {
+  @broadcast({ left: $socket.data.name }, to: $room)
+}
