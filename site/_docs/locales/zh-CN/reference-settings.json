@@ -89,6 +89,7 @@
 "kVhf5fZT1IDMf2CPOpFgKm":"<a href=\"#setting-make-section\">make</a>",
 "kWzS-fpvubZXOAyoL7q2d2":"<span class=\"type\">数字</span>",
 "lanPKmu6H48dMGZNf2O40U":"当请求携带其密钥时，信任反向代理的 X-Forwarded-For，使速率限制和登录次数统计能区分每个访问者自己的地址。",
+"m2FCh2hyf0CrohAVAWp6cA":"按文件夹名称列出已安装的源码库和提供程序。kscript lib add 记录已发布的版本（最新标签，或用 name@1.2.0 指定的版本）和确切的提交；kscript lib restore 重新安装该提交；kscript lib update 升级到更新的版本。",
 "m8nKheIz3_jFIPMHrGRcNq":"所有测试文件导入的包，附加在项目包之上。测试文件始终导入 KScript.Test。",
 "mKNr0p_1tDN7OZHeJLmSvq":"<span class=\"type\">string 或 number</span>",
 "mb5gEk1EIllPVW1jWlIyT2":"用户登录或通行密钥验证后，允许其添加或删除通行密钥的时长，例如 &quot;5m&quot;。未设置时，只要用户已登录即可添加或删除。",

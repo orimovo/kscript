@@ -341,6 +341,10 @@
       "microseconds": 3.7,
       "bytes": 448
     },
+    "@key": {
+      "microseconds": 87.8,
+      "bytes": 10630
+    },
     "@known_folder": {
       "microseconds": 9,
       "bytes": 3384
@@ -1216,6 +1220,22 @@
     "job-\u003Erun": {
       "microseconds": 7.5,
       "bytes": 3608
+    },
+    "key-\u003Ecsr": {
+      "microseconds": 139.3,
+      "bytes": 16370
+    },
+    "key-\u003Epem": {
+      "microseconds": 1,
+      "bytes": 226
+    },
+    "key-\u003Esign": {
+      "microseconds": 117.9,
+      "bytes": 7384
+    },
+    "key-\u003Everify": {
+      "microseconds": 102.4,
+      "bytes": 4902
     },
     "latex-\u003Efind": {
       "microseconds": 1.5,

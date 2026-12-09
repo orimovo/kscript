@@ -329,7 +329,6 @@
 "k5dsTzb39lj_RdG_1aqJJu":"プロバイダーは、サイトに存在する場合、3つのページを表示します：<code>_logout.html</code>（サインアウト前に確認するページ。<code>$form</code>、<code>{! $form }</code>で入力するフォーム、および<code>$client_name</code>を含みます）、<code>_logged-out.html</code>、および<code>_error.html</code>（<code>$code</code>を使用。アプリに戻れないリクエスト用）。エラーのコードだけがページに渡されます。",
 "kAjwrTidS40CDymzN3p1ld":"<code>@register</code>と<code>-&gt;update</code>で指定した、その他の名前付き値は、モデルのフィールドです。そのため、エディターで補完され、<code>kscript check</code>はそれらをモデルと照合します。モデルにない名前（<code>nmae: 'Bea'</code>）はエラーになり、最も近い候補が提示されます。また、フィールドの型に合わない値もエラーになります。シグネチャ内の<code>User</code>は、<code>http.auth.users</code>が指定するモデルを表します。",
 "kMa2elcLNicy55T6DcJdyc":" <a href=\"../../guide/auth/password-resets.html\" aria-current=\"page\">パスワードのリセット</a>",
-"kPEYr8u6eHDLv6GiRRWTou":"メンバー",
 "kPHUR6mmf1FZURMcDPEyas":" 取り消せない操作(アカウントの削除など)には、<code>@is_confirmed('1m')</code> をより短い時間に設定してください。パスキーでのサインインは、その方法を <code>amr</code> として記録します(<code>pop</code> と <code>mfa</code> は、RFC 8176 がユーザー検証済みのパスキーに付ける名前です)。また <code>passkey_remember: true</code> は、パスキーでのサインインを、ブラウザセッションの時間ではなく <code>remember</code> の時間で保持します。",
 "kQnBsQ22jEd7jXxNS--vvo":" <a class=\"prev\" href=\"../../guide/auth/signing-up-and-in.html\"><span>前へ</span>サインアップとサインイン</a><a class=\"next\" href=\"../../guide/auth/signing-in-to-other-apps-openid-connect.html\"><span>次へ</span>他のアプリへのサインイン(OpenID Connect)</a>",
 "ksqOiRhJF8GOzE0KEx6FVy":"セッションのCSRFトークンを持つリクエストのみ。Webルートは独自にこれを受け取ります（下記を参照）。",

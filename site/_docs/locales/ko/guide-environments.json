@@ -117,6 +117,8 @@
 "gWLl6m22AEl7f-UqVJVzbK":"ENV  local · 기본값으로 표시되고, 그다음 포트 8080에서 사이트를 제공해요.",
 "gl_VctBJwsBAchCxnR706s":"프로바이더 작성하기 · KScript 문서",
 "h1Ea4mTrXiD937WqmjH2xp":"실행 · KScript 문서",
+"hKLUNyKeLlTBkmOMcLVQ-2":"<code>Docker(mount)</code>은 이름을 적는 것만으로 프로바이더의 true/false 필드를 켭니다. 메서드의 플래그와 같습니다. <code>Docker(not mount)</code>는 false로 둡니다. <code>kscript lib add docker</code>은 프로바이더의 최신 릴리스를, <code>kscript lib add docker@1.2.0</code>는 그 버전을 설치합니다. 소스, 버전, 커밋이 <code>kscript.json</code>에 기록되므로 새로 체크아웃하면 <code>kscript lib restore</code>이 같은 것을 <code>providers/docker/</code>에 다시 넣고, <code>kscript lib update docker</code>은 더 새로운 릴리스로 올립니다(<a href=\"../guide/projects.html#choosing-a-version\">버전 고르기</a> 참고).",
+"hV3jhG-VU2h_WYtxQyRyPF":"<code>Docker(mount)</code>은 이름을 적는 것만으로 프로바이더의 true/false 필드를 켭니다. 메서드의 플래그와 같습니다. <code>Docker(not mount)</code>는 false로 둡니다. <code>kscript lib add docker</code>은 프로바이더의 최신 릴리스를, <code>kscript lib add docker@1.2.0</code>는 그 버전을 설치합니다. 소스, 버전, 커밋이 <code>kscript.json</code>에 기록되므로 새로 체크아웃하면 <code>kscript lib restore</code>이 같은 것을 <code>providers/docker/</code>에 다시 넣고, <code>kscript lib update docker</code>은 더 새로운 릴리스로 올립니다(<a href=\"../../guide/projects.html#choosing-a-version\">버전 고르기</a> 참고).",
 "hXvvYDT77n27r4hg2tSXAc":"변수: env()",
 "iSYkcnuB_LeINKb2HM2YY0":"<a href=\"../guide/environments/which-environment-runs.html\">어떤 환경이 실행되는지</a>",
 "i_SCx3TMco6SZNAY0vSW5i":"지정하는 내용",

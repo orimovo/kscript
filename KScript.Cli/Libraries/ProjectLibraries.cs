@@ -10,7 +10,11 @@ namespace KScript.Cli;
 
 internal static class ProjectLibraries
 {
-    internal static void Record(string root, LibraryDependency dependency)
+    /// <summary>
+    /// Writes <paramref name="dependency"/> into kscript.json's libraries. An entry already there under that name must
+    /// match it, unless <paramref name="replace"/> (kscript lib update moving it to another version).
+    /// </summary>
+    internal static void Record(string root, LibraryDependency dependency, bool replace = false)
     {
         dependency.Validate();
         string file = ProjectConfig.Find(root) ?? Path.GetFullPath(Path.Combine(root, ProjectConfig.FileName));
@@ -21,7 +25,7 @@ internal static class ProjectLibraries
         LibCommand.CheckDestination(directory, lockFile);
         Directory.CreateDirectory(Path.GetDirectoryName(lockFile));
         using var writeLock = Acquire(lockFile);
-        RecordUnderLock(file, dependency);
+        RecordUnderLock(file, dependency, replace);
     }
 
     // Leave the empty file in place. Deleting it while another process is opening it
@@ -40,7 +44,7 @@ internal static class ProjectLibraries
         }
     }
 
-    private static void RecordUnderLock(string file, LibraryDependency dependency)
+    private static void RecordUnderLock(string file, LibraryDependency dependency, bool replace)
     {
         bool exists = File.Exists(file);
         Encoding encoding = new UTF8Encoding(false);
@@ -58,7 +62,7 @@ internal static class ProjectLibraries
             if (installed.TryGetValue(dependency.Name, out var prior))
             {
                 if (prior == dependency) return;
-                throw new ProjectConfigException($"{file} already records '{prior.Name}' from {prior.Source} at {prior.Commit}. Resolve the conflicting dependency before adding '{dependency.Name}'.");
+                if (!replace || !prior.Name.Equals(dependency.Name, StringComparison.Ordinal)) throw new ProjectConfigException($"{file} already records '{prior.Name}' from {prior.Source} at {prior.Commit}. Resolve the conflicting dependency before adding '{dependency.Name}'.");
             }
         }
         catch (JsonException ex)
@@ -66,7 +70,9 @@ internal static class ProjectLibraries
             throw new ProjectConfigException($"{file}: invalid JSON: {ex.Message}");
         }
 
-        string value = "{ \"source\": " + JsonConfigEdit.Quote(dependency.Source) + ", \"commit\": " + JsonConfigEdit.Quote(dependency.Commit) + " }";
+        string value = "{ \"source\": " + JsonConfigEdit.Quote(dependency.Source)
+            + (dependency.Version == null ? "" : ", \"version\": " + JsonConfigEdit.Quote(dependency.Version))
+            + ", \"commit\": " + JsonConfigEdit.Quote(dependency.Commit) + " }";
         json = JsonConfigEdit.SetProperty(json, new[] { "libraries", dependency.Name }, value);
         string temporary = Path.Combine(Path.GetDirectoryName(file), ".kscript-libraries-" + Guid.NewGuid().ToString("N") + ".tmp");
         try

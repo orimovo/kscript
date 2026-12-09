@@ -216,7 +216,9 @@ public sealed class LibraryRestoreTests : IDisposable
         github.Routes[archive] = Archive(("kscript.json", manifest), ("client.kscript", "fn version() => 'verified'"));
         var installed = Run(root, "add", repository + "@roots");
         Assert.True(installed.Code == 0, installed.Error);
-        Assert.Equal(new[] { api + "/commits/HEAD", api + "/contents/libraries/roots?ref=" + Pin, raw, archive }, github.Requests);
+        // No roots/v1.2.3 or v1.2.3 tags (404): the default branch's commit is installed.
+        Assert.Equal(new[] { api + "/commits/HEAD", api + "/git/matching-refs/tags/roots/v", api + "/contents/libraries/roots?ref=" + Pin, raw,
+            api + "/git/matching-refs/tags/v", archive }, github.Requests);
         string recorded = File.ReadAllText(Config(root));
         string entry = Path.Combine(root, "lib", "roots", "client.kscript");
         Assert.Equal("fn version() => 'verified'", File.ReadAllText(entry));

@@ -10,29 +10,66 @@ namespace KScript.Runtime
     {
         private static readonly AsyncLocal<RequestDeadline> current = new AsyncLocal<RequestDeadline>();
 
+        // Linked to the visitor going away, or null when nothing can tell (then the shared timer's token is the token).
         private readonly CancellationTokenSource source;
 
         private readonly CancellationToken aborted;
+
+        private readonly CancellationToken timeUp;
 
         private RequestDeadline(TimeSpan limit, CancellationToken aborted)
         {
             Limit = limit;
             this.aborted = aborted;
-            source = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-            source.CancelAfter(limit);
+            timeUp = Shared.For(limit);
+            if (aborted.CanBeCanceled) source = CancellationTokenSource.CreateLinkedTokenSource(aborted, timeUp);
+        }
+
+        /// <summary>
+        /// One timer for every request started within a short while of each other (a sixteenth of the limit, at most
+        /// 100 ms), set to go off when the last of them may run no more: a timer each would cost a request more than
+        /// a small page does. A request may run up to that while longer than its limit, never less.
+        /// </summary>
+        private sealed class Shared
+        {
+            private static Shared latest;
+
+            private readonly TimeSpan limit;
+            private readonly long openUntil;
+            private readonly CancellationTokenSource source;
+
+            private Shared(TimeSpan limit, long now, long width)
+            {
+                this.limit = limit;
+                openUntil = now + width;
+                source = new CancellationTokenSource(limit + TimeSpan.FromMilliseconds(width));
+            }
+
+            public static CancellationToken For(TimeSpan limit)
+            {
+                long now = Environment.TickCount64;
+                Shared shared = Volatile.Read(ref latest);
+                if (shared == null || shared.limit != limit || now >= shared.openUntil)
+                {
+                    long width = Math.Clamp((long)limit.TotalMilliseconds / 16, 1, 100);
+                    shared = new Shared(limit, now, width);
+                    Volatile.Write(ref latest, shared);
+                }
+                return shared.source.Token;
+            }
         }
 
         /// <summary>How long the request may run.</summary>
         public TimeSpan Limit { get; }
 
         /// <summary>Cancelled when the time runs out or the visitor goes away.</summary>
-        public CancellationToken Token => source.Token;
+        public CancellationToken Token => source?.Token ?? timeUp;
 
         /// <summary>
         /// True once the time has run out, unless the visitor has gone away: then nobody waits for the answer. Read
         /// rather than set by a callback, which every request would pay for.
         /// </summary>
-        public bool Expired => source.IsCancellationRequested && !aborted.IsCancellationRequested;
+        public bool Expired => timeUp.IsCancellationRequested && !aborted.IsCancellationRequested;
 
         /// <summary>The deadline of the request this code is answering, or null outside one (or with no limit).</summary>
         public static RequestDeadline Current => current.Value;
@@ -58,7 +95,7 @@ namespace KScript.Runtime
         public void Dispose()
         {
             if (current.Value == this) current.Value = null;
-            source.Dispose();
+            source?.Dispose();
         }
     }
 }

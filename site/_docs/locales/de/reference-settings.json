@@ -100,6 +100,7 @@
 "kob2jOBHm8Fcw4UJAib3Rb":"Dateien, die kscript check prüft, als Glob-Muster relativ zu kscript.json. .xml-Dateien, die mit &lt;kscript&gt; beginnen, sind immer enthalten.",
 "kof7Bs3V1A0ZMluL7PhOkW":"kscript.json-Einstellungen · KScript-Doku",
 "lwi4Snr6oF3ZCKhwBwXqmF":"<span class=\"type\">auto oder lf oder crlf</span>",
+"mmGbJmCaMBAgw6kvRmn2M9":"Installierte Quellbibliotheken und Provider nach Ordnername. kscript lib add hält die veröffentlichte Version fest (ihren neuesten Tag oder den mit name@1.2.0 angefragten) und den genauen Commit; kscript lib restore installiert diesen Commit erneut; kscript lib update wechselt auf eine neuere Version.",
 "nEimqZaE4Z8-UxRpqk1ni6":"Der Seitenordner, relativ zu kscript.json. Seine Dateien und Ordner sind die URLs der Seite.",
 "nMhqvZJekwKpSr4S9xo63o":"<span class=\"type\">rules</span>",
 "nNqwKZhexpHsmWRRwkqxhZ":"<span class=\"type\">Lax oder Strict oder None</span>",
