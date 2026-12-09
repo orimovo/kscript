@@ -19,7 +19,7 @@ describe(name: 'accounts') {
     $token = @api(/api/tokens, post: $again)
     expect($token.status, equals: 201)
 
-    expect(@api(/api/me, delete: true, options: { headers: $me }).status, equals: 204)
+    expect(@api(/api/me, delete, options: { headers: $me }).status, equals: 204)
     expect(@api(/api/me, options: { headers: $me }).status, equals: 401)
   }
 

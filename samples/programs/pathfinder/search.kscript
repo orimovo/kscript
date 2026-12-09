@@ -19,9 +19,7 @@ fn cheapest(ground: Terrain, from: int[], to: int[], guided: bool): map {
   while $queue->count() > 0 {
     $here = $queue->pop()
     $at = $key($here)
-    if $at in $settled {
-      continue
-    }
+    if $at in $settled => continue
     $settled += $at
     if $here == $to {
       $path = [$here]

@@ -9,9 +9,7 @@ fn index(author: string) =>
 /// GET /posts/{author}/{id}
 fn show(author: string, id: int) {
   $found = @posts.find($author, $id)
-  if $found == null {
-    @abort(404)
-  }
+  if $found == null => @abort(404)
   return @response(
     $found.body,
     type: 'text/plain',

@@ -38,6 +38,7 @@
 "O4qRsDv1j0Pnlbd49fKTyN":"서버가 접근할 수 있는 범위",
 "OQ2jgRiVr4r34Bzo0WdCqU":"프로젝트 설정과 관계없이 XML로 된 예시입니다.",
 "OiiM6SGflmCcF8mFy5-270":"<a href=\"../../guide/mcp/what-the-assistant-gets.html\">어시스턴트가 받는 것</a>",
+"P-hM5LZB0SWtRfqngo1KYu":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>이전</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>다음</span>Introduction</a>",
 "PZKzgqUxERnWtdfPEMuWUG":"<code>run_code</code>는 문서의 실행 버튼과 같은 샌드박스에서 짧은 스크립트를 실행하고, 출력한 내용을 반환해요.",
 "Pr6wzzhMZLYTrVJAciIoq0":"서버는 파일을 바꾸지 않습니다. <code>check_code</code>와 <code>format_code</code>는 어시스턴트가 경로를 전달한 경우에만 파일을 읽으며, 프로젝트 폴더 안의 스크립트나 페이지(<code>.kscript</code>, <code>.ks.xml</code>, <code>.html</code>, <code>.md</code>)만 대상으로 합니다. <code>run_code</code>는 네트워크와 환경 변수가 없는 빈 임시 폴더에서 실행됩니다.",
 "Q05vxB8dS2fBPR6pS7zJU8":"이 문서에만 있는 내용을 어시스턴트에게 물어보세요. 예를 들어 <em>&quot;JSON 파일을 읽고 무엇을 돌려주는 KScript 명령은 무엇인가요?&quot;</em>라고 물어볼 수 있어요. 어시스턴트는 <code>lookup</code> 또는 <code>search_docs</code>를 호출하고 <code>@read</code>로 답해야 해요. 대부분의 어시스턴트는 서버 목록도 보여 줘요: <code>claude mcp list</code>, Cursor 설정의 <strong>MCP</strong>, 또는 VS Code의 <strong>MCP: List Servers</strong>.",

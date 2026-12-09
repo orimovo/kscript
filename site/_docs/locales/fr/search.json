@@ -4016,6 +4016,7 @@
 "y98tksOaSZoFuyIobCXNLf":"HTML que les pages incluent avec <include> (kscript make partial).",
 "y9GMQ2VyT1lWA1O60agN6N":"currency",
 "y9MCzP0IYzNH4_XeQSXz4L":"handle.name",
+"y9is1IZMnzdkOkXcbbo1kt":"KS6027",
 "y9v0aCFGmFjSGIioUHkuO5":"Recharge les types de la vue Make, à partir de kscript make --list --output json . Utilise-le après avoir ajouté un modèle à toi au projet.",
 "yAR8hIRJONPiKHzjJgvhng":"cache->clear()",
 "yCYoJap8Oh2tHmR2tTuhji":"Ajoute la balise de fermeture lorsque vous finissez de saisir une balise ouvrante dans un script .ks.xml : <echo> devient <echo></echo> .",

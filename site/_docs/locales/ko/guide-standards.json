@@ -38,6 +38,7 @@
 "JD-W0hOAYZqIrqeI9OGety":"<code>lib/billing.kscript</code>를 저장하면 그 파일을 다시 검사하고, 그 파일을 가져오는 스크립트와 그 함수 중 하나를 언급하는 모든 파일도 함께 검사해요. <code>kscript.json</code>나 표준을 바꾸면 모든 파일을 다시 검사하며, kscript의 새 버전이 나올 때도 마찬가지예요. 기록은 <code>.kscript/cache/check.json</code>에 보관되고, 그 폴더는 자기 자신을 무시하므로 git은 이를 보지 않아요.",
 "J_T4xIf33Z1fA9j8tuFKd0":"포맷터의 레이아웃을 전체 작성합니다: <code>print_width</code> 80, <code>max_blank_lines</code> 1, <code>end_of_line</code> auto, 그리고 모든 포맷 규칙을 켭니다. 들여쓰기는 편집기의 탭 설정(<code>kscript fmt</code>의 경우 2)을 따르므로, 고정하려면 자신의 표준에서 <code>format.indent</code>를 설정하세요.",
 "JftJBNafxaQ2574xWuRpFD":"코드와 접두사",
+"K1WdSA5QvuwPozuOzDfZeD":"스타일 규칙(KS6001~KS6005, KS6007, KS6008, KS6013, KS6018, KS6020~KS6027)은 의견에 해당하므로, 표준에서 켜야만 적용돼요. 즉 다음과 같아요:",
 "MVY24YC8t7QBylAXQMSTp8":"KScript의 내장 기본값.",
 "MuAJmr_bTqNTCeHAIXuefU":"내장 표준 · KScript 문서",
 "N74Fa44z4R2hbnRawQcM5V":"스타일 규칙(KS6001~KS6005, KS6007, KS6008, KS6013, KS6018, KS6020~KS6026)은 의견에 해당하므로, 표준에서 켜야만 적용돼요. 즉 다음과 같아요:",

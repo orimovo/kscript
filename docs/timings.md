@@ -9,9 +9,7 @@ Here is a script that works out Fibonacci numbers the slow way, by calling itsel
 ```kscript
 // fib.kscript
 fn fib(n: int) {
-  if $n < 2 {
-    return $n
-  }
+  if $n < 2 => return $n
   return @fib($n - 1) + @fib($n - 2)
 }
 
@@ -50,7 +48,7 @@ Most time of their own  (own: not counting the calls they made)
   ├──────────┼───────────────────┼────────┼──────────┼──────────┼─────────┼──────────┤
   │ function │ fib fib.kscript:2 │ 21,891 │ 103.3 ms │ 103.3 ms │    5 µs │ 103.3 ms │
   │ element  │ statements        │      2 │  53.0 ms │  36.9 ms │ 26.5 ms │  36.3 ms │
-  │ lambda   │ fn fib.kscript:10 │      4 │  8.74 ms │  8.57 ms │ 2.18 ms │  8.52 ms │
+  │ lambda   │ fn fib.kscript:8  │      4 │  8.74 ms │  8.57 ms │ 2.18 ms │  8.52 ms │
   │ method   │ list->filter      │      1 │  14.7 ms │  6.01 ms │ 14.7 ms │  14.7 ms │
   │ element  │ echo              │      2 │ 109.7 ms │  5.93 ms │ 54.8 ms │ 109.1 ms │
   │ method   │ string->split     │      1 │  1.38 ms │  1.38 ms │ 1.38 ms │  1.38 ms │

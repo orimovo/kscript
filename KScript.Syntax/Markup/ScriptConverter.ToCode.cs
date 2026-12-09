@@ -163,7 +163,8 @@ namespace KScript.Syntax.Markup
                             {
                                 FlushBlank(ref blankRuns);
                             }
-                            if (e.Name != "if" || NextElement(nodes, i)?.Name is "elif" or "else" || !WriteConditionalThrow(e, indent))
+                            bool lone = e.Name == "if" && NextElement(nodes, i)?.Name is not ("elif" or "else");
+                            if (!lone || (!WriteConditionalThrow(e, indent) && !WriteOneLineIf(e, indent)))
                             {
                                 WriteElement(e, indent, chained);
                             }
@@ -189,6 +190,40 @@ namespace KScript.Syntax.Markup
                     || ExpressionParser.ParseExpression(value) is not { Root: MapNode, Errors.Count: 0 })
                     return false;
                 Line(indent, "throw if " + test + " " + Reindent(value, Pad(indent)));
+                return true;
+            }
+
+            /// <summary>The longest line a one-line if is written on: the formatter's line width.</summary>
+            private const int OneLineIfWidth = 80;
+
+            /// <summary>
+            /// An &lt;if&gt; that does one simple thing, with no &lt;elif&gt; or &lt;else&gt; after it, written on one
+            /// line: <c>if $done =&gt; return</c>, as KS6027 asks. False (and nothing written) when its body is more
+            /// than one statement, a comment or a block, or the line would be longer than the formatter's width.
+            /// </summary>
+            private bool WriteOneLineIf(MarkupElement condition, int indent)
+            {
+                if (condition.Attributes.Count != 1 || condition.GetAttributeValue("test")?.Trim() is not { Length: > 0 } test
+                    || test.Contains('\n') || test.Contains(" catch", StringComparison.Ordinal))
+                    return false;
+                List<MarkupNode> body = condition.Children.Where(c => !(c is MarkupText t && t.IsWhitespace)).ToList();
+                if (body.Count != 1 || body[0] is not MarkupElement only || CodeParser.OneLineIfRefuses.Contains(only.Name))
+                    return false;
+                int mark = sb.Length, warned = Result.Warnings.Count;
+                scopes.Push();
+                WriteBody(condition.Children, indent);
+                scopes.Pop();
+                string statement = sb.ToString(mark, sb.Length - mark).Trim('\n').Trim();
+                sb.Length = mark;
+                string line = "if " + test + " => " + statement;
+                if (statement.Length == 0 || statement.Contains('\n') || statement.Contains("//", StringComparison.Ordinal)
+                    || Pad(indent).Length + line.Length > OneLineIfWidth)
+                {
+                    // The block form writes the body again, with its own warnings.
+                    Result.Warnings.RemoveRange(warned, Result.Warnings.Count - warned);
+                    return false;
+                }
+                Line(indent, line);
                 return true;
             }
 

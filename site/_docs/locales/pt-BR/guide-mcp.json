@@ -53,6 +53,7 @@
 "MZSLsBxgFVUFSNdn2-N0VW":"<a href=\"../guide/mcp/checking-that-it-works.html\">Verificando se funciona</a>",
 "MfZqQ0Fa4MFe36IGSKn0fw":"<a href=\"#other-assistants\">Outros assistentes</a>",
 "NmcBJGJUhaXPlzwVLvYwPS":"Para documentos que um assistente lê sem um servidor, gerados a partir do seu próprio código, veja <a href=\"../../guide/agents.html\">Agentes de código</a> (<code>kscript agents</code>).",
+"NtblR6BJoylYcLGjoe-QyL":"<a class=\"prev\" href=\"../guide/errors/ks6027.html\"><span>Anterior</span>KS6027</a><a class=\"next\" href=\"../guide/mcp/introduction.html\"><span>Próximo</span>Introdução</a>",
 "NyuEiJJ6kHmvDU4MJe0pV8":"A extensão do KScript para o VS Code encontra o servidor para você. Para outros assistentes, <a href=\"../../guide/mcp.html#setting-it-up\">adicione uma vez</a>, e o assistente o inicia quando precisar:",
 "OK60q3MkId9_cmyvdow9Wz":"Adicione em <code>~/.gemini/settings.json</code>, ou em <code>.gemini/settings.json</code> no seu projeto:",
 "P2Jv_VG8mGBem_29VxB4bz":"A extensão do KScript também adiciona o servidor no Cursor assim que um projeto abre. Sem a extensão, adicione-o ao <code>.cursor/mcp.json</code> do seu projeto, ou ao <code>~/.cursor/mcp.json</code> para todos os projetos:",

@@ -615,6 +615,7 @@
 "90Cd1be1h31Q6yR__ip_Le":"La dirección de cierre de sesión del otro sitio, a la que redirigir después de @logout() para que la persona también cierre sesión allí, y que vuelve a logout_redirect_uri. Es null cuando el proveedor no tiene ninguna.",
 "929u8KA_PopiBNAQf4hEm9":"métodos de fn",
 "94Lf0OBd-3rLxn6Rml9DlD":"El tipo de error, como FileNotFound.",
+"960E9VS38NuSsUHsLtO3PD":"KS6027",
 "96TDTDAfZiGx2_ZGR-OfRG":"@format_ordinal()",
 "96vL9QEPncTlCTlnhkxt_y":"@format_bytes()",
 "98SXJtdjZiykD7_87sO4xC":"Lo que guardaron los proveedores de memoria: una lista de { time, level, category, message, fields, script, line }.",

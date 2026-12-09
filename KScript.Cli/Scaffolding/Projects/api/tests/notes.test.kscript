@@ -37,7 +37,7 @@ describe(name: 'notes') {
 {{#if auth}}
 
   after_each {
-    @api(/api/me, delete: true, options: { headers: $me })
+    @api(/api/me, delete, options: { headers: $me })
   }
 {{/if}}
 
@@ -74,7 +74,7 @@ describe(name: 'notes') {
     $other = @sign_up()
     expect(@notes_api(/$note.id, as: $other).status, equals: 404)
     expect(@notes_api(/, as: $other)->convert(from: json), equals: [])
-    @api(/api/me, delete: true, options: { headers: $other })
+    @api(/api/me, delete, options: { headers: $other })
   }
 {{/if}}
 {{#if cache}}

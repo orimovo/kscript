@@ -340,7 +340,7 @@ namespace KScript.Language.Tests
         {
             const string xml = "<kscript>\n  <let name=\"n\" value=\"5\" />\n  <if $n > 3>\n    <echo>big</echo>\n  </if>\n  <match $n>\n    <case is=\"5\">\n      <echo>five</echo>\n    </case>\n  </match>\n</kscript>\n";
             ConversionResult code = ScriptConverter.Convert(xml, "a.ks.xml");
-            Assert.Contains("if $n > 3 {", code.Text);
+            Assert.Contains("if $n > 3 => echo 'big'", code.Text);
             Assert.Contains("match $n {", code.Text);
             Assert.Equal(xml, ScriptConverter.Convert(code.Text, "a.kscript").Text);
         }

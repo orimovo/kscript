@@ -82,23 +82,15 @@ fn release_card(release: map, builds: list): map {
 
 /// "macOS, Apple silicon" for a platform build, else what the file is.
 fn file_label(name: string, builds: list): string {
-  $build = $builds->filter(fn(build) => $build.file == $name)->first()
-  if $build != null {
-    return "{ $build.os }, { $build.arch }"
-  }
-  if $name->ends_with('.vsix') {
-    return @t('releases.extension')
-  }
-  if $name == 'SHA256SUMS' {
-    return @t('releases.checksums')
-  }
+  $build = $builds->find(fn(build) => $build.file == $name)
+  if $build != null => return "{ $build.os }, { $build.arch }"
+  if $name->ends_with('.vsix') => return @t('releases.extension')
+  if $name == 'SHA256SUMS' => return @t('releases.checksums')
   return $name
 }
 
 /// 49.4 MB, or 1.0 KB.
 fn file_size(bytes: int): string {
-  if $bytes >= 1048576 {
-    return "{ ($bytes / 1048576)->round(1) } MB"
-  }
+  if $bytes >= 1048576 => return "{ ($bytes / 1048576)->round(1) } MB"
   return "{ ($bytes / 1024)->round(1) } KB"
 }
