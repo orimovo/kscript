@@ -246,7 +246,7 @@ namespace KScript.Pages
                 // A { expression } in text is kept whole, so '<' inside it (in a string, say) isn't read as a tag.
                 if (c == '{' && i + 1 < text.Length && text[i + 1] != '{')
                 {
-                    int close = FindExpressionEnd(text, i + 1);
+                    int close = TextExpressions.End(text, i + 1);
                     if (close > 0)
                     {
                         if (textBuf.Length == 0) textLine = line;
@@ -564,36 +564,6 @@ namespace KScript.Pages
                 }
                 t.Text = string.Join("\n", lines);
             }
-        }
-
-        private static int FindExpressionEnd(string text, int from)
-        {
-            int depth = 0;
-            char quote = '\0';
-            for (int i = from; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (quote != '\0')
-                {
-                    if (Quotes.IsEscape(text, i, text.Length, quote)) i++;
-                    else if (c == quote) quote = '\0';
-                    else if (c == '\n') return -1;
-                    continue;
-                }
-                if (c == '\'' || c == '"') quote = c;
-                else if (c == '{') depth++;
-                else if (c == '}')
-                {
-                    if (depth == 0) return i;
-                    depth--;
-                }
-                else if (c == '<' && i + 1 < text.Length && (text[i + 1] == '/' || char.IsLetter(text[i + 1])) && depth == 0 && quote == '\0')
-                {
-                    // A tag before the closing brace: this '{' is not an expression.
-                    return -1;
-                }
-            }
-            return -1;
         }
 
         private static bool IsNameStart(char c) => char.IsLetter(c);

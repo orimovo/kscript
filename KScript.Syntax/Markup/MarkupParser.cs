@@ -151,6 +151,21 @@ namespace KScript.Syntax.Markup
                     pos = textStart = end;
                     continue;
                 }
+                // A { expression } in a page's text is kept whole, as kscript serve keeps it, so '<' inside it (in a
+                // string, say) isn't read as a tag.
+                if (IsHtml && text[pos] == '{')
+                {
+                    if (Peek(1) == '{')
+                    {
+                        pos += 2;
+                        continue;
+                    }
+                    if (TextExpressions.End(text, pos + 1) is int close && close > 0)
+                    {
+                        pos = close + 1;
+                        continue;
+                    }
+                }
                 if (text[pos] == '<' && TryParseMarkup(textStart))
                 {
                     textStart = pos;
