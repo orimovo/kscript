@@ -159,6 +159,19 @@
         "host": { "type": "string", "default": "localhost", "description": "localhost, an IP address to listen on, or * for every address." },
         "docs": { "type": "boolean", "default": false, "description": "Also serve the KScript docs, with a page about this project's routes, functions and types, on localhost while you work (like kscript serve --with-docs). Never on for compiled programs or the production environment." },
         "docs_port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 4180, "description": "The port the docs are served on. Without it, 4180, or a free port if that is in use." },
+        "https": {
+          "type": ["boolean", "object"],
+          "description": "Also serve HTTPS, on its own port next to the plain one. true uses a development certificate kscript makes for localhost (never in production); an object names your certificate. kscript serve --https and --no-https win.",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true, "description": "Serve HTTPS. False keeps the settings but turns it off." },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8443, "description": "The port HTTPS is served on: 443 for a site that faces visitors directly." },
+            "cert": { "type": "string", "description": "The certificate file, relative to kscript.json: PEM (fullchain.pem, .crt), whose certificates after the first are its chain, or PKCS#12 (.pfx, .p12). A renewed file is loaded without a restart. Without it, kscript uses a development certificate for localhost." },
+            "key": { "type": "string", "description": "The private key file of a PEM certificate (privkey.pem), relative to kscript.json. Leave it out when the key is in the certificate file." },
+            "password_env": { "type": "string", "description": "The environment variable holding the password of a .pfx/.p12 file or an encrypted PEM key." },
+            "redirect": { "type": "boolean", "default": false, "description": "Answer every plain HTTP request with a permanent redirect (308) to the same address over HTTPS." }
+          }
+        },
         "docker": {
           "type": ["boolean", "object"],
           "description": "Run kscript serve through Docker Compose. True uses the default app service and mounts the working tree for development.",

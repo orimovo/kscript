@@ -397,7 +397,8 @@ Projects pinned to an older version keep it until they run `kscript lib update`,
     "root": ".",          // the site folder, relative to kscript.json
     "port": 8080,         // --port and --host on the command line still win
     "host": "localhost",
-    "docs": true          // also serve the docs, with a page about this project (see docs/web.md)
+    "docs": true,         // also serve the docs, with a page about this project (see docs/web.md)
+    "https": { "cert": "certs/fullchain.pem", "key": "certs/privkey.pem" } // also serve HTTPS (see docs/web.md#https)
   },
   "http": {
     "middleware": ["log"],                     // routes, middleware and their settings (see docs/http.md)

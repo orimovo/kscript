@@ -141,7 +141,7 @@ namespace KScript
                     O("--no-parallel", "Run the files one at a time, in one process, even when test.parallel in kscript.json is on."),
                 },
                 Ex(("kscript test", "Runs the project's tests that a change since the last run can affect (all of them the first time)."), ("kscript test --all", "Runs every test in the project."), ("kscript test --failed", "Runs the tests that failed last time."), ("kscript test --changed master", "Runs the tests this branch's changes since master can affect."), ("kscript test --watch", "Runs the affected tests again each time you save."), ("kscript test tests/cart.test.kscript --filter total", "Runs only the tests in one file whose names contain total."), ("kscript test --compact", "Prints a PASS line for each file, and only the failed tests in full."), ("kscript test --parallel", "Runs the test files across one worker per CPU core."), ("kscript test --parallel 4", "Runs the test files across four workers.")), "testing") { Group = "run", Details = "Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests: only those that reached something that changed since they last passed, unless --all is given or CI is set. Naming files or --filter runs what you name." },
-            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler] [--no-jit]",
+            new CliCommand("serve", "kscript serve [site folder] [--docker | --no-docker] [--port 8080] [--host localhost] [--https | --no-https] [--https-port 8443] [--env name] [--no-reload] [--migrate] [--with-docs [--docs-port 4180]] [--with-worker] [--with-scheduler] [--no-jit]",
                 "Serve pages, and routes.kscript / api.kscript routes.",
                 new[]
                 {
@@ -150,6 +150,8 @@ namespace KScript
                     O("--no-reload", "Disable automatic browser reload when site source or assets change. Production and compiled sites never inject the reload script."),
                     O("--port, -p N", "The port to listen on (default 8080, or serve.port in kscript.json)."),
                     O("--host H", "The address to listen on: localhost (default), 0.0.0.0 or * for every address."),
+                    O("--https | --no-https", "Also serve HTTPS on a second port, or don't. serve.https in kscript.json sets the default and names the certificate; without one, kscript makes a development certificate for localhost."),
+                    O("--https-port N", "The port for HTTPS (default 8443, or serve.https.port in kscript.json). Implies --https."),
                     O("--env name", "The environment for $config."),
                     O("--with-docs", "Also serve the docs on localhost, with a page about this project: its conventions, routes, and the functions, types and constants its scripts declare. serve.docs in kscript.json turns it on by default; --no-docs turns it off. Never for compiled programs or the production environment."),
                     O("--docs-port N", "The port for the docs (default 4180, or a free one if that is in use)."),
@@ -157,7 +159,7 @@ namespace KScript
                     O("--with-scheduler", "Also run the schedule file's tasks at their times, as kscript schedule work does, while the server runs."),
                     O("--no-jit | --jit", "Serve from the installed kscript instead of the JIT runtime. The release kscript hands the server to the JIT runtime (downloaded the first time), whose compiler makes busy routes several times faster; \"jit\": false in kscript.json or KSCRIPT_JIT=0 does the same as --no-jit."),
                 },
-                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work."), ("kscript serve --with-worker --with-scheduler", "Also runs the scheduled tasks, and a worker for the jobs they dispatch.")), "web") { Group = "web" },
+                Ex(("kscript serve", "Serves the project on http://localhost:8080, reloading as you save."), ("kscript serve site --port 3000", "Serves the site folder on port 3000."), ("kscript serve --https", "Also serves https://localhost:8443, with a development certificate unless serve.https names one."), ("kscript serve --with-docs", "Also serves these docs, with a page about your project, on a second port."), ("kscript serve --with-worker", "Also runs a queue worker, so queued jobs run while you work."), ("kscript serve --with-worker --with-scheduler", "Also runs the scheduled tasks, and a worker for the jobs they dispatch.")), "web") { Group = "web" },
             new CliCommand("worker", "kscript worker [--connection name] [--queue a,b] [--concurrency n] [--once] [--stop-when-empty] [--max-jobs n] [--max-time 1h] [--sleep 1s]",
                 "Run queued jobs until stopped. Ctrl+C lets the running jobs finish first.",
                 new[]
