@@ -157,7 +157,15 @@ namespace KScript.Runtime
             return Shapes.Convert(interpreter, value, type, $"The '{Node.Parameters[index].Name}' argument", Closure, Context.Module);
         }
 
-        public object Call(CallContext call) => Ownership.Share(CallShared(call));
+        public object Call(CallContext call)
+        {
+            try
+            {
+                return Ownership.Share(CallShared(call));
+            }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
+        }
 
         private object CallShared(CallContext call)
         {
@@ -215,6 +223,16 @@ namespace KScript.Runtime
         /// </summary>
         internal bool TryCallPlain(Interpreter interpreter, object[] args, out object result)
         {
+            try
+            {
+                return TryCallPlainCore(interpreter, args, out result);
+            }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
+        }
+
+        private bool TryCallPlainCore(Interpreter interpreter, object[] args, out object result)
+        {
             result = null;
             if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
             FastBlocks.LambdaBody body = plainBody;
@@ -249,6 +267,16 @@ namespace KScript.Runtime
         /// calling fn(item) or fn(item, index) for each item of a list. The frame is used again by the next call.
         /// </summary>
         internal bool TryCallPlain(Interpreter interpreter, object first, object second, int count, out object result)
+        {
+            try
+            {
+                return TryCallPlainCore(interpreter, first, second, count, out result);
+            }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
+        }
+
+        private bool TryCallPlainCore(Interpreter interpreter, object first, object second, int count, out object result)
         {
             result = null;
             if (interpreter.Options.Debugger != null || Timing.Timings.Recorder != null) return false;
@@ -465,6 +493,8 @@ namespace KScript.Runtime
             catch (ReturnSignal r) { return Ownership.Share(Returned(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
             finally { timing?.Leave(); }
         }
 
@@ -544,6 +574,8 @@ namespace KScript.Runtime
             catch (ReturnSignal r) { return Ownership.Share(ReturnedDirect(r.Value)); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
         }
 
         /// <summary>Whether a typed body's number is one the return type takes as it is; anything else the usual way checks.</summary>
@@ -585,6 +617,8 @@ namespace KScript.Runtime
             catch (ReturnSignal r) { return CheckReturn(r.Value, scope); }
             // A break or continue acts on a loop in this function, never on the caller's.
             catch (ControlSignal signal) when (signal is BreakSignal or ContinueSignal) { throw Interpreter.OutsideLoop(signal, Module); }
+            // Never true: notes the call in the error's call chain.
+            catch (Exception ex) when (CallChain.Leaving(ex, this)) { throw; }
             finally { timing?.Leave(); }
         }
 

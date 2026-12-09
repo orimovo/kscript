@@ -52,7 +52,7 @@ kscript hello.kscript
 - **Mistakes caught before anything runs.** Unknown names, bad arguments, missing imports and syntax errors are reported before the first line runs, and each error says what to write instead.
 - **An editor that understands your code.** Completion, hover docs, rename, go to definition and inlay hints, driven by the same definitions the interpreter uses, so the editor never disagrees with what runs.
 - **Batteries included, loaded only when used.** Files, HTTP, databases, sign-in, queues, mail, documents and desktop UI come as packages. A script imports only what it needs.
-- **One binary, every OS.** A native program that needs no .NET and starts in milliseconds. The same script behaves the same on all three platforms.
+- **One binary, every OS.** A native program with nothing else to install, which starts in milliseconds. The same script behaves the same on all three platforms.
 - **Tools built in.** `kscript make`, `test`, `check`, `fmt`, `serve`, `compile`, `debug` and `docs` all come with the language.
 
 ## Install

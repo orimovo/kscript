@@ -123,7 +123,7 @@ public class TestCommandTests
     {
         using var site = new TempSite(("a.test.ks.xml", "<kscript><test name=\"t\" /></kscript>"));
         TestFileResult file = TestRunner.RunFile(Path.Combine(site.Root, "a.test.ks.xml"), new TestRunSettings { BaseDirectory = site.Root }, _ => throw new InvalidOperationException("reporter broke"));
-        Assert.Equal("InvalidOperationException: reporter broke", file.Error);
+        Assert.Equal("Error: reporter broke", file.Error);
     }
 
     [Fact]

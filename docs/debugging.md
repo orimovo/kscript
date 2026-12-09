@@ -307,7 +307,7 @@ debug> w
 
 A breakpoint on a blank line or a comment moves down to the next statement, as in the editor. An error pauses the script where it is thrown, with its message, so you can print the variables that led to it. The script's own output prints in the terminal between the stops. Since the terminal's input is for the debugger's commands, the script reads none: `@ask()` gets nothing back.
 
-To see the .NET exception and stack trace behind an error, which `--debug` showed before it ran the debugger, use `--stack-trace`.
+To list every call behind an error, not only the innermost eight, use `--stack-trace` (it was `--debug` before `--debug` ran the debugger).
 
 ## Other editors
 
