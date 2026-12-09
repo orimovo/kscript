@@ -427,6 +427,5 @@
 "zNAxQkWUfe6x51-gFX0-qP":"<code>@logout(everywhere?)</code> termina la sessione e rimuove il suo cookie. <code>everywhere: true</code> termina le sessioni dell'utente su tutti i dispositivi.",
 "zV5Ja8HbbvILZ27ZfVK1id":"<a href=\"../../guide/auth/introduction.html\" aria-current=\"page\">Introduzione</a>",
 "zn-q_Z3hFV1OTcmREEhcN1":"<code>true</code> sposta le righe dei modelli <a href=\"#guests-and-owners\">Ownable</a> di un ospite sul suo account quando accede.",
-"zpvQvvruQFX99FLwYvwLId":"Membro",
 "zqZ58W3MFYfEg4ijWGfbnD":"<code>@users()</code> è l'elenco degli utenti dell'app. Sono conservati come file JSON nella cartella dati dell'app (vedi <a href=\"../guide/storage.html\">Cartelle dell'app</a>), oppure in <code>http.auth.folder</code>, oppure in un modello (vedi <a href=\"#users-in-a-model\">Utenti in un modello</a>)."
 }

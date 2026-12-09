@@ -128,6 +128,7 @@ namespace KScript.Runtime
             // The value in another form, worked out each time (like to_text and to_json).
             ["base64->decode"] = "decodes the text",
             ["card->reveal"] = "gives the whole number, which is hidden everywhere else",
+            ["key->pem"] = "gives the private key's text, which is hidden everywhere else",
             ["color->css"] = "the colour written for CSS",
             ["color->hex"] = "the colour written as #rrggbb",
             ["color->rgb"] = "the colour as a list of three numbers",

@@ -20,7 +20,6 @@
 "1ZcDxtaspaI-blIh5TA5Ht":"用户有一个 <code>email_verified_at</code> 字段，<code>null</code> 直到他们完成验证。KScript.Auth 附带的 <code>User</code> 模型中该字段为 <code>email_verified_at?: date</code>。如果你在它有该字段之前就发布了 <code>User</code>，请在你的副本中添加该行，然后运行 <code>kscript db diff</code> 以生成迁移文件。",
 "1c8z7pACirDxBOWnpNrRK4":"用户在提供方处退出登录后，提供方把他们送往的地址。",
 "22l5oaER3_PO4MEos9-iv1":"为会话分配新的 ID，并保留相同的值。<code>@login</code> 会自动完成此操作。",
-"299K5HLpSY3RK3dlNG0ghy":"成员",
 "2DmWO-f8JVNFk39zutPi8T":"该组件在<code>construct</code>中列出其输入，因此<code>kscript check</code>会报告传入其他内容的页面：",
 "2P4gKnMbc8ZdpVpBqix6nn":"页面中的脚本会改用 <code>X-CSRF-Token</code> 请求头发送 <code>@csrf_token()</code>。实时组件的操作无需字段：每个操作都带有一个用会话的 CSRF 令牌签名的证明。缺少正确令牌的请求会收到 <code>419 Page Expired</code>。API 路由不做此检查，因为它们使用令牌而非 Cookie；仅带 Bearer 令牌而没有 Cookie 的请求也不做检查。要关闭此检查，请将 <code>http.auth.csrf</code> 设为 <code>false</code>。",
 "2pdCGLXEPSLtVkc1askg81":"可以注册和使用通行密钥的公共 HTTPS 源。本地开发时接受带可选端口的 <code>http://localhost</code>。",
