@@ -1,0 +1,32 @@
+fn shout(text: string): string => $text->upper()
+
+describe(name: 'Strings inside a { }') {
+  test(name: 'a double-quoted argument inside a { } fills in its own braces') {
+    $title = 'Glider'
+    expect("Pattern: { @shout("the {$title}") }.", same: 'Pattern: THE GLIDER.')
+  }
+
+  test(name: 'the outer string carries on after the inner one ends') {
+    $size = 5
+    $edges = 2
+    expect("[{ "{$size}, edges {$edges}"->pad(12) }]", same: '[5, edges 2  ]')
+  }
+
+  test(name: 'each branch of a choice can be its own filled-in string') {
+    $count = 3
+    expect(
+      "{ $count == 1 ? 'one cell' : "{$count} cells" } alive",
+      same: '3 cells alive'
+    )
+  }
+
+  test(name: 'a quote inside single quotes in a { } is just a character') {
+    $mark = '"'
+    expect("{ $mark == '"' ? 'quote' : 'other' }", same: 'quote')
+  }
+
+  test(name: 'escaped quotes and doubled braces outside the { } work as before') {
+    $name = 'Ada'
+    expect("\"{ @shout("{$name}") }\" {{kept}}", same: '"ADA" {kept}')
+  }
+}
