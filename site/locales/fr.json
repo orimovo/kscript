@@ -215,7 +215,7 @@
     "results": "Tous les résultats du test",
     "server": "Serveur",
     "memory": "Mémoire",
-    "table_key": "Requêtes par seconde, avec sous chaque chiffre le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient ensemble tous les processus du serveur à la fin du test, avec le nombre de processus en dessous : KScript est un seul processus, tandis que Node.js en cluster lance un processus de travail par cœur, plus celui qui les démarre. « Meilleur » signale dans chaque colonne le plus de requêtes par seconde, le temps au 99e centile le plus bas et la mémoire la plus faible.",
+    "table_key": "Requêtes par seconde, avec sous chaque chiffre le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient ensemble tous les processus du serveur à la fin du test, avec le nombre de processus en dessous : KScript est un seul processus, tandis que Node.js en cluster lance un processus de travail par cœur, plus celui qui les démarre. Plus la teinte est foncée, meilleur est le chiffre dans sa colonne : plus de requêtes par seconde, un temps au 99e centile plus bas ou moins de mémoire.",
     "how": "Comment il a été lancé",
     "when": "Date",
     "machine": "Machine",
@@ -229,7 +229,6 @@
       "cluster": "un processus par cœur",
       "single": "un processus"
     },
-    "best": "Meilleur",
     "processes_one": "1 processus",
     "processes_many": "{count} processus"
   }
