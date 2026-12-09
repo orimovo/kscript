@@ -909,7 +909,29 @@ An error nothing catches is printed as a KScript error, with where it happened a
    ERROR  app.kscript:2:11: Name: Unknown command @nope().
 ```
 
-kscript shows every failure this way, in scripts, `kscript serve` error pages and all the other commands, never as a .NET exception. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on), and one kscript didn't expect is an `Internal` error, which is a bug worth [reporting](https://github.com/orimovo/kscript/issues). To see the .NET exception and stack trace behind an error, run with `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or set `KSCRIPT_STACK_TRACE=1`, which also works for `kscript serve` and compiled programs.
+When the error happened inside a function, the lines under it say which calls led there, innermost first, each with the function it left and where that function was called from. A function that calls itself is one line with how many times:
+
+```kscript
+fn average(scores: list): number {
+  $total = $scores->sum()
+  return $total / $scores->count()   // fails when a class has no scores
+}
+
+fn report(classes: list): list => $classes->map(fn(class) => @average($class))
+
+echo @report([[4, 6], []])
+```
+
+```text
+   ERROR  app.kscript:3:28: Math: Division by zero in '$total / $scores->count()'.
+          in @average(), called at app.kscript:6:62
+          in fn(class), called by ->map() at app.kscript:6:45
+          in @report(), called at app.kscript:8:6
+```
+
+The first line is where it broke; `@average()` was called from the callback on line 6, which `->map()` called for each class, and `@report()` was called on line 8. An error lists the innermost eight calls and counts the rest; `--stack-trace` (before the script's path: `kscript --stack-trace app.kscript`) or `KSCRIPT_STACK_TRACE=1` lists them all, which also works for `kscript serve` and compiled programs.
+
+kscript shows every failure this way, in scripts, `kscript serve` error pages, `kscript test` and all the other commands. A failure that comes from the computer rather than the script gets the error type that fits (`FileNotFound`, `Access`, `IO`, `Network` and so on). One kscript didn't expect is an `Internal` error: a bug in kscript, not in the script. It still says where in the script it happened and which built-in failed (`->at() failed: an index was past the end of a list.`), and it saves a crash report, a text file in `~/.kscript/crash-reports` (`%LOCALAPPDATA%\kscript\crash-reports` on Windows) that the message names, to attach when you [report it](https://github.com/orimovo/kscript/issues).
 
 ### Throw where a value goes
 
@@ -1446,9 +1468,9 @@ for _file in $files {
 
 ## How scripts run
 
-kscript compiles each block of statements the first time it runs, so a loop or a function called many times runs as .NET code rather than being read again on every pass. Inside a function body or a loop body, the variables the block declares are kept in numbered slots instead of a scope, which is what makes number-heavy code (a knapsack, a grid search, a simulation) several times faster. A body with a loop, or one that has run 64 times, is then compiled again into a single .NET method, so a tight loop over numbers runs about twice as fast again. A loop in that method whose work is numbers and lists (arithmetic, comparisons, reading and setting list items, `if`, `while` and `for` over a range) also gets a second copy that takes its variables to be exactly that, which is several times faster still; the moment a value turns out to be something else, the loop carries on in the general copy from the same statement. The installed kscript is a native program, which can't make .NET methods as it runs, so there the busy shapes are typed instead: a function whose body only works out a number, such as `fib`, and a loop over a range whose statements are number sums, comparisons and list items, keep every number unboxed and call each other directly, and anything they can't answer is handed to the general way one statement at a time. A function that passes `fn(x) => ...` to a method such as `->map()` keeps its slots too, as long as each variable the callback reads is set once, before the callback is made. A loop over a range such as `0..1000000` counts through it without making the list. Nothing about a script changes: the same values, the same errors at the same line and column, and the debugger still steps through every statement, because a debugged script is always interpreted.
+kscript compiles each block of statements the first time it runs, so a loop or a function called many times runs as compiled code rather than being read again on every pass. Inside a function body or a loop body, the variables the block declares are kept in numbered slots instead of a scope, which is what makes number-heavy code (a knapsack, a grid search, a simulation) several times faster. A body with a loop, or one that has run 64 times, is then compiled again into a single piece of machine code, so a tight loop over numbers runs about twice as fast again. A loop in that method whose work is numbers and lists (arithmetic, comparisons, reading and setting list items, `if`, `while` and `for` over a range) also gets a second copy that takes its variables to be exactly that, which is several times faster still; the moment a value turns out to be something else, the loop carries on in the general copy from the same statement. The installed kscript is a native program, which can't make machine code as it runs, so there the busy shapes are typed instead: a function whose body only works out a number, such as `fib`, and a loop over a range whose statements are number sums, comparisons and list items, keep every number unboxed and call each other directly, and anything they can't answer is handed to the general way one statement at a time. A function that passes `fn(x) => ...` to a method such as `->map()` keeps its slots too, as long as each variable the callback reads is set once, before the callback is made. A loop over a range such as `0..1000000` counts through it without making the list. Nothing about a script changes: the same values, the same errors at the same line and column, and the debugger still steps through every statement, because a debugged script is always interpreted.
 
-A few environment variables exist to compare them, for example when reporting a bug that only shows up in one of them: `KSCRIPT_INTERPRET=1` turns compilation off, `KSCRIPT_NO_REGIONS=1` compiles but keeps every variable in a scope, `KSCRIPT_NO_TREES=1` keeps slots but never makes the single .NET method, `KSCRIPT_NO_LOOPS=1` makes the method without the second copy of its loops, and `KSCRIPT_NO_TYPED_LOOPS=1` runs loops over a range without their typed statements.
+A few environment variables exist to compare them, for example when reporting a bug that only shows up in one of them: `KSCRIPT_INTERPRET=1` turns compilation off, `KSCRIPT_NO_REGIONS=1` compiles but keeps every variable in a scope, `KSCRIPT_NO_TREES=1` keeps slots but never makes the single piece of machine code, `KSCRIPT_NO_LOOPS=1` makes it without the second copy of its loops, and `KSCRIPT_NO_TYPED_LOOPS=1` runs loops over a range without their typed statements.
 
 ## Writing portable scripts
 

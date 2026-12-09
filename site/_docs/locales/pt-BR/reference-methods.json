@@ -2159,6 +2159,7 @@
 "fhgzoEi6e76n5oZJf0aMEY":"O dia do mês.",
 "fjYg71IoX9fqm5A_JFHcJ6":"Métodos que recebem uma função a chamam uma vez para cada item. A função recebe o item primeiro e, se você pedir, o índice do item em segundo: <code>fn(drink) =&gt; ...</code> ou <code>fn(drink, index) =&gt; ...</code>. A dica no editor mostra o que um método passa, como <code>-&gt;reduce(fn(total, item), initial?)</code>. Quando você quer apenas um campo ou método de cada item, escreva com um ponto em vez de uma função completa: <code>-&gt;map(.name)</code> equivale a <code>-&gt;map(fn(person) =&gt; $person.name)</code>, e <code>-&gt;filter(.is_empty())</code> equivale a <code>-&gt;filter(fn(text) =&gt; $text-&gt;is_empty())</code>.",
 "fjqYB5TPJZcqj_eBnFoiCW":"<a href=\"#m-sha1\">-&gt;sha1</a>",
+"fmRQ1_hF6j7bVFRbX8lbF8":"Formata o número com um formato numérico (N0 por padrão: 1,234; N2 para duas casas decimais, 0.00 ou #,##0 como modelo).",
 "fo6yYbka5oINknIcBL6XlC":"<a href=\"#m-union\">-&gt;união</a>",
 "fov-2AmjyJYA9ZRDJo8W6d":"<code>-&gt;format(amount)</code> escreve um valor nesta moeda, com seu símbolo e o número de casas decimais que a moeda usa. Use-o para preços mostrados a uma pessoa quando você tem um número simples, e não um valor monetário:",
 "fp7Mi_XAQLEcsVMY1UK9nP":"<a class=\"anchor\" href=\"#m-map\">#</a><code><span class=\"recv\">set</span>-&gt;<span class=\"name\">map</span>(<span class=\"param\">fn(item)</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/set.html\">set</a></span>",

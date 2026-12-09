@@ -72,6 +72,18 @@ namespace KScript.Runtime
         /// <summary>The error that led to this one: <c>NotFound(id: 1, cause: $err)</c>.</summary>
         public KScriptException Cause => InnerException as KScriptException;
 
+        private List<CallFrame> frames;
+
+        /// <summary>
+        /// The calls the error came up through, innermost first: each function it left and where that was called from.
+        /// Empty for an error outside any function.
+        /// </summary>
+        public IReadOnlyList<CallFrame> CallChain => (IReadOnlyList<CallFrame>)frames ?? Array.Empty<CallFrame>();
+
+        internal CallFrame LastFrame => frames is { Count: > 0 } ? frames[^1] : null;
+
+        internal void AddFrame(CallFrame frame) => (frames ??= new List<CallFrame>()).Add(frame);
+
         /// <summary>Extra fields from &lt;throw&gt;, available on the caught error value.</summary>
         public ScriptMap Fields { get; } = new ScriptMap();
 

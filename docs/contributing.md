@@ -14,11 +14,17 @@ dotnet test KScript.sln
 dotnet run --project KScriptApp -- "path/to/script.xml"
 ```
 
-To build a single-file `kscript` binary for your machine:
+To build the native `kscript` a release ships, you also need a C++ toolchain for Native AOT: `clang` and `zlib1g-dev` on Linux, Xcode on macOS, or Visual Studio's C++ tools on Windows. Then publish for your platform:
 
 ```sh
-dotnet publish KScriptApp -c Release -r osx-arm64 --self-contained \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
+dotnet publish KScriptApp -c Release -r osx-arm64 -p:PublishAot=true -o out    # every command
+```
+
+That builds the whole of kscript as one binary, named `KScript`. To lay it out as a release does, publish `KScriptLean` too, then name it `kscript` and the first one `kscript-full`:
+
+```sh
+dotnet publish KScriptLean -c Release -r osx-arm64 -p:PublishAot=true -o lean   # plain scripts
+mv out/KScript out/kscript-full && cp lean/KScriptLean out/kscript
 ```
 
 ## Repository layout

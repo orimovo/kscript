@@ -1,6 +1,5 @@
 {
 "-0Rw40UK-zfuBcE-Xm4Oj-":"ヒット回数は、その行が指定回数到達したときにスクリプトを一時停止させます。同じボックスで<strong>ヒット回数</strong>を選びます。<code>3</code>(または<code>&gt;= 3</code>)は3回目とそれ以降の毎回で一時停止し、<code>== 3</code>は3回目のみ、<code>&gt; 3</code>は4回目以降、<code>% 3</code>は3回ごとに一時停止します。条件とヒット回数の両方があるブレークポイントは、条件が成り立った回数のみを数えます。",
-"-67RdHD91gvqWPjWzlaikK":"<code>--debug</code>が デバッガーを起動する前に表示した、エラーの背後にある .NET 例外とスタックトレースを確認するには、<code>--stack-trace</code>を使用してください。",
 "-N269rp0Pg2rmzorstXUs5":"<a href=\"../../guide/debugging/launchjson.html\" aria-current=\"page\">launch.json</a>",
 "-TDnTsQF9TlkJeO1gdPTxc":"スクリプトが実行されるフォルダーです。省略した場合は、スクリプト自身のフォルダーになります。",
 "-lNtNJg6xX4hZbnC7T5Eoj":"バスケットスクリプトを <code>--break 11</code> で実行します。<code>line_total()</code> に入って、計算結果を出力します。",
@@ -64,6 +63,7 @@
 "OopovFrkbW7kaBLAomr8Vo":"ブレークポイントは、その行が実行される直前でスクリプトを一時停止させます。行番号の横の余白をクリックすると追加され、赤い点を再度クリックすると削除されます。F9キーも、カーソルのある行に対して同じ操作をします…",
 "OsknikOsv2EBF40BI6jvNF":"<a href=\"../../guide/debugging/other-editors.html\">他のエディター</a>",
 "PMMoRt9LGkSL1goSvzxEpG":"<a href=\"../guide/debugging/starting-the-debugger.html\">デバッガーの開始</a>",
+"PeeLjskRQ0iPnyMtNUUs0q":"エラーの背後にあるすべての呼び出しを、内側の 8 件だけでなく表示するには <code>--stack-trace</code> を使います（<code>--debug</code> がデバッガーを起動するようになる前は <code>--debug</code> でした）。",
 "PuXKPO6v2sBcOJ-uY8uCwj":"<code>=&gt;</code> で書かれた1行の関数(例: <code>fn(price) =&gt; $price * 1.2</code>)には一時停止できる行がないため、ステップ実行では関数全体が一度に実行されます。",
 "QZn6hnpYfm6JFjcbo2uqlV":"<a href=\"../guide/debugging/pausing-on-errors.html\">エラーでの一時停止</a>",
 "QhKuYXOigcUfXw-BXIWyck":"<a href=\"../guide/debugging/other-editors.html\">他のエディター</a>",
