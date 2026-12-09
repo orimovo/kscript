@@ -302,6 +302,8 @@ namespace KScript.Pages
 
             private CancellationTokenSource aborted;
             private volatile bool closed, stopRequested;
+            // A request was refused before it was read to its end, so closing reads what is left first (LingerAsync).
+            private bool refused;
             private bool keepAlive;
 
             // A GET that asked to switch protocols (Connection: Upgrade with an Upgrade header, such as a WebSocket), and
@@ -376,7 +378,43 @@ namespace KScript.Pages
                 {
                     try { await Task.WhenAny(watch, Task.Delay(2000)).ConfigureAwait(false); } catch { }
                 }
+                else if (refused && !stopRequested)
+                {
+                    await LingerAsync().ConfigureAwait(false);
+                }
                 Abort();
+            }
+
+            /// <summary>
+            /// After a refused request the client may still be sending it (headers past the limit, a body too large):
+            /// closing with its bytes unread would reset the connection, and the client could lose the answer before
+            /// reading it (Windows always does). So what still comes is read and dropped, until the client closes its
+            /// side, for at most a second and <see cref="MaxDrainBytes"/>.
+            /// </summary>
+            private async Task LingerAsync()
+            {
+                // Its own buffer: a read still waiting when time is up ends only once the socket closes, after the
+                // connection's buffers have gone back to the pool.
+                byte[] scratch = new byte[4096];
+                long until = Environment.TickCount64 + 1000;
+                long dropped = 0;
+                try
+                {
+                    while (dropped < MaxDrainBytes)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (left <= 0) return;
+                        Task<int> read = SocketReceiveAsync(scratch, default).AsTask();
+                        if (await Task.WhenAny(read, Task.Delay((int)left)).ConfigureAwait(false) != read) return;
+                        int count = await read.ConfigureAwait(false);
+                        if (count <= 0) return;
+                        dropped += count;
+                    }
+                }
+                catch
+                {
+                    // The client has gone: nothing left to protect.
+                }
             }
 
             public override void Stop()
@@ -914,6 +952,7 @@ namespace KScript.Pages
             private BadHttpRequestException TooLarge()
             {
                 keepAlive = false;
+                refused = true;
                 return new BadHttpRequestException("Request body too large.", 413);
             }
 
@@ -1664,6 +1703,7 @@ namespace KScript.Pages
             {
                 ResetResponse();
                 keepAlive = false;
+                refused = true;
                 StatusCode = status;
                 responseHeaders.ContentLength = 0;
                 await StartResponseAsync(final: true).ConfigureAwait(false);
