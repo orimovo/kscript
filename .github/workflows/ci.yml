@@ -181,6 +181,16 @@ jobs:
           path: ${{ runner.temp }}/kscript-linux-release.tar
           retention-days: 1
 
+      # The trim and AOT analyzers the Native AOT publish runs (IL2026, IL3050...), on every project kscript is built
+      # from. A pull request doesn't publish AOT, so without this a call that needs runtime code (JsonArray.Add<T>)
+      # passed its own checks and broke every merge-queue batch after it. A build, not a publish: no native compile.
+      # After the upload, so the jobs waiting for the build don't wait for this too.
+      - name: Trim and AOT analyzers
+        run: |
+          for app in KScriptApp/KScriptApp.csproj KScriptLean/KScriptLean.csproj; do
+            dotnet build "$app" --configuration Release --runtime linux-x64 -p:PublishAot=true -p:TrimmerSingleWarn=false
+          done
+
       # A build that fails fails the run, so stop the train's Windows, macOS and AOT jobs now (.github/scripts/stop-run.sh).
       - name: Stop the run
         if: failure()
