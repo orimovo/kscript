@@ -1453,6 +1453,13 @@ namespace KScript.Runtime
             if (++steps >= stepStop) StepCheck();
         }
 
+        /// <summary><see cref="Step"/> <paramref name="count"/> times, with one check.</summary>
+        internal void Step(int count)
+        {
+            steps += count;
+            if (steps >= stepStop) StepCheck();
+        }
+
         /// <summary>
         /// <see cref="Step"/> when no check is due, which is nearly always; false, with nothing counted, when one is, so the
         /// caller takes <see cref="Step"/> where it can place what the check throws.

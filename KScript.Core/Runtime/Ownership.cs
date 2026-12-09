@@ -103,6 +103,8 @@ namespace KScript.Runtime
         {
             // Numbers, text and flags first: asking an object for an interface it lacks walks its interfaces.
             if (value is double or string or bool) return value;
+            // A plain map or list owns nothing either, and the exact type is one compare where the interface is a walk.
+            if (value != null && (value.GetType() == typeof(ScriptMap) || value.GetType() == typeof(List<object>))) return value;
             if (value is IOwned owned && owned.Owner != null) owned.Owner = Shared;
             return value;
         }

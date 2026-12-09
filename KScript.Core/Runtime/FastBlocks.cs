@@ -62,7 +62,12 @@ namespace KScript.Runtime
             public double D;
 
             /// <summary>The variable's value, or <see cref="Unset"/>.</summary>
-            public readonly object Value => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber ? ScopeVariables.Read(O) : O;
+            public readonly object Value
+            {
+                // Read for every variable a compiled body names: a call for each cost more than the read.
+                [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+                get => O == Number ? Boxes.Of(D) : O is ScopeVariables.OwnedList or ScopeVariables.OwnedText or ScopeVariables.OwnedNumber ? ScopeVariables.Read(O) : O;
+            }
         }
 
         /// <summary>In a <see cref="Cell"/>: the value is the number beside it.</summary>
@@ -2225,7 +2230,12 @@ namespace KScript.Runtime
                 case 1:
                 {
                     int c = candidates[0];
-                    return env => env.Slots[c].Value is var value && value != Unset ? value : outer(env);
+                    return env =>
+                    {
+                        // A number or text in its slot is the value itself: the usual read, asked nothing else.
+                        object o = env.Slots[c].O;
+                        return o is double or string ? o : SlotOrOuter(env, c, outer);
+                    };
                 }
                 default:
                     return env =>
@@ -2239,6 +2249,8 @@ namespace KScript.Runtime
                     };
             }
         }
+
+        private static object SlotOrOuter(Env env, int c, Expr outer) => env.Slots[c].Value is var value && value != Unset ? value : outer(env);
 
         /// <summary>"Text with { $values }", as the interpreter's FillIn: each part, made text, in turn.</summary>
         private Expr FillIn(Template template, EvalContext ctx, Lex lex)

@@ -215,7 +215,13 @@ namespace KScript.Runtime
                 List<object> items = L(t);
                 ICallable fn = c.Fn(0);
                 var mapped = new List<object>(items.Count);
-                for (int i = 0; i < items.Count; i++) mapped.Add(Apply(c, fn, items[i], i));
+                // A plain lambda is made ready once for the whole list, rather than asked the same questions for each item.
+                Lambda.PlainRun run = fn is Lambda lambda ? lambda.StartPlainRun(c.Interpreter) : null;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    object item = items[i];
+                    mapped.Add(run != null && Lambda.PlainRun.Takes(item) ? run.Call(item, i) : Apply(c, fn, item, i));
+                }
                 return mapped;
             });
             p.Method(l, "flat_map", "fn(item, index?)", "Maps each item, then spreads each result list by one level.", l, (t, c) =>

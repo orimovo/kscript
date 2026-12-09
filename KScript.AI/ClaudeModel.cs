@@ -122,6 +122,7 @@ namespace KScript.AI
                 HttpResponseMessage response;
                 try
                 {
+                    KScript.Runtime.ServeLoad.Waiting();
                     response = http.Send(Message(connection, body), cancellation);
                 }
                 catch (HttpRequestException) when (attempt < connection.MaxRetries)
