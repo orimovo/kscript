@@ -747,7 +747,9 @@ namespace KScript.Pages
         {
             if (batched != null)
             {
-                batched.Request(LogClock.Now(), request.Method, request.Path.Value, request.QueryString.Value, took, status);
+                // As the path is written in a URL (percent-encoded), as `Path + QueryString` gives it: a decoded path could
+                // put spaces or direction marks from the URL into the log and make a line look like something else.
+                batched.Request(LogClock.Now(), request.Method, request.Path.ToUriComponent(), request.QueryString.ToUriComponent(), took, status);
                 return;
             }
             LogRequest(requests, request.Method, LogText(request.Path + request.QueryString), took, status);

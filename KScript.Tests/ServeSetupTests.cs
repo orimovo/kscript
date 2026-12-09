@@ -148,6 +148,17 @@ public class ServeSetupTests
         Assert.Equal(expected.ToString(), target.ToString());
     }
 
+    [Fact]
+    public void A_logged_path_is_written_as_in_a_url()
+    {
+        // Spaces and direction marks from a decoded path stay percent-encoded in the log, as `Path + QueryString` gives them.
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        request.Path = "/a b\u202Ec";
+        request.QueryString = new Microsoft.AspNetCore.Http.QueryString("?q=1");
+        Assert.Equal("/a%20b%E2%80%AEc", request.Path.ToUriComponent());
+        Assert.Equal(request.Path + request.QueryString, request.Path.ToUriComponent() + request.QueryString.ToUriComponent());
+    }
+
     [Theory]
     [InlineData(false, 200, 3)]
     [InlineData(true, 200, 0)]
