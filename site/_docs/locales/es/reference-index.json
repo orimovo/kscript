@@ -156,6 +156,7 @@
 "A2NZN_WHR0AXrrsQ2N7hLX":"Si se establece en full, el error con el que se detiene un script indica su archivo con la ruta completa, para que un editor que ejecuta scripts…",
 "A4TcTTxabi6RbhSJOZltYb":"ajuste de kscript.json",
 "AN157KGn7KTK8ADvTGI04d":"Un grafo nuevo con el nodo añadido, aún sin aristas. Con x: e y:, el nodo se coloca ahí, como lee…",
+"ANz5NUKhHuy6qSmjJvL0b8":"Con 0, kscript serve responde cada petición en el pool de hilos, como hace en macOS y Windows, en lugar…",
 "AP4uPXs8mwgI3Qw3ZzP6gi":"método de random_generator",
 "ARNdEaRdzxlUacVluigG-h":"El nombre de la cookie de sesión.",
 "Ad5emfMBhQTdOLn8vbveUe":"Los elementos unidos en un texto (', ' por defecto).",

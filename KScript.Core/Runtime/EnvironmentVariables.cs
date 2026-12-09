@@ -46,6 +46,7 @@ namespace KScript.Runtime
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
         public const string TestWorker = "KSCRIPT_TEST_WORKER";
+        public const string ServeLoops = "KSCRIPT_SERVE_LOOPS";
 
         /// <summary>The headings of the docs page, in order.</summary>
         public static readonly string[] Areas = { "Running scripts", "Serving and Docker", "Projects and data", "Language models", "Installing and updating", "Terminal output" };
@@ -101,6 +102,9 @@ namespace KScript.Runtime
             new Variable(Secret, "Serving and Docker", "a new random key each time kscript starts",
                 "The app's secret: `kscript serve` signs live pages and components with it, and `@signed_url()`, `@encrypt()` and `@decrypt()` use keys made from it. Set it to a long random value so pages already open, signed links and encrypted values keep working after a restart, and so every server behind a load balancer accepts them.",
                 "KSCRIPT_SECRET=\"$(openssl rand -hex 32)\" kscript serve", "/guide/components"),
+            new Variable(ServeLoops, "Serving and Docker", "on Linux, `kscript serve` answers quick requests on one event loop per core",
+                "Set to `0` and `kscript serve` answers every request on the thread pool, as it does on macOS and Windows, instead of on its event loops. Requests that wait on a database server or another site move to the thread pool by themselves, so this is only for comparing the two.",
+                "KSCRIPT_SERVE_LOOPS=0 kscript serve", "/guide/web"),
             new Variable(ServeInDocker, "Serving and Docker", "`kscript serve` hands over to Docker when the project has a Compose file",
                 "Tells `kscript serve` it is already inside a container, so it starts the web server instead of handing over to Docker. The Dockerfiles `kscript make docker` writes set it. Set it yourself in a custom image that runs `kscript serve`.",
                 "docker run -e KSCRIPT_SERVE_IN_DOCKER=1 my-app kscript serve", "/guide/projects"),

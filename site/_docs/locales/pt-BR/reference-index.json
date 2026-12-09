@@ -540,6 +540,7 @@
 "ZOrD7hl4OC0FXeQwiqmuTa":"Executa o handle do trabalho agora, aqui, sem uma fila. Os erros chegam a quem chamou.",
 "ZP3Zf4oGTZe1u_qT2lNS9d":"A pasta onde o script de instalação coloca o kscript. O binário vai para a pasta bin dela.",
 "Z_kk3g_ck3v7-YapfnM4Sz":"comando em KScript.Test",
+"ZiPs84CKL62uyLMEukBREx":"Com 0, o kscript serve responde a cada requisição no pool de threads, como faz no macOS e no Windows, em vez…",
 "Zk5RGvDeXdkB-Qz9iUiIC1":"Dentro de um &lt;type&gt;: a função é o que um operador faz com os registros do tipo, e seu nome é esse operador: ope…",
 "ZkeFrzUgeTfu3r2dXjwdv_":"O valor dividido em esta quantidade de partes que somam exatamente o total: GBP 10.00 em 3 é GBP 3.34, GBP 3.33 e GBP…",
 "ZmXUeD_M4jXzsCN5pApmD4":"Interrompe a requisição com um código de erro, como @abort(404) ou @abort(403, 'Somente administradores').",

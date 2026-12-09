@@ -752,6 +752,7 @@
 "osYMhLdv-H5vtQgwBo4K42":"Le dépôt GitHub dont se servent les scripts d'installation, kscript update , kscript version , kscript compile et kscript ide…",
 "p-9h0q60JK0s8HHyMmb1XW":"S'exécute encore et encore, aussi souvent que l'indique @every : &lt;p @on-tick(increment: $seconds) every=&quot;1s&quot;&gt; .",
 "p-CLPBX9ujfgsuNCKsxcei":"Une fonction : une lambda fn(x) => $x * 2 , ou une fonction déclarée passée sous la forme @name .",
+"p07io2zE8kLRthaE1kpsxL":"Avec 0, kscript serve répond à chaque requête dans le pool de threads, comme sous macOS et Windows, au lieu…",
 "p7sJPcQypBP1r97Yb7UxND":"Le chemin complet d'un fichier du dossier. Le chemin du dossier lui-même se trouve dans le champ .path.",
 "pF3pUL1PLmhCs1AFnFFSQS":"Les éléments des deux listes, chacun une seule fois : d'abord ceux de cette liste, puis les nouveaux de other. Les éléments correspondent avec ==, ou…",
 "pFu2cRMCniVC5Mlu6w7_35":"Renvoie l'URL d'une route nommée. Passez le nom de la route sous forme de texte non vide et fournissez les valeurs de son chemin…",
