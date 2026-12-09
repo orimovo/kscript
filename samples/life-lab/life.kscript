@@ -22,12 +22,12 @@ fn draw(world: map, title = '') {
   if @is_terminal() => clear
   $s = @summary($world)
   echo "{ @bold('Life Lab') } { @dim('·') } { $world.pattern } \
-    { $title != '' ? @dim('· ' + $title) : '' }"
+    { $title != '' ? @dim("· {$title}") : '' }"
   echo "{ $world.grid->map(fn(row) => '  ' + $row->chars()->map(fn(c) => $c == $alive_cell ? @color('██', color: 'green') : @dim('· '))->join(''))->join(@char_of(10)) }"
   echo "  Generation { @bold($s.generation) }   Alive { $s.population } \
     ({ $s.density }%)   Born { $s.births }   Died { $s.deaths }"
   echo "  \
-    { @color($s.status, color: $s.status == 'Extinct' ? 'red' : $s.status == 'Evolving' ? 'cyan' : 'yellow') }   { @dim($s.size + ', edges ' + $s.edges) }"
+    { @color($s.status, color: $s.status == 'Extinct' ? 'red' : $s.status == 'Evolving' ? 'cyan' : 'yellow') }   { @dim("{$s.size}, edges {$s.edges}") }"
 }
 
 fn play(world: map, generations: int) {

@@ -206,13 +206,9 @@ namespace KScript.Language.Formatting
                 {
                     if (pendingSpace && sb.Length > 0 && IsWord(sb[sb.Length - 1])) sb.Append(' ');
                     pendingSpace = false;
-                    int start = i++;
-                    while (i < value.Length && value[i] != c)
-                    {
-                        if (Quotes.IsEscape(value, i, value.Length, c)) i++;
-                        i++;
-                    }
-                    i = Math.Min(value.Length, i + 1);
+                    int start = i;
+                    int close = Quotes.Close(value, start, value.Length);
+                    i = close < 0 ? value.Length : close + 1;
                     // A \ at the end of a line joins it to the next, so where a string is broken doesn't matter.
                     sb.Append(LineJoins.Join(value.Substring(start, i - start)));
                     continue;
