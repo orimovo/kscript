@@ -12,19 +12,13 @@
 # - It goes back in (a "@mergifyio requeue" or "queue" comment, or Mergify saying it is queued again): pending.
 # - It merges: success.
 #
-# - The first time it is taken out for failing checks or a time-out on a given head commit, it is put back in once, by
-#   ticking "Requeue this pull request" in Mergify's comment. A single flaky test or a runner that crashed while
-#   setting up then costs one more batch run instead of leaving a green pull request out of the queue until someone
-#   notices. A second failure on the same commit is left out: that one is real, and needs a fix pushed.
-#
 # A pull request the queue never failed gets no "Merge queue" status at all: pending and success only replace a
 # status that is already there. Leaving the queue for any other reason (a push, a manual dequeue) changes nothing:
 # a push gives the pull request a new head commit, which starts without the status.
 #
 # The status is not required by any ruleset, so a red one never stops a pull request from being queued again.
 #
-# Environment: GH_REPO, PR (number), AUTHOR (comment author's login), BODY (comment body), COMMENT_ID, COMMENT_URL,
-# GH_TOKEN, and REQUEUE_TOKEN (who ticks the requeue box; falls back to GH_TOKEN).
+# Environment: GH_REPO, PR (number), AUTHOR (comment author's login), BODY (comment body), COMMENT_URL, GH_TOKEN.
 # DRY_RUN=1 prints the status instead of setting it.
 set -euo pipefail
 
@@ -94,26 +88,7 @@ case "$event" in
     # The batch run that failed: the first job link under "Failing checks:", as its whole run.
     url=$(printf '%s\n' "$BODY" | sed -n '/^Failing checks:/,$p' |
       grep -oE 'https://github\.com/[^)]*/actions/runs/[0-9]+' | head -n 1 || true)
-    first_failure=false
-    if [ -z "$current" ]; then first_failure=true; fi
     set_status failure "$description" "${url:-$COMMENT_URL}"
-    case "$code" in
-      *CONFLICT*) say "A conflict needs a fix: not put back in." ;;
-      *)
-        if [ "$first_failure" != true ]; then
-          say "The queue already failed ${head:0:7} once: not put back in again."
-        elif ! printf '%s\n' "$BODY" | grep -q '^- \[ \] Requeue this pull request'; then
-          say "No requeue box in this comment."
-        else
-          say "First failure on ${head:0:7}: putting it back in the queue once."
-          if [ "${DRY_RUN:-}" != 1 ]; then
-            printf '%s' "$BODY" | sed 's/^- \[ \] Requeue this pull request/- [x] Requeue this pull request/' |
-              jq -Rs '{body: .}' |
-              GH_TOKEN=${REQUEUE_TOKEN:-$GH_TOKEN} gh api -X PATCH "repos/$GH_REPO/issues/comments/$COMMENT_ID" --input - > /dev/null
-          fi
-        fi
-        ;;
-    esac
     ;;
   merged)
     if [ -z "$current" ]; then say "Merged, and the queue never failed it."; exit 0; fi
