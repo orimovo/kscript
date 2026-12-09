@@ -133,7 +133,7 @@ The `.json` file reads like this, with times in milliseconds (`_ms`) and the sam
 ```json
 {
   "version": 1,
-  "kscript": "0.60.0",
+  "kscript": "0.65.3",
   "command": "--timings timings.json fib.kscript",
   "started": "2026-12-05T13:26:41.8635774Z",
   "wall_ms": 594.3,

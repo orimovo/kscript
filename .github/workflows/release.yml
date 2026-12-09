@@ -57,7 +57,7 @@ jobs:
       - name: Publish kscript (Native AOT)
         shell: bash
         run: |
-          # The tag (v0.1.0) becomes the binary's version, which `kscript update` compares against releases.
+          # The tag (v0.65.3) becomes the binary's version, which `kscript update` compares against releases.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="0.0.0-dev"; fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           # kscript itself is compiled ahead of time: it starts in tens of milliseconds and needs no .NET runtime.
@@ -237,7 +237,7 @@ jobs:
         run: |
           npm ci
           npm test
-          # The extension gets the release's version (v0.2.0 -> 0.2.0), so `kscript ide install` matches them up.
+          # The extension gets the release's version (v0.65.3 -> 0.65.3), so `kscript ide install` matches them up.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"; fi
           npm run package
 

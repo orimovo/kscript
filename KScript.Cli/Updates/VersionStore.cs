@@ -87,13 +87,13 @@ namespace KScript.Updates
         /// own folder. The files are unpacked into a folder beside it first and moved into place only once the binary
         /// starts, so a failed install leaves nothing behind. Returns the kept binary.
         /// </summary>
-        public async Task<string> InstallAsync(Releases releases, Release release, string rid, Func<string, string> runVersion, Action<string> say)
+        public async Task<string> InstallAsync(Releases releases, Release release, string rid, Func<string, string> runVersion)
         {
             string version = release.Version;
             if (Has(version)) return Binary(version);
 
             string asset = SelfUpdater.AssetName(rid);
-            byte[] archive = await releases.DownloadAsync(release, asset, say);
+            byte[] archive = await releases.DownloadAsync(release, asset);
 
             Directory.CreateDirectory(Folder);
             string staging = Path.Combine(Folder, $".install-{Guid.NewGuid():N}");
