@@ -23,6 +23,11 @@ namespace KScript.Tests
         [System.Runtime.CompilerServices.ModuleInitializer]
         internal static void ServeProvidersLocally() => KScript.Scaffolding.DockerMaker.Handler = () => new FakeProviders();
 
+        /// <summary>Internal errors the suite makes on purpose keep their crash reports in the temp folder, not the home folder.</summary>
+        [System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void KeepCrashReportsInTemp() =>
+            KScript.Runtime.CrashReports.Folder = Path.Combine(Path.GetTempPath(), "kscript-tests-crash-reports");
+
         /// <summary>Passwords are hashed at the lowest cost, as kscript test does, so the tests that hash take milliseconds.</summary>
         [System.Runtime.CompilerServices.ModuleInitializer]
         internal static void HashPasswordsFast()

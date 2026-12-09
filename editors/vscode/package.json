@@ -165,7 +165,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "The `kscript` executable that runs the language server. Leave empty to use the installed KScript (`~/.kscript/bin`, `%LOCALAPPDATA%\\Programs\\kscript`, then your `PATH`). A `KScript.dll` from a source build also works (run with `dotnet`). `~` and `${env:NAME}` are expanded."
+          "markdownDescription": "The `kscript` executable that runs the language server. Leave empty to use the installed KScript (`~/.kscript/bin`, `%LOCALAPPDATA%\\Programs\\kscript`, then your `PATH`). A build of kscript from source also works. `~` and `${env:NAME}` are expanded."
         },
         "kscript.server.args": {
           "type": "array",
