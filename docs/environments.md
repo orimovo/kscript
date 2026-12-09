@@ -295,7 +295,7 @@ environment local(default) {
 }
 ```
 
-`Docker(mount)` sets the provider's true/false field by naming it, as a flag does for a method; `Docker(not mount)` sets it false. The provider's source and commit are recorded in `kscript.json`, so `kscript lib restore` puts it back in `providers/docker/` in a fresh checkout.
+`Docker(mount)` sets the provider's true/false field by naming it, as a flag does for a method; `Docker(not mount)` sets it false. `kscript lib add docker` installs the provider's newest release; `kscript lib add docker@1.2.0` installs that version. Its source, version and commit are recorded in `kscript.json`, so `kscript lib restore` puts the same one back in `providers/docker/` in a fresh checkout, and `kscript lib update docker` moves it to a newer release (see [Choosing a version](projects.md#choosing-a-version)).
 
 ## Running other programs: @run()
 

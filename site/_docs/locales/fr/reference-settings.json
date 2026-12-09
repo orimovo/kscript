@@ -111,6 +111,7 @@
 "s1nI3AZtrDsjPSjvTrL_dM":"L'origine HTTPS publique pour les passkeys, ou http://localhost avec un port de développement facultatif. Définir cette option active les passkeys.",
 "sipwJNsqo9G-su9GSDIWXc":"<span class=\"type\">booléen ou objet</span>",
 "tIMDbtT7xIM3lYG8M3_vVQ":"Éléments dont le contenu est conservé tel quel, en plus de &lt;pre&gt;, &lt;textarea&gt;, &lt;script&gt;, &lt;style&gt; et des sections CDATA.",
+"u6eZ1VUo6tHftJWijzcl7U":"Bibliothèques sources et fournisseurs installés, par nom de dossier. kscript lib add enregistre la version publiée (son dernier tag, ou celui demandé avec name@1.2.0) et le commit exact ; kscript lib restore réinstalle ce commit ; kscript lib update passe à une version plus récente.",
 "ubDch1hLGThpDsrugJ1FZs":"Où sont conservés les sessions, jetons d'API, jetons de réinitialisation et défis de clés d'accès : file (le dossier d'état de l'application, donc conservé entre les redémarrages), memory, ou database (la table kscript_sessions, partagée par tous les serveurs).",
 "vLk8nvTsKel55qRq1keUmW":"Paramètres kscript.json · Documentation KScript",
 "vl1-iJqFD5RJIns57ldlbG":"<span class=\"type\">tableau</span>",

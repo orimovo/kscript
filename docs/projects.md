@@ -255,6 +255,29 @@ kscript lib add orimovo/kscript@integer-math
 
 A qualified install skips discovery across other publishers. Use it if discovery cannot finish or you are close to GitHub’s API limit. It still needs API quota to resolve the selected revision. If GitHub has exhausted the quota, retry after it resets.
 
+### Choosing a version
+
+A library or provider is released by tagging it in Git, and `kscript lib add` installs the newest release. Put a version after the name to choose another one.
+
+```sh
+kscript lib add docker          # the newest release, such as 1.4.0
+kscript lib add docker@1.2.0    # exactly 1.2.0
+kscript lib add docker@1        # the newest 1.x release
+kscript lib add docker@1.2      # the newest 1.2.x release
+```
+
+A pre-release, such as `2.0.0-beta.1`, is only installed when you name it in full: `kscript lib add docker@2.0.0-beta.1`. The version works after a qualified name too: `kscript lib add orimovo/kscript@integer-math@1.0.0`. A library that has never been released installs from the newest commit on its repository's default branch, and the installer says so.
+
+To move to a newer release later, run `kscript lib update`. With no name it updates every library and provider in `kscript.json`; with a name it updates that one, to its newest release or to the version you give.
+
+```sh
+kscript lib update                # every library and provider, to its newest release
+kscript lib update docker         # docker, to its newest release
+kscript lib update docker@1.4     # docker, to the newest 1.4.x release
+```
+
+Each prints what changed, such as `Updated docker from 1.2.0 to 1.4.0.`, or that it is already up to date. The new version replaces the installed folder, so move any local edits out of it first. If the download fails, the folder and `kscript.json` stay as they were. A library that has never been released updates to the newest commit on its branch.
+
 The installer prints the import to use from the site root. SDK 0.3 uses the manifest entry `client.kscript` and the generic `@with_loopback_json` transport from `KScript.Net`.
 
 ```kscript
@@ -280,15 +303,16 @@ In VS Code, completions inside the project's `packages` array show which runtime
 
 ### Restoring a project's libraries
 
-`kscript lib add` records the source URL and full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
+`kscript lib add` records the source URL, the released version and its full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
 
-A named install records the folder it came from and the commit. For example, a project pinned to one revision of `integer-math` looks like this.
+A named install records the folder it came from, the version and the commit that version was tagged at. For example, a project pinned to version 1.0.0 of `integer-math` looks like this.
 
 ```json
 {
   "libraries": {
     "integer-math": {
       "source": "https://github.com/orimovo/kscript/tree/HEAD/libraries/integer-math",
+      "version": "1.0.0",
       "commit": "d12745f9989a9523fcb33922f75625f0c1a96766"
     }
   }
@@ -301,7 +325,7 @@ On a fresh checkout, run the following command from the project or one of its su
 kscript lib restore
 ```
 
-Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
+Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit, so a tag that is moved or deleted later changes nothing. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
 
 ### Publishing a named library
 
@@ -347,6 +371,12 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 ```
 
 `kscript lib add acme/kscript-libraries@slugs` downloads the upstream commit pinned by the catalog. If the upstream contains `libraries/slugs/`, only that folder is installed, so other SDKs can share the repository. Otherwise the installer uses the upstream root. Keep all scripts and assets in the selected folder. The installer follows one submodule level, and records both repositories' commits in `.kscript-lib.json`. To publish an update, commit the new submodule pin in the catalog.
+
+### Releasing a version
+
+A version is a tag on the publishing repository, pushed to GitHub with the commit it releases. Each library or provider in a catalog has its own versions, tagged with its folder name in front: `integer-math/v1.2.0` releases `libraries/integer-math/`, and `docker/v1.2.0` releases `providers/docker/`. A repository that is one library tags plain `v1.2.0`. Versions follow [semantic versioning](https://semver.org): raise the first number for a change that breaks projects using the library, the second for a new feature, the third for a fix.
+
+Projects pinned to an older version keep it until they run `kscript lib update`. Tags that aren't versions, such as `integer-math/vnext`, are ignored. Keep `library.version` in the library's `kscript.json` the same as its newest tag.
 
 ## Project settings: kscript.json
 
