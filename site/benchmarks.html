@@ -23,16 +23,23 @@
         <table class="bench-table">
           <thead>
             <tr>
-              <th scope="col">{@t('benchmarks.server')}</th>
+              <th scope="col" rowspan="2">{@t('benchmarks.server')}</th>
               <for each="p" in="$bench.pages">
-                <th scope="col"><code>{$p.path}</code></th>
+                <th scope="colgroup" colspan="2" class="bench-page-head"><code>{$p.path}</code></th>
               </for>
-              <th scope="col">{@t('benchmarks.memory')}</th>
+              <th scope="col" rowspan="2">{@t('benchmarks.memory')}</th>
+            </tr>
+            <tr class="bench-subhead">
+              <for each="p" in="$bench.pages">
+                <th scope="col">{@t('benchmarks.rps')}</th>
+                <th scope="col">{@t('benchmarks.latency')}</th>
+              </for>
             </tr>
           </thead>
           <tbody>
-            <let name="least_memory" value="$bench.servers->map(fn(s) => $s.memory_mb)->min()" />
-            <for each="s" in="$bench.servers">
+            <!-- KScript first, then the rest from fastest to slowest: requests per second over the three pages together. -->
+            <let name="others" value="$bench.servers->filter(fn(s) => $s.id != 'kscript')->sort(by: fn(s) => $bench.pages->map(fn(p) => $s.results[$p.id].rps)->sum(), order: desc)" />
+            <for each="s" in="$bench.servers->filter(fn(s) => $s.id == 'kscript') + $others">
               <tr class="{$s.id == 'kscript' ? 'is-ks' : ''}">
                 <th scope="row">
                   <span class="bench-server">{$s.name}</span>
@@ -40,24 +47,19 @@
                 </th>
                 <for each="p" in="$bench.pages">
                   <let name="r" value="$s.results[$p.id]" />
-                  <let name="most_rps" value="$bench.servers->map(fn(o) => $o.results[$p.id].rps)->max()" />
-                  <let name="least_p99" value="$bench.servers->map(fn(o) => $o.results[$p.id].p99)->min()" />
-                  <td>
-                    <span class="bench-rps {$r.rps == $most_rps ? 'is-best' : ''}">
-                      <if test="$r.rps == $most_rps"><span class="bench-best">{@t('benchmarks.best')}</span></if>
-                      {@format_number($r.rps)} <small>{@t('benchmarks.rps')}</small>
-                    </span>
-                    <span class="bench-sub">
-                      {@format_number($r.p50, 1)} / <span class="{$r.p99 == $least_p99 ? 'is-best' : ''}">{@format_number($r.p99, 1)}</span> ms
-                      <if test="$r.p99 == $least_p99"><span class="bench-best">{@t('benchmarks.best')}</span></if>
-                    </span>
+                  <!-- Shaded by place in the column: 0 is the best, the darkest. -->
+                  <let name="rps_place" value="$bench.servers->filter(fn(o) => $o.results[$p.id].rps > $r.rps)->count()" />
+                  <let name="p99_place" value="$bench.servers->filter(fn(o) => $o.results[$p.id].p99 < $r.p99)->count()" />
+                  <td class="bench-heat heat-{$rps_place}">
+                    <span class="bench-rps">{@format_number($r.rps)}</span>
+                  </td>
+                  <td class="bench-heat heat-{$p99_place}">
+                    <span class="bench-rps">{@format_number($r.p50, 1)} / {@format_number($r.p99, 1)} <small>ms</small></span>
                   </td>
                 </for>
-                <td>
-                  <span class="bench-rps {$s.memory_mb == $least_memory ? 'is-best' : ''}">
-                    <if test="$s.memory_mb == $least_memory"><span class="bench-best">{@t('benchmarks.best')}</span></if>
-                    {@format_number($s.memory_mb)} <small>MB</small>
-                  </span>
+                <let name="memory_place" value="$bench.servers->filter(fn(o) => $o.memory_mb < $s.memory_mb)->count()" />
+                <td class="bench-heat heat-{$memory_place}">
+                  <span class="bench-rps">{@format_number($s.memory_mb)} <small>MB</small></span>
                   <span class="bench-sub">{$s.processes == 1 ? @t('benchmarks.processes_one') : @t('benchmarks.processes_many', { count: $s.processes })}</span>
                 </td>
               </tr>
