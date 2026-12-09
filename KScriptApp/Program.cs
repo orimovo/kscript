@@ -121,10 +121,12 @@ namespace KScript
         /// HTTPS uses kscript's development certificate for localhost, which production refuses.
         /// </summary>
         /// <summary>
-        /// The environment being served, when one of its providers has a serving(setup) hook: kscript serve runs the
-        /// hooks once the site answers, and every day after, and waits for certificate files a provider is to write.
+        /// The serving(setup) hooks of the environment being served, when one of its providers has one: kscript serve
+        /// runs them once the site answers, and every day after, and waits for certificate files a provider is to
+        /// write. A delegate rather than the EnvironmentLaunch, so that serving never loads KScript.Run, which a
+        /// compiled site doesn't carry.
         /// </summary>
-        KScript.Running.EnvironmentLaunch servingLaunch;
+        Func<Func<System.Threading.Tasks.Task>, Action, TextWriter, System.Threading.CancellationToken, System.Threading.Tasks.Task> servingHooks;
 
         KScript.Pages.ServeHttps ServeHttpsFor(KScript.Projects.ProjectConfig project, bool? withHttps, int? httpsPort, int plainPort, bool production)
         {
@@ -151,7 +153,7 @@ namespace KScript
             string certFile = Path.GetFullPath(settings.Cert, baseFolder), keyFile = settings.Key == null ? null : Path.GetFullPath(settings.Key, baseFolder);
             // A provider that looks after the running site (serving hook) may be the one that writes the files, such
             // as one that gets the certificate from Let's Encrypt: until it has, a stand-in answers.
-            if (servingLaunch != null && password == null)
+            if (servingHooks != null && password == null)
                 return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.WhenWritten(certFile, keyFile, Out), settings.Redirect);
             return new KScript.Pages.ServeHttps(securePort, KScript.Pages.HttpsCertificates.FromFiles(certFile, keyFile, password, Out), settings.Redirect);
         }
@@ -403,10 +405,10 @@ namespace KScript
             using var certificates = https?.Certificates;
 
             using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-            if (servingLaunch != null)
+            if (servingHooks != null)
             {
                 int answersOn = port ?? 8080;
-                _ = servingLaunch.RunServingHooksAsync(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
+                _ = servingHooks(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
             }
             try
             {
@@ -1139,7 +1141,7 @@ namespace KScript
                 var serve = new List<string> { launch.Built.Root, "--no-docker" };
                 if (launch.Port is int port) serve.AddRange(new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) });
                 if (!launch.Reload) serve.Add("--no-reload");
-                servingLaunch = launch.HasServingHooks ? launch : null;
+                servingHooks = launch.HasServingHooks ? launch.RunServingHooksAsync : null;
                 code = Serve(serve.ToArray());
             }
             else
