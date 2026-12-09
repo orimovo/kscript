@@ -61,6 +61,8 @@ jobs:
     permissions:
       contents: read
     outputs:
+      linux-shards: ${{ steps.linux.outputs.shards }}
+      own-matrix: ${{ steps.own.outputs.matrix }}
       dotnet: ${{ steps.filter.outputs.dotnet }}
       full: ${{ steps.filter.outputs.full }}
       vscode: ${{ steps.filter.outputs.vscode }}
@@ -125,6 +127,25 @@ jobs:
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "train=$TRAIN" >> "$GITHUB_OUTPUT"
           echo "dotnet: $dotnet, full: $full, vscode: $vscode, release: $release, train: $TRAIN"
+
+      # How many machines a batch's tests take on each system (.github/scripts/plan-shards.py): enough for about a
+      # minute of tests each on Linux and a minute and a half on Windows and macOS, which also build (2.5 minutes).
+      # macOS takes at most 3: the account has 5 macOS runners for every repository, and Native AOT takes one.
+      - uses: actions/checkout@v5
+        if: steps.filter.outputs.train == 'true'
+        with:
+          sparse-checkout: .github
+
+      - id: linux
+        if: steps.filter.outputs.train == 'true'
+        run: python3 .github/scripts/plan-shards.py linux --target 60 --max 6
+
+      - id: own
+        if: steps.filter.outputs.train == 'true'
+        run: |
+          windows=$(python3 .github/scripts/plan-shards.py windows --target 90 --max 8 --print-matrix)
+          macos=$(python3 .github/scripts/plan-shards.py macos --target 90 --max 3 --print-matrix)
+          echo "matrix=$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]) + json.loads(sys.argv[2])))' "$windows" "$macos")" >> "$GITHUB_OUTPUT"
 
   # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
   # GitHub-hosted runner, free for this public repository and with no queue: on home-ci (runner-warden) it waited
@@ -275,8 +296,8 @@ jobs:
   # before anything merges. A change to the build, CI or the tests' shared code runs every test here too.
   #
   # The picking is its own job, so it runs beside the build, and says how many machines to split the tests across
-  # (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs): every test is 4 machines of about a
-  # couple of minutes each, where one machine took about 5.
+  # (KSCRIPT_TEST_SHARD, TestShards in KScript.Tests/TimeLimitFramework.cs), as many as the picked tests need
+  # (.github/scripts/plan-shards.py): every test took about 5 minutes on one machine.
   pick-tests:
     name: Pick the affected tests
     needs: changes
@@ -320,16 +341,19 @@ jobs:
           fi
           gh api "repos/$GH_REPO/compare/$BASE...$HEAD" --jq '.files[].filename' | python3 .github/scripts/affected-tests.py "${map[@]}"
 
-      # Every test: 4 machines. Over 40 classes: 2. Fewer: 1, as a machine takes about 30 seconds to set up.
+      # As many machines as the picked tests need for about a minute each (.github/scripts/plan-shards.py, from the
+      # test weights): every test is 5 machines, a few classes 1.
       - name: Split them
         id: shards
         env:
           MODE: ${{ steps.pick.outputs.mode }}
-          CLASSES: ${{ steps.pick.outputs.classes }}
+          FILTER: ${{ steps.pick.outputs.filter }}
         run: |
-          count=1
-          if [ "$MODE" = all ]; then count=4; elif [ "${CLASSES:-0}" -gt 40 ]; then count=2; fi
-          echo "shards=$(python3 -c "import json,sys; n=int(sys.argv[1]); print(json.dumps([f'{i}/{n}' for i in range(1, n + 1)]))" "$count")" >> "$GITHUB_OUTPUT"
+          classes=()
+          if [ "$MODE" = some ]; then
+            classes=(--classes "$(printf '%s' "$FILTER" | tr '|' '\n' | sed 's/^FullyQualifiedName~//; s/^\.//; s/\.$//' | paste -sd, -)")
+          fi
+          python3 .github/scripts/plan-shards.py linux --target 60 --max 6 "${classes[@]}"
 
   affected-tests:
     name: Affected tests (linux${{ matrix.shard != '1/1' && format(', {0}', matrix.shard) || '' }})
@@ -402,6 +426,7 @@ jobs:
     with:
       full: ${{ needs.changes.outputs.full == 'true' }}
       release: ${{ needs.changes.outputs.release == 'true' }}
+      matrix: ${{ needs.changes.outputs.own-matrix || '[]' }}
 
   train-linux:
     name: Train (Linux tests, templates, databases, editor)
@@ -415,6 +440,7 @@ jobs:
       dotnet: ${{ needs.changes.outputs.dotnet == 'true' }}
       full: ${{ needs.changes.outputs.full == 'true' }}
       vscode: ${{ needs.changes.outputs.vscode == 'true' }}
+      shards: ${{ needs.changes.outputs.linux-shards || '["1/1"]' }}
 
   # The one check the "main" ruleset requires: every job above passed or was skipped as having nothing to test. A
   # skipped matrix job reports under its unexpanded name, so the ruleset can't require the jobs themselves.
