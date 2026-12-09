@@ -300,9 +300,12 @@ namespace KScript.Language.Analysis
                 unused.Add(fn);
                 if (fn.DeclaringElement.Parent?.Parent == null && IsRouteHandler(fn.DeclaringElement))
                 {
-                    // A controller action no route reaches yet: it is waiting for its route, not dead code to delete.
+                    // A controller action no route reaches yet, or middleware no route uses yet: it is waiting
+                    // for its route, not dead code to delete.
                     Report(fn.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedFunction,
-                        $"No route reaches {fn.Name} yet. Add a route to it, or remove it if it isn't needed.");
+                        IsMiddleware(fn.DeclaringElement)
+                            ? $"No route uses the middleware {fn.Name} yet. Import it in a route file and add Middleware(use: {fn.Name}), or remove it if it isn't needed."
+                            : $"No route reaches {fn.Name} yet. Add a route to it, or remove it if it isn't needed.");
                     continue;
                 }
                 string message = $"The function {fn.Name} is never called."
