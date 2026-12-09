@@ -22,7 +22,6 @@
 "MP6A2OyzC8D64-70VelBUE":"<code>kscript make --list --output json</code> から <strong>Make</strong> ビューの種類を再読み込みします。プロジェクトに独自のテンプレートを追加した後に使います。",
 "NlxW2nhXZBKNqe5ZVCVkji":"プロジェクトのフォルダーで <code>kscript serve</code> を実行します。",
 "ONEju_Sof0u2bOTeTcN0K3":"言語サーバーを再起動します。設定を変更した後などに使います。<code>kscript</code> が更新されると自動的に再起動します。",
-"OfqqbvED9vI-O29V0hnmzl":"言語サーバーを起動する <code>kscript</code> 実行ファイルです。空のままにすると、インストール済みの KScript（<code>~/.kscript/bin</code>、次に <code>%LOCALAPPDATA%\\Programs\\kscript</code>、さらに <code>PATH</code>）を使います。ソースからビルドした <code>KScript.dll</code> も使えます（<code>dotnet</code> で実行）。<code>~</code> と <code>${env:NAME}</code> は展開されます。",
 "U1cIeXIslMKt576M6h6hcc":"プロジェクト全体に対して <code>kscript check</code> を実行し、見つかった内容を Problems に一覧表示します。",
 "UWAa6ptCcRhKnblX41q-MR":"そのまま実行できる短いスクリプトを開き、作業の出発点にします。<strong>File &gt; New File…</strong> からも作成できます。",
 "Vals8RlLmcWl9_oudLFNNC":"<strong>KScript: スクリプトを実行</strong>",
@@ -46,6 +45,7 @@
 "piUiL10wVEMEBuAEOpxsy2":"これらの設定は VS Code の設定（<code>Ctrl+,</code>）で変更するか、プロジェクトごとに <code>.vscode/settings.json</code> で変更してください。プロジェクトで使う lint とフォーマットのルールは <a href=\"../reference/settings.html\">kscript.json</a> に記述します。こうすることで、プロジェクトの全員が同じルールを使えます。",
 "pjw9vESinVKM_xLXEahJje":"<strong>KScript: Check Project</strong>",
 "rR6em0d9wrpRsjIRp1TThx":"スクリプトの上に <strong>Run</strong>、各テストの上に <strong>Run test</strong> を表示し、各関数が使われている回数も表示します。",
+"sHsVG8YuaBNPiA6pVLcFdv":"言語サーバーを実行する <code>kscript</code> 実行ファイルです。空のままにすると、インストール済みの KScript を使います（<code>~/.kscript/bin</code>、<code>%LOCALAPPDATA%\\Programs\\kscript</code>、次に <code>PATH</code>）。ソースからビルドした kscript も使えます。<code>~</code> と <code>${env:NAME}</code> は展開されます。",
 "xqaedFiPC1akeoPcyjHSdz":"アクティビティバーの <strong>KScript Docs</strong> ペインを開きます。入力しながらこのドキュメントを検索できます。結果をクリックすると、そのページがタブで開き、すべての例を実行できます。<code>Shape</code>、<code>echo</code>、<code>-&gt;count</code> のような組み込みの要素を <strong>Cmd+クリック</strong>（<strong>Ctrl+クリック</strong>）すると、代わりにその単語の位置にポップアップでドキュメントが表示され、<strong>Open full page</strong> から同じタブを開けます。",
 "yLgXIu2MuGJMDFsp6TitwV":"プロジェクト全体に対して <code>kscript fmt</code> を実行します。",
 "zSGbeltqlkrvubjUdJ35xd":"プロジェクトのフォルダーで <code>kscript run</code> を実行します。メインスクリプト（<code>app.main</code>、<code>main.kscript</code>、<code>index.kscript</code>）が対象です。スクリプトが開かれていない場合は <strong>Run Script</strong> でも同じことができます。"
