@@ -17,15 +17,18 @@ namespace KScript.Http
         /// </summary>
         public static Task<int> RunAsync(string siteFolder, ProjectConfig project, int port, string host, TextWriter log, CancellationToken stop = default,
             Func<Microsoft.AspNetCore.Http.HttpRequest, Task<PageResult>> before = null, Action<string> started = null, bool liveReload = false,
-            bool production = false)
+            bool production = false, string environment = null)
         {
             var app = new HttpApp(siteFolder, project, log) { Production = production };
+            if (environment != null) app.EnvironmentName = environment;
             // In production, files read again on each request (views, pages) are looked at again at most once a second.
             if (production) KScript.Runtime.Dependencies.DependencyTrace.RecheckUnder(app.SiteRoot, 1000);
             app.LoadStartupConfig();
             PageSite site = app.PageSite;
             // In production a visitor is not shown an error's message, file and line; the log has them.
             site.HideErrorDetails = production;
+            // Responses don't say that KScript answers them unless http.server_header asks for it in this environment.
+            site.ServerHeader = app.ServerHeader;
             site.BatchRequestLog = production;
             site.RequestTimeout = app.Settings.Timeout;
             site.Outbound = new OutboundPolicy(app.Settings.OutboundAllow);

@@ -59,11 +59,9 @@ namespace KScript.Http
                 Body = Values.ToJson(new ScriptMap { ["error"] = $"No route for {request["method"]} {request["path"]}." }),
                 ContentType = "application/json; charset=utf-8",
             };
-            var headers = new ScriptMap(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Content-Type"] = result.ContentType,
-                ["Server"] = HttpIdentity.Product,
-            };
+            var headers = new ScriptMap(StringComparer.OrdinalIgnoreCase) { ["Content-Type"] = result.ContentType };
+            // As the served site would answer: a Server header only when http.server_header asks for one.
+            if (app.ServerHeader is string server) headers["Server"] = server;
             foreach (var kv in result.Headers) headers[kv.Key] = kv.Value;
             // Each cookie is a Set-Cookie header of its own on the wire, so a response that sets two shows a list.
             if (result.Cookies.Count > 0) headers["Set-Cookie"] = result.Cookies.Count == 1 ? result.Cookies[0] : result.Cookies.Select(c => (object)c).ToList();
