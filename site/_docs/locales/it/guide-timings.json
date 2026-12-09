@@ -71,6 +71,7 @@
 "bUrHIddEG0M7temtIwyN_-":"Salvare i tempi in un file",
 "bblW1gEwrLsh1ZBq2lMgH-":"<a href=\"#reading-the-summary\">Leggere il riepilogo</a>",
 "bcTa1bpxjoL8kATWfwaKh6":"<a href=\"#timing-tests-checks-and-servers\">Misurare test, controlli e server</a>",
+"bqT5iFRX2LU5koymvS4vyp":"<code>Own</code>: <code>Total</code> senza il tempo passato nelle chiamate che ha fatto. Nell'esempio, <code>list-&gt;filter</code> ha impiegato 306 µs in tutto, ma 136 µs erano della lambda che ha chiamato, quindi il suo tempo proprio è di 170 µs.",
 "bwXN_6a11NqF0QDBm-3Xro":"I tempi vanno su stderr. <code>kscript --timings app.kscript &gt; out.txt</code> salva ciò che lo script ha stampato e mostra comunque i tempi.",
 "dYKuFEdVU-MwjqXaOmsdWC":"Ogni esecuzione passa per gli stessi passi, e la prima tabella li mostra uno per uno:",
 "daurx8M9QwEhYPmHEvJBBD":"<code>kscript serve</code> misura ogni richiesta come un <code>request</code> con il nome del metodo e del percorso, ad esempio <code>GET /about</code>. Il riepilogo compare quando il server si ferma con Ctrl+C. Le richieste possono sovrapporsi, quindi in un file <code>.trace.json</code> stanno su una timeline a parte, chiamata <code>requests</code>.",
@@ -103,6 +104,7 @@
 "ucnZzJg4npz2HTDytSqOUd":"Essendo JSON, uno script KScript può leggerlo. Questo elenca i cinque nomi che hanno impiegato più tempo proprio:",
 "uo54DFCErmLzqUFBoyuBEr":"<a href=\"../guide/timings/things-to-know.html\">Da sapere</a>",
 "vTu9rXTC7n6GwdfucqA793":"Tempi",
+"vz3l-52HfbXzH1_5fx5FZ1":"<code>fib</code> è stata eseguita 21.891 volte, e i suoi 13,0 ms sono quasi tutti i 14,2 ms in cui lo script è stato in esecuzione: è quindi <code>fib</code> da rendere più veloce, non <code>split</code> o <code>filter</code>. La maggior parte dei 71,9 ms totali è <code>start kscript</code>, l'avvio del programma stesso, che uno script non può cambiare. I numeri vengono da KScript 0.65.3 su una macchina Linux a 4 core; sulla tua saranno diversi, e quello che conta è come si confrontano.",
 "wyp7DWQMoDp9HIgr2LtUcH":"Misurare ogni chiamata rende l'esecuzione un po' più lenta del normale, quindi confronta esecuzioni misurate entrambe.",
 "xqRUsRQxH5hbjGgHOrjq_W":"Da sapere · Documentazione di KScript",
 "yGGyd-micgUO7vSarBC-kT":"Tempi · Documentazione di KScript"
