@@ -1,0 +1,84 @@
+<Project>
+
+  <!--
+    Native AOT on macOS arm64: .NET 10's ILC writes the wrong bits for the floating-point registers d8 to d15 in the
+    compact unwind entries of the object it hands the linker (dotnet/runtime#135616: GetArm64CompactUnwindCode shifts
+    each D-register pair's flag by the register's index rather than by its place among d8 to d15, so D8_D9 lands on
+    0x4000 instead of 0x100). When an exception is caught, the unwinder then leaves d8 to d15 as the frames it passed
+    through left them, and a number a method kept in one of them comes back changed after the catch. KScript's typed
+    tier gives a step back to the interpreter by throwing, so a loop's numbers changed under it: a sum past 2^53 came
+    out as 17609074543020723345 on Macs only.
+
+    Until a .NET release fixes it, FixAppleArm64CompactUnwind moves those bits to where they belong in the object
+    file, after ILC writes it and before the linker reads it. Bits 0x4000 to 0x20000 mean nothing in an arm64 frame
+    entry, so an object .NET has already got right is left as it is.
+  -->
+  <Target Name="FixAppleArm64CompactUnwind"
+          AfterTargets="IlcCompile"
+          BeforeTargets="LinkNative"
+          Condition="'$(PublishAot)' == 'true' and ('$(RuntimeIdentifier)' == 'osx-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'ios-arm64') and '$(NativeObject)' != ''">
+    <FixArm64CompactUnwind ObjectFile="$(NativeObject)" />
+  </Target>
+
+  <UsingTask TaskName="FixArm64CompactUnwind" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ObjectFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // A 64-bit Mach-O object (little-endian, as every arm64 Apple target is, and so is any machine that builds one): walk its load commands to the __LD,__compact_unwind section, whose entries are 32 bytes
+        // each (function address, length, encoding, personality, LSDA), and correct the encoding of each frame entry.
+        byte[] file = File.ReadAllBytes(ObjectFile);
+        if (file.Length < 32 || BitConverter.ToUInt32(file, 0) != 0xFEEDFACF)
+        {
+            Log.LogError("FixArm64CompactUnwind: " + ObjectFile + " is not a 64-bit Mach-O object.");
+            return false;
+        }
+        uint commands = BitConverter.ToUInt32(file, 16);
+        int at = 32, entries = 0, fixedEntries = 0;
+        bool found = false;
+        for (uint c = 0; c < commands; c++)
+        {
+            uint cmd = BitConverter.ToUInt32(file, at);
+            int size = (int)BitConverter.ToUInt32(file, at + 4);
+            if (cmd == 0x19) // LC_SEGMENT_64
+            {
+                uint sections = BitConverter.ToUInt32(file, at + 64);
+                for (int s = 0; s < sections; s++)
+                {
+                    int section = at + 72 + s * 80;
+                    string name = System.Text.Encoding.ASCII.GetString(file, section, 16).TrimEnd('\0');
+                    string segment = System.Text.Encoding.ASCII.GetString(file, section + 16, 16).TrimEnd('\0');
+                    if (name != "__compact_unwind" || segment != "__LD") continue;
+                    found = true;
+                    long length = BitConverter.ToInt64(file, section + 40);
+                    int offset = (int)BitConverter.ToUInt32(file, section + 48);
+                    for (long e = offset; e + 32 <= offset + length; e += 32)
+                    {
+                        entries++;
+                        int field = (int)e + 12;
+                        uint encoding = BitConverter.ToUInt32(file, field);
+                        // UNWIND_ARM64_MODE_FRAME, with D-register pair flags six bits above UNWIND_ARM64_FRAME_D8_D9_PAIR (0x100).
+                        if ((encoding & 0x0F000000) != 0x04000000 || (encoding & 0x0003C000) == 0) continue;
+                        encoding = (encoding & ~0x0003C000u) | ((encoding & 0x0003C000u) >> 6);
+                        Array.Copy(BitConverter.GetBytes(encoding), 0, file, field, 4);
+                        fixedEntries++;
+                    }
+                }
+            }
+            at += size;
+        }
+        if (!found)
+        {
+            Log.LogError("FixArm64CompactUnwind: " + ObjectFile + " has no __LD,__compact_unwind section.");
+            return false;
+        }
+        if (fixedEntries > 0) File.WriteAllBytes(ObjectFile, file);
+        Log.LogMessage(MessageImportance.High, "FixArm64CompactUnwind: corrected d8-d15 in " + fixedEntries + " of " + entries + " compact unwind entries.");
+]]></Code>
+    </Task>
+  </UsingTask>
+
+</Project>
