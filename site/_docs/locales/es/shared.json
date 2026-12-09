@@ -1506,7 +1506,6 @@
 "xyAwYJOxiWg2LXoOoojyFP":"La caché de la aplicación en memoria: $cache-&gt;remember('repos', fn() =&gt; @get_json($url), ttl: 10m). Dura mientras se ejecute kscript, así que en kscript serve la comparten todas las peticiones. @cache(file) conserva los valores entre ejecuciones.",
 "xzTIrSH3mJ1ruY9pWQehna":"<a href=\"../../guide/builtin-api-gaps.html\">Carencias de la API integrada</a>",
 "y1Mbjte9Tmf5ZIVQYoj65j":"La lectura o escritura de un archivo ha fallado.",
-"y30dCiFaHrCYosInt7uqNS":"Formatea el número (formato .NET, N0 por defecto: 1,234).",
 "y4MU0nSgMOuhee8aiucszC":"El registro tal como está ahora en la base de datos (un registro nuevo), o null si se eliminó.",
 "y9gq9V5HgW-HaOKzYd2oQm":"La cabecera de la petición en la que el proxy envía su secreto.",
 "yF65DvD5NoAQSwQ6rn1YE8":"De radianes a grados.",
