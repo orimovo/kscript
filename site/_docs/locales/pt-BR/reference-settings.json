@@ -99,6 +99,7 @@
 "l-7Cua2byA8tTQXz5belwG":"<span class=\"type\">boolean ou integer</span>",
 "mLmxThFYaRWboa2yDtXrgX":"O tamanho máximo de uma linha (80 por padrão). Linhas mais longas são quebradas: uma tag de abertura recebe um atributo por linha, e em arquivos .kscript uma chamada, cadeia, função de uma linha, string ou comentário longos são divididos em mais linhas.",
 "mStv9HERp5M-mluBkV5PN0":"<span class=\"type\">number ou string</span>",
+"n2HekX3jBD6WRNzG78755B":"Se as respostas levam um cabeçalho Server dizendo que o KScript as respondeu. false (o padrão) não envia nenhum, para que o site não diga a quem o sonda qual software e versão tentar; true envia Server: kscript; &quot;version&quot; envia Server: kscript/0.65.3. Um objeto nomeia ambientes, como {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true}, e qualquer outro ambiente não envia nenhum.",
 "nG8HOF8PWQdTFf-23olMlJ":"Quais endereços o código que responde a uma requisição pode chamar com @api e @download. Endereços dentro da rede do servidor (localhost, 10.x, 172.16-31.x, 192.168.x, 169.254.x, onde as nuvens guardam seus metadados) são recusados, então uma rota que busca um endereço dado por um visitante não consegue alcançar os serviços próprios do servidor.",
 "ndqLBQiHFh52HlhnDAC6yh":"<span class=\"type\">string</span>",
 "o58S2fANS4Ls95DV_I223n":"A versão do app, como 1.0.0.",
