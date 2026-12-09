@@ -183,7 +183,7 @@ Packages add the same kind of notes to their commands, methods and elements, nex
   - pitfall: A 4xx or 5xx status doesn't throw: chain ->check() (throws Network) or test .is_ok.
 ```
 
-A package written in C# adds them with `p.AgentNotes(("list->push", new AgentNotes(pitfall: "...")))`, keyed like `p.Examples` (`"@api"`, `"list->push"`, or `"<input>"` for an element). Keep each note to one short line, since agents read all of them.
+A built-in package adds them with `p.AgentNotes(("list->push", new AgentNotes(pitfall: "...")))`, keyed like `p.Examples` (`"@api"`, `"list->push"`, or `"<input>"` for an element). Keep each note to one short line, since agents read all of them.
 
 ## JSON diagnostics
 

@@ -461,9 +461,9 @@ namespace KScript
             }
             if (debug && ownCommand != null)
             {
-                // --debug used to show the .NET stack trace behind an error; it now runs a script in the debugger.
+                // --debug used to show the stack trace behind an error; it now runs a script in the debugger.
                 throw new ArgumentException($"--debug runs a script in the debugger, so it goes with kscript run or a script, not kscript {ownCommand}. "
-                    + "For the .NET stack trace behind an error, --debug was renamed to --stack-trace.");
+                    + "For every call behind an error, --debug was renamed to --stack-trace.");
             }
             if (jit != null && ownCommand != null && ownCommand != "serve")
                 throw new ArgumentException($"--{(jit == true ? "" : "no-")}jit goes with kscript serve or a script, not kscript {ownCommand}.");
