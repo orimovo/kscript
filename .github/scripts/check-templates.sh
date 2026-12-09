@@ -55,7 +55,7 @@ for c in "${cases[@]}"; do
   $k make project "$dir" $options
   $k check "$dir" --warnings-as-errors
   $k fmt --check "$dir"
-  $k test "$dir" --compact
+  $k test "$dir" --compact --parallel
   $k agents --check "$dir"
   echo "::endgroup::"
 done

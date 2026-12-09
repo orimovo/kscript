@@ -20,7 +20,9 @@ $k fmt --check libraries samples/scripts samples/xml samples/life-lab samples/ht
   samples/documents samples/queue-app samples/data samples/task-board samples/types samples/programs "Example Sites/team"
 
 group "Run KScript tests"
-$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board samples/programs --compact
+$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/task-board --compact --parallel
+# samples/programs hold time budgets: run them alone, so other workers don't slow them down.
+$k test samples/programs --compact
 
 group "Run the data sample's migrations and seeder"
 $k db migrate --seed --project samples/data --no-ansi < /dev/null
@@ -34,22 +36,22 @@ cd "${RUNNER_TEMP:-$(mktemp -d)}"
 $k make project new-app
 $k check new-app --warnings-as-errors
 $k fmt --check new-app
-$k test new-app --compact
+$k test new-app --compact --parallel
 $k agents --check new-app
 $k make project xml-app --syntax xml
 $k check xml-app --warnings-as-errors
 $k fmt --check xml-app
-$k test xml-app --compact
+$k test xml-app --compact --parallel
 $k agents --check xml-app
 $k make project bare-tool --bare
 $k check bare-tool --warnings-as-errors
-$k test bare-tool --compact
+$k test bare-tool --compact --parallel
 $k agents --check bare-tool
 $k bare-tool/main.kscript
 $k make project bare-app --bare --web --api --desktop
 $k check bare-app --warnings-as-errors
 $k fmt --check bare-app
-$k test bare-app --compact
+$k test bare-app --compact --parallel
 $k agents --check bare-app
 
 group "Run the kscript make generators"
@@ -69,7 +71,7 @@ $k make css theme
 $k check .
 $k fmt --check .
 $k routes .
-$k test . --compact
+$k test . --compact --parallel
 # A message whose {$name} the shell has swapped for {} is refused, not written as code that doesn't parse.
 if $k make error OrderNotFound --message "No order {}" --fields "id: int" -n; then
   echo "kscript make error wrote a message with an empty {}" >&2
