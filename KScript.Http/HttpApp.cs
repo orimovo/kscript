@@ -420,20 +420,25 @@ namespace KScript.Http
             return result;
         }
 
+        private static readonly string[] MapFields =
+        {
+            RequestFields.Query.Name, RequestFields.Form.Name, RequestFields.Files.Name, RequestFields.Headers.Name, RequestFields.Cookies.Name,
+        };
+
         private void Complete(Dictionary<string, object> request)
         {
             request.TryAdd(RequestFields.Method.Name, "GET");
             request.TryAdd(RequestFields.Scheme.Name, "http");
             request.TryAdd(RequestFields.Path.Name, "/");
             request.TryAdd(RequestFields.Url.Name, request[RequestFields.Path.Name]);
-            request.TryAdd(RequestFields.Query.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Form.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Files.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Headers.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Cookies.Name, new Dictionary<string, object>());
+            // An empty map only for a field the server didn't fill (a test's or a tool's request).
+            foreach (string field in MapFields)
+                if (!request.ContainsKey(field)) request[field] = new Dictionary<string, object>();
             request.TryAdd(RequestFields.Body.Name, string.Empty);
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
-            request[RequestFields.Params.Name] = new Dictionary<string, object>();
+            // The route's parameters go in a map of their own (one the server made empty is used as it is).
+            if (!(request.TryGetValue(RequestFields.Params.Name, out object made) && made is Dictionary<string, object> { Count: 0 } empty && empty.GetType() == typeof(Dictionary<string, object>)))
+                request[RequestFields.Params.Name] = new Dictionary<string, object>();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
             request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock());
         }
@@ -587,7 +592,7 @@ namespace KScript.Http
                 ctx.Route = route;
                 foreach (var kv in match.Parameters) ((Dictionary<string, object>)request["params"])[kv.Key] = kv.Value;
                 request[RouteRequestFields.Route.Name] = route.Name;
-                request[RequestFields.RouteInfo.Name] = RouteCatalog.HttpInfo(route, null);
+                request[RequestFields.RouteInfo.Name] = RouteCatalog.RequestInfo(route);
 
                 Func<Dictionary<string, object>, object> answer;
                 if (match.Route != null)
