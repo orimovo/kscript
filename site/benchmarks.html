@@ -37,7 +37,9 @@
             </tr>
           </thead>
           <tbody>
-            <for each="s" in="$bench.servers">
+            <!-- KScript first, then the rest from fastest to slowest: requests per second over the three pages together. -->
+            <let name="others" value="$bench.servers->filter(fn(s) => $s.id != 'kscript')->sort(by: fn(s) => $bench.pages->map(fn(p) => $s.results[$p.id].rps)->sum(), order: desc)" />
+            <for each="s" in="$bench.servers->filter(fn(s) => $s.id == 'kscript') + $others">
               <tr class="{$s.id == 'kscript' ? 'is-ks' : ''}">
                 <th scope="row">
                   <span class="bench-server">{$s.name}</span>
