@@ -32,6 +32,10 @@ namespace KScript.Tests;
 /// adapter's answer) waits behind whole classes: 30 seconds and more on a busy CI runner, where the thread pool adds
 /// no threads while the CPU is full.
 /// </para>
+/// <para>
+/// With <see cref="ShardVariable"/> set to <c>i/n</c>, only the test classes of shard i of n run (see
+/// <see cref="TestShards"/>), so CI can split a whole run across n machines, each running the same command.
+/// </para>
 /// </summary>
 public sealed class TimeLimitFramework : XunitTestFramework
 {
@@ -41,6 +45,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
     /// <summary>A folder to write each test's result and time to (see <see cref="TimesSink"/>).</summary>
     public const string TimesVariable = "KSCRIPT_TEST_TIMES_DIR";
+
+    /// <summary><c>i/n</c>: run only shard i of n of the test classes (see <see cref="TestShards"/>).</summary>
+    public const string ShardVariable = "KSCRIPT_TEST_SHARD";
 
     public TimeLimitFramework(IMessageSink messageSink) : base(messageSink)
     {
@@ -66,6 +73,9 @@ public sealed class TimeLimitFramework : XunitTestFramework
 
         protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions)
         {
+            if (TestShards.Parse(Environment.GetEnvironmentVariable(ShardVariable)) is (int shard, int count))
+                testCases = TestShards.Pick(testCases, shard, count, AssemblyInfo.Name.Split(',')[0].Trim(), TestShards.Weights(),
+                    TestShards.HeadStart(Environment.GetEnvironmentVariable(TestShards.HeadStartVariable)));
             string times = Environment.GetEnvironmentVariable(TimesVariable);
             if (!string.IsNullOrEmpty(times)) executionMessageSink = new TimesSink(executionMessageSink, times, AssemblyInfo.Name);
             decimal? limit = Limit(Environment.GetEnvironmentVariable(Variable));
@@ -302,4 +312,104 @@ internal sealed class TimesSink : LongLivedMarshalByRefObject, IMessageSink
 public interface ITestWarmUp
 {
     void Run();
+}
+
+/// <summary>
+/// Splits an assembly's test classes into shards of about the same time, so CI can run a whole suite on several
+/// machines at once (<see cref="TimeLimitFramework.ShardVariable"/>). A class stays whole: its tests share fixtures and
+/// some must not run beside each other. Each class weighs what it took in a full CI run, from
+/// <c>.github/test-weights.json</c> (made by <c>.github/scripts/test-weights.py</c> from a run's test times); a class
+/// that isn't there yet weighs <see cref="UnknownCaseSeconds"/> a test. The heaviest class goes first, each to the
+/// shard with the least time so far, so every machine works out the same split from the same list.
+/// </summary>
+internal static class TestShards
+{
+    /// <summary>The time guessed for each test of a class the weights don't have yet.</summary>
+    internal const double UnknownCaseSeconds = 0.05;
+
+    /// <summary>Where the weights are, if not at <c>.github/test-weights.json</c> above the test assembly.</summary>
+    internal const string WeightsVariable = "KSCRIPT_TEST_WEIGHTS";
+
+    /// <summary>
+    /// How much of a shard's share of the time shard 1 already has, from 0 (none, the default) to 1: shard 1 of a CI
+    /// job that also checks the samples gets that much less of the tests.
+    /// </summary>
+    internal const string HeadStartVariable = "KSCRIPT_TEST_SHARD_HEAD_START";
+    /// <summary>Shard i and count n from <c>i/n</c>, or null when unset or not a shard (1 ≤ i ≤ n).</summary>
+    internal static (int Shard, int Count)? Parse(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string[] parts = value.Split('/');
+        if (parts.Length == 2 && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int shard)
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int count) && shard >= 1 && shard <= count)
+            return (shard, count);
+        throw new ArgumentException($"{TimeLimitFramework.ShardVariable} is '{value}': it should be i/n, shard i of n, as in 2/4.");
+    }
+
+    /// <summary>The test cases of shard <paramref name="shard"/> of <paramref name="count"/>.</summary>
+    internal static List<T> Pick<T>(IEnumerable<T> testCases, int shard, int count, string assembly, IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> weights, double headStart = 0)
+        where T : ITestCase
+    {
+        List<T> cases = testCases.ToList();
+        Dictionary<string, int> shards = Split(cases.GroupBy(c => ClassOf(c)).ToDictionary(g => g.Key, g => g.Count()), count,
+            weights != null && weights.TryGetValue(assembly, out IReadOnlyDictionary<string, double> known) ? known : null, headStart);
+        return cases.Where(c => shards[ClassOf(c)] == shard).ToList();
+    }
+
+    /// <summary>Each class's shard (1 to <paramref name="count"/>), given how many tests each class has.</summary>
+    internal static Dictionary<string, int> Split(IReadOnlyDictionary<string, int> classes, int count, IReadOnlyDictionary<string, double> weights, double headStart = 0)
+    {
+        List<(string Name, double Weight)> heaviestFirst = classes
+            .Select(c => (Name: c.Key, Weight: weights != null && weights.TryGetValue(c.Key, out double seconds) ? seconds : c.Value * UnknownCaseSeconds))
+            .OrderByDescending(c => c.Weight).ThenBy(c => c.Name, StringComparer.Ordinal).ToList();
+        double[] load = new double[count];
+        load[0] = headStart * heaviestFirst.Sum(c => c.Weight) / count;
+        var shards = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach ((string name, double weight) in heaviestFirst)
+        {
+            int lightest = 0;
+            for (int i = 1; i < count; i++)
+            {
+                if (load[i] < load[lightest]) lightest = i;
+            }
+            load[lightest] += weight;
+            shards[name] = lightest + 1;
+        }
+        return shards;
+    }
+
+    /// <summary>The head start from its variable's text (0 to 1), 0 when unset.</summary>
+    internal static double HeadStart(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return 0;
+        if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double share) && share >= 0 && share <= 1) return share;
+        throw new ArgumentException($"{HeadStartVariable} is '{value}': it should be a share of a shard's time from 0 to 1, as in 0.5.");
+    }
+
+    private static string ClassOf(ITestCase testCase) => testCase.TestMethod.TestClass.Class.Name;
+
+    /// <summary>
+    /// The weights: each assembly's classes and their seconds, from <see cref="WeightsVariable"/> or the nearest
+    /// <c>.github/test-weights.json</c> above the test assembly; null when there is none.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> Weights()
+    {
+        string path = Environment.GetEnvironmentVariable(WeightsVariable);
+        for (DirectoryInfo dir = new DirectoryInfo(AppContext.BaseDirectory); string.IsNullOrEmpty(path) && dir != null; dir = dir.Parent)
+        {
+            string candidate = Path.Combine(dir.FullName, ".github", "test-weights.json");
+            if (File.Exists(candidate)) path = candidate;
+        }
+        return string.IsNullOrEmpty(path) || !File.Exists(path) ? null : ReadWeights(File.ReadAllText(path));
+    }
+
+    /// <summary>The weights file's <c>assemblies</c>: assembly name to class name to seconds.</summary>
+    internal static IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> ReadWeights(string json)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        var result = new Dictionary<string, IReadOnlyDictionary<string, double>>(StringComparer.Ordinal);
+        foreach (System.Text.Json.JsonProperty assembly in document.RootElement.GetProperty("assemblies").EnumerateObject())
+            result[assembly.Name] = assembly.Value.EnumerateObject().ToDictionary(c => c.Name, c => c.Value.GetDouble(), StringComparer.Ordinal);
+        return result;
+    }
 }
