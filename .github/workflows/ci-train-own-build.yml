@@ -19,10 +19,17 @@ jobs:
   # templates built into kscript take the system's line endings from the checkout). They run on GitHub-hosted runners,
   # which are free for this public repo and faster than queueing for a Windows machine at home.
   #
-  # One build per system, which its test machines download: setting up .NET, the NuGet cache and the build took about
-  # 2.5 minutes on every Windows test machine, so splitting the tests across more machines cost 2.5 more each time.
-  build:
-    name: Build (${{ matrix.name }})
+  # Each system splits both test assemblies across machines by class (KSCRIPT_TEST_SHARD, TestShards in
+  # KScript.Tests/TimeLimitFramework.cs), weighed by how long each class took on that system
+  # (.github/test-weights-<system>.json: KScript.Tests takes 1.7 times as long on Windows as on Linux). Shard 1 also
+  # checks the samples (about a minute), so it takes half a share less of the tests (head start).
+  #
+  # Every machine builds for itself (about 2.5 minutes with setting up .NET and the NuGet cache). One build that the
+  # test machines download was tried: they still set up .NET and download it (about a minute), after the build, so it
+  # finished later than 6 machines building their own. macOS has 3 machines: the account has 5 macOS runners for every
+  # repository, and Native AOT takes one.
+  test:
+    name: Build and test (${{ matrix.name }})
     if: inputs.full
     timeout-minutes: 20
     runs-on: ${{ matrix.os }}
@@ -30,8 +37,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows, os: windows-latest, drop: 'osx* linux* unix* maccatalyst* ios* tvos* android* browser* freebsd* illumos* solaris* win-arm* win-x86' }
-          - { name: macos, os: macos-latest, drop: 'win* linux* maccatalyst* ios* tvos* android* browser* freebsd* illumos* solaris*' }
+          - { name: 'windows, 1/6', system: windows, os: windows-latest, shard: 1/6, samples: true }
+          - { name: 'windows, 2/6', system: windows, os: windows-latest, shard: 2/6 }
+          - { name: 'windows, 3/6', system: windows, os: windows-latest, shard: 3/6 }
+          - { name: 'windows, 4/6', system: windows, os: windows-latest, shard: 4/6 }
+          - { name: 'windows, 5/6', system: windows, os: windows-latest, shard: 5/6 }
+          - { name: 'windows, 6/6', system: windows, os: windows-latest, shard: 6/6 }
+          - { name: 'macos, 1/3', system: macos, os: macos-latest, shard: 1/3, samples: true }
+          - { name: 'macos, 2/3', system: macos, os: macos-latest, shard: 2/3 }
+          - { name: 'macos, 3/3', system: macos, os: macos-latest, shard: 3/3 }
     steps:
       - uses: actions/checkout@v5
 
@@ -54,83 +68,6 @@ jobs:
       - name: Build
         run: dotnet build KScript.sln --configuration Release --no-restore
 
-      # As the Linux build is packed (ci.yml): kscript and the two test assemblies, with the native libraries of this
-      # system only, in one tar.
-      - name: Pack the build
-        shell: bash
-        run: |
-          # The names are patterns for tar, not for the shell.
-          # GNU tar reads D:\... as a remote host: give it the /d/... form on Windows.
-          out="$RUNNER_TEMP/kscript-${{ matrix.name }}-release.tar"
-          if command -v cygpath > /dev/null; then out=$(cygpath -u "$out"); fi
-          set -f
-          excludes=()
-          for other in ${{ matrix.drop }}; do excludes+=("--exclude=*/runtimes/$other"); done
-          tar -cf "$out" "${excludes[@]}" \
-            KScriptApp/bin/Release/net10.0 KScript.Tests/bin/Release/net10.0 KScript.Language.Tests/bin/Release/net10.0
-          set +f
-          ls -lh "$out"
-
-      - uses: actions/upload-artifact@v6
-        with:
-          name: kscript-${{ matrix.name }}-release
-          path: ${{ runner.temp }}/kscript-${{ matrix.name }}-release.tar
-          retention-days: 1
-          compression-level: 1
-
-      # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
-      - name: Stop the run
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: ${{ github.job }}
-        run: .github/scripts/stop-run.sh
-
-  # Each system's tests, split across machines by class (KSCRIPT_TEST_SHARD, TestShards in
-  # KScript.Tests/TimeLimitFramework.cs), weighed by how long each class took on that system
-  # (.github/test-weights-<system>.json; Windows runs some classes twice as long as Linux does). Shard 1 also checks
-  # the samples (about a minute), so it takes half a share less of the tests (head start). macOS has 4 machines: the
-  # account has 5 macOS runners and Native AOT takes one.
-  test:
-    name: Test (${{ matrix.name }})
-    needs: build
-    if: inputs.full
-    timeout-minutes: 20
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: 'windows, 1/6', system: windows, os: windows-latest, shard: 1/6, samples: true }
-          - { name: 'windows, 2/6', system: windows, os: windows-latest, shard: 2/6 }
-          - { name: 'windows, 3/6', system: windows, os: windows-latest, shard: 3/6 }
-          - { name: 'windows, 4/6', system: windows, os: windows-latest, shard: 4/6 }
-          - { name: 'windows, 5/6', system: windows, os: windows-latest, shard: 5/6 }
-          - { name: 'windows, 6/6', system: windows, os: windows-latest, shard: 6/6 }
-          - { name: 'macos, 1/4', system: macos, os: macos-latest, shard: 1/4, samples: true }
-          - { name: 'macos, 2/4', system: macos, os: macos-latest, shard: 2/4 }
-          - { name: 'macos, 3/4', system: macos, os: macos-latest, shard: 3/4 }
-          - { name: 'macos, 4/4', system: macos, os: macos-latest, shard: 4/4 }
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: kscript-${{ matrix.system }}-release
-          path: ${{ runner.temp }}
-
-      - name: Unpack the build
-        shell: bash
-        run: |
-          tarball="$RUNNER_TEMP/kscript-${{ matrix.system }}-release.tar"
-          if command -v cygpath > /dev/null; then tarball=$(cygpath -u "$tarball"); fi
-          tar -xf "$tarball"
-
       # Both assemblies at once, each in its own process (MaxCpuCount=0), only this machine's shard of their classes,
       # with a line every 20 seconds saying how many tests have finished (.github/scripts/run-tests.sh).
       - name: Test (shard ${{ matrix.shard }})
@@ -150,7 +87,7 @@ jobs:
       - name: List the failed tests
         if: failure()
         shell: bash
-        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Test (${{ matrix.name }})"
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Build and test (${{ matrix.name }})"
 
       - name: Check the samples and new projects
         if: matrix.samples
