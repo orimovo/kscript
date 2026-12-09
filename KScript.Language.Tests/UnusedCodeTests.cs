@@ -201,7 +201,7 @@ namespace KScript.Language.Tests
         [Fact]
         public void AnInstalledLibrarysFunctionsAndConstantsAreNotReportedAsUnused()
         {
-            // providers/docker came from kscript lib add: what it exports is for whoever uses it, even if this project doesn't.
+            // providers/docker came from kscript provider add: what it exports is for whoever uses it, even if this project doesn't.
             string library = "type Docker { fn build_image(tag: string): int => $tag->length() }\nfn helper() => 1\nconst $default_tag = 'latest'\n";
             string path = At("lib-app", "providers", "docker", "docker.kscript");
             var files = new MemoryFiles()

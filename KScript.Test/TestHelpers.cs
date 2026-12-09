@@ -56,7 +56,7 @@ namespace KScript.Testing
             }
             if (call.Has(4) || call.Has(5))
             {
-                response.TryGetMember(response.TypeName == KType.Response ? "text" : "body", out object body);
+                response.TryGetMember("body", out object body);
                 object json;
                 try
                 {

@@ -1,6 +1,7 @@
 {
 "-7ijLumO42Ia4cIW6J2jj7":".kscript-Dateien: eine // oder /// Kommentarzeile, die über print_width hinausläuft, wird zwischen Wörtern in eine neue Kommentarzeile umgebrochen. Aus: Kommentare bleiben wie geschrieben.",
 "-a668ajw-rjg7Ivym-fFNu":"<a href=\"#setting-serve-section\">serve</a>",
+"05icBJQpCDWa2lkGYFCde4":"Installierte Quellbibliotheken nach Ordnername. kscript lib add hält die veröffentlichte Version fest (ihren neuesten Tag oder den mit name@1.2.0 angefragten) und den genauen Commit; kscript lib restore installiert diesen Commit erneut; kscript lib update wechselt auf eine neuere Version.",
 "0KD6du6xJYEIF6DOs8Lc8t":"Die Routendateien, relativ zum Seitenordner. Ohne diese Angabe lädt kscript serve routes.kscript und api.kscript (unter /api) bzw. deren .ks.xml-Formen.",
 "1aWZw2cBhFvFY5BL0HiWgd":"Die Adresse, von der Mails kommen, sofern @send_mail keine andere nennt: &quot;hallo@example.com&quot; oder { &quot;address&quot;: &quot;hallo@example.com&quot;, &quot;name&quot;: &quot;Shop&quot; }.",
 "2GQN-flTCkeu__3TsC7ANO":".kscript-Dateien: else, elif, catch und finally in die Zeile der schließenden '}' setzen. Aus: sie bleiben, wo sie sind.",
@@ -49,6 +50,7 @@
 "NyvZckXSZfW0bp2Py_C8xR":"Der Name des Projekts.",
 "O0_KFyUlCdm-FJoyqFSzu9":"<a href=\"#setting-queue-section\">queue</a>",
 "OAQmPBtK8WDZYSMzlsgXYs":"Wo kscript make jede Art von Datei ablegt, relativ zum Website-Ordner. Lässt du einen Ordner weg, wird der empfohlene verwendet.",
+"PgePrNyFhKlg7i3JYsC4SW":"Installierte Provider für Ausführungsumgebungen, nach Namensraum/Name (kscript/docker). kscript provider add hält die veröffentlichte Version fest (ihren neuesten Tag oder den mit name@1.2.0 angefragten) und den genauen Commit; kscript provider restore installiert diesen Commit erneut; kscript provider update wechselt auf eine neuere Version.",
 "RFeZ5ddLj5ilEspXCdYafl":"Erzwingt das Secure-Flag des Cookies ein oder aus. Standardmäßig wird es für https-Anfragen gesetzt.",
 "S4rgXiAwovciBrQdus6s6T":"<span class=\"type\">object or string</span>",
 "SB81jWpoOqMuw298itFEjp":"Bei Sitzungen: database. false überlässt das Anlegen der Tabelle kscript_sessions den Migrationen des Projekts (kscript publish sessions setzt es).",
@@ -98,6 +100,7 @@
 "kob2jOBHm8Fcw4UJAib3Rb":"Dateien, die kscript check prüft, als Glob-Muster relativ zu kscript.json. .xml-Dateien, die mit &lt;kscript&gt; beginnen, sind immer enthalten.",
 "kof7Bs3V1A0ZMluL7PhOkW":"kscript.json-Einstellungen · KScript-Doku",
 "lwi4Snr6oF3ZCKhwBwXqmF":"<span class=\"type\">auto oder lf oder crlf</span>",
+"mmGbJmCaMBAgw6kvRmn2M9":"Installierte Quellbibliotheken und Provider nach Ordnername. kscript lib add hält die veröffentlichte Version fest (ihren neuesten Tag oder den mit name@1.2.0 angefragten) und den genauen Commit; kscript lib restore installiert diesen Commit erneut; kscript lib update wechselt auf eine neuere Version.",
 "nEimqZaE4Z8-UxRpqk1ni6":"Der Seitenordner, relativ zu kscript.json. Seine Dateien und Ordner sind die URLs der Seite.",
 "nMhqvZJekwKpSr4S9xo63o":"<span class=\"type\">rules</span>",
 "nNqwKZhexpHsmWRRwkqxhZ":"<span class=\"type\">Lax oder Strict oder None</span>",

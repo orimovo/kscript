@@ -223,7 +223,7 @@ public sealed class CommandLineTests : IDisposable
         var missingRepo = Kscript("repo", "add");
         Assert.Equal(ExitCodes.Usage, missingRepo.Code);
         Assert.Contains("kscript repo add", missingRepo.Err);
-        Assert.Contains("kscript lib add <library|owner/repo@library|owner/repo|github-url>", Kscript("lib", "--help").Out);
+        Assert.Contains("kscript lib add <library[@version]|owner/repo@library[@version]|owner/repo[@version]|github-url>", Kscript("lib", "--help").Out);
         Assert.Contains("kscript lib restore", Kscript("lib", "restore", "--help").Out);
         var missingLibrary = Kscript("lib", "add");
         Assert.Equal(ExitCodes.Usage, missingLibrary.Code);

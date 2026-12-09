@@ -105,14 +105,14 @@ The api and fullstack templates share these options:
 | `--db sqlite\|postgres\|mysql\|none` | `sqlite` | The database configured in `kscript.json`'s `config` section. With `none`, the Notes example uses a JSON file (`notes.file` in the config). With `postgres` or `mysql` the app connects to that server (`DATABASE_URL` overrides the url, and with `--docker` the Docker environment runs it beside the app), while `kscript test` still uses SQLite in memory. |
 | `--auth`, `--no-auth` | on (api), off (fullstack) | Sign-in. In the api template: `POST /api/register`, `/api/tokens`, `GET /api/me`, and notes that belong to who is signed in. In the fullstack template it also runs [`kscript make auth`](auth.md) for the sign-in pages; the pages call the API as whoever is viewing them. |
 | `--cache`, `--no-cache` | on | Adds cache configuration and helpers. The Notes example uses them to cache the list and answer repeat requests with `304 Not Modified`. |
-| `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript lib add`. |
+| `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript provider add`. |
 | `--port` | `8080` | The port `kscript serve` uses. |
 
 Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
 
 ### Running a project in Docker
 
-Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript lib add`: `docker`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
+Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript provider add`: `docker`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
 
 ```sh
 kscript make project shop --template api --db postgres --docker -n
@@ -135,7 +135,7 @@ environment docker {
 }
 ```
 
-`kscript run --env docker` builds the image, starts Postgres, waits until it answers, then serves the project on its port. The providers are recorded in `kscript.json` like libraries, so `kscript lib restore` puts them back in a fresh checkout. If GitHub can't be reached when the project is made, it says which `kscript lib add` to run; until then, `kscript check` reports each missing provider with the command that installs it.
+`kscript run --env docker` builds the image, starts Postgres, waits until it answers, then serves the project on its port. The providers are recorded under `providers` in `kscript.json`, so `kscript provider restore` puts them back in a fresh checkout. If GitHub can't be reached when the project is made, it says which `kscript provider add` to run; until then, `kscript check` reports each missing provider with the command that installs it.
 
 ### Where a container keeps its data
 
@@ -230,7 +230,7 @@ kscript make project my-app --template ../starters/api   # any folder
 
 ## Installing source libraries
 
-`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of the library source repositories, then the repositories registered in your project. The sources are listed in one file, [`library-sources.json`](../library-sources.json) at the root of KScript's repository, and `kscript lib add` reads its current copy each time, so a library that moves to another repository is still found by the same name. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Failing both, `providers/<name>/` is a provider for run environments, such as `kscript lib add docker`: it installs into the project's `providers/` folder, where every environment can use it without an import.
+`kscript lib add` installs KScript source files from public GitHub repositories. For a bare name, KScript searches the default branches of the library source repositories, then the repositories registered in your project. The sources are listed in one file, [`library-sources.json`](../library-sources.json) at the root of KScript's repository, and `kscript lib add` reads its current copy each time, so a library that moves to another repository is still found by the same name. In each repository it checks `libraries/<name>/` first. If that folder is absent, the root `kscript.json` can declare a library with the requested name or point to the folder that declares it. Providers for run environments, such as Docker, have a command of their own, `kscript provider add` (see [Installing a provider](environments.md#installing-a-provider)); `kscript lib add` installs only libraries.
 
 A single match installs immediately. If several distinct packages share the name, the CLI prints the number of matches and each qualified `owner/repo@library` name. Choose one and rerun `kscript lib add` with that name to install it. Each `owner/repo@library` appears once, even if its repository is both a library source and registered locally. A separate catalog that pins the library as a Git submodule has its own qualified name and can pin a different revision.
 
@@ -254,6 +254,29 @@ kscript lib add orimovo/kscript@integer-math
 ```
 
 A qualified install skips discovery across other publishers. Use it if discovery cannot finish or you are close to GitHub’s API limit. It still needs API quota to resolve the selected revision. If GitHub has exhausted the quota, retry after it resets.
+
+### Choosing a version
+
+A library is released by tagging it in Git, and `kscript lib add` installs the newest release. Put a version after the name to choose another one. Providers take versions the same way, with `kscript provider add docker@1.2.0`.
+
+```sh
+kscript lib add integer-math          # the newest release, such as 1.4.0
+kscript lib add integer-math@1.2.0    # exactly 1.2.0
+kscript lib add integer-math@1        # the newest 1.x release
+kscript lib add integer-math@1.2      # the newest 1.2.x release
+```
+
+A pre-release, such as `2.0.0-beta.1`, is only installed when you name it in full: `kscript lib add integer-math@2.0.0-beta.1`. The version works after a qualified name too: `kscript lib add orimovo/kscript@integer-math@1.0.0`. A library that has never been released installs from the newest commit on its repository's default branch, and the installer says so.
+
+To move to a newer release later, run `kscript lib update`. With no name it updates every library in `kscript.json`; with a name it updates that one, to its newest release or to the version you give.
+
+```sh
+kscript lib update                     # every library, to its newest release
+kscript lib update integer-math        # integer-math, to its newest release
+kscript lib update integer-math@1.4    # integer-math, to the newest 1.4.x release
+```
+
+Each prints what changed, such as `Updated integer-math from 1.2.0 to 1.4.0.`, or that it is already up to date. The new version replaces the installed folder, so move any local edits out of it first. If the download fails, the folder and `kscript.json` stay as they were. A library that has never been released updates to the newest commit on its branch.
 
 The installer prints the import to use from the site root. SDK 0.3 uses the manifest entry `client.kscript` and the generic `@with_loopback_json` transport from `KScript.Net`.
 
@@ -280,15 +303,16 @@ In VS Code, completions inside the project's `packages` array show which runtime
 
 ### Restoring a project's libraries
 
-`kscript lib add` records the source URL and full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
+`kscript lib add` records the source URL, the released version and its full commit under `libraries` in the consuming project's `kscript.json`. If there is no project yet, a successful add creates this file in the current directory. Commit it so teammates and CI can restore the same revisions after cloning.
 
-A named install records the folder it came from and the commit. For example, a project pinned to one revision of `integer-math` looks like this.
+A named install records the folder it came from, the version and the commit that version was tagged at. For example, a project pinned to version 1.0.0 of `integer-math` looks like this.
 
 ```json
 {
   "libraries": {
     "integer-math": {
       "source": "https://github.com/orimovo/kscript/tree/HEAD/libraries/integer-math",
+      "version": "1.0.0",
       "commit": "d12745f9989a9523fcb33922f75625f0c1a96766"
     }
   }
@@ -301,7 +325,7 @@ On a fresh checkout, run the following command from the project or one of its su
 kscript lib restore
 ```
 
-Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
+Restore reads the pins from the nearest project and fetches each library directly from its recorded publisher at the exact commit, so a tag that is moved or deleted later changes nothing. For the example above, it fetches `libraries/integer-math/` from `orimovo/kscript`. Pins keep working after a library moves, because each one names the exact commit it came from. A direct repository install records the repository URL and commit. Restore follows the library folder reference from that commit. If a team catalog publishes a Git submodule, the recorded catalog commit also fixes the upstream commit. An existing copy at the recorded revision keeps its local edits. To share those edits, commit the modified library files or publish the changes upstream. The installer uses the empty `.kscript/libraries.lock` file to coordinate simultaneous adds. You can ignore it in Git.
 
 ### Publishing a named library
 
@@ -347,6 +371,12 @@ git submodule add https://github.com/acme/slug-tools.git libraries/slugs
 ```
 
 `kscript lib add acme/kscript-libraries@slugs` downloads the upstream commit pinned by the catalog. If the upstream contains `libraries/slugs/`, only that folder is installed, so other SDKs can share the repository. Otherwise the installer uses the upstream root. Keep all scripts and assets in the selected folder. The installer follows one submodule level, and records both repositories' commits in `.kscript-lib.json`. To publish an update, commit the new submodule pin in the catalog.
+
+### Releasing a version
+
+A version is a tag on the publishing repository, pushed to GitHub with the commit it releases. Each library or provider in a catalog has its own versions, tagged with its folder name in front: `integer-math/v1.2.0` releases `libraries/integer-math/`, and `docker/v1.2.0` releases `providers/docker/`. A repository that is one library tags plain `v1.2.0`. Versions follow [semantic versioning](https://semver.org): raise the first number for a change that breaks projects using the library, the second for a new feature, the third for a fix.
+
+Projects pinned to an older version keep it until they run `kscript lib update`, or `kscript provider update` for a provider. Tags that aren't versions, such as `integer-math/vnext`, are ignored. Keep `library.version` in the library's `kscript.json` the same as its newest tag.
 
 ## Project settings: kscript.json
 

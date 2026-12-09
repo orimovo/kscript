@@ -30,6 +30,8 @@ public sealed class LibCommandTests : IDisposable
         internal Dictionary<string, HttpStatusCode> RefErrors { get; } = new();
         internal Dictionary<string, string> Redirects { get; } = new();
         internal string Sources { get; set; } = "{ \"repositories\": [\"orimovo/kscript\"] }";
+        /// <summary>Tags the repository has, by name (docker/v1.2.0), with the commit each points at; annotated ones point through a tag object.</summary>
+        internal Dictionary<string, (string Commit, bool Annotated)> Tags { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -46,6 +48,21 @@ public sealed class LibCommandTests : IDisposable
             {
                 status = ArchiveStatus ?? status;
                 body = new ByteArrayContent(Archive ?? Array.Empty<byte>());
+            }
+            else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/git/matching-refs/tags/"))
+            {
+                string prefix = Uri.UnescapeDataString(request.RequestUri.AbsolutePath.Split("/git/matching-refs/tags/")[1]);
+                body = new StringContent(JsonSerializer.Serialize(Tags.Where(t => t.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(t => new
+                {
+                    @ref = "refs/tags/" + t.Key,
+                    @object = new { sha = t.Value.Annotated ? TagObject(t.Value.Commit) : t.Value.Commit, type = t.Value.Annotated ? "tag" : "commit" },
+                })));
+            }
+            else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/git/tags/"))
+            {
+                string sha = request.RequestUri.AbsolutePath.Split("/git/tags/")[1];
+                string commit = Tags.Values.First(t => t.Annotated && TagObject(t.Commit) == sha).Commit;
+                body = new StringContent(JsonSerializer.Serialize(new { @object = new { sha = commit, type = "commit" } }));
             }
             else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/commits/"))
             {
@@ -75,6 +92,9 @@ public sealed class LibCommandTests : IDisposable
             return Task.FromResult(new HttpResponseMessage(status) { Content = body });
         }
     }
+
+    /// <summary>The stand-in SHA of the annotated tag object that points at <paramref name="commit"/>.</summary>
+    private static string TagObject(string commit) => new string(commit.Reverse().ToArray());
 
     private static byte[] Archive(params (string File, string Text, int Attributes)[] files)
     {
@@ -108,7 +128,8 @@ public sealed class LibCommandTests : IDisposable
         github.Archive = Archive(("index.kscript", "fn hello() => 'hi'", 0));
         var result = Add("Org/Library");
         Assert.True(result.Code == 0, result.Error);
-        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", moved, $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
+        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", moved,
+            "https://api.github.com/repos/org/library/git/matching-refs/tags/v", $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
         Assert.True(File.Exists(Path.Combine(root, "lib", "library", "index.kscript")));
     }
 
@@ -136,7 +157,9 @@ public sealed class LibCommandTests : IDisposable
         var result = Add(source);
         Assert.True(result.Code == 0, result.Error);
         Assert.Contains("import \"lib/library/index.kscript\"", result.Output);
-        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
+        // A whole repository is released as v1.2.0; with no such tags, its default branch's commit is installed.
+        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", "https://api.github.com/repos/org/library/git/matching-refs/tags/v",
+            $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
         string folder = Path.Combine(root, "lib", "library");
         Assert.Equal("{}", File.ReadAllText(Path.Combine(folder, "data", "labels.json")));
         using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, ".kscript-lib.json")));
@@ -145,51 +168,337 @@ public sealed class LibCommandTests : IDisposable
 
         File.WriteAllText(Path.Combine(folder, "index.kscript"), "edited");
         Assert.Contains("Already installed", Add("org/library").Output);
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
         Assert.Equal("edited", File.ReadAllText(Path.Combine(folder, "index.kscript")));
         Assert.Equal(ExitCodes.Failed, Add("another/library").Code);
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
+    }
+
+    private const string ReleaseOne = "1111111111111111111111111111111111111111";
+    private const string ReleaseTwo = "2222222222222222222222222222222222222222";
+    /// <summary>The repository the kscript provider namespace names, as library-sources.json says.</summary>
+    private static readonly string Providers = LibrarySources.Namespaces[LibrarySources.DefaultNamespace];
+    private static readonly string Catalog = $"https://github.com/{Providers}/tree/HEAD/providers/docker";
+
+    /// <summary>The docker provider in the kscript namespace, with releases tagged docker/v1.0.0 and so on.</summary>
+    private void ReleasedProvider(params (string Version, string Commit, bool Annotated)[] releases)
+    {
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0));
+        github.RawFiles.Add("providers/docker/docker.kscript");
+        foreach (var release in releases) github.Tags["docker/v" + release.Version] = (release.Commit, release.Annotated);
+        // Tags of another provider in the same catalog, and ones that aren't versions, are never picked.
+        github.Tags["dockerish/v9.0.0"] = (UpstreamSha, false);
+        github.Tags["docker/vnext"] = (UpstreamSha, false);
+    }
+
+    private JsonElement Pin(string name, string table = "providers")
+    {
+        using var project = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "kscript.json")));
+        return project.RootElement.GetProperty(table).GetProperty(name).Clone();
+    }
+
+    private (int Code, string Output, string Error) Lib(params string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int code = LibCommand.Run(args, output, error, root, github);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    private (int Code, string Output, string Error) Provider(params string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int code = LibCommand.RunProviders(args, output, error, root, github);
+        return (code, output.ToString(), error.ToString());
     }
 
     [Fact]
     public void AProviderInstallsIntoTheProvidersFolderAndRestoresThere()
     {
-        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0),
-            ("providers/docker/README.md", "# Docker", 0), ("libraries/other/index.kscript", "other", 0));
-        github.MissingFolders.Add("libraries/docker");
-        github.RawFiles.Add("providers/docker/docker.kscript");
-        var result = Add("docker");
+        ReleasedProvider(("1.0.0", ReleaseOne, false));
+        var result = Provider("add", "docker");
         Assert.True(result.Code == ExitCodes.Ok, result.Error);
-        Assert.Contains($"https://api.github.com/repos/orimovo/kscript/contents/providers/docker?ref={Sha}", github.Requests);
         Assert.Contains("Every environment in this project can use it, with no import: providers/docker/docker.kscript", result.Output);
         string installed = Path.Combine(root, "providers", "docker");
         Assert.Equal("type Docker extends Provider { }", File.ReadAllText(Path.Combine(installed, "docker.kscript")));
         Assert.False(Directory.Exists(Path.Combine(root, "lib")));
+        // Recorded by its full name, in kscript.json's providers, never its libraries.
+        Assert.Equal(Catalog, Pin("kscript/docker").GetProperty("source").GetString());
         using (var project = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "kscript.json"))))
-            Assert.Equal("https://github.com/orimovo/kscript/tree/HEAD/providers/docker",
-                project.RootElement.GetProperty("libraries").GetProperty("docker").GetProperty("source").GetString());
+            Assert.False(project.RootElement.TryGetProperty("libraries", out _));
 
-        // Named with its repository, the same provider is already there.
-        Assert.Contains("Already installed", Add("orimovo/kscript@docker").Output);
+        // Named with its namespace, the same provider is already there.
+        Assert.Contains("Already installed", Provider("add", "kscript/docker").Output);
 
-        // A fresh checkout restores it into providers/ again.
+        // A fresh checkout restores it into providers/ again, at the recorded commit.
         Directory.Delete(installed, recursive: true);
-        var output = new StringWriter();
-        var error = new StringWriter();
-        Assert.Equal(ExitCodes.Ok, LibCommand.Run(new[] { "restore" }, output, error, root, github));
-        Assert.True(File.Exists(Path.Combine(installed, "docker.kscript")), error.ToString());
+        github.Requests.Clear();
+        var restored = Provider("restore");
+        Assert.True(restored.Code == ExitCodes.Ok, restored.Error);
+        Assert.True(File.Exists(Path.Combine(installed, "docker.kscript")));
+        Assert.DoesNotContain(github.Requests, r => r.Contains("/git/"));
+        Assert.Contains($"https://codeload.github.com/{Providers}/zip/{ReleaseOne}", github.Requests);
+    }
+
+    [Theory]
+    [InlineData("docker")]
+    [InlineData("orimovo/kscript@docker")]
+    [InlineData("https://github.com/orimovo/kscript/tree/HEAD/providers/docker")]
+    public void LibAddNoLongerInstallsAProvider(string input)
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false));
+        github.MissingFolders.Add("libraries/docker");
+        var result = Lib("add", input);
+        Assert.NotEqual(ExitCodes.Ok, result.Code);
+        Assert.Contains("kscript provider add docker", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(root, "providers")));
     }
 
     [Fact]
-    public void AQualifiedNameFindsAProviderWhenTheRepositoryHasNoLibraryOfThatName()
+    public void AProviderRecordedUnderLibrariesSaysHowToMoveIt()
     {
-        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0));
-        github.MissingFolders.Add("libraries/docker");
-        var result = Add("orimovo/kscript@docker");
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"libraries\": { \"docker\": { \"source\": \"" + Catalog + "\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Lib("restore");
+        Assert.Equal(ExitCodes.Usage, result.Code);
+        Assert.Contains("libraries.docker is a provider, and providers have their own section now. Remove it from libraries and run kscript provider add docker.", result.Error);
+    }
+
+    [Fact]
+    public void ANameWithNoVersionInstallsTheNewestReleaseAndRecordsIt()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.10.0", ReleaseTwo, true), ("2.0.0-beta.1", UpstreamSha, false));
+        var result = Provider("add", "docker");
         Assert.True(result.Code == ExitCodes.Ok, result.Error);
-        Assert.True(File.Exists(Path.Combine(root, "providers", "docker", "docker.kscript")));
+        // 1.10.0 is newer than 1.0.0 (not sorted as text), and a pre-release is never picked unasked.
+        Assert.Contains($"Installed docker 1.10.0 at {ReleaseTwo}.", result.Output);
+        Assert.Equal("1.10.0", Pin("kscript/docker").GetProperty("version").GetString());
+        Assert.Equal(ReleaseTwo, Pin("kscript/docker").GetProperty("commit").GetString());
+        Assert.Contains($"https://codeload.github.com/{Providers}/zip/{ReleaseTwo}", github.Requests);
         using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "providers", "docker", ".kscript-lib.json")));
-        Assert.Equal("https://github.com/orimovo/kscript/tree/HEAD/providers/docker", receipt.RootElement.GetProperty("source").GetString());
+        Assert.Equal("1.10.0", receipt.RootElement.GetProperty("release").GetString());
+    }
+
+    [Fact]
+    public void ALibraryIsVersionedByItsTagsToo()
+    {
+        github.Archive = Archive(("libraries/isolink-connect/index.kscript", "library", 0));
+        github.Tags["isolink-connect/v0.3.0"] = (ReleaseOne, false);
+        github.Tags["isolink-connect/v0.2.0"] = (ReleaseTwo, false);
+        var result = Lib("add", "isolink-connect");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Equal("0.3.0", Pin("isolink-connect", "libraries").GetProperty("version").GetString());
+        Assert.Equal(ReleaseOne, Pin("isolink-connect", "libraries").GetProperty("commit").GetString());
+
+        var back = Lib("update", "isolink-connect@0.2");
+        Assert.True(back.Code == ExitCodes.Ok, back.Error);
+        Assert.Contains("Updated isolink-connect from 0.3.0 to 0.2.0.", back.Output);
+        Assert.Equal(ReleaseTwo, Pin("isolink-connect", "libraries").GetProperty("commit").GetString());
+    }
+
+    [Theory]
+    [InlineData("docker@1.0.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@v1.0.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@1", "1.10.0", ReleaseTwo)]
+    [InlineData("docker@1.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@2.0.0-beta.1", "2.0.0-beta.1", UpstreamSha)]
+    [InlineData("kscript/docker@1.0.0", "1.0.0", ReleaseOne)]
+    public void AVersionAfterTheNamePicksThatRelease(string input, string version, string commit)
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, true), ("1.10.0", ReleaseTwo, false), ("2.0.0-beta.1", UpstreamSha, false));
+        var result = Provider("add", input);
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Equal(version, Pin("kscript/docker").GetProperty("version").GetString());
+        Assert.Equal(commit, Pin("kscript/docker").GetProperty("commit").GetString());
+        Assert.True(File.Exists(Path.Combine(root, "providers", "docker", "docker.kscript")));
+    }
+
+    [Fact]
+    public void AVersionThatWasNeverReleasedListsTheOnesThatWere()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        var result = Provider("add", "docker@3");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("docker has no version 3. Released versions: 1.2.0, 1.0.0.", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(root, "providers", "docker")));
+        Assert.False(File.Exists(Path.Combine(root, "kscript.json")));
+    }
+
+    [Fact]
+    public void WithNoReleasesYetTheDefaultBranchIsInstalledAndAVersionIsRefused()
+    {
+        ReleasedProvider();
+        var refused = Provider("add", "docker@1.0.0");
+        Assert.Equal(ExitCodes.Failed, refused.Code);
+        Assert.Contains("docker has no version 1.0.0. docker has no released versions yet.", refused.Error);
+
+        var result = Provider("add", "docker");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains("kscript/docker has no released versions yet, so this is the newest commit on its default branch.", result.Output);
+        Assert.Equal(Sha, Pin("kscript/docker").GetProperty("commit").GetString());
+        Assert.False(Pin("kscript/docker").TryGetProperty("version", out _));
+    }
+
+    [Fact]
+    public void AddingAnotherVersionOfAnInstalledOnePointsAtUpdate()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        Assert.Equal(ExitCodes.Ok, Provider("add", "docker@1.0.0").Code);
+        Assert.Equal(ExitCodes.Ok, Provider("add", "docker@1").Code);
+        var result = Provider("add", "docker@1.2.0");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("kscript.json already has kscript/docker at 1.0.0. Run kscript provider update kscript/docker@1.2.0 to change it.", result.Error);
+    }
+
+    [Fact]
+    public void UpdateMovesToTheNewestReleaseOrTheOneAskedFor()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false));
+        Assert.Equal(ExitCodes.Ok, Provider("add", "docker").Code);
+        string script = Path.Combine(root, "providers", "docker", "docker.kscript");
+
+        var current = Provider("update");
+        Assert.True(current.Code == ExitCodes.Ok, current.Error);
+        Assert.Contains("kscript/docker is up to date (1.0.0).", current.Output);
+
+        github.Tags["docker/v1.2.0"] = (ReleaseTwo, true);
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { new: bool = true }", 0));
+        var updated = Provider("update", "docker");
+        Assert.True(updated.Code == ExitCodes.Ok, updated.Error);
+        Assert.Contains("Updated kscript/docker from 1.0.0 to 1.2.0.", updated.Output);
+        Assert.Equal("type Docker extends Provider { new: bool = true }", File.ReadAllText(script));
+        Assert.Equal("1.2.0", Pin("kscript/docker").GetProperty("version").GetString());
+        Assert.Equal(ReleaseTwo, Pin("kscript/docker").GetProperty("commit").GetString());
+        Assert.Single(Directory.GetDirectories(Path.Combine(root, "providers")));
+
+        var back = Provider("update", "kscript/docker@1.0.0");
+        Assert.True(back.Code == ExitCodes.Ok, back.Error);
+        Assert.Contains("Updated kscript/docker from 1.2.0 to 1.0.0.", back.Output);
+        Assert.Equal(ReleaseOne, Pin("kscript/docker").GetProperty("commit").GetString());
+    }
+
+    [Fact]
+    public void AFailedUpdateLeavesTheInstalledVersion()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        Assert.Equal(ExitCodes.Ok, Provider("add", "docker@1.0.0").Code);
+        github.ArchiveStatus = HttpStatusCode.ServiceUnavailable;
+        var result = Provider("update", "docker");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Equal("type Docker extends Provider { }", File.ReadAllText(Path.Combine(root, "providers", "docker", "docker.kscript")));
+        Assert.Equal("1.0.0", Pin("kscript/docker").GetProperty("version").GetString());
+        Assert.Single(Directory.GetFileSystemEntries(Path.Combine(root, "providers")));
+    }
+
+    [Fact]
+    public void AnUnreleasedProviderUpdatesToItsBranchsNewestCommit()
+    {
+        ReleasedProvider();
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"providers\": { \"kscript/docker\": { \"source\": \"" + Catalog + "\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Provider("update");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains($"Updated kscript/docker from 1111111 to {Sha[..7]}.", result.Output);
+        Assert.Equal(Sha, Pin("kscript/docker").GetProperty("commit").GetString());
+    }
+
+    [Fact]
+    public void ANamespaceRegisteredInTheProjectNamesItsRepository()
+    {
+        github.Archive = Archive(("providers/redis/redis.kscript", "type Redis extends Provider { }", 0));
+        github.RawFiles.Add("providers/redis/redis.kscript");
+        var unknown = Provider("add", "acme/redis");
+        Assert.Equal(ExitCodes.Failed, unknown.Code);
+        Assert.Contains("There is no provider namespace called acme. Known: kscript. Register yours with kscript repo add owner/repo --as acme.", unknown.Error);
+
+        var output = new StringWriter();
+        Assert.Equal(ExitCodes.Ok, RepoCommand.Run(new[] { "add", "acme/providers", "--as", "acme" }, output, TextWriter.Null, root));
+        Assert.Contains("Registered acme/providers as the provider namespace acme", output.ToString());
+        var result = Provider("add", "acme/redis");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Equal("https://github.com/acme/providers/tree/HEAD/providers/redis", Pin("acme/redis").GetProperty("source").GetString());
+        Assert.Contains("https://api.github.com/repos/acme/providers/git/matching-refs/tags/redis/v", github.Requests);
+    }
+
+    [Theory]
+    [InlineData(new[] { "add", "acme/providers", "--as", "kscript" }, "kscript is one of KScript's own provider namespaces")]
+    [InlineData(new[] { "add", "acme/providers", "--as", "Acme" }, "'Acme' can't be a provider namespace")]
+    public void AProjectNamespaceCantBeKScriptsOwnOrMisspelt(string[] args, string message)
+    {
+        var error = new StringWriter();
+        Assert.Equal(ExitCodes.Usage, RepoCommand.Run(args, TextWriter.Null, error, root));
+        Assert.Contains(message, error.ToString());
+    }
+
+    [Fact]
+    public void ANameThatIsBothALibraryAndAProviderInOneRepositoryIsRefused()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false));
+        github.RawFiles.Add("libraries/docker/kscript.json");
+        var result = Provider("add", "docker");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("has both a library and a provider called docker", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(root, "providers", "docker")));
+    }
+
+    [Fact]
+    public void ALibraryNamedAsAProviderPointsAtLibAdd()
+    {
+        github.RawFiles.Add("libraries/isolink-connect/kscript.json");
+        var result = Provider("add", "isolink-connect");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("has no provider called isolink-connect. isolink-connect is a library there: kscript lib add isolink-connect.", result.Error);
+    }
+
+    [Fact]
+    public void TwoNamespacesCantShareAProvidersFolder()
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"providers\": { \"kscript/redis\": { \"source\": \"" + Catalog.Replace("docker", "redis") + "\", \"commit\": \"" + ReleaseOne
+            + "\" }, \"acme/redis\": { \"source\": \"https://github.com/acme/providers/tree/HEAD/providers/redis\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Provider("restore");
+        Assert.Equal(ExitCodes.Usage, result.Code);
+        Assert.Contains("Two providers install into providers/redis/. Keep one of them.", result.Error);
+    }
+
+    [Theory]
+    [InlineData("1.2", "providers.kscript/docker.version must be a released version such as 1.2.0")]
+    [InlineData("v1.2.0", "providers.kscript/docker.version must be a released version such as 1.2.0")]
+    [InlineData("01.2.0", "providers.kscript/docker.version must be a released version such as 1.2.0")]
+    public void ARecordedVersionMustBeAFullRelease(string version, string message)
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"providers\": { \"kscript/docker\": { \"source\": \"" + Catalog + "\", \"version\": \"" + version + "\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Provider("restore");
+        Assert.Equal(ExitCodes.Usage, result.Code);
+        Assert.Contains(message, result.Error);
+    }
+
+    [Theory]
+    [InlineData(new[] { "update", "nothing" }, "nothing is not in kscript.json's libraries. Install it with kscript lib add nothing.")]
+    [InlineData(new[] { "update", "org/library" }, "kscript lib update takes the name a library has in kscript.json")]
+    [InlineData(new[] { "add", "https://github.com/org/library@1.0.0" }, "Usage: kscript lib add")]
+    public void UpdateAndVersionsRefuseWhatTheyCantDo(string[] args, string message)
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"), "{}");
+        var result = Lib(args);
+        Assert.NotEqual(ExitCodes.Ok, result.Code);
+        Assert.Contains(message, result.Error);
+    }
+
+    [Theory]
+    [InlineData(new[] { "update", "nothing" }, "kscript/nothing is not in kscript.json's providers. Install it with kscript provider add kscript/nothing.")]
+    [InlineData(new[] { "add", "acme/tools/redis" }, "'acme/tools/redis' is not a provider name. Name one as namespace/name[@version]")]
+    [InlineData(new[] { "add", "Acme/redis" }, "is not a provider name")]
+    [InlineData(new[] { "add" }, "Usage: kscript provider add")]
+    public void ProviderRefusesWhatItCantDo(string[] args, string message)
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"), "{}");
+        var result = Provider(args);
+        Assert.NotEqual(ExitCodes.Ok, result.Code);
+        Assert.Contains(message, result.Error);
+        Assert.Empty(github.Requests);
     }
 
     [Fact]
@@ -387,7 +696,7 @@ public sealed class LibCommandTests : IDisposable
         var conflict = Add("orimovo/kscript@Slug", subdir);
         Assert.Equal(ExitCodes.Failed, conflict.Code);
         Assert.Contains("already exists", conflict.Error);
-        Assert.Equal(3, github.Requests.Count);
+        Assert.Equal(4, github.Requests.Count);
         Assert.Equal("custom", File.ReadAllText(script));
     }
 
@@ -405,10 +714,10 @@ public sealed class LibCommandTests : IDisposable
         var missingLibrary = Add("orimovo/kscript@missing");
         Assert.Equal(ExitCodes.Failed, missingLibrary.Code);
         Assert.Contains("libraries/missing/ was not found in orimovo/kscript", missingLibrary.Error);
-        // libraries/missing/, a package at the root, then a provider: providers/missing/.
-        Assert.Equal(5, github.Requests.Count);
+        // libraries/missing/ after a look for its releases, a package at the root, then whether it's a provider, to say so.
+        Assert.Equal(6, github.Requests.Count);
         Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/kscript.json", github.Requests[^2]);
-        Assert.Equal($"https://api.github.com/repos/orimovo/kscript/contents/providers/missing?ref={Sha}", github.Requests.Last());
+        Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/providers/missing/missing.kscript", github.Requests.Last());
         Assert.False(Directory.Exists(Path.Combine(root, "lib", "missing")));
     }
 
@@ -424,6 +733,7 @@ public sealed class LibCommandTests : IDisposable
         var installed = Add(repository + "@demo");
         Assert.True(installed.Code == ExitCodes.Ok, installed.Error);
         Assert.Equal(new[] { $"https://api.github.com/repos/{repository}/commits/HEAD",
+            $"https://api.github.com/repos/{repository}/git/matching-refs/tags/demo/v",
             $"https://api.github.com/repos/{repository}/contents/libraries/demo?ref={Sha}",
             $"https://codeload.github.com/{repository}/zip/{Sha}" }, github.Requests);
         Assert.False(Directory.Exists(Path.Combine(root, ".kscript", "repos")));
@@ -492,11 +802,13 @@ public sealed class LibCommandTests : IDisposable
         var result = Add(selector);
         Assert.True(result.Code == ExitCodes.Ok, result.Error);
         Assert.Contains("import \"lib/slugs/index.kscript\"", result.Output);
+        // A catalog entry on its default branch is released as slugs/v1.2.0; one on a named branch has no versions.
         var expected = new[] {
             $"https://api.github.com/repos/org/catalog/commits/{reference}",
+            reference == "HEAD" ? "https://api.github.com/repos/org/catalog/git/matching-refs/tags/slugs/v" : null,
             $"https://api.github.com/repos/org/catalog/contents/libraries/slugs?ref={Sha}",
             $"https://codeload.github.com/{repository}/zip/{UpstreamSha}"
-        };
+        }.Where(request => request != null).ToArray();
         Assert.Equal(expected, github.Requests);
         string installed = Path.Combine(root, "lib", "slugs");
         string script = Path.Combine(installed, "index.kscript");
@@ -684,7 +996,7 @@ public sealed class LibCommandTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "notes.md"), "mine");
         Assert.Equal(ExitCodes.Failed, Add("org/library").Code);
         Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "notes.md")));
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
     }
 
     [Fact]

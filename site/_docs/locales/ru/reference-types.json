@@ -45,6 +45,7 @@
 "gpKYxrDcKTuijgTanngtli":"Встроенные типы",
 "iE1wAvSvy8Mej9zpYOvBnR":"Документ Markdown из текстового блока с тегом <code>markdown</code>. См. <a href=\"../guide/documents.html\">Документы</a>.",
 "j-huMNc40JmUZUqrmwfx2a":"JSON Web Token: три части в формате base64url. Его утверждения (claims) можно прочитать; подпись не проверяется.",
+"j_TeR1s-pLjhcJSo4gJRol":"<a class=\"type\" href=\"../reference/methods/key.html\">key</a>",
 "jbhsr8j4JjPagT1VmIyI3m":"Функция: лямбда <code>fn(x) =&gt; $x * 2</code> или объявленная функция, передаваемая как <code>@name</code>.",
 "jz8hL9NmFz5xidxNZxKhr_":"Список значений: <code>[1, 2, 3]</code>. <code>T[]</code> — список T, например <code>string[]</code>.",
 "k7tZz2fzj0ulRciBKD1yeG":"<a class=\"type\" href=\"../reference/methods/card.html\">card</a>",
@@ -64,6 +65,7 @@
 "vkxaAtlJPeiBpetA6NTAZ-":"<a class=\"type\" href=\"../reference/methods/csv.html\">csv</a>",
 "wj0ocQ_X77_F2kmFnvGC8j":"Документ LaTeX из текстового блока с тегом <code>latex</code>. См. <a href=\"../guide/documents.html\">Документы</a>.",
 "xjWxyNs1SfCuSbTTPgXWY0":"<a class=\"type\" href=\"../reference/methods/bool.html\">bool</a>",
+"yQqyKlREKdtTHxj2-Ylfjz":"Закрытый ключ подписи (ES256): подписывает JSON Web Signatures и запросы сертификатов. Выводится как его отпечаток; -&gt;pem() даёт его текст для хранения.",
 "yRl_6GZnwc8xqKRCkmGknW":"<span class=\"type\">mac</span>",
 "yefqHD_zJXuQSiwixfg7q2":"Телефонный номер в формате E.164: +, затем код страны и номер, от 8 до 15 цифр. Пробелы, точки, дефисы и скобки удаляются.",
 "z-X3jS6jUDeds2DedB8NWV":"<a class=\"type\" href=\"../reference/methods/money.html\">money</a>"

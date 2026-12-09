@@ -86,7 +86,7 @@ public sealed class OutboundPolicyTests : IDisposable
     [Fact]
     public void A_served_request_cannot_call_a_private_address()
     {
-        var ex = Assert.Throws<KScriptException>(() => Run($"echo @api('http://127.0.0.1:{port}/').text", new OutboundPolicy()));
+        var ex = Assert.Throws<KScriptException>(() => Run($"echo @api('http://127.0.0.1:{port}/').body", new OutboundPolicy()));
         Assert.Equal("Permission", ex.Type);
         Assert.Contains("127.0.0.1 is an address inside this server's network", ex.Message);
         Assert.Contains("http.outbound.allow", ex.Message);
@@ -96,16 +96,16 @@ public sealed class OutboundPolicyTests : IDisposable
 
     [Fact]
     public void An_allowed_host_can_be_called() =>
-        Assert.Equal("inside", Run($"echo @api('http://localhost:{port}/').text", new OutboundPolicy(new[] { "localhost" })));
+        Assert.Equal("inside", Run($"echo @api('http://localhost:{port}/').body", new OutboundPolicy(new[] { "localhost" })));
 
     [Fact]
     public void A_redirect_to_a_private_address_is_refused()
     {
-        var ex = Assert.Throws<KScriptException>(() => Run($"echo @api('http://localhost:{port}/hop').text", new OutboundPolicy(new[] { "localhost" })));
+        var ex = Assert.Throws<KScriptException>(() => Run($"echo @api('http://localhost:{port}/hop').body", new OutboundPolicy(new[] { "localhost" })));
         Assert.Contains("127.0.0.1 is an address inside this server's network", ex.Message);
     }
 
     [Fact]
     public void Scripts_outside_a_served_request_may_call_anything() =>
-        Assert.Equal("inside", Run($"echo @api('http://127.0.0.1:{port}/').text", null));
+        Assert.Equal("inside", Run($"echo @api('http://127.0.0.1:{port}/').body", null));
 }

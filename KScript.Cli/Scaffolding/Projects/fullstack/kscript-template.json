@@ -33,7 +33,7 @@
     "docker": {
       "question": "Run it in Docker, through an environment?",
       "default": false,
-      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the app in Docker, beside its database when it has one, and install the providers it uses with kscript lib add."
+      "description": "Add environments/docker.kscript (kscript run --env docker), which runs the app in Docker, beside its database when it has one, and install the providers it uses with kscript provider add."
     },
     "port": {
       "question": "Which port should kscript serve use?",

@@ -146,6 +146,7 @@ echo "{ $pay } { $pay.brand }"
 | `hex` | Hexadecimal digits, such as a hash. | Lowercased; `0x` is dropped. | `.bytes`, `->to_number()` |
 | `base64` | Base64 text, standard or URL-safe. `$text->to_base64()` makes one. | | `->decode()`, `.bytes` |
 | `jwt` | A JSON Web Token. Its signature isn't checked, so don't trust its claims for sign-in. | | `.header`, `.claims`, `.expires`, `.is_expired` |
+| `key` | A private signing key (ES256), from `@key()` or its PEM text. It prints as its thumbprint. See [signing keys](#signing-keys). | | `.jwk`, `.thumbprint`, `->sign()`, `->verify()`, `->csr()`, `->pem()` |
 | `json` | Text that holds valid JSON. | | `->convert(from: json)` |
 | `csv` | Text that holds valid CSV, such as a ```` ```csv ```` block. It isn't a file. See [CSV](convert.md#csv-values). | | `.headers`, `->cells()` with `row:` or `rows`, `column:` or `columns`, `header?`, `as?`, `->save(path)` |
 
@@ -222,7 +223,7 @@ Text next to a native value is read as that type, so `$wait + '15m'` and `$v < '
 | `port` | the number operators (a port is a number) | by number | | |
 | `email`, `handle`, `uuid`, `url`, `domain`, `mac`, `slug`, `mime`, `hex`, `country`, `currency`, `locale`, `timezone` | | alphabetical | | |
 | `password` | | none, and no `==` either: use `->verify()` | | |
-| `regex`, `base64`, `jwt`, `json`, `phone`, `cron`, `color`, `iban`, `card` | | none | | |
+| `regex`, `base64`, `jwt`, `key`, `json`, `phone`, `cron`, `color`, `iban`, `card` | | none | | |
 
 A type without an order stops `<` and `->sort()` with a message. Sort by a key instead: `$colors->sort(by: .luminance)`. A few types compare by meaning rather than spelling: `json` ignores spacing and key order, `base64` ignores padding, `cron` compares the times it runs (`@daily == '0 0 * * *'`), and `color` compares the colour (`orange == '#ffa500'`).
 
@@ -454,6 +455,33 @@ echo "{ $weak->is_strong() }"
 | `->reveal()` | The text itself, for the rare place that needs it. |
 
 `strength` and `strong` take named rules: `min` (8 by default) and `max` (length), `upper`, `lower`, `digit` and `symbol` (each one needed), `not common` (allow the most common passwords), `not: [...]` (words it mustn't contain, such as the user's name) and `score` (the lowest score that passes, 3 by default). The same rules can be given to the type, as in `password(min: 12)`, and then a password that breaks them can't be made.
+
+## Signing keys
+
+A `key` is a private signing key, ES256 (an elliptic curve P-256 key). `@key()` makes a new one. It signs JSON Web Signatures, the signed JSON that ACME services such as Let's Encrypt and many APIs ask for, and certificate requests. Like a password, it never prints its secret: it prints as `ES256 key` and its thumbprint. Keep it with `->pem()`, and its PEM text reads back into the same key:
+
+```kscript
+$account = @key()
+echo "Signing as { $account }"
+
+$saved = $account->pem()
+$again: key = $saved
+echo $again == $account
+
+$signed = $account->sign({ termsOfServiceAgreed: true }, header: { nonce: 'abc', url: 'https://acme.example/new-account', jwk: $account.jwk })
+echo $account->verify($signed)
+```
+
+| Member | What it is |
+| --- | --- |
+| `.jwk` | The public key as a JSON Web Key, `{ kty, crv, x, y }`, to tell a service which key signs. |
+| `.thumbprint` | The public key's RFC 7638 thumbprint: a short name for it that never changes. |
+| `->sign(payload, header?, compact?)` | A JSON Web Signature: the flattened `{ protected, payload, signature }`, or with `compact`, `header.payload.signature` text. |
+| `->verify(jws)` | True when this key made the signature. |
+| `->csr(domains)` | A certificate signing request for the domains, as base64url DER. |
+| `->pem()` | The private key's PEM text, to keep. |
+
+Only P-256 keys are read: PEM text holding another kind of key, or only a public key, is refused with a message saying so. See [signing key methods](methods/key.md) for an example of each.
 
 ## Arguments where a type is used
 

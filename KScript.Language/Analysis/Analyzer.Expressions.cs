@@ -1025,7 +1025,7 @@ namespace KScript.Language.Analysis
                         // Its arguments are that provider's, so a flag (mount) isn't reported as a stray word as well.
                         string folder = StubNameOf(id.Name);
                         Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
-                            $"This project has no provider called {id.Name}. Install it with kscript lib add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
+                            $"This project has no provider called {id.Name}. Install it with kscript provider add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
                         foreach (ArgumentNode argument in call.Arguments) pendingBare.Remove(argument);
                     }
                     else

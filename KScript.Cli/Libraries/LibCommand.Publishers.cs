@@ -37,6 +37,8 @@ public static partial class LibCommand
             await Search(registered, listed: false);
 
         if (matches.Count == 1) return matches[0];
+        if (matches.Count == 0 && await ProviderNamed(client, name) is string provider)
+            throw new InvalidDataException($"{name} is a provider, not a library. Run kscript provider add {provider}.");
         if (matches.Count == 0)
             throw new InvalidDataException($"No library named '{name}' was found in {string.Join(", ", repositories.Order(StringComparer.OrdinalIgnoreCase))}. Register another repository with kscript repo add owner/repo.");
 
@@ -68,7 +70,7 @@ public static partial class LibCommand
 
     private static async Task<Source> LocateLibrary(HttpClient client, Source root, string name, string revision)
     {
-        // libraries/<name>/, then a package declared at the root, then a provider of that name (providers/<name>/).
+        // libraries/<name>/, then a package declared at the root. Providers are kscript provider add's.
         var folder = root with { Folder = LibrariesFolder + "/" + name };
         try
         {
@@ -76,12 +78,13 @@ public static partial class LibCommand
             return folder;
         }
         catch (MissingCatalogEntry) { }
-        if (await PublisherRootMatches(client, root, name, revision, discovering: true)) return root with { RootPackageName = name };
-        // A provider is one script named for its folder (providers/docker/docker.kscript). Asked of raw files, which
-        // cost no GitHub API quota, so searching every listed repository for one stays cheap.
-        return await PublishesProvider(client, root.Repository, revision, name) ? root with { Folder = ProvidersFolder + "/" + name } : null;
+        return await PublisherRootMatches(client, root, name, revision, discovering: true) ? root with { RootPackageName = name } : null;
     }
 
+    /// <summary>
+    /// A provider is one script named for its folder (providers/docker/docker.kscript). Asked of raw files, which cost
+    /// no GitHub API quota.
+    /// </summary>
     private static async Task<bool> PublishesProvider(HttpClient client, string repository, string revision, string name)
     {
         string file = Uri.EscapeDataString(name);

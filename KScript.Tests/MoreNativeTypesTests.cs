@@ -237,7 +237,8 @@ public class MoreNativeTypesTests
             Assert.False(string.IsNullOrWhiteSpace(info.Description), info.Name);
             Assert.NotNull(NativeTypeRegistry.Get(info.Name));
             string value = info.Example.StartsWith('\'') ? info.Example : "'" + info.Example + "'";
-            if (info.Name == "port") value = info.Example;
+            // A port's example is a number; a key's is the code that makes one, since a key's PEM text is a secret.
+            if (info.Name is "port" or "key") value = info.Example;
             Assert.Equal(info.Name == "port" ? "number" : info.Name, Code($"$x: {info.Name} = {value}\necho $x->type()"));
         }
         Assert.Throws<ArgumentException>(() => new NativeTypeInfo("Bad", "x", "x"));

@@ -275,14 +275,14 @@ type MySql extends Provider {
 
 A runtime provider such as Docker starts them; on this machine they're expected to be running already.
 
-A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `fn deploy(setup: Setup): int`, and can have `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)`, the list of steps `kscript deploy --plan` shows (see [Deploying](#deploying)). Docker, the web servers, databases and deploy targets are providers like this one, kept in the library source repositories that [`library-sources.json`](../library-sources.json) lists, and installed by name with `kscript lib add`.
+A provider that runs the project somewhere else also has `fn start(setup: Setup)` and `fn run_script(setup: Setup, script: string, args: list)`, and can have `stop`, `status` and `logs`. One that deploys has `fn deploy(setup: Setup): int`, and can have `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)`, the list of steps `kscript deploy --plan` shows (see [Deploying](#deploying)). Docker, the web servers, databases and deploy targets are providers like this one, kept in the repositories that [`library-sources.json`](../library-sources.json) names, and installed by name with `kscript provider add`.
 
 ### Installing a provider
 
-Docker, the web servers, databases and deploy targets are installed by name with `kscript lib add`, like a library. A provider goes into the project's `providers/` folder instead of `lib/`, so every environment can use it with no import:
+Docker, the web servers, databases and deploy targets are installed by name with `kscript provider add`. A provider goes into the project's `providers/` folder, so every environment can use it with no import:
 
 ```sh
-kscript lib add docker
+kscript provider add docker
 ```
 
 ```kscript
@@ -295,7 +295,39 @@ environment local(default) {
 }
 ```
 
-`Docker(mount)` sets the provider's true/false field by naming it, as a flag does for a method; `Docker(not mount)` sets it false. The provider's source and commit are recorded in `kscript.json`, so `kscript lib restore` puts it back in `providers/docker/` in a fresh checkout.
+`Docker(mount)` sets the provider's true/false field by naming it, as a flag does for a method; `Docker(not mount)` sets it false.
+
+A provider's full name has a namespace in front, which says whose provider it is: `kscript/docker` is KScript's own Docker provider. A name with no namespace, such as `docker`, means `kscript/docker`. Put a version after the name to choose a release; with none, you get the newest one.
+
+```sh
+kscript provider add docker              # kscript/docker, its newest release
+kscript provider add kscript/docker      # the same provider, named in full
+kscript provider add docker@1.2.0        # exactly 1.2.0
+kscript provider add docker@1            # the newest 1.x release
+```
+
+Versions work as they do for libraries (see [Choosing a version](projects.md#choosing-a-version)): a pre-release is only installed when you name it in full, and a provider that has never been released installs from the newest commit on its repository's default branch.
+
+The provider's source, version and commit are recorded under `providers` in `kscript.json`, keyed by its full name, such as `kscript/docker`. Commit `kscript.json`, and `kscript provider restore` puts the same commit of each provider back in `providers/` in a fresh checkout. `kscript provider update` moves every provider to its newest release; `kscript provider update docker` moves one, and `kscript provider update docker@1.4` moves it to the newest 1.4.x release.
+
+```sh
+kscript provider restore           # every provider in kscript.json, at its recorded commit
+kscript provider update            # every provider, to its newest release
+kscript provider update docker@1.4 # docker, to the newest 1.4.x release
+```
+
+#### Your own providers
+
+The `kscript` namespace is KScript's own repository of providers, which [`library-sources.json`](../library-sources.json) names. To install providers your team publishes, give their repository a namespace of its own with `kscript repo add --as`. Its providers live in `providers/<name>/` folders, like KScript's:
+
+```sh
+kscript repo add acme/kscript-providers --as acme   # acme/... names a provider in acme/kscript-providers
+kscript provider add acme/redis                     # install its redis provider
+```
+
+`kscript repo add` records the namespace in `.kscript/repos/`; commit it with `git add -f .kscript/repos` so teammates can install the same providers. A namespace can't be `kscript` or another of KScript's own, so a name such as `kscript/docker` always means the same provider.
+
+Each provider installs into `providers/<name>/`, without its namespace, because that folder name is what an environment uses (`Docker(mount)` comes from `providers/docker/`). So two namespaces can't both put a `redis` provider in one project: `kscript provider add` says which one is already there. A library and a provider can share a name, because libraries go in `lib/` and providers in `providers/`, but one repository can't publish both under the same name, so `kscript provider add` refuses a name that is also a library in its repository.
 
 ## Running other programs: @run()
 

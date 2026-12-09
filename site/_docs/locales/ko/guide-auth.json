@@ -330,7 +330,6 @@
 "kP9MDNQgD65qHcQpbjwoiu":"빠른 시작",
 "kVpScFwSvYB4vs7FwojC8w":"공급자는 사이트에 있다면 세 개의 페이지를 표시합니다: <code>_logout.html</code> (로그아웃 전에 묻는 페이지, <code>$form</code>와 함께, <code>{! $form }</code>로 입력하는 양식, 그리고 <code>$client_name</code>), <code>_logged-out.html</code>, 그리고 <code>_error.html</code> (<code>$code</code>와 함께, 앱으로 되돌릴 수 없는 요청용). 오류 코드만 페이지에 전달됩니다.",
 "kksHeITM80LnVO95nzs6zb":"로그인과 로그아웃은 세션 쿠키를 바꾸므로, 이 양식들은 평소처럼 컨트롤러로 전송합니다. 토큰과 패스키를 만들고 폐기하는 작업은 그렇지 않습니다. 그래서 계정 페이지의 구성 요소가 <a href=\"../guide/components.html#actions-and-browser-events\">실시간 액션</a>으로 직접 처리하며, <code>/account</code>은 일반 뷰 라우트입니다: <code>Get(path: /account, view: 'auth/account')</code>. 액션은 <code>private</code>이므로 구성 요소 바깥에서는 호출할 수 없습니다:",
-"ktu2oNI3Aggtey4VG7JNZp":"멤버",
 "l4evla_Em4uMRoBHIXuzwX":"<code>http.auth.login</code>로 리디렉션한 뒤 다시 돌아옵니다.",
 "l9QwIDtKHcQ2vMmxBIjFVS":"<a href=\"../guide/auth/email-verification.html\">이메일 인증</a>",
 "lEN7q8GRcx6g-5qMHX3ilD":"<a href=\"../../guide/auth/policies.html\">정책</a>",
