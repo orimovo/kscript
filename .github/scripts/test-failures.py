@@ -16,6 +16,10 @@ import os
 import re
 import sys
 
+# Windows runners print in cp1252, which has no ✓ or ✗: a test's message would stop this script instead of showing.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 folder = sys.argv[1]
 job = sys.argv[2] if len(sys.argv) > 2 else ""
 workspace = os.environ.get("GITHUB_WORKSPACE", os.getcwd()).replace("\\", "/").rstrip("/") + "/"

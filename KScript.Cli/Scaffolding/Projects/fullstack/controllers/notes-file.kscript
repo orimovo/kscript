@@ -17,19 +17,25 @@ import "../lib/cache{{ ext }}"
 {{/if}}
 import "../requests/note-input{{ ext }}"
 
-/// The JSON file the notes are kept in: notes.file, or in tests the app's data
-/// folder, which each test file has to itself.
-fn notes_file() => $config.notes.file ?? @storage(data).path + '/notes.json'
-
-/// Every saved note.
-fn all_notes() => @exists(@notes_file()) ? @read(@notes_file()) : []
+/// Every saved note: in the JSON file notes.file names, or in tests in the app's
+/// data folder, which each test file has to itself.
+fn all_notes() {
+  if $config.notes.file == null => return @storage(data)->read('notes.json', default: [])
+  return @exists($config.notes.file) ? @read($config.notes.file) : []
+}
 
 /// The notes this request may see{{#if auth}}: the signed-in user's{{/if}}.
 fn mine() => {{#if auth}}@all_notes()->filter(fn(n) => $n.user_id == @user().id){{else}}@all_notes(){{/if}}
 
+/// Writes the notes where all_notes() reads them.
+fn write_notes(notes: list) {
+  if $config.notes.file == null => return @storage(data)->write('notes.json', $notes)
+  @write($config.notes.file, $notes)
+}
+
 /// Saves every note.
 fn save_notes(notes: list) {
-  @write(@notes_file(), $notes)
+  @write_notes($notes)
 {{#if cache}}
   @forget_cached(@list_key())
 {{/if}}
