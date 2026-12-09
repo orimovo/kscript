@@ -328,6 +328,32 @@ jobs:
         if: env.OVSX_PAT != ''
         run: npx --yes ovsx@0 publish kscript-vscode.vsix --skip-duplicate
 
+  # Each site that runs on KScript gets a pull request moving it to this release (its kscript-bump.yml, through
+  # orimovo/mergify-config's kscript-bump): its CI tests it, the merge queue merges it once ci-ok is green, and the
+  # merge deploys it. A release candidate moves nothing. The sites' daily runs catch a release this missed.
+  sites:
+    name: Ask the sites to move to this release
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+    steps:
+      - name: Send kscript-release to each site
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::warning::No PR_UPDATE_TOKEN: the sites move at their next daily run."; exit 0; fi
+          for repo in orimovo/orimovo orimovo/orimovo-account orimovo/outcoded "$GITHUB_REPOSITORY"; do
+            if curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$repo/dispatches" \
+              -d "{\"event_type\":\"kscript-release\",\"client_payload\":{\"version\":\"$GITHUB_REF_NAME\"}}"; then
+              echo "asked $repo" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not reach $repo; it moves at its next daily run."
+            fi
+          done
+          exit 0
+
   verify:
     name: Verify installers (${{ matrix.os }})
     needs: release
