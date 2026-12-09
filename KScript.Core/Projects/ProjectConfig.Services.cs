@@ -254,6 +254,9 @@ namespace KScript.Projects
                             foreach (var h in p.Value.EnumerateObject()) http.Headers[h.Name] = h.Value.GetString();
                         else config.Warnings.Add("http.headers should map header names to text, such as { \"X-Frame-Options\": \"DENY\" }.");
                         break;
+                    case "server_header":
+                        ReadServerHeader(p.Value, http.ServerHeader, config);
+                        break;
                     case "proxy":
                         if (p.Value.ValueKind != JsonValueKind.Object) { config.Warnings.Add("http.proxy should be an object: { \"secret_env\": \"PROXY_SECRET\" }."); break; }
                         foreach (var x in p.Value.EnumerateObject())
@@ -290,6 +293,22 @@ namespace KScript.Projects
                         config.Warnings.Add(SettingsSections.Http.Unknown(p.Name));
                         break;
                 }
+            }
+        }
+
+        private static void ReadServerHeader(JsonElement e, ServerHeaderSetting setting, ProjectConfig config)
+        {
+            const string Expected = "http.server_header should be false (no Server header, the default), true (Server: kscript), \"version\" (Server: kscript/0.65.3), or those by environment, such as { \"local\": \"version\" }.";
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                if (ServerHeaderSetting.Parse(e) is ServerHeaderMode mode) setting.Everywhere = mode;
+                else config.Warnings.Add(Expected);
+                return;
+            }
+            foreach (var env in e.EnumerateObject())
+            {
+                if (env.Name.Length > 0 && ServerHeaderSetting.Parse(env.Value) is ServerHeaderMode mode) setting.Environments[env.Name] = mode;
+                else config.Warnings.Add($"http.server_header.{env.Name} should be false, true or \"version\".");
             }
         }
 
