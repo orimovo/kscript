@@ -1,0 +1,34 @@
+name: KScript bump
+
+# Opens a pull request moving this repo to KScript's newest release (chore/kscript-<version>). CI tests it, Mergify
+# merges it once ci-ok is green, and the merge deploys it; a failed check leaves it open. KScript's release workflow
+# starts this as soon as a release is published, and the daily run catches any it missed. The work is in
+# orimovo/mergify-config (kscript-bump).
+on:
+  repository_dispatch:
+    types: [kscript-release]
+  schedule:
+    - cron: '7 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A release to move to instead of the newest, such as v0.66.0
+        required: false
+      dry-run:
+        description: Only show what would change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    uses: orimovo/mergify-config/.github/workflows/kscript-bump.yml@main
+    with:
+      files: site/kscript.json
+      version: ${{ inputs.version || '' }}
+      dry-run: ${{ inputs.dry-run == true }}
+      runs-on: '"ubuntu-latest"'
+    secrets:
+      token: ${{ secrets.PR_UPDATE_TOKEN }}
