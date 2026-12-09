@@ -5,8 +5,7 @@
     "skip": "Skip to content",
     "home": "KScript home",
     "github_label": "KScript on GitHub",
-    "language": "Language",
-    "docs_english": "The docs are in English."
+    "language": "Language"
   },
   "nav": {
     "label": "Main",
