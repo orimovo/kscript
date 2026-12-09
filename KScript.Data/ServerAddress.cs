@@ -23,6 +23,14 @@ namespace KScript.Data
 
         public Dictionary<string, string> Options { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The same server, with another database on it.</summary>
+        public ServerAddress WithDatabase(string database)
+        {
+            var copy = new ServerAddress { Host = Host, Port = Port, Database = database, User = User, Password = Password };
+            foreach (KeyValuePair<string, string> option in Options) copy.Options[option.Key] = option.Value;
+            return copy;
+        }
+
         /// <summary>The part of a url after <c>postgres://</c>: <c>user:password@host:port/database?options</c>.</summary>
         public static ServerAddress Parse(string name, string rest, int defaultPort)
         {

@@ -51,6 +51,7 @@
 "RFeZ5ddLj5ilEspXCdYafl":"Erzwingt das Secure-Flag des Cookies ein oder aus. Standardmäßig wird es für https-Anfragen gesetzt.",
 "S4rgXiAwovciBrQdus6s6T":"<span class=\"type\">object or string</span>",
 "SB81jWpoOqMuw298itFEjp":"Bei Sitzungen: database. false überlässt das Anlegen der Tabelle kscript_sessions den Migrationen des Projekts (kscript publish sessions setzt es).",
+"SNHBzYpDwtoIQzIPJ_kxd6":"Führt Testdateien parallel in Workern aus, wie kscript test --parallel: true für einen Worker pro CPU-Kern oder eine Anzahl von Workern. Jeder Worker bekommt eigene App-Ordner und eine eigene Datenbank, wenn test.database auf config steht. --no-parallel hat Vorrang.",
 "T-folFNLu1SncrXhw7mcm-":"Containerpfad für ein schreibgeschütztes Bind-Mount des Projekts. Null verwendet die Dateien des Images.",
 "TUeAOYjxj_QHOVRBta4KbY":"<a href=\"#setting-http-section\">http</a>",
 "Tz4LVkB3oQIsrf06JgvvJV":"Prüft jedes Skript im Projekt, als würde es mit strict beginnen: Jeder Wert braucht einen Typ, den der Checker beweisen kann, und ein Typfehler ist ein Fehler, der das Skript stoppt, bevor es läuft. Standard: false.",
@@ -117,6 +118,7 @@
 "xBQAqkC3bvBFIhIF0WZPrj":"Der öffentliche HTTPS-Ursprung für Passkeys oder http://localhost mit optionalem Entwicklungsport. Wenn du dies setzt, werden Passkeys aktiviert.",
 "xQNX0zqIb762Rf1SGwoNMr":"Das Skript, das die App ausführt, relativ zu kscript.json. Meist eines, das KScript.UI importiert und ein Window { } enthält (&lt;KScript.Window&gt; als Wurzel einer XML-Datei).",
 "xqg4lzxH0EWqWACMcK0JnB":"<span class=\"type\">memory oder config</span>",
+"y6XM_YhjkOFSF4e_ttH8yP":"<span class=\"type\">boolean oder integer</span>",
 "ycyPbjSM4XYZPJ2lI7WQQl":"Der Standard (oder die Standards), von dem die Lint-Regeln und Formateinstellungen dieses Projekts ausgehen; die eigenen Lint- und Formateinstellungen in kscript.json haben Vorrang. Eingebaut: kscript:recommended (der Standard) und kscript:strict. Alles andere ist ein Pfad, relativ zu kscript.json, zu einer Standarddatei oder zu einem Ordner mit einer kscript-standard.json. [] verwendet keinen Standard (Stilregeln aus).",
 "zKA5oUvK-TW2GMsqcWfdYX":"Die Callback-Adresse dieser App, genau so, wie der Anbieter sie hat.",
 "zwJga7OJ0L5a2fSUbflho9":"<a href=\"#setting-test-section\">test</a>"
