@@ -368,6 +368,9 @@ namespace KScript.Pages
                         Task<int> read = watch;
                         watch = null;
                         await SendPendingAsync().ConfigureAwait(false);
+                        // Idle until the next request: the keep-alive limit applies, and a stop closes it now.
+                        Volatile.Write(ref Deadline, Environment.TickCount64 + (long)KeepAliveTimeout.TotalMilliseconds);
+                        if (stopRequested && !read.IsCompleted) return;
                         if (await read.ConfigureAwait(false) == 0) return;
                     }
                     // Pipelined requests already here are answered before anything is sent: one send for them all.
