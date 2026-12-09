@@ -286,6 +286,7 @@
 "JYOyJ4LaS2d88FlVIiS_tI":"Cicla su una lista, una mappa o un intervallo come 0..10 (estremo escluso) oppure 0..100 step 5. $loop contiene index, first…",
 "JbyY1Nyv4cMTBeHujUkbqU":"Dichiara la forma di alcuni dati, come una risposta di API. ->convert(from: json, as: Repo), Repo($data), <let…",
 "Jc6ojdLcS4RLO2L18UA3eb":"Un'impostazione per percorso (database.port, servers.0.name), oppure default quando non è impostata.",
+"JeISs0LmSBsCjAxDCkCtfj":"Se le risposte portano un header Server che dice che KScript le ha date. false (il valore predefinito) non ne invia nessuno, così il…",
 "JiHFHi7Na0WATLy0NDikpx":"Il valore al di sotto del quale cade il p percento dei numeri, da 0 a 100, interpolando tra i vicini quando il percentile cade tra…",
 "JtQU3CNtCqUgl4SosZBXyR":"metodo di list",
 "JuzoOiAvmEc1xGyq_0MDlK":"Il tipo di errore di cui è un tipo, come Validation o un altro &lt;error&gt;. Un catch di quel tipo intercetta anche questo…",

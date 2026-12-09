@@ -471,6 +471,7 @@
 "XKx7lyj1FFQPekH_PyJjZm":"Définit updated_at sur maintenant et enregistre, pour un modèle qui étend Timestamps : un parent dont la liste a changé le montre…",
 "XZZ8nWGAjEqRMe6OeCgoXw":"Les cellules d&#39;une liste de listes, comme un -&gt;grid(). Seul, ou avec rows, toutes les lignes ; avec columns, toutes les colonnes…",
 "Xf4eAaDF3kTFHvSGM5IGV9":"Pour le rendu d'un composant : l'endroit où il s'affiche lorsque son contenu ne le montre pas.",
+"Xld1J0NgDFkMERzKY-2v53":"Indique si les réponses portent un en-tête Server disant que KScript y a répondu. false (la valeur par défaut) n'en envoie aucun, pour que le…",
 "XoQ1d1LKiR7pgspdwxmDZv":"Appuie sur une touche de l'élément avec on-keydown (celui qui porte ce texte, ce libellé ou ce placeholder, si indiqué dans in:)…",
 "Xrp6uN5vhkMX9_xUSP1n_d":"Une réponse avec un code d'état et des en-têtes. Un corps de type map ou liste est envoyé en JSON, un texte en HTML, et un base64…",
 "XtnREvyEByvQBH0VsPbKY3":"méthode de la carte",

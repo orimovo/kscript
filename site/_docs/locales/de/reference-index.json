@@ -210,6 +210,7 @@
 "EO9kNRnDFNmrILMsc-zA0I":"Die nächste Version: bump(&#39;major&#39;), bump(&#39;minor&#39;) oder bump(&#39;patch&#39;). Das Prerelease wird verworfen.",
 "ESiQP7eNJo6bUbUpgS33Eo":"Einstellung in kscript.json",
 "EZF0LxMhQWa0e6Za6Yy9w-":"Containerpfad für ein schreibgeschütztes Bind-Mount des Projekts. Null verwendet die Dateien des Images.",
+"Ee_ZBIjcaxCiJZG-vVxi1q":"Ob Antworten einen Server-Header tragen, der sagt, dass KScript sie beantwortet hat. false (der Standard) sendet keinen, damit die…",
 "EkY2nWigpkmNdJo8g36GWR":"Fügt Klassen hinzu, während eine Aktion läuft: @pending('saving') oder @pending('crumple', for: 'delete') für die Aktion einer einzelnen Methode.",
 "EpMS0yOp-3_ivvdLrvvLT_":"Für das Rendern einer Komponente: wo sie zeichnet, wenn ihr Inhalt es nicht zeigt.",
 "Eqi0QZ7pGxhmgd2OKwGbw_":"Eine Route für PUT-Anfragen an einen Pfad. Sie wird von einem Controller (to), einer View, einer Weiterleitung oder den Anweisungen im Block beantwortet.",
