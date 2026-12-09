@@ -37,6 +37,15 @@ namespace KScript.Projects
 
         public static readonly string[] DatabaseChoices = { "memory", "config" };
 
+        /// <summary>
+        /// True to run test files in parallel workers by default, as <c>kscript test --parallel</c> does:
+        /// <c>"parallel": true</c> for one worker per CPU core, or a number of workers. <c>--no-parallel</c> wins.
+        /// </summary>
+        public bool Parallel { get; set; }
+
+        /// <summary>How many workers a parallel run starts (<c>"parallel": 4</c>), or null for one per CPU core.</summary>
+        public int? Workers { get; set; }
+
         public const double DefaultTimeout = 10;
         public static readonly string[] DefaultInclude = { "**/*.test.kscript", "**/*.test.ks.xml" };
         public static readonly string[] DefaultExclude = { "_templates", "node_modules", ".git" };

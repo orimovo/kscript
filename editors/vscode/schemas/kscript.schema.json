@@ -444,6 +444,13 @@
           "default": "memory",
           "description": "The database KScript.Data gives each test file: memory (a new SQLite database in memory, made from the migrations or the models) or config (the one the config names). Each test's changes are undone when it ends."
         },
+        "parallel": {
+          "type": ["boolean", "integer"],
+          "minimum": 1,
+          "default": false,
+          "examples": [true, 4],
+          "description": "Run test files in parallel workers, as kscript test --parallel does: true for one worker per CPU core, or a number of workers. Each worker gets its own app folders, and its own database when test.database is config. --no-parallel wins."
+        },
         "packages": {
           "type": "array",
           "description": "Packages every test file imports, on top of the project's packages. KScript.Test is always imported in test files.",

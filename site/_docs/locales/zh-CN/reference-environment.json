@@ -1,5 +1,6 @@
 {
 "-IAIaFUaCgSPl0u-JXIxzO":"<a href=\"#env-kscript-environment-config\">KSCRIPT_ENVIRONMENT_CONFIG</a>",
+"-jXcYnZtj4Ziwn10jwbiKi":"由 <code>kscript test --parallel</code> 在它启动的每个工作进程中设置为该工作进程的编号（<code>1</code>、<code>2</code>、...）。当 <code>test.database</code> 设为 <code>config</code> 时，KScript.Data 会给每个工作进程一个以其编号命名的数据库，例如 <code>app_test_2</code>，这样工作进程之间从不共享数据行。用 <code>@env('KSCRIPT_TEST_WORKER')</code> 读取它，以便把测试创建的其他东西分开；你不需要自己设置它。详见 <a href=\"../guide/testing.html#running-tests-in-parallel\">/guide/testing#running-tests-in-parallel</a>。",
 "0BzU-rIobD17h_wK2n4tBf":"kscript.json 中相对的 auth 和 SQLite 路径所在的文件夹,而不是项目文件夹,例如项目文件夹为只读时。需要绝对路径,超出该文件夹的路径会报错。详见<a href=\"../guide/storage.html\">应用文件夹:KScript.Storage</a>。",
 "0i4KocolfSfx42TGsiMunN":"当未设置 <code>ANTHROPIC_API_KEY</code> 时,KScript.AI 发送的 OAuth 令牌(代替 API 密钥)。两者都未设置时,使用 <code>ant auth login</code> 保存的配置文件。详见<a href=\"../guide/language.html\">语言</a>。",
 "0zNgeduEF0PWo8O_w1M0zF":"未设置时：数字区间循环会以类型化方式执行其数字和列表操作。",
@@ -89,6 +90,7 @@
 "fHh0mohojWZibVRKnG4gem":"未设置时:<code>orimovo/kscript</code>。",
 "flE8xu9meCvh5Wou74mzhi":"在命令前面加上变量来为单次命令设置，或在shell、CI设置或Dockerfile中导出。项目<code>.env</code>文件中的值也会成为环境变量，除非该变量已被设置。",
 "fvg_EovIS9k-ZdWs_yFmY8":"<a href=\"#env-anthropic-api-key\">ANTHROPIC_API_KEY</a>",
+"gaZWr9ypgirpmveURF8qt3":"<a href=\"#env-kscript-test-worker\">KSCRIPT_TEST_WORKER</a>",
 "gcPS2iJyljGQXeSEwC7tx2":"<a href=\"#env-force-color\">FORCE_COLOR</a>",
 "hdllhATSoGcp9oiLEHgZb2":"<a href=\"#env-kscript-no-modify-path\">KSCRIPT_NO_MODIFY_PATH</a>",
 "hp4Z8ePd3C-fMFh_791DRX":"由GitHub Actions等CI服务设置。设置后（且不为<code>false</code>或<code>0</code>），<code>kscript test</code>会运行所有测试，与<code>--all</code>的行为一致。更多内容见<a href=\"../guide/testing.html\">测试</a>。",
