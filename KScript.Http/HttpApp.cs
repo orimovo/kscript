@@ -842,16 +842,22 @@ namespace KScript.Http
                 return null;
             }
 
-            var available = new ScriptMap(names.Length, StringComparer.Ordinal);
-            for (int i = 0; i < names.Length; i++) available[names[i]] = values[i];
-
-            IEnumerable<string> wanted = route.Controller switch
+            // The controller's parameters that name one of these, in its order.
+            ScriptMap named = null;
+            if (route.Controller is UserFunction or Lambda)
             {
-                UserFunction fn => fn.Parameters.Select(p => p.Name),
-                Lambda lambda => lambda.Parameters,
-                _ => null,
-            };
-            var named = wanted?.Where(available.ContainsKey).ToScriptMap(n => n, n => available[n], StringComparer.Ordinal);
+                named = new ScriptMap(StringComparer.Ordinal);
+                if (route.Controller is UserFunction fn)
+                    foreach (Parameter parameter in fn.Parameters) Take(parameter.Name);
+                else
+                    foreach (string name in ((Lambda)route.Controller).Parameters) Take(name);
+
+                void Take(string name)
+                {
+                    int at = Array.IndexOf(names, name);
+                    if (at >= 0) named.TryAdd(name, values[at]);
+                }
+            }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
             CheckCan(ctx, interpreter, route, parameters);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
