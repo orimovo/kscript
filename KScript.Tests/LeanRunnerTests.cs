@@ -60,6 +60,21 @@ public sealed class LeanRunnerTests : IDisposable
     }
 
     [Fact]
+    public void Says_its_own_version_only_when_kscript_full_is_missing()
+    {
+        // kscript update before 0.65.4 starts a downloaded kscript on its own to check it, with no kscript-full beside it.
+        Assert.True(Launcher.AnswersVersion(["--version"], Self));
+        Assert.False(Launcher.AnswersVersion(["--version", "x"], Self));
+        Assert.False(Launcher.AnswersVersion(["--help"], Self));
+        Assert.False(Launcher.AnswersVersion(["--version"], null));
+        Assert.Matches(@"^\d+\.\d+\.\d+", Launcher.Version());
+
+        // Beside kscript-full, which may switch to a version chosen with kscript version use, it hands over.
+        Write(Path.Combine("bin", "kscript-full" + (OperatingSystem.IsWindows() ? ".exe" : "")), "");
+        Assert.False(Launcher.AnswersVersion(["--version"], Self));
+    }
+
+    [Fact]
     public void A_script_in_a_project_is_handed_over()
     {
         Write("app/kscript.json", "{}");
