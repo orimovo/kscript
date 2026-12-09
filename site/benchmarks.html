@@ -23,11 +23,17 @@
         <table class="bench-table">
           <thead>
             <tr>
-              <th scope="col">{@t('benchmarks.server')}</th>
+              <th scope="col" rowspan="2">{@t('benchmarks.server')}</th>
               <for each="p" in="$bench.pages">
-                <th scope="col"><code>{$p.path}</code></th>
+                <th scope="colgroup" colspan="2" class="bench-page-head"><code>{$p.path}</code></th>
               </for>
-              <th scope="col">{@t('benchmarks.memory')}</th>
+              <th scope="col" rowspan="2">{@t('benchmarks.memory')}</th>
+            </tr>
+            <tr class="bench-subhead">
+              <for each="p" in="$bench.pages">
+                <th scope="col">{@t('benchmarks.rps')}</th>
+                <th scope="col">{@t('benchmarks.latency')}</th>
+              </for>
             </tr>
           </thead>
           <tbody>
@@ -43,8 +49,10 @@
                   <let name="rps_place" value="$bench.servers->filter(fn(o) => $o.results[$p.id].rps > $r.rps)->count()" />
                   <let name="p99_place" value="$bench.servers->filter(fn(o) => $o.results[$p.id].p99 < $r.p99)->count()" />
                   <td class="bench-heat heat-{$rps_place}">
-                    <span class="bench-rps">{@format_number($r.rps)} <small>{@t('benchmarks.rps')}</small></span>
-                    <span class="bench-sub">{@format_number($r.p50, 1)} / <span class="bench-p99 heat-{$p99_place}">{@format_number($r.p99, 1)}</span> ms</span>
+                    <span class="bench-rps">{@format_number($r.rps)}</span>
+                  </td>
+                  <td class="bench-heat heat-{$p99_place}">
+                    <span class="bench-rps">{@format_number($r.p50, 1)} / {@format_number($r.p99, 1)} <small>ms</small></span>
                   </td>
                 </for>
                 <let name="memory_place" value="$bench.servers->filter(fn(o) => $o.memory_mb < $s.memory_mb)->count()" />

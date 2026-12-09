@@ -215,7 +215,7 @@
     "results": "Every result from the run",
     "server": "Server",
     "memory": "Memory",
-    "table_key": "Requests per second, with the median and 99th-percentile response times under each figure. Memory is what all of the server's processes held together at the end of the run, with the number of processes under it: KScript is one process, while Node.js as a cluster runs a worker process per core plus the one that starts them. Darker shading is a better figure in its column: more requests per second, a lower 99th-percentile time or less memory.",
+    "table_key": "Requests per second, then the median and 99th-percentile response times. Memory is what all of the server's processes held together at the end of the run, with the number of processes under it: KScript is one process, while Node.js as a cluster runs a worker process per core plus the one that starts them. Darker shading is a better figure in its column: more requests per second, a lower 99th-percentile time or less memory.",
     "how": "How it was run",
     "when": "Date",
     "machine": "Machine",

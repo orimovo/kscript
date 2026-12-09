@@ -381,7 +381,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-page .lede a, .bench-legal a { color: var(--mint); font-weight: 700; }
 .bench-page h2 { font-size: clamp(24px, 2.6vw, 32px); margin: clamp(40px, 5vw, 64px) 0 18px; }
 .bench-table-wrap { overflow-x: auto; padding: 6px 8px; }
-.bench-table { width: 100%; border-collapse: collapse; }
+.bench-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .bench-table th, .bench-table td { padding: 16px 18px; text-align: right; vertical-align: top; }
 .bench-table thead th { font-size: 14px; font-weight: 800; color: var(--ink-3); border-bottom: 1px solid var(--rim); white-space: nowrap; }
 .bench-table thead th code { font-size: 14px; color: var(--ink-2); }
@@ -397,11 +397,14 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-table tbody tr > td.heat-1 { background: rgba(10, 117, 96, 0.28); }
 .bench-table tbody tr > td.heat-2 { background: rgba(10, 117, 96, 0.17); }
 .bench-table tbody tr > td.heat-3 { background: rgba(10, 117, 96, 0.08); }
-.bench-p99 { padding: 0 5px; border-radius: 6px; }
-.bench-p99.heat-0 { background: rgba(10, 117, 96, 0.5); color: var(--ink); }
-.bench-p99.heat-1 { background: rgba(10, 117, 96, 0.36); color: var(--ink); }
-.bench-p99.heat-2 { background: rgba(10, 117, 96, 0.2); color: var(--ink); }
-.bench-p99.heat-3 { background: rgba(10, 117, 96, 0.09); }
+/* KScript's row: a rounded outline round the whole row. */
+.bench-table tbody tr.is-ks > * { border-top: 2px solid var(--violet); border-bottom: 2px solid var(--violet); }
+.bench-table tbody tr.is-ks > :first-child { border-left: 2px solid var(--violet); border-radius: 14px 0 0 14px; }
+.bench-table tbody tr.is-ks > :last-child { border-right: 2px solid var(--violet); border-radius: 0 14px 14px 0; }
+.bench-table tbody tr.is-ks + tr > * { border-top: 0; }
+.bench-table thead .bench-page-head { text-align: center; border-bottom: 0; padding-bottom: 4px; }
+.bench-table thead .bench-subhead th { font-size: 12px; font-weight: 700; padding-top: 4px; }
+.bench-table thead tr:first-child th[rowspan] { vertical-align: bottom; }
 .bench-sub { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 h3 .bench-sub { display: inline; margin-left: 6px; }
 .bench-key { margin-top: 14px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
