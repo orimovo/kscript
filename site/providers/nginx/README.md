@@ -3,7 +3,7 @@
 Runs nginx in front of a KScript project: it takes the requests, serves folders of files itself (release downloads, exported docs) and passes everything else to the project. It runs in its own container from the `nginxinc/nginx-unprivileged` image, read only and capped at 128 MB by default.
 
 ```sh
-kscript lib add nginx
+kscript provider add nginx
 ```
 
 ```kscript

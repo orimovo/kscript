@@ -900,6 +900,11 @@ namespace KScript
                 return KScript.Cli.LibCommand.Run(args.Skip(1).ToArray(), Out, Error);
             }
 
+            if (args[0] == "provider")
+            {
+                return KScript.Cli.LibCommand.RunProviders(args.Skip(1).ToArray(), Out, Error);
+            }
+
             // kscript make component Hero. The colon spelling (make:component) is gone: say what to write.
             if (args[0].StartsWith("make:", StringComparison.Ordinal))
             {

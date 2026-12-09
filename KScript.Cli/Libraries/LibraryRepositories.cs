@@ -39,6 +39,37 @@ namespace KScript.Cli
             }
         }
 
+        /// <summary>
+        /// Provider namespaces this project registered (kscript repo add owner/repo --as name): each registration file
+        /// holds its namespace, if it was given one.
+        /// </summary>
+        internal static IEnumerable<(string Namespace, string Repository)> Namespaces(string root)
+        {
+            if (root == null) yield break;
+            foreach (string repository in Registered(root))
+            {
+                string space = File.ReadAllText(Registration(root, repository)).Trim();
+                if (LibrarySources.IsNamespace(space)) yield return (space, repository);
+            }
+        }
+
+        /// <summary>
+        /// Registers <paramref name="repository"/> as a library source and, with <paramref name="space"/>, as that provider
+        /// namespace. False when it was already there as asked.
+        /// </summary>
+        internal static bool Add(string root, string repository, string space)
+        {
+            string registration = Registration(root, repository);
+            if (space == null) return Add(root, repository);
+            foreach (var (taken, other) in Namespaces(root))
+                if (taken == space && other != repository)
+                    throw new IOException($"The namespace {space} already names {other} in this project.");
+            if (File.Exists(registration) && File.ReadAllText(registration).Trim() == space) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(registration));
+            File.WriteAllText(registration, space + "\n");
+            return true;
+        }
+
         internal static bool Add(string root, string repository)
         {
             if (repository == DefaultRepository || IsSource(repository) || IsPublisherRepository(repository)) return false;

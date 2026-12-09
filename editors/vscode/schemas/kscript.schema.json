@@ -32,7 +32,7 @@
     "timezone": { "type": "string", "default": "Europe/London", "description": "The time zone the project's stored dates are in, by its IANA name: Europe/London (the default), America/New_York, UTC. A database column holds a date as a clock time with no zone; this says which zone that clock is in, so a row means the same moment on every computer." },
     "libraries": {
       "type": "object",
-      "description": "Installed source libraries and providers by folder name. kscript lib add records the released version (its newest tag, or the one asked for with name@1.2.0) and the exact commit; kscript lib restore reinstalls that commit; kscript lib update moves to a newer version.",
+      "description": "Installed source libraries by folder name. kscript lib add records the released version (its newest tag, or the one asked for with name@1.2.0) and the exact commit; kscript lib restore reinstalls that commit; kscript lib update moves to a newer version.",
       "propertyNames": {
         "description": "A portable folder name. Spaces and punctuation such as + are allowed.",
         "minLength": 1,
@@ -50,6 +50,24 @@
           "source": { "type": "string", "pattern": "^https://github\\.com/", "description": "Canonical GitHub repository or catalog folder URL recorded by kscript lib add." },
           "commit": { "type": "string", "maxLength": 40, "pattern": "^[0-9a-f]{40}$", "description": "Full commit SHA of the source repository or catalog. The catalog commit also pins a linked submodule." },
           "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$", "description": "The released version the commit was tagged as (docker/v1.2.0 in a catalog, v1.2.0 for a whole repository). kscript lib update moves to a newer one.", "examples": ["1.2.0"] }
+        }
+      }
+    },
+    "providers": {
+      "type": "object",
+      "description": "Installed providers for run environments, by namespace/name (kscript/docker). kscript provider add records the released version (its newest tag, or the one asked for with name@1.2.0) and the exact commit; kscript provider restore reinstalls that commit; kscript provider update moves to a newer version.",
+      "propertyNames": {
+        "description": "A provider's namespace and name, such as kscript/docker.",
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?/[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "commit"],
+        "properties": {
+          "source": { "type": "string", "pattern": "^https://github\\.com/", "description": "The providers/<name> folder of the GitHub repository the namespace names, recorded by kscript provider add." },
+          "commit": { "type": "string", "maxLength": 40, "pattern": "^[0-9a-f]{40}$", "description": "Full commit SHA the provider was installed from." },
+          "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$", "description": "The released version the commit was tagged as (docker/v1.2.0). kscript provider update moves to a newer one.", "examples": ["1.2.0"] }
         }
       }
     },
