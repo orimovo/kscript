@@ -287,6 +287,53 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void ANativeTypeFilesParametersAreNotLookedUpInOtherFiles()
+        {
+            // Other files only see a native file's types and enums, so its functions' callers are all in it. With the ]
+            // not typed yet value() reads as such a function, and looking for its callers elsewhere would read through,
+            // and analyse, every file that spells value, on each keystroke.
+            string path = At("typing", "natives", "sum-cell.kscript");
+            string text = "type SumCell with [string {\n  pattern: /^[0-9]+$/\n\n  fn value(lookup: fn): number {\n    return 1\n  }\n}\n";
+            string caller = At("typing", "sheet.kscript");
+            var files = new ScanCounting(new MemoryFiles()
+                .Add(At("typing", "kscript.json"), "{}")
+                .Add(path, text)
+                .Add(caller, "fn value(): number => 2\necho @value()\n"));
+            ProjectUsage.ClearCache();
+            DocumentAnalysis analysis = Analyzer.Analyze(text, path, files);
+            Assert.Contains(analysis.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Diagnostic unused = Assert.Single(analysis.Diagnostics, d => d.Code == DiagnosticCodes.UnusedParameter);
+            Assert.Contains(unused.Fixes, f => f.Title.StartsWith("Rename to _lookup", StringComparison.Ordinal));
+            Assert.DoesNotContain(Path.GetFullPath(caller), files.Scanned);
+        }
+
+        /// <summary>Files that note each one scanned for a name, as the search for a function's callers does.</summary>
+        private sealed class ScanCounting : IFileSystem
+        {
+            private readonly IFileSystem inner;
+
+            public ScanCounting(IFileSystem inner) => this.inner = inner;
+
+            public HashSet<string> Scanned { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+            public bool FileExists(string path) => inner.FileExists(path);
+
+            public bool DirectoryExists(string path) => inner.DirectoryExists(path);
+
+            public string ReadText(string path) => inner.ReadText(path);
+
+            public string ReadToScan(string path)
+            {
+                Scanned.Add(Path.GetFullPath(path));
+                return inner.ReadText(path);
+            }
+
+            public IEnumerable<string> ListFiles(string directory, string pattern) => inner.ListFiles(directory, pattern);
+
+            public IEnumerable<string> ListDirectories(string directory) => inner.ListDirectories(directory);
+        }
+
+        [Fact]
         public void OneImporterIsNamed()
         {
             MemoryFiles files = new MemoryFiles()
