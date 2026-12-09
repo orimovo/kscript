@@ -46,6 +46,7 @@ namespace KScript.Runtime
 
         private static int RunFirstTier(Statement statement, ref NumberEnv env)
         {
+            if (WholeNumbers.Dbg) System.Console.Error.WriteLine("first tier: " + string.Join(", ", System.Linq.Enumerable.Select(env.Slots, c => c.O == Number ? "N:" + c.D.ToString("R") : c.O?.GetType().Name + ":" + c.O)));
             // A statement run the usual way may define a function or change what a call finds: a new run of typed code starts after it.
             env.Run = NewRun();
             try
@@ -87,6 +88,7 @@ namespace KScript.Runtime
                 }
                 catch (NumberBail)
                 {
+                    if (WholeNumbers.Dbg) System.Console.Error.WriteLine($"bail {GetType().Name} misses={misses}");
                     misses++;
                     return RunFirstTier(fallback, ref env);
                 }

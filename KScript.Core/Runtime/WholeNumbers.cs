@@ -11,6 +11,7 @@ namespace KScript.Runtime
     /// </summary>
     public static class WholeNumbers
     {
+        internal static readonly bool Dbg = System.Environment.GetEnvironmentVariable("KS_DBG") == "1";
         /// <summary>2 to the power 53: every whole number below it is a double exactly.</summary>
         public const double SafeLimit = 9007199254740992d;
 
@@ -61,6 +62,7 @@ namespace KScript.Runtime
                 if (op is "%" or "%%" or "~/" or "/" || !Inexact(plain)) return false;
             }
             if (!TryWhole(a, out BigInteger p) || !TryWhole(b, out BigInteger q)) return false;
+            if (Dbg) System.Console.Error.WriteLine($"TryExact {op} a={a} ({a?.GetType().Name}) b={b} ({b?.GetType().Name}) p={p} q={q} sum={p + q}");
             switch (op)
             {
                 case "+": result = Settle(p + q); return true;
