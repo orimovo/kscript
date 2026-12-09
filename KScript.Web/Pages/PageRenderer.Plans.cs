@@ -44,6 +44,101 @@ namespace KScript.Pages
                 Parts.Add(pending.ToString());
                 pending.Clear();
             }
+
+            // The plan as a row of a loop over $name (see RowFor), and the name it was made for.
+            private object row;
+            private string rowName;
+
+            /// <summary>
+            /// This plan as the body of a loop over <paramref name="name"/> when every text in it reads only the item
+            /// (<c>{ $item }</c>) or one of its fields (<c>{ $item.name }</c>): fixed strings and <see cref="RowField"/>s,
+            /// filled from each item with no scope and no evaluating. Null when any text needs more.
+            /// </summary>
+            internal object[] RowFor(string name, PageRuntime runtime, Module module)
+            {
+                if (rowName == name && row != null) return row as object[];
+                var parts = new List<object>();
+                var text = new StringBuilder();
+                bool fits = true;
+                foreach (object part in Parts)
+                {
+                    if (part is string html)
+                    {
+                        text.Append(html);
+                        continue;
+                    }
+                    var pageText = (PageText)part;
+                    if (pageText.Prepared is not PageRuntime.PreparedText prepared)
+                    {
+                        try
+                        {
+                            pageText.Prepared = prepared = runtime.Prepare(pageText.Text, module);
+                        }
+                        catch (PageException)
+                        {
+                            fits = false;
+                            break;
+                        }
+                    }
+                    foreach (KScript.Syntax.TemplateSegment segment in prepared.Template.Segments)
+                    {
+                        if (segment.Kind == KScript.Syntax.TemplateSegmentKind.Text)
+                        {
+                            text.Append(segment.Text);
+                            continue;
+                        }
+                        string field = segment.Node switch
+                        {
+                            KScript.Syntax.VariableNode v when v.Name == name => string.Empty,
+                            KScript.Syntax.MemberNode { Target: KScript.Syntax.VariableNode v, NullSafe: false } m when v.Name == name && m.Name.Length > 0 => m.Name,
+                            _ => null,
+                        };
+                        if (field == null)
+                        {
+                            fits = false;
+                            break;
+                        }
+                        if (text.Length > 0) parts.Add(text.ToString());
+                        text.Clear();
+                        parts.Add(new RowField(field.Length == 0 ? null : field, segment.Kind != KScript.Syntax.TemplateSegmentKind.RawInterpolation));
+                    }
+                    if (!fits) break;
+                }
+                if (text.Length > 0) parts.Add(text.ToString());
+                rowName = name;
+                row = fits ? parts.ToArray() : NoRow;
+                return row as object[];
+            }
+        }
+
+        private static readonly object NoRow = new object();
+
+        /// <summary>A loop item (<see cref="Field"/> null) or one of its fields, written into a row (see <see cref="PagePlan.RowFor"/>).</summary>
+        internal sealed record RowField(string Field, bool Html);
+
+        /// <summary>
+        /// Writes one row of a loop from <paramref name="row"/> (see <see cref="PagePlan.RowFor"/>) for a plain map item,
+        /// counting the steps reading it would. The same text as rendering the plan with the item in scope.
+        /// </summary>
+        private static void RenderRow(object[] row, Dictionary<string, object> item, StringBuilder sb, Interpreter interpreter)
+        {
+            foreach (object part in row)
+            {
+                if (part is string html)
+                {
+                    sb.Append(html);
+                    continue;
+                }
+                var field = (RowField)part;
+                interpreter.Step();
+                object value = item;
+                if (field.Field != null)
+                {
+                    interpreter.Step();
+                    value = item.TryGetValue(field.Field, out object found) ? found : null;
+                }
+                Values.AppendText(sb, value, field.Html);
+            }
         }
 
         /// <summary>No plan: kept on an element so it is worked out only once.</summary>

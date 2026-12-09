@@ -42,6 +42,14 @@ namespace KScript.Http
 
         /// <summary>The request's session and signed-in user (KScript.Auth), read when first needed.</summary>
         public AuthRequest Auth => auth ??= AuthRequest.For(Request, App.Auth);
+
+        private Func<AuthRequest> authSource;
+
+        /// <summary>
+        /// What a script's host holds for <see cref="Auth"/>: it is made the first time a script asks for it, so a
+        /// request that never touches the session keeps nothing for it.
+        /// </summary>
+        public Func<AuthRequest> AuthSource => authSource ??= () => Auth;
         public HttpSettings Settings => App.Settings;
         /// <summary>The routes: built by this context's run of the route files, or a warm worker's, which this request uses.</summary>
         public RouteTable Table { get; set; } = new RouteTable();
@@ -110,10 +118,17 @@ namespace KScript.Http
         public LiveEvent Live { get; set; }
 
         /// <summary>The page engine's state for this request, for @view().</summary>
+        /// <summary>The page runtime the worker's last request left, for this one's views to use again.</summary>
+        internal object KeptPageRuntime { get; set; }
+
+        /// <summary>The page runtime for the worker's next request (see <see cref="PageContext.TakeRuntime"/>).</summary>
+        internal object TakePageRuntime() => page == null ? KeptPageRuntime : page.TakeRuntime();
+
         public PageContext Page => page ??= new PageContext(App.SiteRoot, Request)
         {
+            KeptRuntime = KeptPageRuntime,
             Live = Live,
-            HostItems = { [HttpPackage.ContextKey] = this },
+            HostItems = { [HttpPackage.ContextKey] = this, [AuthRequest.HostKey] = AuthSource },
             StartupConfig = App.StartupConfig,
             RoutedLiveProof = () => PageLive.Sign(new Dictionary<string, object>(), LiveProofScope),
             LiveUnavailable = LiveUnavailable,

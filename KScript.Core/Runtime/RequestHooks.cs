@@ -62,7 +62,10 @@ namespace KScript.Runtime
         public static List<string> Finish(Dictionary<string, object> request)
         {
             var cookies = new List<string>();
-            if (request == null || !Steps.TryGetValue(request, out List<Func<IEnumerable<string>>> steps)) return cookies;
+            if (request == null) return cookies;
+            // The request is answered, so nothing checks its headers again.
+            Headers.Remove(request);
+            if (!Steps.TryGetValue(request, out List<Func<IEnumerable<string>>> steps)) return cookies;
             Steps.Remove(request);
             foreach (Func<IEnumerable<string>> step in steps) cookies.AddRange(step() ?? Enumerable.Empty<string>());
             return cookies;

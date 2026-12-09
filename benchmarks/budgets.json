@@ -326,8 +326,8 @@
       "bytes": 1928
     },
     "@is_signed_in": {
-      "microseconds": 15.1,
-      "bytes": 42184
+      "microseconds": 72.5,
+      "bytes": 118664
     },
     "@is_terminal": {
       "microseconds": 0.5,

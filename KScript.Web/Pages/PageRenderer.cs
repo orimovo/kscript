@@ -89,7 +89,25 @@ namespace KScript.Pages
         private PageRuntime runtime;
 
         /// <summary>The KScript interpreter for this request, made when the page first needs it.</summary>
-        internal PageRuntime Runtime => runtime ??= new PageRuntime(this);
+        internal PageRuntime Runtime => runtime ??= (KeptRuntime as PageRuntime)?.Rebind(this) ?? new PageRuntime(this);
+
+        /// <summary>
+        /// A runtime an earlier request of a warm worker left (see <see cref="TakeRuntime"/>): this request uses it
+        /// again if it can, rather than making an interpreter and modules of its own.
+        /// </summary>
+        public object KeptRuntime { get; set; }
+
+        /// <summary>
+        /// The runtime this request used, for the worker's next request, or null when it made none or one that holds
+        /// this request's own state (live blocks, a model form, a script or component it ran).
+        /// </summary>
+        public object TakeRuntime()
+        {
+            if (runtime == null) return KeptRuntime;
+            if (Live != null || LiveCounter > 0 || ContainsModelForm || routeProof != null || InLiveAction || LiveEffects.Count > 0
+                || LiveParents.Count > 0 || LiveRedirect != null || LiveDownload != null) return null;
+            return runtime;
+        }
 
         /// <summary>Resolves a path inside the site folder. Paths that would leave it are refused.</summary>
         public string ResolveSitePath(string path, string where = null)
@@ -796,8 +814,16 @@ namespace KScript.Pages
                 {
                     // A body of plain HTML and text: nothing in it can keep the scope, so one does for every item.
                     var bodyScope = scope.Child();
+                    Interpreter interpreter = state.Ctx.Runtime.Interpreter;
+                    // A row that reads only the item's fields is filled straight from each plain map item.
+                    object[] row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
                     for (int i = 0; i < plain.Count; i++)
                     {
+                        if (row != null && plain[i] is Dictionary<string, object> map && map.GetType() == typeof(Dictionary<string, object>))
+                        {
+                            RenderRow(row, map, sb, interpreter);
+                            continue;
+                        }
                         bodyScope.Declare(name, plain[i]);
                         RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                     }

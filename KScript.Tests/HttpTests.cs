@@ -768,6 +768,48 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void AViewUsedAgainByAWarmWorkerShowsOnlyItsOwnRequest()
+    {
+        // A warm worker's views use its page interpreter again: nothing one request set is seen by the next.
+        using var site = new TempSite(
+            ("kscript.json", """{ "name": "words" }"""),
+            ("locales/en.json", """{ "hi": "Hello" }"""),
+            ("locales/de.json", """{ "hi": "Hallo" }"""),
+            ("lib/counter.kscript", """
+                $count = 0
+                fn bump() {
+                  $count += 1
+                  return $count
+                }
+                """),
+            ("views/hi.html", "<let name=\"shout\" value=\"$who->upper()\" /><p>{ @t('hi') } { $shout } { @locale() }</p>"),
+            ("views/count.html", "<import path=\"/lib/counter.kscript\" /><p>{ @bump() }</p>"),
+            ("routes.kscript", """
+                import KScript.Http
+
+                fn hi(name: string) => @view('hi', who: $name)
+                fn count() => @view('count')
+
+                Routes {
+                  Get(path: /hi/{name}, to: @hi)
+                  Get(path: /count, to: @count)
+                }
+                """));
+        var app = App(site, """{ "name": "words" }""");
+        PageResult Hi(string name, string language) =>
+            Send(app, "GET", "/hi/" + name, headers: new Dictionary<string, object> { ["accept-language"] = language });
+        for (int round = 0; round < 3; round++)
+        {
+            string first = Hi("ada", "de").Body;
+            Assert.True(first.Contains("<p>Hallo ADA de</p>"), first);
+            Assert.Contains("<p>Hello BOB en</p>", Hi("bob", "en").Body);
+            // A script a page imports runs again for each request, so its $count starts again.
+            string counted = Send(app, "GET", "/count").Body;
+            Assert.True(counted.Contains("<p>1</p>"), counted);
+        }
+    }
+
+    [Fact]
     public async Task RequestsWaitingOnEachOtherAllGetAThread()
     {
         // Past two requests a core the rest wait their turn, but not when the busy ones are only waiting: requests
