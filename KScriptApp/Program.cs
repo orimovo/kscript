@@ -321,7 +321,7 @@ namespace KScript
             {
                 if (watch && !inDocker) WatchOutputs(root, watching.Token);
                 return KScript.Http.HttpServer.RunAsync(folder ?? ".", project, port ?? 8080, host ?? "localhost", Out, Cancellation,
-                    liveReload: watch && liveReload && !production, production: production).GetAwaiter().GetResult();
+                    liveReload: watch && liveReload && !production, production: production, environment: environment).GetAwaiter().GetResult();
             }
             catch (DirectoryNotFoundException ex)
             {
