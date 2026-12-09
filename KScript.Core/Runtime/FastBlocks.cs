@@ -608,7 +608,9 @@ namespace KScript.Runtime
 
         // The loops the interpreter runs among a script's statements, compiled as LoopRegion compiles them; NoLoop for
         // one that can't be.
-        private readonly ConditionalWeakTable<MarkupElement, Statement> topLoops = new ConditionalWeakTable<MarkupElement, Statement>();
+        // Made when first used: a weak table costs to make, and most modules a server makes never need it.
+        private ConditionalWeakTable<MarkupElement, Statement> topLoopsTable;
+        private ConditionalWeakTable<MarkupElement, Statement> topLoops => LazyInitializer.EnsureInitialized(ref topLoopsTable);
         private static readonly Statement NoLoop = (_, _) => null;
 
         /// <summary>

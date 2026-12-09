@@ -45,20 +45,29 @@ namespace KScript.Pages
         // The modules of files on disk, whose parsed expressions every request shares.
         private readonly Dictionary<Module, PageParses> parses = new Dictionary<Module, PageParses>(ReferenceEqualityComparer.Instance);
 
+        private readonly KScriptHost host;
+        private PageContext bound;
+
+        // Whether a later request may use this runtime again (see Rebind): not once the page ran a script of its own, a
+        // component or a session lookup, whose state belongs to the request that made it.
+        private bool reusable = true;
+        // How many names each module's globals held when made: a page that declared one there isn't used again.
+        private readonly Dictionary<Module, int> globalCounts = new Dictionary<Module, int>(ReferenceEqualityComparer.Instance);
+
         public PageRuntime(PageContext ctx)
         {
             // Scripts a page imports run once per request; anything they print goes to the server's error stream.
-            var host = new KScriptHost(TextWriter.Null, Console.Error)
+            host = new KScriptHost(TextWriter.Null, Console.Error)
             {
                 WorkingDirectory = ctx.SiteRoot,
                 FileRoot = ctx.SiteRoot,
                 FileRootName = "the site folder",
                 CanWriteFiles = false,
             };
-            foreach (var entry in ctx.HostItems) host.Items[entry.Key] = entry.Value;
-            host.Items[ContextKey] = ctx;
-            if (ctx.Request != null) host.Items[Translator.RequestKey] = ctx.Request;
             ctx.StartupConfig?.CopyTo(host);
+            // What the host holds before any request's own values: put back as it was for each request (see Rebind).
+            baseItems = host.Items.ToArray();
+            Bind(ctx);
             Interpreter = new Interpreter(host, options: new InterpreterOptions
             {
                 MaxSteps = ctx.MaxSteps, MaxCallDepth = 200, Cancellation = KScript.Runtime.RequestDeadline.TokenOr(LiveActionStream.Cancellation(ctx.Request)),
@@ -69,16 +78,56 @@ namespace KScript.Pages
 
         public Interpreter Interpreter { get; }
 
+        private readonly KeyValuePair<string, object>[] baseItems;
+
+        private void Bind(PageContext ctx)
+        {
+            if (bound != null)
+            {
+                // Anything the last request put on the host (its translator, its locale, its values) goes with it.
+                lock (host.Items)
+                {
+                    host.Items.Clear();
+                    foreach (var entry in baseItems) host.Items[entry.Key] = entry.Value;
+                }
+            }
+            foreach (var entry in ctx.HostItems) host.Items[entry.Key] = entry.Value;
+            host.Items[ContextKey] = ctx;
+            if (ctx.Request != null) host.Items[Translator.RequestKey] = ctx.Request;
+            bound = ctx;
+        }
+
+        /// <summary>
+        /// This runtime for another request of the same site, as a warm worker uses its interpreter again: its
+        /// modules, parses and compiled code are kept, and the request's own values replaced. Null when the request
+        /// that used it left state of its own (see <see cref="reusable"/>), or its site's settings differ.
+        /// </summary>
+        internal PageRuntime Rebind(PageContext ctx)
+        {
+            if (!reusable || texts.Count > 4096 || modules.Count > 256 || bound == null || bound.SiteRoot != ctx.SiteRoot
+                || !ReferenceEquals(bound.StartupConfig, ctx.StartupConfig) || bound.MaxSteps != ctx.MaxSteps) return null;
+            foreach (var (module, count) in globalCounts)
+                if (module.Globals.OwnCount != count) return null;
+            Bind(ctx);
+            Interpreter.BeginRequest(KScript.Runtime.RequestDeadline.TokenOr(LiveActionStream.Cancellation(ctx.Request)));
+            return this;
+        }
+
+        /// <summary>The request's state goes with the request: this runtime isn't used again.</summary>
+        private void KeepToThisRequest() => reusable = false;
+
         // Model forms need the framework's session helper even in a component with no imports.
         private Module authModule;
         internal string CsrfToken()
         {
+            KeepToThisRequest();
             authModule ??= Interpreter.CreateModule(null, new[] { "KScript.Auth" });
             return (string)Evaluate("@csrf_token()", authModule.Globals, authModule);
         }
 
         internal bool TryGetSessionState(string key, out object value)
         {
+            KeepToThisRequest();
             authModule ??= Interpreter.CreateModule(null, new[] { "KScript.Auth" });
             var scope = authModule.Globals.Child();
             scope.Declare("key", "kscript.live." + key);
@@ -93,6 +142,7 @@ namespace KScript.Pages
 
         internal void SetSessionState(string key, object value)
         {
+            KeepToThisRequest();
             authModule ??= Interpreter.CreateModule(null, new[] { "KScript.Auth" });
             var scope = authModule.Globals.Child();
             scope.Declare("key", "kscript.live." + key);
@@ -107,6 +157,7 @@ namespace KScript.Pages
             {
                 module = Interpreter.CreateModule(fullPath, PageElementNames.DefaultPackages);
                 modules[file] = module;
+                globalCounts[module] = module.Globals.OwnCount;
                 if (module.Path != null)
                 {
                     PageParses shared = PageParses.For(module.Path);
@@ -123,6 +174,7 @@ namespace KScript.Pages
             string package = import.Attr("package");
             string src = import.Attr("path");
             string alias = import.Attr("as")?.Trim();
+            KeepToThisRequest();
             Run(module, () =>
             {
                 if (package != null)
@@ -143,12 +195,15 @@ namespace KScript.Pages
             });
         }
 
-        public void ImportCompanion(Module module, string fullPath, Scope scope) =>
+        public void ImportCompanion(Module module, string fullPath, Scope scope)
+        {
+            KeepToThisRequest();
             Run(module, () =>
             {
                 Interpreter.ImportScript(module, fullPath, scope);
                 return null;
             });
+        }
 
         public object Call(ICallable function, object argument, Scope scope, Module module) =>
             Run(module, () => Interpreter.Call(function, new[] { argument }, scope: scope, module: module));
@@ -158,6 +213,7 @@ namespace KScript.Pages
         internal ComponentTemplate RenderComponent(PageContext ctx, string path, string tag, Dictionary<string, object> props,
             out IReadOnlySet<string> liveFields, out string css)
         {
+            KeepToThisRequest();
             string full = ctx.ResolveSitePath(path, "component");
             Module page = ModuleFor(path, full);
             string stylesheet = null;

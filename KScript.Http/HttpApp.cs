@@ -261,7 +261,7 @@ namespace KScript.Http
                 CanWriteFiles = Settings.WriteFiles,
             };
             host.Items[HttpPackage.ContextKey] = ctx;
-            host.Items[AuthRequest.HostKey] = ctx.Auth;
+            host.Items[AuthRequest.HostKey] = ctx.AuthSource;
             StartupConfig?.CopyTo(host);
             // Each request has its own interpreter, but scripts are parsed once for the whole server, and again only when they change.
             return new Interpreter(host, options: new InterpreterOptions { MaxSteps = MaxSteps, MaxCallDepth = 200, Scripts = KScript.Runtime.Dependencies.ScriptCache.Server, ShortLived = true, Cancellation = RequestDeadline.TokenOr(default) });
@@ -456,6 +456,9 @@ namespace KScript.Http
             /// <summary>The host's items once the route files had run, put back before each request.</summary>
             public KeyValuePair<string, object>[] Items;
 
+            /// <summary>The page runtime its last request's views used, used again by the next (see PageContext.TakeRuntime).</summary>
+            public object PageRuntime;
+
             /// <summary>True until its first request: the route files have only just run, so their statements needn't run again.</summary>
             public bool Fresh = true;
 
@@ -544,7 +547,9 @@ namespace KScript.Http
             host.Items.Clear();
             foreach (var kv in worker.Items) host.Items[kv.Key] = kv.Value;
             host.Items[HttpPackage.ContextKey] = ctx;
-            host.Items[AuthRequest.HostKey] = ctx.Auth;
+            host.Items[AuthRequest.HostKey] = ctx.AuthSource;
+            ctx.KeptPageRuntime = worker.PageRuntime;
+            worker.PageRuntime = null;
             worker.Interpreter.BeginRequest(RequestDeadline.TokenOr(default));
             // Only const values are kept from one request to the next: every $name is made again for this one.
             if (!worker.Fresh) worker.Interpreter.RunPerRequestStatements();
@@ -643,7 +648,11 @@ namespace KScript.Http
             }
             finally
             {
-                if (worker != null && keep) ReturnWorker(worker);
+                if (worker != null && keep)
+                {
+                    worker.PageRuntime = ctx.TakePageRuntime();
+                    ReturnWorker(worker);
+                }
             }
         }
 
