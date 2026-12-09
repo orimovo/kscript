@@ -158,6 +158,37 @@
       "component": "Komponente",
       "type": "Typ",
       "typo": "{typo} ist nicht definiert. Meintest du {name}?"
+    },
+    "bench": {
+      "kicker": "Benchmarks",
+      "title": "Schnell ausgeliefert, offen gemessen",
+      "lede": "Anfragen pro Sekunde für dieselben drei Seiten, ausgeliefert von KScript, PHP und FastAPI auf derselben Maschine mit {cores} Kernen. Ein längerer Balken bedeutet mehr beantwortete Anfragen. Node.js und Go liefen im selben Test mit; ihre Zahlen stehen unten in den vollständigen Ergebnissen.",
+      "page": {
+        "hello": "Eine kurze Textantwort",
+        "api": "Ein kleines JSON-Objekt, aus der Adresse gebaut",
+        "page": "Eine HTML-Seite, die 100 Einträge über Templates auflistet"
+      },
+      "per_second": "/s",
+      "p99": "99 % der Antworten in höchstens {ms} ms",
+      "note": "Gemessen am {date} auf einer Maschine. Das sind synthetische Tests, deine eigene Hardware und App liefern andere Zahlen. <a href=\"{code}\">Der Code jedes Servers liegt in benchmarks/web</a>, damit du die Einrichtung prüfen und den Test selbst ausführen kannst.",
+      "more": "Wie wir gemessen haben, und das Kleingedruckte",
+      "results": "Alle Ergebnisse des Laufs",
+      "server": "Server",
+      "memory": "Speicher",
+      "table_key": "Anfragen pro Sekunde, in Klammern die mittlere Antwortzeit und das 99. Perzentil. Der Speicher ist das, was die Prozesse des Servers am Ende des Laufs belegten.",
+      "how": "So wurde er ausgeführt",
+      "when": "Datum",
+      "machine": "Maschine",
+      "load": "Last",
+      "load_detail": "{tool} auf derselben Maschine wie der Server, {threads} Threads und {connections} offene Verbindungen, {warm_up} Sekunden Aufwärmen und dann {seconds} Sekunden pro Seite, ein Server nach dem anderen.",
+      "fine_print": "Das Kleingedruckte",
+      "legal_synthetic": "Diese Zahlen stammen aus einem einzigen Lauf synthetischer Tests mit drei kleinen Seiten, wobei der Lastgenerator auf derselben Maschine wie der Server lief. Sie sind keine Zusage dafür, wie eine echte Anwendung abschneidet. Die Ergebnisse hängen von Hardware, Betriebssystem, Einstellungen, Netzwerk und Last ab, also miss deine eigene App, bevor du dich darauf verlässt.",
+      "legal_fair": "Jeder Server wurde so eingerichtet, wie es seine eigene Dokumentation für den Produktivbetrieb empfiehlt, mit den oben genannten Einstellungen. <a href=\"{code}\">Der gesamte Code und alle Einstellungen sind öffentlich</a>, sodass jeder sie prüfen oder den Test wiederholen kann. Wenn du meinst, dass ein Server unfair eingerichtet ist, <a href=\"{issues}\">eröffne ein Issue</a>, dann sehen wir es uns an und wiederholen den Test.",
+      "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx und andere hier genannte Namen sind Marken ihrer jeweiligen Inhaber. Sie werden nur für einen fairen Vergleich genannt; eine Billigung durch die Inhaber oder eine Verbindung zu ihnen ist damit nicht gemeint.",
+      "variant": {
+        "cluster": "ein Prozess pro Kern",
+        "single": "ein Prozess"
+      }
     }
   },
   "download": {

@@ -158,6 +158,37 @@
       "component": "componente",
       "type": "tipo",
       "typo": "{typo} não está definido. Você quis dizer {name}?"
+    },
+    "bench": {
+      "kicker": "Benchmarks",
+      "title": "Rápido para servir, medido às claras",
+      "lede": "Requisições por segundo para as mesmas três páginas, servidas por KScript, PHP e FastAPI na mesma máquina de {cores} núcleos. Uma barra mais longa significa mais requisições respondidas. Node.js e Go rodaram no mesmo teste, e os números deles estão nos resultados completos abaixo.",
+      "page": {
+        "hello": "Uma resposta curta em texto",
+        "api": "Um pequeno objeto JSON montado a partir do endereço",
+        "page": "Uma página HTML que lista 100 itens por meio de templates"
+      },
+      "per_second": "/s",
+      "p99": "99% das respostas em até {ms} ms",
+      "note": "Medido em {date} em uma única máquina. São testes sintéticos, então o seu hardware e o seu app vão dar números diferentes. <a href=\"{code}\">O código de cada servidor está em benchmarks/web</a>, para você conferir a configuração e rodar o teste por conta própria.",
+      "more": "Como medimos, e as letras miúdas",
+      "results": "Todos os resultados da execução",
+      "server": "Servidor",
+      "memory": "Memória",
+      "table_key": "Requisições por segundo, com a mediana e o percentil 99 do tempo de resposta entre parênteses. A memória é a que os processos do servidor ocupavam no fim da execução.",
+      "how": "Como foi executado",
+      "when": "Data",
+      "machine": "Máquina",
+      "load": "Carga",
+      "load_detail": "{tool} na mesma máquina do servidor, {threads} threads e {connections} conexões abertas, {warm_up} segundos de aquecimento e depois {seconds} segundos por página, um servidor de cada vez.",
+      "fine_print": "As letras miúdas",
+      "legal_synthetic": "Estes números vêm de uma única execução de testes sintéticos em três páginas pequenas, com o gerador de carga na mesma máquina do servidor. Não são uma promessa de desempenho de nenhuma aplicação real. Os resultados mudam com o hardware, o sistema operacional, as configurações, a rede e a carga de trabalho, então meça o seu próprio app antes de confiar neles.",
+      "legal_fair": "Cada servidor foi configurado como a sua própria documentação sugere para produção, com as configurações listadas acima. <a href=\"{code}\">Todo o código e as configurações são públicos</a>, então qualquer pessoa pode conferi-los ou repetir o teste. Se você acha que algum servidor foi configurado de forma injusta, <a href=\"{issues}\">abra uma issue</a> e vamos analisar e repetir o teste.",
+      "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx e os demais nomes citados aqui são marcas de seus respectivos donos. Eles são citados apenas para uma comparação justa, sem qualquer endosso ou vínculo com seus donos.",
+      "variant": {
+        "cluster": "um processo por núcleo",
+        "single": "um processo"
+      }
     }
   },
   "download": {

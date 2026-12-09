@@ -27,6 +27,12 @@ kscript check site
   `orimovo.co.uk`, holding just the language (`pt`, `zh`), so the other Orimovo
   sites share the choice. A new string goes in `en.json` and every other file; a missing one
   shows in English. Code examples, release notes and the docs stay in English.
+- The homepage's benchmark section reads `_data/benchmarks.json`: the date, the
+  machine, the load settings, how each server was set up and every result from
+  one run of `benchmarks/web/run.py` (servers with `"chart": true` get bars, and
+  every server is in the full results). To update it, run the benchmark on the
+  released kscript and copy the new table, versions and settings into that file.
+  `site.js` races the bars out when the section scrolls into view.
 - `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
   dresses the docs in it. Both read their colours from `_data/palette.json`.
   The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
