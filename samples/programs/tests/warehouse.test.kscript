@@ -58,7 +58,10 @@ describe(name: 'Warehouse') {
       ```
     $floor = Floor(rows: $open->lines())
     $moves: Move[] = (0..200)->map(fn(step) => $step % 2 == 0 ? 'F7' : 'R')
-    budget(runs: 5, within: 100ms) {
+    // 80 ms on the reference machine, but GitHub's Linux runners interpret it
+    // about 40% slower than their machine speed suggests (114 to 124 ms in two
+    // release batches), so 100 ms failed on the runner, not on KScript.
+    budget(runs: 5, within: 150ms) {
       $robot = Robot(name: 'tester', at: Point(row: 4, column: 4))
         ->run($moves, $floor)
       expect($robot.trail->count() > 10, same: true)
