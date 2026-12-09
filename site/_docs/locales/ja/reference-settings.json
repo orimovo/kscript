@@ -30,6 +30,7 @@
 "FevBs90EGn7e5V4xEEEdYa":"ルートファイルの場所で、サイトフォルダーからの相対パスです。これを指定しない場合、kscript serve は routes.kscript と api.kscript(/api 配下)、またはそれらの .ks.xml 形式を読み込みます。",
 "GEFOPBbjaSCA4jE8PrEYoz":"<span class=\"type\">number</span>",
 "GHXZIcwziVuqOIto0Im9MH":"<a href=\"#setting-project\">プロジェクト</a>",
+"GMUwm1s_GDlQxXe_LMPTMS":"フォルダー名ごとのインストール済みソースライブラリとプロバイダー。kscript lib add はリリースされたバージョン（最新のタグ、または name@1.2.0 で指定したもの）と正確なコミットを記録し、kscript lib restore はそのコミットを再インストールし、kscript lib update は新しいバージョンに上げます。",
 "HGo7fOoVE7qju8TGXpp464":"ルートから生成される OpenAPI 3.1 ドキュメントです。production 以外では、この値が true でない限り、kscript serve は /_openapi.json、/_openapi.yaml、/_api ページを返します。kscript openapi は OpenAPI ドキュメントを書き出します。false にすると、どの環境でも公開されるコピーが無効になります。",
 "HYTOq8EBK9Sf7c0Wh0f6oT":"セッションを使う場合の設定です。database を指定し、false とすると kscript_sessions テーブルの作成はプロジェクトのマイグレーションに任されます(kscript publish sessions がこれを設定します)。",
 "I1xgz9TpcKL5ADl6LcTcBY":"<a href=\"#setting-make-section\">make</a>",

@@ -36,6 +36,7 @@
 "H24UfRYyupfhRPqK_03BYW":"<a href=\"#setting-types-section\">types</a>",
 "H6YCyoSQQqq-25Z3AAaRWH":"<span class=\"type\">string or object</span>",
 "IME3OJCwwrpmNm_quNUmEF":"Dónde pone kscript make cada tipo de archivo, relativo a la carpeta del sitio. Si omites una carpeta, se usa la recomendada.",
+"IX10Wsn5g46yCpSi_zuegm":"Bibliotecas de código y proveedores instalados por nombre de carpeta. kscript lib add registra la versión publicada (su etiqueta más reciente, o la pedida con name@1.2.0) y el commit exacto; kscript lib restore reinstala ese commit; kscript lib update pasa a una versión más nueva.",
 "JK7yZ-EE4SZT1cQuTedZ8J":"Bibliotecas de código fuente instaladas, por nombre de carpeta. kscript lib add registra la revisión exacta; kscript lib restore la reinstala.",
 "JOckufuh5lLTwpQ2lhmdG0":"Archivos .kscript: pone else, elif, catch y finally en la misma línea que la '}' de cierre. Desactivado: se quedan donde están.",
 "JofCtI5s7txdAFxtE7HDos":"Hosts dentro de la red del servidor que la app puede llamar igualmente, como &quot;localhost&quot; o &quot;search.internal&quot;.",

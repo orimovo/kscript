@@ -30,6 +30,8 @@ public sealed class LibCommandTests : IDisposable
         internal Dictionary<string, HttpStatusCode> RefErrors { get; } = new();
         internal Dictionary<string, string> Redirects { get; } = new();
         internal string Sources { get; set; } = "{ \"repositories\": [\"orimovo/kscript\"] }";
+        /// <summary>Tags the repository has, by name (docker/v1.2.0), with the commit each points at; annotated ones point through a tag object.</summary>
+        internal Dictionary<string, (string Commit, bool Annotated)> Tags { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -46,6 +48,21 @@ public sealed class LibCommandTests : IDisposable
             {
                 status = ArchiveStatus ?? status;
                 body = new ByteArrayContent(Archive ?? Array.Empty<byte>());
+            }
+            else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/git/matching-refs/tags/"))
+            {
+                string prefix = Uri.UnescapeDataString(request.RequestUri.AbsolutePath.Split("/git/matching-refs/tags/")[1]);
+                body = new StringContent(JsonSerializer.Serialize(Tags.Where(t => t.Key.StartsWith(prefix, StringComparison.Ordinal)).Select(t => new
+                {
+                    @ref = "refs/tags/" + t.Key,
+                    @object = new { sha = t.Value.Annotated ? TagObject(t.Value.Commit) : t.Value.Commit, type = t.Value.Annotated ? "tag" : "commit" },
+                })));
+            }
+            else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/git/tags/"))
+            {
+                string sha = request.RequestUri.AbsolutePath.Split("/git/tags/")[1];
+                string commit = Tags.Values.First(t => t.Annotated && TagObject(t.Commit) == sha).Commit;
+                body = new StringContent(JsonSerializer.Serialize(new { @object = new { sha = commit, type = "commit" } }));
             }
             else if (request.RequestUri.Host == "api.github.com" && request.RequestUri.AbsolutePath.Contains("/commits/"))
             {
@@ -75,6 +92,9 @@ public sealed class LibCommandTests : IDisposable
             return Task.FromResult(new HttpResponseMessage(status) { Content = body });
         }
     }
+
+    /// <summary>The stand-in SHA of the annotated tag object that points at <paramref name="commit"/>.</summary>
+    private static string TagObject(string commit) => new string(commit.Reverse().ToArray());
 
     private static byte[] Archive(params (string File, string Text, int Attributes)[] files)
     {
@@ -108,7 +128,8 @@ public sealed class LibCommandTests : IDisposable
         github.Archive = Archive(("index.kscript", "fn hello() => 'hi'", 0));
         var result = Add("Org/Library");
         Assert.True(result.Code == 0, result.Error);
-        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", moved, $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
+        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", moved,
+            "https://api.github.com/repos/org/library/git/matching-refs/tags/v", $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
         Assert.True(File.Exists(Path.Combine(root, "lib", "library", "index.kscript")));
     }
 
@@ -136,7 +157,9 @@ public sealed class LibCommandTests : IDisposable
         var result = Add(source);
         Assert.True(result.Code == 0, result.Error);
         Assert.Contains("import \"lib/library/index.kscript\"", result.Output);
-        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
+        // A whole repository is released as v1.2.0; with no such tags, its default branch's commit is installed.
+        Assert.Equal(new[] { "https://api.github.com/repos/org/library/commits/HEAD", "https://api.github.com/repos/org/library/git/matching-refs/tags/v",
+            $"https://codeload.github.com/org/library/zip/{Sha}" }, github.Requests);
         string folder = Path.Combine(root, "lib", "library");
         Assert.Equal("{}", File.ReadAllText(Path.Combine(folder, "data", "labels.json")));
         using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, ".kscript-lib.json")));
@@ -145,10 +168,10 @@ public sealed class LibCommandTests : IDisposable
 
         File.WriteAllText(Path.Combine(folder, "index.kscript"), "edited");
         Assert.Contains("Already installed", Add("org/library").Output);
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
         Assert.Equal("edited", File.ReadAllText(Path.Combine(folder, "index.kscript")));
         Assert.Equal(ExitCodes.Failed, Add("another/library").Code);
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
     }
 
     [Fact]
@@ -178,6 +201,188 @@ public sealed class LibCommandTests : IDisposable
         var error = new StringWriter();
         Assert.Equal(ExitCodes.Ok, LibCommand.Run(new[] { "restore" }, output, error, root, github));
         Assert.True(File.Exists(Path.Combine(installed, "docker.kscript")), error.ToString());
+    }
+
+    private const string ReleaseOne = "1111111111111111111111111111111111111111";
+    private const string ReleaseTwo = "2222222222222222222222222222222222222222";
+
+    /// <summary>The docker provider in the default catalog, with releases tagged docker/v1.0.0 and so on.</summary>
+    private void ReleasedProvider(params (string Version, string Commit, bool Annotated)[] releases)
+    {
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { }", 0));
+        github.MissingFolders.Add("libraries/docker");
+        github.RawFiles.Add("providers/docker/docker.kscript");
+        foreach (var release in releases) github.Tags["docker/v" + release.Version] = (release.Commit, release.Annotated);
+        // Tags of another provider in the same catalog, and ones that aren't versions, are never picked.
+        github.Tags["dockerish/v9.0.0"] = (UpstreamSha, false);
+        github.Tags["docker/vnext"] = (UpstreamSha, false);
+    }
+
+    private JsonElement Pin(string name)
+    {
+        using var project = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "kscript.json")));
+        return project.RootElement.GetProperty("libraries").GetProperty(name).Clone();
+    }
+
+    private (int Code, string Output, string Error) Lib(params string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int code = LibCommand.Run(args, output, error, root, github);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public void ANameWithNoVersionInstallsTheNewestReleaseAndRecordsIt()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.10.0", ReleaseTwo, true), ("2.0.0-beta.1", UpstreamSha, false));
+        var result = Add("docker");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        // 1.10.0 is newer than 1.0.0 (not sorted as text), and a pre-release is never picked unasked.
+        Assert.Contains($"Installed docker 1.10.0 at {ReleaseTwo}.", result.Output);
+        Assert.Equal("1.10.0", Pin("docker").GetProperty("version").GetString());
+        Assert.Equal(ReleaseTwo, Pin("docker").GetProperty("commit").GetString());
+        Assert.Contains($"https://codeload.github.com/orimovo/kscript/zip/{ReleaseTwo}", github.Requests);
+        using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "providers", "docker", ".kscript-lib.json")));
+        Assert.Equal("1.10.0", receipt.RootElement.GetProperty("release").GetString());
+
+        // Restore installs the recorded commit, with no tag lookups.
+        Directory.Delete(Path.Combine(root, "providers", "docker"), recursive: true);
+        github.Requests.Clear();
+        Assert.Equal(ExitCodes.Ok, Lib("restore").Code);
+        Assert.DoesNotContain(github.Requests, r => r.Contains("/git/"));
+        Assert.Contains($"https://codeload.github.com/orimovo/kscript/zip/{ReleaseTwo}", github.Requests);
+    }
+
+    [Theory]
+    [InlineData("docker@1.0.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@v1.0.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@1", "1.10.0", ReleaseTwo)]
+    [InlineData("docker@1.0", "1.0.0", ReleaseOne)]
+    [InlineData("docker@2.0.0-beta.1", "2.0.0-beta.1", UpstreamSha)]
+    [InlineData("orimovo/kscript@docker@1.0.0", "1.0.0", ReleaseOne)]
+    public void AVersionAfterTheNamePicksThatRelease(string input, string version, string commit)
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, true), ("1.10.0", ReleaseTwo, false), ("2.0.0-beta.1", UpstreamSha, false));
+        var result = Add(input);
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Equal(version, Pin("docker").GetProperty("version").GetString());
+        Assert.Equal(commit, Pin("docker").GetProperty("commit").GetString());
+        Assert.True(File.Exists(Path.Combine(root, "providers", "docker", "docker.kscript")));
+    }
+
+    [Fact]
+    public void AVersionThatWasNeverReleasedListsTheOnesThatWere()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        var result = Add("docker@3");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("docker has no version 3. Released versions: 1.2.0, 1.0.0.", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(root, "providers", "docker")));
+        Assert.False(File.Exists(Path.Combine(root, "kscript.json")));
+    }
+
+    [Fact]
+    public void WithNoReleasesYetTheDefaultBranchIsInstalledAndAVersionIsRefused()
+    {
+        ReleasedProvider();
+        var refused = Add("docker@1.0.0");
+        Assert.Equal(ExitCodes.Failed, refused.Code);
+        Assert.Contains("docker has no version 1.0.0. docker has no released versions yet.", refused.Error);
+
+        var result = Add("docker");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains("docker has no released versions yet, so this is the newest commit on its default branch.", result.Output);
+        Assert.Equal(Sha, Pin("docker").GetProperty("commit").GetString());
+        Assert.False(Pin("docker").TryGetProperty("version", out _));
+    }
+
+    [Fact]
+    public void AddingAnotherVersionOfAnInstalledOnePointsAtUpdate()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        Assert.Equal(ExitCodes.Ok, Add("docker@1.0.0").Code);
+        Assert.Equal(ExitCodes.Ok, Add("docker@1").Code);
+        var result = Add("docker@1.2.0");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Contains("kscript.json already has docker at 1.0.0. Run kscript lib update docker@1.2.0 to change it.", result.Error);
+    }
+
+    [Fact]
+    public void UpdateMovesToTheNewestReleaseOrTheOneAskedFor()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false));
+        Assert.Equal(ExitCodes.Ok, Add("docker").Code);
+        string script = Path.Combine(root, "providers", "docker", "docker.kscript");
+
+        var current = Lib("update");
+        Assert.True(current.Code == ExitCodes.Ok, current.Error);
+        Assert.Contains("docker is up to date (1.0.0).", current.Output);
+
+        github.Tags["docker/v1.2.0"] = (ReleaseTwo, true);
+        github.Archive = Archive(("providers/docker/docker.kscript", "type Docker extends Provider { new: bool = true }", 0));
+        var updated = Lib("update", "docker");
+        Assert.True(updated.Code == ExitCodes.Ok, updated.Error);
+        Assert.Contains("Updated docker from 1.0.0 to 1.2.0.", updated.Output);
+        Assert.Equal("type Docker extends Provider { new: bool = true }", File.ReadAllText(script));
+        Assert.Equal("1.2.0", Pin("docker").GetProperty("version").GetString());
+        Assert.Equal(ReleaseTwo, Pin("docker").GetProperty("commit").GetString());
+        Assert.Single(Directory.GetDirectories(Path.Combine(root, "providers")));
+
+        var back = Lib("update", "docker@1.0.0");
+        Assert.True(back.Code == ExitCodes.Ok, back.Error);
+        Assert.Contains("Updated docker from 1.2.0 to 1.0.0.", back.Output);
+        Assert.Equal(ReleaseOne, Pin("docker").GetProperty("commit").GetString());
+    }
+
+    [Fact]
+    public void AFailedUpdateLeavesTheInstalledVersion()
+    {
+        ReleasedProvider(("1.0.0", ReleaseOne, false), ("1.2.0", ReleaseTwo, false));
+        Assert.Equal(ExitCodes.Ok, Add("docker@1.0.0").Code);
+        github.ArchiveStatus = HttpStatusCode.ServiceUnavailable;
+        var result = Lib("update", "docker");
+        Assert.Equal(ExitCodes.Failed, result.Code);
+        Assert.Equal("type Docker extends Provider { }", File.ReadAllText(Path.Combine(root, "providers", "docker", "docker.kscript")));
+        Assert.Equal("1.0.0", Pin("docker").GetProperty("version").GetString());
+        Assert.Single(Directory.GetFileSystemEntries(Path.Combine(root, "providers")));
+    }
+
+    [Fact]
+    public void AnUnreleasedLibraryUpdatesToItsBranchsNewestCommit()
+    {
+        ReleasedProvider();
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"libraries\": { \"docker\": { \"source\": \"https://github.com/orimovo/kscript/tree/HEAD/providers/docker\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Lib("update");
+        Assert.True(result.Code == ExitCodes.Ok, result.Error);
+        Assert.Contains($"Updated docker from 1111111 to {Sha[..7]}.", result.Output);
+        Assert.Equal(Sha, Pin("docker").GetProperty("commit").GetString());
+    }
+
+    [Theory]
+    [InlineData("1.2", "libraries.docker.version must be a released version such as 1.2.0")]
+    [InlineData("v1.2.0", "libraries.docker.version must be a released version such as 1.2.0")]
+    [InlineData("01.2.0", "libraries.docker.version must be a released version such as 1.2.0")]
+    public void ARecordedVersionMustBeAFullRelease(string version, string message)
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"),
+            "{ \"libraries\": { \"docker\": { \"source\": \"https://github.com/orimovo/kscript/tree/HEAD/providers/docker\", \"version\": \"" + version + "\", \"commit\": \"" + ReleaseOne + "\" } } }");
+        var result = Lib("restore");
+        Assert.Equal(ExitCodes.Usage, result.Code);
+        Assert.Contains(message, result.Error);
+    }
+
+    [Theory]
+    [InlineData(new[] { "update", "nothing" }, "nothing is not in kscript.json's libraries. Install it with kscript lib add nothing.")]
+    [InlineData(new[] { "update", "org/library" }, "kscript lib update takes the name a library has in kscript.json")]
+    [InlineData(new[] { "add", "https://github.com/org/library@1.0.0" }, "Usage: kscript lib add")]
+    public void UpdateAndVersionsRefuseWhatTheyCantDo(string[] args, string message)
+    {
+        File.WriteAllText(Path.Combine(root, "kscript.json"), "{}");
+        var result = Lib(args);
+        Assert.NotEqual(ExitCodes.Ok, result.Code);
+        Assert.Contains(message, result.Error);
     }
 
     [Fact]
@@ -387,7 +592,7 @@ public sealed class LibCommandTests : IDisposable
         var conflict = Add("orimovo/kscript@Slug", subdir);
         Assert.Equal(ExitCodes.Failed, conflict.Code);
         Assert.Contains("already exists", conflict.Error);
-        Assert.Equal(3, github.Requests.Count);
+        Assert.Equal(4, github.Requests.Count);
         Assert.Equal("custom", File.ReadAllText(script));
     }
 
@@ -405,9 +610,10 @@ public sealed class LibCommandTests : IDisposable
         var missingLibrary = Add("orimovo/kscript@missing");
         Assert.Equal(ExitCodes.Failed, missingLibrary.Code);
         Assert.Contains("libraries/missing/ was not found in orimovo/kscript", missingLibrary.Error);
-        // libraries/missing/, a package at the root, then a provider: providers/missing/.
-        Assert.Equal(5, github.Requests.Count);
-        Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/kscript.json", github.Requests[^2]);
+        // libraries/missing/, a package at the root, then a provider: providers/missing/, each after a look for its releases.
+        Assert.Equal(7, github.Requests.Count);
+        Assert.Equal($"https://raw.githubusercontent.com/orimovo/kscript/{Sha}/kscript.json", github.Requests[^3]);
+        Assert.Equal("https://api.github.com/repos/orimovo/kscript/git/matching-refs/tags/missing/v", github.Requests[^2]);
         Assert.Equal($"https://api.github.com/repos/orimovo/kscript/contents/providers/missing?ref={Sha}", github.Requests.Last());
         Assert.False(Directory.Exists(Path.Combine(root, "lib", "missing")));
     }
@@ -424,6 +630,7 @@ public sealed class LibCommandTests : IDisposable
         var installed = Add(repository + "@demo");
         Assert.True(installed.Code == ExitCodes.Ok, installed.Error);
         Assert.Equal(new[] { $"https://api.github.com/repos/{repository}/commits/HEAD",
+            $"https://api.github.com/repos/{repository}/git/matching-refs/tags/demo/v",
             $"https://api.github.com/repos/{repository}/contents/libraries/demo?ref={Sha}",
             $"https://codeload.github.com/{repository}/zip/{Sha}" }, github.Requests);
         Assert.False(Directory.Exists(Path.Combine(root, ".kscript", "repos")));
@@ -492,11 +699,13 @@ public sealed class LibCommandTests : IDisposable
         var result = Add(selector);
         Assert.True(result.Code == ExitCodes.Ok, result.Error);
         Assert.Contains("import \"lib/slugs/index.kscript\"", result.Output);
+        // A catalog entry on its default branch is released as slugs/v1.2.0; one on a named branch has no versions.
         var expected = new[] {
             $"https://api.github.com/repos/org/catalog/commits/{reference}",
+            reference == "HEAD" ? "https://api.github.com/repos/org/catalog/git/matching-refs/tags/slugs/v" : null,
             $"https://api.github.com/repos/org/catalog/contents/libraries/slugs?ref={Sha}",
             $"https://codeload.github.com/{repository}/zip/{UpstreamSha}"
-        };
+        }.Where(request => request != null).ToArray();
         Assert.Equal(expected, github.Requests);
         string installed = Path.Combine(root, "lib", "slugs");
         string script = Path.Combine(installed, "index.kscript");
@@ -684,7 +893,7 @@ public sealed class LibCommandTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "notes.md"), "mine");
         Assert.Equal(ExitCodes.Failed, Add("org/library").Code);
         Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "notes.md")));
-        Assert.Equal(2, github.Requests.Count);
+        Assert.Equal(3, github.Requests.Count);
     }
 
     [Fact]

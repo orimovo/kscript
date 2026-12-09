@@ -33,6 +33,7 @@
 "SbjuBS4V7JTrT8sRgGCx1h":"<a class=\"type\" href=\"../reference/methods/latex.html\">latex</a>",
 "TAXqr2PUlcPTAbXx8H-su5":"Todos los tipos integrados: string, int, date, email, url, money, duration y el resto.",
 "TrDf3BbAWikC5jEqDBAd7x":"<a class=\"type\" href=\"../reference/methods/bool.html\">bool</a>",
+"WUVy0uRvZfAh6P4rzDQ1-5":"Una clave de firma privada (ES256): firma JSON Web Signatures y solicitudes de certificado. Se muestra como su huella; -&gt;pem() da su texto para guardarlo.",
 "X9_W5vQ-G6vPxCkns2ap4x":"<a class=\"type\" href=\"../reference/methods/mime.html\">mime</a>",
 "XDISumJxFBb8gMPtEztMDV":"<a class=\"type\" href=\"../reference/methods/regex.html\">regex</a>",
 "XLkX1ol7cxcddoHZepMR4q":"<a class=\"type\" href=\"../reference/methods/domain.html\">domain</a>",
@@ -66,5 +67,6 @@
 "uF-oLGr74tJcSfM68DQg5A":"Una lista de valores: <code>[1, 2, 3]</code>. <code>T[]</code> es una lista de T, como <code>string[]</code>.",
 "uJXhXp48YMwLQMGgwPhUPJ":"<a href=\"../reference/types.html\" aria-current=\"page\">Tipos</a>",
 "vdCdKJyaO_0OXdGWcCSoZZ":"<a class=\"type\" href=\"../reference/methods/ip.html\">ip</a>",
-"wQdw4wZOQ9iYC7Z9h8U7rZ":"Un secreto. Se imprime como ********, no se puede comparar con ==, y se guarda con hash."
+"wQdw4wZOQ9iYC7Z9h8U7rZ":"Un secreto. Se imprime como ********, no se puede comparar con ==, y se guarda con hash.",
+"xmoRk3nzsYA2pSrtBcSx4W":"<a class=\"type\" href=\"../reference/methods/key.html\">key</a>"
 }

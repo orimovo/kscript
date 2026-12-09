@@ -61,6 +61,7 @@
 "WlDLs0wYNsi2Rrp4t-p9Tn":"Uma pasta, relativa ao kscript.json, cujos arquivos são servidos a partir da raiz do site exatamente como estão: /brand/logo.png é public/brand/logo.png. Um arquivo na pasta do site tem prioridade, e nada nesta pasta é executado como página.",
 "WxTIL8ey5wcKJiblTjLGnk":"<span class=\"type\">true, false, on ou off</span>",
 "Xi2TTWqT-P4Rw87tpo5YX2":"O endereço de callback deste app, exatamente como o provedor o tem.",
+"XmgRMzxu--ige4GodYKhit":"Bibliotecas de código e provedores instalados, por nome de pasta. kscript lib add registra a versão publicada (a tag mais recente, ou a pedida com name@1.2.0) e o commit exato; kscript lib restore reinstala esse commit; kscript lib update passa para uma versão mais nova.",
 "Xmp3jZfytDmwADkRev0_pF":"<a href=\"#setting-test-section\">test</a>",
 "Yqz4xv0bMQJ2UN1W5FBYmI":"Coloca cada instrução e elemento de nível de bloco em sua própria linha. Desligado: as quebras de linha só mudam onde já havia espaço em branco.",
 "Z07knjUMlqymZKXk4JRTCJ":"Também servir a documentação do KScript, com uma página sobre as rotas, funções e tipos deste projeto, em localhost enquanto você trabalha (como kscript serve --with-docs). Nunca ativo em programas compilados ou no ambiente de produção.",

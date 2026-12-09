@@ -77,6 +77,7 @@ public sealed class NamedLibraryImportTests
             HttpContent body = request.RequestUri.AbsoluteUri switch
             {
                 "https://api.github.com/repos/acme/catalog/commits/HEAD" => new StringContent($"{{\"sha\":\"{sha}\"}}"),
+                "https://api.github.com/repos/acme/catalog/git/matching-refs/tags/roots/v" => new StringContent("[]"),
                 "https://api.github.com/repos/acme/catalog/contents/libraries/roots?ref=" + sha =>
                     new StringContent(submodule ? $$"""{"type":"submodule","path":"libraries/roots","sha":"{{pinned}}","submodule_git_url":"https://github.com/acme/all-sdks.git"}""" : "[]"),
                 "https://codeload.github.com/acme/catalog/zip/" + sha when !submodule => new ByteArrayContent(archive),
