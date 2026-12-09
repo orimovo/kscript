@@ -162,7 +162,7 @@
     "bench": {
       "kicker": "Pruebas de rendimiento",
       "title": "Rápido al servir, medido a la vista de todos",
-      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js y Go se ejecutaron en la misma prueba, y sus cifras están en los resultados completos.",
+      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js se ejecutó en la misma prueba, y sus cifras están en los resultados completos.",
       "page": {
         "hello": "Una respuesta de texto corta",
         "api": "Un pequeño objeto JSON creado a partir de la dirección",
@@ -206,7 +206,7 @@
   },
   "benchmarks": {
     "title": "Pruebas de rendimiento",
-    "description": "Qué tan rápido responde kscript serve a páginas web frente a PHP, FastAPI, Node.js y Go: todos los resultados, cómo se ejecutó y la letra pequeña.",
+    "description": "Qué tan rápido responde kscript serve a páginas web frente a PHP, FastAPI y Node.js: todos los resultados, cómo se ejecutó y la letra pequeña.",
     "lede": "Todos los resultados de la última ejecución de <a href=\"{code}\">benchmarks/web</a>: las mismas tres páginas servidas por cada servidor por turnos en una sola máquina, medidas con wrk.",
     "page_kicker": "Medido el {date}",
     "setups": "Cómo se configuró cada servidor",
@@ -215,7 +215,7 @@
     "results": "Todos los resultados de la ejecución",
     "server": "Servidor",
     "memory": "Memoria",
-    "table_key": "Peticiones por segundo, con la mediana y el percentil 99 del tiempo de respuesta debajo de cada cifra. La memoria es la que tenían los procesos del servidor al final de la ejecución.",
+    "table_key": "Peticiones por segundo, con la mediana y el percentil 99 del tiempo de respuesta debajo de cada cifra. La memoria es la que tenían todos los procesos del servidor juntos al final de la ejecución, con el número de procesos debajo: KScript es un solo proceso, mientras que Node.js en clúster ejecuta un proceso trabajador por núcleo más el que los inicia. «Mejor» marca en cada columna la mayor cantidad de peticiones por segundo, el menor tiempo en el percentil 99 y la menor memoria.",
     "how": "Cómo se ejecutó",
     "when": "Fecha",
     "machine": "Máquina",
@@ -224,10 +224,13 @@
     "fine_print": "La letra pequeña",
     "legal_synthetic": "Estas cifras proceden de una sola ejecución de pruebas sintéticas sobre tres páginas pequeñas, con el generador de carga en la misma máquina que el servidor. No son una promesa del rendimiento de ninguna aplicación real. Los resultados cambian con el hardware, el sistema operativo, la configuración, la red y la carga de trabajo, así que mide tu propia aplicación antes de fiarte de ellas.",
     "legal_fair": "Cada servidor se configuró como su propia documentación sugiere para producción, con los ajustes indicados arriba. <a href=\"{code}\">Todo el código y los ajustes son públicos</a>, así que cualquiera puede revisarlos o repetir la prueba. Si crees que algún servidor está configurado de forma injusta, <a href=\"{issues}\">abre una incidencia</a> y lo revisaremos y repetiremos la prueba.",
-    "legal_marks": "PHP, Python, FastAPI, Node.js, Go, nginx y los demás nombres que aparecen aquí son marcas de sus respectivos propietarios. Se nombran solo para comparar en igualdad de condiciones, y no implican respaldo ni vínculo alguno con sus propietarios.",
+    "legal_marks": "PHP, Python, FastAPI, Node.js, nginx y los demás nombres que aparecen aquí son marcas de sus respectivos propietarios. Se nombran solo para comparar en igualdad de condiciones, y no implican respaldo ni vínculo alguno con sus propietarios.",
     "variant": {
       "cluster": "un proceso por núcleo",
       "single": "un proceso"
-    }
+    },
+    "best": "Mejor",
+    "processes_one": "1 proceso",
+    "processes_many": "{count} procesos"
   }
 }

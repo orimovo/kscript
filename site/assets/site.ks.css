@@ -392,6 +392,11 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-server { display: block; font-weight: 800; font-size: 17px; color: var(--ink); white-space: nowrap; }
 .bench-rps { display: block; font: 700 17px/1.3 var(--mono); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bench-rps small { font: 600 12px var(--font); color: var(--ink-3); }
+/* The best figure in each column: a label as well as a colour, and a dark teal that keeps 4.5:1 contrast. */
+.bench-table .is-best { color: #0A7560; font-weight: 800; }
+.bench-best { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(48, 233, 193, 0.22); font: 800 11px/1.5 var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: #0A5C4C; vertical-align: 2px; }
+.bench-sub .bench-best { margin: 0 0 0 6px; }
+.bench-best::before { content: "★ " / ""; }
 .bench-sub { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 h3 .bench-sub { display: inline; margin-left: 6px; }
 .bench-key { margin-top: 14px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
