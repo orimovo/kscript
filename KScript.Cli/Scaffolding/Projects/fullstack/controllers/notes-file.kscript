@@ -7,6 +7,7 @@ to: controllers/notes.kscript
 // routes/api{{ ext }}. A map or list it returns is sent as JSON. With no
 // database, the notes are kept in the JSON file the config script names (notes.file).
 import KScript.IO
+import KScript.Storage
 import KScript.Http
 {{#if auth}}
 import KScript.Auth
@@ -16,15 +17,19 @@ import "../lib/cache{{ ext }}"
 {{/if}}
 import "../requests/note-input{{ ext }}"
 
+/// The JSON file the notes are kept in: notes.file, or in tests the app's data
+/// folder, which each test file has to itself.
+fn notes_file() => $config.notes.file ?? @storage(data).path + '/notes.json'
+
 /// Every saved note.
-fn all_notes() => @exists($config.notes.file) ? @read($config.notes.file) : []
+fn all_notes() => @exists(@notes_file()) ? @read(@notes_file()) : []
 
 /// The notes this request may see{{#if auth}}: the signed-in user's{{/if}}.
 fn mine() => {{#if auth}}@all_notes()->filter(fn(n) => $n.user_id == @user().id){{else}}@all_notes(){{/if}}
 
 /// Saves every note.
 fn save_notes(notes: list) {
-  @write($config.notes.file, $notes)
+  @write(@notes_file(), $notes)
 {{#if cache}}
   @forget_cached(@list_key())
 {{/if}}

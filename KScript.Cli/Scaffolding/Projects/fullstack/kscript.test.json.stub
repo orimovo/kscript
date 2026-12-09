@@ -1,10 +1,12 @@
 // kscript test runs with KSCRIPT_ENV=test, so this "config" section is laid
-// over the one in kscript.json: tests get their own data.
+// over the one in kscript.json: tests get their own data.{{#if db is none}} With no notes
+// file, the notes go in the app's data folder, which each test file has to
+// itself, so test files running side by side (--parallel) never share notes.{{/if}}
 {
   "config": {
 {{#if db is none}}
 {{#if examples}}
-    "notes": { "file": "data/test/notes.json" },
+    "notes": { "file": null },
 {{/if}}
 {{else}}
     "database": { "connections": { "main": { "url": "sqlite::memory:" } } },
