@@ -496,8 +496,8 @@ namespace KScript.Http
         {
             worker.LastUsed = System.Environment.TickCount64;
             workers.Add(worker);
-            // Count is asked only until the trim timer runs: a ConcurrentBag counts by stopping every thread's list.
-            if (workerTrim == null && workers.Count > KeptWorkers)
+            // Counted here: a ConcurrentBag counts by stopping every thread's list.
+            if (Interlocked.Increment(ref idleWorkers) > KeptWorkers && workerTrim == null)
             {
                 var timer = new System.Threading.Timer(_ => TrimWorkers(), null, Timeout.Infinite, Timeout.Infinite);
                 if (Interlocked.CompareExchange(ref workerTrim, timer, null) == null) timer.Change(IdleWorkerMs / 3, IdleWorkerMs / 3);
@@ -513,12 +513,20 @@ namespace KScript.Http
         {
             long now = System.Environment.TickCount64;
             var keep = new List<Worker>();
-            while (workers.TryTake(out Worker worker)) keep.Add(worker);
+            while (workers.TryTake(out Worker worker))
+            {
+                Interlocked.Decrement(ref idleWorkers);
+                keep.Add(worker);
+            }
             // Most recently used first: those are kept, the long idle ones past the limit go.
             keep.Sort((a, b) => b.LastUsed.CompareTo(a.LastUsed));
             for (int i = 0; i < keep.Count; i++)
             {
-                if (i < KeptWorkers || now - keep[i].LastUsed < IdleWorkerMs) workers.Add(keep[i]);
+                if (i < KeptWorkers || now - keep[i].LastUsed < IdleWorkerMs)
+                {
+                    workers.Add(keep[i]);
+                    Interlocked.Increment(ref idleWorkers);
+                }
             }
             if (workers.Count <= KeptWorkers)
             {
@@ -533,12 +541,16 @@ namespace KScript.Http
 
         private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
 
+        // How many workers are in the bag, kept beside it.
+        private int idleWorkers;
+
         /// <summary>A warm worker for the current route files: a kept one, or a new one that has just run them.</summary>
         private Worker TakeWorker()
         {
             RouteTable current = Table();
             while (workers.TryTake(out Worker kept))
             {
+                Interlocked.Decrement(ref idleWorkers);
                 if (kept.BuiltFor == current) return kept;
             }
             // Built like LoadRoutes, without the request: the route files run once for every request it will answer.

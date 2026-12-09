@@ -299,10 +299,12 @@ namespace KScript.Runtime
             }
 
             // Printable ASCII other than a quote and a backslash is written as it is by both writers.
+            private static readonly System.Buffers.SearchValues<char> AsIs = System.Buffers.SearchValues.Create(
+                " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~");
+
             private static bool Text(StringBuilder text, string s)
             {
-                ReadOnlySpan<char> chars = s;
-                if (chars.IndexOfAnyExceptInRange(' ', '~') >= 0 || chars.IndexOfAny('"', '\\') >= 0) return false;
+                if (s.AsSpan().IndexOfAnyExcept(AsIs) >= 0) return false;
                 text.Append('"').Append(s).Append('"');
                 return true;
             }
