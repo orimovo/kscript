@@ -333,7 +333,8 @@ namespace KScript.Syntax.Text
             {
                 char c = text[i];
                 if (c == '\n') return -1;
-                if (c is '"' or '\'')
+                if (c == '\\' && IsEscape(text, i, limit, '"')) i++; // \" is the outer string's escaped quote: "{ \"a\" }"
+                else if (c is '"' or '\'')
                 {
                     i = Close(text, i, limit, true);
                     if (i < 0) return -1;

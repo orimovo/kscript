@@ -483,11 +483,27 @@ namespace KScript.Syntax.Markup
             {
                 if (text[pos] == '{' && Peek(1) != '{' && Quotes.InterpolationEnd(text, pos, text.Length) is int end and > 0)
                 {
-                    // A { } is code: a string inside it ("{ @dim("x {$y}") }") is kept as written, escapes and all.
-                    for (; pos <= end; pos++)
+                    // A { } is code: a "string" inside it ("{ @dim("x {$y}") }") is kept as written, escapes and all.
+                    // Elsewhere in it \" and \\ are still the outer text's escapes: "{ '{\"id\": 1}'->convert(from: json) }".
+                    bool single = false;
+                    while (pos <= end)
                     {
-                        map.Add(pos);
-                        value.Append(text[pos]);
+                        char c = text[pos];
+                        if (c == '\\' && Quotes.IsEscape(text, pos, end, '"'))
+                        {
+                            map.Add(pos);
+                            value.Append(text[pos + 1]);
+                            pos += 2;
+                            continue;
+                        }
+                        int stop = pos;
+                        if (c == '\'') single = !single;
+                        else if (c == '"' && !single) stop = Math.Max(pos, Quotes.Close(text, pos, end));
+                        for (; pos <= stop; pos++)
+                        {
+                            map.Add(pos);
+                            value.Append(text[pos]);
+                        }
                     }
                     continue;
                 }
