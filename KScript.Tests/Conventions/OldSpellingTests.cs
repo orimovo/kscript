@@ -37,7 +37,7 @@ public class OldSpellingTests
         { "echo \"{ [1, 2]->map(fn($a) => $a * 2) }\"\n", "Declare the parameter as a", "echo \"{ [1, 2]->map(fn(a) => $a * 2) }\"\n", "2, 4\n" },
         { "fn twice($n: number) => $n * 2\necho @twice(2)\n", "Declare the parameter as n", "fn twice(n: number) => $n * 2\necho @twice(2)\n", "4\n" },
         // Comparisons are symbols
-        { "$n = 1\nif $n lt 10 {\n  echo 'x'\n}\n", "Write <", "$n = 1\nif $n < 10 {\n  echo 'x'\n}\n", "x\n" },
+        { "$n = 1\nif $n lt 10 => echo 'x'\n", "Write <", "$n = 1\nif $n < 10 => echo 'x'\n", "x\n" },
         { "$n = 1\necho \"{ $n ge 10 ? 'a' : 'b' }\"\n", "Write >=", "$n = 1\necho \"{ $n >= 10 ? 'a' : 'b' }\"\n", "b\n" },
         // true and false
         { "import KScript.Terminal\ntable(rows: [{ a: 1 }], header: no)\n", "Write false", "import KScript.Terminal\ntable(rows: [{ a: 1 }], not header)\n", null },
