@@ -26,7 +26,7 @@ public class NamedArgumentTests
     public void NamingALaterParameterLeavesTheOnesBetweenEmpty()
     {
         var info = new KScript.Metadata.CallableInfo(KScript.Metadata.CallableKind.Command, "t", "", new[] { KScript.Metadata.Signature.Parse("a, b?, c?") });
-        CallContext call = ArgumentBinder.Bind(info, new CallContext(null, "t", new object[] { 1.0 }, new Dictionary<string, object> { ["c"] = 3.0 }));
+        CallContext call = ArgumentBinder.Bind(info, new CallContext(null, "t", new object[] { 1.0 }, new ScriptMap { ["c"] = 3.0 }));
         Assert.True(call.Has(0));
         Assert.False(call.Has(1));
         Assert.Equal("x", call.Str(1, "x"));

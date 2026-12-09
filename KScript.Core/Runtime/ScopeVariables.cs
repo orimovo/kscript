@@ -348,7 +348,16 @@ namespace KScript.Runtime
         /// </summary>
         public bool TryFill(string[] names, object[] values)
         {
-            if (table.Count != 0 || table.Map != null || names.Length > Small || names.Length == 0) return false;
+            if (table.Count != 0 || table.Map != null || names.Length == 0) return false;
+            if (names.Length > Small)
+            {
+                // Past a few, straight into the dictionary they would end up in one by one.
+                var map = new Dictionary<string, object>(names.Length, StringComparer.Ordinal);
+                for (int i = 0; i < names.Length; i++) map.Add(names[i], values[i]);
+                Version++;
+                Volatile.Write(ref table, new Table(null, null, 0, map));
+                return true;
+            }
             Version++;
             Volatile.Write(ref table, new Table(names, values, names.Length, null));
             return true;

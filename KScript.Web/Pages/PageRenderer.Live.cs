@@ -39,8 +39,8 @@ namespace KScript.Pages
             bool defer = TemplateContract.IsRequired(el.HasAttr("defer"), el.Attr("defer"));
             if (lazy && defer) throw new PageException("A live block uses either lazy or defer.");
             string loadMode = proof == null ? null : lazy ? "visible" : defer ? "defer" : null;
-            var boundFields = actionScope == null ? null : new Dictionary<string, object>();
-            Dictionary<string, object> previouslyBound = null;
+            var boundFields = actionScope == null ? null : new ScriptMap();
+            ScriptMap previouslyBound = null;
             var handlers = PageLive.Handlers(el);
             var liveScope = scope.Child();
             bool target = ctx.Live != null && ctx.Live.BlockId == id;
@@ -48,13 +48,13 @@ namespace KScript.Pages
                 ctx.LiveParents.SequenceEqual(ctx.Live.Parents.Take(depth).Select(parent => parent.Id), StringComparer.Ordinal);
             if (target && (!expectedParents || depth != ctx.Live.Parents.Count)) throw new LiveExpiredException();
 
-            Dictionary<string, object> restored = target ? ctx.Live.State : null;
+            ScriptMap restored = target ? ctx.Live.State : null;
             if (!target && expectedParents && ctx.Live.Parents.Count > depth && ctx.Live.Parents[depth].Id == id)
             {
                 if (actionScope == null) throw new LiveExpiredException();
                 var parentState = PageLive.Verify(ctx.Live.Parents[depth].State, actionScope + "\0state");
                 if (parentState.GetValueOrDefault("pending") is true) throw new LiveExpiredException();
-                restored = (Dictionary<string, object>)parentState["values"];
+                restored = (ScriptMap)parentState["values"];
             }
 
             if (target && actionScope != null)
@@ -63,9 +63,9 @@ namespace KScript.Pages
                 var envelope = PageLive.Verify(stateProof, actionScope + "\0state");
                 bool pending = envelope.GetValueOrDefault("pending") is true;
                 if (pending != (ctx.Live.Handler == -2) || pending && loadMode == null) throw new LiveExpiredException();
-                ctx.Live.State = (Dictionary<string, object>)envelope["values"];
+                ctx.Live.State = (ScriptMap)envelope["values"];
                 restored = ctx.Live.State;
-                previouslyBound = (Dictionary<string, object>)envelope["binds"];
+                previouslyBound = (ScriptMap)envelope["binds"];
                 if (ctx.Live.Binds.Keys.Any(k => !previouslyBound.ContainsKey(k))) throw new LiveExpiredException();
             }
 
@@ -134,7 +134,7 @@ namespace KScript.Pages
                 {
                     var handlerScope = liveScope.Child();
                     foreach (var kv in ctx.Live.Args) handlerScope.Declare(kv.Key, kv.Value);
-                    ctx.Live.Event["files"] = ctx.Live.Files ?? new Dictionary<string, object>();
+                    ctx.Live.Event["files"] = ctx.Live.Files ?? new ScriptMap();
                     handlerScope.Declare("event", ctx.Live.Event);
                     // reset: puts a <state> back to its value attribute, worked out again now.
                     var starts = el.Children.OfType<PageElement>().Where(c => c.Name == "state" && c.Attr("name") != null)
@@ -159,7 +159,7 @@ namespace KScript.Pages
                     // A list or nested map can be changed in place inside an action without assigning its field.
                     if (instance != null)
                         foreach (string name in classFields)
-                            if (instance[name] is List<object> or Dictionary<string, object> && !SameClassValue(initial[name], instance[name]))
+                            if (instance[name] is List<object> or ScriptMap && !SameClassValue(initial[name], instance[name]))
                                 liveScope.Assign(name, instance[name]);
                 }
             }
@@ -182,7 +182,7 @@ namespace KScript.Pages
             if (skipRender) boundFields = previouslyBound;
             else RenderLiveChildren(el, id, liveScope, body, inner, waiting);
 
-            var values = new Dictionary<string, object>();
+            var values = new ScriptMap();
             foreach (var name in stateNames)
             {
                 liveScope.TryGet(name, out var v);
@@ -196,7 +196,7 @@ namespace KScript.Pages
             var html = new StringBuilder();
             html.Append('<').Append(tag).Append(" data-ks-live=\"").Append(Values.HtmlEscape(id)).Append('"');
             string stateToken = actionScope == null ? PageLive.Sign(values) : PageLive.Sign(
-                new Dictionary<string, object> { ["values"] = values, ["binds"] = boundFields, ["pending"] = waiting }, actionScope + "\0state");
+                new ScriptMap { ["values"] = values, ["binds"] = boundFields, ["pending"] = waiting }, actionScope + "\0state");
             if (fileComponent) stateToken = FileLiveToken(stateToken);
             if (proof != null) html.Append(" data-ks-route=\"").Append(Values.HtmlEscape(proof)).Append('"');
             html.Append(" data-ks-state=\"").Append(Values.HtmlEscape(stateToken)).Append('"');
@@ -210,7 +210,7 @@ namespace KScript.Pages
                 html.Append(" data-ks-download=\"").Append(Values.HtmlEscape(Values.ToJson(ctx.LiveDownload))).Append('"');
             if (queryNames.Count > 0)
             {
-                var parameters = new Dictionary<string, object>(StringComparer.Ordinal);
+                var parameters = new ScriptMap(StringComparer.Ordinal);
                 foreach (var entry in queryNames)
                 {
                     object value = values[entry.Key];
@@ -254,7 +254,7 @@ namespace KScript.Pages
 
         private static (List<string> Names, Dictionary<string, string> Queries, Dictionary<string, string> Sessions, HashSet<string> Locked)
             DeclareLiveState(PageElement el, Scope liveScope, RenderState state, string actionScope,
-                Dictionary<string, object> restored, bool waiting, Record instance, IReadOnlySet<string> classFields)
+                ScriptMap restored, bool waiting, Record instance, IReadOnlySet<string> classFields)
         {
             var ctx = state.Ctx;
             var stateNames = new List<string>();
@@ -299,7 +299,7 @@ namespace KScript.Pages
                 string expr = st.Attr("value") ?? (st.Children.OfType<PageText>().Any() ? string.Concat(st.Children.OfType<PageText>().Select(t => t.Text)) : null);
                 object initial = expr == null || expr.Trim().Length == 0 ? null : Eval(expr, liveScope, state);
                 if (session != null && ctx.Runtime.TryGetSessionState(session, out object stored)) initial = stored;
-                if (query != null && ctx.Request.GetValueOrDefault("query") is Dictionary<string, object> parameters &&
+                if (query != null && ctx.Request.GetValueOrDefault("query") is ScriptMap parameters &&
                     parameters.TryGetValue(query, out object parameter))
                 {
                     string text = Values.ToStr(parameter);
@@ -353,14 +353,14 @@ namespace KScript.Pages
             HashSet<string> lockedFields, Record instance, IReadOnlySet<string> classFields)
         {
             var probeScope = liveScope.Child();
-            var values = new Dictionary<string, object>();
+            var values = new ScriptMap();
             foreach (string name in stateNames)
             {
                 if (instance != null && classFields.Contains(name)) continue;
                 liveScope.TryGet(name, out object value);
                 values[name] = value;
             }
-            foreach (var kv in (Dictionary<string, object>)Values.ParseJson(Values.ToJson(values))) probeScope.Declare(kv.Key, kv.Value);
+            foreach (var kv in (ScriptMap)Values.ParseJson(Values.ToJson(values))) probeScope.Declare(kv.Key, kv.Value);
             if (instance != null)
             {
                 var copy = instance.Copy();
@@ -370,7 +370,7 @@ namespace KScript.Pages
             var probe = state.With(liveScope: probeScope);
             probe.ActionScope = actionScope;
             probe.Handlers = PageLive.Handlers(el);
-            probe.BoundFields = new Dictionary<string, object>();
+            probe.BoundFields = new ScriptMap();
             probe.VisibleActions = new HashSet<string>(StringComparer.Ordinal);
             probe.UploadFields = new HashSet<string>(StringComparer.Ordinal);
             probe.StreamTargets = new HashSet<string>(StringComparer.Ordinal);
@@ -389,14 +389,14 @@ namespace KScript.Pages
         // The file server authenticates its request before resolving the page. Carry the class-component proof
         // inside that existing signed envelope, then verify it against the resolved component and visible controls.
         private static string FileLiveToken(string proof) =>
-            PageLive.Sign(new Dictionary<string, object> { ["component-proof"] = proof });
+            PageLive.Sign(new ScriptMap { ["component-proof"] = proof });
 
         // Server props can contain cycles, callbacks or opaque secrets. Compare in memory so an unchanged
         // value never needs to be serialised or compared through user-facing operators.
         private static bool SameClassValue(object previous, object current, HashSet<(object, object)> visited = null)
         {
             if (ReferenceEquals(previous, current)) return true;
-            if (previous is Dictionary<string, object> map && current is Dictionary<string, object> otherMap)
+            if (previous is ScriptMap map && current is ScriptMap otherMap)
             {
                 if (map.Count != otherMap.Count) return false;
                 visited ??= new();
@@ -413,9 +413,9 @@ namespace KScript.Pages
         }
 
         /// <summary>Variables declared between a handler's element and its live block, e.g. the loop item.</summary>
-        private static Dictionary<string, object> LocalVariables(Scope scope, Scope liveScope)
+        private static ScriptMap LocalVariables(Scope scope, Scope liveScope)
         {
-            var locals = new Dictionary<string, object>();
+            var locals = new ScriptMap();
             for (var s = scope; s != null && s != liveScope; s = s.Parent)
             {
                 foreach (var kv in s.OwnVariables)

@@ -113,7 +113,7 @@ namespace KScript.Runtime
                 if (id.Split('.').Any(x => x.Length == 0 || x.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '-')))) return (null, $"'{id}' must be dot-separated letters, digits and -");
             }
             string text = string.Join(".", parts) + (pre != null ? "-" + pre : string.Empty) + (build != null ? "+" + build : string.Empty);
-            return (new NativeText("semver", text, new Dictionary<string, object>
+            return (new NativeText("semver", text, new ScriptMap
             {
                 ["major"] = numbers[0],
                 ["minor"] = numbers[1],

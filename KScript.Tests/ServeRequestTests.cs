@@ -84,7 +84,7 @@ public sealed class ServeRequestTests
                 """));
         var app = new HttpApp(site.Root);
         PageResult Send(string method, string path) =>
-            app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["url"] = path });
+            app.Handle(new ScriptMap { ["method"] = method, ["path"] = path, ["url"] = path });
 
         // Nothing could render /only-post again for a click, so the page says so instead of reloading for ever.
         PageResult alone = Send("POST", "/only-post");
@@ -320,15 +320,15 @@ public sealed class ServeRequestTests
                 }
                 """));
         var app = new HttpApp(site.Root);
-        PageResult Get(string path, string query = null) => app.Handle(new Dictionary<string, object>
+        PageResult Get(string path, string query = null) => app.Handle(new ScriptMap
         {
             ["method"] = "GET", ["path"] = path,
-            ["query"] = query == null ? new Dictionary<string, object>() : new Dictionary<string, object> { ["page"] = query },
+            ["query"] = query == null ? new ScriptMap() : new ScriptMap { ["page"] = query },
         });
-        PageResult Post(string body) => app.Handle(new Dictionary<string, object>
+        PageResult Post(string body) => app.Handle(new ScriptMap
         {
             ["method"] = "POST", ["path"] = "/api/items", ["body"] = body,
-            ["headers"] = new Dictionary<string, object> { ["content-type"] = "application/json" },
+            ["headers"] = new ScriptMap { ["content-type"] = "application/json" },
         });
 
         Assert.Equal("{\"name\":\"tea\",\"qty\":2,\"price\":1.5}", Post("{\"name\":\"tea\",\"qty\":2,\"price\":1.5}").Body);
@@ -368,7 +368,7 @@ public sealed class ServeRequestTests
             }
             """));
         var app = new HttpApp(site.Root);
-        PageResult Get(string path) => app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = path });
+        PageResult Get(string path) => app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = path });
         Assert.Equal(404, Get("/wrapped").Status);
         Assert.Equal((302, "/new"), (Get("/moved").Status, Get("/moved").Headers["Location"]));
         Assert.Equal(410, Get("/restated").Status);

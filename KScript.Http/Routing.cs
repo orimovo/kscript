@@ -160,11 +160,18 @@ namespace KScript.Http
         }
 
         /// <summary>Matches a request path, giving the parameter values (missing optional ones are null).</summary>
-        public bool TryMatch(string requestPath, out Dictionary<string, object> values)
+        public bool TryMatch(string requestPath, out ScriptMap values) => TryMatch(PartsOf(requestPath), out values);
+
+        /// <summary>A request path's segments, as <see cref="Normalise"/> would leave them: split once for every route tried.</summary>
+        internal static string[] PartsOf(string requestPath) =>
+            (requestPath ?? "/").Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        internal bool TryMatch(string[] parts, out ScriptMap values)
         {
             values = null;
-            var parts = Normalise(requestPath).Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var found = new Dictionary<string, object>(StringComparer.Ordinal);
+            // A path that can't match (too few or too many parts) is turned away before anything is made.
+            if (parts.Length > segments.Count && (segments.Count == 0 || !segments[^1].CatchAll)) return false;
+            var found = new ScriptMap(StringComparer.Ordinal);
             int i = 0;
             foreach (Segment seg in segments)
             {
@@ -292,6 +299,9 @@ namespace KScript.Http
         public string File { get; init; }
         public int Line { get; init; }
 
+        /// <summary>The route's $request.route_info, made once; each request gets a copy (see RouteCatalog.RequestInfo).</summary>
+        internal ScriptMap KeptInfo;
+
         public bool Allows(string method) =>
             Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)
             || (string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase) && Methods.Contains("GET"));
@@ -307,7 +317,7 @@ namespace KScript.Http
     public sealed class RouteMatch
     {
         public Route Route { get; init; }
-        public Dictionary<string, object> Parameters { get; init; }
+        public ScriptMap Parameters { get; init; }
 
         /// <summary>When the path matched but not the method: the methods it allows (for 405 and OPTIONS).</summary>
         public IReadOnlyList<string> Allowed { get; init; }
@@ -340,20 +350,23 @@ namespace KScript.Http
             // /\\host and //host are never a route's address (see PageSite.IsPlainPath).
             if (!KScript.Pages.PageSite.IsPlainPath(path)) return null;
             Route pathRoute = null;
-            Dictionary<string, object> pathParams = null;
-            var allowed = new List<string>();
+            ScriptMap pathParams = null;
+            List<string> allowed = null;
+            string[] parts = RoutePattern.PartsOf(path);
             foreach (Route route in routes)
             {
-                if (!route.Pattern.TryMatch(path, out Dictionary<string, object> values)) continue;
+                if (!route.Pattern.TryMatch(parts, out ScriptMap values)) continue;
                 if (route.Allows(method)) return new RouteMatch { Route = route, Parameters = values, PathRoute = route };
                 if (pathRoute == null)
                 {
                     pathRoute = route;
                     pathParams = values;
                 }
+                allowed ??= new List<string>();
                 foreach (string m in route.Methods) if (!allowed.Contains(m)) allowed.Add(m);
             }
             if (pathRoute == null) return null;
+            allowed ??= new List<string>();
             if (allowed.Contains("GET") && !allowed.Contains("HEAD")) allowed.Add("HEAD");
             return new RouteMatch { Allowed = allowed, PathRoute = pathRoute, Parameters = pathParams };
         }

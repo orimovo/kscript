@@ -18,9 +18,9 @@ namespace KScript.Runtime
                 {
                     Translator tr = TranslatorFor(c.Interpreter, c.Module);
                     object values = Values.Unwrap(c.Arg(1, "values"));
-                    if (values != null && values is not Dictionary<string, object>)
+                    if (values != null && values is not ScriptMap)
                         throw new KScriptException($"@t() values should be a map, such as {{ name: $user.name, count: 3 }}, but got {Values.Describe(values)}.", ErrorTypes.Argument);
-                    return tr.Translate(c.Str(0), values as Dictionary<string, object>, c.Arg(2, "locale") is object l ? Values.ToStr(l) : null);
+                    return tr.Translate(c.Str(0), values as ScriptMap, c.Arg(2, "locale") is object l ? Values.ToStr(l) : null);
                 }, "<let name=\"items\" value=\"[1, 2, 3]\" />\n<echo>{ @t('cart.items', { count: $items->count() }) }</echo>");
             p.Command("has_t", "key, locale?", "True when a key has a translation in the current locale (or its fallbacks).", KType.Bool,
                 c => TranslatorFor(c.Interpreter, c.Module).Has(c.Str(0), c.Arg(1, "locale") is object l ? Values.ToStr(l) : null));

@@ -487,7 +487,7 @@ namespace KScript.Runtime
                     object target = loopName != null && variable.Name == loopName ? loopItem
                         : PlainVariable(variable, scope, null, null, out object found) ? found : null;
                     // Only a plain map: a typed one (an enum, a typed record) says which fields it has.
-                    if (target is not Dictionary<string, object> map || map.GetType() != typeof(Dictionary<string, object>)) return false;
+                    if (target is not ScriptMap map || map.GetType() != typeof(ScriptMap)) return false;
                     Step();
                     Step();
                     value = map.TryGetValue(member.Name, out object field) ? field : null;
@@ -740,7 +740,7 @@ namespace KScript.Runtime
 
                 case MapNode map:
                 {
-                    var dict = new Dictionary<string, object>(map.Entries.Count);
+                    var dict = new ScriptMap(map.Entries.Count);
                     foreach (MapEntryNode entry in map.Entries)
                     {
                         dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
@@ -780,7 +780,7 @@ namespace KScript.Runtime
                     // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
                     if (IsPlace(method.Target) && Ownership.ChangesReceiver(Values.Unwrap(target), method.Name))
                         target = WritableThrough(AssignedThrough(method.Target), scope, ctx);
-                    (List<object> args, Dictionary<string, object> named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
+                    (List<object> args, ScriptMap named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
                     return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
                 }
 
@@ -792,7 +792,7 @@ namespace KScript.Runtime
                         object found = ResolveCallable(command.Name, scope, ctx, command);
                         return found is CommandDefinition cmd ? new NativeFunction(cmd.Name, call => InvokeCommand(cmd, call)) : found;
                     }
-                    (List<object> args, Dictionary<string, object> named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
+                    (List<object> args, ScriptMap named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
                     object target = ResolveCallable(command.Name, scope, ctx, command);
                     // A function given only values in their places skips the context the call would make (see CallPlain).
                     if (named is not { Count: > 0 } && target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args))
@@ -1038,10 +1038,10 @@ namespace KScript.Runtime
         internal static PatternLiteral InferredLiteral(string word, Scope scope, Module module) =>
             CanBeLiteral(word, scope, module) ? scope.PatternTypes().Resolve(word) : null;
 
-        internal (List<object>, Dictionary<string, object>) EvaluateArguments(IReadOnlyList<ArgumentNode> arguments, Scope scope, EvalContext ctx, string callName = null)
+        internal (List<object>, ScriptMap) EvaluateArguments(IReadOnlyList<ArgumentNode> arguments, Scope scope, EvalContext ctx, string callName = null)
         {
             var args = new List<object>(arguments.Count);
-            Dictionary<string, object> named = null;
+            ScriptMap named = null;
             foreach (ArgumentNode a in arguments)
             {
                 // A bare word (downloads, recursive, not recursive) means something only to the parameter it lands on.
@@ -1051,7 +1051,7 @@ namespace KScript.Runtime
                     : TextAsWritten(a.Value, callName) ?? BareWordOf(a.Value, scope, ctx, afterNamed: named != null && a.Name == null) ?? BareListOf(a.Value, scope, ctx) ?? Evaluate(a.Value, scope, ctx);
                 if (a.Name != null)
                 {
-                    named ??= new Dictionary<string, object>(StringComparer.Ordinal);
+                    named ??= new ScriptMap(StringComparer.Ordinal);
                     if (!named.TryAdd(a.Name, value)) throw Fail(a, ctx, $"'{a.Name}' is given twice.", ErrorTypes.Argument);
                 }
                 else if (named != null && !(value is BareWord)) args.Add(new LatePositional(value));
@@ -1342,7 +1342,7 @@ namespace KScript.Runtime
                         List<object> list => list.Any(x => Values.LooseEquals(x, a)),
                         SetValue set => set.Contains(a),
                         GraphValue graph => graph.Contains(a),
-                        Dictionary<string, object> map => map.ContainsKey(Values.ToStr(a)),
+                        ScriptMap map => map.ContainsKey(Values.ToStr(a)),
                         string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
                         null => false,
                         _ => throw Fail(node, ctx, $"'in' needs a list, set, graph, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
@@ -1368,9 +1368,9 @@ namespace KScript.Runtime
                             : throw Fail(node, ctx, $"'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
                     }
                     if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{Where(node, ctx)}.", ErrorTypes.Type);
-                    if (a is Dictionary<string, object> ma && b is Dictionary<string, object> mb)
+                    if (a is ScriptMap ma && b is ScriptMap mb)
                     {
-                        var merged = new Dictionary<string, object>(ma);
+                        var merged = new ScriptMap(ma);
                         foreach (var kv in mb) merged[kv.Key] = kv.Value;
                         return merged;
                     }
@@ -1528,7 +1528,7 @@ namespace KScript.Runtime
                     {
                         throw Fail(node, ctx, ex.Words, ex.Type);
                     }
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     return map.TryGetValue(name, out object v) ? v : null;
                 case List<object> or string when name is "count" or "length":
                     // A list or text has no fields: the number of items or characters is the method, as for a map.
@@ -1569,7 +1569,7 @@ namespace KScript.Runtime
                     if (i < 0) i += list.Count;
                     return i >= 0 && i < list.Count ? list[i] : null;
                 }
-                case Dictionary<string, object> map:
+                case ScriptMap map:
                     return map.TryGetValue(Values.ToStr(key), out object v) ? v : null;
                 case string s:
                 {
@@ -1696,7 +1696,7 @@ namespace KScript.Runtime
                 case MemberNode member:
                 {
                     object container = Values.Unwrap(WritableThrough(AssignedThrough(member.Target), scope, ctx));
-                    if (container is not Dictionary<string, object> map)
+                    if (container is not ScriptMap map)
                         throw Fail(member, ctx, $"Only map fields can be set, but {ReadSourceOf(member.Target, ctx)} is {Values.Describe(container)}.", ErrorTypes.Type);
                     GuardPrivate(map, member.Name, method: false, scope, member, ctx);
                     if (node.Operator != "=") value = Combine(map.TryGetValue(member.Name, out object cur) ? cur : null, node.Operator, value, node, ctx);
@@ -1709,7 +1709,7 @@ namespace KScript.Runtime
                     object key = Evaluate(index.Index, scope, ctx);
                     switch (container)
                     {
-                        case Dictionary<string, object> map:
+                        case ScriptMap map:
                         {
                             string k = Values.ToStr(key);
                             GuardPrivate(map, k, method: false, scope, index, ctx);
@@ -1804,7 +1804,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Sets a map key. A record checks the key is one of its fields and converts the value.</summary>
-        internal void SetKey(Dictionary<string, object> map, string key, object value, ExprNode node, EvalContext ctx)
+        internal void SetKey(ScriptMap map, string key, object value, ExprNode node, EvalContext ctx)
         {
             if (map is not Record record)
             {
@@ -1920,13 +1920,13 @@ namespace KScript.Runtime
             throw Fail(node, ctx, $"Unknown command @{name}()." + Suggest(name, known).Replace("Did you mean ", "Did you mean @"), ErrorTypes.Name);
         }
 
-        internal object CallCommand(string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
+        internal object CallCommand(string name, List<object> args, ScriptMap named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
         {
             object target = ResolveCallable(name, scope, ctx, node);
             return CallResolved(target, name, args, named, scope, ctx, node, site);
         }
 
-        internal object CallResolved(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
+        internal object CallResolved(object target, string name, List<object> args, ScriptMap named, Scope scope, EvalContext ctx, ExprNode node, CallSite site = null)
         {
             switch (Values.Unwrap(target))
             {
@@ -1973,7 +1973,7 @@ namespace KScript.Runtime
 
         private object EvaluateCall(CallNode call, object pipedValue, Scope scope, EvalContext ctx)
         {
-            (List<object> args, Dictionary<string, object> named) = EvaluateArguments(call.Arguments, scope, ctx, (call.Callee as IdentifierNode)?.Name);
+            (List<object> args, ScriptMap named) = EvaluateArguments(call.Arguments, scope, ctx, (call.Callee as IdentifierNode)?.Name);
             bool piped = pipedValue != NotPiped;
             if (piped) args.Insert(0, pipedValue);
 
@@ -2060,7 +2060,7 @@ namespace KScript.Runtime
                 {
                     return callee is ICallable fn
                         ? Call(fn, new[] { subject }, scope: scope, module: ctx.Module)
-                        : Construct(callee, new List<object> { subject }, new Dictionary<string, object>(StringComparer.Ordinal), scope, ctx);
+                        : Construct(callee, new List<object> { subject }, new ScriptMap(StringComparer.Ordinal), scope, ctx);
                 }
                 catch (KScriptException error) when (ErrorTypes.Matches(error, ErrorTypes.Shape) || ErrorTypes.Matches(error, ErrorTypes.Validation))
                 {
@@ -2071,9 +2071,9 @@ namespace KScript.Runtime
             throw Fail(node, ctx, KScript.Metadata.TypeFactory.NoneFits(Values.Describe(subject), tried), ErrorTypes.Shape);
         }
 
-        private object Construct(object type, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
+        private object Construct(object type, List<object> args, ScriptMap named, Scope scope, EvalContext ctx)
         {
-            named ??= new Dictionary<string, object>();
+            named ??= new ScriptMap();
             switch (type)
             {
                 case RecordType record:
@@ -2124,7 +2124,7 @@ namespace KScript.Runtime
             {
                 case CommandCallNode command:
                 {
-                    (List<object> args, Dictionary<string, object> named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
+                    (List<object> args, ScriptMap named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
                     args.Insert(0, left);
                     return CallCommand(command.Name, args, named, scope, ctx, command);
                 }
@@ -2145,7 +2145,7 @@ namespace KScript.Runtime
         private bool TryFindField(object target, string name, Module module, out ValueFieldDefinition field)
         {
             field = null;
-            if (target == null || target is Dictionary<string, object>) return false;
+            if (target == null || target is ScriptMap) return false;
             string type = Values.TypeOf(target);
             if (module != null && module.Fields.TryGetValue(type + ":" + name, out field)) return true;
             // A value can reach a script that doesn't import the package it came from.
@@ -2226,9 +2226,9 @@ namespace KScript.Runtime
                 // A list whose items are all one native type looks its methods up under that type first.
                 return code == 1 && found.ListCount && ListFilters.ElementTypeOf(list) == null ? (double)list.Count : NotCore;
             }
-            if (type == typeof(Dictionary<string, object>) || type == typeof(WritableMap))
+            if (type == typeof(ScriptMap) || type == typeof(WritableMap))
             {
-                var map = (Dictionary<string, object>)target;
+                var map = (ScriptMap)target;
                 if (code == 1 && found.MapCount) return (double)map.Count;
                 if (code == 2 && found.MapHas && arg is string key) return map.ContainsKey(key);
                 return NotCore;
@@ -2244,8 +2244,8 @@ namespace KScript.Runtime
             var found = new CoreMethodsFound
             {
                 ListCount = Core(new List<object> { 0d }, "count", CorePackage.ListCount),
-                MapCount = Core(new Dictionary<string, object>(), "count", CorePackage.MapCount),
-                MapHas = Core(new Dictionary<string, object>(), "has", CorePackage.MapHas),
+                MapCount = Core(new ScriptMap(), "count", CorePackage.MapCount),
+                MapHas = Core(new ScriptMap(), "has", CorePackage.MapHas),
                 NumberToString = Core(0d, "to_string", CorePackage.AnyToString),
             };
             found.Basis = Volatile.Read(ref module.MethodLookupBasis);
@@ -2264,7 +2264,7 @@ namespace KScript.Runtime
             MayBeNumber = target is string s && Values.TryNumber(s, out _),
         };
 
-        private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx)
+        private object InvokeMethodDefinition(MethodDefinition method, object target, List<object> args, ScriptMap named, Scope scope, EvalContext ctx)
         {
             // The span starts before the arguments are bound, so a call's time and memory include binding them.
             Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Method, method, Timing.TimingNames.Method);
@@ -2313,7 +2313,7 @@ namespace KScript.Runtime
         internal static bool PlainReceiver(object target) => target switch
         {
             string or double or bool => true,
-            Dictionary<string, object> map => Ownership.IsPlainMap(map),
+            ScriptMap map => Ownership.IsPlainMap(map),
             List<object> list => Ownership.IsPlainList(list) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
             _ => false,
         };
@@ -2332,7 +2332,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Calls <c>value->name(args)</c>.</summary>
-        public object InvokeMethod(object target, string name, List<object> args, Dictionary<string, object> named, Scope scope, EvalContext ctx, ExprNode node)
+        public object InvokeMethod(object target, string name, List<object> args, ScriptMap named, Scope scope, EvalContext ctx, ExprNode node)
         {
             object receiver = target;
             if (target is RefinedValue refined)
@@ -2407,7 +2407,7 @@ namespace KScript.Runtime
 
             IEnumerable<string> known = ctx.Module?.Methods.Values.Where(m => m.Receiver == type || m.Receiver == "any").Select(m => m.Name) ?? Enumerable.Empty<string>();
             string noun = type switch { "list" => "Lists", "map" => "Maps", "string" => "Text values", "number" => "Numbers", "date" => "Dates", "bool" => "Bools", "fn" => "Functions", _ => $"Values of type {type}" };
-            string hint = target is Dictionary<string, object> ? $" To read a key, write .{name} or ['{name}']."
+            string hint = target is ScriptMap ? $" To read a key, write .{name} or ['{name}']."
                 : !(ctx.Module?.Methods.ContainsKey("string:" + name) ?? false) ? string.Empty
                 : target is ISemanticText ? $" Use ->to_string()->{name}() to work on its text."
                 : !(target is DateTime or double or bool || type == KType.File) ? string.Empty

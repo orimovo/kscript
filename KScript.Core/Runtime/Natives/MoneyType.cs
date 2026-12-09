@@ -176,7 +176,7 @@ namespace KScript.Runtime
             decimal rounded = Round(amount, digits);
             if (rounded == 0) rounded = 0m; // no -0.00
             string text = c.Text + " " + rounded.ToString("F" + digits, CultureInfo.InvariantCulture);
-            var parts = new Dictionary<string, object>
+            var parts = new ScriptMap
             {
                 ["amount"] = rounded,
                 ["currency"] = c,
@@ -193,7 +193,7 @@ namespace KScript.Runtime
         {
             string problem = ReadRates(rates, out var snapshot);
             if (problem != null) throw new KScriptException(problem, ErrorTypes.Type);
-            var parts = new Dictionary<string, object>(money.Parts) { ["rates"] = new ReadOnlyDictionary<string, decimal>(snapshot) };
+            var parts = new ScriptMap(money.Parts) { ["rates"] = new ReadOnlyDictionary<string, decimal>(snapshot) };
             return new NativeText("money", money.Text, parts);
         }
 
@@ -202,7 +202,7 @@ namespace KScript.Runtime
         private static string ReadRates(object value, out Dictionary<string, decimal> rates)
         {
             rates = new Dictionary<string, decimal>(StringComparer.Ordinal);
-            if (Values.Unwrap(value) is not Dictionary<string, object> map)
+            if (Values.Unwrap(value) is not ScriptMap map)
                 return "Money rates must be a map of currency codes to positive numbers, such as { EUR: 0.8 }.";
             foreach (var (key, input) in map)
             {

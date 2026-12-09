@@ -62,7 +62,7 @@ namespace KScript.Runtime
                 foreach (char d in digits) remainder = (remainder * 10 + (d - '0')) % 97;
             }
             if (remainder != 1) return (null, "its check digits don't match: check it for a typing mistake");
-            return (new NativeText("iban", t, new Dictionary<string, object>
+            return (new NativeText("iban", t, new ScriptMap
             {
                 ["country"] = t.Substring(0, 2),
                 ["bban"] = t.Substring(4),

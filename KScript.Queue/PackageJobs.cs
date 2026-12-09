@@ -14,11 +14,11 @@ namespace KScript.Queueing
         /// <summary>What a queued package job keeps in place of its file.</summary>
         public const string FilePrefix = "package:";
 
-        private static readonly ConcurrentDictionary<string, Action<Interpreter, Dictionary<string, object>>> Handlers =
-            new ConcurrentDictionary<string, Action<Interpreter, Dictionary<string, object>>>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, Action<Interpreter, ScriptMap>> Handlers =
+            new ConcurrentDictionary<string, Action<Interpreter, ScriptMap>>(StringComparer.Ordinal);
 
         /// <summary>Registers the work a package's job does, given a fresh interpreter and the job's fields.</summary>
-        public static void Register(string package, string job, Action<Interpreter, Dictionary<string, object>> work) =>
+        public static void Register(string package, string job, Action<Interpreter, ScriptMap> work) =>
             Handlers[package + "/" + job] = work;
 
         /// <summary>True for a queued job a package does, rather than one declared in a file.</summary>
@@ -28,7 +28,7 @@ namespace KScript.Queueing
         /// Queues a package's job on the project's default connection, and returns what was queued (as a dispatch
         /// does), or null when the connection is sync and the work was done now.
         /// </summary>
-        public static Dictionary<string, object> Dispatch(Interpreter interpreter, Module module, string package, string job, Dictionary<string, object> fields, string queue = null, int tries = 3)
+        public static ScriptMap Dispatch(Interpreter interpreter, Module module, string package, string job, ScriptMap fields, string queue = null, int tries = 3)
         {
             QueueContext context = QueueContext.For(interpreter, module);
             IQueueDriver driver = context.Driver(null);
@@ -45,7 +45,7 @@ namespace KScript.Queueing
                 File = FilePrefix + package,
                 Queue = string.IsNullOrWhiteSpace(queue) ? "default" : queue.Trim(),
                 Connection = driver.Name,
-                Fields = Values.ParseJson(Values.ToJson(fields)) as Dictionary<string, object> ?? new Dictionary<string, object>(StringComparer.Ordinal),
+                Fields = Values.ParseJson(Values.ToJson(fields)) as ScriptMap ?? new ScriptMap(StringComparer.Ordinal),
                 Tries = tries,
                 DispatchedAt = now,
                 AvailableAt = now,
@@ -68,7 +68,7 @@ namespace KScript.Queueing
             Find(package, job.Job)(interpreter, job.Fields);
         }
 
-        private static Action<Interpreter, Dictionary<string, object>> Find(string package, string job) =>
+        private static Action<Interpreter, ScriptMap> Find(string package, string job) =>
             Handlers.TryGetValue(package + "/" + job, out var work) ? work
                 : throw new KScriptException($"{package} has no job called {job}.", ErrorTypes.Name);
     }

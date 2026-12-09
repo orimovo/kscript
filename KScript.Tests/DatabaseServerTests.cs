@@ -17,9 +17,9 @@ namespace KScript.Tests;
 public sealed class DatabaseServerTests : DataFixture
 {
     private static DatabaseSettings Settings(string url) =>
-        DatabaseSettings.FromOptions("main", new Dictionary<string, object> { ["url"] = url }, Path.GetTempPath());
+        DatabaseSettings.FromOptions("main", new ScriptMap { ["url"] = url }, Path.GetTempPath());
 
-    private static DatabaseSettings Settings(Dictionary<string, object> options) =>
+    private static DatabaseSettings Settings(ScriptMap options) =>
         DatabaseSettings.FromOptions("main", options, Path.GetTempPath());
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class DatabaseServerTests : DataFixture
     [Fact]
     public void ServersFromConfigOptions()
     {
-        DatabaseSettings s = Settings(new Dictionary<string, object>
+        DatabaseSettings s = Settings(new ScriptMap
         {
             ["driver"] = "postgres",
             ["host"] = "db",
@@ -65,15 +65,15 @@ public sealed class DatabaseServerTests : DataFixture
             ["database"] = "app",
             ["user"] = "kyle",
             ["password"] = " has spaces ",
-            ["options"] = new Dictionary<string, object> { ["sslmode"] = "require" },
+            ["options"] = new ScriptMap { ["sslmode"] = "require" },
         });
         Assert.Equal("Host=db;Port=6000;Database=app;Username=kyle;Password=\" has spaces \";sslmode=require", s.ConnectionString);
 
-        DatabaseSettings m = Settings(new Dictionary<string, object> { ["driver"] = "MySQL", ["username"] = "a", ["password"] = "x\"y" });
+        DatabaseSettings m = Settings(new ScriptMap { ["driver"] = "MySQL", ["username"] = "a", ["password"] = "x\"y" });
         Assert.Equal("Server=localhost;Port=3306;User ID=a;Password=\"x\"\"y\"", m.ConnectionString);
-        Assert.Equal("Server=localhost;Port=3306", Settings(new Dictionary<string, object> { ["driver"] = "mariadb" }).ConnectionString);
+        Assert.Equal("Server=localhost;Port=3306", Settings(new ScriptMap { ["driver"] = "mariadb" }).ConnectionString);
 
-        KScriptException e = Assert.Throws<KScriptException>(() => Settings(new Dictionary<string, object> { ["driver"] = "postgres", ["port"] = "high" }));
+        KScriptException e = Assert.Throws<KScriptException>(() => Settings(new ScriptMap { ["driver"] = "postgres", ["port"] = "high" }));
         Assert.Equal("Config", e.Type);
         Assert.Contains("'high' as its port", e.Message);
         Assert.Contains("as its port", Assert.Throws<KScriptException>(() => Settings("mysql://localhost:0/x")).Message);

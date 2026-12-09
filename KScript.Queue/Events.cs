@@ -130,7 +130,7 @@ namespace KScript.Queueing
             }
             foreach (JobType job in listeners.Jobs.ToList())
             {
-                var data = new Dictionary<string, object>(StringComparer.Ordinal);
+                var data = new ScriptMap(StringComparer.Ordinal);
                 foreach (FieldDefinition field in job.Fields.Fields)
                 {
                     if (record.TryGetValue(field.Name, out object v)) data[field.Name] = v;

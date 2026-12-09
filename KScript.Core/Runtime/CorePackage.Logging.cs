@@ -74,7 +74,7 @@ namespace KScript.Runtime
                 if (replace) hub.ClearProviders();
                 else hub.EnsureConfigured(run.Interpreter, run.Module);
 
-                var options = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                var options = new ScriptMap(StringComparer.OrdinalIgnoreCase);
                 foreach (string name in ProviderOptions)
                 {
                     if (run.Has(name)) options[name] = run.Template(name);

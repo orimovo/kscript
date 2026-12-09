@@ -12,7 +12,7 @@ public sealed class AttributeSafetyTests
     {
         using var site = new TempSite(("index.html", template));
         return PageRenderer.RenderFile(new PageContext(site.Root), "index.html", parameters: null,
-            variables: new Dictionary<string, object> { ["u"] = value }).Body;
+            variables: new ScriptMap { ["u"] = value }).Body;
     }
 
     [Theory]

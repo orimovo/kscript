@@ -302,7 +302,7 @@ namespace KScript.Pages
             if (!HandlerShorthands.IsShorthand(handler)) return;
             HandlerShorthands.Reading reading = HandlerShorthands.Read(handler);
             if (reading.Modifiers.Count == 0) return;
-            var mods = new Dictionary<string, object>(StringComparer.Ordinal);
+            var mods = new ScriptMap(StringComparer.Ordinal);
             foreach ((HandlerShorthands.Modifier modifier, KScript.Syntax.ArgumentNode argument) in reading.Modifiers)
             {
                 string valueText = handler.Substring(argument.Value.Span.Start, argument.Value.Span.Length);
@@ -417,7 +417,7 @@ namespace KScript.Pages
             if (TryWholeExpression(text, out string whole, out _)) text = whole;
             DragDirective.Reading reading = DragDirective.Read(text);
             if (reading.Problems.Count > 0) throw new PageException("@drag: " + reading.Problems[0].Message);
-            var options = new Dictionary<string, object>();
+            var options = new ScriptMap();
             foreach ((DragDirective.Option option, KScript.Syntax.ArgumentNode argument) in reading.Values)
             {
                 string expression = text.Substring(argument.Value.Span.Start, argument.Value.Span.Length);
@@ -445,14 +445,14 @@ namespace KScript.Pages
                 string.Join(" ", string.Concat(element.Children.OfType<PageText>().Select(text =>
                     Interpolate(text.Text, scope, state, EscapeMode.None))).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
 
-        private static bool TryBinding(Scope scope, string[] path, out object value, out Dictionary<string, object> owner)
+        private static bool TryBinding(Scope scope, string[] path, out object value, out ScriptMap owner)
         {
             owner = null;
             value = null;
             if (!scope.HasOwn(path[0]) || !scope.TryGet(path[0], out value)) return false;
             for (int i = 1; i < path.Length; i++)
             {
-                owner = Values.Unwrap(value) as Dictionary<string, object>;
+                owner = Values.Unwrap(value) as ScriptMap;
                 if (owner == null || !owner.TryGetValue(path[i], out value)) return false;
             }
             return true;

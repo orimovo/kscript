@@ -32,20 +32,20 @@ namespace KScript.Style
         }
 
         /// <summary>Compiles a stylesheet file. <paramref name="setup"/> can sandbox the host, as kscript serve does.</summary>
-        public static string Compile(string path, Dictionary<string, object> vars = null, Action<KScriptHost> setup = null)
+        public static string Compile(string path, ScriptMap vars = null, Action<KScriptHost> setup = null)
         {
             string full = Path.GetFullPath(path);
             return CompileText(KScript.Runtime.Dependencies.DependencyTrace.ReadText(full), full, vars, setup);
         }
 
         /// <summary>Compiles stylesheet text. <paramref name="path"/> names it in errors and is where relative paths start.</summary>
-        public static string CompileText(string source, string path, Dictionary<string, object> vars = null, Action<KScriptHost> setup = null)
+        public static string CompileText(string source, string path, ScriptMap vars = null, Action<KScriptHost> setup = null)
         {
             var css = new StringWriter(System.Globalization.CultureInfo.InvariantCulture) { NewLine = "\n" };
             var host = new KScriptHost(TextWriter.Null, Console.Error);
             if (path != null) host.WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(path));
             setup?.Invoke(host);
-            host.Items[StylePackage.VarsKey] = vars ?? new Dictionary<string, object>();
+            host.Items[StylePackage.VarsKey] = vars ?? new ScriptMap();
             var options = new InterpreterOptions { Timeout = TimeSpan.FromSeconds(30) };
             options.DefaultPackages.AddRange(DefaultPackages);
             using (host.CaptureOutput(css))

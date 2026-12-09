@@ -7,7 +7,7 @@ using KScript.Syntax.Text;
 namespace KScript.Data.Migrations
 {
     /// <summary>Reads rows during a migration, for steps that look at the database first (MySQL's check constraints). Null when only printing the SQL.</summary>
-    internal delegate List<Dictionary<string, object>> Lookup(string sql, params object[] parameters);
+    internal delegate List<ScriptMap> Lookup(string sql, params object[] parameters);
 
     /// <summary>
     /// One change a migration makes: create a table, add a column... Each knows how it changes the schema, its SQL on

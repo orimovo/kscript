@@ -104,13 +104,13 @@ namespace KScript.Data
         public int Count() => Locked(() => (int)Rows().Count(Call("count")));
 
         /// <summary>A new record with these fields, checked against the model and saved. Guarded fields can be set.</summary>
-        public Record Create(Dictionary<string, object> values) => Locked(() =>
+        public Record Create(ScriptMap values) => Locked(() =>
         {
             CallContext call = Call("create");
             // A hash made elsewhere can't be checked as a password, so a random one stands in while the record is
             // checked, and the hash goes in before it is saved.
             var hashes = values.Where(kv => kv.Value is PasswordHash).ToList();
-            var check = new Dictionary<string, object>(values, StringComparer.Ordinal);
+            var check = new ScriptMap(values, StringComparer.Ordinal);
             foreach (var kv in hashes) check[kv.Key] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
             var record = (Record)Shapes.MapAs(interpreter, check, model.Type, $"The {model.Name}");
             foreach (var kv in hashes) record[kv.Key] = kv.Value;
@@ -146,7 +146,7 @@ namespace KScript.Data
         }
 
         /// <summary>Validates a partial form update and writes it only while this record belongs to this user.</summary>
-        public bool UpdateOwned(string key, string owner, string userId, IReadOnlySet<string> fields, Dictionary<string, object> input) => Locked(() =>
+        public bool UpdateOwned(string key, string owner, string userId, IReadOnlySet<string> fields, ScriptMap input) => Locked(() =>
         {
             CheckFormFields(owner, fields);
             if (input.Count == 0 || input.Keys.Any(k => !fields.Contains(k)))
@@ -162,7 +162,7 @@ namespace KScript.Data
                 // coerce numeric keys. Hold this row while validating rules that may depend on other fields.
                 var record = (Record)rows.Locking("update", false).First(call);
                 if (record == null || Values.ToStr(record[owner]) != userId || Values.ToStr(record[Key]) != key) return false;
-                var changes = new Dictionary<string, object>(StringComparer.Ordinal);
+                var changes = new ScriptMap(StringComparer.Ordinal);
                 foreach (var (field, value) in input)
                 {
                     FieldDefinition definition = model.Type.Field(field);

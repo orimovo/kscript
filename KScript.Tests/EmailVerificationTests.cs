@@ -72,10 +72,10 @@ public sealed class EmailVerificationTests : IDisposable
         return new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")), new StringWriter());
     }
 
-    private static Dictionary<string, object> Map(PageResult r)
+    private static ScriptMap Map(PageResult r)
     {
         Assert.True(r.Status == 200, r.Status + " " + r.Body);
-        return (Dictionary<string, object>)Values.ParseJson(r.Body);
+        return (ScriptMap)Values.ParseJson(r.Body);
     }
 
     private static string Token(Browser b, string expires = "1h") =>
@@ -92,14 +92,14 @@ public sealed class EmailVerificationTests : IDisposable
         Assert.Equal("/email/verify", web.Headers["Location"]);
 
         string token = Token(b);
-        var user = (Dictionary<string, object>)Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token + "\" }"))["user"];
+        var user = (ScriptMap)Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token + "\" }"))["user"];
         Assert.NotNull(user["email_verified_at"]);
         Assert.Equal(200, b.Get("/api/secret").Status);
         Assert.Equal(200, b.Get("/page").Status);
 
         // Verifying again keeps the first time.
         now = now.AddMinutes(5);
-        var again = (Dictionary<string, object>)Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token + "\" }"))["user"];
+        var again = (ScriptMap)Map(b.Send("POST", "/api/verify", json: "{ \"token\": \"" + token + "\" }"))["user"];
         Assert.Equal(user["email_verified_at"], again["email_verified_at"]);
     }
 

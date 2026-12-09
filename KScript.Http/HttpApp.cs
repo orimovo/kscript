@@ -201,10 +201,10 @@ namespace KScript.Http
         /// </summary>
         public RouteTable LoadRoutes()
         {
-            var request = new Dictionary<string, object>();
+            var request = new ScriptMap();
             Complete(request);
             request[RouteRequestFields.Json.Name] = null;
-            request[RouteRequestFields.Input.Name] = new Dictionary<string, object>();
+            request[RouteRequestFields.Input.Name] = new ScriptMap();
             RouteTable table = null;
             BigStacks.Run(() =>
             {
@@ -330,7 +330,7 @@ namespace KScript.Http
             var (map, error) = await PageServer.ReadPageRequestAsync(request, live, Settings.UploadLimit, Settings.BodyLimit);
             // A body that could not be read (too large, cut short): API paths say so in JSON, like their other errors.
             if (error != null && error.Body.Length > 0 && IsApiPath(path))
-                return ToPage(HttpResponse.Json(new Dictionary<string, object>
+                return ToPage(HttpResponse.Json(new ScriptMap
                 {
                     ["error"] = PageServer.BodyErrorMessage(error.Status), ["status"] = (double)error.Status,
                 }, error.Status), request.Method);
@@ -345,7 +345,7 @@ namespace KScript.Http
                 Settings.ProxyHeader, Settings.ProxySecretEnv == null ? null : System.Environment.GetEnvironmentVariable(Settings.ProxySecretEnv));
 
         /// <summary>A page of the site drawn for the OpenID provider (its logout or error page), with the provider's values as variables.</summary>
-        internal PageResult RenderProviderPage(string file, Dictionary<string, object> request, Dictionary<string, object> values)
+        internal PageResult RenderProviderPage(string file, ScriptMap request, ScriptMap values)
         {
             request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo("/" + file, Array.Empty<string>(), RouteCatalog.PageLabelKey(this, file));
             var ctx = new RequestContext(this, request) { FilePage = true };
@@ -354,7 +354,7 @@ namespace KScript.Http
             return result;
         }
 
-        internal PageResult RenderFilePage(PageRoute route, Dictionary<string, object> request)
+        internal PageResult RenderFilePage(PageRoute route, ScriptMap request)
         {
             request[RequestFields.RouteInfo.Name] = RouteCatalog.PageInfo(route.Path, route.Params.Keys, RouteCatalog.PageLabelKey(this, route.File));
             var ctx = new RequestContext(this, request) { FilePage = true };
@@ -386,12 +386,12 @@ namespace KScript.Http
             if (Encoding.UTF8.GetByteCount(body) > PageServer.MaxLiveBodyBytes) return new PageResult { Status = 413 };
             try { ctx.Live = PageLive.ParseRequest(body, routed: true).Event; }
             catch (PageException) { return new PageResult { Status = 400 }; }
-            ctx.Live.Files = uploads as Dictionary<string, object>;
+            ctx.Live.Files = uploads as ScriptMap;
             // Render the original GET again. Event payloads reach only the signed component.
             request["method"] = "GET";
             request["body"] = string.Empty;
-            request["form"] = new Dictionary<string, object>();
-            request[RequestFields.Files.Name] = new Dictionary<string, object>();
+            request["form"] = new ScriptMap();
+            request[RequestFields.Files.Name] = new ScriptMap();
             return null;
         }
 
@@ -399,13 +399,13 @@ namespace KScript.Http
         /// Answers a request given as the <c>$request</c> map (method, path, query, form, headers, cookies, body).
         /// Returns null when no route matches and the path isn't under an API prefix.
         /// </summary>
-        public PageResult Handle(Dictionary<string, object> request) => HandleOnBigStackAsync(request).GetAwaiter().GetResult();
+        public PageResult Handle(ScriptMap request) => HandleOnBigStackAsync(request).GetAwaiter().GetResult();
 
         /// <summary>
         /// As <see cref="Handle"/>, without holding the caller's thread while a big-stack thread answers: the server's
         /// thread pool keeps taking requests.
         /// </summary>
-        private async Task<PageResult> HandleOnBigStackAsync(Dictionary<string, object> request)
+        private async Task<PageResult> HandleOnBigStackAsync(ScriptMap request)
         {
             Complete(request);
             if (Values.ToStr(request["path"]).StartsWith(PasskeyEndpoints.Prefix, StringComparison.Ordinal))
@@ -420,20 +420,25 @@ namespace KScript.Http
             return result;
         }
 
-        private void Complete(Dictionary<string, object> request)
+        private static readonly string[] MapFields =
+        {
+            RequestFields.Query.Name, RequestFields.Form.Name, RequestFields.Files.Name, RequestFields.Headers.Name, RequestFields.Cookies.Name,
+        };
+
+        private void Complete(ScriptMap request)
         {
             request.TryAdd(RequestFields.Method.Name, "GET");
             request.TryAdd(RequestFields.Scheme.Name, "http");
             request.TryAdd(RequestFields.Path.Name, "/");
             request.TryAdd(RequestFields.Url.Name, request[RequestFields.Path.Name]);
-            request.TryAdd(RequestFields.Query.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Form.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Files.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Headers.Name, new Dictionary<string, object>());
-            request.TryAdd(RequestFields.Cookies.Name, new Dictionary<string, object>());
+            // An empty map only for a field the server didn't fill (a test's or a tool's request).
+            foreach (string field in MapFields)
+                if (!request.ContainsKey(field)) request[field] = new ScriptMap();
             request.TryAdd(RequestFields.Body.Name, string.Empty);
             request.TryAdd(RouteRequestFields.Ip.Name, "127.0.0.1");
-            request[RequestFields.Params.Name] = new Dictionary<string, object>();
+            // The route's parameters go in a map of their own (one the server made empty is used as it is).
+            if (!(request.TryGetValue(RequestFields.Params.Name, out object made) && made is ScriptMap { Count: 0 } empty && empty.GetType() == typeof(ScriptMap)))
+                request[RequestFields.Params.Name] = new ScriptMap();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
             request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock());
         }
@@ -524,10 +529,10 @@ namespace KScript.Http
                 if (kept.BuiltFor == current) return kept;
             }
             // Built like LoadRoutes, without the request: the route files run once for every request it will answer.
-            var empty = new Dictionary<string, object>();
+            var empty = new ScriptMap();
             Complete(empty);
             empty[RouteRequestFields.Json.Name] = null;
-            empty[RouteRequestFields.Input.Name] = new Dictionary<string, object>();
+            empty[RouteRequestFields.Input.Name] = new ScriptMap();
             var built = new RequestContext(this, empty);
             Interpreter interpreter = NewInterpreter(built);
             RunRouteFiles(built, interpreter);
@@ -556,7 +561,7 @@ namespace KScript.Http
             worker.Fresh = false;
         }
 
-        private PageResult HandleHere(Dictionary<string, object> request)
+        private PageResult HandleHere(ScriptMap request)
         {
             string method = (string)request["method"];
             string path = Values.ToStr(request["path"]);
@@ -585,11 +590,11 @@ namespace KScript.Http
 
                 Route route = match.Route ?? match.PathRoute;
                 ctx.Route = route;
-                foreach (var kv in match.Parameters) ((Dictionary<string, object>)request["params"])[kv.Key] = kv.Value;
+                foreach (var kv in match.Parameters) ((ScriptMap)request["params"])[kv.Key] = kv.Value;
                 request[RouteRequestFields.Route.Name] = route.Name;
-                request[RequestFields.RouteInfo.Name] = RouteCatalog.HttpInfo(route, null);
+                request[RequestFields.RouteInfo.Name] = RouteCatalog.RequestInfo(route);
 
-                Func<Dictionary<string, object>, object> answer;
+                Func<ScriptMap, object> answer;
                 if (match.Route != null)
                 {
                     answer = req => CallController(ctx, interpreter, route, req);
@@ -667,7 +672,7 @@ namespace KScript.Http
             HttpResponse response = ctx.ErrorResponse(status, ex.Message);
             if (response.ContentType.StartsWith("application/json", StringComparison.Ordinal))
             {
-                var body = new Dictionary<string, object> { ["error"] = ex.Message, ["status"] = (double)status, ["type"] = ex.Type };
+                var body = new ScriptMap { ["error"] = ex.Message, ["status"] = (double)status, ["type"] = ex.Type };
                 foreach (var kv in ex.Fields) body.TryAdd(kv.Key, kv.Value);
                 response = HttpResponse.Json(body, status);
             }
@@ -691,7 +696,7 @@ namespace KScript.Http
         /// The answer for an error with a status. A guest a policy turned away is treated as the auth middleware
         /// treats one: a person in a browser is sent to sign in, and anything else gets the 401.
         /// </summary>
-        private HttpResponse StatusAnswer(RequestContext ctx, Dictionary<string, object> request, KScriptException ex, int status) =>
+        private HttpResponse StatusAnswer(RequestContext ctx, ScriptMap request, KScriptException ex, int status) =>
             status == 401 && ex.Message == Policies.SignIn && BuiltInMiddleware.SignIn(ctx, request) is HttpResponse signIn
                 ? signIn : ErrorAnswer(ctx, ex, status);
 
@@ -702,12 +707,12 @@ namespace KScript.Http
         }
 
         /// <summary>A JSON body is read into <c>$request.json</c>; <c>$request.input</c> holds the query, form and JSON fields together.</summary>
-        private static bool ReadJson(RequestContext ctx, Dictionary<string, object> request, out HttpResponse bad)
+        private static bool ReadJson(RequestContext ctx, ScriptMap request, out HttpResponse bad)
         {
             bad = null;
             object json = null;
             string body = Values.ToStr(request.TryGetValue("body", out object b) ? b : string.Empty);
-            string type = request["headers"] is Dictionary<string, object> h && h.TryGetValue("content-type", out object t) ? Values.ToStr(t) : string.Empty;
+            string type = request["headers"] is ScriptMap h && h.TryGetValue("content-type", out object t) ? Values.ToStr(t) : string.Empty;
             if (body.Trim().Length > 0 && type.Contains("json", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -721,19 +726,19 @@ namespace KScript.Http
                 }
             }
             request[RouteRequestFields.Json.Name] = json;
-            var input = new Dictionary<string, object>(StringComparer.Ordinal);
+            var input = new ScriptMap(StringComparer.Ordinal);
             foreach (string part in new[] { "query", "form" })
             {
-                if (request[part] is Dictionary<string, object> values) foreach (var kv in values) input[kv.Key] = kv.Value;
+                if (request[part] is ScriptMap values) foreach (var kv in values) input[kv.Key] = kv.Value;
             }
-            if (json is Dictionary<string, object> fields) foreach (var kv in fields) input[kv.Key] = kv.Value;
+            if (json is ScriptMap fields) foreach (var kv in fields) input[kv.Key] = kv.Value;
             request[RouteRequestFields.Input.Name] = input;
             return true;
         }
 
         /// <summary>Runs middleware <paramref name="index"/> and the rest after it; the last step answers the request.</summary>
         private HttpResponse Pipeline(RequestContext ctx, Interpreter interpreter, IReadOnlyList<MiddlewareRef> chain, int index,
-            Dictionary<string, object> request, Func<Dictionary<string, object>, object> answer)
+            ScriptMap request, Func<ScriptMap, object> answer)
         {
             try
             {
@@ -745,11 +750,11 @@ namespace KScript.Http
                 }
 
                 MiddlewareRef middleware = chain[index];
-                HttpResponse Next(Dictionary<string, object> req) => Pipeline(ctx, interpreter, chain, index + 1, req ?? request, answer);
+                HttpResponse Next(ScriptMap req) => Pipeline(ctx, interpreter, chain, index + 1, req ?? request, answer);
 
                 if (middleware.Function == null) return BuiltInMiddleware.Run(middleware, ctx, request, () => Next(request));
 
-                var next = new NativeFunction("next", call => Next(call.Count > 0 ? call.Arg(0) as Dictionary<string, object> : null));
+                var next = new NativeFunction("next", call => Next(call.Count > 0 ? call.Arg(0) as ScriptMap : null));
                 object result = interpreter.Call(middleware.Function, new object[] { request, next });
                 if (result == null)
                     throw new KScriptException($"The middleware {middleware.Name} returned nothing. Return $next($request) to carry on, or a response to stop here.", ErrorTypes.Http);
@@ -765,20 +770,20 @@ namespace KScript.Http
         /// <summary>The parameter names a controller can ask for, besides the route's {parameters}.</summary>
         public static readonly string[] RequestParameters = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
-        private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, Dictionary<string, object> request)
+        private static object CallController(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap request)
         {
-            var parameters = (Dictionary<string, object>)request["params"];
+            var parameters = (ScriptMap)request["params"];
             if (route.View != null) return ctx.RenderView(route.View, parameters);
             if (route.RedirectTo != null) return HttpPackage.Redirect(route.RedirectTo, route.RedirectStatus);
 
-            var available = new Dictionary<string, object>(parameters, StringComparer.Ordinal)
+            var available = new ScriptMap(parameters, StringComparer.Ordinal)
             {
                 ["request"] = request,
                 ["json"] = request[RouteRequestFields.Json.Name],
                 ["body"] = request["json"] ?? request["body"],
                 ["query"] = request["query"],
                 ["form"] = request["form"],
-                ["files"] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new Dictionary<string, object>(),
+                ["files"] = request.GetValueOrDefault(RequestFields.Files.Name) ?? new ScriptMap(),
                 ["input"] = request[RouteRequestFields.Input.Name],
                 ["headers"] = request["headers"],
                 ["cookies"] = request["cookies"],
@@ -788,10 +793,21 @@ namespace KScript.Http
             if (route.Inline != null)
             {
                 Scope scope = route.Scope.Child();
-                foreach (var kv in available) scope.Declare(kv.Key, kv.Value);
+                var names = new string[available.Count];
+                var values = new object[available.Count];
+                int at = 0;
+                foreach (var kv in available)
+                {
+                    names[at] = kv.Key;
+                    values[at++] = kv.Value;
+                }
+                scope.DeclareFresh(names, values);
                 try
                 {
-                    interpreter.ExecuteChildren(route.Inline, scope, route.Module);
+                    // A return is handed back rather than thrown, which costs far more than the route's own work.
+                    ControlSignal signal = interpreter.ExecuteNodesSignalled(route.Inline.Children, scope, route.Module);
+                    if (signal is ReturnSignal returned) return returned.Value;
+                    if (signal != null) throw signal;
                 }
                 catch (ReturnSignal r)
                 {
@@ -806,7 +822,7 @@ namespace KScript.Http
                 Lambda lambda => lambda.Parameters,
                 _ => null,
             };
-            var named = wanted?.Where(available.ContainsKey).ToDictionary(n => n, n => available[n], StringComparer.Ordinal);
+            var named = wanted?.Where(available.ContainsKey).ToScriptMap(n => n, n => available[n], StringComparer.Ordinal);
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
             CheckCan(ctx, interpreter, route, parameters);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
@@ -816,7 +832,7 @@ namespace KScript.Http
         /// A route's <c>can:</c>, asked before the controller runs: about the one record its typed path parameters
         /// name, or for a Resource with a model about the record its key names (the model itself for create).
         /// </summary>
-        private static void CheckCan(RequestContext ctx, Interpreter interpreter, Route route, Dictionary<string, object> pathParams)
+        private static void CheckCan(RequestContext ctx, Interpreter interpreter, Route route, ScriptMap pathParams)
         {
             if (route.Can == null) return;
             var call = new CallContext(interpreter, "authorize", Array.Empty<object>(), scope: route.Scope, module: route.Module);
@@ -853,7 +869,7 @@ namespace KScript.Http
         /// turns the body into a NewPerson record. Data that doesn't fit is the client's mistake, so it is answered
         /// with 422 and every problem (or 404 for a path parameter), instead of a 500 from inside the controller.
         /// </summary>
-        private static void CheckTypedParameters(RequestContext ctx, Interpreter interpreter, UserFunction fn, Dictionary<string, object> named, Dictionary<string, object> pathParams)
+        private static void CheckTypedParameters(RequestContext ctx, Interpreter interpreter, UserFunction fn, ScriptMap named, ScriptMap pathParams)
         {
             foreach (Parameter p in fn.Parameters)
             {
@@ -886,7 +902,7 @@ namespace KScript.Http
                     HttpResponse response = ctx.ErrorResponse(422, ex.Message);
                     if (response.ContentType.StartsWith("application/json", StringComparison.Ordinal))
                     {
-                        var body = new Dictionary<string, object> { ["error"] = ex.Message, ["status"] = 422.0 };
+                        var body = new ScriptMap { ["error"] = ex.Message, ["status"] = 422.0 };
                         if (ex.Fields.TryGetValue("problems", out object problems)) body["problems"] = problems;
                         response = HttpResponse.Json(body, 422);
                     }
@@ -923,7 +939,7 @@ namespace KScript.Http
             path = path.TrimEnd('/');
             if (!OpenApiPaths.Contains(path, StringComparer.Ordinal)) return null;
             if (path == "/_api") return new PageResult { Body = OpenApiViewer.Page(Settings.OpenApi.Title ?? Project?.Name) };
-            Dictionary<string, object> document = OpenApi.Document(this, table, Project);
+            ScriptMap document = OpenApi.Document(this, table, Project);
             var result = path.EndsWith(".json", StringComparison.Ordinal)
                 ? new PageResult { ContentType = "application/json; charset=utf-8", Body = OpenApi.ToJson(document) }
                 : new PageResult { ContentType = "application/yaml; charset=utf-8", Body = OpenApi.ToYaml(document) };

@@ -26,6 +26,7 @@ namespace KScript.Http
             PageSite site = app.PageSite;
             // In production a visitor is not shown an error's message, file and line; the log has them.
             site.HideErrorDetails = production;
+            site.BatchRequestLog = production;
             site.RequestTimeout = app.Settings.Timeout;
             site.Outbound = new OutboundPolicy(app.Settings.OutboundAllow);
             site.RenderPage = app.RenderFilePage;
@@ -120,7 +121,7 @@ namespace KScript.Http
             }
             try
             {
-                Dictionary<string, object> document = OpenApi.Document(app, app.LoadRoutes(), project);
+                ScriptMap document = OpenApi.Document(app, app.LoadRoutes(), project);
                 string text = yaml ? OpenApi.ToYaml(document) : OpenApi.ToJson(document);
                 if (outFile == null)
                 {
@@ -128,7 +129,7 @@ namespace KScript.Http
                     return 0;
                 }
                 File.WriteAllText(outFile, text);
-                output.WriteLine($"Wrote {outFile} ({((Dictionary<string, object>)document["paths"]).Count} paths).");
+                output.WriteLine($"Wrote {outFile} ({((ScriptMap)document["paths"]).Count} paths).");
                 return 0;
             }
             catch (KScriptException ex)

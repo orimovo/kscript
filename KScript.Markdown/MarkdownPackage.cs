@@ -67,9 +67,9 @@ namespace KScript.Markdown
         /// Splits a leading <c>---</c> front matter block off a document. Lines are <c>key: value</c>; values that
         /// look like numbers or true/false become those types, and quotes around strings are removed.
         /// </summary>
-        public static (Dictionary<string, object> Meta, string Body) SplitFrontMatter(string text)
+        public static (ScriptMap Meta, string Body) SplitFrontMatter(string text)
         {
-            var meta = new Dictionary<string, object>();
+            var meta = new ScriptMap();
             text ??= string.Empty;
             string normalised = text.Replace("\r\n", "\n");
             if (!normalised.StartsWith("---\n", StringComparison.Ordinal)) return (meta, text);
@@ -106,14 +106,14 @@ namespace KScript.Markdown
         }
 
         /// <summary>A Markdown document as a map: <c>html</c>, <c>meta</c> (front matter), <c>title</c> and <c>text</c>.</summary>
-        public static Dictionary<string, object> Document(string text) => Document(text, html: true);
+        public static ScriptMap Document(string text) => Document(text, html: true);
 
         /// <summary>A Markdown document as a map; without <paramref name="html"/> its raw HTML and code links are left out (<see cref="ToHtml(string, bool)"/>).</summary>
-        public static Dictionary<string, object> Document(string text, bool html)
+        public static ScriptMap Document(string text, bool html)
         {
             var (meta, body) = SplitFrontMatter(text);
             string title = meta.TryGetValue("title", out object t) && t != null ? Values.ToStr(t) : FirstHeading(body);
-            return new Dictionary<string, object> { ["html"] = ToHtml(body, html), ["meta"] = meta, ["title"] = title, ["text"] = body };
+            return new ScriptMap { ["html"] = ToHtml(body, html), ["meta"] = meta, ["title"] = title, ["text"] = body };
         }
 
         private static string FirstHeading(string body)

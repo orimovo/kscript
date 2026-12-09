@@ -66,7 +66,7 @@ namespace KScript.Runtime
             }
             if (sum % 10 != 0) return (null, "its check digit doesn't match: check it for a typing mistake");
             string last4 = t.Substring(t.Length - 4);
-            return (new NativeText("card", t, new Dictionary<string, object> { ["last4"] = last4, ["brand"] = Brand(t) }, "•••• " + last4), null);
+            return (new NativeText("card", t, new ScriptMap { ["last4"] = last4, ["brand"] = Brand(t) }, "•••• " + last4), null);
         }
 
         private static string Brand(string n)

@@ -96,7 +96,7 @@ namespace KScript.Runtime
                 }
                 sets.Add(allowed);
             }
-            return (new NativeText("cron", t, new Dictionary<string, object>
+            return (new NativeText("cron", t, new ScriptMap
             {
                 ["sets"] = sets,
                 ["any_day"] = fields[2] == "*",

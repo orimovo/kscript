@@ -73,7 +73,7 @@ namespace KScript.Runtime
         public KScriptException Cause => InnerException as KScriptException;
 
         /// <summary>Extra fields from &lt;throw&gt;, available on the caught error value.</summary>
-        public Dictionary<string, object> Fields { get; } = new Dictionary<string, object>();
+        public ScriptMap Fields { get; } = new ScriptMap();
 
         public bool HasLocation => Line > 0;
 

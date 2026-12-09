@@ -231,10 +231,10 @@ public class OpenApiTests
         Assert.False(schemas.GetProperty("Strict").GetProperty("additionalProperties").GetBoolean());
         Assert.True(schemas.GetProperty("Open").GetProperty("additionalProperties").GetBoolean());
         var app = new HttpApp(site.Root);
-        KScript.Pages.PageResult Post(string path) => app.Handle(new Dictionary<string, object>
+        KScript.Pages.PageResult Post(string path) => app.Handle(new ScriptMap
         {
             ["method"] = "POST", ["path"] = path, ["body"] = "{\"name\":\"a\",\"other\":1}",
-            ["headers"] = new Dictionary<string, object> { ["content-type"] = "application/json" },
+            ["headers"] = new ScriptMap { ["content-type"] = "application/json" },
         });
         Assert.Equal((200, "{\"name\":\"a\"}"), (Post("/api/loose").Status, Post("/api/loose").Body));
         Assert.Equal(422, Post("/api/strict").Status);
@@ -246,7 +246,7 @@ public class OpenApiTests
         JsonElement missing = Op(doc, "/things/{id}", "get").GetProperty("responses").GetProperty("404");
         Assert.True(missing.GetProperty("content").TryGetProperty("text/html", out _));
         Assert.False(missing.GetProperty("content").TryGetProperty("application/json", out _));
-        Assert.StartsWith("text/html", app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/things/x" }).ContentType);
+        Assert.StartsWith("text/html", app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/things/x" }).ContentType);
         JsonElement apiError = Op(doc, "/api/loose", "post").GetProperty("responses").GetProperty("422");
         Assert.True(apiError.GetProperty("content").TryGetProperty("application/json", out _));
         Assert.True(Op(doc, "/api/loose", "post").GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _));
@@ -400,7 +400,7 @@ public class OpenApiTests
     [Fact]
     public void YamlWritesNullsBoolsAndNumbers()
     {
-        string yaml = OpenApi.ToYaml(new Dictionary<string, object> { ["none"] = null, ["on"] = true, ["off"] = false, ["count"] = 3, ["big"] = 4L, ["ratio"] = 1.5 });
+        string yaml = OpenApi.ToYaml(new ScriptMap { ["none"] = null, ["on"] = true, ["off"] = false, ["count"] = 3, ["big"] = 4L, ["ratio"] = 1.5 });
         Assert.Equal("none: null\n\"on\": true\n\"off\": false\ncount: 3\nbig: 4\nratio: 1.5\n", yaml);
     }
 

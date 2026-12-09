@@ -52,11 +52,11 @@ public sealed class MakeGeneratorTests : IDisposable
     private static PageResult Request(string dir, string method, string path, string json = null)
     {
         var app = new KScript.Http.HttpApp(dir, ProjectConfig.Load(Path.Combine(dir, "kscript.json")));
-        var request = new Dictionary<string, object> { ["method"] = method, ["path"] = path };
+        var request = new ScriptMap { ["method"] = method, ["path"] = path };
         if (json != null)
         {
             request["body"] = json;
-            request["headers"] = new Dictionary<string, object> { ["content-type"] = "application/json" };
+            request["headers"] = new ScriptMap { ["content-type"] = "application/json" };
         }
         return app.Handle(request);
     }

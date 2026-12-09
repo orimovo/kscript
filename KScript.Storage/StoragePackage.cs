@@ -263,7 +263,7 @@ namespace KScript.Storage
             p.Command("app_folders", "app?", "Every folder of the app, by kind: { config: ..., data: ..., cache: ..., state: ..., logs: ... }.", KType.Map, c =>
             {
                 string app = AppName(c, 0);
-                var map = new Dictionary<string, object>();
+                var map = new ScriptMap();
                 foreach (string kind in AppFolders.Kinds) map[kind] = AppFolders.Folder(app, kind);
                 return map;
             }, "<echo>{ @app_folders(app: 'Notes').cache }</echo>");

@@ -293,7 +293,7 @@ public class ErrorReportTests
                 """));
             var app = new HttpApp(site.Root, null);
             Directory.Delete(dir);
-            PageResult answer = app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/hi" });
+            PageResult answer = app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/hi" });
             Assert.Equal(200, answer.Status);
             Assert.Equal("Hello /hi", answer.Body);
         });

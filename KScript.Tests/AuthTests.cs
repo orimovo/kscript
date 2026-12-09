@@ -25,18 +25,18 @@ internal sealed class Browser
 
     public string Token => Regex.Match(Last?.Body ?? string.Empty, "name=\"_token\" value=\"([^\"]+)\"").Groups[1].Value;
 
-    public PageResult Send(string method, string path, Dictionary<string, object> form = null, Dictionary<string, object> headers = null, string json = null, string scheme = null, string ip = null)
+    public PageResult Send(string method, string path, ScriptMap form = null, ScriptMap headers = null, string json = null, string scheme = null, string ip = null)
     {
-        headers ??= new Dictionary<string, object>();
+        headers ??= new ScriptMap();
         if (json != null) headers["content-type"] = "application/json";
-        var request = new Dictionary<string, object>
+        var request = new ScriptMap
         {
             ["method"] = method,
             ["path"] = path,
             ["url"] = path,
             ["headers"] = headers,
-            ["cookies"] = Cookies.ToDictionary(kv => kv.Key, kv => (object)kv.Value),
-            ["form"] = form ?? new Dictionary<string, object>(),
+            ["cookies"] = Cookies.ToScriptMap(kv => kv.Key, kv => (object)kv.Value),
+            ["form"] = form ?? new ScriptMap(),
             ["body"] = json ?? string.Empty,
         };
         if (scheme != null) request["scheme"] = scheme;
@@ -52,13 +52,13 @@ internal sealed class Browser
         return Last = result;
     }
 
-    public PageResult Get(string path, Dictionary<string, object> headers = null) => Send("GET", path, headers: headers);
+    public PageResult Get(string path, ScriptMap headers = null) => Send("GET", path, headers: headers);
 
     /// <summary>Opens the form's page, then posts the fields with its CSRF token.</summary>
     public PageResult Submit(string page, string action, params (string Name, object Value)[] fields)
     {
         Get(page);
-        var form = fields.ToDictionary(f => f.Name, f => f.Value);
+        var form = fields.ToScriptMap(f => f.Name, f => (object)f.Value);
         form["_token"] = Token;
         return Send("POST", action, form);
     }
@@ -183,7 +183,7 @@ public sealed class AuthKitTests : AuthSiteFixture
 
         Assert.Equal(419, b.Send("POST", "/logout").Status);
         b.Get("/account");
-        PageResult loggedOut = b.Send("POST", "/logout", new Dictionary<string, object> { ["_token"] = b.Token });
+        PageResult loggedOut = b.Send("POST", "/logout", new ScriptMap { ["_token"] = b.Token });
         Assert.Equal(302, loggedOut.Status);
         Assert.Contains(loggedOut.Cookies, c => c.StartsWith("ks_session=;", StringComparison.Ordinal) && c.Contains("Max-Age=0"));
         Assert.Equal(302, b.Get("/account").Status);
@@ -206,7 +206,7 @@ public sealed class AuthKitTests : AuthSiteFixture
         var b = new Browser(App());
         SignUp(b, email: "ada@example.com");
         b.Get("/account");
-        b.Send("POST", "/logout", new Dictionary<string, object> { ["_token"] = b.Token });
+        b.Send("POST", "/logout", new ScriptMap { ["_token"] = b.Token });
 
         for (int i = 0; i < 5; i++) Assert.Equal(422, b.Submit("/login", "/login", ("email", "ada@example.com"), ("password", "nope " + i)).Status);
         PageResult wait = b.Submit("/login", "/login", ("email", "ada@example.com"), ("password", "correct horse battery"));
@@ -243,7 +243,7 @@ public sealed class AuthKitTests : AuthSiteFixture
         var elsewhere = new Browser(app);
         elsewhere.Submit("/login", "/login", ("email", "joan@example.com"), ("password", "correct horse battery"));
         b.Get("/account");
-        b.Send("POST", "/logout", new Dictionary<string, object> { ["_token"] = b.Token });
+        b.Send("POST", "/logout", new ScriptMap { ["_token"] = b.Token });
 
         PageResult nobody = b.Submit("/forgot-password", "/forgot-password", ("email", "nobody@example.com"));
         Assert.Equal(302, nobody.Status);
@@ -284,7 +284,7 @@ public sealed class AuthKitTests : AuthSiteFixture
         Assert.DoesNotContain(token, b.Get("/account").Body);
 
         var api = new Browser(App());
-        var bearer = new Dictionary<string, object> { ["authorization"] = "Bearer " + token };
+        var bearer = new ScriptMap { ["authorization"] = "Bearer " + token };
         PageResult me = api.Get("/api/me", bearer);
         Assert.Equal(200, me.Status);
         Assert.Contains("\"email\":\"joan@example.com\"", me.Body);
@@ -293,7 +293,7 @@ public sealed class AuthKitTests : AuthSiteFixture
 
         Assert.Equal(401, api.Get("/api/me").Status);
         Assert.Equal("Bearer", api.Last.Headers["WWW-Authenticate"]);
-        Assert.Equal(401, api.Get("/api/me", new Dictionary<string, object> { ["authorization"] = "Bearer ks_nope" }).Status);
+        Assert.Equal(401, api.Get("/api/me", new ScriptMap { ["authorization"] = "Bearer ks_nope" }).Status);
         Assert.Contains("The token isn't right.", api.Last.Body);
 
         PageResult issued = api.Send("POST", "/api/tokens", json: "{\"email\":\"joan@example.com\",\"password\":\"correct horse battery\",\"device\":\"cli\"}");
@@ -315,7 +315,7 @@ public sealed class AuthKitTests : AuthSiteFixture
     /// Runs the first handler of a kind (on-click, on-submit) in the live component holding the text, after the
     /// given text when there is one, as the page's script would.
     /// </summary>
-    private static PageResult Live(Browser b, PageResult page, string holding, string handler, Dictionary<string, object> binds = null, string after = null)
+    private static PageResult Live(Browser b, PageResult page, string holding, string handler, ScriptMap binds = null, string after = null)
     {
         Match block = Regex.Matches(page.Body, @"<div data-ks-live=""([^""]+)"" data-ks-route=""([^""]+)"" data-ks-state=""([^""]+)""[^>]*>(.*?)</div>", RegexOptions.Singleline)
             .First(m => m.Groups[4].Value.Contains(holding, StringComparison.Ordinal));
@@ -324,10 +324,10 @@ public sealed class AuthKitTests : AuthSiteFixture
         Match on = Regex.Match(html, $@"data-ks-{handler}=""(\d+)""[^>]*?data-ks-args-\1=""([^""]+)""");
         Assert.True(on.Success, block.Value);
         return b.Send("POST", "/account", headers: new() { ["x-kscript-live"] = block.Groups[2].Value },
-            json: Values.ToJson(new Dictionary<string, object>
+            json: Values.ToJson(new ScriptMap
             {
                 ["page"] = "/account", ["block"] = block.Groups[1].Value, ["handler"] = double.Parse(on.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture),
-                ["state"] = block.Groups[3].Value, ["args"] = on.Groups[2].Value, ["binds"] = binds ?? new Dictionary<string, object>(),
+                ["state"] = block.Groups[3].Value, ["args"] = on.Groups[2].Value, ["binds"] = binds ?? new ScriptMap(),
             }));
     }
 

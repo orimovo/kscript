@@ -54,7 +54,7 @@ namespace KScript.Http
         }
 
         /// <summary>$request.has_valid_signature, worked out once per request.</summary>
-        public static bool IsValid(Dictionary<string, object> request, DateTime now) =>
+        public static bool IsValid(ScriptMap request, DateTime now) =>
             IsValid(Values.ToStr(request.GetValueOrDefault(KScript.Pages.RequestFields.Url.Name)), now);
     }
 }

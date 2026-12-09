@@ -36,16 +36,16 @@ namespace KScript.Runtime
             return true;
         }
 
-        internal static void ValidateSettings(Dictionary<string, object> settings)
+        internal static void ValidateSettings(ScriptMap settings)
         {
             if (!ConfigLoader.TryGet(settings, SettingsPath, out object table)) return;
-            if (table is not Dictionary<string, object> sources)
+            if (table is not ScriptMap sources)
                 throw new KScriptException($"{SettingsPath} must be a map from source currencies to destination rate maps.", ErrorTypes.Config);
             foreach (var (from, row) in sources)
             {
                 string path = $"{SettingsPath}.{from}";
                 ValidateCode(from, path);
-                if (row is not Dictionary<string, object> destinations)
+                if (row is not ScriptMap destinations)
                     throw new KScriptException($"{path} must be a map of destination currencies to rates.", ErrorTypes.Config);
                 foreach (var (to, value) in destinations)
                 {

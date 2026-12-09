@@ -163,7 +163,7 @@ namespace KScript.Runtime
 
         /// <summary>A duration of whole calendar months (years are 12) and seconds: 1y2mo3d.</summary>
         public static NativeText Of(int months, double seconds) =>
-            new NativeText("duration", Text(months, seconds), new Dictionary<string, object> { ["seconds"] = seconds, ["months"] = (double)months });
+            new NativeText("duration", Text(months, seconds), new ScriptMap { ["seconds"] = seconds, ["months"] = (double)months });
 
         /// <summary>The fixed-length part of a duration, in seconds (without its years and months).</summary>
         public static double Seconds(object duration) => (double)((NativeText)duration).Part("seconds");

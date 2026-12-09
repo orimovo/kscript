@@ -48,11 +48,11 @@ public sealed class ProjectTemplateApiTests : IDisposable
             .Where(f => !f.StartsWith(".kscript/", StringComparison.Ordinal) && !f.StartsWith("data/", StringComparison.Ordinal))
             .OrderBy(f => f, StringComparer.Ordinal).ToList();
 
-    private static PageResult Get(HttpApp app, string path, string method = "GET", string json = null, Dictionary<string, object> headers = null)
+    private static PageResult Get(HttpApp app, string path, string method = "GET", string json = null, ScriptMap headers = null)
     {
-        headers ??= new Dictionary<string, object>();
+        headers ??= new ScriptMap();
         if (json != null) headers["content-type"] = "application/json";
-        var request = new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["headers"] = headers };
+        var request = new ScriptMap { ["method"] = method, ["path"] = path, ["headers"] = headers };
         if (json != null) request["body"] = json;
         return app.Handle(request);
     }
@@ -259,23 +259,23 @@ public sealed class ProjectTemplateApiTests : IDisposable
         var app = new HttpApp(root, config);
         Assert.Equal(201, Get(app, "/api/notes", "POST", "{\"title\": \"From the API\"}").Status);
         var site = new PageSite(config.SiteRoot);
-        PageResult page = PageRenderer.RenderFile(new PageContext(site.Root, new Dictionary<string, object> { ["headers"] = new Dictionary<string, object>() }), site.Resolve("/notes").File);
+        PageResult page = PageRenderer.RenderFile(new PageContext(site.Root, new ScriptMap { ["headers"] = new ScriptMap() }), site.Resolve("/notes").File);
         Assert.True(page.Status == 200, page.Body);
         Assert.Contains("From the API", page.Body);
         Assert.Contains("1 note left", page.Body);
 
         string state = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(page.Body, "data-ks-state=\"([^\"]*)\"").Groups[1].Value);
-        var json = Values.ToJson(new Dictionary<string, object>
+        var json = Values.ToJson(new ScriptMap
         {
             ["page"] = "/notes",
             ["block"] = "notes",
             ["handler"] = 0d, // the form's on-submit
             ["state"] = state,
             ["args"] = null,
-            ["binds"] = new Dictionary<string, object> { ["draft"] = "Second" },
-            ["event"] = new Dictionary<string, object>(),
+            ["binds"] = new ScriptMap { ["draft"] = "Second" },
+            ["event"] = new ScriptMap(),
         });
-        PageResult added = PageServer.HandleLive(site, json, new Dictionary<string, object>());
+        PageResult added = PageServer.HandleLive(site, json, new ScriptMap());
         Assert.True(added.Status == 200, added.Body);
         Assert.Contains("2 notes left", added.Body);
 
@@ -500,12 +500,12 @@ public sealed class ProjectTemplateApiTests : IDisposable
             ("routes/api.kscript", "import KScript.Http\nimport KScript.Net\n\nRoutes {\n  Get(path: \"/who\") {\n    return { auth: $request.headers.authorization ?? '', sid: $request.cookies.sid ?? '' }\n  }\n  Get(path: \"/relay\") {\n    return @api('/api/who')->convert(from: json)\n  }\n  Get(path: \"/own\") {\n    return @api('/api/who', options: { headers: { Cookie: 'sid=mine' } })->convert(from: json)\n  }\n}\n"),
             ("page.html", "<import package=\"KScript.Net\" />\n<p>{ @api('/api/who')->convert(from: json).sid }</p>\n"));
         var app = new HttpApp(site.Root, ProjectConfig.Load(Path.Combine(site.Root, "kscript.json")));
-        var request = new Dictionary<string, object>
+        var request = new ScriptMap
         {
             ["method"] = "GET",
             ["path"] = "/api/relay",
-            ["headers"] = new Dictionary<string, object> { ["authorization"] = "Bearer t0k", ["cookie"] = "sid=abc" },
-            ["cookies"] = new Dictionary<string, object> { ["sid"] = "abc" },
+            ["headers"] = new ScriptMap { ["authorization"] = "Bearer t0k", ["cookie"] = "sid=abc" },
+            ["cookies"] = new ScriptMap { ["sid"] = "abc" },
         };
         PageResult relayed = app.Handle(request);
         Assert.Contains("\"auth\":\"Bearer t0k\"", relayed.Body);
@@ -518,10 +518,10 @@ public sealed class ProjectTemplateApiTests : IDisposable
         Assert.DoesNotContain("\"sid\":\"abc\"", own.Body);
 
         // A page sends on the cookies of the person viewing it.
-        PageResult page = site.Render("page.html", new Dictionary<string, object>
+        PageResult page = site.Render("page.html", new ScriptMap
         {
-            ["headers"] = new Dictionary<string, object>(),
-            ["cookies"] = new Dictionary<string, object> { ["sid"] = "viewer" },
+            ["headers"] = new ScriptMap(),
+            ["cookies"] = new ScriptMap { ["sid"] = "viewer" },
         });
         Assert.Contains("<p>viewer</p>", page.Body);
     }
@@ -551,11 +551,11 @@ public sealed class ProjectTemplateApiTests : IDisposable
     [Fact]
     public void LocalRequestsNeedKScriptHttpAndStopWhenNestedTooDeep()
     {
-        Func<KScriptHost, string, Dictionary<string, object>, LocalResponse> handler = LocalRequests.Handler;
+        Func<KScriptHost, string, ScriptMap, LocalResponse> handler = LocalRequests.Handler;
         try
         {
             LocalRequests.Handler = null;
-            var ex = Assert.Throws<KScriptException>(() => LocalRequests.Send(null, ".", new Dictionary<string, object>()));
+            var ex = Assert.Throws<KScriptException>(() => LocalRequests.Send(null, ".", new ScriptMap()));
             Assert.Contains("needs KScript.Http", ex.Message);
 
             int calls = 0;
@@ -564,7 +564,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
                 calls++;
                 return LocalRequests.Send(host, folder, request);
             };
-            var deep = Assert.Throws<KScriptException>(() => LocalRequests.Send(null, ".", new Dictionary<string, object>()));
+            var deep = Assert.Throws<KScriptException>(() => LocalRequests.Send(null, ".", new ScriptMap()));
             Assert.Contains("nested more than 8 deep", deep.Message);
             Assert.Equal(LocalRequests.MaxDepth, calls);
         }
@@ -584,7 +584,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         LocalApi.Serve(app);
         try
         {
-            LocalResponse r = LocalRequests.Send(new KScriptHost(TextWriter.Null, TextWriter.Null), site.Root, new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/api/n", ["headers"] = new Dictionary<string, object>() });
+            LocalResponse r = LocalRequests.Send(new KScriptHost(TextWriter.Null, TextWriter.Null), site.Root, new ScriptMap { ["method"] = "GET", ["path"] = "/api/n", ["headers"] = new ScriptMap() });
             Assert.Equal(200, r.Status);
             Assert.Equal("OK", r.Reason);
         }
@@ -592,7 +592,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         {
             LocalApi.Stop(app);
         }
-        Assert.Null(LocalRequests.Send(new KScriptHost(TextWriter.Null, TextWriter.Null), Path.GetTempPath(), new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/x", ["headers"] = new Dictionary<string, object>() }));
+        Assert.Null(LocalRequests.Send(new KScriptHost(TextWriter.Null, TextWriter.Null), Path.GetTempPath(), new ScriptMap { ["method"] = "GET", ["path"] = "/x", ["headers"] = new ScriptMap() }));
     }
 
     [Fact]
@@ -602,7 +602,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
             ("kscript.json", "{ }"),
             ("routes/api.kscript", "import KScript.Http\nimport KScript.Auth\n\nRoutes {\n  Get(path: \"/c\") {\n    $session->set('k', 'v')\n    return { ok: true }\n  }\n}\n"));
         LocalResponse r = LocalRequests.Send(new KScriptHost(TextWriter.Null, TextWriter.Null), site.Root,
-            new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/api/c", ["headers"] = new Dictionary<string, object>() });
+            new ScriptMap { ["method"] = "GET", ["path"] = "/api/c", ["headers"] = new ScriptMap() });
         Assert.Equal(200, r.Status);
         Assert.True(r.Headers.ContainsKey("Set-Cookie"));
     }
@@ -683,6 +683,6 @@ public sealed class ProjectTemplateApiTests : IDisposable
 
         Assert.Contains("Ready", Get(app, "/api/name").Body);
         var page = new PageRoute { Kind = PageRoute.RouteKind.Page, File = "index.html" };
-        Assert.Contains("<p>Ready</p>", app.RenderFilePage(page, new Dictionary<string, object> { ["method"] = "GET" }).Body);
+        Assert.Contains("<p>Ready</p>", app.RenderFilePage(page, new ScriptMap { ["method"] = "GET" }).Body);
     }
 }

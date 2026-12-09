@@ -94,7 +94,7 @@ namespace KScript.Runtime
             string id = zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out string iana) ? iana : zone.Id;
             if (KnownNames.Value.TryGetValue(id, out string named)) id = named;
             if (!t.Contains('/') && t != "UTC" && id != t) return (null, $"it isn't an IANA time zone; use {id}");
-            return (new NativeText("timezone", id, new Dictionary<string, object> { ["zone"] = zone }), null);
+            return (new NativeText("timezone", id, new ScriptMap { ["zone"] = zone }), null);
         }
 
         /// <summary>The system's zone behind a timezone value.</summary>

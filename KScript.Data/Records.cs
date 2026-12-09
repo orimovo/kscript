@@ -8,7 +8,7 @@ namespace KScript.Data
         public bool Exists { get; set; }
 
         /// <summary>The stored values as last read or saved, by field. Fields a query didn't select are missing.</summary>
-        public Dictionary<string, object> Original { get; set; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        public ScriptMap Original { get; set; } = new ScriptMap(StringComparer.Ordinal);
 
         /// <summary>The records read with this one (by one ->get()), so a relation read on one is loaded for all of them in one query.</summary>
         public List<Record> Batch { get; set; }
@@ -20,7 +20,7 @@ namespace KScript.Data
         public static RecordState State(Record record) => record.Tag as RecordState;
 
         /// <summary>A row as the query's record: a model record, or a map for a table with no model.</summary>
-        public static object Load(Query query, Dictionary<string, object> row, CallContext call)
+        public static object Load(Query query, ScriptMap row, CallContext call)
         {
             ModelInfo model = query.Model;
             if (model == null) return Rows.Map(row);
@@ -36,7 +36,7 @@ namespace KScript.Data
                 if (row.TryGetValue(f.Name, out object raw))
                 {
                     object value = Rows.FromDb(raw, c, call.Interpreter);
-                    if (c.Kind == ColumnKind.Json && value is Dictionary<string, object> or List<object>) value = Typed(call, model, f, value);
+                    if (c.Kind == ColumnKind.Json && value is ScriptMap or List<object>) value = Typed(call, model, f, value);
                     record[f.Name] = value;
                     state.Original[f.Name] = Kept(value);
                 }
@@ -101,15 +101,15 @@ namespace KScript.Data
         }
 
         /// <summary>A map without the fields a model guards, so a form can't set them.</summary>
-        public static Dictionary<string, object> Fillable(ModelInfo model, Dictionary<string, object> values) =>
-            model.Guarded.Count == 0 ? values : values.Where(kv => !model.Guarded.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        public static ScriptMap Fillable(ModelInfo model, ScriptMap values) =>
+            model.Guarded.Count == 0 ? values : values.Where(kv => !model.Guarded.Contains(kv.Key)).ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
 
         /// <summary>
         /// Fills in whose a new record of an owned model is: the current owner (who is signed in, else the guest) sets
         /// its user or its guest, and naming another owner is refused. With no current owner, such as in a seeder or
         /// a job, one of user: and guest: must be given. A guest is stored the first time it owns something.
         /// </summary>
-        private static void FillOwner(CallContext call, ModelInfo model, Dictionary<string, object> values, Dictionary<string, object> fill)
+        private static void FillOwner(CallContext call, ModelInfo model, ScriptMap values, ScriptMap fill)
         {
             Relation user = model.OwnerRelation(ModelInfo.OwnerUser), guest = model.OwnerRelation(ModelInfo.OwnerGuest);
             object Given(Relation r)
@@ -147,7 +147,7 @@ namespace KScript.Data
         {
             Query rows = new Query(Database.For(call, guests), guests.Table, guests);
             if (rows.And(rows.Equalities(new[] { new KeyValuePair<string, object>(guests.Key, key) }, "create")).Count(call) > 0) return;
-            Insert(call, guests, Prepare(call, guests, new Dictionary<string, object>(StringComparer.Ordinal) { [guests.Key] = key }, fillable: false));
+            Insert(call, guests, Prepare(call, guests, new ScriptMap(StringComparer.Ordinal) { [guests.Key] = key }, fillable: false));
         }
 
         private static bool SameKey(object a, object b) => string.Equals(Values.ToStr(Values.Unwrap(a)), Values.ToStr(Values.Unwrap(b)), StringComparison.Ordinal);
@@ -182,15 +182,15 @@ namespace KScript.Data
             new KScriptException($"Whose a {model.Name} is ({ModelInfo.OwnerUser} or {ModelInfo.OwnerGuest}) is set when the record is made and can't be changed.", ErrorTypes.Forbidden);
 
         /// <summary><c>User->create({...})</c>: checks the values against the model, saves them and returns the record.</summary>
-        public static Record Create(CallContext call, ModelInfo model, Dictionary<string, object> values, bool fillable = true)
+        public static Record Create(CallContext call, ModelInfo model, ScriptMap values, bool fillable = true)
         {
             Record record = Prepare(call, model, values, fillable);
             return Save(call, record);
         }
 
-        internal static Record Prepare(CallContext call, ModelInfo model, Dictionary<string, object> values, bool fillable = true)
+        internal static Record Prepare(CallContext call, ModelInfo model, ScriptMap values, bool fillable = true)
         {
-            Dictionary<string, object> fill = (fillable ? Fillable(model, values) : values).ToDictionary(kv => kv.Key, kv => kv.Value is BareWord w ? w.Name : kv.Value, StringComparer.Ordinal);
+            ScriptMap fill = (fillable ? Fillable(model, values) : values).ToScriptMap(kv => kv.Key, kv => kv.Value is BareWord w ? w.Name : kv.Value, StringComparer.Ordinal);
             if (model.IsOwned) FillOwner(call, model, values, fill);
             // A belongs-to record given (author: $user) is its key: the model it is may be one this model's file
             // doesn't import (it was loaded from the models folder), so its type can't be checked by name here.
@@ -278,7 +278,7 @@ namespace KScript.Data
             // Only columns are compared later; a loaded relation (which may lead back to this record) is kept as it is.
             ModelInfo model = ModelInfo.Of(record);
             state.Original = record.Where(kv => record.Type.Field(kv.Key) is FieldDefinition f && !f.Computed)
-                .ToDictionary(kv => kv.Key, kv => model?.Column(kv.Key) != null ? Kept(kv.Value) : kv.Value, StringComparer.Ordinal);
+                .ToScriptMap(kv => kv.Key, kv => model?.Column(kv.Key) != null ? Kept(kv.Value) : kv.Value, StringComparer.Ordinal);
             record.Tag = state;
         }
 
@@ -289,7 +289,7 @@ namespace KScript.Data
         private static object Kept(object value) => value switch
         {
             List<object> list => list.Select(Kept).ToList(),
-            Dictionary<string, object> map => map.ToDictionary(kv => kv.Key, kv => Kept(kv.Value), StringComparer.Ordinal),
+            ScriptMap map => map.ToScriptMap(kv => kv.Key, kv => Kept(kv.Value), StringComparer.Ordinal),
             _ => value,
         };
 
@@ -488,8 +488,8 @@ namespace KScript.Data
                 if (model.Type.Field(name) is { HasDefault: false }) emptied.Add(name);
                 else skip.Add(name);
             }
-            var values = new Dictionary<string, object>(StringComparer.Ordinal);
-            var hashes = new Dictionary<string, object>(StringComparer.Ordinal);
+            var values = new ScriptMap(StringComparer.Ordinal);
+            var hashes = new ScriptMap(StringComparer.Ordinal);
             foreach (Column c in model.Columns.Where(c => !skip.Contains(c.Name)))
             {
                 object value = Kept(record.GetValueOrDefault(c.Name));

@@ -316,7 +316,7 @@ public sealed class LibraryRestoreTests : IDisposable
     [InlineData("roots", "https://example.org/acme/roots", Pin)]
     public void InvalidPinsFailWithoutFetchingOrInstalling(string name, string source, string commit)
     {
-        var pins = new Dictionary<string, object> { [name] = new { source, commit } };
+        var pins = new ScriptMap { [name] = new { source, commit } };
         string config = JsonSerializer.Serialize(new { libraries = pins });
         File.WriteAllText(Config(root), config);
         Assert.NotEqual(0, Run(root, "restore").Code);

@@ -86,7 +86,7 @@ public class TypedJsonTests
         Assert.Contains("$.topics[1]: needs a string, but got a list", error.Message);
         var problems = (List<object>)error.Fields["problems"];
         Assert.Equal(6, problems.Count);
-        var first = (Dictionary<string, object>)problems[0];
+        var first = (ScriptMap)problems[0];
         Assert.Equal("$.name", first["path"]);
         Assert.Equal("name", first["field"]);
     }

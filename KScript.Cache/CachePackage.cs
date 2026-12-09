@@ -214,7 +214,7 @@ namespace KScript.Caching
         /// <summary>A copy of maps and lists, so changing a value after putting it (or after getting it) doesn't change the cache.</summary>
         internal static object Copy(object value) => value switch
         {
-            Dictionary<string, object> map => map.ToDictionary(kv => kv.Key, kv => Copy(kv.Value), map.Comparer),
+            ScriptMap map => map.ToScriptMap(kv => kv.Key, kv => Copy(kv.Value), map.Comparer),
             List<object> list => list.Select(Copy).ToList(),
             _ => value,
         };
@@ -449,7 +449,7 @@ namespace KScript.Caching
             if (!File.Exists(file)) return false;
             try
             {
-                if (Values.ParseJson(File.ReadAllText(file)) is not Dictionary<string, object> map || map.GetValueOrDefault("key") is not string key) return false;
+                if (Values.ParseJson(File.ReadAllText(file)) is not ScriptMap map || map.GetValueOrDefault("key") is not string key) return false;
                 DateTime? expires = map.GetValueOrDefault("expires") is double seconds ? DateTime.UnixEpoch.AddSeconds(seconds) : null;
                 entry = (key, map.GetValueOrDefault("value"), expires);
                 return true;
@@ -483,7 +483,7 @@ namespace KScript.Caching
         private void PutUnlocked(string key, object value, DateTime? expires)
         {
             Directory.CreateDirectory(Folder);
-            var map = new Dictionary<string, object>
+            var map = new ScriptMap
             {
                 ["key"] = key,
                 ["expires"] = expires == null ? null : (object)(expires.Value - DateTime.UnixEpoch).TotalSeconds,

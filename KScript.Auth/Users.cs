@@ -41,15 +41,15 @@ namespace KScript.Auth
         }
 
         /// <summary>A user as scripts see it: the record without its password hash.</summary>
-        public static Dictionary<string, object> Public(Dictionary<string, object> record)
+        public static ScriptMap Public(ScriptMap record)
         {
             if (record == null) return null;
-            var user = new Dictionary<string, object>(record, StringComparer.Ordinal);
+            var user = new ScriptMap(record, StringComparer.Ordinal);
             foreach (string field in Private) user.Remove(field);
             return user;
         }
 
-        public Dictionary<string, object> Record(string id)
+        public ScriptMap Record(string id)
         {
             if (PasskeyStore.IsUserId(id)) return App.PasskeyStore.User(id);
             return string.IsNullOrEmpty(id) || !IsId(id) ? null : App.Users.Get(id);
@@ -64,19 +64,19 @@ namespace KScript.Auth
         {
             if (PasskeyStore.IsUserId(id)) return true;
             if (App.Users is not ModelRecordStore || string.IsNullOrEmpty(id)) return false;
-            Dictionary<string, object> record = Record(id);
+            ScriptMap record = Record(id);
             return record != null && record.GetValueOrDefault(HashField) == null && App.PasskeyStore.HasCredentials(id);
         }
 
         private static bool IsId(string id) => id.Length <= 128 && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
 
-        public Dictionary<string, object> Find(string id) => Show(Record(id));
+        public ScriptMap Find(string id) => Show(Record(id));
 
         /// <summary>A record as scripts see it: without its password hash, or the model's record for users kept in a model.</summary>
-        public Dictionary<string, object> Show(Dictionary<string, object> record) => record == null ? null : App.Users.Present(record, Public(record));
+        public ScriptMap Show(ScriptMap record) => record == null ? null : App.Users.Present(record, Public(record));
 
         /// <summary>The record with this email (case doesn't matter), or null.</summary>
-        public Dictionary<string, object> RecordByEmail(string email)
+        public ScriptMap RecordByEmail(string email)
         {
             if (string.IsNullOrWhiteSpace(email)) return null;
             var record = App.Users.FindBy("email", email.Trim());
@@ -112,7 +112,7 @@ namespace KScript.Auth
         /// </summary>
         private static string Sentence(string field, KScriptException ex)
         {
-            string message = ex.Fields.TryGetValue("problems", out object p) && p is List<object> problems && problems.FirstOrDefault() is Dictionary<string, object> first
+            string message = ex.Fields.TryGetValue("problems", out object p) && p is List<object> problems && problems.FirstOrDefault() is ScriptMap first
                 ? AuthApp.Text(first.GetValueOrDefault("message")) ?? ex.Message
                 : ex.Message;
             // The type's message may already name the field: "The email needs an email, but got ...".
@@ -129,11 +129,11 @@ namespace KScript.Auth
         {
             var error = new KScriptException(message, ErrorTypes.Validation);
             error.Fields["field"] = field;
-            error.Fields["problems"] = new List<object> { new Dictionary<string, object> { ["field"] = field, ["message"] = message } };
+            error.Fields["problems"] = new List<object> { new ScriptMap { ["field"] = field, ["message"] = message } };
             return error;
         }
 
-        public Dictionary<string, object> Register(CallContext c, object email, object password, IReadOnlyDictionary<string, object> fields)
+        public ScriptMap Register(CallContext c, object email, object password, IReadOnlyDictionary<string, object> fields)
         {
             string address = Email(c, email);
             PasswordValue secret = Password(c, password);
@@ -141,8 +141,8 @@ namespace KScript.Auth
             lock (Gate)
             {
                 if (RecordByEmail(address) != null) throw Invalid("email", $"Someone has already signed up with {address}.");
-                var record = new Dictionary<string, object>(StringComparer.Ordinal) { ["email"] = address };
-                foreach (var kv in fields ?? new Dictionary<string, object>()) AddField(record, kv.Key, kv.Value);
+                var record = new ScriptMap(StringComparer.Ordinal) { ["email"] = address };
+                foreach (var kv in fields ?? new ScriptMap()) AddField(record, kv.Key, kv.Value);
                 record["created_at"] = AuthApp.Stamp();
                 record["updated_at"] = record["created_at"];
                 record[HashField] = hash;
@@ -151,7 +151,7 @@ namespace KScript.Auth
             }
         }
 
-        private static void AddField(Dictionary<string, object> record, string name, object value)
+        private static void AddField(ScriptMap record, string name, object value)
         {
             if (Private.Contains(name) || name == "id" || name == "created_at" || name == "updated_at")
                 throw new KScriptException($"'{name}' is kept by KScript.Auth, so it can't be set. Change a password with @users()->set_password(id, password).", ErrorTypes.Argument);
@@ -165,13 +165,13 @@ namespace KScript.Auth
         /// so the time doesn't tell anyone which emails have accounts. A hash made with older settings is made again,
         /// with the password's own algorithm or else <paramref name="algorithm"/> (the project's), or argon2id.
         /// </summary>
-        public Dictionary<string, object> Verify(object email, object password, string algorithm = null)
+        public ScriptMap Verify(object email, object password, string algorithm = null)
         {
             string address = email is ISemanticText t ? t.Text : AuthApp.Text(email);
             PasswordValue secret = password as PasswordValue;
             if (secret == null && !PasswordValue.TryCreate(AuthApp.Text(password) ?? string.Empty, out secret, out _)) return null;
 
-            Dictionary<string, object> record = RecordByEmail(address);
+            ScriptMap record = RecordByEmail(address);
             string stored = record != null && record.TryGetValue(HashField, out object h) ? AuthApp.Text(h) : null;
             if (stored == null)
             {
@@ -198,20 +198,20 @@ namespace KScript.Auth
             return dummyHash;
         }
 
-        public Dictionary<string, object> Update(CallContext c, string id, IReadOnlyDictionary<string, object> fields)
+        public ScriptMap Update(CallContext c, string id, IReadOnlyDictionary<string, object> fields)
         {
             lock (Gate)
             {
                 bool passkeyOnly = PasskeyOnly(id);
                 if (passkeyOnly && fields.ContainsKey("email"))
                     throw Invalid("email", "This account uses passkeys and has no sign-in email.");
-                Dictionary<string, object> record = Need(id);
+                ScriptMap record = Need(id);
                 foreach (var kv in fields)
                 {
                     if (kv.Key == "email")
                     {
                         string address = Email(c, kv.Value);
-                        Dictionary<string, object> other = RecordByEmail(address);
+                        ScriptMap other = RecordByEmail(address);
                         if (other != null && AuthApp.Text(other["id"]) != id) throw Invalid("email", $"Someone has already signed up with {address}.");
                         record["email"] = address;
                         continue;
@@ -230,14 +230,14 @@ namespace KScript.Auth
             }
         }
 
-        public Dictionary<string, object> SetPassword(CallContext c, string id, object password)
+        public ScriptMap SetPassword(CallContext c, string id, object password)
         {
             if (PasskeyOnly(id))
                 throw Invalid("password", "This account signs in with a passkey.");
             PasswordValue secret = Password(c, password);
             lock (Gate)
             {
-                Dictionary<string, object> record = Need(id);
+                ScriptMap record = Need(id);
                 record[HashField] = secret.Hash(secret.Algorithm);
                 record["updated_at"] = AuthApp.Stamp();
                 App.Users.Put(id, record);
@@ -269,7 +269,7 @@ namespace KScript.Auth
             return count;
         }
 
-        private Dictionary<string, object> Need(string id) =>
+        private ScriptMap Need(string id) =>
             Record(id) ?? throw new KScriptException($"There is no user with the id '{id}'.", ErrorTypes.NotFound);
 
         private int Count() => App.Users.Count() + App.PasskeyStore.UserCount();
@@ -286,7 +286,7 @@ namespace KScript.Auth
         {
             // A user kept in a model has the model's key, whatever it is called (key: 'uid').
             Record record when KScript.Data.ModelInfo.Of(record) is KScript.Data.ModelInfo model && record.TryGetValue(model.Key, out object key) && key != null => AuthApp.Text(key),
-            Dictionary<string, object> map when map.TryGetValue("id", out object id) && id != null => AuthApp.Text(id),
+            ScriptMap map when map.TryGetValue("id", out object id) && id != null => AuthApp.Text(id),
             string s when s.Length > 0 => s,
             UuidValue u => u.Text,
             double d => AuthApp.Text(d),
@@ -318,10 +318,10 @@ namespace KScript.Auth
         };
 
         /// <summary>The fields of a call: a map at <paramref name="index"/>, and named arguments.</summary>
-        internal static Dictionary<string, object> Fields(CallContext c, int index)
+        internal static ScriptMap Fields(CallContext c, int index)
         {
-            var fields = new Dictionary<string, object>(StringComparer.Ordinal);
-            if (c.Arg(index) is Dictionary<string, object> map) foreach (var kv in map) fields[kv.Key] = kv.Value;
+            var fields = new ScriptMap(StringComparer.Ordinal);
+            if (c.Arg(index) is ScriptMap map) foreach (var kv in map) fields[kv.Key] = kv.Value;
             foreach (var kv in c.Named.Where(kv => !(c.ParameterNames?.Contains(kv.Key) ?? false))) fields[kv.Key] = kv.Value;
             return fields;
         }
