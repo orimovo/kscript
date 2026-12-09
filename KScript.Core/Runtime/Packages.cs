@@ -137,10 +137,11 @@ namespace KScript.Runtime
         /// <summary>The folder package scripts appear to be in. Nothing is ever written there.</summary>
         public static readonly string Root = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kscript-package-sources"));
 
-        public PackageSource(string package, string fileName, string text, bool replaceable = false)
+        public PackageSource(string package, string fileName, string text, bool replaceable = false, IReadOnlyList<string> handles = null)
         {
             Package = package;
             Replaceable = replaceable;
+            Handles = handles ?? Array.Empty<string>();
             FileName = fileName;
             // A checkout on Windows may give the embedded script \r\n line ends; a package's script reads the same everywhere.
             Text = text?.Replace("\r\n", "\n");
@@ -156,6 +157,12 @@ namespace KScript.Runtime
         /// User. KScript.Data's Timestamps and SoftDeletes can't be replaced: they only name a behaviour built in.
         /// </summary>
         public bool Replaceable { get; }
+
+        /// <summary>
+        /// The types the script declares whose records are handles (<see cref="RecordType.IsHandle"/>), such as
+        /// KScript.Run's Setup: passed around to be filled in, so every holder sees one record, however it was made.
+        /// </summary>
+        public IReadOnlyList<string> Handles { get; }
 
         /// <summary>Where the script appears to be: under <see cref="Root"/>, in a folder named for its package.</summary>
         public string Path { get; }
@@ -513,7 +520,8 @@ namespace KScript.Runtime
             /// declaration of the same name wins. A <paramref name="replaceable"/> script is one kscript publish copies
             /// into a project, and a file of the same name in the project's models folder replaces it.
             /// </summary>
-            public void Source(string fileName, string text, bool replaceable = false) => package.sources.Add(new PackageSource(package.Name, fileName, text, replaceable));
+            public void Source(string fileName, string text, bool replaceable = false, IReadOnlyList<string> handles = null) =>
+                package.sources.Add(new PackageSource(package.Name, fileName, text, replaceable, handles));
         }
     }
 

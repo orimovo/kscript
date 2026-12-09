@@ -1,0 +1,28 @@
+import KScript.Test
+import KScript.Run
+
+/// A provider like the ones kscript lib add installs: it fills in the setup it
+/// is given.
+type Cache extends Provider {
+  fn provide(setup: Setup) {
+    $setup->service(name: 'cache', image: 'redis:7')
+    $setup->config({ cache: { driver: 'redis' } })
+  }
+}
+
+describe(name: 'A setup is filled in where it is passed') {
+  test(name: 'a provider called from a test adds to the setup the test holds') {
+    $setup = Setup(name: 'local', root: '/work/shop')
+    Cache()->provide($setup)
+    expect($setup.services->count(), same: 1)
+    expect($setup.services->first().image, same: 'redis:7')
+    expect($setup.settings.cache.driver, same: 'redis')
+  }
+
+  test(name: 'every variable holding the setup sees the change') {
+    $setup = Setup(name: 'local', root: '/work/shop')
+    $same = $setup
+    $same->run(as: site, port: 8080)
+    expect($setup.port, same: 8080)
+  }
+}

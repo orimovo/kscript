@@ -40,9 +40,7 @@ fn tag(author: string, id: any, name: string) {
   $post = @find($author, $id)
   $tags = $post.tags
   $found = $tags->index_of(fn(t) => $t.name == $name)
-  if $found != null and $found >= 0 {
-    return
-  }
+  if $found != null and $found >= 0 => return
   $post->update(tags: $tags->push({ name: $name, pinned: false }))
 }
 
@@ -50,9 +48,7 @@ fn tag(author: string, id: any, name: string) {
 /// @public
 fn link(author: string, id: any, url: string, label: string = '') {
   $post = @find($author, $id)
-  if $post.links->count() >= $max_links {
-    return null
-  }
+  if $post.links->count() >= $max_links => return null
   $added = Link(id: @uuid(), label: $label->trim(), url: $url->trim())
   $post->update(links: $post.links->push($added))
   return $added

@@ -60,7 +60,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Lint = new("lint", "lint", "include", "exclude", "rules", "warnings_as_errors");
 
-        public static readonly SettingsSection Test = new("test", "test", "include", "exclude", "timeout", "packages", "env", "database");
+        public static readonly SettingsSection Test = new("test", "test", "include", "exclude", "timeout", "packages", "env", "database", "parallel");
 
         public static readonly SettingsSection Format = new("format", "format", "enabled", "rules", "indent", "tab_width", "print_width", "max_blank_lines", "end_of_line", "preserve", "include", "exclude");
 

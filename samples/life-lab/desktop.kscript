@@ -80,7 +80,7 @@ Window(
         for c at x in $row {
           Box(width: 16, height: 16, radius: 2,
             background: "{ $c == $alive_cell ? '#4ade80' : '#0b1220' }",
-            on_click: { $world = @flip($world, $x + ',' + $y) })
+            on_click: { $world = @flip($world, "{$x},{$y}") })
         }
       }
     }
@@ -89,7 +89,7 @@ Window(
   Row(gap: 24, wrap) {
     $s = @summary($world)
     Stat(label: 'Generation', value: $s.generation)
-    Stat(label: 'Alive', value: $s.population + ' (' + $s.density + '%)')
+    Stat(label: 'Alive', value: "{$s.population} ({$s.density}%)")
     Stat(label: 'Born', value: $s.births)
     Stat(label: 'Died', value: $s.deaths)
     Stat(label: 'Status', value: $s.status)

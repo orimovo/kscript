@@ -13,9 +13,7 @@ type Heap {
     $at = .count() - 1
     while $at > 0 {
       $up = ($at - 1) ~/ 2
-      if .priorities[$up] <= .priorities[$at] {
-        break
-      }
+      if .priorities[$up] <= .priorities[$at] => break
       .swap($at, $up)
       $at = $up
     }
@@ -36,9 +34,7 @@ type Heap {
           $smallest = $child
         }
       }
-      if $smallest == $at {
-        break
-      }
+      if $smallest == $at => break
       .swap($at, $smallest)
       $at = $smallest
     }

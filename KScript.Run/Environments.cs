@@ -165,8 +165,7 @@ namespace KScript.Running
             if (!first.Scope.TryGet("Setup", out object setupType) || setupType is not RecordType setupRecord)
                 throw new KScriptException($"{Path.GetFileName(chain[^1].Path)} needs import KScript.Run at the top, so Setup is there for its build.", ErrorTypes.Name) { File = chain[^1].Path };
 
-            // The builds and providers fill in this one setup, wherever it is passed.
-            setupRecord.IsHandle = true;
+            // The builds and providers fill in this one setup, wherever it is passed: Setup is a handle (RunPackage).
             var setup = (Record)setupRecord.Construct(interpreter, Array.Empty<object>(), new ScriptMap
             {
                 ["name"] = picked.Name,

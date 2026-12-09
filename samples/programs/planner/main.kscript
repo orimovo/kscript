@@ -43,9 +43,7 @@ fn main() {
   $machines = Groups()
   $joined = 0
   for link in $links {
-    if $machines->join($link[0], $link[1]) {
-      $joined += 1
-    }
+    if $machines->join($link[0], $link[1]) => $joined += 1
   }
   $names = $links->flatten()->unique()->sort()
   $clusters = $names->group_by(fn(name) => $machines->root($name))->values()

@@ -14,9 +14,7 @@ fn positive(number: int) =>
 
 fn first_positive(numbers: int[]) {
   for number in $numbers {
-    if $number > 0 {
-      return $number
-    }
+    if $number > 0 => return $number
   }
   return 0
 }
@@ -172,12 +170,8 @@ describe(name: 'Flow') {
       $n = 3
       while $n > 0 {
         $n = $n - 1
-        if $n == 2 {
-          continue
-        }
-        if $n == 7 {
-          break
-        }
+        if $n == 2 => continue
+        if $n == 7 => break
         $total = $total + 1
       }
       if $total == 1 {

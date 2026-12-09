@@ -73,7 +73,7 @@ echo $label
 
 // Functions
 fn greet(who: string, greeting = 'Hello') {
-  return $greeting + ', ' + $who + '!'
+  return "{$greeting}, {$who}!"
 }
 fn double(x: int) => $x * 2
 echo @greet('World')

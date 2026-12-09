@@ -64,9 +64,7 @@ type Nginx extends Provider {
   /// .kscript/nginx/ that serves the folders and passes the rest to the
   /// project.
   fn config_file(setup: Setup): string {
-    if .config != null {
-      return .config
-    }
+    if .config != null => return .config
     $path = ".kscript/nginx/{.name}.conf"
     @write(
       @join_path($setup.root, $path),

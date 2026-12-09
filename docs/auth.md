@@ -406,9 +406,7 @@ fn start(query: map) => @redirect(@openid_start($query.return_to))
 
 fn callback() {
   $result = @openid_finish()
-  if ($result.status != 'signed_in') {
-    return @redirect($result.return_to)
-  }
+  if $result.status != 'signed_in' => return @redirect($result.return_to)
   // The users are kept in a model ("users": "User") with a sub field.
   $user = User->update_or_create({ sub: $result.sub }, { name: $result.name ?? '' })
   @login($user)
@@ -918,9 +916,7 @@ import KScript.Auth
 
 fn issue_token(json: map) {
   $user = @attempt($json.email, $json.password, not session)
-  if $user == null {
-    throw Unauthorized "That email and password don't match an account."
-  }
+    ?? throw Unauthorized "That email and password don't match an account."
   return @response({ token: @api_token($user, name: 'cli', expires: 30d) }, status: 201)
 }
 ```

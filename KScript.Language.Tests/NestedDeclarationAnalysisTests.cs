@@ -50,9 +50,7 @@ namespace KScript.Language.Tests
               draft: Draft = Draft({ })
 
               fn add() {
-                if .draft.body->count() > 2000 {
-                  throw TooLong()
-                }
+                if .draft.body->count() > 2000 => throw TooLong()
                 Comment->create(post_id: .post_id, body: .draft.body)
                 .draft = Draft({ })
               }
