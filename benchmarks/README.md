@@ -26,7 +26,7 @@ Each time is the whole process, from start to exit, so it includes starting up.
 
 ## Web servers
 
-`web/` serves the same three pages from `kscript serve`, Node's `http` module (one process, and one per core), PHP behind nginx and PHP-FPM with opcache, and Go's `net/http`:
+`web/` serves the same three pages from `kscript serve`, Node's `http` module (one process, and one per core), PHP behind nginx and PHP-FPM with opcache, FastAPI on uvicorn (one worker per core, async handlers, Jinja2 for the page) and Go's `net/http`:
 
 | Page | What it answers |
 | --- | --- |
@@ -38,7 +38,7 @@ Each time is the whole process, from start to exit, so it includes starting up.
 python3 benchmarks/web/run.py --kscript kscript=$(which kscript)
 ```
 
-It needs `wrk`; PHP needs `php-fpm` and `nginx`. Each server gets a short warm-up, then `wrk` loads each page (`--duration 10`, `--connections 64`) and the table shows requests per second, the middle and 99th-percentile response times, and the memory the server ended on. `wrk` runs on the same machine as the server, so compare servers within one run. Give `--kscript NAME=COMMAND` more than once to compare builds, and add `--no-jit` to the command to serve from the installed kscript rather than the JIT runtime.
+It needs `wrk`; PHP needs `php-fpm` and `nginx`; FastAPI needs `pip install fastapi uvicorn uvloop httptools jinja2`. Each server gets a short warm-up, then `wrk` loads each page (`--duration 10`, `--connections 64`) and the table shows requests per second, the middle and 99th-percentile response times, and the memory the server ended on. `wrk` runs on the same machine as the server, so compare servers within one run. Give `--kscript NAME=COMMAND` more than once to compare builds, and add `--no-jit` to the command to serve from the installed kscript rather than the JIT runtime.
 
 ## Budgets
 
