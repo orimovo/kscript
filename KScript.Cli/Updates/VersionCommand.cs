@@ -64,7 +64,7 @@ namespace KScript.Updates
             bool needsVersion = action is "install" or "use" or "pin" or "remove";
             if (needsVersion && version == null)
             {
-                new CliOutput(error).Error($"kscript version {action} needs a version, such as: kscript version {action} {(action == "remove" ? "0.50.0" : "0.50.0 (or latest)")}");
+                new CliOutput(error).Error($"kscript version {action} needs a version, such as: kscript version {action} {(action == "remove" ? "0.65.3" : "0.65.3 (or latest)")}");
                 return ExitCodes.Usage;
             }
             if (!needsVersion && version != null)
@@ -287,7 +287,7 @@ namespace KScript.Updates
                 Release release = await VersionSwitch.FindAsync(releases, wanted, store);
                 if (release.Version == Current || store.Has(release.Version)) return (release.Version, false);
                 output.Info($"Downloading KScript {release.Version} ({SelfUpdater.AssetName(env.RuntimeId)})...");
-                await store.InstallAsync(releases, release, env.RuntimeId, env.RunVersion, output.Info);
+                await store.InstallAsync(releases, release, env.RuntimeId, env.RunVersion);
                 return (release.Version, true);
             }
 

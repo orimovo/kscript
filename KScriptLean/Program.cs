@@ -28,6 +28,11 @@ namespace KScript.Lean
             {
                 if (e.ExceptionObject is Exception ex) ErrorReport.Write(Console.Error, ex);
             };
+            if (Launcher.AnswersVersion(args, Launcher.Self()))
+            {
+                Console.WriteLine(Launcher.Version());
+                return 0;
+            }
             string script = LeanRun.Script(args, Environment.GetEnvironmentVariable, WorkingFolder.Current, Launcher.Self());
             if (script != null && LeanRun.Run(script, args.Skip(1).ToArray()) is int code) return code;
             return Launcher.HandOver(args);
@@ -191,6 +196,26 @@ namespace KScript.Lean
             {
             }
             return path;
+        }
+
+        /// <summary>
+        /// True for <c>kscript --version</c> with no kscript-full beside this kscript: it says its own version. The
+        /// kscript update of every release before this one starts a downloaded kscript on its own to check it works,
+        /// so the lean kscript must answer without kscript-full. With kscript-full there, it answers, as it would
+        /// another version chosen with kscript version use.
+        /// </summary>
+        internal static bool AnswersVersion(string[] args, string self) =>
+            args.Length == 1 && args[0] == "--version" && Full(self) is string full && !File.Exists(full);
+
+        /// <summary>The version this kscript was built as (a release passes it from the tag), as kscript-full prints it.</summary>
+        internal static string Version()
+        {
+            var assembly = System.Reflection.Assembly.GetEntryAssembly() ?? typeof(Launcher).Assembly;
+            string informational = System.Reflection.CustomAttributeExtensions
+                .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)?.InformationalVersion
+                ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+            int plus = informational.IndexOf('+');
+            return plus >= 0 ? informational.Substring(0, plus) : informational;
         }
 
         internal static string Full(string self) =>

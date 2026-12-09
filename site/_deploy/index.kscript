@@ -7,10 +7,12 @@
 // is none yet, and points v/latest and docs/latest at it. Removes the platform
 // builds (.tar.gz, .zip) of all but the newest [keep] releases (10 unless an
 // argument says), so the disk doesn't fill; their language files and
-// SHA256SUMS stay.
+// SHA256SUMS stay. Releases before 0.65.3 were withdrawn, so their folders
+// go altogether.
 import KScript.IO
 
 const $version_name = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+const $first_kept = '0.65.3'
 
 /// The release folders in a folder of the deploy folder, oldest first. None
 /// is fine.
@@ -28,6 +30,18 @@ fn versions(folder: string): semver[] {
 fn link_latest(folder: string, latest: string) {
   if $latest != '' => @link($latest, at: @join_path(@cwd(), $folder, 'latest'))
 }
+
+/// Removes the folders of withdrawn releases, the ones before $first_kept.
+fn remove_withdrawn(folder: string) {
+  $first: semver = $first_kept
+  for old in @versions($folder)->filter(fn(version) => $version < $first) {
+    @delete(@join_path(@cwd(), $folder, "{ $old }"))
+    echo "removed { $folder }/{ $old }"
+  }
+}
+
+@remove_withdrawn('v')
+@remove_withdrawn('docs')
 
 $keep = $args->count() > 0 ? $args[0]->to_int() : 10
 

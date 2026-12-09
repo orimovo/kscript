@@ -265,20 +265,25 @@ namespace KScript.Updates
                 new KScript.Output.CliOutput(output).Info($"Using releases from {repo} (KSCRIPT_REPO).");
             new KScript.Output.CliOutput(output).Info($"Downloading kscript {latestTag} ({assetName})...");
             string dir = Path.GetDirectoryName(target);
-            string staged = Path.Combine(dir, $".kscript-update-{Guid.NewGuid():N}" + (env.Windows ? ".exe" : ""));
+            // The whole release is unpacked into a folder of its own beside kscript and started there. A release's kscript
+            // may be the lean one, which hands --version to the kscript-full beside it: started on its own, or beside the
+            // kscript-full of the release it replaces, it can't say whether this release works.
+            string staging = Path.Combine(dir, $".kscript-update-{Guid.NewGuid():N}");
+            string staged = Path.Combine(staging, env.Windows ? "kscript.exe" : "kscript");
             MemoryStream archive;
 
             try
             {
                 try
                 {
-                    archive = new MemoryStream(await releases.DownloadAsync(release, assetName, new KScript.Output.CliOutput(output).Info));
+                    archive = new MemoryStream(await releases.DownloadAsync(release, assetName));
                 }
                 catch (ReleaseException ex)
                 {
                     error.WriteLine(ex.Message);
                     return 1;
                 }
+                Directory.CreateDirectory(staging);
                 ExtractBinary(archive, assetName, staged);
 
                 if (!env.Windows && !OperatingSystem.IsWindows())
@@ -286,6 +291,9 @@ namespace KScript.Updates
                     File.SetUnixFileMode(staged, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
                         | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
                 }
+                // kscript-full and the native libraries the desktop UI needs (Native AOT can't embed them).
+                archive.Position = 0;
+                List<string> companions = ExtractCompanions(archive, assetName, staging);
 
                 string stagedVersion = env.RunVersion(staged);
                 if (stagedVersion == null)
@@ -294,22 +302,27 @@ namespace KScript.Updates
                     return 1;
                 }
 
-                ReplaceBinary(staged, target, env.Windows);
+                // The rest of the release goes in first, so the new kscript never starts beside an old kscript-full.
+                Exception notMoved = null;
+                foreach (string name in companions)
+                {
+                    try
+                    {
+                        MoveInto(Path.Combine(staging, name), Path.Combine(dir, name));
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        notMoved ??= ex;
+                    }
+                }
+                if (notMoved != null)
+                    KScript.Runtime.ErrorReport.Write(error, "kscript was updated, but its UI libraries couldn't be replaced. Close any running kscript apps and run: kscript update --force", notMoved);
 
-                // The native libraries the desktop UI needs ship beside kscript (Native AOT can't embed them).
-                archive.Position = 0;
-                try
-                {
-                    ExtractCompanions(archive, assetName, dir);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    KScript.Runtime.ErrorReport.Write(error, "kscript was updated, but its UI libraries couldn't be replaced. Close any running kscript apps and run: kscript update --force", ex);
-                }
+                ReplaceBinary(staged, target, env.Windows);
             }
             finally
             {
-                TryDelete(staged);
+                TryDeleteFolder(staging);
             }
 
             new KScript.Output.CliOutput(output).Success($"Updated kscript {current} -> {latestTag.TrimStart('v')} ([{target}])");
@@ -385,13 +398,7 @@ namespace KScript.Updates
                 try
                 {
                     extract(staged);
-                    string destination = Path.Combine(dir, name);
-                    // kscript-full, when it is the kscript running this update: Windows can't write over a running
-                    // program, but can move it aside (see ReplaceBinary).
-                    if (OperatingSystem.IsWindows() && File.Exists(destination)
-                        && string.Equals(Path.GetFullPath(destination), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
-                        ReplaceBinary(staged, destination, windows: true);
-                    else File.Move(staged, destination, overwrite: true);
+                    MoveInto(staged, Path.Combine(dir, name));
                     written.Add(name);
                 }
                 finally
@@ -419,6 +426,17 @@ namespace KScript.Updates
                 }
             }
             return written;
+        }
+
+        /// <summary>Moves a staged file of a release over <paramref name="destination"/>.</summary>
+        static void MoveInto(string staged, string destination)
+        {
+            // kscript-full, when it is the kscript running this update: Windows can't write over a running
+            // program, but can move it aside (see ReplaceBinary).
+            if (OperatingSystem.IsWindows() && File.Exists(destination)
+                && string.Equals(Path.GetFullPath(destination), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                ReplaceBinary(staged, destination, windows: true);
+            else File.Move(staged, destination, overwrite: true);
         }
 
         internal static void ExtractBinary(Stream archive, string assetName, string destination)
@@ -543,6 +561,18 @@ namespace KScript.Updates
             catch (Exception)
             {
                 // Best effort only.
+            }
+        }
+
+        static void TryDeleteFolder(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
+            catch (Exception)
+            {
+                // Still locked or already gone.
             }
         }
 
