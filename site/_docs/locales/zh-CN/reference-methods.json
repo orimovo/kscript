@@ -943,6 +943,7 @@
 "HzLEQb_m_NpTWg8bDojZmp":"从<code>['tea', 'milk', 'juice']</code>中选2个的方法如下：将<code>tea</code>与其后的每一项配对（先是<code>milk</code>，然后是<code>juice</code>），再将<code>milk</code>与其后的每一项配对（即<code>juice</code>）。<code>juice</code>之后已经没有项了，所以到此为止。<code>['milk', 'tea']</code>不会出现，因为它与<code>['tea', 'milk']</code>是同一种选法：",
 "I-tFyMJBURN8ZX1CXNqpk7":"<a href=\"#m-with-etag\">-&gt;with_etag</a>",
 "I121jOtbSZQxz5LXqacSdL":"修改它的方法会返回一个新值，并保持原值不变。",
+"I3giFnEG7ExD6EJWwOaXSx":"响应是 <code>@api()</code> 中的 <code>KScript.Net</code> 在调用某个网址时返回的结果：包括状态码、标头和正文。以 <code>/</code> 开头的路径无需服务器即可调用项目自身的路由，这是测试调用 API 的方式；而像 <code>https://api.example.com/orders</code> 这样的完整地址则会通过网络发送。其字段包括 <code>.status</code>、<code>.text</code>、<code>.headers</code> 和 <code>.is_ok</code>，<code>-&gt;convert(from: json)</code> 用于读取 JSON 正文。<a href=\"../../guide/http.html#calling-your-own-api\">调用你自己的 API</a> 中有更多示例。",
 "I8tIVe42unBDK3aGXjNLME":"type 的字段和方法",
 "IAwANLlr_AAXkHfL_fK5YY":"JWT 方法 · KScript 文档",
 "IFBrof-Dmm8zWX1x3dQgf7":"<a class=\"anchor\" href=\"#m-save\">#</a><code><span class=\"recv\">latex</span>-&gt;<span class=\"name\">save</span>(<span class=\"param\">path: string</span>, <span class=\"param\">as?: pdf|docx|&#39;latex&#39;|&#39;markdown&#39;|html</span>)</code> <a class=\"badge\" href=\"../../reference/document.html\">KScript.Document</a>",

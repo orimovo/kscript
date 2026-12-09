@@ -2718,6 +2718,7 @@
 "qpeQaBrltspyaDGqx7ctz-":"<a href=\"#m-format\">-&gt;format</a>",
 "qpvDX0NqcNQHtU-oUdsSFG":"<a class=\"anchor\" href=\"#m-rgb\">#</a><code><span class=\"recv\">color</span>-&gt;<span class=\"name\">rgb</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span>",
 "qtRT8NUYMg_PiKQWY7aFYi":"<code>-&gt;with_etag(value?, weak?)</code> 은 ETag 헤더를 설정합니다. 여러분이 준 값의 해시이며, 값이 없으면 본문의 해시입니다. <code>etag</code> 미들웨어와 함께 쓰면, 이 버전을 이미 가진 브라우저는 본문 전체를 다시 받는 대신 짧은 304 응답을 받습니다. <code>weak</code> 는 작은 방식으로 달라질 수 있는 본문을 위해 약한 것으로 표시합니다:",
+"qv26_k87B33aaYzyNZ2zyV":"응답은 <code>@api()</code>에서 <code>KScript.Net</code> 이 웹 주소를 호출할 때 돌려받는 것입니다. 상태 코드, 헤더, 본문입니다. <code>/</code> 로 시작하는 경로는 서버 없이 프로젝트 자체의 라우트를 호출합니다. 테스트가 API를 호출하는 방식입니다. 그리고 <code>https://api.example.com/orders</code> 같은 전체 주소는 네트워크를 거칩니다. 필드는 <code>.status</code>, <code>.text</code>, <code>.headers</code>, <code>.is_ok</code> 이며, <code>-&gt;convert(from: json)</code> 는 JSON 본문을 읽습니다. <a href=\"../../guide/http.html#calling-your-own-api\">자신의 API 호출하기</a>에서 더 많은 내용을 보여 줍니다.",
 "qyT9IZByQIYoRo4wypQAf6":"<a class=\"anchor\" href=\"#m-get\">#</a><code><span class=\"recv\">query</span>-&gt;<span class=\"name\">get</span>()</code> <span class=\"returns\">→ <span class=\"type\">Self[]</span></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
 "qygYgcs5c787F16rWcZnov":"일치한 라우트 또는 파일 기반 페이지의 메타데이터예요.",
 "r-2LGNsj1b1mCwlHC3nTjI":"정수 또는 소수 형태(예: '42', '-3.5', '1e3')만으로 이루어진 텍스트이면 참입니다. 앞뒤 공백은 허용됩니다.",

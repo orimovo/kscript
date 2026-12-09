@@ -1,6 +1,6 @@
 # Responses from @api
 
-A response is what `@api()` from `KScript.Net` gets back when it calls a web address: the status code, the headers and the body. A path that starts with `/` calls the project's own routes without a server, which is how tests call an API, and a full address such as `https://api.example.com/orders` goes over the network. Its fields are `.status`, `.body`, `.headers` and `.is_ok`, and `->convert(from: json)` reads a JSON body. [Calling your own API](../http.md#calling-your-own-api) shows more.
+A response is what `@api()` from `KScript.Net` gets back when it calls a web address: the status code, the headers and the body. A path that starts with `/` calls the project's own routes without a server, which is how tests call an API, and a full address such as `https://api.example.com/orders` goes over the network. Its fields are `.status`, `.text`, `.headers` and `.is_ok`, and `->convert(from: json)` reads a JSON body. [Calling your own API](../http.md#calling-your-own-api) shows more.
 
 The examples call this small project's routes. `kscript.json` serves its folder, and `routes.kscript` answers two paths:
 
