@@ -143,6 +143,12 @@ namespace KScript.Language.Formatting
                             for (int j = i; j < regexEnd; j++) s.States[j] = State.Regex;
                             i = regexEnd - 1;
                         }
+                        else if (c == '"' && NestedStringEnd(text, i) is int nestedEnd && nestedEnd > 0)
+                        {
+                            // "{ @dim("x {$y}") }": a string inside a { } doesn't end this one, so all of it is text.
+                            for (int j = i; j <= nestedEnd; j++) s.States[j] = State.Double;
+                            i = nestedEnd;
+                        }
                         else if (c == '\'' || c == '"')
                         {
                             state = c == '\'' ? State.Single : State.Double;
@@ -222,6 +228,22 @@ namespace KScript.Language.Formatting
 
             MarkVerbatim(s);
             return s;
+        }
+
+        /// <summary>
+        /// The closing quote of the "string" opening at <paramref name="open"/> when a { } in it holds a quote of its
+        /// own (so the first quote after it isn't the end); otherwise -1, and the string is scanned as usual.
+        /// </summary>
+        private static int NestedStringEnd(string text, int open)
+        {
+            int close = Quotes.Close(text, open, text.Length);
+            if (close < 0) return -1;
+            for (int i = open + 1; i < close; i++)
+            {
+                if (Quotes.IsEscape(text, i, close, '"')) i++;
+                else if (text[i] == '"') return close;
+            }
+            return -1;
         }
 
         /// <summary>
