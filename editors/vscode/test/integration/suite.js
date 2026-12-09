@@ -315,6 +315,50 @@ async function manifestCompletions(folder) {
   await suggests('"uuid":{', 'v', 'Option for uuid');
 }
 
+// http.server_header in kscript.json: VS Code's JSON service offers the key and each value it may hold, at every
+// caret position and with any spacing after the colon, from the extension's schema.
+async function serverHeaderCompletions(folder) {
+  const file = path.join(folder, 'kscript.json');
+  const before = fs.readFileSync(file, 'utf8');
+  try {
+    async function labelsAt(text, caret) {
+      const doc = await vscode.workspace.openTextDocument(file);
+      const editor = await vscode.window.showTextDocument(doc);
+      await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), text.replace(caret, '')));
+      const position = doc.positionAt(text.indexOf(caret));
+      return waitFor(async () => {
+        const result = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, position);
+        const labels = result.items.map((item) => (typeof item.label === 'string' ? item.label : item.label.label));
+        return labels.length > 0 && labels;
+      }, 'suggestions in kscript.json', 10000);
+    }
+    // The key, among http's settings.
+    for (const text of ['{ "http": { ‸ } }', '{"http":{‸}}', '{ "http": { "timeout": 30, ‸ } }']) {
+      const labels = await labelsAt(text, '‸');
+      assert.ok(labels.includes('server_header'), `server_header offered in ${text}: ${labels.join(', ')}`);
+    }
+    // Its values: true, false or "version" (an object naming environments is typed by hand).
+    for (const spacing of ['', ' ', '   ', '\t']) {
+      const text = `{ "http": { "server_header":${spacing}‸ } }`;
+      const labels = await labelsAt(text, '‸');
+      for (const value of ['true', 'false', '"version"'])
+        assert.ok(labels.includes(value), `${value} offered after "server_header":${JSON.stringify(spacing)}: ${labels.join(', ')}`);
+    }
+    // An environment's value.
+    for (const spacing of ['', ' ', '\t']) {
+      const text = `{ "http": { "server_header": { "local":${spacing}‸ } } }`;
+      const labels = await labelsAt(text, '‸');
+      for (const value of ['true', 'false', '"version"'])
+        assert.ok(labels.includes(value), `${value} offered for an environment: ${labels.join(', ')}`);
+    }
+  } finally {
+    const doc = await vscode.workspace.openTextDocument(file);
+    const editor = await vscode.window.showTextDocument(doc);
+    await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, doc.lineCount, 0), before));
+    await doc.save();
+  }
+}
+
 async function componentAndFieldCompletions(folder) {
   async function open(name, text) {
     const file = path.join(folder, name);
@@ -533,6 +577,7 @@ async function run() {
   await liveAttributeScopes(folder);
   await interpolatedLinks(folder);
   await manifestCompletions(folder);
+  await serverHeaderCompletions(folder);
   await debugsScripts(folder);
   await showsBuiltInDocs(folder);
   await makesFromTheMakeView(folder);

@@ -500,6 +500,7 @@
 "ZmbQxqgpFsbvlu3OxaYEyS":"경로에 대한 DELETE 요청 라우트예요. 컨트롤러(to), 뷰, 리다이렉트 또는 …이 응답해요.",
 "ZqXv4N8lRyQVTbjz7YFWyJ":"size개 항목의 모든 순열(기본값은 전체)을 목록 순서대로 반환합니다. [1, 2, 3]->permutations(2)는 [[1, 2], ...]입니다.",
 "ZqulVFv5676R1MjMeRtb9r":"확장자가 정한 형식으로 파일을 읽어요: JSON, YAML, CSV는 맵과 목록으로, .env는 맵으로…",
+"Zs7s88qbbLgBTZKEXWfQq5":"응답에 KScript가 응답했다는 Server 헤더를 붙일지 여부입니다. false(기본값)는 아무것도 보내지 않아…",
 "ZwbQShcHEf9L9579xdMg1w":"사용자의 API 토큰을 만들고 그 토큰을 반환합니다. 토큰은 한 번만 보여 주며, 해시만 저장됩니다. 요청에 이 토큰을 보내면…",
 "ZwxRa0Nk6PVEpyKNxJrEt_":"경로에만 쓰는 것이 아니라 어떤 대상에도 쓸 수 있는 요청 제한입니다. 각 key마다 per 시간 창 안에서 limit번까지 시도를 허용합니다. 예: 5번 시도 제한.",
 "_5r1pAONLoXR4HGaUm5eDF":"full로 설정하면, 스크립트가 중단될 때 나타나는 오류가 파일을 전체 경로로 표시하므로, 스크립트를 실행하는 편집기에서…",

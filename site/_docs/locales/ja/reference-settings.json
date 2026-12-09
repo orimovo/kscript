@@ -91,6 +91,7 @@
 "m895PdMmN76Z_5aKEsSKIL":"kscript make がスクリプト、テスト、ルート、デスクトップアプリを書き出す際の構文です。kscript（.kscript ファイル）または xml（.ks.xml）を指定できます。コマンドラインの --syntax が優先されます。",
 "ml48OwE0PWxnLpiaa-QgeB":"<span class=\"type\">integer or string</span>",
 "nCErSLHIG8UyX2g7iv8tHL":".kscript ファイルでは、print_width を超える // または /// のコメント行は、単語の区切りで分割して新しいコメント行にします。オフの場合、コメントは書かれたとおりに保持されます。",
+"nUdRXaI2QxUvG2lkrf4-4q":"KScript が応答したことを示す Server ヘッダーをレスポンスに付けるかどうか。false (既定) は何も送らず、サイトを探る人にどのソフトウェアとバージョンを試せばよいかを教えません。true は Server: kscript を、&quot;version&quot; は Server: kscript/0.65.3 を送ります。オブジェクトでは {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true} のように環境を指定し、それ以外の環境は何も送りません。",
 "nr2TBcbRs0WveH2soSIxNL":"<span class=\"type\">string または object</span>",
 "oDvyJIZbYvZm_-68nHtG0j":"<span class=\"type\">kscript または xml</span>",
 "okFuTXlZWNsZaVhlEtwtUW":"kscript.json からの相対パスで指定するフォルダーです。そこにあるファイルは、そのままサイトのルートから配信されます。例えば /brand/logo.png は public/brand/logo.png です。サイトフォルダー内のファイルが優先され、このフォルダー内のものはページとして実行されません。",
