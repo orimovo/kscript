@@ -100,7 +100,7 @@ namespace KScript.Pages
                         }
                         if (text.Length > 0) parts.Add(text.ToString());
                         text.Clear();
-                        parts.Add(new RowField(field.Length == 0 ? null : field, segment.Kind != KScript.Syntax.TemplateSegmentKind.RawInterpolation));
+                        parts.Add(new RowField(field.Length == 0 ? null : string.Intern(field), segment.Kind != KScript.Syntax.TemplateSegmentKind.RawInterpolation));
                     }
                     if (!fits) break;
                 }

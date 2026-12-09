@@ -15,6 +15,12 @@ namespace KScript.Runtime
     {
         private const int Small = 8;
 
+        /// <summary>
+        /// How many names <see cref="TryFill"/> keeps in arrays: a call's or a route's arguments are filled once and
+        /// mostly read, so a few more than <see cref="Small"/> are still quicker walked than hashed.
+        /// </summary>
+        private const int FilledSmall = 16;
+
         private sealed class Table
         {
             public static readonly Table Empty = new Table(null, null, 0, null);
@@ -307,9 +313,9 @@ namespace KScript.Runtime
                         return;
                     }
                 }
-                if (t.Count == Small)
+                if (t.Count >= Small)
                 {
-                    var map = new Dictionary<string, object>(Small * 2, StringComparer.Ordinal);
+                    var map = new Dictionary<string, object>(Math.Max(Small * 2, t.Count + 1), StringComparer.Ordinal);
                     for (int i = 0; i < t.Count; i++) map[t.Names[i]] = t.Values[i];
                     map[name] = value;
                     Volatile.Write(ref table, new Table(null, null, 0, map));
@@ -349,7 +355,7 @@ namespace KScript.Runtime
         public bool TryFill(string[] names, object[] values)
         {
             if (table.Count != 0 || table.Map != null || names.Length == 0) return false;
-            if (names.Length > Small)
+            if (names.Length > FilledSmall)
             {
                 // Past a few, straight into the dictionary they would end up in one by one.
                 var map = new Dictionary<string, object>(names.Length, StringComparer.Ordinal);

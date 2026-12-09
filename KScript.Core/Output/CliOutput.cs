@@ -74,7 +74,30 @@ namespace KScript.Output
         public static string Strip(string text) => text == null ? string.Empty : Escapes.Replace(text, string.Empty);
 
         /// <summary>How many columns text takes in a terminal, leaving out ANSI codes.</summary>
-        public static int VisibleLength(string text) => Strip(text).Length;
+        public static int VisibleLength(string text)
+        {
+            if (text == null) return 0;
+            // Counted in place (the server's request log asks this twice a line): each ESC [ digits/; m is left out.
+            int length = text.Length;
+            int at = text.IndexOf('\u001b');
+            while (at >= 0)
+            {
+                int end = at + 1;
+                if (end < text.Length && text[end] == '[')
+                {
+                    end++;
+                    while (end < text.Length && (char.IsAsciiDigit(text[end]) || text[end] == ';')) end++;
+                    if (end < text.Length && text[end] == 'm')
+                    {
+                        length -= end + 1 - at;
+                        at = text.IndexOf('\u001b', end + 1);
+                        continue;
+                    }
+                }
+                at = text.IndexOf('\u001b', at + 1);
+            }
+            return length;
+        }
 
         /// <summary>Pads text on the right to <paramref name="width"/> visible columns.</summary>
         public static string Pad(string text, int width) => (text ?? string.Empty) + new string(' ', Math.Max(0, width - VisibleLength(text)));

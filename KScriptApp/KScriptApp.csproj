@@ -27,4 +27,22 @@
     <InternalsVisibleTo Include="KScript.Tests" />
   </ItemGroup>
 
+  <!--
+    Every thread the runtime starts, the thread pool's included, gets a 64 MB stack (reserved, not used: a thread takes
+    memory only for the stack it actually reaches). Deep recursion in a script then works on the thread that took the
+    request, so kscript serve runs it there instead of handing it to a thread of its own and back (BigStacks).
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="67108864" />
+  </ItemGroup>
+
+  <!--
+    The GC's young generation is 32 MB. Left alone it is sized from the processor's last-level cache, so a server with
+    a large cache (260 MB on one cloud machine) kept about 140 MB of garbage between collections for no gain in speed.
+    The GC reads this setting as hexadecimal.
+  -->
+  <ItemGroup>
+    <IlcArg Include="--runtimeopt:GCgen0size=2000000" />
+  </ItemGroup>
+
 </Project>
