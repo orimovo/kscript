@@ -89,6 +89,12 @@ namespace KScript.Pages
         /// <summary>Which addresses code answering a request may call (http.outbound): private ones only when allowed.</summary>
         public KScript.Runtime.OutboundPolicy Outbound { get; set; } = new KScript.Runtime.OutboundPolicy();
 
+        /// <summary>
+        /// The Server header every response carries (http.server_header), such as kscript or kscript/0.65.3; null, the
+        /// default, sends none, so the site doesn't say what answers it.
+        /// </summary>
+        public string ServerHeader { get; set; }
+
         /// <summary>Headers sent with every response that doesn't set them itself (http.headers).</summary>
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -471,7 +477,7 @@ namespace KScript.Pages
             app.Run(async http =>
             {
                 if (reload != null && await reload.TryHandleAsync(http, app.Lifetime.ApplicationStopping)) return;
-                var liveStream = LiveActionStream.Negotiate(http);
+                var liveStream = LiveActionStream.Negotiate(http, site.ServerHeader);
                 string revision = reload?.Revision;
                 var started = DateTime.UtcNow;
                 var timings = KScript.Runtime.Timing.Timings.Recorder;
@@ -517,7 +523,7 @@ namespace KScript.Pages
                     {
                         if (revision != null) BrowserReload.Inject(result, http.Request, revision);
                         http.Response.StatusCode = result.Status;
-                        http.Response.Headers.Server = KScript.Runtime.HttpIdentity.Product;
+                        if (site.ServerHeader != null) http.Response.Headers.Server = site.ServerHeader;
                         site.WriteHeaders(result, http.Response.Headers);
                         foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
                         if (result.Status != 304 && !(result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
