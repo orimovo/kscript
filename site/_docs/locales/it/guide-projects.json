@@ -241,7 +241,6 @@
 "ojDt6RcB_wXtTyBcB6UwBv":"Metti il manifest accanto al sorgente pubblico. Ad esempio, <code>libraries/slugs/kscript.json</code> può dichiarare una libreria che usa solo Core.",
 "ookelfPJXbjchP6Uw_RAqu":"<a href=\"../../guide/projects/project-settings-kscriptjson.html\">Impostazioni del progetto: kscript.json</a>",
 "p-grf4s1LFbHDpWZiDb9iq":"Cosa offre",
-"p7W4hUUlC8tZNa2llZWMVk":"Errors/payment-failed.kscript.",
 "pR8yV5i_FSQGzn_tMuxyDX":"Uno script si è fermato con un errore (oppure con il codice che lo script ha passato a <code>exit</code>).",
 "pSr7M1z0Qe7GGxTx-WIh_j":"Un'installazione qualificata salta la ricerca tra gli altri editori. Usala se la ricerca non può essere completata o se sei vicino al limite dell'API di GitHub. Richiede comunque quota API per risolvere la revisione selezionata. Se GitHub ha esaurito la quota, riprova dopo che si sarà reimpostata.",
 "ppwlkftFPn1QtT2mh3M-ve":"Dove vanno i file: la struttura consigliata",

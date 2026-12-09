@@ -50,6 +50,7 @@
 "mvPfb8EEyl_v_BR6jlsUW-":"Leerer Text und Whitespace · KScript-Dokumentation",
 "qsLIPhvm_cQ3WrfYpEpeOe":"<a href=\"../../guide/text/lines-and-blocks.html\">Zeilen und Blöcke</a>",
 "uTrLUuJyDtJBIGK7rp9MU3":"Zahlen im Text: numbers",
+"vWyL067qvmiuz4ZD6x6rZA":"<a class=\"prev\" href=\"../guide/handling-errors/error-codes.html\"><span>Zurück</span>Fehlercodes</a><a class=\"next\" href=\"../guide/text/introduction.html\"><span>Weiter</span>Einführung</a>",
 "x7r6zz1Qs-NOqGAsvfYBB9":"<a class=\"prev\" href=\"../../guide/text/working-with-text.html\"><span>Zurück</span>Mit Text arbeiten</a><a class=\"next\" href=\"../../guide/text/characters-and-emoji.html\"><span>Weiter</span>Zeichen und Emoji</a>",
 "y2ojCUl1wksitU0hPajV0y":"Zeichen und Emoji · KScript-Dokumentation",
 "z7E5o2JYFtuM9nte9cwtRG":"<code>-&gt;lines()</code> gibt einen Text pro Zeile aus. <code>-&gt;blocks()</code> teilt den Text dagegen an Leerzeilen, sodass jeder Block eine Gruppe von Zeilen ist. Ein einfacher Zeilenumbruch bleibt innerhalb eines Blocks; nur eine leere Zeile beginnt einen neuen:",

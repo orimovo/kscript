@@ -332,6 +332,7 @@
 "mHMg5IxOSTGBjZLt_qtnZL":"<a href=\"#elements\">46 <span class=\"f-xml\">Elemente</span><span class=\"f-ks\">Anweisungen</span></a><a href=\"#commands\">32 Befehle</a><a href=\"#methods\">289 Methoden</a><a href=\"#variables\">7 Variablen</a>",
 "mIAQLoC47dSTWvp4TCLULp":"<a href=\"#el-import\"><span class=\"f-xml\">&lt;import&gt;</span><span class=\"f-ks\">import</span></a>",
 "mK0anZAPJ_Mgl0NYHC9-y0":"Typparameter, die ein Aufruf einsetzt und die in den Typen der Parameter und des Rückgabewerts verwendet werden: <code>T</code> für <code>fn first&lt;T&gt;(items: T[]): T</code>.",
+"mKBFauduTlZzOeSJhQTckY":"Behandelt passende Fehler in einem try-Block, einem Funktionsaufruf oder bei Aufrufen von Methoden eines Typs oder Modells. Der nächstgelegene passende Handler läuft zuerst. Der gebundene Fehler stellt seinen Typ, seine Meldung, seinen Ort, seinen Status, seine Ursache, die Aufrufe, durch die er nach oben kam, und eigene Felder bereit. Ein bloßes throw reicht ihn an den nächsten umschließenden Handler weiter.",
 "md-OlozpCfVDSsYvp251i_":"Argumente können benannt werden: <code>@graph(…, grid: …, open: …)</code>.",
 "mfPNTljZT6PQXXQZfupY62":"Die einzig erlaubten Werte: <code>gb, ie</code> oder <code>['gb', 'ie']</code>.",
 "mn_k9xTvzupn29_Bld_Ech":"<a href=\"#cmd-uuid\">@uuid</a>",

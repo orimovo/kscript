@@ -69,6 +69,7 @@
 "YciwiHMuUJ6B4dLyuBLhq6":"次はどこへ · KScript ドキュメント",
 "YlUDqk9JUXlMWjkOkKJVs2":"入力の受け付け · KScriptドキュメント",
 "YpsQgUHwIA-8_ejHVETFWz":"このページでは、KScript を10分で一通り確認できます。例は <code>.kscript</code> 形式で示され、それぞれ XML に切り替えることもできます。両者は同じ言語です。いずれかをファイルに保存して実行し、内容を変更して結果を確かめてください。お使いのコンピューターで <code>kscript docs</code> を使うと、例に <strong>Run</strong> ボタンが表示され、同じことをワンクリックで行えます。",
+"Zz5aJa19EWuCNjevCs2MqO":"<code>throw</code> は型を持つエラー (ここでは <code>Validation</code>) で処理を止め、<code>catch</code> がそれを受け止めるので、スクリプトは続けて動きます。捕まえたエラーには、何が起きたかが入っています。<code>type</code>、<code>message</code>、投げられた場所などです。型ごとの捕捉、<code>finally</code>、独自のエラー型、KScript に組み込まれたすべての型については <a href=\"../../guide/handling-errors.html\">エラー</a> で説明します。",
 "_t5XmsJHpn4VuH1tX1vu_h":"<a href=\"../../guide/getting-started/packages.html\">パッケージ</a>",
 "_wHlP7eGOEtLZPs7zboF5d":"次はどこへ",
 "a5fgMbeUn6xTSm_SCQHQdM":"<a class=\"prev\" href=\"../../guide/getting-started/decisions-and-loops.html\"><span>前へ</span>判断とループ</a><a class=\"next\" href=\"../../guide/getting-started/errors.html\"><span>次へ</span>エラー</a>",
@@ -85,6 +86,7 @@
 "hF08ZNbBVgq9yEdNwM3UXG":"判断と繰り返し",
 "hHlwZS8oJ92Z-YZPFpefyy":"<a href=\"../../guide/getting-started/asking-for-input.html\">入力を求める</a>",
 "iDbqzIelx3HIicW5OoZtpx":"<a href=\"../guide/getting-started/errors.html\">エラー</a>",
+"jvex5PiDEwJ8b-va3HfOAE":"<code>throw</code> は型を持つエラー (ここでは <code>Validation</code>) で処理を止め、<code>catch</code> がそれを受け止めるので、スクリプトは続けて動きます。捕まえたエラーには、何が起きたかが入っています。<code>type</code>、<code>message</code>、投げられた場所などです。型ごとの捕捉、<code>finally</code>、独自のエラー型、KScript に組み込まれたすべての型については <a href=\"../guide/handling-errors.html\">エラー</a> で説明します。",
 "kLt-23Uhk1ydJgIzNSsyzX":"はじめに",
 "kbIbWxNAD4zBOmocpfLsr8":"フォルダーのメインスクリプトは、名前を指定せずに実行されます。<code>main.kscript</code> と呼ぶと、<code>kscript run</code>(または単に <code>kscript</code>)でそれが実行されます:",
 "l4JLOIZ0S8C2-ly4EpPF-h":"<a href=\"#decisions-and-loops\">条件分岐と繰り返し</a>",
@@ -114,5 +116,6 @@
 "woaqEEC372m-Bxy7s1HvVo":"リストは<code>[1, 2, 3]</code>、マップは<code>{ name: 'Joan', age: 82 }</code>と書きます。すべての値にはメソッドがあり、<code>-&gt;</code>で呼び出します。",
 "xv1K2B7dyBUao0gaY18_6W":"<a href=\"../../guide/getting-started/decisions-and-loops.html\" aria-current=\"page\">判断と繰り返し</a>",
 "y0R2R5H3_N5cGAsZuaKChH":"<a href=\"../guide/language.html\">言語</a>:言語全体を詳しく説明しています。",
-"z-Q5FJzjRNCiAv8uERL4SP":"<a href=\"../../guide/getting-started/the-kscript-format-and-xml.html\">.kscript形式とXML</a>"
+"z-Q5FJzjRNCiAv8uERL4SP":"<a href=\"../../guide/getting-started/the-kscript-format-and-xml.html\">.kscript形式とXML</a>",
+"zT0Ov_vIZfHN9oLYxeLZPn":"throw は型を持つエラー (ここでは Validation ) で処理を止め、catch がそれを受け止めるので、スクリプトは続けて動きます。捕まえたエラーには、何が起きたかが入っています。型 、メッセージ …"
 }

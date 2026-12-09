@@ -3,6 +3,7 @@
 "GM6ip1fOnRM1CVXRW6cfDA":"<a class=\"prev\" href=\"../guide/types/ideas-for-later.html\"><span>前へ</span>今後のアイデア</a><a class=\"next\" href=\"../guide/extending/introduction.html\"><span>次へ</span>はじめに</a>",
 "Og--hE4ycGXT4d2ONZGz5c":"<strong>拡張が適用される場所。</strong> ファイル内の <code>extend</code> ブロックは、そのファイル内と、それをインポートするすべてのファイルに適用されます。プロジェクト(<code>kscript.json</code> を含むフォルダー)では、<code>extensions/</code> フォルダー内のすべてのファイルが、インポートなしでプロジェクト内のすべてのスクリプト、テスト、ページに適用されます。たとえば型ごとに 1 ファイルなど、好きなように分割できます:",
 "QQhLaseJXEchX2SXW2Yqrx":"<code>kscript make extension date --methods api_date,is_payday</code> は、開始点として <code>extensions/date.kscript</code> を書き込みます。別の場所に保存するには、既定のフォルダーを置き換える形で <code>kscript.json</code> にフォルダーまたはグロブを列挙します: <code>&quot;extensions&quot;: [&quot;extensions&quot;, &quot;shared/**/*.kscript&quot;]</code>。同じ型に同じメソッドを追加する 2 つの拡張ファイルはエラーになり、両方のファイル名が示されます。スクリプト自身の <code>extend</code>(またはインポートされたもの)は、プロジェクトのものより優先されます。",
+"R37hLyycIFD6xxUQZaBBjf":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>前へ</span>型の拡張</a><a class=\"next\" href=\"../../guide/handling-errors.html\"><span>次へ</span>エラー</a>",
 "S8y7ba3HM-MbI-id7PafgH":"extend は、組み込みの型や独自の型に独自のメソッドを追加します。内部では、各 fn がメソッドになり、$this はそれが呼び出された値を表します：",
 "WPdBvXDRwcILEXkv4ZJykF":"メソッドは、その型に既にある名前を付けることはできません。そのため、綴り誤りや名前の衝突によって組み込みメソッドの動作が変わることはありません。意図的に置き換えるには <code>override</code> と書きます:",
 "WWRjiJVqvyz2lxG5aJ3VEu":"型の拡張",

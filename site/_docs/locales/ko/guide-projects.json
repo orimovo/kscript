@@ -235,7 +235,6 @@
 "njTTEsuJ4d18XjIqOWlZvE":"<a href=\"../../guide/projects/introduction.html\" aria-current=\"page\">소개</a>",
 "npeF1myd_LpAkS79DChwLK":"<code>queue</code>은 작업이 기다리는 연결, 워커가 확인하는 큐, 그리고 실패한 작업을 보관하는 기간을 지정합니다 (<a href=\"../../guide/queues.html#connections-and-drivers\">큐와 작업</a> 참조).",
 "ob5ZO3HumLzoTYTaeppU2I":"<a href=\"#where-a-container-keeps-its-data\">컨테이너가 데이터를 보관하는 위치</a>",
-"obyPCSwGSsrtY0H8BzeHUe":"Errors/payment-failed.kscript.",
 "oqc0Tn6jT_EbDzWGmz5s5F":"<code>config</code>에는 앱 자체 설정이 들어 있으며, <code>$config</code>로 읽습니다. <code>kscript.json</code> 옆의 <code>kscript.&lt;env&gt;.json</code>과 <code>config.kscript</code>는 그 위에 덮어씁니다(<a href=\"../guide/language.html#settings-config\">설정</a> 참고).",
 "p5PQoIgeb6LkxS5vxWILSx":"만드는 것:",
 "pC0ET_5xkwpTiUE--xYE87":"Isolink 데스크톱 세션을 열고 스페이스와 레코드를 다룹니다",

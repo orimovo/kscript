@@ -8,6 +8,7 @@
 "D6CI98zqhB9ymuoYWFdkT2":"<a href=\"../guide/extending.html\" aria-current=\"page\">Estendere i tipi</a>",
 "IL78g5xjNKOM_KlKmS_PG6":"<a href=\"../guide/extending/introduction.html\">Introduzione</a>",
 "XTMukIQAMY0VvLHQ6fnnB1":"Estendere i tipi",
+"XlehxPvgUfGhKtuflkVuLf":"<a class=\"prev\" href=\"../../guide/extending.html\"><span>Precedente</span>Estendere i tipi</a><a class=\"next\" href=\"../../guide/handling-errors.html\"><span>Successivo</span>Errori</a>",
 "Y-nlrIpamLHTR2bS0CaH3z":"<strong>Dove si applicano le estensioni.</strong> I blocchi <code>extend</code> di un file si applicano in quel file e in ogni file che lo importa. In un progetto (una cartella con <code>kscript.json</code>), ogni file nella cartella <code>extensions/</code> si applica a ogni script, test e pagina del progetto, senza bisogno di import. Dividile come preferisci, per esempio un file per tipo:",
 "_W5pMwPaJO_OqkPOoVeyCX":"L'editor completa e controlla i metodi di estensione solo dove si applicano: in un file che non li dichiara, non importa e (tramite il progetto) non riceve <code>-&gt;api_date()</code> sulle date, <code>@today()-&gt;api_date()</code> è ancora un metodo sconosciuto. Al passaggio del mouse compaiono la documentazione del metodo <code>///</code> e il file che lo aggiunge, e andare alla definizione apre quel file.",
 "iWLu8ILVY8TW2t2Hh3F7Nz":"<code>extend</code> aggiunge i tuoi metodi a un tipo, integrato o tuo. Dentro, ogni <code>fn</code> è un metodo, e <code>$this</code> è il valore su cui viene chiamato:",

@@ -160,6 +160,7 @@
 "LvwwUX1yB1KoRt_9Ab7NoU":"<a href=\"#el-kscript\"><span class=\"f-xml\">&lt;kscript&gt;</span><span class=\"f-ks\">.kscript 파일</span></a>",
 "M0sm35FwAUFGwQsn7Dt3Xg":"로캘에 맞는 금액 표시입니다. @format_currency(9.5, 'EUR')은 en에서는 €9.50, fr에서는 9,50 €입니다.",
 "M5nZM5AvZIyZMaChcRk-3V":"<a href=\"#elements\">요소 44개<span class=\"f-xml\">요소</span><span class=\"f-ks\">구문</span></a><a href=\"#commands\">명령 32개</a><a href=\"#methods\">메서드 289개</a><a href=\"#variables\">변수 7개</a>",
+"MAwCcnmcVVuzNwkPgYExnJ":"try 블록, 함수 호출, 또는 타입이나 모델의 메서드 호출에서 맞는 오류를 처리해요. 맞는 핸들러 중 가장 가까운 것이 먼저 실행돼요. 바인딩된 오류에서 타입, 메시지, 위치, 상태 코드, 원인, 오류가 거쳐 올라온 호출, 사용자 정의 필드를 읽을 수 있어요. 값 없는 throw는 오류를 바깥쪽의 다음 핸들러로 넘겨요.",
 "MGYPXccvhbcxOBzb4ltXOE":"허용되는 가장 큰 값이에요. 숫자, 날짜, 또는 텍스트나 리스트의 길이를 쓸 수 있어요.",
 "M_KI1INPBl7LHJIP_a50-T":"<span class=\"f-xml\">&lt;type&gt;이 검사하는 규칙입니다. 테스트가 참이어야 합니다. 다른 타입 하나로 만든 타입에서 값은 <code>$value</code>입니다. 필드가 있는 타입에서 각 필드는 변수(<code>$end &gt; $start</code>)입니다. 실패한 규칙은 모두 메시지와 함께 보고됩니다.</span><span class=\"f-ks\">타입이 검사하는 규칙입니다. 테스트가 참이어야 합니다. 다른 타입 하나로 만든 타입에서 값은 <code>$value</code>입니다. 필드가 있는 타입에서 각 필드는 변수(<code>$end &gt; $start</code>)입니다. 실패한 규칙은 모두 메시지와 함께 보고됩니다.</span>",
 "MaS-TDCYihGBcI-qLi7czT":"<a href=\"#el-translations\"><span class=\"f-xml\">&lt;translations&gt;</span><span class=\"f-ks\">translations</span></a>",
