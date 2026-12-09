@@ -8,7 +8,6 @@
 "2vnZdCWFdoryfFUCEvNjdQ":"<strong>KScript: Esegui debug dello script</strong>",
 "3SF0dMDYjjshJAnNVczO7a":"Modificale nelle impostazioni di VS Code (<code>Ctrl+,</code>), oppure in <code>.vscode/settings.json</code> per un solo progetto. Le regole di lint e formattazione usate da un progetto si trovano invece in <a href=\"../reference/settings.html\">kscript.json</a>, così tutti nel progetto usano le stesse.",
 "3sa8vcZKqre5jrbuR9litG":"<strong>KScript: Format Project</strong>",
-"41RObjh4lXs38XObt8TGC8":"L'eseguibile <code>kscript</code> che avvia il language server. Lascia vuoto per usare KScript installato (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, poi il tuo <code>PATH</code>). Funziona anche un <code>KScript.dll</code> da una build dai sorgenti (eseguito con <code>dotnet</code>). <code>~</code> e <code>${env:NAME}</code> vengono espansi.",
 "5LFXalAfEipGVTnyLmvUOF":"Ricarica i tipi nella vista <strong>Make</strong>, da <code>kscript make --list --output json</code>. Usalo dopo aver aggiunto al progetto un tuo modello.",
 "8J4T5x12tpuQXOClc7Hio6":"Controlla KScript nelle pagine <code>.html</code> e <code>.md</code> (siti eseguiti con <code>kscript serve</code>). Una tra <code>auto</code> (controlla i file .html e .md nelle cartelle che sembrano un sito kscript serve (_components/, _layout.html, _layouts/ o kscript.json)), <code>always</code> (controlla sempre i file .html e .md), <code>never</code> (controlla solo gli script KScript).",
 "8d3r0G-ldGNZTdmrLDWPl9":"<strong>KScript: Mostra output del language server</strong>",
@@ -47,6 +46,7 @@
 "pm1o_IAhOh0awnzLGTmQ8s":"Ogni comando e impostazione dell'estensione KScript per VS Code, con le relative chiavi e i valori predefiniti.",
 "sO3Yi9Kf-nv9QGTXZnRM_L":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Previous</span>Direttive e handler di pagina</a><a class=\"next\" href=\"../reference/environment.html\"><span>Next</span>Variabili d'ambiente</a>",
 "sU0za5j_HCehji7Xl_1p4S":"<strong>KScript: Riavvia language server</strong>",
+"tbv2Pq3VxXxACV_DoTnB7R":"L'eseguibile <code>kscript</code> che avvia il language server. Lascia vuoto per usare il KScript installato (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, poi il tuo <code>PATH</code>). Funziona anche un kscript compilato dai sorgenti. <code>~</code> e <code>${env:NAME}</code> vengono espansi.",
 "uOPrybscALGl2elrifFtXd":"<strong>KScript: Run Project (main.kscript)</strong>",
 "xq-LHmJaenBz0GlkKUmx0O":"Apre il pannello <strong>KScript Docs</strong> nella barra delle attività, che cerca in questa documentazione mentre scrivi. Fai clic su un risultato per aprirne la pagina in una scheda, con ogni esempio eseguibile. <strong>Cmd+clic</strong> (<strong>Ctrl+clic</strong>) su un elemento integrato come <code>Shape</code>, <code>echo</code> o <code>-&gt;count</code> mostra invece la sua documentazione in un popup accanto alla parola, con <strong>Open full page</strong> per la stessa scheda."
 }

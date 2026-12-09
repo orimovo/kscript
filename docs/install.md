@@ -2,7 +2,7 @@
 
 ## Introduction
 
-KScript is one program, `kscript`, that runs scripts, serves sites, checks code and builds apps. It is a native program, so it doesn't need .NET or anything else installed first. An install script picks the right build for your computer and puts it on your PATH.
+KScript is one program, `kscript`, that runs scripts, serves sites, checks code and builds apps. It is a native program, so it doesn't need anything else installed first. An install script picks the right build for your computer and puts it on your PATH.
 
 ## Installing
 
@@ -218,18 +218,7 @@ The `kscript-runtime-<platform>` archives are what [`kscript compile`](compile.m
 
 ### Building from source
 
-To build kscript yourself, you need the .NET 10 SDK and a C++ toolchain for Native AOT: `clang` and `zlib1g-dev` on Linux, Xcode on macOS, or Visual Studio's C++ tools on Windows. Then publish for your platform:
-
-```sh
-dotnet publish KScriptApp -c Release -r osx-arm64 -p:PublishAot=true -o out    # every command
-```
-
-That builds the whole of kscript as one binary, named `KScript`. To lay it out as a release does, publish `KScriptLean` too, then name it `kscript` and the first one `kscript-full`:
-
-```sh
-dotnet publish KScriptLean -c Release -r osx-arm64 -p:PublishAot=true -o lean   # plain scripts
-mv out/KScript out/kscript-full && cp lean/KScriptLean out/kscript
-```
+To build kscript yourself, see [Working on KScript](contributing.md#building-from-source).
 
 ## Running scripts
 
@@ -244,7 +233,7 @@ The exit code is 0, the code given to `exit`, or 3 when the script stops with an
 
 ## The JIT runtime
 
-The kscript you install is compiled ahead of time, which is why it starts in milliseconds and needs no .NET. What that build can't do is compile a script's busy loops and functions to machine code as it runs, which makes loops and number work several times faster, and tight loops over numbers many times faster. Each release also ships the same kscript as a .NET program that can: the JIT runtime (the `kscript-runtime-<platform>` archive, which [`kscript compile`](compile.md) also builds programs from).
+The kscript you install is compiled ahead of time, which is why it starts in milliseconds and needs nothing else installed. What that build can't do is compile a script's busy loops and functions to machine code as it runs, which makes loops and number work several times faster, and tight loops over numbers many times faster. Each release also ships the same kscript in a form that can: the JIT runtime (the `kscript-runtime-<platform>` archive, which [`kscript compile`](compile.md) also builds programs from).
 
 `kscript serve` runs on the JIT runtime. The first time, kscript downloads the one for its own version, checks it against the release's `SHA256SUMS` and keeps it in `~/.kscript/runtimes` (`%LOCALAPPDATA%\kscript\runtimes` on Windows), saying so in one line. Then the runtime serves in its place, with the same arguments, folder, environment and terminal, so Ctrl+C, `docker stop` and the exit code work as before. When the runtime can't be downloaded, such as offline or in a kscript you built yourself, the server runs in the installed kscript and says why in one line.
 
@@ -270,7 +259,7 @@ The flag wins over the variable, and the variable over kscript.json.
 RUN kscript version jit
 ```
 
-A kscript built with `dotnet build` or `dotnet run` has the JIT compiler already, and never hands over.
+A kscript built from source has the JIT compiler already, and never hands over.
 
 ## Reading the docs
 
