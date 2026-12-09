@@ -247,12 +247,12 @@ namespace KScript.Runtime
             // password(upper, not common): a flag is a bare word, as in a call.
             ParseResult parsed = ExpressionParser.ParseExpression("{" + TypeText.WithFlagValues(text) + "}");
             if (!parsed.Success || parsed.Root is not MapNode map) return null;
-            var options = new Dictionary<string, object>(StringComparer.Ordinal);
+            var options = new ScriptMap(StringComparer.Ordinal);
             foreach (MapEntryNode entry in map.Entries)
             {
                 if (entry.Key == "rates" && entry.Value is MapNode rates)
                 {
-                    var table = new Dictionary<string, object>(StringComparer.Ordinal);
+                    var table = new ScriptMap(StringComparer.Ordinal);
                     foreach (MapEntryNode currency in rates.Entries)
                     {
                         object rate = TypeRules.PlainValue(currency.Value);

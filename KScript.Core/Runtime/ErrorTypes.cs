@@ -122,11 +122,11 @@ namespace KScript.Runtime
         public KScriptException Create(Interpreter interpreter, IReadOnlyList<object> args, IReadOnlyDictionary<string, object> named)
         {
             args ??= Array.Empty<object>();
-            named ??= new Dictionary<string, object>();
+            named ??= new ScriptMap();
             if (args.Count > 1) throw new KScriptException($"{Name}() takes its fields by name, such as {Name}({Example()}), and at most one message.", ErrorTypes.Argument);
             string message = args.Count == 1 ? Values.ToStr(args[0]) : null;
             object cause = null;
-            var fields = new Dictionary<string, object>(StringComparer.Ordinal);
+            var fields = new ScriptMap(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> pair in named)
             {
                 if (pair.Key == "message") message = pair.Value == null ? null : Values.ToStr(pair.Value);
@@ -145,7 +145,7 @@ namespace KScript.Runtime
                 catch (KScriptException ex) when (ex.Type == "Shape")
                 {
                     var problems = (List<object>)ex.Fields["problems"];
-                    string lines = string.Concat(problems.Cast<Dictionary<string, object>>().Select(p =>
+                    string lines = string.Concat(problems.Cast<ScriptMap>().Select(p =>
                         $"\n  {Values.ToStr(p["path"]).Replace("$.", string.Empty)}: {p["message"]}"));
                     throw new KScriptException($"{Name}() was given fields that don't fit it:{lines}"
                         + (shape.Fields.Count > 0 ? $"\nIts fields are: {string.Join(", ", shape.Fields.Select(f => f.Name + (f.Optional ? "?" : string.Empty) + ": " + f.Type))}." : $"\n{Name} has no fields."), ErrorTypes.Argument);
@@ -156,7 +156,7 @@ namespace KScript.Runtime
             {
                 null => null,
                 ErrorValue e => e.Exception,
-                Dictionary<string, object> map => ErrorTypes.FromMap(map),
+                ScriptMap map => ErrorTypes.FromMap(map),
                 string text => new KScriptException(text),
                 _ => throw new KScriptException($"The cause of a {Name} is an error, such as $err in a catch, not {Values.Describe(cause)}.", ErrorTypes.Argument),
             };
@@ -222,7 +222,7 @@ namespace KScript.Runtime
             }
         }
 
-        private List<object> FieldList() => Fields.Fields.Select(f => (object)new Dictionary<string, object>
+        private List<object> FieldList() => Fields.Fields.Select(f => (object)new ScriptMap
         {
             ["name"] = f.Name,
             ["type"] = f.Type.ToString(),
@@ -249,7 +249,7 @@ namespace KScript.Runtime
     /// (<c>$e.type</c>, <c>$e.message</c>, <c>$e.status</c>, <c>$e.cause</c>, its fields), so it prints and converts to
     /// JSON like one, and it remembers the error so <c>throw $e</c> rethrows it unchanged.
     /// </summary>
-    public sealed class ErrorValue : Dictionary<string, object>
+    public sealed class ErrorValue : ScriptMap
     {
         internal ErrorValue(KScriptException exception) : base(StringComparer.Ordinal) => Exception = exception;
 
@@ -441,7 +441,7 @@ namespace KScript.Runtime
         public static int? StatusOf(KScriptException ex) => TypeOf(ex)?.Status;
 
         /// <summary>An error made again from a map like the ones <see cref="KScriptException.ToValue"/> gives.</summary>
-        internal static KScriptException FromMap(Dictionary<string, object> map)
+        internal static KScriptException FromMap(ScriptMap map)
         {
             string type = map.TryGetValue("type", out object t) && t != null ? Values.ToStr(t) : Root;
             string message = map.TryGetValue("message", out object m) && m != null ? Values.ToStr(m) : type;

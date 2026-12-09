@@ -53,7 +53,7 @@ namespace KScript.Runtime
             m.Field("host", S, "The host name, in lower case: example.com.", (t, _) => Part(t, "host"), Let + "<echo>{ $x.host }</echo>");
             m.Field("port", N, "The port: the one written, or the scheme's usual one (443 for https).", (t, _) => Part(t, "port"), Let + "<echo>{ $x.port }</echo>");
             m.Field("path", S, "The path, starting with /: /docs/start.", (t, _) => Part(t, "path"), Let + "<echo>{ $x.path }</echo>");
-            m.Field("query", M, "The query string as a map: ?page=2&q=cats gives { page: '2', q: 'cats' }.", (t, _) => new Dictionary<string, object>((Dictionary<string, object>)Part(t, "query")),
+            m.Field("query", M, "The query string as a map: ?page=2&q=cats gives { page: '2', q: 'cats' }.", (t, _) => new ScriptMap((ScriptMap)Part(t, "query")),
                 Let + "<echo>{ $x.query }</echo>");
             m.Field("fragment", S, "The part after #, without it.", (t, _) => Part(t, "fragment"), Let + "<echo>{ $x.fragment }</echo>");
             m.Field("origin", S, "The scheme, host and any port written: https://example.com.", (t, _) => Part(t, "origin"), Let + "<echo>{ $x.origin }</echo>");
@@ -67,8 +67,8 @@ namespace KScript.Runtime
                 }
                 if (c.Arg(1, "query") is object q)
                 {
-                    var values = new Dictionary<string, object>((Dictionary<string, object>)Part(t, "query"));
-                    foreach (var kv in (Dictionary<string, object>)Values.Unwrap(q))
+                    var values = new ScriptMap((ScriptMap)Part(t, "query"));
+                    foreach (var kv in (ScriptMap)Values.Unwrap(q))
                     {
                         if (kv.Value == null) values.Remove(kv.Key);
                         else values[kv.Key] = Values.ToStr(kv.Value);
@@ -90,7 +90,7 @@ namespace KScript.Runtime
                 else if (q is List<object> keys)
                 {
                     var remove = keys.Select(Values.ToStr).ToHashSet(StringComparer.Ordinal);
-                    query = QueryText(((Dictionary<string, object>)Part(t, "query")).Where(kv => !remove.Contains(kv.Key)));
+                    query = QueryText(((ScriptMap)Part(t, "query")).Where(kv => !remove.Contains(kv.Key)));
                 }
                 if (Values.Unwrap(c.Arg(1, "fragment")) is true) fragment = string.Empty;
                 return Make(start + path + query + fragment);
@@ -123,14 +123,14 @@ namespace KScript.Runtime
             string userInfo = at >= 0 ? authority.Substring(0, at + 1) : string.Empty;
             string hostPort = (at >= 0 ? authority.Substring(at + 1) : authority).ToLowerInvariant();
             string text = scheme + "://" + userInfo + hostPort + (rest < 0 ? string.Empty : s.Substring(rest));
-            var query = new Dictionary<string, object>();
+            var query = new ScriptMap();
             foreach (string pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = pair.IndexOf('=');
                 string key = Uri.UnescapeDataString((eq < 0 ? pair : pair.Substring(0, eq)).Replace('+', ' '));
                 query[key] = eq < 0 ? string.Empty : Uri.UnescapeDataString(pair.Substring(eq + 1).Replace('+', ' '));
             }
-            return (new NativeText("url", text, new Dictionary<string, object>
+            return (new NativeText("url", text, new ScriptMap
             {
                 ["scheme"] = scheme,
                 ["host"] = uri.IdnHost,

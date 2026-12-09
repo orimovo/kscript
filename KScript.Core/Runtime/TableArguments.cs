@@ -52,12 +52,12 @@ namespace KScript.Runtime
             List<(string Heading, string Key)> cols = Values.Unwrap(columns) switch
             {
                 null => null,
-                Dictionary<string, object> map => map.Select(kv => (kv.Key, Values.ToStr(kv.Value))).ToList(),
+                ScriptMap map => map.Select(kv => (kv.Key, Values.ToStr(kv.Value))).ToList(),
                 List<object> keys => keys.Select(k => (Values.ToStr(k), Values.ToStr(k))).ToList(),
                 _ => throw fail("columns should be a list of keys ['name', 'age'] or a map from heading to key { Name: 'name' }.", "columns"),
             };
             object firstRow = Values.Unwrap(list.FirstOrDefault());
-            if (cols == null && firstRow is Dictionary<string, object> first) cols = first.Keys.Select(k => (k, k)).ToList();
+            if (cols == null && firstRow is ScriptMap first) cols = first.Keys.Select(k => (k, k)).ToList();
 
             var table = new TableArguments();
             int skip = 0;
@@ -75,8 +75,8 @@ namespace KScript.Runtime
             {
                 table.Cells.Add(Values.Unwrap(row) switch
                 {
-                    Dictionary<string, object> m when cols != null => cols.Select(c => Path(m, c.Key)).ToList(),
-                    Dictionary<string, object> m => m.Values.ToList(),
+                    ScriptMap m when cols != null => cols.Select(c => Path(m, c.Key)).ToList(),
+                    ScriptMap m => m.Values.ToList(),
                     List<object> l => l.ToList(),
                     _ => new List<object> { row },
                 });
@@ -120,13 +120,13 @@ namespace KScript.Runtime
         }
 
         /// <summary>A value from a map by key, or by a dotted path such as address.city.</summary>
-        private static object Path(Dictionary<string, object> map, string key)
+        private static object Path(ScriptMap map, string key)
         {
             if (map.TryGetValue(key, out object v)) return v;
             object at = map;
             foreach (string part in key.Split('.'))
             {
-                if (Values.Unwrap(at) is Dictionary<string, object> m && m.TryGetValue(part, out object next)) at = next;
+                if (Values.Unwrap(at) is ScriptMap m && m.TryGetValue(part, out object next)) at = next;
                 else return null;
             }
             return at;

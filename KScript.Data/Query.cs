@@ -294,7 +294,7 @@ namespace KScript.Data
         public object Aggregate(CallContext call, string function, string column)
         {
             SqlColumn c = ColumnNamed(column, $" for ->{function.ToLowerInvariant()}()");
-            List<Dictionary<string, object>> rows = Database.Rows(call.Interpreter, Aggregate(new SqlCall(function, c)), Table);
+            List<ScriptMap> rows = Database.Rows(call.Interpreter, Aggregate(new SqlCall(function, c)), Table);
             object raw = rows.Count == 0 ? null : rows[0].Values.FirstOrDefault();
             if (raw is DBNull) raw = null;
             if (function == "SUM") return raw == null ? 0.0 : Convert.ToDouble(raw, CultureInfo.InvariantCulture);
@@ -308,7 +308,7 @@ namespace KScript.Data
         /// A total for each group of <c>->group_by()</c>: <c>{ open: 3, paid: 5 }</c>, keyed by each group's value (an
         /// empty value is ''), and a map in a map for each further column. COUNT has no column.
         /// </summary>
-        public Dictionary<string, object> Grouped(CallContext call, string function, string column)
+        public ScriptMap Grouped(CallContext call, string function, string column)
         {
             Dialect d = Database.Dialect;
             SqlColumn c = column == null ? null : ColumnNamed(column, $" for ->{Method(function)}()");
@@ -334,10 +334,10 @@ namespace KScript.Data
                 w.Append(" GROUP BY ").Append(groups).Append(" ORDER BY ").Append(groups);
                 statement = w.Build();
             }
-            var result = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (Dictionary<string, object> row in Database.Rows(call.Interpreter, statement, Table))
+            var result = new ScriptMap(StringComparer.Ordinal);
+            foreach (ScriptMap row in Database.Rows(call.Interpreter, statement, Table))
             {
-                Dictionary<string, object> at = result;
+                ScriptMap at = result;
                 for (int i = 0; i < GroupBy.Count; i++)
                 {
                     object raw = row[GroupBy[i].Name];
@@ -348,9 +348,9 @@ namespace KScript.Data
                         at[key] = Total(call, function, c, row["v"]);
                         break;
                     }
-                    if (at.GetValueOrDefault(key) is not Dictionary<string, object> inner)
+                    if (at.GetValueOrDefault(key) is not ScriptMap inner)
                     {
-                        inner = new Dictionary<string, object>(StringComparer.Ordinal);
+                        inner = new ScriptMap(StringComparer.Ordinal);
                         at[key] = inner;
                     }
                     at = inner;
@@ -382,7 +382,7 @@ namespace KScript.Data
 
         public object Value(CallContext call, string column) => Taking(1).Pluck(call, column).FirstOrDefault();
 
-        public Dictionary<string, object> Paginate(CallContext call, int perPage, int page)
+        public ScriptMap Paginate(CallContext call, int perPage, int page)
         {
             if (perPage < 1) throw new KScriptException("->paginate() needs per_page of 1 or more.", ErrorTypes.Argument);
             if (page < 1) page = 1;
@@ -392,7 +392,7 @@ namespace KScript.Data
             long skip = (long)(page - 1) * perPage;
             List<object> items = skip > int.MaxValue ? new List<object>() : Taking(perPage).Skipping((int)skip).Get(call);
             int from = items.Count == 0 ? 0 : (int)skip + 1;
-            return new Dictionary<string, object>(StringComparer.Ordinal)
+            return new ScriptMap(StringComparer.Ordinal)
             {
                 ["items"] = items,
                 ["page"] = (double)page,
@@ -405,7 +405,7 @@ namespace KScript.Data
             };
         }
 
-        public Dictionary<string, object> CursorPaginate(CallContext call, int perPage, object after, string key, bool descending)
+        public ScriptMap CursorPaginate(CallContext call, int perPage, object after, string key, bool descending)
         {
             if (perPage is < 1 or > 1000) throw call.Error("per_page must be between 1 and 1000.", ErrorTypes.Argument);
             key ??= Model?.Key ?? throw call.Error("Specify a unique, non-null key column for cursor pagination.", ErrorTypes.Argument);
@@ -415,15 +415,15 @@ namespace KScript.Data
             if (after != null)
                 query = query.And(new SqlBinary(descending ? "<" : ">", column, new SqlValue(after, column.Column)));
             List<object> items = query.Get(call);
-            if (items.Any(item => item is not Dictionary<string, object> row || row.GetValueOrDefault(key) == null))
+            if (items.Any(item => item is not ScriptMap row || row.GetValueOrDefault(key) == null))
                 throw call.Error($"Cursor key '{key}' must have a value on every row.", ErrorTypes.Argument);
             bool more = items.Count > perPage;
             if (more) items.RemoveAt(perPage);
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["items"] = items,
                 ["has_more"] = more,
-                ["next"] = more ? ((Dictionary<string, object>)items[^1])[key] : null,
+                ["next"] = more ? ((ScriptMap)items[^1])[key] : null,
             };
         }
 
@@ -539,10 +539,10 @@ namespace KScript.Data
         /// <summary>Inserts rows into a table with no model (a model uses ->create()). Returns how many were added.</summary>
         public double Insert(CallContext call, object rows)
         {
-            List<Dictionary<string, object>> list = rows switch
+            List<ScriptMap> list = rows switch
             {
-                Dictionary<string, object> one => new List<Dictionary<string, object>> { one },
-                List<object> many => many.Select(r => r as Dictionary<string, object> ?? throw new KScriptException($"->insert() needs maps, one per row, but one is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList(),
+                ScriptMap one => new List<ScriptMap> { one },
+                List<object> many => many.Select(r => r as ScriptMap ?? throw new KScriptException($"->insert() needs maps, one per row, but one is {Values.Describe(r)}.", ErrorTypes.Argument)).ToList(),
                 _ => throw new KScriptException($"->insert() needs a map, or a list of maps, but got {Values.Describe(rows)}.", ErrorTypes.Argument),
             };
             if (list.Count == 0) return 0;
@@ -554,7 +554,7 @@ namespace KScript.Data
             });
         }
 
-        public double Upsert(CallContext call, Dictionary<string, object> row, string key)
+        public double Upsert(CallContext call, ScriptMap row, string key)
         {
             key ??= Model?.Key ?? throw call.Error("upsert requires a unique conflict key.", ErrorTypes.Argument);
             ColumnNamed(key, " for upsert");
@@ -614,10 +614,10 @@ namespace KScript.Data
         #endregion
 
         /// <summary>The SQL and its parameters, without running it: <c>->sql()</c>.</summary>
-        public Dictionary<string, object> Describe()
+        public ScriptMap Describe()
         {
             SqlStatement s = SelectStatement();
-            return new Dictionary<string, object>(StringComparer.Ordinal)
+            return new ScriptMap(StringComparer.Ordinal)
             {
                 ["sql"] = s.Text,
                 ["params"] = s.Parameters.Select(Rows.Plain).ToList(),

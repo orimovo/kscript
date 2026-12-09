@@ -24,7 +24,7 @@ internal static class ConfigEvaluation
         });
     }
 
-    internal static Dictionary<string, object> RunScript(KScriptHost host, string path, string environment,
+    internal static ScriptMap RunScript(KScriptHost host, string path, string environment,
         IReadOnlyDictionary<string, string> dotenv)
     {
         Interpreter interpreter = CreateInterpreter(host, dotenv, script: true);
@@ -38,7 +38,7 @@ internal static class ConfigEvaluation
         try
         {
             var call = new CallContext(interpreter, function.Name, new object[] { environment ?? "development" }, module: module);
-            return Values.Unwrap(function.Call(call)) as Dictionary<string, object>
+            return Values.Unwrap(function.Call(call)) as ScriptMap
                 ?? throw new KScriptException("configure(environment) must return a map of settings.", ErrorTypes.Config) { File = path };
         }
         catch (ExitSignal)

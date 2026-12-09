@@ -91,7 +91,7 @@ namespace KScript.Web
                 p.Field(field.Receiver, field.Name, field.Type, field.Description);
 
             p.Command("visit", "path: string, options?: map, bearer?: string", "For tests: renders a page of this project as a browser gets it, the way kscript serve answers it: its routes first (a view: route or a controller, with their middleware), then the file pages under serve.root. `options` takes `headers`, as @api() does (`{ headers: { Cookie: 'guest=abc' } }`), and @acting_as() signs the visit in. `->click('Add')` runs a live handler, `->fill('draft', 'milk')` types into a bound input, and `.text`, `.html` and `->classes('Buy milk')` show the result.",
-                KType.PageVisit, call => PageVisit.Open(call, Values.ToStr(call.Arg(0)), Values.Unwrap(call.Arg(1, "options")) as Dictionary<string, object>, call.Arg(2, "bearer") is object bearer ? Values.ToStr(bearer) : null), "<let name=\"page\" value=\"@visit('/tasks')->fill('draft', 'Buy milk')->click('Add')\" />\n<echo>{ $page.text }</echo>");
+                KType.PageVisit, call => PageVisit.Open(call, Values.ToStr(call.Arg(0)), Values.Unwrap(call.Arg(1, "options")) as ScriptMap, call.Arg(2, "bearer") is object bearer ? Values.ToStr(bearer) : null), "<let name=\"page\" value=\"@visit('/tasks')->fill('draft', 'Buy milk')->click('Add')\" />\n<echo>{ $page.text }</echo>");
             VisitMethod(p, "click", "text: string", "Runs the live on-click handler of the element with this text (or aria-label or title) and redraws its block. Returns the page, so clicks chain.", KType.PageVisit);
             VisitMethod(p, "change", "text: string", "Runs the on-change handler of the input with this label (the text of the <label> around it), such as a checkbox, and redraws its block.", KType.PageVisit);
             VisitMethod(p, "press", "key, in?: string", "Presses a key on the element with on-keydown (the one with this text, label or placeholder, when given in:): press('enter'), press(['ctrl', 's']).", KType.PageVisit);
@@ -137,7 +137,7 @@ namespace KScript.Web
 
             string data = Values.ToJson(call.Arg(1));
             if (data.Length > 4096) throw new KScriptException("A live event payload can contain up to 4,096 characters.", ErrorTypes.Limit);
-            page.LiveEffects.Add(new Dictionary<string, object>
+            page.LiveEffects.Add(new ScriptMap
             {
                 ["name"] = name,
                 ["data"] = Values.ParseJson(data),
@@ -167,7 +167,7 @@ namespace KScript.Web
             string bytes = call.Str(1);
             if (bytes.Length > 12 * 1024 * 1024)
                 throw new KScriptException("A live download can contain up to 12 MiB of base64 text.", ErrorTypes.Limit);
-            page.LiveDownload = new Dictionary<string, object> { ["name"] = name, ["bytes"] = bytes };
+            page.LiveDownload = new ScriptMap { ["name"] = name, ["bytes"] = bytes };
             return null;
         }
 

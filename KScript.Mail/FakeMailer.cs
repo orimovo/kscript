@@ -12,7 +12,7 @@ namespace KScript.Mail
     {
         internal const string Key = "KScript.Mail.fake";
 
-        private readonly List<Dictionary<string, object>> messages = new List<Dictionary<string, object>>();
+        private readonly List<ScriptMap> messages = new List<ScriptMap>();
 
         public string TypeName => KScript.Metadata.KType.FakeMail;
 
@@ -38,9 +38,9 @@ namespace KScript.Mail
             return fake;
         }
 
-        internal Dictionary<string, object> Record(Message message, bool queued)
+        internal ScriptMap Record(Message message, bool queued)
         {
-            Dictionary<string, object> map = message.ToMap(queued);
+            ScriptMap map = message.ToMap(queued);
             lock (messages) messages.Add(map);
             return map;
         }
@@ -84,12 +84,12 @@ namespace KScript.Mail
             }
         }
 
-        private static object Copy(Dictionary<string, object> m) => new Dictionary<string, object>(m, StringComparer.Ordinal);
+        private static object Copy(ScriptMap m) => new ScriptMap(m, StringComparer.Ordinal);
 
         /// <summary>The messages, or only those sent to (or copied to) the address given as the first argument.</summary>
-        private List<Dictionary<string, object>> Matching(CallContext call)
+        private List<ScriptMap> Matching(CallContext call)
         {
-            List<Dictionary<string, object>> all;
+            List<ScriptMap> all;
             lock (messages) all = messages.ToList();
             if (!call.Has(0) || call.Arg(0) == null) return all;
             List<string> wanted = Addresses.Of(call.Arg(0), "to").Select(Addresses.Bare).ToList();
@@ -134,7 +134,7 @@ namespace KScript.Mail
                 case List<object> list:
                     foreach (object item in list) Add(Values.Unwrap(item), field, found);
                     return;
-                case Dictionary<string, object> map when map.TryGetValue("email", out object email) && email != null:
+                case ScriptMap map when map.TryGetValue("email", out object email) && email != null:
                     Add(Values.Unwrap(email), field, found);
                     return;
                 case IKObject obj when obj.TryGetMember("email", out object email) && email != null:

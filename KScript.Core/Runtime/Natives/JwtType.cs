@@ -43,10 +43,10 @@ namespace KScript.Runtime
             m.Field("claims", KType.Map, "The token's claims: { sub, exp, ... }. The signature isn't checked, so don't trust them for sign-in.", (t, _) => Part(t, "claims"),
                 Let + "<echo>{ $x.claims }</echo>");
             m.Field("expires", KType.Date, "When the token expires (its exp claim), or null if it doesn't say.", (t, _) =>
-                ((Dictionary<string, object>)Part(t, "claims")).TryGetValue("exp", out object exp) && exp is double seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds).LocalDateTime : null,
+                ((ScriptMap)Part(t, "claims")).TryGetValue("exp", out object exp) && exp is double seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds).LocalDateTime : null,
                 Let + "<echo>{ $x.expires }</echo>");
             m.Field("is_expired", KType.Bool, "True when its exp claim is in the past.", (t, _) =>
-                ((Dictionary<string, object>)Part(t, "claims")).TryGetValue("exp", out object exp) && exp is double seconds && DateTimeOffset.FromUnixTimeSeconds((long)seconds) < DateTimeOffset.UtcNow,
+                ((ScriptMap)Part(t, "claims")).TryGetValue("exp", out object exp) && exp is double seconds && DateTimeOffset.FromUnixTimeSeconds((long)seconds) < DateTimeOffset.UtcNow,
                 Let + "<echo>{ $x.is_expired }</echo>");
         }
 
@@ -72,7 +72,7 @@ namespace KScript.Runtime
                     return (null, "its header and payload must be base64url JSON");
                 }
             }
-            return (new NativeText("jwt", s, new Dictionary<string, object> { ["header"] = decoded[0], ["claims"] = decoded[1] }), null);
+            return (new NativeText("jwt", s, new ScriptMap { ["header"] = decoded[0], ["claims"] = decoded[1] }), null);
         }
     }
 }

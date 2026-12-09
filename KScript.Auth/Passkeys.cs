@@ -26,7 +26,7 @@ namespace KScript.Auth
             return auth.App.Settings.PasskeyRpId ?? new Uri(origin).IdnHost;
         }
 
-        private static Dictionary<string, object> Account(AuthRequest auth)
+        private static ScriptMap Account(AuthRequest auth)
         {
             var sessionUser = auth.SessionUser;
             if (sessionUser != null && auth.Users.Record(UserStore.IdOf(sessionUser, "Passkeys")) != null)
@@ -37,7 +37,7 @@ namespace KScript.Auth
         public static List<object> List(AuthRequest auth)
         {
             string rp = RelyingParty(auth), user = UserStore.IdOf(Account(auth), "Passkeys");
-            return auth.App.PasskeyStore.ForUser(rp, user).Select(key => (object)new Dictionary<string, object>
+            return auth.App.PasskeyStore.ForUser(rp, user).Select(key => (object)new ScriptMap
             {
                 ["id"] = key.Id, ["created_at"] = key.Created, ["last_used_at"] = key.LastUsed, ["synced"] = key.BackupEligible,
             }).ToList();
@@ -64,10 +64,10 @@ namespace KScript.Auth
         /// </summary>
         internal static string SignupName(string body)
         {
-            Dictionary<string, object> map;
+            ScriptMap map;
             try
             {
-                map = Values.ParseJson(string.IsNullOrWhiteSpace(body) ? "{}" : body) as Dictionary<string, object>;
+                map = Values.ParseJson(string.IsNullOrWhiteSpace(body) ? "{}" : body) as ScriptMap;
             }
             catch (KScriptException)
             {
@@ -131,12 +131,12 @@ namespace KScript.Auth
                 string options = action == "login"
                     ? fido.GetAssertionOptions(new GetAssertionOptionsParams { UserVerification = UserVerificationRequirement.Required }).ToJson()
                     : RegisterOptions(fido, store, rp, userId, user, signupName);
-                auth.App.Challenges.Put(binding, new Dictionary<string, object> { ["options"] = options, ["expires"] = AuthApp.Now() + Lifetime });
+                auth.App.Challenges.Put(binding, new ScriptMap { ["options"] = options, ["expires"] = AuthApp.Now() + Lifetime });
                 auth.App.Wrote();
                 return options;
             }
 
-            Dictionary<string, object> ceremony = auth.App.Challenges.Take(binding);
+            ScriptMap ceremony = auth.App.Challenges.Take(binding);
             string pending = ceremony != null && ceremony.GetValueOrDefault("expires") is double ends && ends > AuthApp.Now()
                 ? AuthApp.Text(ceremony.GetValueOrDefault("options")) : null;
             if (pending == null) throw Rejected();
@@ -157,7 +157,7 @@ namespace KScript.Auth
                     if (auth.App.Users is ModelRecordStore)
                     {
                         // The new user is a record of the app's User model, with no email or password yet.
-                        string key = auth.App.Users.Add(new Dictionary<string, object> { ["name"] = result.User.DisplayName });
+                        string key = auth.App.Users.Add(new ScriptMap { ["name"] = result.User.DisplayName });
                         if (!store.CreateAccount(rp, key, result.User.Id, credentialId, result.PublicKey, result.SignCount, result.IsBackupEligible))
                         {
                             auth.App.Users.Delete(key);
@@ -165,10 +165,10 @@ namespace KScript.Auth
                         }
                         auth.LoginPasskey(key);
                         auth.App.Succeeded(limitKey);
-                        return Values.ToJson(new Dictionary<string, object> { ["ok"] = true, ["redirect"] = auth.Intended(null) });
+                        return Values.ToJson(new ScriptMap { ["ok"] = true, ["redirect"] = auth.Intended(null) });
                     }
                     string id = PasskeyStore.NewUserId();
-                    var profile = new Dictionary<string, object>
+                    var profile = new ScriptMap
                     {
                         ["id"] = id, ["name"] = result.User.DisplayName, ["created_at"] = AuthApp.Stamp(),
                     };
@@ -178,7 +178,7 @@ namespace KScript.Auth
                     auth.LoginPasskey(id);
                 }
                 auth.App.Succeeded(limitKey);
-                return Values.ToJson(new Dictionary<string, object> { ["ok"] = true, ["redirect"] = auth.Intended(null) });
+                return Values.ToJson(new ScriptMap { ["ok"] = true, ["redirect"] = auth.Intended(null) });
             }
             catch (Exception ex) when (ex is Fido2VerificationException or JsonException or FormatException or
                 CborContentException or CryptographicException or ArgumentException or InvalidOperationException or OverflowException or IndexOutOfRangeException)
@@ -190,7 +190,7 @@ namespace KScript.Auth
 
         private static KScriptException Rejected() => new KScriptException("Passkey verification failed. Start again and try your passkey.", ErrorTypes.Unauthorized);
 
-        private static string RegisterOptions(Fido2 fido, PasskeyStore store, string rp, string userId, Dictionary<string, object> user, string signupName)
+        private static string RegisterOptions(Fido2 fido, PasskeyStore store, string rp, string userId, ScriptMap user, string signupName)
         {
             // Signup has no account yet. Its temporary handle and label live only in the server's
             // challenge until verification. No client-supplied identifier or email selects an account;

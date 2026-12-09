@@ -49,7 +49,7 @@ namespace KScript.Pages
         public string Folder { get; init; }
 
         /// <summary>Values captured by [name] segments, e.g. people/[id].html.</summary>
-        public Dictionary<string, object> Params { get; init; } = new Dictionary<string, object>();
+        public ScriptMap Params { get; init; } = new ScriptMap();
     }
 
     /// <summary>
@@ -193,7 +193,7 @@ namespace KScript.Pages
         public Func<string, bool> IsRoutedPath { get; set; }
 
         /// <summary>Renders file pages in the host's request and session context.</summary>
-        public Func<PageRoute, Dictionary<string, object>, PageResult> RenderPage { get; set; }
+        public Func<PageRoute, ScriptMap, PageResult> RenderPage { get; set; }
 
         public PageRoute Resolve(string urlPath) => Resolve(urlPath, IsRoutedPath);
 
@@ -269,7 +269,7 @@ namespace KScript.Pages
                 if (PublicFile(rel) is PageRoute file && (isRoutedPath == null || !isRoutedPath("/" + rel))) return file;
             }
 
-            return CheckPageRoute(MatchPage(Root, segments, 0, new Dictionary<string, object>()) ?? NotFound(), relative, isRoutedPath);
+            return CheckPageRoute(MatchPage(Root, segments, 0, new ScriptMap()) ?? NotFound(), relative, isRoutedPath);
         }
 
         /// <summary>A file in the public folder, served as it is, or null.</summary>
@@ -366,7 +366,7 @@ namespace KScript.Pages
 
         private static PageRoute NotFound() => new PageRoute { Kind = PageRoute.RouteKind.NotFound };
 
-        private PageRoute MatchPage(string dir, List<string> segments, int index, Dictionary<string, object> captured)
+        private PageRoute MatchPage(string dir, List<string> segments, int index, ScriptMap captured)
         {
             if (index == segments.Count)
             {
@@ -404,14 +404,14 @@ namespace KScript.Pages
                 {
                     string name = Path.GetFileNameWithoutExtension(file);
                     if (IsParam(name, out string param) && PageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
-                        return Page(file, new Dictionary<string, object>(captured) { [param] = seg });
+                        return Page(file, new ScriptMap(captured) { [param] = seg });
                 }
             }
             foreach (var folder in Directory.GetDirectories(dir).OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (IsParam(Path.GetFileName(folder), out string param))
                 {
-                    var found = MatchPage(folder, segments, index + 1, new Dictionary<string, object>(captured) { [param] = seg });
+                    var found = MatchPage(folder, segments, index + 1, new ScriptMap(captured) { [param] = seg });
                     if (found != null) return found;
                 }
             }
@@ -429,7 +429,7 @@ namespace KScript.Pages
             return false;
         }
 
-        private PageRoute Page(string fullPath, Dictionary<string, object> captured) => new PageRoute
+        private PageRoute Page(string fullPath, ScriptMap captured) => new PageRoute
         {
             Kind = PageRoute.RouteKind.Page,
             File = Path.GetRelativePath(Root, fullPath).Replace('\\', '/'),
@@ -717,7 +717,7 @@ namespace KScript.Pages
         }
 
         /// <summary>Re-renders one &lt;live&gt; block after a browser event.</summary>
-        public static PageResult HandleLive(PageSite site, string json, Dictionary<string, object> request)
+        public static PageResult HandleLive(PageSite site, string json, ScriptMap request)
         {
             string page;
             LiveEvent ev;
@@ -735,7 +735,7 @@ namespace KScript.Pages
             request[RequestFields.Path.Name] = uri.AbsolutePath;
             request[RequestFields.Url.Name] = uri.PathAndQuery;
             request[RequestFields.Query.Name] = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query)
-                .ToDictionary(q => q.Key, q => (object)q.Value.ToString());
+                .ToScriptMap(q => q.Key, q => (object)q.Value.ToString());
 
             var route = site.Resolve(uri.AbsolutePath);
             if (route.Kind != PageRoute.RouteKind.Page) return new PageResult { Status = 404, Body = "Page not found." };
@@ -757,7 +757,7 @@ namespace KScript.Pages
         }
 
         /// <summary>The <c>$request</c> map a page sees.</summary>
-        public static Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit, DefaultBodyLimit);
+        public static Task<ScriptMap> BuildRequestAsync(HttpRequest request) => BuildRequestAsync(request, null, DefaultUploadLimit, DefaultBodyLimit);
 
         public const int MaxLiveBodyBytes = 1024 * 1024;
 
@@ -835,7 +835,7 @@ namespace KScript.Pages
             return sb.ToString();
         }
 
-        public static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit)
+        public static async Task<(ScriptMap Request, PageResult Error)> ReadPageRequestAsync(HttpRequest request, bool live, long uploadLimit = DefaultUploadLimit, long bodyLimit = DefaultBodyLimit)
         {
             try
             {
@@ -873,7 +873,7 @@ namespace KScript.Pages
             };
         }
 
-        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit, long bodyLimit)
+        private static async Task<(ScriptMap Request, PageResult Error)> ReadRequestAsync(HttpRequest request, bool live, long uploadLimit, long bodyLimit)
         {
             if (!live) return (await BuildRequestAsync(request, null, uploadLimit, bodyLimit), null);
             if (!System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(request.ContentType, out var type))
@@ -936,9 +936,9 @@ namespace KScript.Pages
         /// is base64. Live uploads ($event.files) and ordinary form posts ($request.files) share this shape. Null when
         /// a file has no input name.
         /// </summary>
-        private static async Task<Dictionary<string, object>> ReadFilesAsync(HttpRequest request, IFormCollection form)
+        private static async Task<ScriptMap> ReadFilesAsync(HttpRequest request, IFormCollection form)
         {
-            var files = new Dictionary<string, object>(StringComparer.Ordinal);
+            var files = new ScriptMap(StringComparer.Ordinal);
             foreach (IFormFile file in form.Files)
             {
                 if (string.IsNullOrEmpty(file.Name)) return null;
@@ -954,7 +954,7 @@ namespace KScript.Pages
         }
 
         /// <summary>One uploaded file as scripts see it.</summary>
-        public static Dictionary<string, object> UploadEntry(string name, string type, byte[] bytes) => new Dictionary<string, object>
+        public static ScriptMap UploadEntry(string name, string type, byte[] bytes) => new ScriptMap
         {
             ["name"] = name,
             ["type"] = string.IsNullOrEmpty(type) ? "application/octet-stream" : type,
@@ -962,7 +962,7 @@ namespace KScript.Pages
             ["bytes"] = KScript.Runtime.Base64Type.EncodeBytes(bytes),
         };
 
-        private static async Task<(Dictionary<string, object> Request, PageResult Error)> ReadLiveUploadAsync(HttpRequest request, long uploadLimit)
+        private static async Task<(ScriptMap Request, PageResult Error)> ReadLiveUploadAsync(HttpRequest request, long uploadLimit)
         {
             long wireLimit = CapMultipartBody(request, uploadLimit);
             if (request.ContentLength > wireLimit) return (null, new PageResult { Status = 413 });
@@ -995,15 +995,15 @@ namespace KScript.Pages
             return (result, null);
         }
 
-        private static async Task<Dictionary<string, object>> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
+        private static async Task<ScriptMap> BuildRequestAsync(HttpRequest request, string readBody, long uploadLimit, long bodyLimit)
         {
             // A request with no query string or cookies doesn't make the server parse them.
-            var query = request.QueryString.HasValue ? request.Query.ToDictionary(q => q.Key, q => RequestValue(q.Value)) : new Dictionary<string, object>();
-            var headers = new Dictionary<string, object>(request.Headers.Count);
+            var query = request.QueryString.HasValue ? request.Query.ToScriptMap(q => q.Key, q => RequestValue(q.Value)) : new ScriptMap();
+            var headers = new ScriptMap(request.Headers.Count);
             foreach (var h in request.Headers) headers[LowerHeaderName(h.Key)] = h.Value.ToString();
-            var cookies = request.Headers.Cookie.Count == 0 ? new Dictionary<string, object>() : request.Cookies.ToDictionary(c => c.Key, c => (object)c.Value);
-            var form = new Dictionary<string, object>();
-            var files = new Dictionary<string, object>(StringComparer.Ordinal);
+            var cookies = request.Headers.Cookie.Count == 0 ? new ScriptMap() : request.Cookies.ToScriptMap(c => c.Key, c => (object)c.Value);
+            var form = new ScriptMap();
+            var files = new ScriptMap(StringComparer.Ordinal);
             string body = readBody ?? string.Empty;
 
             bool formContent = readBody == null && !string.IsNullOrEmpty(request.ContentType) && request.HasFormContentType;
@@ -1034,7 +1034,7 @@ namespace KScript.Pages
             }
 
             // Sized for its fields and the few the server adds (the route, the client's address), so it never grows.
-            var built = new Dictionary<string, object>(17)
+            var built = new ScriptMap(17)
             {
                 [RequestFields.Method.Name] = request.Method,
                 [RequestFields.Scheme.Name] = request.Scheme,
@@ -1046,7 +1046,7 @@ namespace KScript.Pages
                 [RequestFields.Headers.Name] = headers,
                 [RequestFields.Cookies.Name] = cookies,
                 [RequestFields.Body.Name] = body,
-                [RequestFields.Params.Name] = new Dictionary<string, object>(),
+                [RequestFields.Params.Name] = new ScriptMap(),
                 [RequestFields.RouteInfo.Name] = null,
             };
             LiveActionStream.Bind(request, built);
@@ -1076,9 +1076,9 @@ namespace KScript.Pages
         /// The fields of an ordinary form post body (<c>name=Ann&amp;tag=a&amp;tag=b</c>), as $request.form holds them:
         /// text, or a list of texts for a name sent more than once. kscript serve and in-process @api both read forms here.
         /// </summary>
-        public static Dictionary<string, object> UrlEncodedForm(string body)
+        public static ScriptMap UrlEncodedForm(string body)
         {
-            var form = new Dictionary<string, object>();
+            var form = new ScriptMap();
             using var fields = new Microsoft.AspNetCore.WebUtilities.FormReader(body ?? string.Empty);
             foreach (var kv in fields.ReadForm()) form[kv.Key] = RequestValue(kv.Value);
             return form;

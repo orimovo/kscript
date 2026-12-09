@@ -358,10 +358,10 @@ namespace KScript.Data.Migrations
                 current = null;
                 if (sqlite)
                 {
-                    List<Dictionary<string, object>> broken = Query(connection, transaction, "PRAGMA foreign_key_check");
+                    List<ScriptMap> broken = Query(connection, transaction, "PRAGMA foreign_key_check");
                     if (broken.Count > 0)
                     {
-                        Dictionary<string, object> first = broken[0];
+                        ScriptMap first = broken[0];
                         throw new KScriptException($"rows of {first["table"]} point to rows of {first["parent"]} that aren't there", ErrorTypes.ForeignKeyViolation);
                     }
                 }
@@ -529,7 +529,7 @@ namespace KScript.Data.Migrations
             command.ExecuteNonQuery();
         }
 
-        private static List<Dictionary<string, object>> Query(DbConnection connection, DbTransaction transaction, string sql, params object[] parameters)
+        private static List<ScriptMap> Query(DbConnection connection, DbTransaction transaction, string sql, params object[] parameters)
         {
             using DbCommand command = Command(connection, transaction, sql, parameters);
             using DbDataReader reader = command.ExecuteReader();

@@ -81,7 +81,7 @@ namespace KScript.Runtime
                 bytes[i] &= (byte)(0xFF << (8 - keep));
             }
             var network = new IPAddress(bytes);
-            return (new NativeText("cidr", network + "/" + prefix, new Dictionary<string, object>
+            return (new NativeText("cidr", network + "/" + prefix, new ScriptMap
             {
                 ["network"] = network,
                 ["prefix"] = (double)prefix,

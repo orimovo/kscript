@@ -190,7 +190,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Calls an extension method with the value as <c>$this</c>.</summary>
-        public static object Call(Interpreter interpreter, ExtensionMethod method, object target, List<object> args, Dictionary<string, object> named, Scope scope, Module caller)
+        public static object Call(Interpreter interpreter, ExtensionMethod method, object target, List<object> args, ScriptMap named, Scope scope, Module caller)
         {
             Scope methodScope = method.Closure.Child();
             methodScope.Declare("this", target);

@@ -20,7 +20,7 @@ namespace KScript.Runtime
         public void Dispose() => Key.Dispose();
 
         /// <summary>Reads a JWK map. Throws for anything but an EC P-256 key with x and y (and d, when <paramref name="needPrivate"/>).</summary>
-        public static EcKey FromJwk(Dictionary<string, object> jwk, bool needPrivate)
+        public static EcKey FromJwk(ScriptMap jwk, bool needPrivate)
         {
             string Field(string name) => jwk.GetValueOrDefault(name) as string;
             if (Field("kty") != "EC" || Field("crv") != "P-256" || Field("x") is not string x || Field("y") is not string y)
@@ -39,10 +39,10 @@ namespace KScript.Runtime
         }
 
         /// <summary>The public JWK, as published at the JWKS endpoint.</summary>
-        public Dictionary<string, object> PublicJwk()
+        public ScriptMap PublicJwk()
         {
             ECParameters p = Key.ExportParameters(false);
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["kty"] = "EC", ["crv"] = "P-256", ["x"] = Jose.Encode(p.Q.X), ["y"] = Jose.Encode(p.Q.Y),
                 ["kid"] = Kid, ["alg"] = "ES256", ["use"] = "sig",
@@ -72,7 +72,7 @@ namespace KScript.Runtime
         }
 
         /// <summary>Signs claims as a compact JWS with ES256 (signature in the 64-byte r||s form JWS uses).</summary>
-        public static string Sign(EcKey key, Dictionary<string, object> header, Dictionary<string, object> claims)
+        public static string Sign(EcKey key, ScriptMap header, ScriptMap claims)
         {
             header["alg"] = "ES256";
             if (key.Kid != null) header["kid"] = key.Kid;
@@ -82,14 +82,14 @@ namespace KScript.Runtime
         }
 
         /// <summary>A JWS's header and claims, unchecked. Null when it isn't one.</summary>
-        public static (Dictionary<string, object> Header, Dictionary<string, object> Claims)? Read(string jws)
+        public static (ScriptMap Header, ScriptMap Claims)? Read(string jws)
         {
             string[] parts = jws?.Split('.');
             if (parts == null || parts.Length != 3 || jws.Length > 16 * 1024) return null;
             try
             {
-                var header = Values.ParseJson(Encoding.UTF8.GetString(Decode(parts[0]))) as Dictionary<string, object>;
-                var claims = Values.ParseJson(Encoding.UTF8.GetString(Decode(parts[1]))) as Dictionary<string, object>;
+                var header = Values.ParseJson(Encoding.UTF8.GetString(Decode(parts[0]))) as ScriptMap;
+                var claims = Values.ParseJson(Encoding.UTF8.GetString(Decode(parts[1]))) as ScriptMap;
                 return header == null || claims == null ? null : (header, claims);
             }
             catch (Exception ex) when (ex is FormatException or KScriptException or ArgumentException or DecoderFallbackException)
@@ -127,14 +127,14 @@ namespace KScript.Runtime
             object parsed;
             try { parsed = Values.ParseJson(text); }
             catch (KScriptException) { throw new KScriptException($"{where} is not valid JSON.", ErrorTypes.Config); }
-            if (parsed is not Dictionary<string, object> set || set.GetValueOrDefault("keys") is not List<object> list || list.Count == 0)
+            if (parsed is not ScriptMap set || set.GetValueOrDefault("keys") is not List<object> list || list.Count == 0)
                 throw new KScriptException($"{where} must be a JWKS with at least one key: {{\"keys\": [...]}}.", ErrorTypes.Config);
             var keys = new List<EcKey>();
             foreach (object item in list)
             {
                 try
                 {
-                    var key = EcKey.FromJwk(item as Dictionary<string, object> ?? new Dictionary<string, object>(), needPrivate: true);
+                    var key = EcKey.FromJwk(item as ScriptMap ?? new ScriptMap(), needPrivate: true);
                     if (key.Kid == null) throw new FormatException("A signing key needs a kid.");
                     keys.Add(key);
                 }
@@ -151,12 +151,12 @@ namespace KScript.Runtime
         {
             using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             ECParameters p = ec.ExportParameters(true);
-            var jwk = new Dictionary<string, object> { ["kty"] = "EC", ["crv"] = "P-256", ["x"] = Encode(p.Q.X), ["y"] = Encode(p.Q.Y), ["d"] = Encode(p.D) };
+            var jwk = new ScriptMap { ["kty"] = "EC", ["crv"] = "P-256", ["x"] = Encode(p.Q.X), ["y"] = Encode(p.Q.Y), ["d"] = Encode(p.D) };
             using var key = EcKey.FromJwk(jwk, needPrivate: true);
             jwk["kid"] = key.Thumbprint();
             jwk["alg"] = "ES256";
             jwk["use"] = "sig";
-            return Values.ToJson(new Dictionary<string, object> { ["keys"] = new List<object> { jwk } });
+            return Values.ToJson(new ScriptMap { ["keys"] = new List<object> { jwk } });
         }
     }
 }

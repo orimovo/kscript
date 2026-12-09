@@ -4,7 +4,7 @@ namespace KScript.Data
 {
     internal static class TableDescription
     {
-        internal static Dictionary<string, object> Read(Database db, CallContext call, string table)
+        internal static ScriptMap Read(Database db, CallContext call, string table)
         {
             if (!db.Tables(call.Interpreter).Contains(table))
                 throw call.Error($"There is no table named '{table}'.", ErrorTypes.NotFound);
@@ -18,9 +18,9 @@ namespace KScript.Data
                 var indexes = Select("""
                     SELECT name, "unique" AS is_unique, origin FROM pragma_index_list(@p1) ORDER BY name
                     """);
-                foreach (Dictionary<string, object> index in indexes)
+                foreach (ScriptMap index in indexes)
                     index["columns"] = Select("SELECT name FROM pragma_index_info(@p1) ORDER BY seqno", index["name"])
-                        .Cast<Dictionary<string, object>>().Select(column => column["name"]).ToList();
+                        .Cast<ScriptMap>().Select(column => column["name"]).ToList();
                 var keys = Select("""
                     SELECT id, seq AS position, "from" AS column_name, "table" AS target_table, "to" AS target_column
                     FROM pragma_foreign_key_list(@p1) ORDER BY id, seq
@@ -53,9 +53,9 @@ namespace KScript.Data
 
             List<object> Select(string sql, object argument = null) => db.Rows(call.Interpreter,
                 new SqlStatement(sql, new[] { argument ?? table }), table)
-                .Select(row => (object)row.ToDictionary(entry => entry.Key, entry => Rows.Plain(entry.Value), StringComparer.Ordinal)).ToList();
+                .Select(row => (object)row.ToScriptMap(entry => entry.Key, entry => Rows.Plain(entry.Value), StringComparer.Ordinal)).ToList();
 
-            Dictionary<string, object> Result(List<object> columns, List<object> indexes, List<object> keys) => new()
+            ScriptMap Result(List<object> columns, List<object> indexes, List<object> keys) => new()
             {
                 ["table"] = table, ["columns"] = columns, ["indexes"] = indexes, ["keys"] = keys,
             };

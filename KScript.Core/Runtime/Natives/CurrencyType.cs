@@ -64,7 +64,7 @@ namespace KScript.Runtime
             if (t.Length != 3 || !t.All(char.IsAsciiLetter)) return (null, "it must be a three-letter ISO 4217 code, such as GBP");
             CountryCodes.CurrencyInfo info = CountryCodes.Currency(t);
             if (info == null) return (null, "it isn't an ISO 4217 currency code");
-            return (new NativeText("currency", t, new Dictionary<string, object>
+            return (new NativeText("currency", t, new ScriptMap
             {
                 ["name"] = info.Name,
                 ["symbol"] = info.Symbol,

@@ -94,7 +94,7 @@ public sealed class TypeConstructionTests : DataFixture
         var expression = KScript.Syntax.ExpressionParser.ParseExpression("$input as Key").Root;
         var scope = new Scope();
         var baseType = TypeRef.Parse("string");
-        var rules = TypeRules.FromOptions(new Dictionary<string, object> { ["pattern"] = "/key_[a-z]+/" }, out _);
+        var rules = TypeRules.FromOptions(new ScriptMap { ["pattern"] = "/key_[a-z]+/" }, out _);
         scope.Declare("Key", new RefinedType("Key", baseType, rules, null, scope, null));
         string first = new string("key_login".ToCharArray());
         scope.Declare("input", first);
@@ -107,7 +107,7 @@ public sealed class TypeConstructionTests : DataFixture
 
         scope.Assign("input", "invalid");
         Assert.Equal("Shape", Assert.Throws<KScriptException>(() => interpreter.Evaluate(expression, scope, default)).Type);
-        var strict = TypeRules.FromOptions(new Dictionary<string, object> { ["min"] = 30 }, out _);
+        var strict = TypeRules.FromOptions(new ScriptMap { ["min"] = 30 }, out _);
         scope.Declare("Key", new RefinedType("Key", baseType, strict, null, scope, null));
         scope.Assign("input", repeated);
         Assert.Equal("Shape", Assert.Throws<KScriptException>(() => interpreter.Evaluate(expression, scope, default)).Type);

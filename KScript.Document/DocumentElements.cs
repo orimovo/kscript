@@ -578,7 +578,7 @@ namespace KScript.Documents
             double subtotal = 0;
             foreach (object entry in items)
             {
-                if (!(entry is Dictionary<string, object> item)) throw run.Error("Each of items: should be a map such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", ErrorTypes.Argument);
+                if (!(entry is ScriptMap item)) throw run.Error("Each of items: should be a map such as { description: 'Consulting', quantity: 3, price: 450 }.", "items", ErrorTypes.Argument);
                 object Get(params string[] keys) => keys.Select(k => item.TryGetValue(k, out object v) ? v : null).FirstOrDefault(v => v != null);
                 double quantity = Get("quantity", "qty") is object q ? Values.ToNumber(q, "Invoice quantity") : 1;
                 object priceValue = Get("price", "unit_price", "rate");

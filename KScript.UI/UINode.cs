@@ -18,7 +18,7 @@ namespace KScript.UI
 
         public string Type { get; }
         public MarkupElement Element { get; }
-        public Dictionary<string, object> Props { get; } = new Dictionary<string, object>(StringComparer.Ordinal);
+        public ScriptMap Props { get; } = new ScriptMap(StringComparer.Ordinal);
         public string Text { get; set; }
         public List<UINode> Children { get; } = new List<UINode>();
         public Dictionary<string, UIHandler> Handlers { get; } = new Dictionary<string, UIHandler>(StringComparer.Ordinal);

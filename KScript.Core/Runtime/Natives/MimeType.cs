@@ -45,7 +45,7 @@ namespace KScript.Runtime
             m.Field("main_type", S, "The part before /: text in text/html. (->type() is mime, as for any value.)", (t, _) => Part(t, "type"), Let + "<echo>{ $x.main_type }</echo>");
             m.Field("subtype", S, "The part after /: html in text/html.", (t, _) => Part(t, "subtype"), Let + "<echo>{ $x.subtype }</echo>");
             m.Field("essence", S, "The type and subtype without parameters: text/html.", (t, _) => Part(t, "essence"), Let + "<echo>{ $x.essence }</echo>");
-            m.Field("params", KType.Map, "The parameters as a map: { charset: 'utf-8' }.", (t, _) => new Dictionary<string, object>((Dictionary<string, object>)Part(t, "params")),
+            m.Field("params", KType.Map, "The parameters as a map: { charset: 'utf-8' }.", (t, _) => new ScriptMap((ScriptMap)Part(t, "params")),
                 Let + "<echo>{ $x.params }</echo>");
             m.Method("is", "pattern: string", "True when it matches text/html, text/* or */*.", KType.Bool, (t, c) =>
             {
@@ -89,7 +89,7 @@ namespace KScript.Runtime
             bool Token(string t) => t.Length > 0 && t.All(c => char.IsAsciiLetterOrDigit(c) || "!#$&-^_.+".Contains(c));
             string type = main.Substring(0, slash), sub = main.Substring(slash + 1);
             if (!Token(type) || !Token(sub)) return (null, "the type and subtype can only use letters, digits and !#$&-^_.+");
-            var parameters = new Dictionary<string, object>();
+            var parameters = new ScriptMap();
             var text = new StringBuilder(main);
             foreach (string p in s.Split(';').Skip(1).Select(x => x.Trim()).Where(x => x.Length > 0))
             {
@@ -99,7 +99,7 @@ namespace KScript.Runtime
                 parameters[name] = value;
                 text.Append("; ").Append(name).Append('=').Append(value);
             }
-            return (new NativeText("mime", text.ToString(), new Dictionary<string, object>
+            return (new NativeText("mime", text.ToString(), new ScriptMap
             {
                 ["type"] = type,
                 ["subtype"] = sub,

@@ -717,8 +717,8 @@ namespace KScript.Runtime
                 case GraphPath route:
                     items = route.NodeList.ToArray();
                     break;
-                case Dictionary<string, object> map:
-                    items = map.Select(kv => names.Length > 1 ? kv.Value : new Dictionary<string, object> { ["key"] = kv.Key, ["value"] = kv.Value }).ToArray();
+                case ScriptMap map:
+                    items = map.Select(kv => names.Length > 1 ? kv.Value : new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value }).ToArray();
                     keys = map.Keys.ToArray<object>();
                     break;
                 case double n:
@@ -730,7 +730,7 @@ namespace KScript.Runtime
                 default:
                     throw run.Error($"<for> can't loop over {Values.Describe(source)}.", "in", ErrorTypes.Type);
             }
-            return (items, names.Length == 2 && source is Dictionary<string, object> ? keys : null, names.Length);
+            return (items, names.Length == 2 && source is ScriptMap ? keys : null, names.Length);
         }
 
         /// <summary>
@@ -756,8 +756,8 @@ namespace KScript.Runtime
                 Scope iteration = run.Scope.Child();
                 object item = items[i];
                 var loopItem = new DotMembers.LoopItem(item, outer);
-                Dictionary<string, object> loop = declareLoop
-                    ? new Dictionary<string, object>
+                ScriptMap loop = declareLoop
+                    ? new ScriptMap
                     {
                         ["index"] = (double)i,
                         ["first"] = i == 0,
@@ -946,7 +946,7 @@ namespace KScript.Runtime
                 KScriptException adhoc = fail(string.IsNullOrWhiteSpace(message) ? typeName : message, typeName, null);
                 return cause != null ? WithCause(adhoc, cause, fail) : adhoc;
             }
-            var named = new Dictionary<string, object>();
+            var named = new ScriptMap();
             if (!string.IsNullOrWhiteSpace(message)) named["message"] = message;
             if (cause != null) named["cause"] = cause;
             if (named.Count == 0 && !type.IsBuiltIn && type.Fields.Fields.Any(f => !f.Optional))
@@ -967,9 +967,9 @@ namespace KScript.Runtime
         private static KScriptException WithCause(KScriptException ex, object cause, Func<Wording, string, string, KScriptException> fail)
         {
             cause = Values.Unwrap(cause);
-            if (!(cause is ErrorValue or Dictionary<string, object>))
+            if (!(cause is ErrorValue or ScriptMap))
                 return fail($"cause is the error that led to this one, such as $err in a catch, not {Values.Describe(cause)}.", ErrorTypes.Argument, "cause");
-            KScriptException inner = cause is ErrorValue e ? e.Exception : ErrorTypes.FromMap((Dictionary<string, object>)cause);
+            KScriptException inner = cause is ErrorValue e ? e.Exception : ErrorTypes.FromMap((ScriptMap)cause);
             var wrapped = new KScriptException(ex.Words, ex.Type, inner) { Offset = ex.Offset, OffsetModule = ex.OffsetModule };
             foreach (var kv in ex.Fields) wrapped.Fields[kv.Key] = kv.Value;
             return wrapped;
@@ -979,9 +979,9 @@ namespace KScript.Runtime
         internal static KScriptException ThrownValue(Interpreter interpreter, object value, Func<Wording, string, KScriptException> fail, Func<KScriptException, KScriptException> locate) => Values.Unwrap(value) switch
         {
             ErrorValue e => e.Exception,
-            ErrorType t => t.IsBuiltIn || t.Fields.Fields.All(f => f.Optional) ? locate(t.Create(interpreter, Array.Empty<object>(), new Dictionary<string, object>()))
+            ErrorType t => t.IsBuiltIn || t.Fields.Fields.All(f => f.Optional) ? locate(t.Create(interpreter, Array.Empty<object>(), new ScriptMap()))
                 : fail($"{t.Name} has fields, so throw it with them: {t.Name}({string.Join(", ", t.Fields.Fields.Where(f => !f.Optional).Select(f => f.Name + ": ..."))}).", ErrorTypes.Argument),
-            Dictionary<string, object> map when map.ContainsKey("message") => locate(ErrorTypes.FromMap(map)),
+            ScriptMap map when map.ContainsKey("message") => locate(ErrorTypes.FromMap(map)),
             string text => fail(text, ErrorTypes.Root),
             _ => fail(new Wording($"<throw value> needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}.",
                     $"throw needs an error, such as NotFound(id: 42) or a caught $err, not {Values.Describe(value)}."), ErrorTypes.Type),
@@ -1053,7 +1053,7 @@ namespace KScript.Runtime
             bool keyed = children.Any(c => c.GetAttribute("key") != null);
             if (keyed)
             {
-                var map = new Dictionary<string, object>();
+                var map = new ScriptMap();
                 foreach (MarkupElement c in children)
                 {
                     string key = c.GetAttributeValue("key") ?? throw new KScriptException($"Every <item> in a map needs a key, or none of them should have one (for a list).", ErrorTypes.Syntax) { Offset = c.Span.Start, OffsetModule = run.Module };
@@ -1159,7 +1159,7 @@ namespace KScript.Runtime
             p.Variable("args", KType.List, "The command line arguments after the script path.", (i, m) => i.Host.Arguments.Cast<object>().ToList());
             p.Variable("env", KType.Map, "Environment variables: $env.HOME, $env['PATH'].", (i, m) =>
             {
-                var map = new Dictionary<string, object>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                var map = new ScriptMap(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
                 if (i.Host.ConfigEnvironment != null)
                     foreach (var entry in i.Host.ConfigEnvironment) map[entry.Key] = entry.Value;
                 if (!i.Host.HideEnvironment)
@@ -1172,7 +1172,7 @@ namespace KScript.Runtime
                     }
                 return map;
             });
-            p.Variable("os", KType.Map, "The computer: $os.name (windows, macos or linux), $os.user, $os.machine, $os.home, $os.temp, $os.separator, $os.newline.", (i, m) => new Dictionary<string, object>
+            p.Variable("os", KType.Map, "The computer: $os.name (windows, macos or linux), $os.user, $os.machine, $os.home, $os.temp, $os.separator, $os.newline.", (i, m) => new ScriptMap
             {
                 ["name"] = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : OperatingSystem.IsLinux() ? "linux" : "other",
                 ["user"] = Environment.UserName,
@@ -1189,7 +1189,7 @@ namespace KScript.Runtime
                 ("temp", KType.String, "The folder for temporary files."),
                 ("separator", KType.String, "The folder separator in paths: / or \\."),
                 ("newline", KType.String, "The line ending: \\n, or \\r\\n on Windows."));
-            p.Variable("script", KType.Map, "This script: $script.path, $script.dir, $script.name.", (i, m) => new Dictionary<string, object>
+            p.Variable("script", KType.Map, "This script: $script.path, $script.dir, $script.name.", (i, m) => new ScriptMap
             {
                 ["path"] = m.Path,
                 ["dir"] = m.Directory,

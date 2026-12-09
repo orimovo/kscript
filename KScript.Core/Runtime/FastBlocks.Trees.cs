@@ -79,8 +79,8 @@ namespace KScript.Runtime
         private static readonly MethodInfo MethodSlowMethod = typeof(FastBlocks).GetMethod(nameof(MethodSlow), Any);
         private static readonly MethodInfo NewArgsMethod = typeof(FastBlocks).GetMethod(nameof(NewArgs), Any);
         private static readonly MethodInfo MemberAtMethod = typeof(FastBlocks).GetMethod(nameof(MemberAt), Any);
-        private static readonly MethodInfo MapTryGet = typeof(Dictionary<string, object>).GetMethod(nameof(Dictionary<string, object>.TryGetValue));
-        private static readonly PropertyInfo MapItem = typeof(Dictionary<string, object>).GetProperty("Item");
+        private static readonly MethodInfo MapTryGet = typeof(ScriptMap).GetMethod(nameof(ScriptMap.TryGetValue));
+        private static readonly PropertyInfo MapItem = typeof(ScriptMap).GetProperty("Item");
         private static readonly MethodInfo IsConstMethod = typeof(FastBlocks).GetMethod(nameof(IsConst), Any);
         private static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
         private static readonly FieldInfo OuterValueValue = typeof(OuterValue).GetField(nameof(OuterValue.Value));
@@ -1077,7 +1077,7 @@ namespace KScript.Runtime
                 LabelTarget notMap = Expression.Label("notMap");
                 code.Add(Expression.IfThen(Expression.Not(Owned(container.O, typeof(WritableMap))), Expression.Goto(notMap)));
                 code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
-                code.Add(Expression.Assign(Expression.Property(Expression.Convert(container.O, typeof(Dictionary<string, object>)), MapItem,
+                code.Add(Expression.Assign(Expression.Property(Expression.Convert(container.O, typeof(ScriptMap)), MapItem,
                     Expression.Convert(key.O, typeof(string))), boxed));
                 code.Add(Expression.Goto(done));
                 code.Add(Expression.Label(notMap));
@@ -1736,7 +1736,7 @@ namespace KScript.Runtime
                     {
                         code.Add(Expression.IfThen(Expression.Not(PlainMap(target.O)), Expression.Goto(map)));
                         code.Add(Expression.IfThen(Expression.Not(Expression.TypeIs(key.O, typeof(string))), Expression.Goto(slow)));
-                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet,
+                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(ScriptMap)), MapTryGet,
                             Expression.Convert(key.O, typeof(string)), o));
                         code.Add(Unboxed(o, d));
                         code.Add(Expression.Goto(done));
@@ -1777,7 +1777,7 @@ namespace KScript.Runtime
                     if (target.Kind == Kind.Dual)
                     {
                         code.Add(Expression.IfThen(Expression.Not(PlainMap(target.O)), Expression.Goto(slow)));
-                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(Dictionary<string, object>)), MapTryGet, Expression.Constant(member.Name), o));
+                        code.Add(Expression.Call(Expression.Convert(target.O, typeof(ScriptMap)), MapTryGet, Expression.Constant(member.Name), o));
                         code.Add(Unboxed(o, d));
                         code.Add(Expression.Goto(done));
                     }

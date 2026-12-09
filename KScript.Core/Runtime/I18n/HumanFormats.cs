@@ -57,7 +57,7 @@ namespace KScript.Runtime
             BuiltIn.TryGetValue((locale ?? "en").Split('-')[0], out Words words) ? words : BuiltIn["en"];
 
         /// <summary>The project's own wording for a key in this locale or its language (not the default locale's), filled in from values.</summary>
-        private static string Own(Translator translator, string locale, string key, Dictionary<string, object> values)
+        private static string Own(Translator translator, string locale, string key, ScriptMap values)
         {
             if (translator == null || locale == null) return null;
             foreach (string name in new[] { locale, locale.Split('-')[0] }.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -71,7 +71,7 @@ namespace KScript.Runtime
         /// <summary>A number of a unit in words: 1 hour, 3 jours, 2 Stunden.</summary>
         public static string Unit(Translator translator, string locale, string unit, double count, bool relative = false)
         {
-            string own = Own(translator, locale, "time." + unit, new Dictionary<string, object> { ["count"] = count });
+            string own = Own(translator, locale, "time." + unit, new ScriptMap { ["count"] = count });
             if (own != null) return own;
             Words words = For(locale);
             (string one, string other) = (relative && words.RelativeUnits != null ? words.RelativeUnits : words.Units)[unit];
@@ -99,7 +99,7 @@ namespace KScript.Runtime
         {
             double size = Math.Abs(seconds);
             Words words = For(locale);
-            if (size < 45) return Own(translator, locale, "time.now", new Dictionary<string, object>()) ?? words.Now;
+            if (size < 45) return Own(translator, locale, "time.now", new ScriptMap()) ?? words.Now;
             (string unit, double count) = size switch
             {
                 < 45 * 60 => ("minute", Math.Max(1, Math.Round(size / 60))),
@@ -111,7 +111,7 @@ namespace KScript.Runtime
             };
             string time = Unit(translator, locale, unit, count, relative: true);
             string key = seconds < 0 ? "time.ago" : "time.in";
-            return Own(translator, locale, key, new Dictionary<string, object> { ["time"] = time })
+            return Own(translator, locale, key, new ScriptMap { ["time"] = time })
                 ?? (seconds < 0 ? words.Ago : words.In).Replace("{time}", time, StringComparison.Ordinal);
         }
 
@@ -121,13 +121,13 @@ namespace KScript.Runtime
             if (items.Count == 0) return string.Empty;
             if (items.Count == 1) return items[0];
             Words words = For(locale);
-            string last = Own(translator, locale, or ? "list.or" : "list.and", new Dictionary<string, object>()) ?? (or ? words.Or : words.And);
+            string last = Own(translator, locale, or ? "list.or" : "list.and", new ScriptMap()) ?? (or ? words.Or : words.And);
             return string.Join(", ", items.Take(items.Count - 1)) + " " + last + " " + items[^1];
         }
 
         /// <summary>A whole number as an ordinal: 1st, 2nd, 23rd in English, 1er and 2e in French.</summary>
         public static string Ordinal(Translator translator, string locale, long n) =>
-            Own(translator, locale, "ordinal", new Dictionary<string, object> { ["count"] = (double)n }) ?? For(locale).Ordinal(n);
+            Own(translator, locale, "ordinal", new ScriptMap { ["count"] = (double)n }) ?? For(locale).Ordinal(n);
 
         /// <summary>A number of bytes for people: 1.4 MB (powers of 1000), or 1.3 MiB with binary (powers of 1024).</summary>
         public static string Bytes(double bytes, bool binary, string locale)

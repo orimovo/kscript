@@ -231,7 +231,7 @@ namespace KScript.Documents
             p.Command("latex_escape", "text", "Text made safe to put in a LaTeX file: \\ { } $ & % # _ ~ ^ escaped.", KType.String,
                 c => LatexText.Escape(c.Str(0)), "@latex_escape('50% of $10 & up')");
             p.Command("document_templates", "", "The built-in document templates and what each is for: { paper: '...', report: '...' }.", KType.Map,
-                c => Templates.Descriptions.ToDictionary(kv => kv.Key, kv => (object)kv.Value), "@document_templates()->keys()");
+                c => Templates.Descriptions.ToScriptMap(kv => kv.Key, kv => (object)kv.Value), "@document_templates()->keys()");
 
             p.Examples(
                 ("document->save", "@document('# Notes')->save('notes', as: pdf)"),

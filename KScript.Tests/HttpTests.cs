@@ -64,10 +64,10 @@ public class RoutePatternTests
     public void BuildsUrls()
     {
         var pattern = new RoutePattern("/people/{id}/{tab?}");
-        Assert.Equal("/people/3", pattern.Url(new Dictionary<string, object> { ["id"] = 3.0 }));
-        Assert.Equal("/people/3/posts?page=2", pattern.Url(new Dictionary<string, object> { ["id"] = 3.0, ["tab"] = "posts", ["page"] = 2.0 }));
-        Assert.Equal("/people/a%20b", pattern.Url(new Dictionary<string, object> { ["id"] = "a b" }));
-        Assert.Throws<KScriptException>(() => pattern.Url(new Dictionary<string, object>()));
+        Assert.Equal("/people/3", pattern.Url(new ScriptMap { ["id"] = 3.0 }));
+        Assert.Equal("/people/3/posts?page=2", pattern.Url(new ScriptMap { ["id"] = 3.0, ["tab"] = "posts", ["page"] = 2.0 }));
+        Assert.Equal("/people/a%20b", pattern.Url(new ScriptMap { ["id"] = "a b" }));
+        Assert.Throws<KScriptException>(() => pattern.Url(new ScriptMap()));
     }
 
     [Theory]
@@ -126,9 +126,9 @@ public class HttpAppTests
         return new HttpApp(site.Root, project, log) { Environment = name => name == "API_TOKEN" ? "s3cret" : null };
     }
 
-    private static PageResult Send(HttpApp app, string method, string path, string body = null, Dictionary<string, object> headers = null, string query = null)
+    private static PageResult Send(HttpApp app, string method, string path, string body = null, ScriptMap headers = null, string query = null)
     {
-        var q = new Dictionary<string, object>();
+        var q = new ScriptMap();
         if (query != null)
         {
             foreach (string pair in query.Split('&'))
@@ -137,9 +137,9 @@ public class HttpAppTests
                 q[kv[0]] = kv[1];
             }
         }
-        headers ??= new Dictionary<string, object>();
+        headers ??= new ScriptMap();
         if (body != null) headers.TryAdd("content-type", "application/json");
-        return app.Handle(new Dictionary<string, object> { ["method"] = method, ["path"] = path, ["body"] = body ?? string.Empty, ["headers"] = headers, ["query"] = q });
+        return app.Handle(new ScriptMap { ["method"] = method, ["path"] = path, ["body"] = body ?? string.Empty, ["headers"] = headers, ["query"] = q });
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public class HttpAppTests
         Assert.Equal(200, App(site).Handle(request).Status);
         Assert.All(RouteRequestFields.Matched, f => Assert.Contains(f.Name, request.Keys));
         Assert.Equal("whoami", request["route"]);
-        Assert.Equal("2", ((Dictionary<string, object>)request["input"])["page"]);
+        Assert.Equal("2", ((ScriptMap)request["input"])["page"]);
         Assert.Null(request["json"]);
     }
 
@@ -797,7 +797,7 @@ public class HttpAppTests
                 """));
         var app = App(site, """{ "name": "words" }""");
         PageResult Hi(string name, string language) =>
-            Send(app, "GET", "/hi/" + name, headers: new Dictionary<string, object> { ["accept-language"] = language });
+            Send(app, "GET", "/hi/" + name, headers: new ScriptMap { ["accept-language"] = language });
         for (int round = 0; round < 3; round++)
         {
             string first = Hi("ada", "de").Body;
@@ -966,7 +966,7 @@ public class HttpAppTests
         RouteTable table = app.LoadRoutes();
         Assert.Contains(table.Routes, r => r.Pattern.Path == "/api/people/{id}" && r.Methods.Contains("DELETE"));
         Assert.Contains("people/show", Directory.GetFiles(Path.Combine(sample, "views", "people")).Select(f => "people/" + Path.GetFileNameWithoutExtension(f)));
-        Assert.Contains("<h1>Joan</h1>", app.Handle(new Dictionary<string, object> { ["method"] = "GET", ["path"] = "/people/2" }).Body);
+        Assert.Contains("<h1>Joan</h1>", app.Handle(new ScriptMap { ["method"] = "GET", ["path"] = "/people/2" }).Body);
     }
 }
 

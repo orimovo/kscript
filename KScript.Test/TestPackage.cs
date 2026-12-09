@@ -336,7 +336,7 @@ namespace KScript.Testing
                 }
                 case "has":
                 {
-                    if (Values.Unwrap(run.Eval("has")) is not Dictionary<string, object> wanted)
+                    if (Values.Unwrap(run.Eval("has")) is not ScriptMap wanted)
                         throw run.Error($"has=\"...\" takes a map of the keys and values to look for, such as has=\"{{ status: 'paid' }}\".", "has", ErrorTypes.Syntax);
                     object value = Values.Unwrap(actual);
                     if (value is List<object> items)
@@ -357,7 +357,7 @@ namespace KScript.Testing
                     int? count = actual switch
                     {
                         List<object> l => l.Count,
-                        Dictionary<string, object> m => m.Count,
+                        ScriptMap m => m.Count,
                         string s => s.Length,
                         _ => null,
                     };
@@ -375,14 +375,14 @@ namespace KScript.Testing
         /// Why a value doesn't have the keys and values a has= check asks for, or null when it does. A nested map is
         /// checked the same way, so it may hold more keys too; anything else is compared with ==.
         /// </summary>
-        private static string Missing(ElementRun run, object value, Dictionary<string, object> wanted, string path)
+        private static string Missing(ElementRun run, object value, ScriptMap wanted, string path)
         {
-            if (Values.Unwrap(value) is not Dictionary<string, object> map) return $"{(path.Length == 0 ? "it" : $"'{path}'")} is {Show(value)}, not a map";
+            if (Values.Unwrap(value) is not ScriptMap map) return $"{(path.Length == 0 ? "it" : $"'{path}'")} is {Show(value)}, not a map";
             foreach (var kv in wanted)
             {
                 string at = path.Length == 0 ? kv.Key : path + "." + kv.Key;
                 if (!map.TryGetValue(kv.Key, out object found)) return $"it has no '{at}'";
-                if (Values.Unwrap(kv.Value) is Dictionary<string, object> inner)
+                if (Values.Unwrap(kv.Value) is ScriptMap inner)
                 {
                     if (Missing(run, found, inner, at) is string problem) return problem;
                 }
@@ -395,7 +395,7 @@ namespace KScript.Testing
         {
             List<object> list => list.Any(x => Values.LooseEquals(x, item)),
             string s => s.Contains(Values.ToStr(item), StringComparison.Ordinal),
-            Dictionary<string, object> map => map.ContainsKey(Values.ToStr(item)),
+            ScriptMap map => map.ContainsKey(Values.ToStr(item)),
             _ => throw Failure(run, $"{matcher}=\"...\" checks a list, text or a map, but {run.Raw("value").Trim()} is {Show(container)}.", "value"),
         };
 
@@ -411,7 +411,7 @@ namespace KScript.Testing
                     if (!Values.LooseEquals(a[i], e[i])) return $"\n  Item {i} is {Show(a[i])}, not {Show(e[i])}";
                 }
             }
-            if (actual is Dictionary<string, object> am && expected is Dictionary<string, object> em)
+            if (actual is ScriptMap am && expected is ScriptMap em)
             {
                 foreach (var kv in em)
                 {
@@ -501,8 +501,8 @@ namespace KScript.Testing
         {
             string path = c.Str(0);
             string full = Path.GetFullPath(Path.Combine(c.Module?.Directory ?? c.Host.WorkingDirectory, path));
-            var options = c.Has(1) && c.Arg(1) is Dictionary<string, object> map ? map : new Dictionary<string, object>();
-            if (c.Has(1) && c.Arg(1) is not Dictionary<string, object>)
+            var options = c.Has(1) && c.Arg(1) is ScriptMap map ? map : new ScriptMap();
+            if (c.Has(1) && c.Arg(1) is not ScriptMap)
                 throw new KScriptException($"@run_script() takes its options as a map, such as {{ args: ['a'], input: 'yes' }}, but got {Values.Describe(c.Arg(1))}.", ErrorTypes.Argument);
             foreach (string key in options.Keys)
             {
@@ -531,7 +531,7 @@ namespace KScript.Testing
                 code = 3;
                 error = ex.ToValue();
             }
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["output"] = Tidy(output.ToString()),
                 ["code"] = (double)code,
@@ -551,7 +551,7 @@ namespace KScript.Testing
                 bool b => b ? "true" : "false",
                 double d => Values.FormatNumber(d),
                 List<object> l => "[" + string.Join(", ", l.Select(Show)) + "]",
-                Dictionary<string, object> m => m.Count == 0 ? "{}" : "{ " + string.Join(", ", m.Select(kv => $"{kv.Key}: {Show(kv.Value)}")) + " }",
+                ScriptMap m => m.Count == 0 ? "{}" : "{ " + string.Join(", ", m.Select(kv => $"{kv.Key}: {Show(kv.Value)}")) + " }",
                 ICallable fn => $"fn {fn.Name}",
                 _ => Values.ToStr(value),
             };

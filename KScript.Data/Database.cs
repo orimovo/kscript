@@ -46,10 +46,10 @@ namespace KScript.Data
         public static DatabaseSettings Resolve(KScriptHost host, string folder, string name)
         {
             string root = ProjectFolder(folder);
-            Dictionary<string, object> config = ConfigValue.For(host, folder).Values.GetValueOrDefault("database") as Dictionary<string, object>;
+            ScriptMap config = ConfigValue.For(host, folder).Values.GetValueOrDefault("database") as ScriptMap;
             string wanted = name ?? (config?.GetValueOrDefault("default") is object d && d != null ? Values.ToStr(d) : DefaultName);
-            var connections = config?.GetValueOrDefault("connections") as Dictionary<string, object>;
-            Dictionary<string, object> options = connections?.GetValueOrDefault(wanted) as Dictionary<string, object>;
+            var connections = config?.GetValueOrDefault("connections") as ScriptMap;
+            ScriptMap options = connections?.GetValueOrDefault(wanted) as ScriptMap;
             if (options == null)
             {
                 if (connections != null && connections.Count > 0 || wanted != DefaultName)
@@ -60,7 +60,7 @@ namespace KScript.Data
                         + $" Add it to your config under database.connections.{wanted}, with a url such as sqlite:data/{wanted}.sqlite.", ErrorTypes.Config);
                 }
                 string env = Environment.GetEnvironmentVariable("DATABASE_URL");
-                options = new Dictionary<string, object> { ["url"] = string.IsNullOrWhiteSpace(env) ? "sqlite:" + DefaultFile : env };
+                options = new ScriptMap { ["url"] = string.IsNullOrWhiteSpace(env) ? "sqlite:" + DefaultFile : env };
             }
             return FromOptions(wanted, options, root);
         }
@@ -71,14 +71,14 @@ namespace KScript.Data
             // Also keep a previous default database private after an app changes or relocates its connection.
             yield return Path.Combine(root, DefaultFile);
             yield return AppFolders.ProjectDataPath(root, DefaultFile);
-            var config = (settings ?? ConfigValue.For(KScriptHost.ForText(new StringWriter()), folder)).Values.GetValueOrDefault("database") as Dictionary<string, object>;
-            var connections = config?.GetValueOrDefault("connections") as Dictionary<string, object>;
+            var config = (settings ?? ConfigValue.For(KScriptHost.ForText(new StringWriter()), folder)).Values.GetValueOrDefault("database") as ScriptMap;
+            var connections = config?.GetValueOrDefault("connections") as ScriptMap;
             if (connections == null || connections.Count == 0)
-                connections = new() { [DefaultName] = new Dictionary<string, object> { ["url"] = Environment.GetEnvironmentVariable("DATABASE_URL") } };
+                connections = new() { [DefaultName] = new ScriptMap { ["url"] = Environment.GetEnvironmentVariable("DATABASE_URL") } };
 
             foreach (var (name, value) in connections)
             {
-                if (value is not Dictionary<string, object> options) continue;
+                if (value is not ScriptMap options) continue;
                 // Server connections remain lazy. Looking up private paths never opens a database.
                 var (driver, address, _) = Location(name, options);
                 if (driver is not ("sqlite" or "sqlite3")) continue;
@@ -89,7 +89,7 @@ namespace KScript.Data
             }
         }
 
-        private static (string Driver, string Address, string Url) Location(string name, Dictionary<string, object> options)
+        private static (string Driver, string Address, string Url) Location(string name, ScriptMap options)
         {
             string url = Text(options, "url");
             string driver = Text(options, "driver")?.ToLowerInvariant();
@@ -105,7 +105,7 @@ namespace KScript.Data
             return (driver ?? "sqlite", file, url);
         }
 
-        internal static DatabaseSettings FromOptions(string name, Dictionary<string, object> options, string root)
+        internal static DatabaseSettings FromOptions(string name, ScriptMap options, string root)
         {
             var (driver, file, url) = Location(name, options);
             switch (driver)
@@ -185,7 +185,7 @@ namespace KScript.Data
 
         // Connection strings are written by hand: SqliteConnectionStringBuilder brings in reflection that Native AOT warns about.
 
-        private static string Text(Dictionary<string, object> options, string key) =>
+        private static string Text(ScriptMap options, string key) =>
             options.GetValueOrDefault(key) is object v && v != null && Values.ToStr(v).Trim().Length > 0 ? Values.ToStr(v).Trim() : null;
     }
 
@@ -485,7 +485,7 @@ namespace KScript.Data
         }
 
         /// <summary>Runs a statement that returns rows, as maps of column name to database value.</summary>
-        public List<Dictionary<string, object>> Rows(Interpreter interpreter, SqlStatement statement, string table = null) =>
+        public List<ScriptMap> Rows(Interpreter interpreter, SqlStatement statement, string table = null) =>
             With(interpreter, table, (connection, transaction) =>
             {
                 using DbCommand command = Command(connection, transaction, statement, interpreter);
@@ -493,12 +493,12 @@ namespace KScript.Data
                 return ReadAll(reader);
             });
 
-        internal static List<Dictionary<string, object>> ReadAll(DbDataReader reader)
+        internal static List<ScriptMap> ReadAll(DbDataReader reader)
         {
-            var rows = new List<Dictionary<string, object>>();
+            var rows = new List<ScriptMap>();
             while (reader.Read())
             {
-                var row = new Dictionary<string, object>(StringComparer.Ordinal);
+                var row = new ScriptMap(StringComparer.Ordinal);
                 for (int i = 0; i < reader.FieldCount; i++)
                 {
                     row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);

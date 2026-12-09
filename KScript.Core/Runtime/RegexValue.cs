@@ -158,9 +158,9 @@ namespace KScript.Runtime
         }
 
         /// <summary>A match as a map: text, index, groups (by name) and captures (by number, 1 up).</summary>
-        public static Dictionary<string, object> MatchMap(System.Text.RegularExpressions.Regex regex, System.Text.RegularExpressions.Match m)
+        public static ScriptMap MatchMap(System.Text.RegularExpressions.Regex regex, System.Text.RegularExpressions.Match m)
         {
-            var groups = new Dictionary<string, object>(StringComparer.Ordinal);
+            var groups = new ScriptMap(StringComparer.Ordinal);
             var captures = new List<object>();
             foreach (string name in regex.GetGroupNames().Where(n => !int.TryParse(n, out _)))
             {
@@ -171,7 +171,7 @@ namespace KScript.Runtime
                 System.Text.RegularExpressions.Group g = m.Groups[key];
                 captures.Add(g.Success ? g.Value : null);
             }
-            return new Dictionary<string, object>
+            return new ScriptMap
             {
                 ["text"] = m.Value,
                 ["index"] = (double)m.Index,

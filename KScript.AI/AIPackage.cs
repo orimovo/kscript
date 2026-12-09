@@ -35,7 +35,7 @@ namespace KScript.AI
                 "system" => System,
                 "history" => Messages
                     .Where(m => m.Blocks.Any(b => b.Kind == AiBlockKind.Text) && m.Text.Trim().Length > 0)
-                    .Select(m => (object)new Dictionary<string, object> { ["role"] = m.Role, ["text"] = m.Text.Trim() })
+                    .Select(m => (object)new ScriptMap { ["role"] = m.Role, ["text"] = m.Text.Trim() })
                     .ToList(),
                 _ => null,
             };
@@ -208,8 +208,8 @@ namespace KScript.AI
         /// </summary>
         private static void ByName(CallContext c, int firstOption, string example)
         {
-            bool unnamed = c.Site != null ? c.Site.Argument(firstOption) != null : c.Arg(firstOption) is Dictionary<string, object>;
-            if (unnamed || c.Arg(firstOption) is Dictionary<string, object>)
+            bool unnamed = c.Site != null ? c.Site.Argument(firstOption) != null : c.Arg(firstOption) is ScriptMap;
+            if (unnamed || c.Arg(firstOption) is ScriptMap)
                 throw new KScriptException($"{c.Display} takes its options by name: {example}.", ErrorTypes.Argument);
         }
 

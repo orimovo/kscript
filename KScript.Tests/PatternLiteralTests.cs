@@ -139,10 +139,10 @@ public sealed class PatternLiteralTests
     {
         var parent = new Scope();
         Scope child = parent.Child();
-        var rules = TypeRules.FromOptions(new Dictionary<string, object> { ["pattern"] = "/key_[a-z]+/" }, out _);
+        var rules = TypeRules.FromOptions(new ScriptMap { ["pattern"] = "/key_[a-z]+/" }, out _);
         var key = new RefinedType("Key", TypeRef.Parse("string"), rules, null, parent, null);
         const string word = "key_login";
-        var unrelated = TypeRules.FromOptions(new Dictionary<string, object> { ["pattern"] = "/other/" }, out _);
+        var unrelated = TypeRules.FromOptions(new ScriptMap { ["pattern"] = "/other/" }, out _);
         parent.Declare("OtherWord", new RefinedType("OtherWord", TypeRef.Parse("string"), unrelated, null, parent, null));
         Assert.Null(Interpreter.InferredLiteral(word, child, null));
         parent.Declare(key.Name, key);
@@ -204,7 +204,7 @@ public sealed class PatternLiteralTests
             var interpreter = new Interpreter();
             var module = new Module(interpreter, Path.Combine(dir, "word.kscript"), null, null);
             var scope = new Scope();
-            var rules = TypeRules.FromOptions(new Dictionary<string, object> { ["pattern"] = "/key_[a-z]+/" }, out _);
+            var rules = TypeRules.FromOptions(new ScriptMap { ["pattern"] = "/key_[a-z]+/" }, out _);
             var type = new RefinedType("Key", TypeRef.Parse("string"), rules, null, scope, module);
             scope.Declare(type.Name, type);
             PatternLiteral literal = Interpreter.InferredLiteral("key_login", scope, module);

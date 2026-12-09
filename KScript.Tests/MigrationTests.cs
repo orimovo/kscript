@@ -1013,13 +1013,13 @@ public sealed class MigrationTests : DataFixture
         // MySQL drops a column's check itself; MariaDB's MODIFY replaces it.
         Ddl my = Ddl.For(MySqlDialect.MySql);
         Assert.Contains("-- drops the check constraints on orders.status (MySQL)", string.Join("\n", my.ChangeColumn(before, before, before.Column("status"), status, null)));
-        List<Dictionary<string, object>> MySql(string sql, params object[] args) => sql.StartsWith("SELECT VERSION()", StringComparison.Ordinal)
-            ? new List<Dictionary<string, object>> { new() { ["v"] = "8.4.3" } }
-            : new List<Dictionary<string, object>> { new() { ["name"] = "orders_chk_1", ["clause"] = "`status` in (_utf8mb4'open',_utf8mb4'paid')" }, new() { ["name"] = "orders_chk_2", ["clause"] = "`id` > 0" } };
+        List<ScriptMap> MySql(string sql, params object[] args) => sql.StartsWith("SELECT VERSION()", StringComparison.Ordinal)
+            ? new List<ScriptMap> { new() { ["v"] = "8.4.3" } }
+            : new List<ScriptMap> { new() { ["name"] = "orders_chk_1", ["clause"] = "`status` in (_utf8mb4'open',_utf8mb4'paid')" }, new() { ["name"] = "orders_chk_2", ["clause"] = "`id` > 0" } };
         string modify = string.Join("\n", my.ChangeColumn(before, before, before.Column("status"), status, MySql));
         Assert.Contains("DROP CHECK `orders_chk_1`", modify);
         Assert.DoesNotContain("orders_chk_2", modify);
-        List<Dictionary<string, object>> MariaDb(string sql, params object[] args) => new List<Dictionary<string, object>> { new() { ["v"] = "11.4.2-MariaDB" } };
+        List<ScriptMap> MariaDb(string sql, params object[] args) => new List<ScriptMap> { new() { ["v"] = "11.4.2-MariaDB" } };
         Assert.DoesNotContain("DROP CHECK", string.Join("\n", my.ChangeColumn(before, before, before.Column("status"), status, MariaDb)));
         string drop = string.Join("\n", my.DropColumn(before, before, before.Column("code")));
         Assert.Contains("DROP INDEX `orders_code_index`", drop);

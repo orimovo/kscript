@@ -8,7 +8,7 @@ namespace KScript.Queueing
     /// </summary>
     public sealed class FakeQueue : IKObject
     {
-        private readonly List<(JobValue Job, Dictionary<string, object> Queued)> pushed = new List<(JobValue, Dictionary<string, object>)>();
+        private readonly List<(JobValue Job, ScriptMap Queued)> pushed = new List<(JobValue, ScriptMap)>();
         private int next;
 
         public string TypeName => KScript.Metadata.KType.FakeQueue;
@@ -16,7 +16,7 @@ namespace KScript.Queueing
         public string ToText() => $"fake queue ({pushed.Count} pushed)";
 
         /// <summary>A job a dispatch gives the fake queue, and what the dispatch asked for.</summary>
-        internal sealed record Entry(JobValue Job, Dictionary<string, object> Queued);
+        internal sealed record Entry(JobValue Job, ScriptMap Queued);
 
         /// <summary>Keeps the jobs of a dispatch: now, or once the transaction it was made in commits.</summary>
         internal void Add(IEnumerable<Entry> entries)
@@ -30,7 +30,7 @@ namespace KScript.Queueing
             var entries = new List<Entry>();
             foreach (JobValue job in jobs)
             {
-                var queued = new Dictionary<string, object>(StringComparer.Ordinal)
+                var queued = new ScriptMap(StringComparer.Ordinal)
                 {
                     ["id"] = "fake-" + (++next),
                     ["job"] = job.Type.Name,
@@ -59,7 +59,7 @@ namespace KScript.Queueing
                     result = Matching(call).Select(p => (object)p.Job).ToList();
                     return true;
                 case "dispatches":
-                    result = Matching(call).Select(p => (object)new Dictionary<string, object>(p.Queued, StringComparer.Ordinal)).ToList();
+                    result = Matching(call).Select(p => (object)new ScriptMap(p.Queued, StringComparer.Ordinal)).ToList();
                     return true;
                 case "count":
                     if (call.Count > 0) throw new KScriptException("->count() takes no arguments. To count the jobs of one type, use ->count_of(SendWelcome).", ErrorTypes.Argument);
@@ -94,7 +94,7 @@ namespace KScript.Queueing
         }
 
         /// <summary>The pushed jobs, or only those of the job type given as the first argument.</summary>
-        private IEnumerable<(JobValue Job, Dictionary<string, object> Queued)> Matching(CallContext call)
+        private IEnumerable<(JobValue Job, ScriptMap Queued)> Matching(CallContext call)
         {
             object filter = call.Arg(0);
             return filter switch

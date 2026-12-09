@@ -501,7 +501,7 @@ namespace KScript.Runtime
             "any" => true,
             "set" => value is SetValue,
             "list" => value is List<object>,
-            "map" => value != null && value.GetType() == typeof(Dictionary<string, object>),
+            "map" => value != null && value.GetType() == typeof(ScriptMap),
             "string" => value is string,
             "bool" => value is bool,
             "number" or "float" => value is double,

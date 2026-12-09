@@ -133,10 +133,10 @@ namespace KScript.Data
                     case ICallable fn:
                         Add(LambdaSql.Compile(fn, q.Model, c.Interpreter, method));
                         break;
-                    case Dictionary<string, object> map when map.Count > 0:
+                    case ScriptMap map when map.Count > 0:
                         Add(q.Equalities(map, method));
                         break;
-                    case Dictionary<string, object>:
+                    case ScriptMap:
                         break;
                     default:
                         throw new KScriptException($"->{method}() takes conditions as a lambda, fn(u) => $u.age >= 18, or as names and values, role: admin, not {Values.Describe(a)}.", ErrorTypes.Argument);
@@ -148,13 +148,13 @@ namespace KScript.Data
         }
 
         /// <summary>The values of an update or create: a map, named arguments, or both (named win).</summary>
-        private static Dictionary<string, object> ValuesOf(CallContext c, string method, bool allowEmpty = false)
+        private static ScriptMap ValuesOf(CallContext c, string method, bool allowEmpty = false)
         {
-            var values = new Dictionary<string, object>(StringComparer.Ordinal);
+            var values = new ScriptMap(StringComparer.Ordinal);
             foreach (object a in c.Args)
             {
                 if (a == null) continue;
-                if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->{method}() takes a map of values, or names and values (name: 'Joan'), not {Values.Describe(a)}.", ErrorTypes.Argument);
+                if (Values.Unwrap(a) is not ScriptMap map) throw new KScriptException($"->{method}() takes a map of values, or names and values (name: 'Joan'), not {Values.Describe(a)}.", ErrorTypes.Argument);
                 foreach (KeyValuePair<string, object> kv in map) values[kv.Key] = kv.Value;
             }
             foreach (KeyValuePair<string, object> kv in c.Named) values[kv.Key] = kv.Value;
@@ -274,7 +274,7 @@ namespace KScript.Data
             new("update", "values...: Self", "Sets columns on every row that matches, without reading them: `->update(active: false)`. Returns how many rows changed.", KType.Number,
                 (q, c) =>
                 {
-                    Dictionary<string, object> values = ValuesOf(c, "update");
+                    ScriptMap values = ValuesOf(c, "update");
                     if (q.Model != null && values.Keys.Any(k => Records.ChangesOwner(q.Model, k))) throw Records.OwnerIsFixed(q.Model);
                     return q.Update(c, q.Model != null ? Records.Fillable(q.Model, values) : values);
                 }, Bare: true),
@@ -322,7 +322,7 @@ namespace KScript.Data
                 (q, c) =>
                 {
                     Relation r = RelationOf(q, c);
-                    Dictionary<string, object> values = ValuesOf(c, "create", allowEmpty: true);
+                    ScriptMap values = ValuesOf(c, "create", allowEmpty: true);
                     switch (r.Kind)
                     {
                         case RelationKind.HasOne:
@@ -369,22 +369,22 @@ namespace KScript.Data
             new("first_or_create", "match: map, values?: map", "The first record that matches, or a new one made from both maps.", "Self",
                 (q, c) =>
                 {
-                    Dictionary<string, object> match = c.Map(0);
+                    ScriptMap match = c.Map(0);
                     if (match.Count > 0 && q.And(q.Equalities(match, "first_or_create")).First(c) is object found) return found;
                     return Records.Create(c, q.Model, Merged(match, c.Has(1) && c.Arg(1) != null ? c.Map(1) : null));
                 }),
             new("first_or_new", "match: map, values?: map", "The first record that matches, or a new one made from both maps that isn't saved yet: call ->save() to keep it.", "Self",
                 (q, c) =>
                 {
-                    Dictionary<string, object> match = c.Map(0);
+                    ScriptMap match = c.Map(0);
                     if (match.Count > 0 && q.And(q.Equalities(match, "first_or_new")).First(c) is object found) return found;
                     return Records.Prepare(c, q.Model, Merged(match, c.Has(1) && c.Arg(1) != null ? c.Map(1) : null));
                 }),
             new("update_or_create", "match: map, values?: map", "Updates the first record that matches with the values, or makes one from both maps. Returns the record: `Product->update_or_create({ sku: $item.sku }, { price: $item.price })`.", "Self",
                 (q, c) =>
                 {
-                    Dictionary<string, object> match = c.Map(0);
-                    Dictionary<string, object> values = c.Has(1) && c.Arg(1) != null ? c.Map(1) : new Dictionary<string, object>(StringComparer.Ordinal);
+                    ScriptMap match = c.Map(0);
+                    ScriptMap values = c.Has(1) && c.Arg(1) != null ? c.Map(1) : new ScriptMap(StringComparer.Ordinal);
                     Database db = q.Database;
                     return db.InTransaction(c.Interpreter, () =>
                     {
@@ -400,10 +400,10 @@ namespace KScript.Data
                 (q, c) =>
                 {
                     int count = Count(c.Arg(0, "count"), "->fake_many()'s count");
-                    var values = new Dictionary<string, object>(StringComparer.Ordinal);
+                    var values = new ScriptMap(StringComparer.Ordinal);
                     foreach (object a in c.Args.Skip(1))
                     {
-                        if (Values.Unwrap(a) is not Dictionary<string, object> map) throw new KScriptException($"->fake_many() takes a count, then a map of values or names and values, not {Values.Describe(a)}.", ErrorTypes.Argument);
+                        if (Values.Unwrap(a) is not ScriptMap map) throw new KScriptException($"->fake_many() takes a count, then a map of values or names and values, not {Values.Describe(a)}.", ErrorTypes.Argument);
                         foreach (KeyValuePair<string, object> kv in map) values[kv.Key] = kv.Value;
                     }
                     foreach (KeyValuePair<string, object> kv in c.Named.Where(kv => kv.Key != "count")) values[kv.Key] = kv.Value;
@@ -412,9 +412,9 @@ namespace KScript.Data
         };
 
         /// <summary>The values of a record made from a match and more values: both maps, the values winning.</summary>
-        private static Dictionary<string, object> Merged(Dictionary<string, object> match, Dictionary<string, object> values)
+        private static ScriptMap Merged(ScriptMap match, ScriptMap values)
         {
-            var all = new Dictionary<string, object>(match, StringComparer.Ordinal);
+            var all = new ScriptMap(match, StringComparer.Ordinal);
             if (values != null) foreach (KeyValuePair<string, object> kv in values) all[kv.Key] = kv.Value;
             return all;
         }
@@ -590,7 +590,7 @@ namespace KScript.Data
         private static object RunSql(CallContext call, Database db, string sql, object type)
         {
             object result = db.Run(call.Interpreter, Bind(call, sql, db.Dialect));
-            if (result is not List<Dictionary<string, object>> rows) return result;
+            if (result is not List<ScriptMap> rows) return result;
             List<object> maps = rows.Select(r => (object)Rows.Map(r)).ToList();
             return type == null ? maps : Shapes.MapAs(call.Interpreter, maps, type, "The rows", call.Scope, call.Module);
         }

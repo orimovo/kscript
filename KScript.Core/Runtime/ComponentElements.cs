@@ -93,7 +93,7 @@ namespace KScript.Runtime
             if (!type.OwnMethods.TryGetValue(key, out MarkupElement render))
                 throw run.Error(ComponentScript.NoRenderFor(type.Name, surface), null, ErrorTypes.Type);
 
-            var props = new Dictionary<string, object>(StringComparer.Ordinal);
+            var props = new ScriptMap(StringComparer.Ordinal);
             foreach (MarkupAttribute attribute in run.Element.Attributes)
             {
                 props[attribute.Name.Replace('-', '_')] = attribute.Value == null ? true

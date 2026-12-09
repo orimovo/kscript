@@ -79,7 +79,7 @@ namespace KScript.Runtime
             string ascii = d;
             d = new IdnMapping().GetUnicode(ascii);
             string[] labels = d.Split('.');
-            return (new NativeText("domain", d, new Dictionary<string, object>
+            return (new NativeText("domain", d, new ScriptMap
             {
                 ["tld"] = labels[^1],
                 ["labels"] = labels.Cast<object>().ToList(),
