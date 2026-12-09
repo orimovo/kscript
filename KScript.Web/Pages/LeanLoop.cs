@@ -43,7 +43,7 @@ namespace KScript.Pages
         internal static bool Supported =>
             OperatingSystem.IsLinux()
             && RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.Arm64
-            && Environment.GetEnvironmentVariable("KSCRIPT_SERVE_LOOPS") != "0";
+            && Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.ServeLoops) != "0";
 
         /// <summary>One loop per core, or null when they can't be made (the server then uses .NET's sockets alone).</summary>
         internal static LeanLoop[] Start()
