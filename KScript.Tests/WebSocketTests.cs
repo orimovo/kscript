@@ -106,6 +106,41 @@ public sealed class WebSocketTests
     }
 
     [Fact]
+    public async Task A_WebSocket_works_over_https_too()
+    {
+        // wss://: the switch of protocol keeps reading and writing through TLS.
+        string folder = Directory.CreateTempSubdirectory("kscript-wss-").FullName;
+        using HttpsCertificates certificates = HttpsCertificates.ForDevelopment(folder);
+        int plain = TestServer.FreePort(), secure = TestServer.FreePort();
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<IServer>(new LeanServer("127.0.0.1", plain, new ServeHttps(secure, certificates)));
+        WebApplication app = builder.Build();
+        app.UseWebSockets();
+        app.Run(Echo);
+        await app.StartAsync();
+        try
+        {
+            using var client = new ClientWebSocket();
+            client.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+            await client.ConnectAsync(new Uri($"wss://127.0.0.1:{secure}/echo"), CancellationToken.None);
+            await Send(client, "hello");
+            Assert.Equal("HELLO", await Receive(client));
+            string big = new string('a', 20_000);
+            await Send(client, big);
+            Assert.Equal(big.ToUpperInvariant(), await Receive(client));
+            await client.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
+            Assert.Equal("bye", client.CloseStatusDescription);
+        }
+        finally
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_frame_sent_with_the_handshake_is_read_after_the_switch()
     {
         var (app, port) = await Lean(Echo);

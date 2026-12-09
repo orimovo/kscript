@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Pipelines;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -27,7 +28,9 @@ namespace KScript.Pages
     /// which alone was only level with a Node.js cluster). It reads requests straight off the socket into one set of
     /// features per connection, used again for each request on it, and writes each response in one send: the
     /// ASP.NET request pipeline above it is unchanged, so pages, routes, forms, uploads, files and live streams work
-    /// as they did. Plain HTTP/1.1 only: kscript serve has no HTTPS, and browsers speak HTTP/2 only over TLS.
+    /// as they did. HTTP/1.1 only. With serve.https a second set of listeners answers over TLS: each of those
+    /// connections reads and writes through an <see cref="SslStream"/>, while plain connections keep calling the
+    /// socket directly.
     /// </summary>
     internal sealed class LeanServer : IServer
     {
@@ -43,7 +46,8 @@ namespace KScript.Pages
         /// <summary>The most bytes of a body nobody read that are read and dropped so the connection can be used again.</summary>
         private const long MaxDrainBytes = 1024 * 1024;
 
-        private readonly List<IPEndPoint> endpoints;
+        private readonly List<(IPEndPoint endpoint, bool tls)> endpoints;
+        private readonly HttpsCertificates certificates;
         private readonly List<Socket> listeners = new List<Socket>();
         private readonly ConcurrentDictionary<long, Connection> connections = new ConcurrentDictionary<long, Connection>();
         private readonly ServerAddressesFeature addresses = new ServerAddressesFeature();
@@ -88,20 +92,37 @@ namespace KScript.Pages
         }
 
 
-        /// <summary>The server for <paramref name="host"/> ("localhost", "*" or an address) and <paramref name="port"/>.</summary>
-        public LeanServer(string host, int port)
+        /// <summary>
+        /// The server for <paramref name="host"/> ("localhost", "*" or an address) and <paramref name="port"/>, and
+        /// HTTPS on <paramref name="https"/>'s port too when it is given.
+        /// </summary>
+        public LeanServer(string host, int port, ServeHttps https = null)
         {
-            endpoints = host == "localhost"
-                ? new List<IPEndPoint> { new IPEndPoint(IPAddress.Loopback, port), new IPEndPoint(IPAddress.IPv6Loopback, port) }
-                : new List<IPEndPoint> { new IPEndPoint(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port) };
+            endpoints = new List<(IPEndPoint, bool)>();
+            void Add(int at, bool tls)
+            {
+                if (host == "localhost")
+                {
+                    endpoints.Add((new IPEndPoint(IPAddress.Loopback, at), tls));
+                    endpoints.Add((new IPEndPoint(IPAddress.IPv6Loopback, at), tls));
+                }
+                else endpoints.Add((new IPEndPoint(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), at), tls));
+            }
+            Add(port, false);
+            if (https != null) Add(https.Port, true);
+            certificates = https?.Certificates;
             Features.Set<IServerAddressesFeature>(addresses);
         }
+
+        /// <summary>How long a client may take over the TLS handshake.</summary>
+        internal static TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
 
         public IFeatureCollection Features { get; } = new FeatureCollection();
 
         public Task StartAsync<TContext>(IHttpApplication<TContext> application, CancellationToken cancellationToken) where TContext : notnull
         {
-            foreach (IPEndPoint endpoint in endpoints)
+            bool[] ipv4Bound = new bool[2];
+            foreach ((IPEndPoint endpoint, bool tls) in endpoints)
             {
                 Socket socket = null;
                 try
@@ -111,7 +132,7 @@ namespace KScript.Pages
                     socket.Bind(endpoint);
                     socket.Listen(512);
                 }
-                catch (SocketException) when (endpoint.AddressFamily == AddressFamily.InterNetworkV6 && listeners.Count > 0)
+                catch (SocketException) when (endpoint.AddressFamily == AddressFamily.InterNetworkV6 && ipv4Bound[tls ? 1 : 0])
                 {
                     // localhost on a machine without IPv6: 127.0.0.1 alone, as Kestrel does.
                     socket?.Dispose();
@@ -121,11 +142,12 @@ namespace KScript.Pages
                 {
                     socket?.Dispose();
                     foreach (Socket other in listeners) other.Dispose();
-                    throw new IOException($"Failed to bind to address http://{endpoint}: address already in use.", ex);
+                    throw new IOException($"Failed to bind to address {(tls ? "https" : "http")}://{endpoint}: address already in use.", ex);
                 }
+                if (endpoint.AddressFamily == AddressFamily.InterNetwork) ipv4Bound[tls ? 1 : 0] = true;
                 listeners.Add(socket);
-                addresses.Addresses.Add($"http://{endpoint}");
-                _ = AcceptAsync(socket, application);
+                addresses.Addresses.Add($"{(tls ? "https" : "http")}://{endpoint}");
+                _ = AcceptAsync(socket, application, tls);
             }
             clock = new Timer(_ => Tick(), null, 1000, 1000);
             loops = LeanLoop.Start();
@@ -133,7 +155,7 @@ namespace KScript.Pages
             return Task.CompletedTask;
         }
 
-        private async Task AcceptAsync<TContext>(Socket listener, IHttpApplication<TContext> application) where TContext : notnull
+        private async Task AcceptAsync<TContext>(Socket listener, IHttpApplication<TContext> application, bool tls) where TContext : notnull
         {
             while (!stopping)
             {
@@ -146,8 +168,9 @@ namespace KScript.Pages
                 catch (SocketException) when (stopping) { return; }
                 catch (SocketException) { continue; }
                 socket.NoDelay = true;
-                var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application);
-                if (loops != null)
+                var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application, tls ? certificates : null);
+                // A TLS connection reads through SslStream, on .NET's own async sockets: only plain ones join a loop.
+                if (loops != null && !tls)
                 {
                     try { connection.Waiter = loops[(int)((uint)Interlocked.Increment(ref nextLoop) % (uint)loops.Length)].Join(socket); }
                     catch (Exception) { socket.Dispose(); continue; }
@@ -245,6 +268,11 @@ namespace KScript.Pages
             internal LeanLoop.Waiter Waiter;
             private readonly IHttpApplication<TContext> application;
 
+            // HTTPS: the certificate to answer with, then the TLS stream every read and write goes through. Null on a
+            // plain connection, which calls the socket directly (the fast path).
+            private readonly HttpsCertificates certificates;
+            private SslStream tls;
+
             // Bytes read from the socket: [consumed, filled) is not yet used.
             private byte[] input = ArrayPool<byte>.Shared.Rent(8192);
             private int consumed, filled;
@@ -302,11 +330,13 @@ namespace KScript.Pages
             // for the next request.
             private Task<int> watch;
 
-            public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application)
+            public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application, HttpsCertificates certificates)
             {
                 this.server = server;
                 this.socket = socket;
                 this.application = application;
+                this.certificates = certificates;
+                if (certificates != null) scheme = "https";
                 Id = id;
                 writer = new ResponseWriter(this);
                 responseStream = new ResponseStream(this);
@@ -327,6 +357,7 @@ namespace KScript.Pages
                 // Off the loop before the socket closes, so its number is never armed again once another socket has it.
                 Waiter?.Close();
                 try { socket.Dispose(); } catch { }
+                try { tls?.Dispose(); } catch { }
             }
 
             /// <summary>
@@ -337,6 +368,11 @@ namespace KScript.Pages
             private async Task CloseAsync()
             {
                 if (closed) return;
+                if (tls != null)
+                {
+                    // TLS says goodbye first (close_notify), so the client knows the last response was whole.
+                    try { await tls.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { }
+                }
                 try { socket.Shutdown(SocketShutdown.Send); } catch { }
                 if (watch != null)
                 {
@@ -392,7 +428,8 @@ namespace KScript.Pages
             {
                 try
                 {
-                    await LoopAsync().ConfigureAwait(false);
+                    if (certificates == null || await HandshakeAsync().ConfigureAwait(false))
+                        await LoopAsync().ConfigureAwait(false);
                 }
                 catch
                 {
@@ -409,6 +446,31 @@ namespace KScript.Pages
                     aborted?.Dispose();
                 }
             }
+
+            /// <summary>The TLS handshake, with the certificate in use now; false when the client gave up or failed it.</summary>
+            private async Task<bool> HandshakeAsync()
+            {
+                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HandshakeTimeout.TotalMilliseconds);
+                tls = new SslStream(new NetworkStream(socket, ownsSocket: false), leaveInnerStreamOpen: false);
+                try
+                {
+                    await tls.AuthenticateAsServerAsync(certificates.Options).ConfigureAwait(false);
+                    return !closed;
+                }
+                catch (Exception)
+                {
+                    // A client that doesn't trust the certificate, speaks plain HTTP to the HTTPS port, or went away.
+                    return false;
+                }
+                finally
+                {
+                    Volatile.Write(ref Deadline, 0);
+                }
+            }
+
+            /// <summary>Reads from the connection: the socket itself, or through TLS.</summary>
+            private ValueTask<int> Read(Memory<byte> into, CancellationToken cancel = default) =>
+                tls == null ? SocketReceiveAsync(into, cancel) : tls.ReadAsync(into, cancel);
 
             private async Task LoopAsync()
             {
@@ -517,7 +579,7 @@ namespace KScript.Pages
             {
                 try
                 {
-                    int read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
+                    int read = await Read(input.AsMemory(filled)).ConfigureAwait(false);
                     if (read == 0) Gone();
                     filled += read;
                     return read;
@@ -563,7 +625,7 @@ namespace KScript.Pages
                 int read;
                 try
                 {
-                    read = await SocketReceiveAsync(input.AsMemory(filled), default).ConfigureAwait(false);
+                    read = await Read(input.AsMemory(filled)).ConfigureAwait(false);
                 }
                 catch (Exception) when (closed)
                 {
@@ -839,6 +901,7 @@ namespace KScript.Pages
                 maxBodySize = 30_000_000;
                 maxBodySizeFixed = false;
                 keepAlive = true;
+                scheme = certificates != null ? "https" : "http";
                 upgradable = upgradeWord = upgradeHeader = false;
             }
 
@@ -870,7 +933,7 @@ namespace KScript.Pages
                     else
                     {
                         Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
-                        read = await SocketReceiveAsync(destination[..want], cancel).ConfigureAwait(false);
+                        read = await Read(destination[..want], cancel).ConfigureAwait(false);
                         Volatile.Write(ref Deadline, 0);
                         if (read == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
                     }
@@ -1274,6 +1337,19 @@ namespace KScript.Pages
 
             private async Task SendRawAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel)
             {
+                if (tls != null)
+                {
+                    try
+                    {
+                        await tls.WriteAsync(bytes, cancel).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+                    {
+                        Gone();
+                        throw new OperationCanceledException("The client closed the connection.", ex, RequestAborted);
+                    }
+                    return;
+                }
                 while (bytes.Length > 0)
                 {
                     int sent;
@@ -1425,7 +1501,8 @@ namespace KScript.Pages
             #region Request features
 
             string IHttpRequestFeature.Protocol { get => protocol; set => protocol = value; }
-            string IHttpRequestFeature.Scheme { get; set; } = "http";
+            string IHttpRequestFeature.Scheme { get => scheme; set => scheme = value; }
+            private string scheme = "http";
             string IHttpRequestFeature.Method { get => method; set => method = value; }
             string IHttpRequestFeature.PathBase { get; set; } = string.Empty;
             string IHttpRequestFeature.Path { get => path; set => path = value; }
@@ -1498,7 +1575,7 @@ namespace KScript.Pages
                 return new UpgradedStream(this);
             }
 
-            /// <summary>Reads what the client sends after the switch: bytes already read first, then the socket.</summary>
+            /// <summary>Reads what the client sends after the switch: bytes already read first, then the connection (through TLS on HTTPS).</summary>
             private async ValueTask<int> UpgradedReadAsync(Memory<byte> destination, CancellationToken cancel)
             {
                 if (watch != null)
@@ -1518,9 +1595,9 @@ namespace KScript.Pages
                 if (closed) return 0;
                 try
                 {
-                    return await SocketReceiveAsync(destination, cancel).ConfigureAwait(false);
+                    return await Read(destination, cancel).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+                catch (Exception ex) when (ex is SocketException or ObjectDisposedException or IOException)
                 {
                     return 0;
                 }
