@@ -40,6 +40,8 @@ python3 benchmarks/web/run.py --kscript kscript=$(which kscript)
 
 It needs `wrk`; PHP needs `php-fpm` and `nginx`; FastAPI needs `pip install fastapi uvicorn uvloop httptools jinja2`. Each server gets a short warm-up, then `wrk` loads each page (`--duration 10`, `--connections 64`) and the table shows requests per second, the middle and 99th-percentile response times, and the memory the server ended on. `wrk` runs on the same machine as the server, so compare servers within one run. Give `--kscript NAME=COMMAND` more than once to compare builds, and add `--no-jit` to the command to serve from the installed kscript rather than the JIT runtime.
 
+The homepage at kscript.orimovo.co.uk and its /benchmarks page show one run of this, with the machine, versions and settings, from [`site/_data/benchmarks.json`](../site/_data/benchmarks.json). When you run it again for the site, use a released kscript and update that file.
+
 ## Budgets
 
 `budgets.json` here is different: it is what one call of each built-in cost when it was recorded, and CI fails when a call gets much slower or allocates more. See [Performance budgets](../docs/contributing.md#performance-budgets).
