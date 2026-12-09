@@ -158,6 +158,9 @@ namespace KScript.Pages
         /// <summary>The page for addresses the site has nothing at.</summary>
         public const string NotFoundFile = "_404.html";
 
+        /// <summary>The page a visitor sees in production when the site fails (a 500), instead of the plain one.</summary>
+        public const string ServerErrorFile = "_500.html";
+
         /// <summary>
         /// True in the production environment: an error is answered with a plain 500 page, and its message, file and
         /// line go to the server log only.
@@ -516,9 +519,16 @@ namespace KScript.Pages
             using var reload = reloadRoot == null ? null : new BrowserReload(reloadRoot);
             var types = new FileExtensionContentTypeProvider();
 
+            using var errors = ServerErrors.For(site, log);
             ServeHttps redirect = site.Https?.Redirect == true ? site.Https : null;
             app.Run(async http =>
             {
+                // A load balancer's or a container's check that the server is up: answered before anything else.
+                if (http.Request.Path.Value == HealthPath)
+                {
+                    await AnswerHealthAsync(http.Response);
+                    return;
+                }
                 if (redirect != null && !http.Request.IsHttps
                     && !http.Request.Path.StartsWithSegments("/.well-known/acme-challenge", StringComparison.Ordinal))
                 {
@@ -552,8 +562,10 @@ namespace KScript.Pages
                 }
                 catch (Exception) when (deadline?.Expired == true)
                 {
+                    var late = new PageException(deadline.Message);
                     result = TimedOut(deadline, !site.HideErrorDetails);
-                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", new PageException(deadline.Message));
+                    result.Failure = late;
+                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", late);
                 }
                 catch (Exception ex)
                 {
@@ -577,6 +589,16 @@ namespace KScript.Pages
                     var unsendable = new PageException(problem);
                     result = ErrorPage(unsendable, !site.HideErrorDetails);
                     if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", unsendable);
+                }
+
+                if (result.Failure != null)
+                {
+                    // The log providers hear about it (a webhook, Sentry, mail), away from this request.
+                    errors?.Report(result.Failure, http.Request.Method, http.Request.Path.Value, result.Status);
+                    // In production a page that failed shows the site's own _500.html, when it has one.
+                    if (site.HideErrorDetails && result.Status == 500 && liveStream?.Started != true
+                        && result.ContentType.StartsWith("text/html", StringComparison.Ordinal))
+                        result = await ServerErrorPageAsync(site, http.Request, log) ?? result;
                 }
 
                 try
@@ -889,7 +911,7 @@ namespace KScript.Pages
             }
             catch (PageException ex)
             {
-                return new PageResult { Status = 500, ContentType = "text/plain; charset=utf-8", Body = site.HideErrorDetails ? HiddenErrorMessage : KScript.Runtime.ErrorReport.Format(ex) };
+                return new PageResult { Status = 500, ContentType = "text/plain; charset=utf-8", Body = site.HideErrorDetails ? HiddenErrorMessage : KScript.Runtime.ErrorReport.Format(ex), Failure = ex };
             }
         }
 
@@ -1253,6 +1275,47 @@ namespace KScript.Pages
             values.Count > 1 ? values.Select(v => (object)(v ?? string.Empty)).ToList() : values.ToString();
 
         /// <summary>
+        /// The address every kscript serve answers with <c>{"status":"ok"}</c> while it is up, for a load balancer's,
+        /// a container's or an uptime monitor's health check. It runs no script and isn't in the request log.
+        /// </summary>
+        public const string HealthPath = "/_health";
+
+        private static readonly byte[] HealthBody = "{\"status\":\"ok\"}"u8.ToArray();
+
+        private static Task AnswerHealthAsync(HttpResponse response)
+        {
+            response.StatusCode = 200;
+            response.ContentType = "application/json";
+            response.Headers.CacheControl = "no-store";
+            response.ContentLength = HealthBody.Length;
+            return HttpMethods.IsHead(response.HttpContext.Request.Method) ? Task.CompletedTask : response.Body.WriteAsync(HealthBody).AsTask();
+        }
+
+        /// <summary>
+        /// The site's own _500.html, drawn as a page with its layout, with a 500 status; null when the site has none,
+        /// or when drawing it failed too (that is logged), so the plain page is sent.
+        /// </summary>
+        internal static async Task<PageResult> ServerErrorPageAsync(PageSite site, HttpRequest request, TextWriter log)
+        {
+            if (!File.Exists(Path.Combine(site.Root, PageSite.ServerErrorFile))) return null;
+            try
+            {
+                // The body was read (or refused) already: the page gets the address, query, headers and cookies.
+                ScriptMap built = await BuildRequestAsync(request, string.Empty, site.UploadLimit, site.BodyLimit);
+                PageResult page = site.RenderPage != null
+                    ? site.RenderPage(new PageRoute { Kind = PageRoute.RouteKind.Page, File = PageSite.ServerErrorFile }, built)
+                    : PageRenderer.RenderFile(new PageContext(site.Root, built) { StartupConfig = site.StartupConfig }, PageSite.ServerErrorFile);
+                page.Status = 500;
+                return page;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{PageSite.ServerErrorFile} failed too, so the plain error page was sent.", ex);
+                return null;
+            }
+        }
+
+        /// <summary>
         /// The page for an error: the KScript error (<c>file:line: Type: message</c>), never a .NET stack trace unless
         /// kscript runs with --stack-trace or KSCRIPT_STACK_TRACE.
         /// </summary>
@@ -1273,11 +1336,13 @@ namespace KScript.Pages
                     Status = 500,
                     Body = "<!doctype html><meta charset=\"utf-8\"><title>500 Internal Server Error</title>" +
                            $"<h1>500 Internal Server Error</h1><p>{HiddenErrorMessage}</p>",
+                    Failure = ex,
                 };
             string text = KScript.Runtime.ErrorReport.Format(ex);
             return new PageResult
             {
                 Status = 500,
+                Failure = ex,
                 Body = "<!doctype html><meta charset=\"utf-8\"><title>KScript error</title>" +
                        "<style>body{font:15px/1.5 system-ui,sans-serif;margin:40px;color:#222}pre{background:#f6f4f1;padding:16px;border-radius:8px;white-space:pre-wrap}</style>" +
                        $"<h1>KScript error</h1><pre>{KScript.Runtime.Values.HtmlEscape(text)}</pre>",

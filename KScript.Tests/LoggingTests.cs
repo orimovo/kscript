@@ -213,7 +213,7 @@ public sealed class LoggingTests : IDisposable
         Assert.Contains("needs a url", Fails("<import package=\"KScript.Net\" /><log_provider type=\"http\" />").Message);
         Assert.Contains("headers should be a map", Fails("<import package=\"KScript.Net\" /><log_provider type=\"http\" url=\"http://x\" headers=\"[1]\" />").Message);
         Assert.Contains("batch should be 1 or more", Fails("<import package=\"KScript.Net\" /><log_provider type=\"http\" url=\"http://x\" batch=\"0\" />").Message);
-        Assert.Contains("Types: console, file, memory, http, fn", Fails("<import package=\"KScript.Net\" /><log_provider type=\"pigeon\" />").Message);
+        Assert.Contains("Types: console, file, memory, http, sentry, fn", Fails("<import package=\"KScript.Net\" /><log_provider type=\"pigeon\" />").Message);
     }
 
     private static int FreePort()

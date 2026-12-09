@@ -350,11 +350,15 @@ namespace KScript.Runtime
             }
             else
             {
-                LogProviderType fromPackage = module?.Packages.SelectMany(p => p.LogProviders.Values).FirstOrDefault(t => t.Type.Equals(type, StringComparison.OrdinalIgnoreCase));
+                // A type from a package the script imports. With no script (kscript serve's own error reports), the
+                // built-in package that adds the type.
+                LogProviderType fromPackage = module != null
+                    ? module.Packages.SelectMany(p => p.LogProviders.Values).FirstOrDefault(t => t.Type.Equals(type, StringComparison.OrdinalIgnoreCase))
+                    : PackageRegistry.Default.LogProvider(type);
                 if (fromPackage == null)
                 {
                     IEnumerable<string> known = BuiltIn.Keys.Concat(module?.Packages.SelectMany(p => p.LogProviders.Keys) ?? Enumerable.Empty<string>()).Append("fn");
-                    throw new KScriptException($"{where}: there is no log provider type '{type}'. Types: {string.Join(", ", known)}. Packages add others when imported (KScript.Net adds http).", ErrorTypes.Config);
+                    throw new KScriptException($"{where}: there is no log provider type '{type}'. Types: {string.Join(", ", known)}. Packages add others when imported: KScript.Net adds http and sentry, KScript.Mail adds mail.", ErrorTypes.Config);
                 }
                 provider = fromPackage.Create(context);
             }

@@ -13,11 +13,22 @@ namespace KScript
         internal static void ReportUnhandled(object sender, UnhandledExceptionEventArgs e)
         {
             if (e.ExceptionObject is Exception ex) ErrorReport.Write(Console.Error, ex);
+            // Ends here, with kscript's internal-error code, so the runtime doesn't print its own report after this one
+            // (and a supervised site is started again).
+            Console.Out.Flush();
+            Console.Error.Flush();
+            if (EndOnUnhandled) Environment.Exit(ExitCodes.Internal);
         }
+
+        /// <summary>False in tests, which call <see cref="ReportUnhandled"/> directly.</summary>
+        internal static bool EndOnUnhandled = true;
 
         static int Main(string[] args)
         {
             WorkingFolder.Remember();
+            // The small process that keeps a production site up: it starts the site and does nothing else.
+            if (ServeSupervisor.IsSupervisor(Environment.GetEnvironmentVariable) && ServeSupervisor.Launcher() is var (binary, before))
+                return ServeSupervisor.Run(binary, before.Concat(args).ToArray(), Console.Error);
             // An error on a thread of its own (a timer, a background task) ends the process: say why the KScript way.
             AppDomain.CurrentDomain.UnhandledException += ReportUnhandled;
             // A program built by kscript compile runs its own script and nothing else. This check comes first, and
@@ -116,6 +127,29 @@ namespace KScript
         /// command line win. --with-docs also serves the docs, with a page about the project, on localhost; compiled
         /// sites (<paramref name="allowDocs"/> false) and the production environment never do.
         /// </summary>
+        /// <summary>
+        /// The command the supervisor starts the site with: kscript serve with the same options and environment (and
+        /// --jit, --no-jit or --stack-trace when given), or a compiled site's own options.
+        /// </summary>
+        internal string[] ServeChildArgs(string[] serveArgs, bool compiled, string environment)
+        {
+            var child = new List<string>();
+            if (!compiled)
+            {
+                if (ErrorReport.StackTrace) child.Add("--stack-trace");
+                if (JitFlag is bool jit) child.Add(jit ? "--jit" : "--no-jit");
+                child.Add("serve");
+                child.AddRange(serveArgs);
+            }
+            else
+            {
+                // A compiled site's first option is its main page, which the program adds itself.
+                child.AddRange(serveArgs.Skip(1));
+            }
+            if (environment != null) child.AddRange(new[] { "--env", environment });
+            return child.ToArray();
+        }
+
         /// <summary>
         /// serve.https with --https, --no-https and --https-port over it: null for plain HTTP only. Without a cert file
         /// HTTPS uses kscript's development certificate for localhost, which production refuses.
@@ -302,6 +336,17 @@ namespace KScript
             var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
             bool docker = watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions);
 
+            // In production the site runs in a child process that is started again if it crashes (serve.restart).
+            bool production = string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase);
+            if (!docker && ServeSupervisor.Wanted(project?.Serve.Restart, production, Environment.GetEnvironmentVariable)
+                && ServeSupervisor.Launcher() is { } launcher)
+            {
+                if (project != null)
+                    foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
+                return ServeSupervisor.Become(launcher, ServeChildArgs(args, compiled: !watch, environment), Error);
+            }
+            if (ServeSupervisor.IsRestart(Environment.GetEnvironmentVariable)) migrate = false;
+
             // The release kscript has no JIT compiler, so it hands the server to the JIT runtime, which says the rest.
             if (watch && !docker && handoverArgs != null && HandOver(serve: true, root) is int handedOver) return handedOver;
 
@@ -368,7 +413,6 @@ namespace KScript
             }
 
             // The docs (which run examples) are for working on the site: never for a compiled program or in production.
-            bool production = string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase);
             System.Threading.Tasks.Task docs = System.Threading.Tasks.Task.CompletedTask;
             using var stopDocs = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
             if (withDocs == true)

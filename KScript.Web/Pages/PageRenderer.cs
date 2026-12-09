@@ -28,6 +28,12 @@ namespace KScript.Pages
         public string FilePath { get; set; }
 
         /// <summary>
+        /// The error this answer is for, when the site failed (a 500, or a request that ran out of time): the server
+        /// sends it to the log providers and, in production, answers a page's failure with the site's _500.html.
+        /// </summary>
+        public Exception Failure { get; set; }
+
+        /// <summary>
         /// For a request that switches protocol (a WebSocket): what takes the connection over, run once the request's
         /// own time limit has ended, since the connection lasts as long as the client keeps it. Nothing else is sent.
         /// </summary>

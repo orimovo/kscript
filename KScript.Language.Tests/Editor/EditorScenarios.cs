@@ -553,6 +553,7 @@ namespace KScript.Language.Tests.Editor
             S("retired-length-one-message", Lib, "$post.links->count()", "$post.links->length", ReportsCount(1)),
             S("half-typed-if-no-cascade", Lib, "  if $found != null and $found >= 0 => return", "  if \n  if $found != null and $found >= 0 => return", ReportsCount(1)),
             S("unrouted-controller-actions", "controllers/drafts.kscript", null, "import KScript.Http\n\n/// GET /drafts\nfn index() => 'drafts'\n\n/// POST /drafts\nfn store() => 'stored'\n", All(Reports(DiagnosticCodes.UnusedFunction, message: "No route reaches index yet"), NeverOffers("Remove the function"))),
+            S("unrouted-middleware", "middleware/secure-headers.kscript", null, "import KScript.Http\n\nfn secure_headers(request: map, next: fn) {\n  return $next($request)\n}\n", All(Reports(DiagnosticCodes.UnusedFunction, message: "No route uses the middleware secure_headers yet. Import it in a route file and add Middleware(use: secure_headers)"), NeverOffers("Remove the function"))),
 
             // Hover, definition, references and rename.
             S("hover-migration-name-is-string", Migration, "Field(name: 'author'", "Field(na‸me: 'author'", Hovers("**name** (string, required)")),
