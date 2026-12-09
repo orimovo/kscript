@@ -1126,7 +1126,7 @@ namespace KScript
                     case "--upload" or "--to":
                         if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
                         {
-                            new KScript.Output.CliOutput(Error).Error(a == "--upload" ? "--upload needs the folder to copy: kscript deploy --upload dist --to v/0.63.0." : "--to needs where the files go, below the deploy folder: --to v/0.63.0.");
+                            new KScript.Output.CliOutput(Error).Error(a == "--upload" ? "--upload needs the folder to copy: kscript deploy --upload dist --to v/0.65.3." : "--to needs where the files go, below the deploy folder: --to v/0.65.3.");
                             return ExitCodes.Usage;
                         }
                         if (a == "--upload") upload = args[++i];
@@ -1154,7 +1154,7 @@ namespace KScript
             }
             if ((upload == null) != (to == null))
             {
-                new KScript.Output.CliOutput(Error).Error(upload == null ? "--to goes with --upload: kscript deploy --upload dist --to v/0.63.0." : "--upload needs --to, where the files go below the deploy folder: --to v/0.63.0.");
+                new KScript.Output.CliOutput(Error).Error(upload == null ? "--to goes with --upload: kscript deploy --upload dist --to v/0.65.3." : "--upload needs --to, where the files go below the deploy folder: --to v/0.65.3.");
                 return ExitCodes.Usage;
             }
             string from = upload == null ? null : Path.GetFullPath(Path.Combine(WorkingFolder.Current, upload));

@@ -5,6 +5,7 @@
   <respond redirect="{$elsewhere}" />
 </if>
 <let name="site" value="@read('_data/site.json')" />
+<let name="bench" value="@read('_data/benchmarks.json')" />
 <let
   name="on_windows"
   value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
@@ -13,7 +14,6 @@
   <section class="hero band">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <latest-release-badge />
         <h1>{! @t('home.title')}</h1>
         <p class="lede">{@t('home.lede')}</p>
         <div class="btn-row">
@@ -27,6 +27,7 @@
           file="hello.kscript"
           output="{$site.hello_output}"
           class="hero-window" />
+        <div class="hero-badge"><latest-release-badge /></div>
       </div>
     </div>
   </section>
@@ -100,6 +101,55 @@
         </span>
       </div>
       <every-surface />
+    </div>
+  </section>
+
+  <section class="band bench" id="benchmarks" data-bench>
+    <div class="wrap">
+      <div class="bench-head">
+        <div class="section-head">
+          <p class="kicker">{@t('home.bench.kicker')}</p>
+          <h2>{@t('home.bench.title')}</h2>
+          <p>{@t('home.bench.lede', { cores: $bench.machine.cores })}</p>
+        </div>
+        <span class="surfaces-art bench-art">
+          <img
+            src="/assets/art/benchmarks.webp"
+            alt=""
+            width="640"
+            height="640"
+            loading="lazy" />
+        </span>
+      </div>
+      <div class="bench-grid">
+        <for each="p" in="$bench.pages">
+          <let
+            name="top"
+            value="$bench.servers->filter(fn(s) => $s.chart)->map(fn(s) => $s.results[$p.id].rps)->max()" />
+          <article class="bench-card glass">
+            <h3>{$p.path}</h3>
+            <p class="bench-what">{@t("home.bench.page.{$p.id}")}</p>
+            <ol class="bench-rows">
+              <for
+                each="s"
+                in="$bench.servers->filter(fn(s) => $s.chart)"
+                at="i">
+                <let name="r" value="$s.results[$p.id]" />
+                <li
+                  class="bench-row {$s.id == 'kscript' ? 'is-ks' : ''}"
+                  style="--w: {$r.rps * 100 / $top}%; --i: {$i}">
+                  <span class="bench-name">{$s.name} <small>{$s.version}</small></span>
+                  <span class="bench-num" data-count="{$r.rps}">{@format_number($r.rps)}<small>{@t('home.bench.per_second')}</small></span>
+                  <span class="bench-track" aria-hidden="true"><span class="bench-bar"></span></span>
+                  <span class="bench-p99">{@t('home.bench.p99', { ms: @format_number($r.p99, 1) })}</span>
+                </li>
+              </for>
+            </ol>
+          </article>
+        </for>
+      </div>
+      <p class="bench-note">{! @t('home.bench.note', { date: @format_date($bench.measured->to_date(), 'long'), code: $bench.code }) }</p>
+      <a class="arrow-link" href="{@site_path('/benchmarks')}">{@t('home.bench.link')} <span aria-hidden="true">→</span></a>
     </div>
   </section>
 

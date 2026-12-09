@@ -5,7 +5,7 @@ import "../lib/releases.kscript"
 
 /// Every release, newest first: its version, date, notes and downloads, from
 /// the releases GitHub had when the site was deployed. The newest is open;
-/// the rest open on a click, or when the address names them (#v0.56.1).
+/// the rest open on a click, or when the address names them (#v0.65.3).
 type ReleaseHistory extends Component {
   fn render() {
     $releases = @release_history()
