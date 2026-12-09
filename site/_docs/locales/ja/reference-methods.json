@@ -406,6 +406,7 @@
 "6lu-lN9B-MbF8zz_mr74gQ":"<a class=\"anchor\" href=\"#m-disconnect\">#</a><code><span class=\"recv\">graph</span>-&gt;<span class=\"name\">disconnect</span>(<span class=\"param\">from</span>, <span class=\"param\">to</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/graph.html\">graph</a></span>",
 "6mjKTH9ZpQPJLjyyuF3o4n":"フラグ: <code>failed</code> または <code>not failed</code>",
 "6nNEnIs1hrldVP_YSOfUnV":"<code>-&gt;strength(rules...)</code> は、パスワードがどれだけ推測しにくいかを、<code>{ score, label, ok, problems }</code> として返します。0 から 4 のスコア、その言葉による表現、通過したかどうか、そして人が対処できる言葉で示した問題点が含まれます。ルールは、<code>min</code> の長さ（既定では 8）、<code>max</code>、<code>upper</code>、<code>lower</code>、<code>digit</code>、<code>symbol</code>、<code>common</code>（よく知られたパスワードは不合格）、<code>not</code>（含んではいけないテキスト、例えば本人の名前）、<code>score</code>（合格となる最低スコア、既定では 3）です：",
+"6nq0b4OUsMTaSncXi67kDH":"数値を数値書式で整形します（既定は N0: 1,234。小数 2 桁なら N2、パターンとして 0.00 や #,##0）。",
 "6oFMh7gzEI2J9qMuOFLsFu":"<strong>すべての要素を変換する:</strong> <a href=\"#m-map\">map</a> · <a href=\"#m-flat-map\">flat_map</a> · <a href=\"#m-each\">each</a>",
 "6oMVj_k2wDqhcBTX4-EI0b":"データベースファイルです(SQLite の場合)。それ以外は null です。",
 "6o_vBba2puvtxGwuqC5lNW":"<a class=\"anchor\" href=\"#m-append\">#</a><code><span class=\"recv\">storage</span>-&gt;<span class=\"name\">append</span>(<span class=\"param\">name</span>, <span class=\"param\">text</span>)</code> <a class=\"badge\" href=\"../../reference/storage.html\">KScript.Storage</a>",

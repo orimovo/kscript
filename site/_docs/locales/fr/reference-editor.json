@@ -31,7 +31,6 @@
 "cDg65ZDz2tYZ0fKX-zWQyr":"<strong>KScript : Exécuter les tests de ce fichier</strong>",
 "cpeeE5U_Mwj_MIkElGsCwu":"<strong>KScript : Vérifier ce fichier</strong>",
 "cwHBZMpi40-3fKKCIKi-Wd":"Enregistre le script ouvert, exécute <code>kscript check</code> dessus et liste les problèmes trouvés dans Problèmes. Cela fonctionne aussi pour un fichier situé hors d'un projet.",
-"d1t20B8A29umrC63eHNeYL":"L'exécutable <code>kscript</code> qui lance le serveur de langage. Laissez vide pour utiliser KScript installé (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, puis votre <code>PATH</code>). Un <code>KScript.dll</code> issu d'une compilation depuis les sources fonctionne aussi (exécuté avec <code>dotnet</code>). <code>~</code> et <code>${env:NAME}</code> sont développés.",
 "e0F7QHCszpJqYerWPiyP_j":"<strong>KScript: Search Docs</strong>",
 "ePMPiCAOBUZi-_CFcbcC-0":"<a href=\"../reference/editor.html\" aria-current=\"page\">VS Code</a>",
 "etWxvhubmWkIOCkt3a6OWK":"Affiche <strong>Exécuter</strong> au-dessus d'un script, <strong>Exécuter le test</strong> au-dessus de chaque test et le nombre d'utilisations de chaque fonction.",
@@ -47,6 +46,7 @@
 "stQbAr2vKCYDqZTOrJbynd":"Exécute <code>kscript check</code> sur l'ensemble du projet et liste les problèmes trouvés dans Problèmes.",
 "uij-cY2MbWXVZ8AEnm777b":"Vérifie KScript dans les pages <code>.html</code> et <code>.md</code> (sites lancés avec <code>kscript serve</code>). Une valeur parmi <code>auto</code> (vérifie les fichiers .html et .md des dossiers qui ressemblent à un site kscript serve (_components/, _layout.html, _layouts/ ou kscript.json)), <code>always</code> (vérifie toujours les fichiers .html et .md), <code>never</code> (vérifie uniquement les scripts KScript).",
 "vRce-A2iATOIy9ygTnnvkO":"<strong>KScript : Nouveau projet…</strong>",
+"vu81mZPkpC4lnrXsLOL44U":"L'exécutable <code>kscript</code> qui lance le serveur de langage. Laissez vide pour utiliser le KScript installé (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, puis votre <code>PATH</code>). Un kscript compilé depuis les sources fonctionne aussi. <code>~</code> et <code>${env:NAME}</code> sont développés.",
 "wGtrfN4rOoFVeaC04Z4USm":"<strong>KScript : Nouveau script</strong>",
 "zpJhoOh8kbGDXg1bTAGYhF":"<strong>KScript : Vérifier le projet</strong>"
 }

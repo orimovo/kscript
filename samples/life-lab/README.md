@@ -11,7 +11,7 @@ Conway's Game of Life, written once in KScript and run three ways: in a terminal
 | `kscript.json` | The project: the port `kscript serve` uses, and the app's name and main script for `kscript compile`. |
 | `tests/life.test.kscript` | Tests for the rules and the terminal version, run by `kscript test`. |
 
-Run the commands below from this folder (`samples/life-lab`). They need a `kscript` built from this repository, or a release that includes `KScript.UI` and `kscript compile` (0.4.0 or later); to use the repository's build without installing it, replace `kscript` with `dotnet run --project ../../KScriptApp --`.
+Run the commands below from this folder (`samples/life-lab`). They need a `kscript` built from this repository, or a release that includes `KScript.UI` and `kscript compile` (0.4.0 or later).
 
 ## In a terminal
 
@@ -42,7 +42,7 @@ kscript compile --target all      # and for every platform: Life Lab.exe, Linux,
 open "dist/mac-arm64/Life Lab.app"
 ```
 
-`desktop.kscript` is an ordinary KScript file that imports `KScript.UI` and opens a `Window { }`. Its variables hold the window's state, and the rest is the layout: `Row`, `Grid`, `Button`, `Select`, `Slider` and a `Box` for each cell. After every click the window is drawn again from the variables, the same way a `<live>` block on a page works. **Play** is a `Timer(when: $playing)`. There is no Swift, C# or shell script anywhere.
+`desktop.kscript` is an ordinary KScript file that imports `KScript.UI` and opens a `Window { }`. Its variables hold the window's state, and the rest is the layout: `Row`, `Grid`, `Button`, `Select`, `Slider` and a `Box` for each cell. After every click the window is drawn again from the variables, the same way a `<live>` block on a page works. **Play** is a `Timer(when: $playing)`. There is no Swift, XAML or shell script anywhere.
 
 `kscript compile` reads the `app` section of `kscript.json` (the main script, the name and an optional icon) and puts this folder and the parts of kscript Life Lab uses (the language, KScript.Math and KScript.UI) into one program, which runs on computers without kscript. On a Mac it is signed ad hoc, not notarized, so a copy downloaded from the internet opens after right-clicking it and choosing **Open**. See [Programs](../../docs/compile.md).
 

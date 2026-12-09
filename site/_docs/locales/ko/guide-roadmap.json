@@ -9,7 +9,6 @@
 "440QK7mkSusiVKpnLZvS7H":"폴더 전체.",
 "7R9jgWA_ZygJRotPPcvcAK":"<a href=\"../../guide/roadmap/converters-compiling-kscript-to-other-languages.html\" aria-current=\"page\">변환기: KScript를 다른 언어로 컴파일</a>",
 "9WyDEvcu_3QW-yZmuKUSf-":"<a href=\"../guide/roadmap.html\" aria-current=\"page\">로드맵</a>",
-"9aptgX4QUtTQwBxWElZZdu":"<strong>나중에 더 많은 대상.</strong> TypeScript 대상이 안정되면, 같은 설계로 Python, C#, Go를 추가할 수 있어요. 각 대상은 <code>--to</code> 뒤의 별도 에미터가 돼요.",
 "CSbcTh22-5kzs0ftUaOYXL":"<a href=\"../guide/queues.html\">KScript.Queue</a>는 오늘 작업을 파일, 데이터베이스 또는 메모리에 보관하며, 배치와 작업 미들웨어를 지원해요. 다음 단계로 Redis 드라이버를 추가할 예정이에요.",
 "Crlz5jUPU4EiHwheUApgUV":"<strong>언어 기능을 먼저 지원해요.</strong> 첫 버전은 기계에 의존하지 않는 기능을 다뤄요: 값, 표현식, <code>-&gt;</code> 메서드, <code>|&gt;</code> 파이프, 람다, <code>&lt;fn&gt;</code>, <code>&lt;if&gt;</code>/<code>&lt;match&gt;</code>/반복문, <code>&lt;try&gt;</code>, 명명된 인자, 열거형과 상수. 타입이 지정된 JSON 레코드도 포함하는데, 이는 TypeScript <code>interface</code>가 돼요.",
 "HUWU7-qEvEMWUnFLncIJbv":"로드맵",
@@ -50,6 +49,7 @@
 "qct_I67B5QAHujET4uoOKZ":"KScript가 향하고 있는 아이디어들이에요. 아래 항목들은 아직 구현되지 않았으며, 세부 내용은 바뀔 수 있어요.",
 "qnTC8SgXPcpsdSLCqVK8EU":"<code>kscript compile</code>는 이미 프로그램을 빌드해요(<code>--to exe</code>, 기본값; <a href=\"../guide/compile.html\">Programs</a> 참고). 따라서 변환기는 같은 명령의 새로운 <code>--to</code> 대상이에요.",
 "rkRpWHeHhXTwdTeIvC1sFR":"KScript.Queue는 현재 작업을 파일, 데이터베이스 또는 메모리에 보관하며, 배치와 작업 미들웨어를 지원해요. 다음은 Redis 드라이버예요.",
+"wobT2oZSP3AKsigZFvI3q-":"<strong>나중에 더 많은 대상.</strong> TypeScript 대상이 안정되면 같은 설계로 Python, Go, Java를 추가할 수 있습니다. 각 대상은 <code>--to</code> 뒤의 별도 이미터가 됩니다.",
 "wyjOBk0njHJpq6ZaQlpZ-j":"이 페이지에 있던 일부 아이디어는 이미 출시되었어요:",
 "xEpOQ6Kgm3h3-mdbJYSK63":"<a class=\"prev\" href=\"../guide/upgrading/files.html\"><span>이전</span>파일</a><a class=\"next\" href=\"../guide/roadmap/already-built.html\"><span>다음</span>이미 빌드됨</a>",
 "y2jAinUwzry-MFcpTIEFSd":"계획은 다음과 같아요:"

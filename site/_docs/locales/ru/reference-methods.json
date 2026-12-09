@@ -473,6 +473,7 @@
 "8LZ2caJouanwX0TJtQ5OQG":"Элементы, которые также есть в other, в порядке этого множества.",
 "8RktiMfqGZ1MUJ_EODkJ9C":"Аргументы можно передавать по имени: <code>-&gt;pad(…, char: …, start: …)</code>.",
 "8Sqz9eeBptdSdw8xjZW0lP":"Поля и методы http_response",
+"8TopLbW7aO7dAb-J5hZXLV":"Форматирует число по числовому формату (по умолчанию N0: 1,234; N2 для двух знаков после запятой, 0.00 или #,##0 как шаблон).",
 "8U5dcr9QT_RU0YqbEBogK8":"<a class=\"anchor\" href=\"#m-max\">#</a><code><span class=\"recv\">list</span>-&gt;<span class=\"name\">max</span>(<span class=\"param\">by?: fn(item)</span>)</code> <span class=\"returns\">→ <span class=\"type\">any</span></span>",
 "8VZcpX2F0CKmr1xa5P1qqm":"<code>set(of: string)</code> — это множество, все элементы которого одного типа. Каждый элемент при добавлении приводится к этому типу, как и в типизированном списке, поэтому <code>'2'</code> и <code>2</code> становятся одним и тем же элементом в <code>set(of: int)</code>:",
 "8VdqOmXIvwFySTFyAOcuZV":"<a class=\"anchor\" href=\"#m-first\">#</a><code><span class=\"recv\">list</span>-&gt;<span class=\"name\">first</span>()</code> <span class=\"returns\">→ <span class=\"type\">any</span></span>",
