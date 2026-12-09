@@ -91,6 +91,7 @@
 "mKNr0p_1tDN7OZHeJLmSvq":"<span class=\"type\">string 或 number</span>",
 "mb5gEk1EIllPVW1jWlIyT2":"用户登录或通行密钥验证后，允许其添加或删除通行密钥的时长，例如 &quot;5m&quot;。未设置时，只要用户已登录即可添加或删除。",
 "nZVpVek_FIZMzta_B4QVqN":"已安装的源代码库，按文件夹名称列出。kscript lib add 记录确切的修订版本；kscript lib restore 按此重新安装。",
+"orzn58Jd7VOpnRBx02yYHZ":"响应是否带上表明由 KScript 作答的 Server 头。false（默认）不发送，这样网站不会告诉探测它的人该尝试哪种软件和版本；true 发送 Server: kscript；&quot;version&quot; 发送 Server: kscript/0.65.3。对象用来列出环境，例如 {&quot;local&quot;: &quot;version&quot;, &quot;staging&quot;: true}，其他环境都不发送。",
 "pDIIBj7yhYdbhb7d1VEDnU":"<a href=\"#setting-queue-section\">queue</a>",
 "pEoUmpeqHYrDNcvinMvdIu":"项目原生类型的位置：文件夹（包括其中所有内容及子文件夹）或 glob，相对于 kscript.json。其中声明的类型和枚举（type Sku with [string] { ... }）无需导入即可在项目的每个脚本中使用。kscript make native 会写入第一个文件夹。默认值：[\"natives\"]。",
 "pJmZIlE3bCPAXPrW4CJcbr":"设为 true 时，用户自己的设置会覆盖 $config：即应用配置文件夹中的 config.json，例如 Linux 上的 ~/.config/&lt;app&gt;（参见 KScript.Storage）。",
