@@ -131,7 +131,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
                   expect(@api('/api/me')->convert(from: json).signed_in, equals: false)
                   @acting_as($user)
                   expect(@api('/api/me')->convert(from: json).email, equals: 'ada@example.test')
-                  expect(@api('/api/session').text, equals: 'ada@example.test')
+                  expect(@api('/api/session').body, equals: 'ada@example.test')
                   expect(@api('/api/any').status, equals: 200)
                   @acting_as(null)
                   expect(@api('/api/any').status, equals: 401)
@@ -201,7 +201,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
 
                 test(name: 'the _token field passes the CSRF check') {
                   $page = @api('/form')
-                  $token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
+                  $token = $page.body->find_all(/value="[^"]+"/)[0]->split('"')[1]
                   $reply = @api(
                     '/form',
                     post: "_token={ $token }&name=Ann",
@@ -216,7 +216,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
                 }
                 test(name: 'the fields arrive decoded') {
                   $page = @api('/form')
-                  $token = $page.text->find_all(/value="[^"]+"/)[0]->split('"')[1]
+                  $token = $page.body->find_all(/value="[^"]+"/)[0]->split('"')[1]
                   $reply = @api(
                     '/form',
                     post: 'name=Ann&email=a%40b.test',
@@ -228,7 +228,7 @@ public sealed class InProcessApiRequestTests : StorageFixture
                       }
                     }
                   )
-                  expect($reply.text, equals: 'saved name,email')
+                  expect($reply.body, equals: 'saved name,email')
                 }
                 test(name: 'a wrong _token is still refused') {
                   $page = @api('/form')

@@ -945,6 +945,7 @@
 "DcpUr3uH3n2tZ-Vub0dVLZ":"Exécute ses instructions dans une transaction : ce qu'elles enregistrent est conservé à la fin du bloc, et annulé si l'une d'elles échoue (l'erreur est alors propagée). Une transaction à l'intérieur d'une autre est une…",
 "Ddin6IVejqbTFXl1UgTN2Y":"markdown->words()",
 "DhSGL4IuLb3CeM_Uqkv9ue":"Le date écrite ainsi : 07-03-2026.",
+"DiGPoeRdbRXmdBXTqzBnqk":"response.body",
 "DizDw_4Jsm9NNf7hj1gb5T":"record->load()",
 "DjEG7tw-VjYAQlOXGbH0q8":"Sur chaque plateforme",
 "DjihyGAT5Lf7CRQ9LpRatL":"Exécuter un script pas à pas",

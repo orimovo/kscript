@@ -105,7 +105,7 @@ public sealed class TestStorageIsolationTests : StorageFixture
                 test(name: 'shares the open transaction') {
                   Note->create(title: 'test')
                   expect(@api('/api/notes')->convert(from: json), equals: 1)
-                  expect(@api('/api/notes', post: {}).text, equals: 'route')
+                  expect(@api('/api/notes', post: {}).body, equals: 'route')
                   expect(Note->count(), equals: 2)
                 }
                 test(name: 'rolls back test and route writes') {
