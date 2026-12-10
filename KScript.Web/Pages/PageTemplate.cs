@@ -196,6 +196,10 @@ namespace KScript.Pages
         /// </summary>
         public static List<PageNode> ParseKept(string text, int firstLine = 1, bool markdown = false)
         {
+            // A file's text is the same string on every request while the file is unchanged (DependencyTrace keeps it),
+            // so it is found by reference first: looking it up by its text read all of it on every request.
+            if (ParsedText.TryGetValue(text, out KeptNodes same) && same.FirstLine == firstLine && same.Markdown == markdown)
+                return new List<PageNode>(same.Nodes);
             var key = (text, firstLine, markdown);
             if (!Parsed.TryGetValue(key, out List<PageNode> nodes))
             {
@@ -204,8 +208,14 @@ namespace KScript.Pages
                 if (Parsed.Count >= 2000) Parsed.Clear();
                 Parsed[key] = nodes;
             }
+            ParsedText.AddOrUpdate(text, new KeptNodes(firstLine, markdown, nodes));
             return new List<PageNode>(nodes);
         }
+
+        private sealed record KeptNodes(int FirstLine, bool Markdown, List<PageNode> Nodes);
+
+        // The nodes kept for a text, by the string itself; let go with it.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string, KeptNodes> ParsedText = new();
 
         public static List<PageNode> Parse(string text, int firstLine = 1, bool markdown = false)
         {

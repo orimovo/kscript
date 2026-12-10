@@ -52,8 +52,21 @@ namespace KScript.Pages
     {
         public PageContext(string siteRoot, ScriptMap request = null)
         {
-            SiteRoot = Path.GetFullPath(siteRoot ?? KScript.Runtime.WorkingFolder.Current);
+            SiteRoot = FullRoot(siteRoot ?? KScript.Runtime.WorkingFolder.Current);
             Request = request ?? new ScriptMap();
+        }
+
+        // A server makes a context for every request, always with the same folder: its full path is worked out once.
+        private sealed record RootPath(string Given, string Full);
+        private static RootPath lastRoot;
+
+        private static string FullRoot(string given)
+        {
+            RootPath last = lastRoot;
+            if (last != null && (object)last.Given == given) return last.Full;
+            string full = Path.GetFullPath(given);
+            lastRoot = new RootPath(given, full);
+            return full;
         }
 
         public string SiteRoot { get; }
@@ -127,12 +140,21 @@ namespace KScript.Pages
             if (string.IsNullOrWhiteSpace(path)) throw new PageException($"Missing file path{(where != null ? $" ({where})" : string.Empty)}.");
             // Only the text of the paths decides the answer (no file is looked at), so a path inside the site is
             // worked out once. A page and its views are resolved on every request.
-            if (ResolvedPaths.TryGetValue((SiteRoot, path), out string known)) return known;
-            string resolved = ResolveSitePathOnce(path, where);
-            if (ResolvedPaths.Count >= 4096) ResolvedPaths.Clear();
-            ResolvedPaths[(SiteRoot, path)] = resolved;
+            // A page's file is resolved twice for each request (to read it, and for its module): the second is the first's answer.
+            Resolved last = lastResolved;
+            if (last != null && (object)last.Path == path) return last.Full;
+            if (!ResolvedPaths.TryGetValue((SiteRoot, path), out string resolved))
+            {
+                resolved = ResolveSitePathOnce(path, where);
+                if (ResolvedPaths.Count >= 4096) ResolvedPaths.Clear();
+                ResolvedPaths[(SiteRoot, path)] = resolved;
+            }
+            lastResolved = new Resolved(path, resolved);
             return resolved;
         }
+
+        private sealed record Resolved(string Path, string Full);
+        private Resolved lastResolved;
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Root, string Path), string> ResolvedPaths = new();
 
@@ -490,9 +512,12 @@ namespace KScript.Pages
 
         private static void CheckInputs(List<PageNode> nodes, Scope scope, RenderState state)
         {
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var prop in nodes.OfType<PageElement>().Where(e => e.Name == "prop"))
+            // Plain loop, and the set made only for a file that has props: this runs for every file drawn.
+            HashSet<string> names = null;
+            foreach (PageNode node in nodes)
             {
+                if (node is not PageElement { Name: "prop" } prop) continue;
+                names ??= new HashSet<string>(StringComparer.Ordinal);
                 string name = prop.Attr("name");
                 string where = $"{state.File}:{prop.Line}";
                 if (!TemplateContract.IsPropName(name))

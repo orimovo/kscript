@@ -185,10 +185,11 @@ namespace KScript.Http
 
         internal string FindView(string name)
         {
+            long now = Production ? System.Environment.TickCount64 : 0;
+            // Only a name that passed the check below is kept, so one found here needs no checking again.
+            if (now > 0 && name != null && foundViews.TryGetValue(name, out var known) && now < known.Checked + 1000) return known.File;
             if (string.IsNullOrWhiteSpace(name) || name.Replace('\\', '/').Split('/').Any(s => s == ".."))
                 throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", ErrorTypes.Argument);
-            long now = Production ? System.Environment.TickCount64 : 0;
-            if (now > 0 && foundViews.TryGetValue(name, out var known) && now < known.Checked + 1000) return known.File;
             string file = ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
             if (now > 0)
             {
