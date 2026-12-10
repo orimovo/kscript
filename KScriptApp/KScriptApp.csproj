@@ -17,6 +17,7 @@
     <ProjectReference Include="..\KScript.Http\KScript.Http.csproj" />
     <ProjectReference Include="..\KScript.Mail\KScript.Mail.csproj" />
     <ProjectReference Include="..\KScript.Queue\KScript.Queue.csproj" />
+    <ProjectReference Include="..\KScript.Search\KScript.Search.csproj" />
     <ProjectReference Include="..\KScript.Run\KScript.Run.csproj" />
     <ProjectReference Include="..\KScript.LanguageServer\KScript.LanguageServer.csproj" />
     <ProjectReference Include="..\KScript.Test\KScript.Test.csproj" />

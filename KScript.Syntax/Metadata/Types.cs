@@ -94,6 +94,10 @@ namespace KScript.Metadata
         /// <summary>KScript.Queue: what runs around a job's handle, from @without_overlapping() or @rate_limited().</summary>
         public const string JobMiddleware = "job_middleware";
 
+        /// <summary>KScript.Search: an index (@search('books'), @search(Book)) and a search of one (Book->search('dune')).</summary>
+        public const string SearchIndex = "search_index";
+        public const string SearchQuery = "search_query";
+
         /// <summary>KScript.Mail: the fake mailer @fake_mail() gives a test, which keeps what was sent.</summary>
         public const string FakeMail = "fake_mail";
 

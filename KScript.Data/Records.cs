@@ -331,7 +331,7 @@ namespace KScript.Data
         public static Record Save(CallContext call, Record record)
         {
             ModelInfo model = ModelInfo.Of(record);
-            return Hooked(call, model, () =>
+            Hooked(call, model, () =>
             {
                 bool create = State(record)?.Exists != true;
                 ModelHooks.Run(call, record, ModelHooks.Saving);
@@ -341,6 +341,8 @@ namespace KScript.Data
                 ModelHooks.Run(call, record, ModelHooks.Saved);
                 return record;
             });
+            ModelHooks.Wrote(call, record, deleted: model.SoftDeletes && record.GetValueOrDefault(ModelInfo.DeletedAt) != null);
+            return record;
         }
 
         /// <summary>
@@ -412,7 +414,7 @@ namespace KScript.Data
         {
             ModelInfo model = ModelInfo.Of(record);
             Query row = ThisRow(call, model, record);
-            return Hooked(call, model, () =>
+            bool done = Hooked(call, model, () =>
             {
                 ModelHooks.Run(call, record, ModelHooks.Deleting);
                 bool deleted;
@@ -430,6 +432,8 @@ namespace KScript.Data
                 ModelHooks.Run(call, record, ModelHooks.Deleted);
                 return deleted;
             });
+            if (done) ModelHooks.Wrote(call, record, deleted: true);
+            return done;
         }
 
         public static Record Restore(CallContext call, Record record)

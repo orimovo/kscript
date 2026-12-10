@@ -110,7 +110,7 @@
       "description": "Packages every script in the project uses without an <import>. KScript.Core is always imported.",
       "items": {
         "type": "string",
-        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Queue", "KScript.Mail", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
+        "enum": ["KScript.Core", "KScript.Terminal", "KScript.Math", "KScript.IO", "KScript.Net", "KScript.Markdown", "KScript.Web", "KScript.Style", "KScript.Storage", "KScript.Document", "KScript.Data", "KScript.Cache", "KScript.Search", "KScript.Queue", "KScript.Mail", "KScript.Http", "KScript.Auth", "KScript.Test", "KScript.UI", "KScript.AI"]
       },
       "uniqueItems": true
     },

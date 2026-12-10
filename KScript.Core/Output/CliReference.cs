@@ -223,6 +223,17 @@ namespace KScript
                 },
                 Ex(("kscript db diff", "Writes a migration for what changed in the models since the last one."), ("kscript db migrate", "Runs the migrations that haven't run yet."), ("kscript db rollback", "Undoes the last batch of migrations."), ("kscript db fresh --seed", "Drops every table, runs all the migrations again and fills the tables from the seeders.")), "data")
             { Group = "data", Details = "The database is the project's default connection: database in config, else SQLite at data/app.sqlite." },
+            new CliCommand("search", "kscript search import|clear|status [Model...] [--project folder]",
+                "Look after the search indexes of searchable models: fill them from their tables, empty them, or see what each holds.",
+                new[]
+                {
+                    O("import [Model...]", "Fill each model's index from its table again: after turning search on for a model, changing its searchable fields, or changing records without saving them one by one."),
+                    O("clear [Model...]", "Take every record out of each model's index."),
+                    O("status [Model...]", "Each searchable model with its index, the driver it is on and how many documents it holds."),
+                    O("--project folder", "The project to work on (default: the current folder's)."),
+                },
+                Ex(("kscript search import", "Fills the index of every searchable model from its table."), ("kscript search import Book", "Fills only Book's index."), ("kscript search status", "Shows each searchable model's index and how many records it holds.")), "search")
+            { Group = "data", Details = "A model is searchable when it extends Searchable from KScript.Search. Where the indexes are comes from search in the config: search.driver is meilisearch, database (the default) or memory." },
             new CliCommand("routes", "kscript routes [site folder] [-v] [--output text|json]",
                 "List the routes of a site.", new[] { O("-v, --verbose", "Also show each route's middleware, and the file and line it is declared on."), O("--output text|json", "Print the route table as text, or return structured HTTP routes and file-based pages as JSON.") }, Ex(("kscript routes", "Lists the project's routes: method, path, name and what answers it."), ("kscript routes samples/http-app -v", "Lists a site's routes with their middleware and where each is declared."), ("kscript routes --output json", "Prints the routes and file pages as JSON, for scripts and tools.")), "http") { Group = "web" },
             new CliCommand("openapi", "kscript openapi [site folder] [--output json|yaml] [--out file]",
@@ -401,7 +412,7 @@ namespace KScript
             ("run", new[] { "run", "env", "deploy", "shell", "test", "watch" }),
             ("code", new[] { "check", "fmt", "convert", "agents" }),
             ("web", new[] { "serve", "routes", "openapi", "css" }),
-            ("data", new[] { "db" }),
+            ("data", new[] { "db", "search" }),
             ("queue", new[] { "worker", "queue", "schedule" }),
             ("build", new[] { "make", "publish", "repo", "lib", "provider", "compile" }),
             ("docs", new[] { "docs", "mcp" }),
