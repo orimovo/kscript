@@ -155,6 +155,8 @@ public sealed class JitHandoverTests : IDisposable
         Assert.Equal("0.60.0", one.Variables[VersionSwitch.SwitchedVariable]);
         // The same 32 MB young generation as the installed kscript, rather than one sized from the processor's cache.
         Assert.Equal("2000000", one.Variables[JitHandover.YoungGenerationVariable]);
+        // Busy code is made fast as soon as it is busy, not once the server has stopped meeting new code.
+        Assert.Equal("0", one.Variables[JitHandover.CallCountingDelayVariable]);
     }
 
     [Fact]
@@ -164,6 +166,15 @@ public sealed class JitHandoverTests : IDisposable
         var launched = new List<Launched>();
         Run(Env(variables: new() { [JitHandover.YoungGenerationVariable] = "4000000" }, launched: launched), JitWork.Serve, null, "serve");
         Assert.False(Assert.Single(launched).Variables.ContainsKey(JitHandover.YoungGenerationVariable));
+    }
+
+    [Fact]
+    public void A_call_counting_delay_already_set_is_kept()
+    {
+        KeepRuntime();
+        var launched = new List<Launched>();
+        Run(Env(variables: new() { [JitHandover.CallCountingDelayVariable] = "100" }, launched: launched), JitWork.Serve, null, "serve");
+        Assert.False(Assert.Single(launched).Variables.ContainsKey(JitHandover.CallCountingDelayVariable));
     }
 
     [Fact]

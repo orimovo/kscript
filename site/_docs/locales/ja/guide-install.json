@@ -119,6 +119,7 @@
 "UXCDP0eReXwFmwvuAnsRfD":"on / off",
 "Un2vLqMpW29z6QixG4MSud":"<a href=\"../guide/install/checking-downloads.html\">ダウンロードの確認</a>",
 "Un_tvrV4PnfNJRJyttyo4T":"終了コードは0です。<code>exit</code>に渡されたコード、またはスクリプトがエラーで停止した場合は3となり、<code>file:line:column: Type: message</code>として出力されます。2はコマンドライン自体が誤っていたことを意味します(<a href=\"../../guide/projects.html#exit-codes\">終了コード</a>を参照してください)。Ctrl+Cでスクリプトを停止しても、<code>finally</code>ブロックは実行されます。",
+"UvJXmhEA86qwR7ZBA39RBW":"<code>kscript serve</code>は JIT ランタイムで動作します。初回は、kscript がそのバージョン用のものをダウンロードし、リリースの<code>SHA256SUMS</code>と照合して、<code>~/.kscript/runtimes</code>（Windows では<code>%LOCALAPPDATA%\\kscript\\runtimes</code>）に保存します。その旨を1行で表示します。その後は、同じ引数、フォルダー、環境、ターミナルのまま、ランタイムがサーバーの代わりに動作するため、Ctrl+C、<code>docker stop</code>、終了コードはこれまでどおり機能します。メモリ使用量もインストール済みの kscript と同じくらい低く保ちます。kscript はランタイムに、ガベージコレクションの間に新しい値を置く領域として同じ 32 MB を与えます。そうしない場合、ランタイムはこの大きさをプロセッサのキャッシュから決めます（サーバーによっては数百メガバイトになります）。また、リクエストが届いた時点で頻繁に動くコードを高速化するため、負荷のかかった状態で起動したサーバーも数秒で本来の速度に達します。オフラインや自分でビルドした kscript など、ランタイムをダウンロードできない場合は、インストール済みの kscript でサーバーが動作し、その理由を1行で表示します。",
 "V4XUqJPfdyPjwTwtZGnO_S":"例はこのまま読んだり、コピーしたり、<code>.kscript</code>とXMLの間で切り替えたりできますが、実行はできません。実行には<code>kscript docs</code>が必要だからです。そのため<em>実行</em>ボックスとプレイグラウンドのエディタは省かれており、実行可能な各例では、ボックスがあった場所に非表示のプレースホルダーが残ります:",
 "VFiI8Z-Gba1tY9ESbsEEuM":"今回の実行のみ。",
 "Vn8OF8WfNImIy11yH554yN":"$args は ['Joan'] です。",
