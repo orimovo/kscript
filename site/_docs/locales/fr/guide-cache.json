@@ -36,6 +36,7 @@
 "PcAkPTrQMIIEIUSGdss3St":"Un stockage est l'endroit où vivent les valeurs mises en cache. KScript.Cache en propose trois.",
 "QrZ9Bax6CCDHCPDuJYnzpc":"<a href=\"../guide/cache/introduction.html\">Introduction</a>",
 "RiX-CxZluKAprYTUedGS9Z":"Mise en cache : KScript.Cache · Documentation KScript",
+"SXQZVZx4f7wdxTTSspqecX":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Précédent</span>Limites de temps</a><a class=\"next\" href=\"../../guide/search.html\"><span>Suivant</span>Recherche : KScript.Search</a>",
 "St8qjjPvxdfU9Va4fq2XMy":"<a href=\"../../guide/cache/using-the-cache.html\" aria-current=\"page\">Utiliser le cache</a>",
 "Ta-AOiiyQPehBPlcYLfkT5":"<a href=\"#storing-values\">Enregistrer des valeurs</a>",
 "TdMX1JCS4VkarXNSVme6Bz":"<code>remember</code> renvoie la valeur conservée sous la clé. S'il n'y en a pas, ou si elle a expiré, il appelle la fonction, conserve ce qu'elle renvoie pendant dix minutes, et le renvoie.",

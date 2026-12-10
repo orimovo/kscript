@@ -151,10 +151,13 @@ namespace KScript.Runtime
             ["queue->waiting"] = "asks the queue's driver",
             ["queue->failed"] = "asks the queue's driver",
             ["cache->keys"] = "reads the store, leaving out what has run out",
+            ["search_index->count"] = "asks the search driver",
             ["session->all"] = "copies every value into a map",
             ["logger->entries"] = "copies what a memory provider holds",
             // Actions.
             ["cache->clear"] = "removes every key",
+            ["search_index->clear"] = "takes every document out of the index",
+            ["search_index->import"] = "reads every record of the model into its index",
             ["storage->clear"] = "deletes every file",
             ["bucket->clear"] = "deletes every object",
             ["file->delete"] = "deletes the file",

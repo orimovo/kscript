@@ -54,6 +54,7 @@
 "Yo21stOc0xoGAAIeol1CmA":"缓存:KScript.Cache · KScript 文档",
 "_4mL16vr3a5FEo-4qXMUPW":"详见<a href=\"../../guide/http.html#caching-and-etags\">缓存与 ETag</a>。",
 "_784pSjNnA6fZhi3D-7Srt":"<code>remember</code> 返回该键下保存的值。如果没有该值，或该值已过期，则调用该函数，将其返回结果保存十分钟，并返回该结果。",
+"aN4kW2aH4XplmZdOY46hYq":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>上一页</span>时间限制</a><a class=\"next\" href=\"../../guide/search.html\"><span>下一页</span>搜索：KScript.Search</a>",
 "aZaQcU3zCaZjdtbzJ1mc4n":"<a href=\"#rate-limits\">速率限制</a>",
 "briSb-Rx-Rdy3NsMr2BYHe":"HTTP 缓存 · KScript 文档",
 "c2PXglPHssccU5-Mgb5FM7":"有些工作很慢：例如一次网络请求、读取一个大文件、一次长时间的计算。如果它的结果每次都不变，你可以保存这个结果并重复使用。KScript.Cache 会保存……",

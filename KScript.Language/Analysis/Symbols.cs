@@ -170,7 +170,7 @@ namespace KScript.Language.Analysis
         {
             if (Name != null)
             {
-                return Type == KType.Type ? (Kind == KType.Model ? "model " : "type ") + Name : Type == KType.Query ? "query of " + Name : Name;
+                return Type == KType.Type ? (Kind == KType.Model ? "model " : "type ") + Name : Type == KType.Query ? "query of " + Name : Type == KType.SearchQuery ? "search of " + Name : Name;
             }
             if (Spelling != null)
             {

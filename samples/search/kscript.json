@@ -1,0 +1,14 @@
+{
+  "name": "bookshop-search",
+  "config": {
+    // The sample keeps its database in memory, so every run starts empty.
+    "database": {
+      "connections": {
+        "main": { "url": "sqlite::memory:" }
+      }
+    }
+    // No "search" setting: the database driver searches the books table
+    // itself. With Meilisearch running, add
+    // "search": { "url": "http://localhost:7700" }
+  }
+}

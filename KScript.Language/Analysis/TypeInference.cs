@@ -834,6 +834,9 @@ namespace KScript.Language.Analysis
             {
                 case KType.Query:
                     return new TypeShape(KType.Query) { Name = record.Name, Instance = record };
+                case KType.SearchQuery:
+                    // Book->search('dune') is a search of Books: its ->get() gives Books.
+                    return new TypeShape(KType.SearchQuery) { Name = record.Name, Instance = record };
                 case KType.Record:
                     return record;
                 default:

@@ -181,7 +181,7 @@ namespace KScript.Syntax.Markup
             Finish(e, start);
         }
 
-        /// <summary>True when <paramref name="at"/> is the ( of a call that is followed by -&gt; on the same line.</summary>
+        /// <summary>True when <paramref name="at"/> is the ( of a call that is followed by -&gt;, on the same line or at the start of the next.</summary>
         private bool CallThenArrow(int at)
         {
             if (at >= text.Length || text[at] != '(')
@@ -198,7 +198,31 @@ namespace KScript.Syntax.Markup
             {
                 p++;
             }
-            return p + 1 < text.Length && text[p] == '-' && text[p + 1] == '>';
+            if (p + 1 < text.Length && text[p] == '-' && text[p + 1] == '>')
+            {
+                return true;
+            }
+            // Mailer(from: 'shop')
+            //   ->send(...): the chain carries on onto the next line, as the formatter wraps a long one.
+            if (p >= text.Length || (text[p] != '\n' && text[p] != '\r'))
+            {
+                return false;
+            }
+            int next = text.IndexOf('\n', p);
+            if (next < 0 || !StatementLines.StartsWithContinuation(text, next + 1))
+            {
+                return false;
+            }
+            int q = next + 1;
+            while (true)
+            {
+                while (q < text.Length && char.IsWhiteSpace(text[q])) q++;
+                if (string.CompareOrdinal(text, q, "//", 0, 2) != 0) break;
+                int end = text.IndexOf('\n', q);
+                if (end < 0) return false;
+                q = end + 1;
+            }
+            return string.CompareOrdinal(text, q, "->", 0, 2) == 0 || string.CompareOrdinal(text, q, "?->", 0, 3) == 0;
         }
 
         /// <summary>

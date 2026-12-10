@@ -2,6 +2,7 @@
 "9qzOg14t8qEoqr0RCXuS2k":"다른 프로그램을 실행하고 끝날 때까지 기다려요: @run('git', args: ['status']). 출력은 실행되는 동안 터미널에 나와요. capture를 쓰면 대신 .output(과 .errors)에 보관해요. 실패한(종료 코드가 0이 아닌) 프로그램은 allow_failure를 쓰지 않는 한 그 출력과 함께 스크립트를 멈춰요. folder:는 실행되는 위치예요(기본값은 스크립트의 폴더). variables:는 환경 변수를 추가하고, input:은 프로그램에 입력으로 써 줘요. { code, output, errors }를 반환해요. 프로그램을 실행할 수 없는 페이지에서는 쓸 수 없어요.",
 "BL4DoqxAp_r9Al4bf427eb":"KScript.Run · KScript 문서",
 "DEs-m9aC-kiCxX9WtrCnlw":"<code>capture</code> <span class=\"opt\">선택</span>",
+"G9bcR4mn8Lrf2D8-uKqn2C":"<a class=\"prev\" href=\"../reference/search.html\"><span>이전</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>다음</span>KScript.Queue</a>",
 "GikFu8myroKKSZGiLLIscc":"<code>variables</code> <span class=\"opt\">선택</span>",
 "MADHlotJIuMfz5drF87xDI":"KScript.Run에는 KScript로 쓴 다음이 들어 있어요.",
 "Mae4tmzrcAQNyc78bJiyAv":"인수에 이름을 붙일 수 있어요: <code>@run(…, args: …, folder: …)</code>.",

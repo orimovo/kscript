@@ -81,6 +81,7 @@
 "GLW5bWih4eiQv68aQ7jqAf":"<a href=\"../../guide/testing/testing-an-api.html\">Eine API testen</a>",
 "GRpiffrvpEmsGDLbIFdqe2":"<a href=\"../guide/testing/running-tests.html\">Tests ausführen</a>",
 "HJbpErSJQt5Fz54i93AqP0":"Manche Läufe führen immer alles aus, was sie benennen, und aktualisieren trotzdem die Aufzeichnung:",
+"HdipUt0K3maLZM8Nu9tRQD":"<a class=\"prev\" href=\"../guide/search/errors.html\"><span>Zurück</span>Fehler</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Weiter</span>Einführung</a>",
 "HeNcvdfqPqTYTp69ioafN7":"<a href=\"../../guide/testing/writing-tests.html\">Tests schreiben</a>",
 "HlxcFC1zITsN4lEvPUz_xT":"<a href=\"#tests-from-data\">Tests aus Daten</a>",
 "HzqLTa1_7SfBFGoqHDQEB-":"Danach läuft jeder Test für sich, in einem neuen Scope innerhalb des Scopes, in dem er geschrieben wurde. Er sieht die Variablen und Funktionen der Datei sowie die Variablen der umgebenden <code>describe</code>-Blöcke.",

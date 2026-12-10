@@ -162,7 +162,6 @@
 "nAG-yVv-Gte4PF_8ysyMbf":"<a href=\"#web-and-http\">웹과 HTTP</a>",
 "nPwOWGbf0QHdakURDNnAj7":"구성된 라우트 이름, 또는 <code>null</code>.",
 "nbWjB-5nOpNWW5Xbggwsls":"라우트는 내비게이션, 브레드크럼, 사이트맵에 쓰이는 앱 전용 데이터를 선택적으로 가질 수 있습니다. 이 데이터에 선언된 레코드 타입을 지정하면 라우트를 작성하는 시점에 필수 필드와 그 타입을 검사할 수 있습니다.",
-"ngOkCtLeQ3q8geQaFx0hHN":"테스트",
 "nnThuDrX-aa1r3s8XoDn7s":"항목당 한 번의 조건자 호출로 일치하는 리스트와 나머지 리스트로 나눕니다.",
 "no_2VD91W5j_NOZNKSlsNY":"<code>@http_client(base_url, options?)</code>, <code>@api</code> 재시도 옵션, <code>@parse_query(text)</code>, 범위 지정 <code>@with_http_stub(handler, work)</code>, 그리고 <code>response.bytes</code>",
 "nqb2bpXFelZa7s_ELq2Qcj":"<a href=\"#behavior-to-verify\">검증할 동작</a>",
