@@ -2231,6 +2231,7 @@ namespace KScript.Runtime
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
             }
+            if (node is MethodCallNode { Name: "join" or "count" } method && RangeStringsCall(method, ctx, lex, core) is { } packed) return packed;
             if (node is MethodCallNode call && NumericList.Source(call, out int receivers, out int callbacks) is VariableNode list)
             {
                 int[] slots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
@@ -2252,6 +2253,27 @@ namespace KScript.Runtime
             }
             // Each compiled node puts its own errors in place (see Place), around the work that can fail.
             return core;
+        }
+
+        private Expr RangeStringsCall(MethodCallNode call, EvalContext ctx, Lex lex, Expr fallback)
+        {
+            if (call.Target is not VariableNode list || !RangeStrings.Call(call, out string separator, out string variable)) return null;
+            int[] listSlots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
+            int[] separatorSlots = variable == null ? null : lex?.Candidates(variable) ?? Array.Empty<int>();
+            return env =>
+            {
+                if (Stored(env, listSlots, list.Name) is ScopeVariables.OwnedList { Texts: { } range }
+                    && range.TryCall(it, call, ctx, variable == null ? separator : Stored(env, separatorSlots, variable), 0, out object result))
+                    return result;
+                return fallback(env);
+            };
+
+            static object Stored(Env env, int[] slots, string name)
+            {
+                foreach (int slot in slots)
+                    if (env.Slots[slot].O != Unset) return env.Slots[slot].O;
+                return env.Scope.PeekStored(name);
+            }
         }
 
         // As Interpreter.Evaluate: an error that has no place yet is put at the innermost expression it came from.

@@ -102,6 +102,54 @@ public class TextMapAndJsonSpeedTests
     }
 
     [Fact]
+    public void JoinedRangeTextListsKeepEscapedValuesAndVariableSeparators()
+    {
+        var (output, error) = Same("""
+            $items: string[] = []
+            for n in 33..-43 {
+              $items += ["α{ $n }/{ $n }!"]
+            }
+            $sep = '|'
+            echo $items->count()
+            echo $items->join($sep)->slice(0, 17)
+            $sep = ' '
+            echo $items->join($sep)->slice(0, 17)
+            $old = $items
+            $items[0] = 'changed'
+            $items += ['extra']
+            echo "{ $old[0] } { $old[-1] } { $old->count() } { $items[0] } { $items[-1] }"
+            $edge = []
+            for n in -2147483648..-2147483570 {
+              $edge += ["{ $n }"]
+            }
+            fn separator() { $edge = ['new']; return '/' }
+            echo $edge->join(@separator())->slice(0, 23)
+            echo $edge
+            """);
+        Assert.Null(error);
+        Assert.Contains("α33/33!", output);
+        Assert.Contains("-2147483648/-2147483647", output);
+        Assert.Contains("changed extra", output);
+    }
+
+    [Fact]
+    public void EscapingAnInterpolatedListStillChecksTheTypeOfEachAppend()
+    {
+        var (output, error) = Same("""
+            $labels: string[] = []
+            for i in 0..130 { $labels += ["r{ $i }"] }
+            $snapshot = $labels
+            $labels += ['last']
+            echo "{ $snapshot->count() } { $snapshot[-1] } { $labels->count() } { $labels[-1] }"
+            $after = $snapshot
+            $after[0] = 'first'
+            echo "{ $snapshot[0] } { $after[0] }"
+            """);
+        Assert.Null(error);
+        Assert.Equal("130 r129 131 last\nr0 first\n", output);
+    }
+
+    [Fact]
     public void RepeatedRangeValuesInAListKeepTheirSignsAndText()
     {
         Expect("""

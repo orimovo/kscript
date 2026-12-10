@@ -38,6 +38,29 @@ public class FastLoopTests
         return interpreted;
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(97)]
+    [InlineData(132)]
+    [InlineData(138)]
+    [InlineData(140)]
+    [InlineData(145)]
+    [InlineData(500)]
+    public void CountingAndJoiningTextFromARangePreservesStepLimits(int maxSteps)
+    {
+        const string code = """
+            $rows = []
+            for i in 0..128 { $rows += ["{ $i }!{ $i }"] }
+            echo $rows->count()
+            $by = '|'
+            echo $rows->join($by)->count()
+            echo $rows->join()
+            """;
+        var expected = Run(code, Compilation.Scopes, maxSteps);
+        Assert.Equal(expected, Run(code, Compilation.Regions, maxSteps));
+        Assert.Equal(expected, Run(code, Compilation.Full, maxSteps));
+    }
+
     [Fact]
     public void NumberedKeysRespectMapOrderAndOrdinaryStringEquality()
     {

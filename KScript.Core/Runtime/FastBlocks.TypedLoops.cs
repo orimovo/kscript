@@ -553,26 +553,41 @@ namespace KScript.Runtime
                     cells[slot].O = new ScopeVariables.OwnedList(numbers);
                     return NumberTurns(ref env, numbers, loopSlot, first, every, start, total, wholeRange, type);
                 }
-                list.EnsureCapacity(capacity);
                 if (value.Text is FilledText filled && filled.OnlyUses(loopSlot) && first == (int)first && every == (int)every
                     && last == (int)last && (type == null || type == "string[]" && TypeDefaults.NoneNow(module)))
                 {
                     ref Cell index = ref cells[loopSlot];
+                    bool compact = total - start >= 64 && owned != null && list.Count <= 1 && (list.Count == 0 || list[0] is string)
+                        && !interpreter.HasSpawned && interpreter.Options.Debugger == null;
+                    if (!compact) list.EnsureCapacity(capacity);
                     Span<char> buffer = stackalloc char[128];
                     index.O = Number;
-                    for (; i < total;)
+                    try
                     {
-                        int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - list.Count);
-                        if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
-                            || type != null && !TypeDefaults.NoneNow(module)) return i;
-                        index.D = first + i * every;
-                        int count = CountTurns(interpreter, module, element, remaining);
-                        for (int j = 0; j < count; j++) list.Add(filled.Format((int)(first + (i + j) * every), buffer));
-                        i += count;
+                        for (; i < total;)
+                        {
+                            int used = list.Count + (compact ? i - start : 0);
+                            int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - used);
+                            if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
+                                || type != null && !TypeDefaults.NoneNow(module)) return i;
+                            index.D = first + i * every;
+                            int count = CountTurns(interpreter, module, element, remaining);
+                            if (!compact)
+                                for (int j = 0; j < count; j++) list.Add(filled.Format((int)(first + (i + j) * every), buffer));
+                            i += count;
+                        }
+                        index.D = last;
+                        return i;
                     }
-                    index.D = last;
-                    return i;
+                    finally
+                    {
+                        // An interrupted range still publishes exactly the iterations that completed.
+                        if (compact && i > start)
+                            cells[slot].O = new ScopeVariables.OwnedList(filled.Range(list.Count == 0 ? null : (string)list[0],
+                                (int)(first + start * every), (int)every, i - start));
+                    }
                 }
+                list.EnsureCapacity(capacity);
                 if (repeated != null || wholeRange)
                 {
                     ref Cell cell = ref cells[loopSlot];
@@ -1107,29 +1122,9 @@ namespace KScript.Runtime
                 return true;
             }
 
-            internal string Format(int index, Span<char> buffer)
-            {
-                int length = 0, first = 0, digits = 0;
-                foreach (string text in texts)
-                {
-                    if (text != null)
-                    {
-                        text.CopyTo(buffer[length..]);
-                        length += text.Length;
-                    }
-                    else
-                    {
-                        if (digits == 0)
-                        {
-                            first = length;
-                            index.TryFormat(buffer[length..], out digits, default, System.Globalization.CultureInfo.InvariantCulture);
-                        }
-                        else buffer.Slice(first, digits).CopyTo(buffer[length..]);
-                        length += digits;
-                    }
-                }
-                return new string(buffer[..length]);
-            }
+            internal RangeStrings Range(string prefix, int first, int step, int count) => new(texts, prefix, first, step, count);
+
+            internal string Format(int index, Span<char> buffer) => new string(buffer[..RangeStrings.Format(texts, index, buffer)]);
 
             public object ReadKey(ScriptMap map, ref NumberEnv env)
             {
