@@ -126,6 +126,40 @@ public class ServeSetupTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARequestQueuedInTheBatchedLogIsWrittenAsTheLineLogRequestWrites(bool colour)
+    {
+        var expected = new StringWriter();
+        var cli = new CliOutput(expected, colour, 80);
+        PageServer.LogRequest(cli, "GET", "/people/42?sort=name", 3, 200, "12:34:56");
+        PageServer.LogRequest(cli, "POST", "/a%0Ab", 12, 404, "12:34:57");
+        PageServer.LogRequest(cli, "GET", "/", 0, 500, "12:34:58");
+
+        var target = new StringWriter();
+        using (var log = new BatchedLog(target))
+        {
+            log.LayOut(colour, 80);
+            log.Request("12:34:56", "GET", "/people/42", "?sort=name", 3, 200);
+            // A control character in the path is shown escaped, as LogText shows it.
+            log.Request("12:34:57", "POST", "/a\nb", null, 12, 404);
+            log.Request("12:34:58", "GET", "/", "", 0, 500);
+        }
+        Assert.Equal(expected.ToString(), target.ToString());
+    }
+
+    [Fact]
+    public void A_logged_path_is_written_as_in_a_url()
+    {
+        // Spaces and direction marks from a decoded path stay percent-encoded in the log, as `Path + QueryString` gives them.
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        request.Path = "/a b\u202Ec";
+        request.QueryString = new Microsoft.AspNetCore.Http.QueryString("?q=1");
+        Assert.Equal("/a%20b%E2%80%AEc", request.Path.ToUriComponent());
+        Assert.Equal(request.Path + request.QueryString, request.Path.ToUriComponent() + request.QueryString.ToUriComponent());
+    }
+
+    [Theory]
     [InlineData(false, 200, 3)]
     [InlineData(true, 200, 0)]
     [InlineData(true, 404, 12)]
