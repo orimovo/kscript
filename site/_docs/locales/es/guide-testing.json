@@ -129,6 +129,7 @@
 "S9QoEGo8Y0f8aN5rFs_DCx":"Simular un modelo de lenguaje",
 "SB9poAZxwa04Ukw08xgEPs":"Escribe también un informe JUnit XML.",
 "SFKK91ZetILZPTobKj-N1G":"<code>kscript test --env staging</code> y un <code>KSCRIPT_ENV</code> que ya esté definido tienen prioridad sobre <code>test.env</code>.",
+"SGyzG9EI4KiZpEdD7uLyy7":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Anterior</span>Errores</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "SMRQ2keBX25hdXFdbCJHft":"Sigue el enlace de argumentos, las llamadas recursivas y el ámbito de las variables",
 "SVnSAPQdkUf_GZl7QB7AZM":"<a href=\"../../guide/testing/introduction.html\" aria-current=\"page\">Introducción</a>",
 "SfPiQU18KPdjdzsBFZgp2a":"Probar scripts: kscript test · Documentación de KScript",

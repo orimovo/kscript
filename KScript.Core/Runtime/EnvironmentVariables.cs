@@ -129,6 +129,9 @@ namespace KScript.Runtime
             new Variable("DATABASE_URL", "Projects and data", "`data/app.sqlite` in the project folder",
                 "The database to use when kscript.json and the config files don't set one, such as `postgres://app:secret@localhost:5432/app`.",
                 "DATABASE_URL=postgres://app:secret@localhost:5432/app kscript serve", "/guide/data"),
+            new Variable("REDIS_URL", "Projects and data", "`redis://localhost:6379`",
+                "The Redis or Valkey server to use when the config doesn't set a redis connection, such as `redis://:secret@cache.internal:6379/0` (`rediss://` for TLS).",
+                "REDIS_URL=redis://localhost:6379 kscript worker", "/guide/redis"),
 
             new Variable("ANTHROPIC_API_KEY", "Language models", "KScript.AI uses `ANTHROPIC_AUTH_TOKEN`, or the `ant auth login` profile",
                 "The API key KScript.AI sends to Claude. Scripts never hold the key themselves.",

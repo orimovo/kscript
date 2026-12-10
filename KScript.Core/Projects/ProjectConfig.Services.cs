@@ -45,7 +45,7 @@ namespace KScript.Projects
                                     case "driver": connection.Driver = String(o.Value, where + ".driver", config)?.Trim().ToLowerInvariant(); break;
                                     case "path": connection.Path = String(o.Value, where + ".path", config); break;
                                     case "connection": connection.Database = String(o.Value, where + ".connection", config); break;
-                                    case "url_env": connection.UrlEnv = String(o.Value, where + ".url_env", config); break;
+                                    case "url_env": config.Warnings.Add($"{where}.url_env was retired: name a redis connection with \"connection\", and put its url under redis.connections in the config."); break;
                                     case "auto_create": connection.AutoCreate = Bool(o.Value, where + ".auto_create", config) ?? connection.AutoCreate; break;
                                     case "tables":
                                         if (!Object(o.Value, where + ".tables", config)) break;
@@ -80,7 +80,6 @@ namespace KScript.Projects
                             {
                                 config.Warnings.Add(connection.Driver switch
                                 {
-                                    "redis" => $"{where}: the redis driver isn't available yet. Drivers: {string.Join(", ", QueueSettings.Drivers)}.",
                                     "sqlite" => $"{where}: use the database driver, with \"connection\" naming a sqlite database in database.connections.",
                                     _ => $"{where}: there is no queue driver '{connection.Driver}'. Drivers: {string.Join(", ", QueueSettings.Drivers)}.",
                                 });
@@ -238,8 +237,8 @@ namespace KScript.Projects
                                     break;
                                 case "store":
                                     string store = t.Value.ValueKind == JsonValueKind.String ? t.Value.GetString() : null;
-                                    if (store is "memory" or "file" or "database") http.ThrottleStore = store;
-                                    else config.Warnings.Add("http.throttle.store should be memory, file or database.");
+                                    if (store is "memory" or "file" or "database" or "redis") http.ThrottleStore = store;
+                                    else config.Warnings.Add("http.throttle.store should be memory, file, database or redis.");
                                     break;
                                 default: config.Warnings.Add(SettingsSections.HttpThrottle.Unknown(t.Name)); break;
                             }
@@ -389,8 +388,8 @@ namespace KScript.Projects
                 case "csrf": auth.Csrf = Bool(a.Value, name, config) ?? auth.Csrf; break;
                 case "sessions":
                     string kind = String(a.Value, name, config);
-                    if (kind is "file" or "memory" or "database") auth.Sessions = kind;
-                    else if (kind != null) config.Warnings.Add($"{name} should be file, memory or database.");
+                    if (AuthSettings.SessionStores.Contains(kind)) auth.Sessions = kind;
+                    else if (kind != null) config.Warnings.Add($"{name} should be file, memory, database or redis.");
                     break;
                 case "passkeys":
                     string where = String(a.Value, name, config);
