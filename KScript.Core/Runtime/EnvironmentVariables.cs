@@ -93,7 +93,7 @@ namespace KScript.Runtime
             new Variable(NoTypedLoops, "Running scripts", "a loop over a range of numbers runs its number and list work typed",
                 "Set to `1` to run loops over a range of numbers the general way, without the typed statements that keep their numbers unboxed, to check whether the typed loop changes what a script does.",
                 "KSCRIPT_NO_TYPED_LOOPS=1 kscript solve.kscript", "/guide/language"),
-            new Variable(NoNative, "Running scripts", "on x64 Linux, number functions that call each other and loops that add up a number run as native code",
+            new Variable(NoNative, "Running scripts", "on x64 Linux and Intel macOS, number functions that call each other and loops that add up a number can run as native code",
                 "Set to `1` to run number functions and loops that add up a number typed, without making them into native code, to check whether the native code changes what a script does.",
                 "KSCRIPT_NO_NATIVE=1 kscript solve.kscript", "/guide/language"),
             new Variable(Jit, "Running scripts", "`kscript serve` runs on the JIT runtime, scripts on the installed kscript",
