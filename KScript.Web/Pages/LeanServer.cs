@@ -909,6 +909,9 @@ namespace KScript.Pages
             internal async ValueTask<int> ReadBodyAsync(Memory<byte> destination, CancellationToken cancel)
             {
                 maxBodySizeFixed = true;
+                // No Content-Length and not chunked: the request has no body (RFC 9112 6.3), and whatever follows
+                // the head is the next request. Reading it as chunked would let a request hide another one.
+                if (!HasBody) bodyDone = true;
                 if (bodyDone || destination.Length == 0) return 0;
                 if (contentLength is long declared && declared > maxBodySize)
                     throw TooLarge();
@@ -933,8 +936,8 @@ namespace KScript.Pages
                     else
                     {
                         Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
-                        read = await Read(destination[..want], cancel).ConfigureAwait(false);
-                        Volatile.Write(ref Deadline, 0);
+                        try { read = await Read(destination[..want], cancel).ConfigureAwait(false); }
+                        finally { Volatile.Write(ref Deadline, 0); }
                         if (read == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
                     }
                 }
@@ -988,6 +991,9 @@ namespace KScript.Pages
                             throw new BadHttpRequestException("Bad chunked request body.", 400);
                     }
                     ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
+                    // A bare CR or LF (or any control character) in the line could end it for one reader and not
+                    // for another: refused, as a proxy in front might frame the body differently.
+                    if (HasControl(sizeLine, allowTab: true)) throw new BadHttpRequestException("Bad chunked request body.", 400);
                     int semicolon = sizeLine.IndexOf((byte)';');
                     ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
                     if (digits.Length == 0 || digits.Length > 15) throw new BadHttpRequestException("Bad chunked request body.", 400);
@@ -1003,15 +1009,19 @@ namespace KScript.Pages
                         chunkLeft = size;
                         continue;
                     }
-                    // The last chunk: trailer lines until an empty one.
+                    // The last chunk: trailer lines until an empty one, 8 KB of them at most, each without control characters.
+                    int trailers = 0;
                     while (true)
                     {
                         int end;
                         while ((end = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                         {
-                            if (filled - consumed > 8192 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
+                            if (filled - consumed > MaxTrailerBytes || await MoreAsync(cancel).ConfigureAwait(false) == 0)
                                 throw new BadHttpRequestException("Bad chunked request body.", 400);
                         }
+                        trailers += end + 2;
+                        if (trailers > MaxTrailerBytes || HasControl(input.AsSpan(consumed, end), allowTab: true))
+                            throw new BadHttpRequestException("Bad chunked request body.", 400);
                         consumed += end + 2;
                         if (end == 0) break;
                     }
@@ -1022,11 +1032,21 @@ namespace KScript.Pages
 
             private async ValueTask<int> MoreAsync(CancellationToken cancel)
             {
-                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
                 cancel.ThrowIfCancellationRequested();
-                int read = await ReceiveAsync().ConfigureAwait(false);
-                Volatile.Write(ref Deadline, 0);
-                return read;
+                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
+                try { return await ReceiveAsync().ConfigureAwait(false); }
+                finally { Volatile.Write(ref Deadline, 0); }
+            }
+
+            /// <summary>The most bytes of trailer lines a chunked body may end with.</summary>
+            internal const int MaxTrailerBytes = 8192;
+
+            // Control characters (CR and LF included), and DEL; a tab too unless allowed (a trailer's value may hold one).
+            private static bool HasControl(ReadOnlySpan<byte> line, bool allowTab = false)
+            {
+                foreach (byte b in line)
+                    if ((b < 0x20 && !(allowTab && b == (byte)'\t')) || b == 0x7F) return true;
+                return false;
             }
 
             /// <summary>Reads what is left of a body nobody read, so the next request can follow; false to close instead.</summary>
