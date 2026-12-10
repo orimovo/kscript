@@ -56,5 +56,12 @@ namespace KScript.Http
         /// <summary>$request.has_valid_signature, worked out once per request.</summary>
         public static bool IsValid(ScriptMap request, DateTime now) =>
             IsValid(Values.ToStr(request.GetValueOrDefault(KScript.Pages.RequestFields.Url.Name)), now);
+
+        /// <summary>As <see cref="IsValid(ScriptMap, DateTime)"/>, asking the clock only for a URL that has a signature.</summary>
+        public static bool IsValid(ScriptMap request, Func<DateTime> clock)
+        {
+            string url = Values.ToStr(request.GetValueOrDefault(KScript.Pages.RequestFields.Url.Name));
+            return url != null && url.Contains("signature=", StringComparison.Ordinal) && IsValid(url, clock());
+        }
     }
 }

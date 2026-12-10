@@ -188,4 +188,47 @@ public class ServeSetupTests
             Assert.Equal(expected.ToString(), built.ToString());
         }
     }
+
+    [Theory]
+    [InlineData("/api/users/42")]
+    [InlineData("/")]
+    [InlineData("")]
+    [InlineData("api/users")]
+    [InlineData("//api///users//")]
+    [InlineData(" /api/users ")]
+    [InlineData("/api\\users\\42")]
+    [InlineData("/a/b c/d")]
+    [InlineData("///")]
+    [InlineData("x")]
+    public void APathIsCutIntoTheSamePartsAsSplittingItAtEverySlash(string path)
+    {
+        string[] expected = path.Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(expected, RoutePattern.PartsOf(path));
+    }
+
+    [Fact]
+    public void PlainJsonIsWhatTheFullWriterWrites()
+    {
+        string longText = new string('a', 40) + " plain " + new string('z', 40);
+        var values = new object[]
+        {
+            new ScriptMap { ["id"] = 42.0, ["name"] = "User 42", ["roles"] = new List<object> { "admin", "editor" }, ["active"] = true, ["none"] = null },
+            new ScriptMap { ["text"] = longText, ["n"] = -9007199254740991.0, ["inner"] = new ScriptMap { ["deep"] = new List<object> { 1.0, false } } },
+            new ScriptMap { ["quote"] = "say \"hi\"" },
+            new ScriptMap { ["slash"] = "a\\b" },
+            new ScriptMap { ["line"] = "a\nb" },
+            new ScriptMap { ["accent"] = "café" },
+            new ScriptMap { ["long quote"] = longText + "\"" },
+            new List<object>(),
+            new ScriptMap(),
+            "~ ! { } [ ]",
+            1.5,
+        };
+        foreach (object value in values)
+        {
+            using var stream = new MemoryStream();
+            Values.WriteJson(stream, value);
+            Assert.Equal(System.Text.Encoding.UTF8.GetString(stream.ToArray()), Values.ToJson(value));
+        }
+    }
 }
