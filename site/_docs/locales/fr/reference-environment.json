@@ -55,6 +55,7 @@
 "IreLLuF5z2FjjDShSHhr3d":"À <code>1</code>, <code>kscript serve</code> applique les migrations en attente avant de servir et s'arrête si l'une échoue, comme <code>kscript serve --migrate</code> : pour un conteneur dont vous ne pouvez pas changer la commande. Plus d'infos dans <a href=\"../guide/projects.html\">Projets et kscript.json</a>.",
 "IxinfRrKI_hsKx6wzq1m0n":"La clé d'API que KScript.AI envoie à Claude. Les scripts ne conservent jamais la clé eux-mêmes. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
 "J2IBUPG2-riGBjI_07wu2U":"Indique à <code>kscript serve</code> qu'il se trouve déjà dans un conteneur, afin qu'il démarre le serveur web au lieu de passer la main à Docker. Les Dockerfiles que <code>kscript make docker</code> génère la définissent. Définissez-la vous-même dans une image personnalisée qui exécute <code>kscript serve</code>. Pour en savoir plus, voir <a href=\"../guide/projects.html\">Projets et kscript.json</a>.",
+"JVGGEpDtYNUDQolZvzGTNp":"Si elle n'est pas définie : <code>redis://localhost:6379</code>.",
 "LIDxGdDWrL9_TkFRN_bmjE":"L'environnement dans lequel un script ou un serveur s'exécute, tel que <code>staging</code> ou <code>production</code>. Ses fichiers de paramètres (<code>kscript.staging.json</code>, <code>.env.staging</code>) sont superposés aux fichiers de base, et la connexion à la base de données correspondante est utilisée. <code>kscript --env</code> l'emporte sur lui et le définit pour les scripts qu'il démarre. Plus de détails dans <a href=\"../guide/environments.html\">Environnements : KScript.Run</a>.",
 "LhgXKBPHhJjPzIiL-PHDe9":"La locale utilisée pour les traductions lorsque le script n'en choisit pas une avec <code>locale(set: ...)</code> et que <code>$config.i18n.locale</code> n'est pas défini. Pour en savoir plus, voir <a href=\"../guide/language.html\">La langue</a>.",
 "M2FMn_AqMJJh32pC1DUo8m":"<a href=\"#env-database-url\">DATABASE_URL</a>",
@@ -79,6 +80,7 @@
 "Um_vMCAUkAg-aF2wt3huZR":"Quand elle n'est pas définie : le paramètre <code>&quot;kscript&quot;</code> du projet, sinon la valeur par défaut de <code>kscript version use</code>.",
 "UpPLZpNZqkmqCKt7QfoRnD":"<a href=\"#env-ci\">CI</a>",
 "UwAoYe8R5e0O6_Qm3lXh4R":"<a href=\"#env-kscript-stack-trace\">KSCRIPT_STACK_TRACE</a>",
+"V2MWuiHXWPCdy3PPE4eFEU":"Le serveur Redis ou Valkey à utiliser quand la config ne définit pas de connexion redis, par exemple <code>redis://:secret@cache.internal:6379/0</code> (<code>rediss://</code> pour TLS). Plus d'informations dans <a href=\"../guide/redis.html\">Redis et Valkey</a>.",
 "Wy1f8keCUvVEtI_C6-DI3J":"<a href=\"#env-kscript-environment-inside\">KSCRIPT_ENVIRONMENT_INSIDE</a>",
 "X6mFBNnZvqN13A8uZ5zxdw":"Quand elle n'est pas définie : un bloc <code>budget</code> n'affiche rien, sauf s'il échoue.",
 "XE621fenknJh6-uBKPMXQP":"Mettre à <code>1</code> pour exécuter chaque instruction par l'interpréteur au lieu de compiler les corps de boucles et de fonctions, afin de vérifier si le compilateur modifie le comportement d'un script. Les scripts s'exécutent plusieurs fois plus lentement. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
@@ -147,6 +149,7 @@
 "x-taIdxmoAQaOAjsGNepo4":"Définie sur <code>1</code> pour conserver les couleurs lorsque la sortie n'est pas un terminal, par exemple dans les journaux de CI. <code>0</code> et <code>false</code> les désactivent. Pour en savoir plus, voir <a href=\"../guide/testing.html\">Tests</a>.",
 "xvL7qL8wWv5qEXZAmJsF9s":"Lorsqu'elle vaut <code>dumb</code>, kscript affiche sans couleurs.",
 "xxVHJKhIdM7ZGy4CqdewXZ":"<a href=\"#env-kscript-locale\">KSCRIPT_LOCALE</a>",
+"ybrAaILVNQwPqZ36gn9tai":"<a href=\"#env-redis-url\">REDIS_URL</a>",
 "z26o9Oq_Cpamo5Yfz5NwqD":"Le dossier dans lequel le script d'installation place kscript. Le binaire va dans son dossier <code>bin</code>. Pour en savoir plus, voir <a href=\"../guide/install.html\">Installation et éditeurs</a>.",
 "zbCljQmDDxcPSMjegY8jzT":"Quand elle n'est pas définie : les dossiers habituels de chaque application sur cet ordinateur.",
 "zx6Dcfv3Emj-D3MnltwJKh":"Définie par kscript pour le runtime JIT auquel il confie une commande (voir <code>KSCRIPT_JIT</code>), afin que le runtime exécute lui-même la commande. Vous ne la définissez pas. Plus de détails dans <a href=\"../guide/install.html#the-jit-runtime\">/guide/install#the-jit-runtime</a>."

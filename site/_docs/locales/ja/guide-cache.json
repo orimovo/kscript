@@ -1,4 +1,5 @@
 {
+"-5EP2bk3YGOCN-3EwpMx-9":"<code>$cache</code>、ストアを指定しない <code>@cache()</code>、ストアを指定しない <code>@rate_limit()</code> は、config の <code>cache.store</code> が別のストアを指定しない限りメモリを使います。これにより、環境はコードを 1 行も変えずにアプリのキャッシュを移せます:",
 "-Kaayi2P9JhWQ3MOTijOLR":"<a href=\"../../guide/cache/using-the-cache.html\">キャッシュの使い方</a>",
 "-smaiC5Bp8fNNEtbT_fN0I":"値の読み取り",
 "0h4PD_rPSeafW4M225pSCv":"@rate_limit(key, limit:, per:) は、キーごとの試行回数を数え、上限を超えた試行を、ルートに限らず任意のスクリプトで拒否します。カウントはアプリのメモリキャッシュ、またはストアで行われます。ストア：",
@@ -23,6 +24,7 @@
 "EKi926ifSMU2imY2E9gSzy":"<code>$cache</code> は kscript が動いている間、値をメモリに保持します。<code>kscript serve</code> では、すべてのリクエストがそれを共有するため、あるリクエストが保持した値は次のリクエストでも利用できます:",
 "FTfrJVjSyRodIqVekZTn4P":"ストアはキャッシュされた値が保存される場所です。KScript.Cache には 3 種類あります。",
 "Gk9InUCRUJEnams7S0PNrb":"<a href=\"../guide/cache/http-caching.html\">HTTP キャッシュ</a>",
+"H9czXzFIQA13jxaHfdMEOs":"ストアは、キャッシュされた値が置かれる場所です。KScript.Cache には 4 つあります。",
 "HIVLWCXpKew2Me_2P6Whzf":"<a href=\"#storing-values\">値の保存</a>",
 "HelxjOmYgO0XhP0GRkCWnh":"<a href=\"../../guide/cache/stores.html\">ストア</a>",
 "Ib8UJsFQVy2diWEpuQ_BAA":"<a href=\"../guide/cache/stores.html\">ストア</a>",
@@ -31,6 +33,8 @@
 "KNgreXzGlN_VasAEIr20-2":"<a href=\"../guide/cache/introduction.html\">はじめに</a>",
 "MGJYSr_dm32wE7jmOztSlP":"<a href=\"../guide/cache/time-limits.html\">時間制限</a>",
 "NBNJy92lTvMEytc20tSVma":"<a href=\"#counting\">数える</a>",
+"Niarnx4LDVsX3HqJKh34yJ":"<a href=\"#the-default-store\">デフォルトのストア</a>",
+"OMH3zfBDZ57_51hl9r3mSk":"<code>@cache(redis)</code> は値を <a href=\"../guide/redis.html\">Redis または Valkey サーバー</a>に保持するので、そのサーバーを使うすべてのサーバーで共有され、各値はサーバー自身が期限どおりに消します:",
 "QSgffnhyqS9ElyDpTeLtH7":"キャッシュの使い方",
 "Qu7FaUfXil0BxFP983CfnW":"<code>-&gt;has()</code> は値を読み取らずに存在するかどうかを教えてくれます。<code>-&gt;ttl()</code> は残りの期間を期間の形式で返します（期限がない場合は <code>null</code>）。<code>-&gt;keys()</code> はすべてのキーを並べ替えて一覧にします:",
 "RAYgnX0SEGswZzoYTgCVYu":"<a href=\"../../guide/cache/using-the-cache.html\" aria-current=\"page\">キャッシュの使い方</a>",
@@ -38,6 +42,7 @@
 "T9e76vhVqSWo7h86IPAa3f":"<a class=\"prev\" href=\"../guide/storage/where-storage-works.html\"><span>前へ</span>ストレージの動作環境</a><a class=\"next\" href=\"../guide/cache/introduction.html\"><span>次へ</span>はじめに</a>",
 "TdRvnbEYidrBb51owX7ziu":"詳細は<a href=\"../../guide/http.html#caching-and-etags\">キャッシュと ETag</a>を参照してください。",
 "UFvjtohRqnk-UbedNY61SW":"<code>-&gt;remove()</code> は 1 つのキーを削除し、存在していた場合は true を返します。<code>-&gt;pull()</code> は値を取得すると同時に削除します。<code>-&gt;clear()</code> はすべてのキーを削除し、削除された件数を返します:",
+"UN--OvMZhVH987XFnZEsA1":"ストアは、キャッシュされた値が置かれる場所です。KScript.Cache には 4 つあります。",
 "UyQ29lysPZov-v7vhbOLLH":"キャッシュしておく",
 "WCar5t8VRkot4Uck3osGvd":"<code>@cache(file)</code> は、アプリの <code>cache</code> フォルダ内のファイルに各値を保存します（<a href=\"../../guide/storage.html\">アプリフォルダ</a>を参照）。そのため値は実行をまたいで残ります。値は JSON として保存されるため、ファイルストアはマップ、リスト、テキスト、数値、true や false を保持できます:",
 "XDEnCsCuqQFKmj1fl_7HND":"ttl は値を保持する期間で、期間の形式で書きます: 500ms、30s、10m、2h、1d、1w。複数を組み合わせることもできます（1h30m）。数値だけの場合は秒として扱われるため、ttl: 90 は 1 分 30 秒です…",
@@ -53,6 +58,7 @@
 "bDofjetLzK5_hIj_G_S5Hu":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>前へ</span>時間制限</a><a class=\"next\" href=\"../../guide/testing.html\"><span>次へ</span>スクリプトのテスト: kscript test</a>",
 "bIM75aYfe9v_AMMqDTI5fs":"<a href=\"../../guide/cache/http-caching.html\">HTTP キャッシュ</a>",
 "bL9VXEt5gM5gFSBX2cY-_2":"ストア · KScript docs",
+"bbOesNsaT4ggQDBuQu3YWJ":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>前へ</span>時間制限</a><a class=\"next\" href=\"../../guide/redis.html\"><span>次へ</span>Redis と Valkey</a>",
 "bjqUMLBUaUsCo3eYP4S5wM":"<code>@cache(database)</code> はプロジェクトの<a href=\"../guide/data.html\">データベース</a>内の <code>kscript_cache</code> テーブルに値を保持するため、そのデータベースを使うすべてのサーバーがそれを共有します。カウント、ロック、レート制限はすべてのサーバーをまたいで機能します。テーブルは初めて必要になったときに作成されます:",
 "by5GTz7LtNI1pjJEruDQkp":"試行を 1 回数えて <code>work</code> を実行し、その値を返します。上限を超えると、<code>TooManyRequests</code> を <code>retry_after</code> とともに投げます。ルートはこれに <code>429</code> で応答します。",
 "cCHItzVBt8WbVKx1V-PDwV":"<code>@cache(file)</code> は、アプリの <code>cache</code> フォルダ内のファイルに各値を保存します（<a href=\"../guide/storage.html\">アプリフォルダ</a>を参照）。そのため値は実行をまたいで残ります。値は JSON として保存されるため、ファイルストアはマップ、リスト、テキスト、数値、true や false を保持できます:",
@@ -74,6 +80,8 @@
 "l5yUPc9dU0dr1mhoe3zBKX":"レート制限",
 "lukih3J3tlLMRNfKRCEzjz":"使い始めるには、パッケージをインポートして <code>$cache</code> を使用します。",
 "lxiNkKWdiTjfVIHMQ5dlGZ":"<code>-&gt;lock()</code> は、同じストアを使う他のリクエスト、ワーカー、プロセスが保持できないロックを取得した状態で処理を実行し、その処理の戻り値を返します。2 つのワーカーが同時に同じレポートを作らないようにするために使います。<code>ttl</code> は、プロセスが途中で止まった場合に備えた、ロックを保持する最長時間です。他のプロセスがロックを保持している場合、<code>-&gt;lock()</code> は即座に <code>null</code> を返すか、最大 <code>wait</code> まで待ってから返します:",
+"oRpnBa4fSAGKbbz9NM-MCE":"各ロックは <code>lock:</code> とそのキーの下に、保持者だけが知るトークンとともに保持されるので、解放できるのは保持者だけです。メモリのストアは 1 つのプロセス内で、ファイルのストアは 1 台のマシン上のプロセス間で、データベースのストアはそのデータベースを使うすべてのサーバー間で、redis のストアはその Redis サーバーを使うすべてのサーバー間でロックします。",
+"oWXtC_Tu5xHa-5_bc-bwJU":"<code>@cache(redis)</code> は値を <a href=\"../../guide/redis.html\">Redis または Valkey サーバー</a>に保持するので、そのサーバーを使うすべてのサーバーで共有され、各値はサーバー自身が期限どおりに消します:",
 "pcrQUCycg2_cuFaaKi78uf":"<a href=\"#http-caching\">HTTPキャッシュ</a>",
 "pcrTMd12smhVRvYJ1qcfC1":"処理に時間がかかる場合があります。たとえば、Web リクエスト、大きなファイルの読み込み、長い計算などです。その答えが毎回変わらない場合は、答えを保持して再利用できます。KScript.Cache は、値をキーごとに、指定した期間保持するため、時間のかかる処理は一度だけ行われます。",
 "q0YZu9Qm2oJWn_V7WwXA38":"<code>@rate_limit(key, limit:, per:)</code> は、キーごとに試行回数を数え、上限を超えた試行を拒否します。ルートだけでなく、どのスクリプトでも使用できます。アプリのメモリキャッシュ、または指定した <code>store:</code> に数えます。",
@@ -90,5 +98,6 @@
 "wMsiRtMAXEoMkVvZ4T3FeD":"時間制限",
 "xELKQRymdDnUvU9A_bzIhh":"制限が再びリセットされ試行が許可されるまでの時間: 残りがあるとき <code>0s</code>。",
 "xFid8vQMFf4q0hyoyB0PAH":"<a href=\"#remembering\">覚えておく</a>",
-"z3iHwiyYJjfXkjXON32od-":"キャッシュの使い方 · KScript docs"
+"z3iHwiyYJjfXkjXON32od-":"キャッシュの使い方 · KScript docs",
+"z7pM7pmEtTkcm95qDRdA-G":"デフォルトのストア"
 }

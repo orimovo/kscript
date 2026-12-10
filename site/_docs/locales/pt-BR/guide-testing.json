@@ -174,6 +174,7 @@
 "cwHxMRZSkyOR2hFKndtoTQ":"Testando uma API",
 "dIyxTu5kDTmkGJA41jHwSC":"Todos os testes rodam quando ainda não há registro de execução, quando o próprio kscript mudou, quando <code>kscript.json</code> ou um arquivo <code>.env</code> mudou, e quando aparece um novo script (ele pode ser capturado por convenção, como uma extensão ou um arquivo de rotas). A primeira linha da saída diz o motivo.",
 "dS8JTlNLH1RRVMPHD7uNhY":"<a href=\"#comparing-checker-and-editor-diagnostics\">Comparando diagnósticos do verificador e do editor</a>",
+"dUY62JTyXlbkItGC2cmKaX":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Anterior</span>Erros</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Próximo</span>Introdução</a>",
 "du5YifYY-TaBiJCzDdkHr8":"<a href=\"#writing-tests\">Escrevendo testes</a>",
 "duSoYDrINul1gQU6aMtzoj":"<code>.status</code> é 101 quando o socket abriu, ou o status que o recusou, como 401, com o texto da recusa em <code>.body</code>.",
 "erqFOmoHxAuOJ5aqNvJA-B":"<a href=\"../guide/testing.html\" aria-current=\"page\">Testando</a>",

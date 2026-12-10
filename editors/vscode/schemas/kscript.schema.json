@@ -248,7 +248,7 @@
             "token_env": { "type": "string", "default": "API_TOKEN", "description": "The environment variable holding the shared bearer token the auth middleware also accepts." },
             "login": { "type": "string", "default": "/login", "description": "Where the auth middleware sends people who aren't signed in." },
             "home": { "type": "string", "default": "/", "description": "Where the guest middleware sends people who are signed in, and @intended()'s default." },
-            "sessions": { "enum": ["file", "memory", "database"], "default": "file", "description": "Where sessions, API tokens, reset tokens and passkey challenges are kept: file (the app's state folder, so they last across restarts), memory, or database (the kscript_sessions table, shared by every server)." },
+            "sessions": { "enum": ["file", "memory", "database", "redis"], "default": "file", "description": "Where sessions, API tokens, reset tokens and passkey challenges are kept: file (the app's state folder, so they last across restarts), memory, database (the kscript_sessions table, shared by every server) or redis (a Redis or Valkey server, the config's redis connection, shared by every server)." },
             "auto_create": { "type": "boolean", "default": true, "description": "With sessions: database, false leaves making the kscript_sessions table to the project's migrations (kscript publish sessions sets it)." },
             "folder": { "type": "string", "description": "A folder, relative to the site, for users, sessions and tokens. By default they go in the app's data and state folders." },
             "users": { "type": "string", "description": "A KScript.Data model in the models folder, such as \"User\", that holds the users. By default they are JSON files in the app's data folder." },
@@ -338,7 +338,7 @@
           "properties": {
             "limit": { "type": "integer", "minimum": 1, "default": 60, "description": "Requests allowed per window, per address and route." },
             "seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60, "description": "The length of the window." },
-            "store": { "enum": ["memory", "file", "database"], "default": "memory", "description": "Where requests are counted: memory (this process), file (the app's cache folder) or database (shared by every server)." }
+            "store": { "enum": ["memory", "file", "database", "redis"], "default": "memory", "description": "Where requests are counted: memory (this process), file (the app's cache folder) or database (shared by every server)." }
           }
         },
         "openapi": {
@@ -520,7 +520,51 @@
             }
           }
         },
-        "cache": { "type": "object", "description": "KScript.Cache settings, such as \"store\": \"memory\" and \"ttl\": \"5m\"." },
+        "cache": {
+          "type": "object",
+          "description": "KScript.Cache settings, such as \"store\": \"memory\" and \"ttl\": \"5m\".",
+          "properties": {
+            "store": { "enum": ["memory", "file", "database", "redis"], "default": "memory", "description": "The store $cache, @cache() and @rate_limit() use when none is named." }
+          }
+        },
+        "queue": {
+          "type": "object",
+          "description": "Queue settings a run environment or config.kscript lays over kscript.json's queue section.",
+          "properties": {
+            "default": { "type": "string", "description": "The queue connection jobs go to unless they name one (outside tests), such as \"redis\". Wins over queue.default in kscript.json." }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "description": "Sign-in settings a run environment or config.kscript lays over kscript.json's http.auth.",
+          "properties": {
+            "sessions": { "enum": ["file", "memory", "database", "redis"], "description": "Where sessions, API tokens, reset tokens and passkey challenges are kept. Wins over http.auth.sessions in kscript.json." }
+          }
+        },
+        "redis": {
+          "type": "object",
+          "description": "Redis or Valkey connections, for @cache(redis), the redis queue driver, sessions: redis and http.throttle.store: redis. cache.store, queue.default and auth.sessions here move those stores to Redis.",
+          "properties": {
+            "default": { "type": "string", "description": "The connection used when none is named (default: main)." },
+            "connections": {
+              "type": "object",
+              "description": "Connections by name, such as \"main\": { \"url\": \"redis://localhost:6379\" }. With none, main is the REDIS_URL environment variable, else redis://localhost:6379.",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "url": { "type": "string", "description": "Where the server is: redis://user:password@host:6379/0, or rediss:// for TLS." },
+                  "host": { "type": "string", "default": "localhost", "description": "The server's host name, when there is no url." },
+                  "port": { "type": "integer", "default": 6379, "description": "The server's port, when there is no url." },
+                  "username": { "type": "string", "description": "The user to sign in as (Redis 6 ACLs), when there is no url." },
+                  "password": { "type": "string", "description": "The password, when there is no url." },
+                  "database": { "type": "integer", "default": 0, "description": "The database number, when there is no url." },
+                  "tls": { "type": "boolean", "default": false, "description": "Connect over TLS, when there is no url." }
+                }
+              }
+            },
+            "prefix": { "type": "string", "default": "kscript:", "description": "Put before every key KScript writes, so apps sharing a server keep apart." }
+          }
+        },
         "mail": {
           "type": "object",
           "description": "KScript.Mail: how @send_mail sends (see docs/mail.md).",
@@ -558,19 +602,18 @@
         },
         "connections": {
           "type": "object",
-          "description": "Named connections. file, database, memory and sync are always there.",
+          "description": "Named connections. file, database, redis, memory and sync are always there.",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
             "required": ["driver"],
             "properties": {
               "driver": {
-                "enum": ["file", "database", "memory", "sync"],
-                "description": "file: one JSON file per job (the default). database: rows in a KScript.Data database. memory: in this process only, for kscript serve --with-worker. sync: run jobs as they are dispatched."
+                "enum": ["file", "database", "redis", "memory", "sync"],
+                "description": "file: one JSON file per job (the default). database: rows in a KScript.Data database. redis: a Redis or Valkey server, shared by workers on every server. memory: in this process only, for kscript serve --with-worker. sync: run jobs as they are dispatched."
               },
               "path": { "type": "string", "description": "file only: the folder jobs are kept in, relative to kscript.json. Default: the app's data folder." },
-              "connection": { "type": "string", "description": "database only: the database connection (under database.connections in config) the jobs tables go in. Default: the default database." },
-              "url_env": { "type": "string", "description": "For a driver that connects by URL (redis, planned): the environment variable that holds the URL." },
+              "connection": { "type": "string", "description": "database: the database connection (under database.connections in config) the jobs tables go in. redis: the redis connection (under redis.connections in config). Default: the default one." },
               "auto_create": { "type": "boolean", "default": true, "description": "database only: make the tables the first time they are needed. kscript publish queue writes their migration and sets this to false." },
               "tables": {
                 "type": "object",

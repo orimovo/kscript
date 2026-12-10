@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
+using KScript.Data;
 using KScript.Projects;
 using KScript.Runtime;
 using KScript.Syntax.Text;
@@ -44,9 +45,20 @@ namespace KScript.Queueing
             get
             {
                 if (Testing && !Settings.DefaultByEnvironment.ContainsKey("test")) return "sync";
-                return Settings.DefaultFor(Testing ? "test" : Environment);
+                if (Testing) return Settings.DefaultFor("test");
+                // The config's queue.default (set by a run environment, say) lays over kscript.json's.
+                return StoreChoice.Get(ConfigHost, Directory ?? ".", "queue.default") ?? Settings.DefaultFor(Environment);
             }
         }
+
+        private KScriptHost configHost;
+
+        /// <summary>A host to read the project's $config with: the running script's, or one of its own for the CLI.</summary>
+        public KScriptHost ConfigHost => Host ?? (configHost ??= new KScriptHost(null)
+        {
+            WorkingDirectory = Directory ?? System.IO.Directory.GetCurrentDirectory(),
+            Config = Project?.ConfigOptions(Environment),
+        });
 
         public QueueSettings.Connection Connection(string name)
         {
@@ -66,6 +78,7 @@ namespace KScript.Queueing
                 "sync" => null,
                 "memory" => MemoryQueueDriver.Named(AppName + "/" + c.Name, c.Name),
                 "database" => DatabaseQueueDriver.For(this, c),
+                "redis" => RedisDriver.For(this, c),
                 _ => new FileQueueDriver(c.Name, FolderFor(c)),
             };
         }
@@ -117,11 +130,11 @@ namespace KScript.Queueing
         public const double LeaseMargin = 30;
 
         /// <summary>
-        /// The queue's store can't be used just now: a busy file (file driver), or a database error such as a busy or
-        /// unreachable database (database driver). The worker pauses and tries again rather than stopping.
+        /// The queue's store can't be used just now: a busy file (file driver), a database error such as a busy or
+        /// unreachable database (database driver), or a Redis server that is unreachable or refused a step (redis driver). The worker pauses and tries again rather than stopping.
         /// </summary>
         public static bool StoreBusy(Exception ex) =>
-            ex is IOException or UnauthorizedAccessException
+            ex is IOException or UnauthorizedAccessException or RedisError
             || ex is KScriptException { Type: "Connection" } || ex is KScriptException { InnerException: System.Data.Common.DbException };
 
         /// <summary>The key KScript.Test keeps its session under: a run with one is a test run.</summary>
