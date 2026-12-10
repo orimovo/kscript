@@ -106,7 +106,7 @@ The api and fullstack templates share these options:
 | `--auth`, `--no-auth` | on (api), off (fullstack) | Sign-in. In the api template: `POST /api/register`, `/api/tokens`, `GET /api/me`, and notes that belong to who is signed in. In the fullstack template it also runs [`kscript make auth`](auth.md) for the sign-in pages; the pages call the API as whoever is viewing them. |
 | `--cache`, `--no-cache` | on | Adds cache configuration and helpers. The Notes example uses them to cache the list and answer repeat requests with `304 Not Modified`. |
 | `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript provider add`. |
-| `--deploy` | off | Adds `environments/production.kscript`, which `kscript deploy` puts on a server that has Docker, beside the Postgres or MySQL server for those databases, and installs the providers it uses (see [Deploying a project](#deploying-a-project)). |
+| `--deploy` | off | Adds `environments/production.kscript`, which `kscript deploy` puts on a server that has Docker, behind Caddy for HTTPS and beside the Postgres or MySQL server for those databases, and installs the providers it uses (see [Deploying a project](#deploying-a-project)). |
 | `--port` | `8080` | The port `kscript serve` uses. |
 
 `--docker` and `--deploy` work with the web and bare templates too. Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
@@ -151,7 +151,7 @@ The volume outlives the container, so users, sessions and stored files stay when
 
 ### Deploying a project
 
-Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, and installs the providers it uses: `docker`, `server`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
+Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, behind Caddy, which answers HTTPS on the site's domain and gets and renews its certificate. It installs the providers it uses: `docker`, `server`, `caddy`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
 
 ```sh
 kscript make project shop --template api --db postgres --deploy -n
@@ -164,7 +164,8 @@ The environment it writes for that project:
 ```kscript
 import KScript.Run
 
-/// Shop, live on a server that has Docker, beside PostgreSQL.
+/// Shop, live on a server that has Docker, beside PostgreSQL, behind
+/// Caddy, which answers HTTPS on its domain and renews the certificate.
 /// kscript deploy builds the image, pushes it, starts it on the server and
 /// waits for its health check; kscript deploy --rollback puts back the one
 /// before. The values come from environment variables (in CI, the
@@ -178,12 +179,17 @@ environment production {
       port: 8080,
       restart: unless_stopped,
     )
-    ->provide([Postgres(
-      database: 'shop',
-      user: 'shop',
-      password: @env('DATABASE_PASSWORD')
-    )])
+    ->provide([
+      Caddy(domains: [@env('DEPLOY_DOMAIN')], email: @env('DEPLOY_EMAIL')),
+      Postgres(
+        database: 'shop',
+        user: 'shop',
+        password: @env('DATABASE_PASSWORD')
+      )
+    ])
     ->env(require: [
+      'DEPLOY_DOMAIN',
+      'DEPLOY_EMAIL',
       'DEPLOY_IMAGE',
       'DEPLOY_HOST',
       'DEPLOY_SSH_KEY',
@@ -209,6 +215,8 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 
 | Variable | What it holds |
 | --- | --- |
+| `DEPLOY_DOMAIN` | The site's domain, such as `shop.example.com`. Point it at the server before the first deploy |
+| `DEPLOY_EMAIL` | Where Let's Encrypt sends notices about the certificate |
 | `DEPLOY_IMAGE` | The name the image is pushed and pulled as, such as `ghcr.io/acme/shop` |
 | `DEPLOY_HOST` | The server to deploy to |
 | `DEPLOY_SSH_KEY` | The private key `kscript deploy` signs in with, as text |
@@ -216,7 +224,7 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 | `REGISTRY_USER`, `REGISTRY_TOKEN` | The image registry's login, to push here and pull on the server |
 | `DATABASE_PASSWORD` | The database user's password, with `--db postgres` or `mysql` |
 
-The site answers on its port inside the server's Docker network. To answer the internet on ports 80 and 443, put a web front in front of it (the server's own Caddy or nginx, or the `nginx` provider), or let `kscript serve` answer HTTPS itself with the `lets-encrypt` provider (see [HTTPS](web.md#https)). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
+Caddy answers ports 80 and 443 on the server and passes each request to the site, which stays on the server's Docker network. Its certificates are kept in a volume, so they outlive a deploy. A server that already has a web front in front of its sites can keep it: take `Caddy` out and join the front's network with `Docker(networks: ['edge'])`, or keep Caddy behind it with `Caddy(domains: [...], not public)`. The `nginx` provider is the other front, for a project that wants nginx's own config (`Nginx(public)`). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
 
 #### Somewhere else: --to
 
