@@ -93,15 +93,43 @@ namespace KScript.Runtime
         {
             int count = items.Count;
             if (count == 0) return string.Empty;
-            string[] texts = System.Buffers.ArrayPool<string>.Shared.Rent(count);
+            // Texts only, the commonest: their length first, then one text written straight, with no array of the
+            // parts (one of a big list's size is a large object, and making it can start a full collection).
+            long length = (long)separator.Length * (count - 1);
+            bool texts = true;
+            for (int i = 0; i < count && texts; i++)
+            {
+                if (items[i] is string part) length += part.Length;
+                else texts = false;
+            }
+            if (texts && length <= int.MaxValue)
+            {
+                return string.Create((int)length, (items, separator), static (span, state) =>
+                {
+                    (List<object> parts, string between) = state;
+                    int at = 0;
+                    for (int i = 0; i < parts.Count; i++)
+                    {
+                        if (i > 0 && between.Length > 0)
+                        {
+                            between.CopyTo(span.Slice(at));
+                            at += between.Length;
+                        }
+                        string part = (string)parts[i];
+                        part.CopyTo(span.Slice(at));
+                        at += part.Length;
+                    }
+                });
+            }
+            string[] parts = System.Buffers.ArrayPool<string>.Shared.Rent(count);
             try
             {
-                for (int i = 0; i < count; i++) texts[i] = Values.ToStr(items[i]);
-                return string.Join(separator, texts.AsSpan(0, count));
+                for (int i = 0; i < count; i++) parts[i] = Values.ToStr(items[i]);
+                return string.Join(separator, parts.AsSpan(0, count));
             }
             finally
             {
-                System.Buffers.ArrayPool<string>.Shared.Return(texts, clearArray: true);
+                System.Buffers.ArrayPool<string>.Shared.Return(parts, clearArray: true);
             }
         }
         private static string S(object target) => (string)target;

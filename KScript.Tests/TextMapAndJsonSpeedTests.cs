@@ -206,4 +206,35 @@ public class TextMapAndJsonSpeedTests
             """,
             "[\"a\",\"b\",\"\",\"c\",\"\"]\n[\"\",\"a\"]\n[\"abc\"]\n[\"a\",\"b\",\"c\"]\n[\"abc\"]\n[\"\"]\n356\n1|b|2.5|true|\n0\na, b\n");
     }
+
+    // $lines += ["{ $i },line { $i }"] in a loop adds the filled-in text in place (see FastBlocks.AppendStep), and
+    // ->join() of texts writes them straight into one text; a typed list that doesn't take text goes the usual way.
+    [Fact]
+    public void TextItemsAddedInALoopAndJoinedAreWhatTheUsualWayMakes()
+    {
+        Same("""
+            $lines: string[] = []
+            for i in 0..50 {
+              $lines += ["{ $i },line { $i * 0.5 }"]
+            }
+            echo $lines->count()
+            echo $lines->slice(0, 3)->join('|')
+            echo $lines->join('')->count()
+            $plain = []
+            for i in 0..3 {
+              $plain += ['same']
+            }
+            echo $plain->join(', ')
+            $mixed = ['a', 1, true]
+            for i in 0..2 {
+              $mixed += ["{ $i }"]
+            }
+            echo $mixed->join('-')
+            $nums: int[] = []
+            for i in 0..3 {
+              $nums += ["{ $i }"]
+            }
+            echo $nums
+            """);
+    }
 }

@@ -328,11 +328,22 @@ namespace KScript.Runtime
         }
 
         /// <summary>A value an item is set to: one worked out before (true, false), or a number.</summary>
-        private sealed record ItemValue(object Constant, NumberNode Number);
+        private sealed record ItemValue(object Constant, NumberNode Number, TextNode Text = null)
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public object Eval(ref NumberEnv env) => Constant ?? (Text != null ? Text.Eval(ref env) : Boxes.Of(Number.Eval(ref env)));
+        }
 
         private ItemValue TypedItemValue(ExprNode node, EvalContext ctx, Lex lex) => node switch
         {
             LiteralNode { Kind: LiteralKind.Bool } flag => new ItemValue(flag.Value == "true" ? Boxes.True : Boxes.False, null),
+            // "{ $i },line { $i }": text written in the script, filled in with numbers.
+            LiteralNode { Kind: LiteralKind.String, FenceTag: null } text => TypedText(text, ctx, lex) switch
+            {
+                ConstantText constant => new ItemValue(constant.Text, null),
+                TextNode filled => new ItemValue(null, null, filled),
+                null => null,
+            },
             _ => TypedNumber(node, ctx, lex, InLoop) is NumberNode number ? new ItemValue(null, number) : null,
         };
 
@@ -341,7 +352,7 @@ namespace KScript.Runtime
         {
             internal override int Fast(ref NumberEnv env)
             {
-                object x = value.Constant ?? Boxes.Of(value.Number.Eval(ref env));
+                object x = value.Eval(ref env);
                 Cell[] cells = env.Slots;
                 int slot = Holder(slots, cells);
                 object held = cells[slot].O;
@@ -440,7 +451,7 @@ namespace KScript.Runtime
             internal override int Fast(ref NumberEnv env)
             {
                 double at = key.Eval(ref env);
-                object v = value.Constant ?? Boxes.Of(value.Number.Eval(ref env));
+                object v = value.Eval(ref env);
                 Cell[] slots = env.Slots;
                 // A list another place holds too is copied into the variable first, which the first tier does.
                 if (slots[slot].O is not WritableList list || !ReferenceEquals(list.Owner, Ownership.Variable)) return (int)Bail();
@@ -607,6 +618,8 @@ namespace KScript.Runtime
 
         private sealed class ConstantText(string text) : TextNode
         {
+            public string Text => text;
+
             public override string Eval(ref NumberEnv env) => text;
         }
 
