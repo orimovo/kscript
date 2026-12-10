@@ -805,13 +805,13 @@ namespace KScript.Runtime
             {
                 if (attribute.Value == null) return false;
                 if (e.Name == "for" && attribute.Name is "each" or "at") continue;
-                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended, changed)) return false;
+                if (!SealedCode(it.GetParse(module, attribute.Value, Interpreter.ParseMode.Expression), names, assigned, appended, changed, NoExtensions)) return false;
             }
             if (e.Name == "do")
             {
                 DecodedText content = it.ContentOf(module, e);
                 if (content != null && content.Value.Trim().Length > 0
-                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended, changed)) return false;
+                    && !SealedCode(it.GetParse(module, content, Interpreter.ParseMode.Statements), names, assigned, appended, changed, NoExtensions)) return false;
             }
             foreach (MarkupNode child in e.Children)
             {
@@ -820,7 +820,11 @@ namespace KScript.Runtime
             return true;
         }
 
-        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed)
+        // No method of a module's extensions can stand in for a core one (see Interpreter.CoreMethod).
+        private bool NoExtensions => module.Extensions.Count == 0 && (module.ProjectExtensions == null || module.ProjectExtensions.Modules.Count == 0);
+
+        private static bool SealedCode(ParseResult parsed, HashSet<string> names, HashSet<string> assigned, HashSet<string> appended, HashSet<string> changed,
+            bool counts)
         {
             if (parsed.Errors.Count > 0) return false;
             foreach (ExprNode root in parsed.Nodes)
@@ -838,11 +842,14 @@ namespace KScript.Runtime
                             {
                                 if (segment.Kind == TemplateSegmentKind.Text) continue;
                                 if (segment.Kind != TemplateSegmentKind.Interpolation || segment.Expression == null
-                                    || !SealedCode(segment.Expression, names, assigned, appended, changed)) return false;
+                                    || !SealedCode(segment.Expression, names, assigned, appended, changed, counts)) return false;
                             }
                             break;
                         case VariableNode v:
                             names.Add(v.Name);
+                            break;
+                        // $word->count() of a variable: the core method, which reaches nothing else.
+                        case MethodCallNode { Name: "count", NullSafe: false, Arguments.Count: 0, Target: VariableNode } when counts:
                             break;
                         case AssignmentNode { Target: VariableNode or IdentifierNode } a:
                             names.Add(a.Name);
@@ -2123,7 +2130,7 @@ namespace KScript.Runtime
                 return items.Count > 0;
             };
             // A loop over a range of numbers, typed (see FastBlocks.TypedLoops).
-            TypedForStep typed = null;
+            TypedStep typed = null;
             if (!firstTierOnly)
             {
                 try
@@ -2135,8 +2142,9 @@ namespace KScript.Runtime
                     typed = null;
                 }
             }
-            if (typed == null) return firstTier;
-            return (env, chain) => typed.RunStatement(env, firstTier, chain);
+            if (typed is TypedForStep counted) return (env, chain) => counted.RunStatement(env, firstTier, chain);
+            if (typed is TypedForEachStep walked) return (env, chain) => walked.RunStatement(env, firstTier, chain);
+            return firstTier;
         }
 
         /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>

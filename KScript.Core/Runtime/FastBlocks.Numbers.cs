@@ -539,6 +539,9 @@ namespace KScript.Runtime
                 }
                 case CommandCallNode { ArgumentList: not null } command:
                     return TypedCall(command, ctx, lex, parameters);
+                case MethodCallNode { Name: "count", NullSafe: false, ArgumentList: not null, Arguments.Count: 0, Target: VariableNode counted }
+                    when parameters == InLoop && lex.Candidates(counted.Name) is { Length: > 0 } holders:
+                    return new CountNumber(it, module, holders);
                 case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):
                 {
                     NumberNode l = TypedNumber(bin.Left, ctx, lex, parameters), r = TypedNumber(bin.Right, ctx, lex, parameters);

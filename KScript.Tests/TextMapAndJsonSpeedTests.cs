@@ -237,4 +237,59 @@ public class TextMapAndJsonSpeedTests
             echo $nums
             """);
     }
+
+    // for word in $words walks a list typed (see FastBlocks.TypedForEachStep), with ->count() of each item read as the
+    // core method gives it: texts, numbers, lists, maps and nulls among the items, a body that changes the list it
+    // walks, break and continue, and things that aren't lists, which go the usual way.
+    [Fact]
+    public void ListsWalkedInALoopGiveWhatTheUsualWayGives()
+    {
+        Same("""
+            $words = 'one two three four'->split(' ')
+            $letters = 0
+            for word in $words {
+              $letters += $word->count()
+            }
+            echo $letters
+            $mixed = ['ab', [1, 2, 3], { a: 1 }, 'xyz']
+            $n = 0
+            for item in $mixed {
+              if $n > 100 => break
+              $n += $item->count()
+            }
+            echo $n
+            $sum = 0
+            for x in [1, 2.5, 3, 4] {
+              if $x == 3 => continue
+              $sum += $x * 2
+            }
+            echo $sum
+            $grow = [1, 2, 3]
+            for x in $grow {
+              $grow += [$x * 10]
+            }
+            echo $grow
+            $t = ''
+            for w in $words {
+              $t += "{ $w }-"
+            }
+            echo $t
+            $m = { a: 1, b: 2 }
+            $keys = 0
+            for k in $m {
+              $keys += 1
+            }
+            echo $keys
+            $none = 0
+            for c in 'abc' {
+              $none += 1
+            }
+            echo $none
+            $bad = 0
+            for x in [1, 'a'] {
+              $bad += $x->count()
+            }
+            echo $bad
+            """);
+    }
 }

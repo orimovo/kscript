@@ -173,6 +173,8 @@ namespace KScript.Runtime
         private sealed class IfLoopStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, TestNode test,
             LoopStep[] body, int[] own) : TypedStep(fallback)
         {
+            internal LoopStep[] Body => body;
+
             internal override int Fast(ref NumberEnv env)
             {
                 bool ok = test.Eval(ref env);
@@ -767,6 +769,18 @@ namespace KScript.Runtime
             return (uint)i < (uint)list.Count ? list[i] : null;
         }
 
+        /// <summary>$word->count() of text or a list a variable of the region holds, as the first tier's core method gives it.</summary>
+        private sealed class CountNumber(Interpreter interpreter, Module module, int[] holders) : NumberNode
+        {
+            public override double Eval(ref NumberEnv env)
+            {
+                object held = env.Slots[Holder(holders, env.Slots)].O;
+                if (held is ScopeVariables.OwnedList owned) held = owned.List;
+                else if (held == Number || held == Unset || held is ScopeVariables.OwnedText or ScopeVariables.OwnedNumber) return Bail();
+                return interpreter.CoreMethod(held, 1, null, module) is double count ? count : Bail();
+            }
+        }
+
         private sealed class ItemNumber(TypedItem item) : NumberNode
         {
             public override double Eval(ref NumberEnv env) => ReadItem(item, ref env) is double d ? d : Bail();
@@ -837,7 +851,7 @@ namespace KScript.Runtime
         // The cells of the loops whose bodies are being built (see TypedFor), which hold a number all through the body.
         private readonly HashSet<int> loopNames = new HashSet<int>();
 
-        private TypedForStep TypedFor(MarkupElement e, ElementDefinition def, Lex lex, Statement first)
+        private TypedStep TypedFor(MarkupElement e, ElementDefinition def, Lex lex, Statement first)
         {
             if (!TypedLoops || e.GetAttribute("each") == null || e.GetAttribute("in") == null || e.GetAttribute("at") != null) return null;
             try
@@ -849,12 +863,22 @@ namespace KScript.Runtime
                 return null;
             }
             MarkupAttribute source = e.GetAttribute("in");
-            if (source.Value == null || it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root is not RangeNode { Start: not null, End: not null } range)
-                return null;
+            ExprNode walked = source.Value == null ? null : it.GetParse(module, source.Value, Interpreter.ParseMode.Expression).Root;
             Lex inner = lex.Child(e);
             if (inner == null || inner.Slots.ContainsKey("loop") || inner.Slots.ContainsKey(DotMembers.LoopItemVariable)) return null;
             string[] names = e.GetAttribute("each").ValueText.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
             if (names.Length != 1 || !inner.Slots.TryGetValue(names[0], out int loopSlot)) return null;
+            // for word in $words: the items of a list a variable of the region holds.
+            // for word in $words: the items of the list a variable holds, read as the first tier reads it.
+            if (walked is VariableNode)
+            {
+                Expr read = Compile(walked, new EvalContext(module, source.Value), lex);
+                LoopStep[] steps = LoopSteps(e, inner);
+                if (steps == null) return null;
+                int[] mine = inner.Own.Where(s => s != loopSlot).ToArray();
+                return new TypedForEachStep(first, it, module, e, read, loopSlot, mine, steps, !LeavesListsAlone(steps));
+            }
+            if (walked is not RangeNode { Start: not null, End: not null } range) return null;
             var ctx = new EvalContext(module, source.Value);
             NumberNode from = TypedNumber(range.Start, ctx, lex, InLoop), to = TypedNumber(range.End, ctx, lex, InLoop);
             NumberNode by = range.Step == null ? null : TypedNumber(range.Step, ctx, lex, InLoop);
@@ -874,6 +898,82 @@ namespace KScript.Runtime
             // Its own cells are emptied each turn, as a new scope would be; the loop's name is set straight after.
             int[] own = inner.Own.Where(s => s != loopSlot).ToArray();
             return new TypedForStep(first, it, module, e, range, ctx, from, to, by, loopSlot, own, body);
+        }
+
+        /// <summary>Whether no statement of a loop's body can change a list: they only set numbers and text, or leave.</summary>
+        private static bool LeavesListsAlone(LoopStep[] steps) => steps.All(s => s switch
+        {
+            NumberSetStep or TextSetStep or TextAppendStep or LeaveStep => true,
+            IfLoopStep branch => LeavesListsAlone(branch.Body),
+            _ => false,
+        });
+
+        /// <summary>
+        /// <c>for word in $words</c> over the items of a list a variable holds, typed: the list is walked as it was when
+        /// the loop began, as the first tier walks its copy, which it needs only when the body could change a list.
+        /// </summary>
+        private sealed class TypedForEachStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, Expr read,
+            int loopSlot, int[] own, LoopStep[] body, bool copy) : TypedStep(fallback)
+        {
+            public bool? RunStatement(Env env, Statement first, bool? chain)
+            {
+                var typed = new NumberEnv { Slots = env.Slots, Scope = env.Scope, Depth = interpreter.CurrentDepth, Run = NewRun() };
+                try
+                {
+                    Turns(ref typed, out int turns);
+                    return turns > 0;
+                }
+                catch (NumberBail)
+                {
+                    return first(env, chain);
+                }
+            }
+
+            internal override int Fast(ref NumberEnv env)
+            {
+                // Bails before anything changes, so the first tier can run the whole loop instead.
+                IReadOnlyList<object> items = Items(ref env);
+                Step(interpreter, module, element);
+                return Walk(items, ref env, out _) == Stop ? Stop : Go;
+            }
+
+            // Reading a variable changes nothing, so the first tier can read it again when this gives the loop back.
+            private IReadOnlyList<object> Items(ref NumberEnv env)
+            {
+                object walked;
+                try
+                {
+                    walked = read(new Env(env.Scope, env.Slots));
+                }
+                catch (Exception)
+                {
+                    throw NumberBail.Instance;
+                }
+                if (!Ownership.IsPlainList(walked)) throw NumberBail.Instance;
+                var list = (List<object>)walked;
+                return copy ? list.ToArray() : list;
+            }
+
+            private int Turns(ref NumberEnv env, out int turns) => Walk(Items(ref env), ref env, out turns);
+
+            private int Walk(IReadOnlyList<object> items, ref NumberEnv env, out int turns)
+            {
+                Cell[] slots = env.Slots;
+                int total = items.Count;
+                turns = total;
+                LoopStep only = body.Length == 1 ? body[0] : null;
+                TypedStep typed = only as TypedStep;
+                for (int i = 0; i < total; i++)
+                {
+                    if (own.Length != 0) Reset(slots, own);
+                    slots[loopSlot].O = items[i];
+                    int done = typed != null ? typed.Run(ref env) : only != null ? only.Run(ref env) : RunSteps(body, ref env);
+                    if (done == Go || done == Continue) continue;
+                    if (done == Break) break;
+                    return Stop;
+                }
+                return Go;
+            }
         }
 
         private sealed class TypedForStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, RangeNode range,
