@@ -82,6 +82,7 @@
 "ruDhUcAygrzjs-X0HQOX-d":"<a href=\"../../guide/cache/introduction.html\" aria-current=\"page\">소개</a>",
 "tKvd7BvR75VK2VFWRgWzff":"<a href=\"#locks\">잠금</a>",
 "tzddZ4lTip9LqjQZesJnFy":"<a href=\"#groups\">그룹</a>",
+"v4roO7pFfkLKVvskYD1cgR":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>이전</span>시간 제한</a><a class=\"next\" href=\"../../guide/search.html\"><span>다음</span>검색: KScript.Search</a>",
 "w8GLM_y4pGdgfEPlqzvy8o":"<code>ttl</code>은 값을 보관하는 기간으로, 기간 형식으로 씁니다: <code>500ms</code>, <code>30s</code>, <code>10m</code>, <code>2h</code>, <code>1d</code> 또는 <code>1w</code>이며, 여러 단위를 이어 쓸 수 있습니다(<code>1h30m</code>). 숫자만 쓰면 초 단위이므로 <code>ttl: 90</code>는 1분 30초입니다. <code>ttl</code>이 없으면 값은 직접 제거하거나 저장소를 비울 때까지 보관됩니다.",
 "wFcaXCcHyiTnV_90P0xLQ2":"느린 작업이 있습니다. 웹 요청, 큰 파일 읽기, 오래 걸리는 계산 같은 작업입니다. 답이 매번 바뀌지 않는다면 그 답을 보관해 두고 다시 쓸 수 있습니다. KScript.Cache는 원하는 기간 동안 키별로 값을 보관하므로, 느린 작업은 한 번만 하면 됩니다.",
 "wgUpG9fYCN0jlcwRKZOIky":"<a href=\"../../guide/cache/using-the-cache.html\">캐시 사용하기</a>",

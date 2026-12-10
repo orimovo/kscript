@@ -1,4 +1,5 @@
 {
+"--xLyvmhstmncro__N1ERO":"<a class=\"prev\" href=\"../reference/data.html\"><span>Anterior</span>KScript.Data</a><a class=\"next\" href=\"../reference/search.html\"><span>Siguiente</span>KScript.Search</a>",
 "-7b6BRSn4G-HH_E1bA65Gt":"<a class=\"anchor\" href=\"#cmd-rate-limit\">#</a><code>@<span class=\"name\">rate_limit</span>(<span class=\"param\">key</span>, <span class=\"param\">limit: number</span>, <span class=\"param\">per: duration</span>, <span class=\"param\">store?: cache</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/rate_limit.html\">rate_limit</a></span>",
 "-Urx6eVVAwa6VjBgiHM0HE":"KScript.Cache",
 "6f_EBF3BFVG1S7J0fNHq3-":"Una caché de valores por clave, con límites de tiempo: en memoria o en archivos de la carpeta de caché de la aplicación.",

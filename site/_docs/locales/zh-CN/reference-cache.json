@@ -19,5 +19,6 @@
 "kYUkcQwdXrBJGiddYt2lM7":"参数可以命名：<code>@rate_limit(…, limit: …, per: …)</code>。",
 "m5ObOiuMj84EtnfHtanKUG":"按键缓存值，并带有时间限制：可存于内存，或存于应用缓存文件夹中的文件。",
 "mhNv6lVRiccgIo3CrUYhPu":"KScript.Cache",
-"mr3At9CPJ2IB3Jiz0Jt--_":"对任意对象（不仅是路由）的速率限制：在每个 per 时间窗口内，每个键最多允许 limit 次尝试，例如每个邮箱每小时最多 5 次密码重置。尝试次数计入缓存存储：默认为应用的内存缓存，或指定的存储（@cache(file)，或在多台服务器需要共同计数时使用共享存储）。"
+"mr3At9CPJ2IB3Jiz0Jt--_":"对任意对象（不仅是路由）的速率限制：在每个 per 时间窗口内，每个键最多允许 limit 次尝试，例如每个邮箱每小时最多 5 次密码重置。尝试次数计入缓存存储：默认为应用的内存缓存，或指定的存储（@cache(file)，或在多台服务器需要共同计数时使用共享存储）。",
+"rdUNXMS_CGYmbeZ6Pg4al1":"<a class=\"prev\" href=\"../reference/data.html\"><span>上一页</span>KScript.Data</a><a class=\"next\" href=\"../reference/search.html\"><span>下一页</span>KScript.Search</a>"
 }

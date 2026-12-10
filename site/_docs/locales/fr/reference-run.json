@@ -14,6 +14,7 @@
 "B3eYnMnevLjmr-HXZutz6U":"KScript.Run",
 "Bape0gnbmix3vBsCOFECIU":"Les arguments peuvent être nommés : <code>@run(…, args: …, folder: …)</code>.",
 "DaDP5RQSMhSqMF9-1QEJF-":"<code>args</code> <span class=\"opt\">facultatif</span>",
+"EPkxjn7kKOHhQ1c9SRqqw0":"<a class=\"prev\" href=\"../reference/search.html\"><span>Précédent</span>KScript.Cache</a><a class=\"next\" href=\"../reference/queue.html\"><span>Suivant</span>KScript.Run</a>",
 "G4RCtWB5nn9cuXFm-8H_I6":"Indique comment le projet s'exécute à un endroit (KScript.Run) : <code>environment local(default) { fn build(setup: Setup) =&gt; $setup-&gt;run(as: site, port: 8080)-&gt;provide([MySql]) }</code>, un par fichier dans environments/. kscript, kscript run et kscript &lt;file&gt; exécutent le projet comme l'indique celui qui a été choisi.",
 "MY3jhQLM7pPt_uaSizCyJk":"Exécute un autre programme et l'attend : @run('git', args: ['status']). Sa sortie va au terminal pendant l'exécution ; capture la conserve à la place, dans .output (et .errors). Un programme qui échoue (code de sortie différent de 0) arrête le script avec sa sortie, sauf avec allow_failure. folder: est l'endroit où il s'exécute (le dossier du script par défaut), variables: ajoute des variables d'environnement, et input: lui est transmis. Renvoie { code, output, errors }. Non autorisé dans les pages, qui ne peuvent pas exécuter de programmes.",
 "V8hYiYLTw3lu8PdC3TIHo0":"Un environnement sur lequel celui-ci s'appuie : son build s'exécute en premier, sur le même setup.",

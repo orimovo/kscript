@@ -70,6 +70,7 @@
 "ibeaXVfWaeX8N3RQXvdAW7":"<a href=\"#stores\">Almacenes</a>",
 "jBkOTib4F5HFd7WrgZHmLZ":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Anterior</span>Límites de tiempo</a><a class=\"next\" href=\"../../guide/data.html\"><span>Siguiente</span>Bases de datos: KScript.Data</a>",
 "jFhidLtNU00AeFxOWQ7Gop":"KScript.Http usa KScript.Cache para la caché HTTP. Una ruta puede etiquetar sus respuestas con un ETag, responder 304 Not Modified cuando el navegador ya tiene la respuesta más reciente, establecer…",
+"lLq0Hc4opCb_rPwvzqoCHG":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Anterior</span>Límites de tiempo</a><a class=\"next\" href=\"../../guide/search.html\"><span>Siguiente</span>Búsqueda: KScript.Search</a>",
 "m68SOtwvVgiWvyvTnrJG0j":"<a class=\"prev\" href=\"../../guide/cache/introduction.html\"><span>Anterior</span>Introducción</a><a class=\"next\" href=\"../../guide/cache/using-the-cache.html\"><span>Siguiente</span>Usar la caché</a>",
 "nbvZyKr32dtRHVx4o7OWSh":"@rate_limit(key, limit:, per:) cuenta los intentos bajo una clave y los rechaza al superar el límite, en cualquier script, no solo en rutas. Cuenta en la caché de memoria de la aplicación, o en el almacén: tú...",
 "ncdvKAKSJAyD2bc2ktHh1p":"<a href=\"../../guide/cache/stores.html\" aria-current=\"page\">Almacenes</a>",
