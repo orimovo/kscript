@@ -71,6 +71,7 @@
 "Vb8_AJm2plFMvUVi7MyIIt":"<code>-&gt;order_by()</code> は、並べ替え可能な1つ以上のフィールドで結果を並べ替えます。順序は <code>asc</code>（デフォルト）または <code>desc</code> です。単語による順位が優先されます。つまり、2つの結果のうち一致度の高いほうが先になり、同じ程度に一致する結果の間でだけ、この順序が適用されます。単語を指定しない場合は、すべての結果がこの順序で並びます。",
 "WtmsHxQs4L3fXgd-bTlanD":"<a href=\"../../guide/search/testing.html\">テスト</a>",
 "XVeezelfHpiLBn_VgFoU8a":"<a class=\"prev\" href=\"../../guide/search/searching.html\"><span>前へ</span>検索する</a><a class=\"next\" href=\"../../guide/search/drivers.html\"><span>次へ</span>ドライバー</a>",
+"XhptzVEXmDDMofKbQytq1w":"テスト",
 "XtEtImQP2ygTuS2CekrEjg":"本番環境: 関連度によるランキング、タイプミスの許容、数百万件のレコード",
 "Xvm3KgIRCwjr9OtbNRjr7F":"<a href=\"../../guide/search/drivers.html\">ドライバー</a>",
 "YIBNIt9I9viX6fdI8sgRza":"<a class=\"prev\" href=\"../../guide/search.html\"><span>前へ</span>検索: KScript.Search</a><a class=\"next\" href=\"../../guide/search/searchable-models.html\"><span>次へ</span>検索可能なモデル</a>",

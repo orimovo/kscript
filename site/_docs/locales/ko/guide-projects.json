@@ -115,6 +115,7 @@
 "H_9IhImzZSllBzGOZ-e6NW":"Redis 또는 Valkey 서버가 요구하는 비밀번호예요(<code>--redis</code> 또는 <code>--valkey</code>일 때)",
 "HhKJAqt8NOGrgvJjUNa0Yg":"<code>environments/docker.kscript</code>을 추가합니다. 이 환경은 해당 데이터베이스를 위한 Postgres 또는 MySQL 서버 옆에서 Docker로 앱을 실행하며(<code>kscript run --env docker</code>, 또는 <code>make up</code> / <code>make down</code>), 쓰는 프로바이더를 <code>kscript provider add</code>로 설치합니다.",
 "HsC85i8u-LDfqQqpsSroDo":"<code>kscript serve</code>, <code>kscript check</code>, <code>kscript fmt</code>, <code>kscript make</code> 및 편집기는 작업하는 폴더 또는 상위 폴더에서 가장 가까운 <code>kscript.json</code>를 읽으므로, 프로젝트의 어느 위치에서 실행하든 동일하게 동작합니다. 모든 설정은 선택 사항입니다.",
+"I1yKHgJgfVcId0VqN5rEHN":"의미",
 "IWjVedRuWmO3rxvxSodNY4":"앱 자체 미들웨어입니다: 모든 응답에 <code>X-Request-Id</code> 헤더가 붙어요.",
 "Ik4UYzUzBpVjtPNs9q-Dpp":"최신 릴리스, 예: 1.4.0.",
 "IoM7EkUA3XbPfdhqgdcoVD":"<code>kscript run --env docker</code>은 이미지를 빌드하고, Postgres를 시작해 응답할 때까지 기다린 다음, 그 포트에서 프로젝트를 제공합니다. 프로바이더는 <code>kscript.json</code>의 <code>providers</code> 아래에 기록되므로 새 체크아웃에서는 <code>kscript provider restore</code>가 되돌려 놓습니다. 프로젝트를 만들 때 GitHub에 연결할 수 없으면 어떤 <code>kscript provider add</code>를 실행해야 하는지 알려 주고, 그때까지 <code>kscript check</code>는 빠진 프로바이더마다 그것을 설치하는 명령을 알려 줍니다.",

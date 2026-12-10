@@ -31,6 +31,7 @@
 "CbM3oGBh3Hdpm131c-18sG":"<a href=\"../../guide/search/introduction.html\">Introduction</a>",
 "CcSUkS_H1G2MtPGi2kuhdP":"Tests · Documentation KScript",
 "Ch47epyOr7czv_v7-txXDV":"Le pilote se définit dans votre configuration, sous <code>search</code> : dans le <code>config</code> de <code>kscript.json</code>, dans <code>kscript.&lt;env&gt;.json</code> pour un environnement, ou par le <a href=\"../guide/environments.html#providers-provide-and-without\">provider d'un environnement</a>. Il en existe trois.",
+"DRoXs6UxpRz3GZVVNeVevK":"Tests",
 "EhgEcsNerj5LyNf3cs8Kh6":"Un champ de recherche est l'une des premières choses que l'on ajoute : « trouve-moi le livre qui contient dune ». Le <code>-&gt;where()</code> d'une base de données peut trouver un champ égal à une valeur, mais il ne peut pas trouver des enregistrements d'après les mots qu'ils contiennent, tolérer une faute de frappe ni placer la meilleure correspondance en premier. KScript.Search le fait.",
 "FBzJEhJjqlIJfv8SV61GxB":"Un modèle est interrogeable lorsqu'il étend le mixin <code>Searchable</code>, fourni avec KScript.Search. Trois options indiquent comment ses champs sont utilisés :",
 "FJGle7JWk7O0_776xDwoJa":"<a href=\"#searching\">Recherche</a>",

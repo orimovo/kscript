@@ -35,6 +35,7 @@
 "EG1h3HCmYmU7WZA-_Glhrj":"kscript test desfaz as alterações do banco de dados de cada teste quando ele termina. O driver de banco de dados pesquisa as próprias tabelas, então os registros de cada teste são só dele, e esse é o driver para testar…",
 "Eq4CYgR-hiEAB0vB03lGp8":"Pesquisando · documentação do KScript",
 "FPZSY-1HNTf4D-I5Yc6pJe":"Erro",
+"FZQFHBtmNkxtgfS93yFmlr":"Testes",
 "GAcBHrKAPaZotgBbux9yKX":"<a href=\"../../guide/search/searchable-models.html\" aria-current=\"page\">Models pesquisáveis</a>",
 "GCyfsThF4Jx3WK86MqHUMM":"->search() em um model pesquisável inicia uma busca pelas palavras que você informar. Como uma consulta , ela é montada passo a passo, e ->get() a executa. Os resultados vêm com a melhor correspondência primeiro, como os…",
 "GLds_rwQqsmEQi3heQxsoY":"Toda palavra buscada precisa estar no registro. Maiúsculas e acentos não importam, e a última palavra só precisa começar uma palavra, de modo que uma caixa de busca encontra <code>Cosmos</code> enquanto alguém ainda está digitando <code>cos</code>. O Meilisearch vai além: ele perdoa um ou dois erros de digitação (<code>cosmso</code>) e avalia a proximidade entre as palavras.",

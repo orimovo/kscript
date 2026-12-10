@@ -89,6 +89,7 @@
 "jxsnN5giiJSWux760DN3CR":"<a href=\"../../guide/search/indexes-of-your-own.html\" aria-current=\"page\">自定义索引</a>",
 "kE20aWTN4XEJHohDiwZON_":"通过环境运行 Meilisearch",
 "kP2al5egRKOc7eSc_RG39V":"自定义索引",
+"kUz3jzpICttrKUbp0UqZYm":"测试",
 "k_pP7mdYsHpMjBVaf62QdO":"试用",
 "kxYmsXl30JdX_enArMP6BQ":"<code>filterable</code> 列出搜索的 <code>-&gt;where()</code> 可以指定的字段。",
 "mEAkd6ojodjxBrDB_gR2C6":"你搜索的每个词都必须出现在记录中。大小写和重音符号不影响匹配，最后一个词只需是某个词的开头，所以在有人还在输入 <code>cos</code> 时，搜索框就能找到 <code>Cosmos</code>。Meilisearch 更进一步：它容忍一两处拼写错误（<code>cosmso</code>），并会考虑各个词彼此的距离。",
