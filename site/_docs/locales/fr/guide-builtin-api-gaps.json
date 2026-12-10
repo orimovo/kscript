@@ -42,7 +42,6 @@
 "CT3rIcXPD5SMt8UCrG1ctS":"<a href=\"#existing-apis-to-surface-in-the-reference\">API existantes à mettre en avant dans la référence</a>",
 "CfeHq2sLEcFTbTuyV3I2mm":"E/S de fichiers",
 "CjFZYCekhXV53pbMJoivUv":"Une route peut éventuellement porter des données propres à l'application pour la navigation, le fil d'Ariane ou les plans du site. Donnez à ces données un type d'enregistrement déclaré afin que les champs obligatoires et leurs types puissent être vérifiés à l'endroit où la route est écrite.",
-"DRoXs6UxpRz3GZVVNeVevK":"Tests",
 "DrbSHGNjDB5PNibcCQWVx4":"Tester les sites composés uniquement de fichiers, les dossiers dynamiques, les pages d'index, les alias en double, les modèles masqués, les routes explicites qui possèdent une page, les routes groupées et de ressources, ainsi que la gestion des méthodes. Ajouter un exemple HTML rendu qui utilise <code>&lt;for&gt;</code> pour exploiter le résultat.",
 "ECHpFTM54_2lpVARwXCFyv":"Une route HTTP nommée correspondante expose déjà son nom sous forme de <code>$request.route</code>.",
 "FVGPMG14FBWom809S05TWl":"Vérifier que la même route produit <strong>Home</strong> et <strong>Maison</strong> à partir des deux catalogues. Couvrir le repli de langue, les routes sans nom mais avec libellé, et les libellés échappés en HTML dans une liste de navigation rendue.",

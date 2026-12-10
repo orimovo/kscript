@@ -566,6 +566,26 @@ echo Book->only_trashed()->restore()      // 2 because both novels came back
 echo Book->count()                        // 5 because every book is back on the shelves
 ```
 
+## ->search()
+
+`Book->search(text?)` searches a searchable model's records for the words in text, best match first, and gives a [search](search_query.md) to narrow with `->where()`, sort with `->order_by()` and run with `->get()`. The model has to extend `Searchable` from KScript.Search, which keeps its index in step as records are saved. The shop's books aren't searchable, so this example has its own:
+
+```kscript
+import KScript.Data
+import KScript.Search
+
+model Recipe(searchable: [title, notes]) extends Searchable {
+  title: string
+  notes: string
+}
+
+$db->create_table(Recipe)
+Recipe->create(title: 'Tomato soup', notes: 'Roast the tomatoes first')
+Recipe->create(title: 'Bread', notes: 'Serve with tomato soup')
+echo Recipe->search('tomato soup')->get()->map(.title)   // ['Tomato soup', 'Bread'] because a match in the title counts for more than one in the notes
+echo Recipe->search('roast')->count()                    // 1 because only the soup's notes say roast
+```
+
 ## ->select()
 
 `Book->select(columns)` reads only these columns, and the records get `null` for the others. Use it to keep wide tables quick, such as reading only ids and titles for a menu:

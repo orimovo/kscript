@@ -39,6 +39,7 @@
 "PDYhGA27npfNGHRUnOFOiL":"Хранилище — это место, где хранятся кэшированные значения. В KScript.Cache их три.",
 "QtAG_eyL6uE3w22VQpCM_L":"Учитывает попытку, например неудачный вход, и возвращает, сколько их осталось.",
 "SgWAhaY9CBNK-EsyI7gCmI":"<a href=\"#stores\">Хранилища</a>",
+"TQ2NlaGVaDp6_d0aNy6p6w":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Назад</span>Ограничения по времени</a><a class=\"next\" href=\"../../guide/search.html\"><span>Далее</span>Поиск: KScript.Search</a>",
 "WZVQ_Rz8x0NkN_2t4Uop52":"<code>remember</code> возвращает значение, сохранённое под ключом. Если его нет или срок его действия истёк, функция вызывается, её результат сохраняется на десять минут, и этот результат и возвращается.",
 "X-oGmfsVrlvscz1qoz-cnY":"Подробности см. в разделе <a href=\"../../guide/http.html#caching-and-etags\">Caching and ETags</a>.",
 "XBpd8qG6TgKAwyrd3CDmtG":"<a href=\"../guide/cache/stores.html\">Хранилища</a>",

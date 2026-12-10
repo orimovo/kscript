@@ -1,0 +1,15 @@
+import KScript.Data
+import KScript.Search
+
+/// A book in the shop. Its title and author are searched, in that order of
+/// importance; searches can keep one genre and sort by year.
+model Book(
+  searchable: [title, author],
+  filterable: [genre],
+  sortable: [year],
+) extends Searchable {
+  title: string(max: 200)
+  author: string(max: 120)
+  genre: fiction|science|history
+  year: int
+}
