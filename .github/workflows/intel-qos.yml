@@ -1,0 +1,52 @@
+name: Intel Mac worker QoS A/B
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/intel-qos-*']
+permissions:
+  contents: read
+jobs:
+  intel-qos:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/qos-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+      - name: Build one diagnostic release for both QoS settings
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(dotnet --version)" = 10.0.405
+          test "$(node --version)" = v24.17.0
+          test "$(python --version)" = 'Python 3.15.2'
+          cc -O2 -dynamiclib benchmarks/intel-qos/qos.c -o "$RUNNER_TEMP/libworkerqos.dylib"
+          python benchmarks/intel-qos/instrument.py "$RUNNER_TEMP/libworkerqos.dylib"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r osx-x64 -p:PublishAot=true \
+            -p:Version=0.68.0 -p:DebugType=none -p:StripSymbols=true -o "$RUNNER_TEMP/qos-cli"
+      - name: Compare worker QoS for Fibonacci and hello
+        run: |
+          mkdir intel-qos
+          sysctl hw.model machdep.cpu.brand_string hw.logicalcpu hw.memsize > intel-qos/host.txt
+          python benchmarks/intel-qos/run.py --cli "$RUNNER_TEMP/qos-cli/KScriptLean" --runs 101 \
+            --report intel-qos/rounds.json | tee intel-qos/summary.txt
+          cat intel-qos/summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: intel-worker-qos
+          path: intel-qos/
