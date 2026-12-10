@@ -312,6 +312,6 @@ namespace KScript.Runtime
     internal sealed class CoreMethodsFound
     {
         public int Basis;
-        public bool ListCount, MapCount, MapHas, NumberToString;
+        public bool ListCount, MapCount, MapHas, NumberToString, StringCount;
     }
 }

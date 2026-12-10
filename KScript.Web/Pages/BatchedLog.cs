@@ -13,10 +13,29 @@ namespace KScript.Pages
     internal sealed class BatchedLog : TextWriter
     {
         private readonly TextWriter target;
-        private readonly System.Collections.Concurrent.ConcurrentQueue<Entry> lines = new();
+
+        // The stream under the target, when it is the console's: each batch goes to it as one write. The console's own
+        // writer passes text on 256 characters at a time, so a 16 KB batch through it was about 64 writes.
+        private readonly Stream raw;
+        private readonly Encoder rawEncoder;
+        private byte[] bytes = Array.Empty<byte>();
+        private readonly string newLine;
+
+        // A queue for each thread that logs: one queue every thread added to was the costliest part of a small
+        // request's log line, as each core in turn took the queue's end from the others. The writer puts the queues'
+        // lines back in the order they were logged (At).
+        private readonly System.Collections.Generic.List<System.Collections.Concurrent.ConcurrentQueue<Entry>> queues = new();
+        private System.Collections.Concurrent.ConcurrentQueue<Entry>[] queued = Array.Empty<System.Collections.Concurrent.ConcurrentQueue<Entry>>();
+        [ThreadStatic] private static BatchedLog mineFor;
+        [ThreadStatic] private static System.Collections.Concurrent.ConcurrentQueue<Entry> mine;
+
+        // A batch's lines, each queue's in a run of its own (runs holds where each ends), then put in time order in sorted.
+        private readonly System.Collections.Generic.List<Entry> pending = new();
+        private readonly System.Collections.Generic.List<Entry> sorted = new();
+        private readonly System.Collections.Generic.List<int> runs = new();
 
         /// <summary>A queued line: written text, or a request whose line is made when the batch is written.</summary>
-        private readonly record struct Entry(string Text, string Time, string Method, string Path, string Query, long Took, int Status);
+        private readonly record struct Entry(long At, string Text, string Time, string Method, string Path, string Query, long Took, int Status);
 
         // How request lines are laid out (see PageServer.AppendRequestLine): styled or not, and how wide.
         private bool styled;
@@ -33,9 +52,13 @@ namespace KScript.Pages
         // Kept from one write to the next, so a busy second doesn't make a large new string each time.
         private readonly StringBuilder batch = new StringBuilder(20 * 1024);
 
-        public BatchedLog(TextWriter target)
+        public BatchedLog(TextWriter target, Stream raw = null)
         {
             this.target = target;
+            this.raw = raw;
+            rawEncoder = raw == null ? null : target.Encoding.GetEncoder();
+            // Read once: the console's synchronised writer takes its lock to answer.
+            newLine = target.NewLine;
             writer = new Thread(() =>
             {
                 while (!stopped)
@@ -59,13 +82,30 @@ namespace KScript.Pages
 
         /// <summary>A request that ended: its line is made with the batch, away from the thread that answered it.</summary>
         public void Request(string time, string method, string path, string query, long took, int status) =>
-            lines.Enqueue(new Entry(null, time, method, path ?? string.Empty, query ?? string.Empty, took, status));
+            Mine().Enqueue(new Entry(System.Diagnostics.Stopwatch.GetTimestamp(), null, time, method, path ?? string.Empty, query ?? string.Empty, took, status));
 
-        public override void WriteLine(string value) => lines.Enqueue(new Entry(value ?? string.Empty, null, null, null, null, 0, 0));
+        public override void WriteLine(string value) => Add(value ?? string.Empty);
 
-        public override void Write(char value) => lines.Enqueue(new Entry(value.ToString(), null, null, null, null, 0, 0));
+        public override void Write(char value) => Add(value.ToString());
 
-        public override void Write(string value) => lines.Enqueue(new Entry(value ?? string.Empty, null, null, null, null, 0, 0));
+        public override void Write(string value) => Add(value ?? string.Empty);
+
+        private void Add(string text) => Mine().Enqueue(new Entry(System.Diagnostics.Stopwatch.GetTimestamp(), text, null, null, null, null, 0, 0));
+
+        /// <summary>This thread's queue, made the first time it logs.</summary>
+        private System.Collections.Concurrent.ConcurrentQueue<Entry> Mine()
+        {
+            if (ReferenceEquals(mineFor, this)) return mine;
+            var queue = new System.Collections.Concurrent.ConcurrentQueue<Entry>();
+            lock (queues)
+            {
+                queues.Add(queue);
+                Volatile.Write(ref queued, queues.ToArray());
+            }
+            mineFor = this;
+            mine = queue;
+            return queue;
+        }
 
         /// <summary>Writes what is queued. One flush at a time; another caller returns at once.</summary>
         public override void Flush()
@@ -73,26 +113,79 @@ namespace KScript.Pages
             if (Interlocked.Exchange(ref writing, 1) == 1) return;
             try
             {
-                if (lines.IsEmpty) return;
-                while (!lines.IsEmpty)
+                pending.Clear();
+                runs.Clear();
+                foreach (var queue in Volatile.Read(ref queued))
+                {
+                    while (queue.TryDequeue(out Entry line)) pending.Add(line);
+                    if (pending.Count > (runs.Count == 0 ? 0 : runs[^1])) runs.Add(pending.Count);
+                }
+                if (pending.Count == 0) return;
+                System.Collections.Generic.List<Entry> lines = runs.Count == 1 ? pending : Merge();
+                int next = 0;
+                while (next < lines.Count)
                 {
                     // In pieces of about 16 KB, each one write.
-                    while (batch.Length < 16 * 1024 && lines.TryDequeue(out Entry line))
+                    while (batch.Length < 16 * 1024 && next < lines.Count)
                     {
+                        Entry line = lines[next++];
                         if (line.Text != null) batch.Append(line.Text);
                         else PageServer.AppendRequestLine(batch, styled, width, line.Time, line.Method,
                             PageServer.LogText(line.Query.Length == 0 ? line.Path : line.Path + line.Query), line.Took, line.Status);
-                        batch.Append(target.NewLine);
+                        batch.Append(newLine);
                     }
-                    target.Write(batch);
+                    WriteBatch(batch);
                     batch.Clear();
                 }
-                target.Flush();
+                pending.Clear();
+                sorted.Clear();
+                if (raw != null) raw.Flush();
+                else target.Flush();
             }
             finally
             {
                 Volatile.Write(ref writing, 0);
             }
+        }
+
+        /// <summary>
+        /// The pending lines in the order they were logged: each queue's run is in order already, so the runs are merged,
+        /// taking the earliest of their next lines each time (one run per thread that logged, so only a few).
+        /// </summary>
+        private System.Collections.Generic.List<Entry> Merge()
+        {
+            sorted.Clear();
+            Span<int> at = runs.Count <= 64 ? stackalloc int[runs.Count] : new int[runs.Count];
+            for (int r = 0; r < runs.Count; r++) at[r] = r == 0 ? 0 : runs[r - 1];
+            while (sorted.Count < pending.Count)
+            {
+                int best = -1;
+                for (int r = 0; r < runs.Count; r++)
+                {
+                    // On equal times the earlier run wins, so the merge is stable.
+                    if (at[r] < runs[r] && (best < 0 || pending[at[r]].At < pending[at[best]].At)) best = r;
+                }
+                sorted.Add(pending[at[best]++]);
+            }
+            return sorted;
+        }
+
+        private void WriteBatch(StringBuilder text)
+        {
+            if (raw == null)
+            {
+                target.Write(text);
+                return;
+            }
+            int most = target.Encoding.GetMaxByteCount(text.Length);
+            if (bytes.Length < most) bytes = new byte[Math.Max(most, 64 * 1024)];
+            // An encoder, not the encoding: a chunk can end between the two halves of a surrogate pair.
+            int length = 0;
+            foreach (ReadOnlyMemory<char> chunk in text.GetChunks()) length += rawEncoder.GetBytes(chunk.Span, bytes.AsSpan(length), flush: false);
+            length += rawEncoder.GetBytes(ReadOnlySpan<char>.Empty, bytes.AsSpan(length), flush: true);
+            // Whatever was written to the console straight (an error's report) goes out first.
+            target.Flush();
+            raw.Write(bytes, 0, length);
         }
 
         protected override void Dispose(bool disposing)

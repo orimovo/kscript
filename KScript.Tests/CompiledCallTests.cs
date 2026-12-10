@@ -837,6 +837,46 @@ public class CompiledCallTests
         }
     }
 
+    // An "if ... => return a" then "return b" body runs as one typed step (see FastBlocks.NumberCode): each kind of
+    // comparison gives what the usual way gives.
+    [Fact]
+    public void AnIfThenReturnBodyGivesWhatTheUsualWayGives()
+    {
+        const string code = """
+            fn fib(n: int): int {
+                if $n < 2 => return $n
+                return @fib($n - 1) + @fib($n - 2)
+            }
+            fn half(x: number) {
+                if $x <= 0.5 => return $x * 2
+                return @half($x - 1)
+            }
+            fn three(x: number) {
+                if $x == 3 => return 1
+                return 0
+            }
+            fn other(x: number) {
+                if $x != 3 => return 1
+                return 0
+            }
+            fn more(a: int, b: number) {
+                if $a > $b => return $a - $b
+                return @more($a + 1, $b)
+            }
+            fn shrink(n: int): int {
+                if $n >= 10 => return @shrink($n - 3)
+                return $n
+            }
+            echo @fib(18)
+            echo @half(7.25)
+            echo [@three(3), @three(2.5), @other(3), @other(4)]
+            echo @more(1, 7.5)
+            echo @shrink(100)
+            echo @fib(2.5)
+            """;
+        SameAsInterpreted(code);
+    }
+
     // A compiled function given every parameter makes its call's scope only when something could see it. Called
     // often, each of these runs with no scope until the call at 150 and after does something that looks.
     [Fact]

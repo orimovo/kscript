@@ -40,6 +40,10 @@ namespace KScript.Runtime
         internal long steps;
         // The step the next check is due at: every 1024th, and the first one past Options.MaxSteps.
         internal long stepStop;
+
+        /// <summary>For tests: number functions stay typed, without the native tier (see FastBlocks.Native).</summary>
+        internal bool NoNative;
+
         // The step the next look at the clock and at cancellation is due at.
         private long stepDue = 1024;
         // The last step Options.MaxSteps allows, as StepCheck last read it.
@@ -1466,6 +1470,7 @@ namespace KScript.Runtime
         /// <see cref="Step"/> when no check is due, which is nearly always; false, with nothing counted, when one is, so the
         /// caller takes <see cref="Step"/> where it can place what the check throws.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal bool StepQuick()
         {
             long next = steps + 1;
@@ -1579,6 +1584,7 @@ namespace KScript.Runtime
             box.Value = depth;
             try
             {
+                if (FastBlocks.Native.On && !NoNative && FastBlocks.Native.TryRun(this, direct, body, values, depth, out value)) return function.ReturnsNumber(value);
                 return body.Run(function.Closure, values, depth, out value) && function.ReturnsNumber(value);
             }
             finally

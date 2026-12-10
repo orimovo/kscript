@@ -43,6 +43,7 @@ namespace KScript.Runtime
         public const string BudgetShow = "KSCRIPT_BUDGET_SHOW";
         public const string NoLoops = "KSCRIPT_NO_LOOPS";
         public const string NoTypedLoops = "KSCRIPT_NO_TYPED_LOOPS";
+        public const string NoNative = "KSCRIPT_NO_NATIVE";
         public const string Jit = "KSCRIPT_JIT";
         public const string JitHandover = "KSCRIPT_JIT_HANDOVER";
         public const string TestWorker = "KSCRIPT_TEST_WORKER";
@@ -92,6 +93,9 @@ namespace KScript.Runtime
             new Variable(NoTypedLoops, "Running scripts", "a loop over a range of numbers runs its number and list work typed",
                 "Set to `1` to run loops over a range of numbers the general way, without the typed statements that keep their numbers unboxed, to check whether the typed loop changes what a script does.",
                 "KSCRIPT_NO_TYPED_LOOPS=1 kscript solve.kscript", "/guide/language"),
+            new Variable(NoNative, "Running scripts", "on x64 Linux, number functions that call each other and loops that add up a number run as native code",
+                "Set to `1` to run number functions and loops that add up a number typed, without making them into native code, to check whether the native code changes what a script does.",
+                "KSCRIPT_NO_NATIVE=1 kscript solve.kscript", "/guide/language"),
             new Variable(Jit, "Running scripts", "`kscript serve` runs on the JIT runtime, scripts on the installed kscript",
                 "Set to `0` and `kscript serve` stays in the installed kscript instead of handing over to the JIT runtime, as `--no-jit` does. Set to `1` and scripts hand over too, as `--jit` does. It wins over `\"jit\"` in kscript.json; `--jit` and `--no-jit` win over it.",
                 "KSCRIPT_JIT=0 kscript serve", "/guide/install#the-jit-runtime"),

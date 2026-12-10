@@ -42,7 +42,21 @@ namespace KScript.Runtime
         private static int typedRuns;
 
         /// <summary>A new run of typed code (see NumberEnv.Run).</summary>
-        internal static int NewRun() => Interlocked.Increment(ref typedRuns);
+        internal static int NewRun()
+        {
+            // Taken a block at a time for each thread: a typed lambda starts a run on every call (->filter(fn(n) =>
+            // $n % 2 == 0) a million times over), and a shared count each time cost more than the lambda's maths. Runs
+            // are only ever compared for being the same one, so a block's numbers need only be no other thread's.
+            if (runNext == runEnd)
+            {
+                runEnd = Interlocked.Add(ref typedRuns, RunBlock);
+                runNext = runEnd - RunBlock;
+            }
+            return ++runNext;
+        }
+
+        private const int RunBlock = 1024;
+        [ThreadStatic] private static int runNext, runEnd;
 
         /// <summary>Thrown inside a typed body when the numbers can't answer: the outermost call gives the call back.</summary>
         internal sealed class NumberBail : Exception
@@ -75,12 +89,53 @@ namespace KScript.Runtime
         internal sealed class NumberCode
         {
             private readonly StepNode[] steps;
+            // if <test> => return <a>, then return <b>: the commonest body of all (fib's), run in one method with its
+            // comparison and its two values read in place, as the steps would run it.
+            private readonly bool ifReturn;
+            private readonly Comparison test;
+            private readonly Operand then, otherwise;
+            private readonly Interpreter interpreter;
+            private readonly Module module;
+            private readonly MarkupElement ifElement, thenElement, otherwiseElement;
 
-            public NumberCode(StepNode[] steps) => this.steps = steps;
+            /// <summary>The body's statements, as the native tier (see FastBlocks.Native) reads them.</summary>
+            internal StepNode[] Steps => steps;
+
+            // The body's machine code (see FastBlocks.Native), once made, and how often making or using it has failed.
+            internal NativeCode Native;
+            internal int NativeMisses;
+
+            public NumberCode(StepNode[] steps)
+            {
+                this.steps = steps;
+                if (steps.Length == 2 && steps[0] is SingleIfStep { Body: ReturnStep first } single && steps[1] is ReturnStep second)
+                {
+                    ifReturn = true;
+                    test = new Comparison(single.Test);
+                    then = new Operand(first.Value);
+                    otherwise = new Operand(second.Value);
+                    interpreter = single.Interpreter;
+                    module = single.Module;
+                    ifElement = single.Element;
+                    thenElement = first.Element;
+                    otherwiseElement = second.Element;
+                }
+            }
 
             /// <summary>The body's number; throws <see cref="NumberBail"/> when it gives the call back.</summary>
             public double Eval(ref NumberEnv env)
             {
+                if (ifReturn)
+                {
+                    Step(interpreter, module, ifElement);
+                    if (test.Eval(ref env))
+                    {
+                        Step(interpreter, module, thenElement);
+                        return then.Eval(ref env);
+                    }
+                    Step(interpreter, module, otherwiseElement);
+                    return otherwise.Eval(ref env);
+                }
                 StepNode[] all = steps;
                 double value;
                 if (all.Length == 2)
@@ -181,6 +236,12 @@ namespace KScript.Runtime
             private readonly MarkupElement element;
             private readonly NumberNode value;
 
+            public MarkupElement Element => element;
+
+            public NumberNode Value => value;
+
+            internal Module Module => module;
+
             public ReturnStep(Interpreter interpreter, Module module, MarkupElement element, NumberNode value)
             {
                 this.interpreter = interpreter;
@@ -224,6 +285,16 @@ namespace KScript.Runtime
 
         private sealed class SingleIfStep(Interpreter interpreter, Module module, MarkupElement element, TestNode test, StepNode body) : StepNode
         {
+            public Interpreter Interpreter => interpreter;
+
+            public Module Module => module;
+
+            public MarkupElement Element => element;
+
+            public TestNode Test => test;
+
+            public StepNode Body => body;
+
             public override bool Run(ref NumberEnv env, out double value)
             {
                 Step(interpreter, module, element);
@@ -249,6 +320,16 @@ namespace KScript.Runtime
                 this.tests = tests;
                 this.bodies = bodies;
             }
+
+            internal Interpreter Interpreter => interpreter;
+
+            internal Module Module => module;
+
+            internal MarkupElement[] Chain => chain;
+
+            internal TestNode[] Tests => tests;
+
+            internal StepNode[][] Bodies => bodies;
 
             public override bool Run(ref NumberEnv env, out double value)
             {
@@ -336,33 +417,80 @@ namespace KScript.Runtime
 
         private sealed class AndTest(TestNode l, TestNode r) : TestNode
         {
+            internal TestNode Left => l;
+
+            internal TestNode Right => r;
+
             public override bool Eval(ref NumberEnv env) => l.Eval(ref env) && r.Eval(ref env);
         }
 
         private sealed class OrTest(TestNode l, TestNode r) : TestNode
         {
+            internal TestNode Left => l;
+
+            internal TestNode Right => r;
+
             public override bool Eval(ref NumberEnv env) => l.Eval(ref env) || r.Eval(ref env);
         }
 
         private sealed class LessTest(NumberNode l, NumberNode r) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) < 0;
         }
 
         private sealed class LessOrSameTest(NumberNode l, NumberNode r) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) <= 0;
         }
 
         private sealed class SameTest(NumberNode l, NumberNode r, bool same) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
+
+            internal bool Same => same;
 
             public override bool Eval(ref NumberEnv env) => (left.Eval(ref env) == right.Eval(ref env)) == same;
+        }
+
+        /// <summary>
+        /// A test worked out in place: a comparison of two numbers reads both sides as <see cref="Operand"/> does, with
+        /// no call; anything else is the test's.
+        /// </summary>
+        private readonly struct Comparison
+        {
+            private readonly TestNode general;
+            private readonly Operand left, right;
+            private readonly byte kind; // 0 the test's, 1 <, 2 <=, 3 ==, 4 !=
+
+            public Comparison(TestNode test)
+            {
+                switch (test)
+                {
+                    case LessTest less: kind = 1; left = less.left; right = less.right; break;
+                    case LessOrSameTest most: kind = 2; left = most.left; right = most.right; break;
+                    case SameTest same: kind = same.Same ? (byte)3 : (byte)4; left = same.left; right = same.right; break;
+                    default: general = test; break;
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool Eval(ref NumberEnv env)
+            {
+                if (kind == 0) return general.Eval(ref env);
+                double a = left.Eval(ref env), b = right.Eval(ref env);
+                // As the tests: CompareTo puts NaN below every number.
+                return kind switch
+                {
+                    1 => a.CompareTo(b) < 0,
+                    2 => a.CompareTo(b) <= 0,
+                    3 => a == b,
+                    _ => a != b,
+                };
+            }
         }
 
         #endregion
@@ -411,6 +539,9 @@ namespace KScript.Runtime
                 }
                 case CommandCallNode { ArgumentList: not null } command:
                     return TypedCall(command, ctx, lex, parameters);
+                case MethodCallNode { Name: "count", NullSafe: false, ArgumentList: not null, Arguments.Count: 0, Target: VariableNode counted }
+                    when parameters == InLoop && lex.Candidates(counted.Name) is { Length: > 0 } holders:
+                    return new CountNumber(it, module, holders);
                 case BinaryNode bin when NumberOperator(bin.Operator) is int code && code != 0 && !Interpreter.MayBeCompound(bin):
                 {
                     NumberNode l = TypedNumber(bin.Left, ctx, lex, parameters), r = TypedNumber(bin.Right, ctx, lex, parameters);
@@ -440,6 +571,8 @@ namespace KScript.Runtime
             private readonly double constant;
             private readonly int at;
             private readonly byte kind; // 0 the node, 1 a cell, 2 a parameter, 3 a number
+
+            internal NumberNode Node => node;
 
             public Operand(NumberNode node)
             {
@@ -487,7 +620,7 @@ namespace KScript.Runtime
         // Sums past the safe whole numbers become big whole numbers the usual way.
         private sealed class AddNumber(NumberNode l, NumberNode r) : NumberNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override double Eval(ref NumberEnv env)
             {
@@ -498,7 +631,7 @@ namespace KScript.Runtime
 
         private sealed class SubtractNumber(NumberNode l, NumberNode r) : NumberNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override double Eval(ref NumberEnv env)
             {
@@ -509,7 +642,7 @@ namespace KScript.Runtime
 
         private sealed class MultiplyNumber(NumberNode l, NumberNode r) : NumberNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override double Eval(ref NumberEnv env)
             {
@@ -521,7 +654,7 @@ namespace KScript.Runtime
         /// <summary>x % y, as <see cref="NumberOp"/> gives it, with whole numbers worked out as whole numbers.</summary>
         private sealed class RemainderNumber(NumberNode l, NumberNode r) : NumberNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override double Eval(ref NumberEnv env)
             {
@@ -541,7 +674,9 @@ namespace KScript.Runtime
         /// <summary>x % 7: as <see cref="RemainderNumber"/>, by a whole number written in the script (not 0, 1 or -1).</summary>
         private sealed class RemainderByNumber(NumberNode l, long b) : NumberNode
         {
-            private readonly Operand left = new(l);
+            internal readonly Operand left = new(l);
+
+            internal long By => b;
 
             public override double Eval(ref NumberEnv env)
             {
@@ -558,6 +693,12 @@ namespace KScript.Runtime
 
         private sealed class OperatorNumber(int code, NumberNode l, NumberNode r) : NumberNode
         {
+            internal int Code => code;
+
+            internal NumberNode Left => l;
+
+            internal NumberNode Right => r;
+
             public override double Eval(ref NumberEnv env)
             {
                 double x = l.Eval(ref env), y = r.Eval(ref env);
@@ -590,7 +731,7 @@ namespace KScript.Runtime
             return new CallNumber(it, name, args, ctx, command);
         }
 
-        private sealed class CallNumber : NumberNode
+        internal sealed class CallNumber : NumberNode
         {
             private readonly Interpreter interpreter;
             private readonly string name;
@@ -613,6 +754,39 @@ namespace KScript.Runtime
                 second = args.Length > 1 ? args[1] : null;
                 this.ctx = ctx;
                 this.command = command;
+            }
+
+            internal NumberNode[] Args => args;
+
+            internal string Name => name;
+
+            /// <summary>
+            /// What the name finds from <paramref name="scope"/>, as <see cref="Look"/> works it out, for the native tier:
+            /// false when it isn't a function whose body is numbers too that can be called straight.
+            /// </summary>
+            internal bool Bind(Scope scope, out Scope.FunctionSeen at, out UserFunction function, out UserFunction.DirectCall way, out NumberCode code)
+            {
+                at = null;
+                function = null;
+                way = null;
+                code = null;
+                object target;
+                try
+                {
+                    target = interpreter.ResolveUndotted(name, scope, ctx, command);
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+                if (target is not UserFunction found || scope.SeeFunction(name) is not { } seenAt || !ReferenceEquals(seenAt.Function, found)) return false;
+                UserFunction.DirectCall direct = found.Direct(interpreter, args.Length);
+                if (direct == null || !found.StillDirect(direct) || direct.Compiled.Block is not RegionBlock { NumberBody: { } body }) return false;
+                at = seenAt;
+                function = found;
+                way = direct;
+                code = body;
+                return true;
             }
 
             // Up to two values kept side by side on the stack, so a call of one or two needs no stackalloc.

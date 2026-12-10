@@ -484,7 +484,8 @@ namespace KScript.Pages
         {
             CliOutput cli = log == null ? null : new CliOutput(log);
             // Production writes the per-request lines in batches (see BatchedLog), styled as they would be here.
-            using BatchedLog batched = log != null && site.BatchRequestLog ? new BatchedLog(log) : null;
+            using BatchedLog batched = log != null && site.BatchRequestLog
+                ? new BatchedLog(log, ReferenceEquals(log, Console.Out) ? Console.OpenStandardOutput() : null) : null;
             CliOutput requests = batched == null ? cli : new CliOutput(batched, cli.Style.Enabled, cli.Width);
             batched?.LayOut(cli.Style.Enabled, cli.Width);
 

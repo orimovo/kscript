@@ -206,6 +206,7 @@
 "D7nZ3yeWRBa37GrnjqKwEa":"Un lien que seule cette application pouvait générer, pour les liens de désabonnement, de vérification et de téléchargement : le nom d'une route avec ses…",
 "DH0CR8qc8RTWB146PqpxaH":"Répartit les lignes en groupes ayant les mêmes valeurs dans ces colonnes, pour les totaux par groupe…",
 "DHbEHHGNjRf0WbwbBUQHxc":"La version que le script d'installation installe, par exemple v0.65.3 . Les Dockerfiles que écrit kscript make project la prennent…",
+"DI1EM4nexyXByWjPlziLAa":"Mettez 1 pour exécuter typées les fonctions numériques et les boucles qui additionnent un nombre, sans les transformer en code natif…",
 "DJNbP25F1Q7r-tK1UrjtJ2":"Gérez les index de recherche des modèles interrogeables : remplissez-les à partir de leurs tables, videz-les ou consultez ce que chacun…",
 "DOYiUBrXmGdDaLGtQ-NAYI":"méthode de formatted_file",
 "D_CNgCXUPnt46w1safJCNK":"Fichiers que kscript check analyse, sous forme de motifs glob relatifs à kscript.json. Les fichiers .xml qui commencent par &lt;kscript&gt; sont…",

@@ -511,10 +511,24 @@ namespace KScript.Http
 
         private System.Threading.Timer workerTrim;
 
+        /// <summary>
+        /// Where a thread keeps the worker it last used, for its next request. A request is answered on one thread, so
+        /// under steady load each thread takes its own worker back and the shared bag and its count, which every core
+        /// would otherwise write to on each request, are left alone.
+        /// </summary>
+        private sealed class WorkerSlot
+        {
+            public Worker Worker;
+        }
+
+        private readonly ThreadLocal<WorkerSlot> slots = new ThreadLocal<WorkerSlot>(() => new WorkerSlot(), trackAllValues: true);
+
         /// <summary>A worker is done with a request and goes back for the next one.</summary>
         private void ReturnWorker(Worker worker)
         {
             worker.LastUsed = System.Environment.TickCount64;
+            // Exchanged, not set: TrimWorkers may be taking it from another thread.
+            if (Interlocked.CompareExchange(ref slots.Value.Worker, worker, null) == null) return;
             workers.Add(worker);
             // Counted here: a ConcurrentBag counts by stopping every thread's list.
             if (Interlocked.Increment(ref idleWorkers) > KeptWorkers && workerTrim == null)
@@ -538,6 +552,11 @@ namespace KScript.Http
                 Interlocked.Decrement(ref idleWorkers);
                 keep.Add(worker);
             }
+            // The ones threads keep for themselves too, so a thread that answers no more requests doesn't keep one for good.
+            foreach (WorkerSlot slot in slots.Values)
+            {
+                if (Interlocked.Exchange(ref slot.Worker, null) is Worker kept) keep.Add(kept);
+            }
             // Most recently used first: those are kept, the long idle ones past the limit go.
             keep.Sort((a, b) => b.LastUsed.CompareTo(a.LastUsed));
             for (int i = 0; i < keep.Count; i++)
@@ -557,7 +576,7 @@ namespace KScript.Http
         }
 
         /// <summary>How many idle workers are kept: for tests.</summary>
-        internal int IdleWorkers => workers.Count;
+        internal int IdleWorkers => workers.Count + slots.Values.Count(slot => Volatile.Read(ref slot.Worker) != null);
 
         private readonly System.Collections.Concurrent.ConcurrentBag<Worker> workers = new System.Collections.Concurrent.ConcurrentBag<Worker>();
 
@@ -568,6 +587,7 @@ namespace KScript.Http
         private Worker TakeWorker()
         {
             RouteTable current = Table();
+            if (Interlocked.Exchange(ref slots.Value.Worker, null) is Worker mine && mine.BuiltFor == current) return mine;
             while (workers.TryTake(out Worker kept))
             {
                 Interlocked.Decrement(ref idleWorkers);

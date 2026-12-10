@@ -610,7 +610,7 @@ namespace KScript.Runtime
             "bool[]" => item is bool,
             "string[]" => item is string,
             "number[]" => item is double d && double.IsFinite(d),
-            "int[]" => item is double w && Math.Abs(w) < WholeNumbers.SafeLimit && Math.Truncate(w) == w,
+            "int[]" => item is double w && Math.Abs(w) < WholeNumbers.SafeLimit && (long)w == w,
             _ => false,
         };
 
