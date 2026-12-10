@@ -33,11 +33,9 @@ namespace KScript.Runtime
         public static object ConvertRequest(Interpreter interpreter, object value, string type, string what, Scope scope, Module module)
         {
             TypeRef parsed = TypeRef.Parse(type) ?? throw new KScriptException($"'{type}' isn't a type. Write a name such as string, int or Repo, with [] for a list and ? to allow null.", ErrorTypes.Type);
+            if (PlainRequestId(value, parsed, module) is double id) return id;
             if (parsed.IsSimple && parsed.IsBuiltIn && parsed.SetItem == null && parsed.Graph == null && TypeDefaults.For(module, parsed.Name) == null)
             {
-                // The usual path parameter, an id: plain digits are the whole number they spell (as ConvertTo reads them).
-                if (parsed.Name == "int" && value is string digits && digits.Length is > 0 and <= 15 && !digits.AsSpan().ContainsAnyExceptInRange('0', '9'))
-                    return (double)long.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
                 if (RequestNumberProblem(parsed.Name, value) is string problem) throw new KScriptException($"{what} {problem}", ErrorTypes.Type);
                 return Values.ConvertTo(value, parsed.Name, what);
             }
@@ -45,6 +43,22 @@ namespace KScript.Runtime
             object result = mapper.Convert(value, true, parsed, "$", null, 0);
             mapper.ThrowIfAny(what, parsed);
             return result;
+        }
+
+        /// <summary>
+        /// The usual path parameter, an id: plain digits sent for a plain <c>int</c> are the whole number they spell (as
+        /// ConvertTo reads them). Null for anything else, which <see cref="ConvertRequest"/> works out in full.
+        /// </summary>
+        internal static double? PlainRequestId(object value, TypeRef parsed, Module module)
+        {
+            if (value is not string digits || digits.Length is 0 or > 15 || parsed is not { Name: "int", IsSimple: true, IsBuiltIn: true, SetItem: null, Graph: null }) return null;
+            long number = 0;
+            foreach (char c in digits)
+            {
+                if ((uint)(c - '0') > 9) return null;
+                number = number * 10 + (c - '0');
+            }
+            return TypeDefaults.For(module, "int") == null ? number : null;
         }
 
         /// <summary>Why a number a request sent can't be the int, float or number asked for, or null when it can.</summary>
