@@ -3739,6 +3739,7 @@
 "qMbl3cI75t6y0_ycQXFAHt":"KSCRIPT_SERVE_LOOPS",
 "qN9JoblSOxD2FJ0VdVeb6r":"model->value()",
 "qNGOxD5yIU1gOvHKY30Y7q":"阻止浏览器对该事件的默认行为，例如 ctrl+s 保存页面：prevent。",
+"qNRdEHWv8IxMTvKXY13cpJ":"项目旁边的存储桶",
 "qNsLHWRPtScanxM9aLMZS3":"运行语言服务器的 kscript 可执行文件。留空则使用已安装的 KScript(~/.kscript/bin、%LOCALAPPDATA%\\Programs\\kscript,然后是 PATH)。KScript.dll……",
 "qQYdgIG6TZDwzxXhn-7KI9":"passkey 的存储位置：file（应用数据文件夹中的 SQLite 文件）或 database（项目数据库中的 kscript_passkeys 表，由所有服务器共享）。",
 "qR0bAnVDveqorlSWyOcA4b":"内置模型与混入",

@@ -828,6 +828,7 @@
 "BKacKl5U9fOJKMxIgP4ps_":"locales/ 폴더의 한 언어용 번역 파일로, 스크립트와 페이지에서 @t('key')로 사용해요",
 "BNgbFRSfrvjQhO8cpM8nKu":"직접 만든 타입의 연산자",
 "BOqqN_JGTWri0yjxc_yHMe":"전체 스크립트",
+"BPKIyZ50T6fCxr2lYaYra4":"프로젝트 옆의 버킷",
 "BQ7JZuh_5n80cr5XXfzCle":"graph->shapes()",
 "BQINeH14gxpSWkHr2SnLn_":"링크와 스크립트의 값",
 "BQfxrKPfFurcILfJggdwpu":"필드를 enum 의 다음 값으로 옮겨요. through: 로 준 목록을 쓰면 그 목록의 다음 값으로 옮기고, 끝에 도달하면 처음으로 돌아가요: cycle: $view, through: ['list', 'grid'].",

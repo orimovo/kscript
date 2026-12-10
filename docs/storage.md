@@ -256,6 +256,26 @@ $reports->write('june.csv', $rows)
 
 On AWS, make buckets with the AWS console or your infrastructure tools instead, so their access rules are set on purpose.
 
+### A bucket beside the project
+
+To run the S3 server yourself, add the `rustfs` provider to an [environment](environments.md). It runs [RustFS](https://rustfs.com), an open-source S3-compatible server, beside the project and fills in `storage.s3` for it, so `@bucket()` reaches it with no settings of your own. Make the bucket the first time with `@bucket(create)`. RustFS takes the place of MinIO, which no longer publishes images to run.
+
+```sh
+kscript provider add rustfs
+```
+
+```kscript
+import KScript.Run
+
+environment docker {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker, as: site, port: 8080)
+    ->provide([RustFS(bucket: 'photos', secret: @env('S3_SECRET'))])
+}
+```
+
+`kscript make docker` and `kscript make deploy` add it for you when `storage.s3` points at the project's own machine (an endpoint on `localhost`). When it points anywhere else, they leave the bucket where it is, and a deploy reads its key and secret from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+
 ## Where storage works
 
 You may use KScript.Storage in scripts, desktop apps and the controllers of `kscript serve`. In a controller, the app's folders are the one place outside the site folder it can write to. Pages are read-only, so they can read from storage but not write.

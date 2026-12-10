@@ -78,10 +78,10 @@ namespace KScript
             var entry = System.Reflection.Assembly.GetEntryAssembly();
             if (entry == null || entry != typeof(ServeSupervisor).Assembly || Environment.ProcessPath is not string binary) return null;
             if (!Path.GetFileNameWithoutExtension(binary).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return (binary, Array.Empty<string>());
-#pragma warning disable IL3000 // Only a framework-dependent kscript, which has the file, is started through dotnet.
-            string assembly = entry.Location;
-#pragma warning restore IL3000
-            return string.IsNullOrEmpty(assembly) ? null : (binary, new[] { assembly });
+            // Only a framework-dependent kscript is started through dotnet, and its KScript.dll sits beside it. Not
+            // Assembly.Location, which Native AOT warns about (IL3000) even where this line never runs.
+            string assembly = Path.Combine(AppContext.BaseDirectory, entry.GetName().Name + ".dll");
+            return File.Exists(assembly) ? (binary, new[] { assembly }) : null;
         }
 
         /// <summary>True in the process <see cref="Become"/> starts: kscript's Main runs the supervisor and nothing else.</summary>

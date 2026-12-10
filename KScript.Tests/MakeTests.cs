@@ -557,6 +557,53 @@ public class ScaffolderTests
     }
 
     [Fact]
+    public void A_bucket_on_the_projects_own_server_gets_rustfs_beside_it()
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"storage":{"s3":{"endpoint":"http://localhost:9000","key":"kscript","secret":"kscript-secret","bucket":"photos"}}}}
+            """));
+        Assert.Contains("Would install the providers it uses: docker, rustfs", Make(site.Root, "docker", "--dry-run").Out);
+        Assert.Equal(0, Make(site.Root, "docker").Code);
+        Assert.Contains("->provide([RustFS(bucket: 'photos')])", Read(site, "environments/docker.kscript"));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "rustfs", "rustfs.kscript")));
+
+        Assert.Contains("Would install the providers it uses: docker, server, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
+        Assert.Equal(0, Make(site.Root, "deploy").Code);
+        string production = Read(site, "environments/production.kscript");
+        Assert.Contains("RustFS(bucket: 'photos', secret: @env('S3_SECRET'))", production);
+        Assert.Contains("'S3_SECRET'", production);
+
+        // Fly runs the project only, so the bucket there is a hosted one, found from the deploy's environment.
+        Assert.Equal(0, Make(site.Root, "deploy", "--to", "fly", "--force").Code);
+        string fly = Read(site, "environments/production.kscript");
+        Assert.DoesNotContain("RustFS", fly);
+        Assert.Contains("endpoint: @env('AWS_ENDPOINT_URL_S3')", fly);
+        Assert.Contains("'AWS_ENDPOINT_URL_S3'", fly);
+    }
+
+    [Fact]
+    public void A_bucket_on_aws_takes_its_key_from_the_deploys_environment()
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"postgres","database":"shop"}}},
+                       "storage":{"s3":{"region":"eu-west-2","bucket":"shop-files"}}}}
+            """));
+        Assert.Equal(0, Make(site.Root, "docker").Code);
+        Assert.DoesNotContain("RustFS", Read(site, "environments/docker.kscript"));
+        var deploy = Make(site.Root, "deploy");
+        Assert.Equal(0, deploy.Code);
+        Assert.DoesNotContain("rustfs", deploy.Out);
+        string production = Read(site, "environments/production.kscript");
+        Assert.DoesNotContain("RustFS", production);
+        Assert.Contains("key: @env('AWS_ACCESS_KEY_ID')", production);
+        Assert.Contains("secret: @env('AWS_SECRET_ACCESS_KEY')", production);
+        Assert.Contains("'AWS_ACCESS_KEY_ID'", production);
+        Assert.Contains("'AWS_SECRET_ACCESS_KEY'", production);
+    }
+
+    [Fact]
     public void DockerKitSaysWhichProviderToInstallWhenGitHubCantBeReached()
     {
         using var site = new TempSite(("kscript.json", """{"serve":{"port":4820}}"""));
