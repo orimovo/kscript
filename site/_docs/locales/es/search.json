@@ -459,6 +459,7 @@
 "5dw9q3thxYg444kjS4BAzO":"Elimina un valor. Verdadero si estaba.",
 "5eOCGn3ev_KNBXgVQXgIWg":"Copia un objeto, o una carpeta de ellos, a otro nombre dentro del bucket. overwrite reemplaza lo que haya en to.",
 "5ecDWmMtCyewqD4vLam86u":"list->group_by()",
+"5fAFZyJhNfKSO0azJ3sIwz":"Un bucket junto al proyecto",
 "5k-WmvkDuxtbuMK2Tx-thI":"Tokens de API",
 "5lYW_U8E6P8bk2c_ypUnDw":"Con qué frecuencia se ejecuta @on-tick: every=\"1s\" .",
 "5m3Pptte5HWYyLTtJmPBfp":"Verdadero cuando el usuario que ha iniciado sesión lo hizo, o comprobó su passkey, dentro de este intervalo (http.auth.confirm_within, o 5 minutos por defecto). Pide una comprobación de passkey antes de algo que…",

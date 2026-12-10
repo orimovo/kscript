@@ -46,6 +46,15 @@ internal static class DockerMaker
             provide = options.Count == 0 ? type : $"{type}({string.Join(", ", options)})";
         }
 
+        // A bucket on a server of the project's own (MinIO or RustFS on this machine): RustFS runs beside it.
+        string storage = null;
+        if (Storage(projectJson) is { SelfHosted: true } bucket)
+        {
+            providers.Add("rustfs");
+            storage = bucket.Bucket is null or "uploads" ? "RustFS" : $"RustFS(bucket: '{bucket.Bucket}')";
+            provide = provide == null ? storage : provide + ", " + storage;
+        }
+
         var text = new StringBuilder();
         text.Append("import KScript.Run\n\n");
         text.Append($"/// {title} in Docker{(database != null ? ", beside " + database : string.Empty)}.\n");
@@ -60,6 +69,33 @@ internal static class DockerMaker
     }
 
     internal sealed record Connection(string Driver, string Database, string User, string Password);
+
+    /// <summary>
+    /// config.storage.s3 from a kscript.json: the bucket, and whether the server is one the project runs itself (an
+    /// endpoint on this machine, or named rustfs or minio), which the rustfs provider stands in for. False for AWS S3
+    /// (no endpoint) and other hosted services. HasKey and HasSecret say whether the config holds them itself.
+    /// </summary>
+    internal sealed record BucketSettings(string Bucket, bool SelfHosted, bool HasKey, bool HasSecret);
+
+    /// <summary>The project's bucket settings (config.storage.s3) from a kscript.json's text, or null.</summary>
+    internal static BucketSettings Storage(string projectJson)
+    {
+        if (string.IsNullOrEmpty(projectJson)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(projectJson, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            JsonElement e = doc.RootElement;
+            foreach (string key in new[] { "config", "storage", "s3" })
+                if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(key, out e)) return null;
+            if (e.ValueKind != JsonValueKind.Object) return null;
+            string Text(string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            string endpoint = Text("endpoint");
+            string host = endpoint != null && Uri.TryCreate(endpoint, UriKind.Absolute, out Uri uri) ? uri.Host : null;
+            bool self = host is "localhost" or "127.0.0.1" or "::1" or "[::1]" or "rustfs" or "minio";
+            return new BucketSettings(Text("bucket"), self, Text("key") != null, Text("secret") != null);
+        }
+        catch (JsonException) { return null; }
+    }
 
     /// <summary>config.database.connections.main from a kscript.json's text, or null.</summary>
     internal static Connection MainConnection(string projectJson)
