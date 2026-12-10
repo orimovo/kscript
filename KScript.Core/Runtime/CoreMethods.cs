@@ -61,7 +61,49 @@ namespace KScript.Runtime
             c.Has(0) ? throw c.Error("->count() takes no arguments. To count the items that match, use ->count_of(fn).", ErrorTypes.Argument) : (double)L(t).Count;
         internal static readonly MethodHandler MapHas = (t, c) => M(t).ContainsKey(c.Str(0));
         internal static readonly MethodHandler MapCount = (t, c) => (double)M(t).Count;
+        internal static readonly MethodHandler StringCount = (t, c) =>
+            c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", ErrorTypes.Argument) : (double)S(t).Length;
         private static ScriptMap M(object target) => (ScriptMap)target;
+
+        /// <summary>
+        /// The parts between each <paramref name="by"/>, as string.Split gives them, made straight into the list: a
+        /// line split in a loop made an array of its parts and then a list of them.
+        /// </summary>
+        internal static List<object> SplitItems(string text, string by)
+        {
+            // As string.Split: no separator, or an empty one, leaves the text whole.
+            if (string.IsNullOrEmpty(by)) return new List<object>(1) { text };
+            var items = new List<object>();
+            int start = 0, at;
+            while ((at = text.IndexOf(by, start, StringComparison.Ordinal)) >= 0)
+            {
+                items.Add(text.Substring(start, at - start));
+                start = at + by.Length;
+            }
+            items.Add(start == 0 ? text : text.Substring(start));
+            return items;
+        }
+
+        /// <summary>
+        /// The items' text with the separator between: each item's text first, so string.Join works out the length and
+        /// makes the string once. Joining from the items as they came grew a buffer again and again, and for a long
+        /// list each larger one could set off a collection of the whole heap.
+        /// </summary>
+        internal static string Joined(List<object> items, string separator)
+        {
+            int count = items.Count;
+            if (count == 0) return string.Empty;
+            string[] texts = System.Buffers.ArrayPool<string>.Shared.Rent(count);
+            try
+            {
+                for (int i = 0; i < count; i++) texts[i] = Values.ToStr(items[i]);
+                return string.Join(separator, texts.AsSpan(0, count));
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<string>.Shared.Return(texts, clearArray: true);
+            }
+        }
         private static string S(object target) => (string)target;
         /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
         private static object Fold(List<object> items, CallContext c, string op, double seed)
@@ -337,9 +379,9 @@ namespace KScript.Runtime
                 return groups;
             });
             p.Method(l, "reverse", "", "A reversed copy.", l, (t, c) => { var copy = L(t).ToList(); copy.Reverse(); return copy; });
-            p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => string.Join(c.Str(0, ", "), L(t).Select(Values.ToStr)))
+            p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => Joined(L(t), c.Str(0, ", ")))
                 .Quick = (t, count, separator, _) => t is List<object> items && (count == 0 || count == 1 && separator is string)
-                    ? string.Join(count == 0 ? ", " : (string)separator, items.Select(Values.ToStr)) : Interpreter.NotCore;
+                    ? Joined(items, count == 0 ? ", " : (string)separator) : Interpreter.NotCore;
             p.Method(l, "contains", "item", "True when the list contains the item.", KType.Bool, (t, c) => L(t).Any(x => Values.LooseEquals(x, c.Arg(0))));
             p.Method(l, "index_of", "item, last?: bool", "The index of an item (compared with ==), or of the first item for which a fn(item, index) is true; with last, the last one. -1 when there is none.", KType.Number, (t, c) =>
                 (double)(Values.Unwrap(c.Arg(0)) is ICallable fn ? FindIndex(L(t), c, fn, c.Bool(1))
@@ -627,8 +669,7 @@ namespace KScript.Runtime
                 return c.Has(0) && c.Arg(0) != null ? Trim(S(t), c.Str(0), start, end) : start && end ? S(t).Trim() : start ? S(t).TrimStart() : S(t).TrimEnd();
             })
                 .Quick = (t, count, _, _) => count == 0 && t is string text ? text.Trim() : Interpreter.NotCore;
-            p.Method(s, "count", "", "The number of characters.", KType.Number, (t, c) =>
-                c.Has(0) ? throw c.Error("->count() takes no arguments. To count how often text occurs, use ->count_of(text).", ErrorTypes.Argument) : (double)S(t).Length);
+            p.Method(s, "count", "", "The number of characters.", KType.Number, StringCount);
             p.Method(s, "count_of", "match", "How many times a piece of text occurs.", KType.Number, (t, c) =>
                 (double)(c.Str(0).Length == 0 ? 0 : (S(t).Length - S(t).Replace(c.Str(0), string.Empty, StringComparison.Ordinal).Length) / c.Str(0).Length));
             p.Method(s, "is_empty", "", "True when the text has zero characters.", KType.Bool, (t, c) => S(t).Length == 0);
@@ -662,10 +703,10 @@ namespace KScript.Runtime
                     ? (from.Length == 0 ? text : text.Replace(from, to, StringComparison.Ordinal)) : Interpreter.NotCore;
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", "string[]", (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
-                : c.Has(0) ? S(t).Split(c.Str(0)) : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToItems())
+                : c.Has(0) ? null : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries))?.ToItems() ?? SplitItems(S(t), c.Str(0)))
                 .Quick = (t, count, separator, _) => t is not string text ? Interpreter.NotCore
                     : count == 0 ? text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).ToItems()
-                    : count == 1 && separator is string by ? text.Split(by).ToItems() : Interpreter.NotCore;
+                    : count == 1 && separator is string by ? SplitItems(text, by) : Interpreter.NotCore;
             p.Method(s, "lines", "", "The lines of the text, as a list.", "string[]", (t, c) => S(t).Replace("\r\n", "\n").Split('\n').ToItems());
             p.Method(s, "chars", "", "The characters, as a list.", "string[]", (t, c) => Characters(S(t)).ConvertAll(ch => (object)ch));
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>

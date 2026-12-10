@@ -2222,7 +2222,7 @@ namespace KScript.Runtime
         };
 
         /// <summary>
-        /// value->count(), ->has(key) or ->to_string() as InvokeMethod would answer it, for a plain list, map or number
+        /// value->count(), ->has(key) or ->to_string() as InvokeMethod would answer it, for a plain list, map, text or number
         /// in a module with no extension methods whose lookup finds the core's own method for that type. Anything else
         /// is <see cref="NotCore"/>, for InvokeMethod. Runs no script code and never fails.
         /// </summary>
@@ -2247,6 +2247,7 @@ namespace KScript.Runtime
                 if (code == 2 && found.MapHas && arg is string key) return map.ContainsKey(key);
                 return NotCore;
             }
+            if (type == typeof(string)) return code == 1 && found.StringCount ? Boxes.Of((double)((string)target).Length) : NotCore;
             return code == 3 && type == typeof(double) && found.NumberToString ? Values.ToStr(target) : NotCore;
         }
 
@@ -2261,6 +2262,8 @@ namespace KScript.Runtime
                 MapCount = Core(new ScriptMap(), "count", CorePackage.MapCount),
                 MapHas = Core(new ScriptMap(), "has", CorePackage.MapHas),
                 NumberToString = Core(0d, "to_string", CorePackage.AnyToString),
+                // Text that reads as a number may find number methods first: both kinds must find the core's count.
+                StringCount = Core("a", "count", CorePackage.StringCount) && Core("1", "count", CorePackage.StringCount),
             };
             found.Basis = Volatile.Read(ref module.MethodLookupBasis);
             module.CoreMethods = found;

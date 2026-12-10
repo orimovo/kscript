@@ -217,6 +217,12 @@ namespace KScript.Runtime
                 int typed = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
                 return item == null ? null : new AppendStep(first, it, module, e, lists, typed, item);
             }
+            // $text += "word{ $i } ": the piece added to the text the variable keeps to itself (see ScopeVariables.OwnedText).
+            if (node.Operator == "+=" && TypedText(node.Value, ctx, lex) is TextNode piece && lex.Candidates(node.Name) is { Length: > 0 } texts)
+            {
+                int lentAt = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
+                return new TextAppendStep(first, it, module, e, texts, piece, lentAt);
+            }
             // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
             int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
             if (node.Operator == "=" && TypedText(node.Value, ctx, lex) is TextNode text)
@@ -427,6 +433,27 @@ namespace KScript.Runtime
             }
         }
 
+        /// <summary>As RegionAssignment adds text to text: in place, as ScopeVariables.AppendedText does.</summary>
+        private sealed class TextAppendStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots,
+            TextNode piece, int fact) : TypedStep(fallback)
+        {
+            internal override int Fast(ref NumberEnv env)
+            {
+                string more = piece.Eval(ref env);
+                Cell[] cells = env.Slots;
+                // A borrowed variable with a declared type or a const goes the usual way.
+                if (fact >= 0 && (cells[fact].O is not Lent lent || lent.Const || lent.Type != null)) return (int)Bail();
+                int slot = Holder(slots, cells);
+                object held = cells[slot].O;
+                // Text only: anything else (a number, a list, a variable not set yet) is the usual way's, as is text past the limit.
+                long length = held is ScopeVariables.OwnedText built ? built.LengthRoughly : held is string start ? start.Length : -1;
+                if (length < 0 || length + more.Length > Interpreter.MaxRepeatedLength) return (int)Bail();
+                Step(interpreter, module, element);
+                cells[slot].O = ScopeVariables.AppendedText(held, more);
+                return Go;
+            }
+        }
+
         /// <summary><c>$map[key] = n</c> on a plain map of the region that its variable owns (see Ownership).</summary>
         private TypedStep TypedMapSet(MarkupElement e, AssignmentNode node, IndexNode index, EvalContext ctx, Lex lex, Statement first)
         {
@@ -540,6 +567,36 @@ namespace KScript.Runtime
         private sealed class FilledText(string[] texts, NumberNode[] numbers, TextNode[] inner) : TextNode
         {
             public override string Eval(ref NumberEnv env)
+            {
+                // Written into a buffer on the stack and made into one string: a whole number is written as Values.FormatNumber
+                // writes it, without a string of its own first ("k{ $i % 50000 }" in a loop made two strings each turn).
+                Span<char> buffer = stackalloc char[64];
+                int n = 0;
+                for (int i = 0; i < texts.Length; i++)
+                {
+                    string part = texts[i];
+                    if (part == null && !(inner[i] is SlotText held && (part = held.Held(ref env) as string) != null))
+                    {
+                        double d = numbers[i].Eval(ref env);
+                        long whole = (long)d;
+                        if (whole == d && Math.Abs(d) < 1e15)
+                        {
+                            if (!whole.TryFormat(buffer[n..], out int wrote, default, System.Globalization.CultureInfo.InvariantCulture)) return Parts(ref env);
+                            n += wrote;
+                            continue;
+                        }
+                        part = Values.FormatNumber(d);
+                    }
+                    if (part.Length > buffer.Length - n) return Parts(ref env);
+                    part.CopyTo(buffer[n..]);
+                    n += part.Length;
+                }
+                return new string(buffer[..n]);
+            }
+
+            // Too long for the buffer: each part made on its own and joined. Every part is worked out again, which
+            // changes nothing: they only read numbers and text.
+            private string Parts(ref NumberEnv env)
             {
                 if (texts.Length == 2) return Values.Join(Part(0, ref env), Part(1, ref env));
                 var parts = new string[texts.Length];

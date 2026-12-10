@@ -121,7 +121,7 @@ namespace KScript.Runtime
             {
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
                 if (!reader.Read()) return false;
-                value = ReadJson(ref reader, new string[JsonNames]);
+                value = ReadJson(ref reader, new JsonRead(), 0);
                 if (reader.Read()) return false;
                 return true;
             }
@@ -141,7 +141,7 @@ namespace KScript.Runtime
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text),
                     new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
                 reader.Read();
-                object value = ReadJson(ref reader, new string[JsonNames]);
+                object value = ReadJson(ref reader, new JsonRead(), 0);
                 // Nothing but comments may follow the value.
                 reader.Read();
                 return value;
@@ -186,25 +186,62 @@ namespace KScript.Runtime
             return made;
         }
 
-        private static object ReadJson(ref Utf8JsonReader reader, string[] names)
+        /// <summary>What one read keeps as it goes: the short strings it made (see JsonString), and the names of the last object at each depth (see ReadJson).</summary>
+        private sealed class JsonRead
         {
+            public readonly string[] Names = new string[JsonNames];
+            public readonly string[][] Shapes = new string[MaxShapeDepth][];
+        }
+
+        // Objects nested deeper than this are read without looking for names shared with the one before.
+        private const int MaxShapeDepth = 16;
+
+        private static object ReadJson(ref Utf8JsonReader reader, JsonRead read, int depth)
+        {
+            string[] names = read.Names;
             switch (reader.TokenType)
             {
                 case JsonTokenType.StartObject:
                 {
-                    var map = new ScriptMap();
+                    // A list of records names the same keys in the same order in each one: while an object's names are
+                    // the last one's at this depth, its values are kept by place and it shares the names array, as the
+                    // maps a literal makes share theirs (see ScriptMap.WithSharedNames). A name out of turn reads the
+                    // rest the usual way, as the indexer sets them, so a repeated name is still the last one's.
+                    string[] shape = depth < MaxShapeDepth ? read.Shapes[depth] : null;
+                    object[] values = shape == null ? null : new object[shape.Length];
+                    int n = 0;
+                    ScriptMap map = null;
                     while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                     {
                         string name = JsonString(ref reader, names);
                         reader.Read();
-                        map[name] = ReadJson(ref reader, names);
+                        object value = ReadJson(ref reader, read, depth + 1);
+                        if (map == null && values != null && n < shape.Length && string.Equals(shape[n], name))
+                        {
+                            values[n++] = value;
+                            continue;
+                        }
+                        map ??= Started(shape, values, n);
+                        map[name] = value;
+                    }
+                    if (map == null)
+                    {
+                        if (values != null && n == shape.Length) return ScriptMap.WithSharedNames(shape, values);
+                        map = Started(shape, values, n);
+                    }
+                    // The names of this one, for the next object at this depth.
+                    if (depth < MaxShapeDepth && map.Count is > 0 and <= 32)
+                    {
+                        var kept = new string[map.Count];
+                        for (int i = 0; i < kept.Length; i++) kept[i] = map.KeyAt(i);
+                        read.Shapes[depth] = kept;
                     }
                     return map;
                 }
                 case JsonTokenType.StartArray:
                 {
                     var list = new List<object>();
-                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader, names));
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader, read, depth + 1));
                     return list;
                 }
                 case JsonTokenType.Number:
@@ -212,7 +249,7 @@ namespace KScript.Runtime
                     // The reader is over one array, so the value is always in ValueSpan.
                     if (reader.ValueSpan.Length >= 16 && WholeNumbers.TryParseBig(Encoding.UTF8.GetString(reader.ValueSpan), out object big))
                         return big;
-                    return reader.GetDouble();
+                    return Boxes.Of(reader.GetDouble());
                 case JsonTokenType.True:
                     return true;
                 case JsonTokenType.False:
@@ -224,6 +261,14 @@ namespace KScript.Runtime
                 default:
                     throw new InvalidOperationException("Not a JSON value.");
             }
+        }
+
+        /// <summary>A map of the first <paramref name="count"/> names of <paramref name="shape"/> and their values.</summary>
+        private static ScriptMap Started(string[] shape, object[] values, int count)
+        {
+            var map = new ScriptMap(Math.Max(count, 4));
+            for (int i = 0; i < count; i++) map[shape[i]] = values[i];
+            return map;
         }
 
         public static object FromJson(JsonElement e)
@@ -275,20 +320,130 @@ namespace KScript.Runtime
             [ThreadStatic]
             private static char[] cached;
 
+            // The most a value is written in one go, in an array grown as needed. A longer one is measured first and written
+            // straight into a string of its length (see Long): growing an array for megabytes of JSON made one large array
+            // after another, and each could set off a collection of the whole heap, the value being written included.
+            private const int GrownUpTo = 64 * 1024;
+
             public static string TryWrite(object value)
             {
-                var text = new Chars(cached ?? new char[256]);
+                char[] start = cached ?? new char[256];
                 cached = null;
-                string json = Write(ref text, value, 0) ? new string(text.Buffer, 0, text.Length) : null;
-                if (text.Buffer.Length <= 16 * 1024) cached = text.Buffer;
+                var text = new Chars(start);
+                string json;
+                try
+                {
+                    json = Write(ref text, value, 0) ? new string(text.Buffer[..text.Length]) : null;
+                }
+                catch (TooLong)
+                {
+                    json = Long(value);
+                }
+                if (text.Array.Length <= 16 * 1024) cached = text.Array;
                 return json;
             }
 
-            /// <summary>The text written so far: a plain array grown as needed, cheaper a piece than a StringBuilder.</summary>
-            private struct Chars(char[] buffer)
+            /// <summary>Thrown when a value is past <see cref="GrownUpTo"/>, or past the length measured for it.</summary>
+            private sealed class TooLong : Exception
             {
-                public char[] Buffer = buffer;
+                public static readonly TooLong Instance = new TooLong();
+            }
+
+            /// <summary>A long value: its length worked out first, then written into a string of that length.</summary>
+            private static string Long(object value)
+            {
+                long length = Measure(value, 0);
+                if (length < 0 || length > Array.MaxLength) return null;
+                try
+                {
+                    return string.Create((int)length, value, static (span, v) =>
+                    {
+                        var text = new Chars(span);
+                        if (!Write(ref text, v, 0) || text.Length != span.Length) throw TooLong.Instance;
+                    });
+                }
+                catch (TooLong)
+                {
+                    // Changed while it was written (another thread's): the long way writes it.
+                    return null;
+                }
+            }
+
+            /// <summary>The length <see cref="Write"/> writes, or -1 when it would give up.</summary>
+            private static long Measure(object value, int depth)
+            {
+                if (depth > 64) return -1;
+                switch (Unwrap(value))
+                {
+                    case null: return 4;
+                    case bool b: return b ? 4 : 5;
+                    case double d when IsWhole(d):
+                    {
+                        long n = (long)d;
+                        return n < 0 ? 1 + Digits((ulong)-n) : Digits((ulong)n);
+                    }
+                    case string s: return Plain(s) ? s.Length + 2 : -1;
+                    case List<object> list:
+                    {
+                        long total = 2 + Math.Max(0, list.Count - 1);
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            long item = Measure(list[i], depth + 1);
+                            if (item < 0) return -1;
+                            total += item;
+                        }
+                        return total;
+                    }
+                    case ScriptMap map:
+                    {
+                        HashSet<string> hidden = (map as Record)?.Type.Unlisted;
+                        long total = 2;
+                        bool first = true;
+                        foreach (var kv in map)
+                        {
+                            if (hidden != null && hidden.Contains(kv.Key)) continue;
+                            if (!first) total++;
+                            first = false;
+                            if (!Plain(kv.Key)) return -1;
+                            long item = Measure(kv.Value, depth + 1);
+                            if (item < 0) return -1;
+                            total += kv.Key.Length + 3 + item;
+                        }
+                        return total;
+                    }
+                    default: return -1;
+                }
+            }
+
+            private static int Digits(ulong n)
+            {
+                int digits = 1;
+                while (n >= 10)
+                {
+                    n /= 10;
+                    digits++;
+                }
+                return digits;
+            }
+
+            /// <summary>
+            /// The text written so far: an array grown as needed up to <see cref="GrownUpTo"/>, cheaper a piece than a
+            /// StringBuilder, or a string's own characters, of the length measured (see Long).
+            /// </summary>
+            private ref struct Chars
+            {
+                public Span<char> Buffer;
+                // The array Buffer is, while it may grow; null for a string's characters, which never do.
+                public char[] Array;
                 public int Length;
+
+                public Chars(char[] array)
+                {
+                    Array = array;
+                    Buffer = array;
+                }
+
+                public Chars(Span<char> fixedLength) => Buffer = fixedLength;
 
                 public void Add(char c)
                 {
@@ -299,7 +454,7 @@ namespace KScript.Runtime
                 public void Add(string s)
                 {
                     if (Buffer.Length - Length < s.Length) Grow(s.Length);
-                    s.CopyTo(0, Buffer, Length, s.Length);
+                    s.CopyTo(Buffer[Length..]);
                     Length += s.Length;
                 }
 
@@ -308,19 +463,30 @@ namespace KScript.Runtime
                 {
                     if (Buffer.Length - Length < s.Length + 2) Grow(s.Length + 2);
                     Buffer[Length] = '"';
-                    s.CopyTo(0, Buffer, Length + 1, s.Length);
+                    s.CopyTo(Buffer[(Length + 1)..]);
                     Length += s.Length + 2;
                     Buffer[Length - 1] = '"';
                 }
 
                 public void Add(long n)
                 {
-                    if (Buffer.Length - Length < 20) Grow(20);
-                    n.TryFormat(Buffer.AsSpan(Length), out int written, default, CultureInfo.InvariantCulture);
+                    if (!n.TryFormat(Buffer[Length..], out int written, default, CultureInfo.InvariantCulture))
+                    {
+                        Grow(20);
+                        n.TryFormat(Buffer[Length..], out written, default, CultureInfo.InvariantCulture);
+                    }
                     Length += written;
                 }
 
-                private void Grow(int more) => Array.Resize(ref Buffer, Math.Max(Buffer.Length * 2, Length + more));
+                private void Grow(int more)
+                {
+                    long size = Math.Max((long)Buffer.Length * 2, (long)Length + more);
+                    if (Array == null || Length + more > GrownUpTo) throw TooLong.Instance;
+                    char[] grown = new char[Math.Min(size, GrownUpTo)];
+                    Buffer[..Length].CopyTo(grown);
+                    Array = grown;
+                    Buffer = grown;
+                }
             }
 
             private static bool Write(ref Chars text, object value, int depth)

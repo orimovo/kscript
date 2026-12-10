@@ -77,27 +77,75 @@ namespace KScript.Runtime
             public readonly StringBuilder Builder;
             private string made;
 
-            // A Lock rather than the object's monitor: `$text += piece` in a loop takes it on every turn, and taking
-            // a monitor nobody else holds cost about a tenth of such a loop.
-            private readonly System.Threading.Lock gate = new();
+            // A flag set with one compare-and-swap rather than a lock: `$text += piece` in a loop takes it on every turn,
+            // and a monitor or a Lock, which look up the thread they are on each time, cost about a tenth of such a
+            // loop. Nothing here takes it twice, and it is held only for an append or a ToString.
+            private int busy;
+
+            private void Enter()
+            {
+                if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) Wait();
+            }
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            private void Wait()
+            {
+                var spin = new SpinWait();
+                while (Interlocked.CompareExchange(ref busy, 1, 0) != 0) spin.SpinOnce();
+            }
+
+            private void Leave() => Volatile.Write(ref busy, 0);
 
             public int Length
             {
-                get { lock (gate) return Builder.Length; }
+                get
+                {
+                    Enter();
+                    try
+                    {
+                        return Builder.Length;
+                    }
+                    finally
+                    {
+                        Leave();
+                    }
+                }
             }
+
+            /// <summary>
+            /// The length without the lock, for a check against the limit before an append: another thread's append in
+            /// between can only have made it longer than read, by one piece at most.
+            /// </summary>
+            public int LengthRoughly => Builder.Length;
 
             public void Append(string more)
             {
-                lock (gate)
+                Enter();
+                try
                 {
                     Builder.Append(more);
                     made = null;
+                }
+                finally
+                {
+                    Leave();
                 }
             }
 
             public string Value
             {
-                get { lock (gate) return made ??= Builder.ToString(); }
+                get
+                {
+                    Enter();
+                    try
+                    {
+                        return made ??= Builder.ToString();
+                    }
+                    finally
+                    {
+                        Leave();
+                    }
+                }
             }
         }
 
