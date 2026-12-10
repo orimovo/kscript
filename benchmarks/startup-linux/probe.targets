@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'KScriptLean'">
+    <IlcArg Include="--nopreinitstatics" Condition="'$(ProbeNoFrozen)' == 'true'" />
+    <NativeLibrary Include="$(ProbeObject)" Condition="'$(ProbeStages)' == 'true'" />
+    <LinkerArg Include="-Wl,--wrap=RhInitialize,--wrap=InitializeModules,--wrap=RhpGetModuleSection,--wrap=__managed__Main" Condition="'$(ProbeStages)' == 'true'" />
+  </ItemGroup>
+</Project>
