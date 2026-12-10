@@ -375,6 +375,7 @@ namespace KScript.Runtime
                 {
                     if (numbers && parameters < 2 && item is double number && body.TryNumber(interpreter, lambda.Closure, number, out object counted))
                         return counted;
+                    if (body.Map != null && FastBlocks.ItemMap.Takes(item)) return body.Map.Make(item);
                     FastBlocks.Cell[] cells = frame ?? FastBlocks.NewFrame(body.Slots);
                     if (parameters > 0) cells[0].O = Ownership.Share(item);
                     if (parameters > 1) cells[1].O = Boxes.Of((double)index);
