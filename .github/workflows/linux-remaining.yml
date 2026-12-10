@@ -1,0 +1,57 @@
+name: Linux x64 remaining PHP gaps
+on:
+  push:
+    branches: ['perf/probe-linux-remaining-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      RID: linux-x64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/probe-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build PHP CLI from the release tarball
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | shasum -a 256 -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+
+      - name: Publish unchanged lean executable
+        run: |
+          test "$(uname -m)" = x86_64
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r linux-x64 -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o unchanged
+      - name: Compare 101 real CLI launches and string operations
+        run: |
+          mkdir result
+          python3 benchmarks/run.py --kscript kscript=./unchanged/KScriptLean --languages php \
+            --clean-php --only hello,strings --runs 101 --resources --report result/targeted.json | tee result/targeted.txt
+      - name: Measure separate string workload phases
+        run: |
+          python3 benchmarks/linux-target-phases.py "$PWD/unchanged/KScriptLean" result/phases.json | tee result/phases.txt
+      - name: Build ELF startup timestamps
+        run: sh benchmarks/elf-stages/build.sh "$RUNNER_TEMP/timed" linux-x64
+      - name: Measure startup phases
+        run: |
+          python3 benchmarks/elf-stages/measure.py "$RUNNER_TEMP/timed/bin/KScriptLean" benchmarks/kscript/hello.kscript result/bootstrap.json | tee result/bootstrap.txt
+          readelf -W -Slvd unchanged/KScriptLean > result/image.txt
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-remaining-profile
+          path: result/
