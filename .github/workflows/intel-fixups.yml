@@ -1,0 +1,64 @@
+name: Intel macOS chained fixups
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-intel-fixups-*']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    env:
+      OUT: ${{ github.workspace }}/../fixups-artifacts
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the native Intel runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(sysctl -in sysctl.proc_translated || true)" != 1
+      - name: Check the installed SDK
+        id: sdk
+        run: |
+          if grep -q '^10\.0\.405 ' <<< "$(dotnet --list-sdks)"; then echo 'present=yes' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/intel-dotnet
+        if: steps.sdk.outputs.present != 'yes'
+        with:
+          dotnet-version: 10.0.405
+      - name: Pin SDK for the build and relink the same native object
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT" "$RUNNER_TEMP/ks-fixups-build"
+          git archive 9e50dff | tar -xf - -C "$RUNNER_TEMP/ks-fixups-build"
+          cd "$RUNNER_TEMP/ks-fixups-build"
+          dotnet_path=$(dotnet --list-sdks | awk '$1 == "10.0.405" {gsub(/\[|\]/, "", $2); print $2; exit}')
+          dotnet_host="$(dirname "$dotnet_path")/dotnet"
+          test -x "$dotnet_host"
+          export FIXUPS_DOTNET_HOST="$dotnet_host"
+          export FIXUPS_SDK_DLL="$dotnet_path/10.0.405/dotnet.dll"
+          test "$("$FIXUPS_DOTNET_HOST" "$FIXUPS_SDK_DLL" --version)" = "10.0.405"
+          bash "$GITHUB_WORKSPACE/benchmarks/intel-fixups/build.sh" "$OUT"
+          { sw_vers; uname -a; sysctl -n machdep.cpu.brand_string; xcodebuild -version; xcrun ld -v 2>&1 || true; } > "$OUT/host.txt"
+          git -C "$GITHUB_WORKSPACE" rev-parse 9e50dff >> "$OUT/host.txt"
+      - name: Verify Mach-O deployment target and measure fresh processes
+        run: |
+          cd "$RUNNER_TEMP/ks-fixups-build"
+          python3 "$GITHUB_WORKSPACE/benchmarks/intel-fixups/measure.py" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intel-chained-fixups
+          path: |
+            ${{ env.OUT }}/*.log
+            ${{ env.OUT }}/*.json
+            ${{ env.OUT }}/*.txt
+            ${{ env.OUT }}/*.stat
+            ${{ env.OUT }}/*.sha256
