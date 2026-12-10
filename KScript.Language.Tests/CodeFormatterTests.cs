@@ -48,6 +48,24 @@ namespace KScript.Language.Tests
         public void LongHeadersTernariesAndNamedLambdasWrap(string source, string expected) => Assert.Equal(expected, Fmt(source));
 
         [Theory]
+        // A conditional in the other branch of one goes one level in, Prettier's way, so its ? and : don't read as more
+        // branches of the outer one; the outer : after it goes back to its own ?.
+        [InlineData("fn b(score: int): string {\n  return $score < 10 ? 'a very long label for small scores here' : $score < 100 ? 'a medium label for middling scores here' : 'a large label for the biggest scores'\n}\n",
+            "fn b(score: int): string {\n  return $score < 10\n    ? 'a very long label for small scores here'\n    : $score < 100\n      ? 'a medium label for middling scores here'\n      : 'a large label for the biggest scores'\n}\n")]
+        [InlineData("fn e(score: int): string {\n  return $score < 10 ? $score < 5 ? 'a tiny label for the smallest scores of all' : 'a small label for small ones' : 'a large label for the biggest scores here'\n}\n",
+            "fn e(score: int): string {\n  return $score < 10\n    ? $score < 5\n      ? 'a tiny label for the smallest scores of all'\n      : 'a small label for small ones'\n    : 'a large label for the biggest scores here'\n}\n")]
+        // In brackets, : (cond ? one : other) breaks inside them rather than running past the width.
+        [InlineData("fn a(score: int): string {\n  return $score < 10 ? 'a very long label for small scores here' : ($score < 100 ? 'a medium label for middling scores here' : 'a large label for the biggest scores')\n}\n",
+            "fn a(score: int): string {\n  return $score < 10\n    ? 'a very long label for small scores here'\n    : ($score < 100\n      ? 'a medium label for middling scores here'\n      : 'a large label for the biggest scores')\n}\n")]
+        // A conditional that is a call's only argument moves down between the brackets, then breaks.
+        [InlineData("fn c(score: int) {\n  echo @show($score < 10 ? 'a very long label for small scores here' : ($score < 100 ? 'a medium label for middling scores here' : 'a large label'))\n}\n",
+            "fn c(score: int) {\n  echo @show(\n    $score < 10\n      ? 'a very long label for small scores here'\n      : ($score < 100\n        ? 'a medium label for middling scores here'\n        : 'a large label')\n  )\n}\n")]
+        // In a map, the entries break first, and a conditional in one breaks at its own level.
+        [InlineData("fn f(score: int) {\n  $m = { label: $score < 10 ? 'a very long label for small scores here' : ($score < 100 ? 'a medium label for middling scores' : 'a large label'), n: 1 }\n  echo $m\n}\n",
+            "fn f(score: int) {\n  $m = {\n    label: $score < 10\n      ? 'a very long label for small scores here'\n      : ($score < 100 ? 'a medium label for middling scores' : 'a large label'),\n    n: 1\n  }\n  echo $m\n}\n")]
+        public void NestedTernariesBreakOneLevelIn(string source, string expected) => Assert.Equal(expected, Fmt(source));
+
+        [Theory]
         // Short enums go on one line, with commas, however they were written.
         [InlineData("enum Color {\n  red\n  blue\n}\n", "enum Color { red, blue }\n")]
         [InlineData("enum Color {\n  red,\n  blue,\n}\n", "enum Color { red, blue }\n")]

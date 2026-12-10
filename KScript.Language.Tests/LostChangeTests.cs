@@ -62,5 +62,24 @@ namespace KScript.Language.Tests
         [InlineData("fn bump(_state: map) {\n  $_state.count = 1\n}\n@bump({})\n")]
         [InlineData("type Board {\n  squares: list = []\n  fn clear() {\n    .squares[0] = 0\n  }\n}\nBoard()->clear()\n")]
         public void AChangeThatIsReadOrKeptIsFine(string text) => Assert.Empty(Lost(text));
+
+        // A function inside another (fn clear() { }, or fn() { } kept in a variable) shares the outer function's
+        // variables: its change stays, and a later call can read it, whatever order the text puts them in.
+        [Theory]
+        [InlineData("fn run() {\n  $flags = [false, false]\n  fn mark() { $flags[0] = true }\n  fn clear() { $flags[0] = false }\n  @mark()\n  @clear()\n  echo $flags\n}\n@run()\n")]
+        [InlineData("fn run() {\n  $flags = [false, false]\n  fn show() { echo $flags }\n  fn clear() { $flags[0] = false }\n  @clear()\n  @show()\n}\n@run()\n")]
+        [InlineData("fn run() {\n  $todos = [null]\n  fn get(): any { return $todos[0] }\n  fn clear() { $todos[0] = null }\n  @clear()\n  echo @get()\n}\n@run()\n")]
+        [InlineData("fn run() {\n  $flags = [false]\n  fn show() { echo $flags }\n  $flags[0] = true\n  @show()\n}\n@run()\n")]
+        [InlineData("fn run() {\n  $flags = [false]\n  $show = fn() { echo $flags }\n  $mark = fn() { $flags[0] = true }\n  $mark()\n  $show()\n}\n@run()\n")]
+        [InlineData("fn run() {\n  $flags = [false]\n  $show = fn() => $flags\n  $flags[0] = true\n  echo $show()\n}\n@run()\n")]
+        public void AChangeANestedFunctionSharesIsFine(string text) => Assert.Empty(Lost(text));
+
+        // A variable the nested function declares itself is still its own copy.
+        [Fact]
+        public void ANestedFunctionsOwnLocalChangedLastIsReported()
+        {
+            const string text = "fn run() {\n  fn inner() {\n    $copy = [1]\n    echo $copy\n    $copy[0] = 2\n  }\n  @inner()\n}\n@run()\n";
+            Assert.Single(Lost(text));
+        }
     }
 }

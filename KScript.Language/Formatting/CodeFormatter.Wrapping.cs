@@ -368,7 +368,11 @@ namespace KScript.Language.Formatting
             bool[] top = TopLevel(s, start, end, out int from);
             bool Spaced(int i) => i > start && i + 1 < end && text[i - 1] == ' ' && text[i + 1] == ' ' && top[i - start] && Editable(s, i) && s.IsCode(i);
             int question = -1;
-            for (int i = Math.Max(from, start); i < end; i++)
+            // A line that is itself a branch (? one, : other) starts with its ? or :, which isn't a conditional of its own.
+            int lead = start + LeadingWidth(text, start, end);
+            int scanFrom = Math.Max(from, start);
+            if (scanFrom <= lead && lead + 1 < end && text[lead] is '?' or ':' && text[lead + 1] == ' ') scanFrom = lead + 1;
+            for (int i = scanFrom; i < end; i++)
             {
                 if (text[i] == '?' && Spaced(i))
                 {
@@ -376,7 +380,7 @@ namespace KScript.Language.Formatting
                     break;
                 }
             }
-            if (question < 0) return false;
+            if (question < 0) return WrapBracketedTernary(s, start, end, top, edits);
             int depth = 0, colon = -1;
             for (int i = question + 1; i < end && colon < 0; i++)
             {
@@ -396,6 +400,67 @@ namespace KScript.Language.Formatting
             while (beforeColon > question && text[beforeColon - 1] == ' ') beforeColon--;
             edits.Replace(beforeColon, colon - beforeColon, "\n");
             return true;
+        }
+
+        /// <summary>
+        /// A too-long line whose conditional sits in one pair of brackets rather than at its own level. In a group,
+        /// <c>: (cond ? one : other)</c>, its <c>? one</c> and <c>: other</c> start lines of their own inside the
+        /// brackets, as Prettier breaks a nested conditional. As a call's only argument it moves down a line between the
+        /// brackets, as a lone callback does, and the next pass breaks it there.
+        /// </summary>
+        private static bool WrapBracketedTernary(Scan s, int start, int end, bool[] top, Edits edits)
+        {
+            string text = s.Text;
+            for (int open = start; open < end; open++)
+            {
+                if (text[open] != '(' || !top[open - start] || !Editable(s, open) || !s.IsCode(open)) continue;
+                int close = s.Match[open];
+                if (close < 0 || close >= end) continue;
+                int question = -1, colon = -1, depth = 0;
+                bool comma = false;
+                for (int i = open + 1; i < close; i++)
+                {
+                    if (!s.IsCode(i) || !Editable(s, i)) continue;
+                    char c = text[i];
+                    if ((c == '(' || c == '[' || c == '{') && s.Match[i] > i)
+                    {
+                        i = s.Match[i];
+                        continue;
+                    }
+                    bool spaced = text[i - 1] == ' ' && i + 1 < close && text[i + 1] == ' ';
+                    if (c == ',') comma = true;
+                    else if (c == '?' && spaced)
+                    {
+                        if (question < 0) question = i;
+                        else if (colon < 0) depth++;
+                    }
+                    else if (c == ':' && spaced && question >= 0 && colon < 0)
+                    {
+                        if (depth == 0) colon = i;
+                        else depth--;
+                    }
+                }
+                if (question < 0 || colon < 0 || comma) continue;
+                int previous = open - 1;
+                while (previous >= start && text[previous] is ' ' or '\t') previous--;
+                bool call = previous >= start && (char.IsLetterOrDigit(text[previous]) || text[previous] is '_' or ')' or ']');
+                if (call)
+                {
+                    edits.Replace(open + 1, SkipAllSpaces(text, open + 1) - (open + 1), "\n");
+                    int last = close - 1;
+                    while (last > open && text[last] is ' ' or '\t') last--;
+                    edits.Replace(last + 1, close - last - 1, "\n");
+                    return true;
+                }
+                int before = question - 1;
+                while (before > open && text[before - 1] == ' ') before--;
+                edits.Replace(before, question - before, "\n");
+                int beforeColon = colon - 1;
+                while (beforeColon > question && text[beforeColon - 1] == ' ') beforeColon--;
+                edits.Replace(beforeColon, colon - beforeColon, "\n");
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -512,6 +512,48 @@ test(name: 'a note is saved') {
 }
 ```
 
+`@assert_response()` checks a response in one call. Give it any of `status:`, `headers:`, `redirect:` (the response must be a redirect to this address), `json:` (the body's JSON must equal this) and `as:` (the body must read as this type). When the JSON differs it names the first place it does, such as `Expected JSON at $["items"][0]["title"] to be "Tea", got "Coffee".`:
+
+```kscript
+import KScript.Net
+import KScript.Test
+
+test(name: 'signing out goes home') {
+  @assert_response(@api(/logout, post: {}), redirect: '/')
+  @assert_response(@api(/api/notes/1), status: 200, json: { id: 1, title: 'Ship it' })
+}
+```
+
+### Calls to other services
+
+`@with_http_stub()` answers every `@api()` call to the network, and every call through an `@http_client()`, while its function runs, so a test never reaches the real service. The stub is given the request as a map with `url`, `method` and `options`, and returns a map with `status` (200 unless you say), `body` and `headers`. A map or list `body` is sent as JSON, and a `base64` one as its bytes. Calls to the project's own routes aren't stubbed. When the function returns or fails, calls go to the network again:
+
+```kscript
+import KScript.Net
+import KScript.Test
+
+test(name: 'a failed rate lookup is reported') {
+  $answer = @with_http_stub(
+    fn(request) => $request.url->contains('/rates') ? { status: 503 } : { body: { ok: true } },
+    fn() => @api('https://rates.example.com/rates/today'),
+  )
+  expect($answer.status, equals: 503)
+}
+```
+
+### Settings and the clock
+
+`@with_environment()` runs a function with environment variables set for `@env()` and `$env`, and `@with_clock()` with `@now()` and `@today()` fixed at a date (see [Dates](dates.md)). Both put things back when the function returns or fails. `null` hides a variable that is set:
+
+```kscript
+import KScript.Test
+
+test(name: 'debug mode is off unless set') {
+  expect(@with_environment({ APP_DEBUG: null }, fn() => @env('APP_DEBUG')), equals: null)
+  expect(@with_clock('2025-01-02T12:00:00'->to_date(), fn() => @today()->format()), equals: '2025-01-02')
+}
+```
+
 ## Faking a language model
 
 Code that asks Claude through `@llm`, `llm` or `$chat->ask()` can be tested without a key or the network. `@fake_llm(replies)` answers every question for the rest of the run, and keeps what was asked. Give it a list of answers, used in order, or a function that is given each prompt. A map answers a question asked with a schema:

@@ -15,6 +15,7 @@
 "7b0BHxw3oPCeJGBOTn24p0":"<a href=\"../guide/queues.html\">KScript.Queue</a>は、現在、ジョブをファイル、データベース、またはメモリに保存し、バッチとジョブミドルウェアに対応しています。次は、Redisドライバーを追加する予定です。",
 "Av53UNSb28AOmIQMQgNBp6":"既に実装済み · KScript ドキュメント",
 "BaXkRKnLFKyoA7ohKuxYX9":"<a href=\"../guide/roadmap/more-for-queues.html\">キュー向けの詳細</a>",
+"CSLz-kIMxG6XEV2GK0ZGvK":"<a class=\"prev\" href=\"../../guide/roadmap/converters-compiling-kscript-to-other-languages.html\"><span>前へ</span>コンバーター: KScript を他の言語にコンパイルする</a>",
 "DZYiug3Pg7sRAh88R-BKlY":"<strong>言語機能を優先。</strong> 最初のバージョンでは、マシンに依存しない機能を対象とします。値、式、<code>-&gt;</code> メソッド、<code>|&gt;</code> パイプ、ラムダ、<code>&lt;fn&gt;</code>、<code>&lt;if&gt;</code>/<code>&lt;match&gt;</code>/ループ、<code>&lt;try&gt;</code>、名前付き引数、列挙型、定数です。型付き JSON レコードも対象にし、これは TypeScript の <code>interface</code> になります。",
 "EHtuY7qrNwhRRffDfhUicw":"<a href=\"../guide/builtin-api-gaps.html\">組み込み API</a>：ルートの検出とローカライズされたルートラベル、および Web、コレクション、IO、データ、キャッシュ、テストにわたって列挙されていた不足点。",
 "EI0_lAuOEKtaOzm317myiR":"<a href=\"../guide/mail.html\">メール</a>: SMTP経由で<code>@send_mail</code>、ログへ、またはテスト用のダミーへ送信します。<code>queue</code>でキューに入れ、<code>@fake_mail()</code>はテスト用です。<code>kscript make auth</code>は、これを使ってパスワード再設定と<a href=\"../guide/auth.html#email-verification\">メールアドレス確認</a>のリンクを送信します。",
@@ -26,6 +27,7 @@
 "Pr46ll8-0-Ukpr9G0EPDt7":"<a href=\"../../guide/mail.html\">メール</a>: SMTP による <code>@send_mail</code>、ログまたはフェイクへの送信、<code>queue</code> によるキュー投入、テスト用の <code>@fake_mail()</code>。<code>kscript make auth</code> は、これを使用してパスワードリセットと <a href=\"../../guide/auth.html#email-verification\">メール確認</a>のリンクを送信します。",
 "RzLH3JqSZz8Av3dT7XxzwU":"<a href=\"#already-built\">ビルド済み</a>",
 "SVYcGTmh7iBS5EOHua5Q3f":"<a href=\"../guide/roadmap/converters-compiling-kscript-to-other-languages.html\">コンバーター: KScript を他の言語へコンパイルする</a>",
+"Uj66K90Jo3ePbvs50eMe03":"ルートの検出: <a href=\"../guide/http.html#listing-routes\"><code>@routes()</code>、ルートのラベルとデータ、<code>@route_match()</code> と <code>@sitemap()</code></a>、<a href=\"../guide/http.html#a-client-for-one-service\">再試行付きの HTTP クライアント</a>、<a href=\"../guide/convert.html#files-in-a-format\">CSV、バイト、一時ファイル</a>、そして外向きの HTTP、設定、時計のための<a href=\"../guide/testing.html#calls-to-other-services\">テストヘルパー</a>。",
 "X2JhR1Mab-jE2P6STwIGJu":"<a href=\"../../guide/roadmap/converters-compiling-kscript-to-other-languages.html\">コンバーター: KScript を他の言語にコンパイル</a>",
 "XebrOMtcenv-XpXLv4EWRd":"コンバーター: KScript を他の言語にコンパイル · KScript ドキュメント",
 "Yfq1jCv7eAsohA1c4bc90N":"これらはKScriptが目指している構想です。以下の機能はまだ実装されておらず、詳細は変わる可能性があります。",
@@ -52,5 +54,6 @@
 "rjpz-aKzbRRy2bv9k75yG0":"複数のワーカーが1つのキューを安全に共有できるよう、<a href=\"../guide/queues.html\">データベースキュー・ドライバー</a>は、PostgreSQL、MySQL、MariaDB上で<code>SELECT ... FOR UPDATE SKIP LOCKED</code>を使ってジョブを確保します。",
 "sn3wCGjcvhYz-sE9Vi33UJ":"<a href=\"../guide/scheduling.html\">スケジュールされたタスク</a>、署名付きURL、暗号化（<a href=\"../guide/http.html#signed-urls\">HTTP</a>）、およびルートの外でのレート制限（<a href=\"../guide/cache.html\">キャッシュ</a>）。",
 "tudZmY4lCYf9hRZnSyyL7x":"<a href=\"../guide/roadmap/already-built.html\">すでにビルド済み</a>",
+"ug-yCpei3hS_1IEp6y2LBh":"ルートの検出: <a href=\"../../guide/http.html#listing-routes\"><code>@routes()</code>、ルートのラベルとデータ、<code>@route_match()</code> と <code>@sitemap()</code></a>、<a href=\"../../guide/http.html#a-client-for-one-service\">再試行付きの HTTP クライアント</a>、<a href=\"../../guide/convert.html#files-in-a-format\">CSV、バイト、一時ファイル</a>、そして外向きの HTTP、設定、時計のための<a href=\"../../guide/testing.html#calls-to-other-services\">テストヘルパー</a>。",
 "vv1XcKbwdYleAN2GZbGkr5":"<strong>小さなランタイムライブラリ。</strong> KScript のメソッド（<code>-&gt;map()</code>、<code>-&gt;round(digits:)</code>、日付と文字列のヘルパー）は、小さな <code>@kscript/runtime</code> パッケージから提供されます。パッケージは最も近いネイティブ API に対応付けられます。例えば KScript.IO は <code>node:fs</code>、KScript.Net は <code>fetch</code> に対応します。対応するものがない要素（ターミナルのプロンプト、デスクトップウィンドウなど）は、推測せずサポート外として報告されます。"
 }

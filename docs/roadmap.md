@@ -6,7 +6,7 @@ These are ideas KScript is heading towards. The ones below aren't built yet, and
 
 Some ideas that used to be on this page have shipped:
 
-- The [built-in APIs](builtin-api-gaps.md): route discovery and localized route labels, and the gaps it listed across web, collections, IO, data, cache and testing.
+- Route discovery: [`@routes()`, route labels and data, `@route_match()` and `@sitemap()`](http.md#listing-routes), an [HTTP client with retries](http.md#a-client-for-one-service), [CSV, byte and temporary files](convert.md#files-in-a-format), and [test helpers](testing.md#calls-to-other-services) for outbound HTTP, settings and the clock.
 - [Mail](mail.md): `@send_mail` over SMTP, to the log or to a fake, queued with `queue`, and `@fake_mail()` for tests. `kscript make auth` emails password reset and [email verification](auth.md#email-verification) links with it.
 - The [database queue driver](queues.md) claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on Postgres, MySQL and MariaDB, so several workers share one queue safely.
 - [Scheduled tasks](scheduling.md), signed URLs and encryption ([HTTP](http.md#signed-urls)), and rate limits outside routes ([Caching](cache.md)).

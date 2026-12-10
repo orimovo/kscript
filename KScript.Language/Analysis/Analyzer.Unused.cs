@@ -17,6 +17,8 @@ namespace KScript.Language.Analysis
         private readonly HashSet<string> usedPackages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<MarkupElement, List<Symbol>> functionParameters = new Dictionary<MarkupElement, List<Symbol>>();
         private readonly List<List<Symbol>> lambdaParameters = new List<List<Symbol>>();
+        /// <summary>Where each function written as a value (<c>fn(x) => ...</c>, <c>fn() { }</c>) is, in the source.</summary>
+        private readonly List<TextSpan> lambdaSpans = new List<TextSpan>();
 
         // Variables a control or input is bound to (bind="draft"): written, but read too.
         private readonly HashSet<Symbol> boundVariables = new HashSet<Symbol>();
@@ -156,6 +158,12 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
+                // A function inside this one (fn clear() { }, or fn() { } kept in a variable) shares its variables:
+                // what it changes stays, and any call to it or to another one can read it later, whatever the order of the text.
+                if (refs.Any(r => InNestedFunction(r.Span.Start, fn, s.DeclarationSpan.Start)))
+                {
+                    continue;
+                }
                 SymbolReference last = refs[lastIndex];
                 // In a loop, the next turn may read what this one changed.
                 MarkupElement at = result.Markup.FindElementAt(last.Span.Start);
@@ -170,6 +178,21 @@ namespace KScript.Language.Analysis
                     : $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and changing ${s.Name} doesn't change the value it was copied from.";
                 Report(last.Span, DiagnosticSeverity.Warning, DiagnosticCodes.LostChange, message);
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="at"/> is inside a function declared within <paramref name="fn"/> (a nested fn or a
+        /// function value) that doesn't also hold the variable's declaration at <paramref name="declaredAt"/>.
+        /// </summary>
+        private bool InNestedFunction(int at, MarkupElement fn, int declaredAt)
+        {
+            MarkupElement element = result.Markup.FindElementAt(at);
+            if (element != null && new[] { element }.Concat(element.Ancestors()).TakeWhile(a => a != fn)
+                .Any(a => a.Name == "fn" && !a.Span.Contains(declaredAt)))
+            {
+                return true;
+            }
+            return lambdaSpans.Any(l => fn.Span.Contains(l.Start) && l.Contains(at) && !l.Contains(declaredAt));
         }
 
         /// <summary>True when nothing between the two references ends a statement (a line break or a ;).</summary>

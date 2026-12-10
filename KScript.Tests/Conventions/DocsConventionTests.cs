@@ -64,7 +64,7 @@ public sealed class DocsConventionTests
 
     /// <summary>
     /// The word in a fence that says its code shows something KScript doesn't have yet (a proposal, such as
-    /// docs/builtin-api-gaps.md): it is still shown and coloured as KScript, and its syntax and style are checked, but
+    /// docs/roadmap.md): it is still shown and coloured as KScript, and its syntax and style are checked, but
     /// not the names it uses.
     /// </summary>
     public const string PlannedMarker = "planned";
