@@ -1404,6 +1404,7 @@
 "Qj7kv-LHn8wp4y48Enxzhk":"並び順が 100 万通りを超えると、Limit エラーで停止します。",
 "QjopWKDu_aQ0dGDHv-ZaXV":"エッジが出るノードです (両方向のグラフでは、読み取った側の端)。",
 "Ql0VxBCuvdy5ejdKmpXovg":"KScript.Queue から",
+"QnUmXJ62u11CTiNNXlSUxj":"値を保持する場所: memory、file、database、redis のいずれかです。",
 "Qows2-LYWcPr6RUXca6R9J":"ソケットを閉じます。通常の終了には 1000（既定）、独自のコードには 4000〜4999 を使い、短い理由を添えます。ルートの close 関数はそれでも実行されます。",
 "QpMIqryOjsBoCwtUg_9KZL":"<a href=\"#m-any\">-&gt;any</a>",
 "QpbgayT7vWep-B61xI29pM":"引数には名前を付けられます: <code>-&gt;remember(…, compute: …, ttl: …)</code>。",

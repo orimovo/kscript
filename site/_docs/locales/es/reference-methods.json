@@ -521,6 +521,7 @@
 "9MeqUgZ9TbRJxw7fjwiBS9":"<a class=\"anchor\" href=\"#m-sql\">#</a><code><span class=\"recv\">query</span>-&gt;<span class=\"name\">sql</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
 "9N6hJ2GIc9ZIvjE6KZ08TZ":"Devuelve true cuando el otro record es la misma fila: un record del mismo modelo con la misma clave, o esa propia clave. <code>$post.author-&gt;is(@user())</code>.",
 "9Oma9XHMWM4XN4WLLO_GbH":"<code>more</code> <span class=\"req\">obligatorio</span>",
+"9OxZiAD5B_hvandyJCZYUs":"Dónde se guardan los valores: memory, file, database o redis.",
 "9Pwi7y1TQpY5RYOBoKd6TB":"<a href=\"#m-toggle\">-&gt;toggle</a>",
 "9QF5V0n1HZrQ_xP8nC4DQh":"<a href=\"../../reference/methods/graph_edge.html\" aria-current=\"page\">graph_edge</a>",
 "9QYjsAeQQreMdVQ-1MNBev":"<strong>Interprétalo como otro valor:</strong> <a href=\"#m-to-number\">to_number</a> · <a href=\"#m-to-int\">to_int</a> · <a href=\"#m-to-bool\">to_bool</a> · <a href=\"#m-to-date\">to_date</a>, o a otro formato con <a href=\"https://github.com/orimovo/kscript/blob/master/language.md#converting-between-formats-convert\">-&gt;convert()</a>",

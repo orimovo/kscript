@@ -1772,6 +1772,7 @@
 "XtX1lW3pP4we4bCNtQ3kSn":"将 base64 值的精确字节(例如上传内容的 .bytes)写入文件,并安全地替换原文件。",
 "XvabhCSxfwiCuDH-tM53rl":"参数可以命名:<code>-&gt;copy(…, to: …, overwrite: …)</code>。",
 "XxcziiUX1x0JWS6wZdTc8R":"<a class=\"anchor\" href=\"#m-edges\">#</a><code><span class=\"recv\">graph</span>-&gt;<span class=\"name\">edges</span>(<span class=\"param\">from?: any</span>, <span class=\"param\">to?: any</span>, <span class=\"param\">where?: fn(edge)</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/list.html\">list</a></span>",
+"XyCqTw21zm2q2VT5JPUJKn":"值保存的位置：memory、file、database 或 redis。",
 "XyooDembz0JXFO1cgnwP2o":"<code>asc|desc</code>之一：此处选择以下词语之一",
 "Y-XcAHKKJN538IazSJ8iHh":"<code>-&gt;with_cache(directives)</code> 设置 Cache-Control 标头，用于指定浏览器和代理可以缓存该响应的时长。可传入标头文本，或传入秒数作为 <code>public, max-age=</code> 的简短写法（表示该秒数）。用于很少变化的页面，例如博客文章列表：",
 "Y-h8tp0AEQaeY-o-rcJjAQ":"<a class=\"anchor\" href=\"#m-count\">#</a><code><span class=\"recv\">users</span>-&gt;<span class=\"name\">count</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/number.html\">number</a></span> <a class=\"badge\" href=\"../../reference/auth.html\">KScript.Auth</a>",
