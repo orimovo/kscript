@@ -1,0 +1,21 @@
+{
+"-D8PzZbYFUEykH6BBjkGpC":"<code>sortable</code> <span class=\"opt\">необязательный</span>",
+"0UajmnjiT9GAgyCTZrETv6":"Полнотекстовый поиск: модели с поиском, обновляемые при сохранении, и ваши собственные индексы, с драйверами Meilisearch, database и memory.",
+"3wuCeTbKxKHIlOeCs63h7t":"Для значений <a href=\"../reference/methods/search_query.html\">search_query</a>: <a href=\"../reference/methods/search_query.html#m-where\"><code>-&gt;where()</code></a>, <a href=\"../reference/methods/search_query.html#m-where-not\"><code>-&gt;where_not()</code></a>, <a href=\"../reference/methods/search_query.html#m-order-by\"><code>-&gt;order_by()</code></a>, <a href=\"../reference/methods/search_query.html#m-limit\"><code>-&gt;limit()</code></a>, <a href=\"../reference/methods/search_query.html#m-offset\"><code>-&gt;offset()</code></a>, <a href=\"../reference/methods/search_query.html#m-get\"><code>-&gt;get()</code></a>, <a href=\"../reference/methods/search_query.html#m-first\"><code>-&gt;first()</code></a>, <a href=\"../reference/methods/search_query.html#m-count\"><code>-&gt;count()</code></a>, <a href=\"../reference/methods/search_query.html#m-paginate\"><code>-&gt;paginate()</code></a>",
+"76rrO1Qifwd6GP2o1CHYmZ":"Полнотекстовый поиск: модели с поиском, обновляемые при сохранении, и ваши собственные индексы, с драйверами Meilisearch, database и memory.",
+"BpBqDlgRoUDoj5qSGYde7-":"Аргументы можно называть по имени: <code>@search(…, key: …, searchable: …)</code>.",
+"DrAOQ3vdEGnbD6HTIjUmVA":"Для значений <a href=\"../reference/methods/model.html\">model</a>: <a href=\"../reference/methods/model.html#m-search\"><code>-&gt;search()</code></a>",
+"EhU0vJmHtPDWN3NWj_Znue":"KScript.Search · документация KScript",
+"FUK2VdiSAdKXH5mTgfGM9I":"<a href=\"../reference/search.html\" aria-current=\"page\">KScript.Search</a>",
+"HyM0L7AVA5ChA_sCVS5lGp":"<a class=\"prev\" href=\"../reference/cache.html\"><span>Назад</span>KScript.Cache</a><a class=\"next\" href=\"../reference/run.html\"><span>Далее</span>KScript.Run</a>",
+"K36dWKDm0V91BADq7zY_zb":"<a href=\"../reference/models.html#decl-searchable\"><code>Searchable</code></a>, примесь: Хранит записи модели в поисковом индексе: сохранение записи добавляет или обновляет её там, а удаление убирает. Book-&gt;search('dune') находит записи по словам в них. …",
+"NH4X-pcRH7TRdjn8Iv4UIP":"Поисковый индекс: @search('books') для документов, которые вы добавляете сами, с полем, называющим каждый из них (по умолчанию key, id) и полями, по которым он ищет, фильтрует и сортирует; или @search(Book) для индекса модели с поиском, который обновляется при сохранении её записей. Где хранятся документы, определяет search.driver в конфигурации: meilisearch, database (по умолчанию) или memory.",
+"SA-2CR8LPI_H4dm2vzbxyi":"KScript.Search",
+"SNyNT9G7oSAgHy02ZQqyCX":"<code>searchable</code> <span class=\"opt\">необязательный</span>",
+"YsKipFkdlcb4g_WZCotO5A":"Для значений <a href=\"../reference/methods/search_index.html\">search_index</a>: <a href=\"../reference/methods/search_index.html#m-search\"><code>-&gt;search()</code></a>, <a href=\"../reference/methods/search_index.html#m-add\"><code>-&gt;add()</code></a>, <a href=\"../reference/methods/search_index.html#m-remove\"><code>-&gt;remove()</code></a>, <a href=\"../reference/methods/search_index.html#m-clear\"><code>-&gt;clear()</code></a>, <a href=\"../reference/methods/search_index.html#m-import\"><code>-&gt;import()</code></a>, <a href=\"../reference/methods/search_index.html#m-count\"><code>-&gt;count()</code></a>",
+"dDkT9WVojRrSwWKcPpa2g9":"<a class=\"anchor\" href=\"#cmd-search\">#</a><code>@<span class=\"name\">search</span>(<span class=\"param\">index</span>, <span class=\"param\">key?: string</span>, <span class=\"param\">searchable?: string[]</span>, <span class=\"param\">filterable?: string[]</span>, <span class=\"param\">sortable?: string[]</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/search_index.html\">search_index</a></span>",
+"hvvMHHBglpihUXWBl-X18V":"<a href=\"#commands\">1 команда</a><a href=\"#methods\">16 методов</a>",
+"lHmjPaxhurmX4sV1lDW_-Q":"KScript.Search поставляет следующее, написанное на KScript:",
+"t3vxwSC37KucWiV8Uwhk9S":"<a href=\"#cmd-search\">@search</a>",
+"t56g5LVfMIOGKsGe6LbxG4":"<code>filterable</code> <span class=\"opt\">необязательный</span>"
+}

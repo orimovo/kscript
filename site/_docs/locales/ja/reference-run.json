@@ -1,5 +1,6 @@
 {
 "1_VEI-5SHldiQRvnaeH-wQ":"<a href=\"../reference/run.html\" aria-current=\"page\">KScript.Run</a>",
+"3KSUCZjtiYjlTkGm_YdC5f":"<a class=\"prev\" href=\"../reference/search.html\"><span>前へ</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>次へ</span>KScript.Queue</a>",
 "4FTrrl3nC5h4-_HSIomAgi":"<a href=\"#elements\">1 <span class=\"f-xml\">要素</span><span class=\"f-ks\">文</span></a><a href=\"#commands\">1 コマンド</a>",
 "4uP6HprR9SzBNgJzbM9Rzn":"<code>args</code> <span class=\"opt\">省略可</span>",
 "6x70lj_aSD3iAD4IpQj7PR":"プロジェクトが 1 つの場所でどのように動くかを指定します。このマシンかコンテナーか、スクリプト、サイト、サービスのどれか、どのプロバイダー（Web サーバー、データベース、メール）と設定を使うかです。その <code>fn build(setup: Setup)</code> がセットアップを埋めます: <code>environment local(default) { fn build(setup: Setup) =&gt; $setup-&gt;run(as: site, port: 8080)-&gt;provide([MySql]) }</code>。プロジェクトの environments フォルダーに、1 ファイルにつき 1 つ、その名前で置きます。kscript、kscript run、kscript &lt;file&gt; は、--env、KSCRIPT_ENV、そこにある .env.&lt;name&gt; ファイルのどれかで 1 つを選びます。",
