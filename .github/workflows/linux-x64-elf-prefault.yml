@@ -1,0 +1,42 @@
+name: Linux x64 Native AOT metadata startup comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-prefault-x64-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/elf-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build unchanged candidate and isolated probe
+        run: |
+          test "$(uname -m)" = x86_64
+          git diff --exit-code 9e50dff HEAD -- 'KScript*' Directory.Build.props Directory.Build.targets
+          sh benchmarks/elf-advice/build.sh "$RUNNER_TEMP/study" linux-x64
+      - name: Compare 101 fresh processes per variant
+        run: |
+          mkdir -p elf-results
+          { uname -a; getconf PAGE_SIZE; cat /sys/kernel/mm/transparent_hugepage/enabled; } > elf-results/kernel.txt
+          python3 benchmarks/elf-advice/measure.py "$RUNNER_TEMP/study" benchmarks/kscript/hello.kscript elf-results/samples.json | tee elf-results/summary.txt
+          cat elf-results/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          readelf -W -Slvd "$RUNNER_TEMP/study/bin/KScriptLean" > elf-results/probe-image.txt
+          readelf -W -Slvd "$RUNNER_TEMP/study/release/KScriptLean" > elf-results/release-image.txt
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-x64-elf-prefault
+          path: elf-results/
+          if-no-files-found: warn
