@@ -68,7 +68,7 @@ public class CompiledCallTests
             [{"v":"x","a":"plain","b":true,"f":false,"c":"x items","d":"pre x"},{"v":true,"a":"plain","b":true,"f":false,"c":"true items","d":"pre true"},{"v":2,"a":"plain","b":true,"f":false,"c":"2 items","d":"pre 2"},{"v":2.5,"a":"plain","b":true,"f":false,"c":"2.5 items","d":"pre 2.5"}]
             [{"v":{"k":1},"c":"x{\"k\":1}"},{"v":[1,2],"c":"x1, 2"}]
 
-            """);
+            """.ReplaceLineEndings("\n"));
     }
 
     [Fact]
