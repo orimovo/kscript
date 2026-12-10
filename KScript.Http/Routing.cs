@@ -322,6 +322,12 @@ namespace KScript.Http
         /// <summary>The route's $request.route_info, made once; each request gets a copy (see RouteCatalog.RequestInfo).</summary>
         internal ScriptMap KeptInfo;
 
+        /// <summary>
+        /// For an inline route: which of the request's parts (see HttpApp.ControllerNames) its code could name, worked
+        /// out once. A part whose name appears nowhere in the code is never declared, so it isn't looked up either.
+        /// </summary>
+        internal bool[] InlineNames;
+
         public bool Allows(string method) =>
             Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)
             || (string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase) && Methods.Contains("GET"));
