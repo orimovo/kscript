@@ -218,6 +218,24 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 
 The site answers on its port inside the server's Docker network. To answer the internet on ports 80 and 443, put a web front in front of it (the server's own Caddy or nginx, or the `nginx` provider), or let `kscript serve` answer HTTPS itself with the `lets-encrypt` provider (see [HTTPS](web.md#https)). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
 
+#### Somewhere else: --to
+
+`kscript make deploy --to` writes the environment for another place, and installs that place's provider instead of `server`. Each is a provider you can also add by hand (`kscript provider add fly`), and its README lists every option.
+
+```sh
+kscript make deploy --to fly
+kscript deploy --plan
+```
+
+| `--to` | Where `kscript deploy` puts the project | What it reads with `@env()` |
+| --- | --- | --- |
+| `server` (the default) | Any machine with Docker, over SSH, beside its database | `DEPLOY_IMAGE`, `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `REGISTRY_USER`, `REGISTRY_TOKEN` |
+| `fly` | [Fly.io](https://fly.io): Fly builds the image from the `docker` provider's Dockerfile and rolls it out. Fly runs the project only, so a database is one of Fly's own, put in `->config()` | `FLY_API_TOKEN` |
+| `kubernetes` | A Kubernetes cluster: a Deployment, a Service, an Ingress for `DEPLOY_DOMAIN`, and a pod and volume claim for the database | `DEPLOY_IMAGE`, `KUBECONFIG_TEXT`, `DEPLOY_DOMAIN`, `REGISTRY_USER`, `REGISTRY_TOKEN` |
+| `systemd` | A Linux machine without Docker, over SSH: the project as a systemd service in its own release folder, and the database as the machine's own package | `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
+
+Each also reads `DATABASE_PASSWORD` when it provides the database, and each puts the last version back when the new one doesn't pass its health check.
+
 ### The setup wizard
 
 `kscript make project` at a terminal with no options asks for everything instead: the folder (unless you gave one), the kind of project, and each of that template's options, with its default ready for Enter. Give any option, or `-n` (`--no-interaction`), and nothing is asked: what you didn't give takes its default, which is what scripts and CI want. When the input or output isn't a terminal, nothing is asked either.

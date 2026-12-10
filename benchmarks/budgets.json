@@ -101,6 +101,10 @@
       "microseconds": 40.3,
       "bytes": 5190
     },
+    "@bucket": {
+      "microseconds": 5.4,
+      "bytes": 568
+    },
     "@cache": {
       "microseconds": 20,
       "bytes": 27992
@@ -668,6 +672,46 @@
     "bool-\u003Enot": {
       "microseconds": 0.5,
       "bytes": 232
+    },
+    "bucket-\u003Eclear": {
+      "microseconds": 687.7,
+      "bytes": 47736
+    },
+    "bucket-\u003Ecopy": {
+      "microseconds": 1207.2,
+      "bytes": 188576
+    },
+    "bucket-\u003Edelete": {
+      "microseconds": 726.4,
+      "bytes": 105752
+    },
+    "bucket-\u003Eexists": {
+      "microseconds": 452.3,
+      "bytes": 64888
+    },
+    "bucket-\u003Efolder": {
+      "microseconds": 1.3,
+      "bytes": 324
+    },
+    "bucket-\u003Elist": {
+      "microseconds": 321.6,
+      "bytes": 31972
+    },
+    "bucket-\u003Emove": {
+      "microseconds": 1307.7,
+      "bytes": 198000
+    },
+    "bucket-\u003Eread": {
+      "microseconds": 218.7,
+      "bytes": 21536
+    },
+    "bucket-\u003Eurl": {
+      "microseconds": 19.4,
+      "bytes": 7336
+    },
+    "bucket-\u003Ewrite": {
+      "microseconds": 417,
+      "bytes": 18476
     },
     "cache-\u003Eclear": {
       "microseconds": 1.4,
