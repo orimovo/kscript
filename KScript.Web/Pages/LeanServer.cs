@@ -72,7 +72,7 @@ namespace KScript.Pages
         /// <summary>How long one request may keep a loop before requests move to the pool, in milliseconds.</summary>
         private const long HeldTooLong = 20;
 
-        private Timer loopWatch;
+        private Thread loopWatch;
 
         /// <summary>Whether a request read on a loop should be answered on the thread pool instead.</summary>
         internal bool AnswerOnPool()
@@ -151,7 +151,20 @@ namespace KScript.Pages
             }
             clock = new Timer(_ => Tick(), null, 1000, 1000);
             loops = LeanLoop.Start();
-            if (loops != null) loopWatch = new Timer(_ => WatchLoops(), null, HeldTooLong, HeldTooLong);
+            if (loops != null)
+            {
+                // A thread of its own that sleeps between looks: a thread-pool timer this often wakes pool threads
+                // that then spin, looking for more work, 50 times a second.
+                loopWatch = new Thread(() =>
+                {
+                    while (!stopping)
+                    {
+                        Thread.Sleep((int)HeldTooLong);
+                        WatchLoops();
+                    }
+                }) { IsBackground = true, Name = "kscript serve loop watch" };
+                loopWatch.Start();
+            }
             return Task.CompletedTask;
         }
 
@@ -212,7 +225,6 @@ namespace KScript.Pages
 
         private void StopLoops()
         {
-            loopWatch?.Dispose();
             if (loops == null) return;
             foreach (LeanLoop loop in loops) loop.Stop();
         }
