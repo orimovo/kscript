@@ -638,6 +638,17 @@ namespace KScript.Language.Tests
         }
 
         [Fact]
+        public void AStatementThatStartsWithACallToATypeKeepsThatCallOnItsLine()
+        {
+            // Broken after the call, or inside it, Backups(...) would start an element (Backups(...) { }), so the full
+            // rules leave the call whole and the file is formatted, not only partly.
+            string input = "Backups(bucket: 'shop', access_key: 'AKIA', secret_key: 'key')->provide($aws)\n";
+            FormatResult result = Formatter.Format(input, "test.kscript", new FormatOptions { PrintWidth = 60 });
+            Assert.Null(result.Warning);
+            Assert.StartsWith("Backups(bucket: 'shop', access_key: 'AKIA', secret_key: 'key')->provide(", result.Text);
+        }
+
+        [Fact]
         public void APartlyFormattedResultSaysWhy()
         {
             // Only the full rules' result is tampered with, so the layout-only pass is used, and the result says so.

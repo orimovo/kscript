@@ -22,6 +22,7 @@ internal sealed class FakeProviders : HttpMessageHandler
         ["caddy"] = Provider("Caddy", "Answers HTTPS in front of the project.", "domains: list", "email?: string"),
         ["postgres"] = Provider("Postgres", "PostgreSQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
         ["mysql"] = Provider("MySql", "MySQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
+        ["backups"] = Provider("Backups", "Backs up the database.", "keep: int = 7"),
         ["rustfs"] = Provider("RustFS", "RustFS, an S3-compatible store, beside the project.", "bucket: string = 'uploads'", "key: string = 'kscript'", "secret: string = 'kscript-secret'"),
     };
 

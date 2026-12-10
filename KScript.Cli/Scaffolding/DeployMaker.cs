@@ -10,7 +10,8 @@ namespace KScript.Scaffolding;
 /// <summary>
 /// <c>kscript make deploy</c> and <c>kscript make project --deploy</c>: environments/production.kscript, which
 /// <c>kscript deploy</c> puts where <c>--to</c> says (a server that has Docker, behind Caddy for HTTPS, Fly.io, a Kubernetes
-/// cluster or a Linux machine as a systemd service), beside the database its kscript.json connects to. The providers it names (docker, the deploy provider, and postgres or mysql) are installed with
+/// cluster or a Linux machine as a systemd service), beside the database its kscript.json connects to. The providers it names (docker, the deploy provider, caddy on a server, and postgres or mysql, backed up with backups on a server) are
+/// installed with
 /// <c>kscript provider add</c>, as the Docker kit's are, so there is no Dockerfile, compose file or deploy script to keep.
 /// </summary>
 internal static class DeployMaker
@@ -23,7 +24,7 @@ internal static class DeployMaker
     /// <summary>Where <c>--to</c> can deploy: the deploy provider of each.</summary>
     internal static readonly string[] Targets = { "server", "fly", "kubernetes", "systemd" };
 
-    /// <summary>The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql, then rustfs) and the variables it reads with @env().</summary>
+    /// <summary>The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql (with backups on a server), then rustfs) and the variables it reads with @env().</summary>
     internal static (string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Render(string title, string slug, string projectJson, int port, string target = "server")
     {
         if (System.Array.IndexOf(Targets, target) < 0)
@@ -98,6 +99,12 @@ internal static class DeployMaker
             if (main.User != null && main.User != "app") options.Add($"user: '{main.User}'");
             options.Add($"password: {Env("DATABASE_PASSWORD")}");
             provide.Add($"{type}({string.Join(", ", options)})");
+            if (target == "server")
+            {
+                // Backed up before each deploy and every day, keeping the newest seven, in the deploy folder's backups/.
+                providers.Add("backups");
+                provide.Add("Backups");
+            }
         }
 
         // The project's bucket: RustFS beside it when the server is one of its own, else the key and secret of a
@@ -144,6 +151,7 @@ internal static class DeployMaker
             "systemd" => "/// kscript deploy copies the project to the machine, starts it there and\n/// waits for its health check; kscript deploy --rollback switches back to\n/// the release before. The values come from environment variables (in CI,\n/// the workflow's secrets), so nothing secret is kept in the project.\n",
             _ => "/// kscript deploy builds the image, pushes it, starts it on the server and\n/// waits for its health check; kscript deploy --rollback puts back the one\n/// before. The values come from environment variables (in CI, the\n/// workflow's secrets), so nothing secret is kept in the project.\n",
         });
+        if (target == "server" && database != null) text.Append($"/// {database} is backed up before each deploy and every day, and the newest\n/// seven backups are kept in the deploy folder's backups/.\n");
         text.Append("environment production {\n");
         text.Append("  fn build(setup: Setup) => $setup\n");
         text.Append("    ->run(\n");
