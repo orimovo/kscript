@@ -3677,6 +3677,7 @@
 "rBzeK0NHUO1a6vqlT0qoSB":"Удаляет значение из поля-списка: remove: $tag, from: $tags.",
 "rCGknEo0GDdEhmviKRujWr":"Запрашивает путь к файлу или папке и спрашивает снова, пока он не существует.",
 "rCz0Sta_M5G12K2Ez5OeCv":"jwt.is_expired",
+"rFMyiqq6KTnE6Vb42s_a54":"Резервное копирование базы данных",
 "rGF1uak3udLcTCph6hpKhX":" Выполняется, когда предыдущие проверки <if>/<elif> дали ложь, а эта проверка истинна.",
 "rH1-HlVLqxFZml1oKyZw_z":"Ведущая точка: .name",
 "rHWtkQVHiNhzDZbc2k1qrC":"list->shapes()",

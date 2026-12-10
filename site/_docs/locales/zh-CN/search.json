@@ -3703,6 +3703,7 @@
 "rQd7sgi8Ngr2cwsTYCMNXw":"在 .ks.xml 脚本中输入完开始标签后自动添加结束标签:<echo> 会变为 <echo></echo>。",
 "rSg_7HzdYeAVky3xqR0enb":"kscript publish",
 "rUJmzOTQ-wLSV53Hfm7CeF":"传给 ->with(cookie:) 的 cookie:除非另行说明,是 HttpOnly 和 SameSite=Lax(not http_only、same_site: strict),在 https 下是 Secure,除非给出 expires:(如 30d),否则只保留到浏览器会话结束。…",
+"rUlZ7WjRxWfWMLg6A1jXqN":"备份数据库",
 "rWfp9V2bgpHhD_jMs8CZgq":"KS3003",
 "rXFROeumKVLDiuKmUkuClG":"document.title",
 "rXNiJLwPqaLkeg4T69XYk0":"password->verify()",

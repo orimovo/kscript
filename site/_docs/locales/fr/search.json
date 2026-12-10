@@ -2155,6 +2155,7 @@
 "V6vgY6P1kEp9pxEHP5v-DK":"Répartit les lignes en groupes ayant les mêmes valeurs dans ces colonnes, pour obtenir des totaux par groupe : Order->group_by(status)->count() donne { open: 3, paid: 5 }. Avec deux colonnes, chaque total est…",
 "V7VwnHoFWx4k8mcj_5yhkH":"L'empreinte RFC 7638 de la clé publique, en base64url : un nom court pour la clé, qui ne change jamais, comme l'utilisent les réponses aux défis ACME.",
 "V8Q1exe_PYc0GYCxtrqSyI":"@route_match()",
+"V9nZi7WlvM3HDhU439eIs3":"Sauvegarder la base de données",
 "V9rEvZ4YDuz4jnQdGOUno9":"string->pad()",
 "V9vWjgm0jvaWkRAKeDNhr8":"Enregistre le script ouvert et l'exécute dans le terminal. Les erreurs d'exécution renvoient vers le fichier et la ligne. Un nouveau fichier non encore enregistré s'exécute aussi.",
 "VAAz6QllRIlDXVJFq9INo1":"format.rules.wrap_strings",

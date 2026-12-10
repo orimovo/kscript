@@ -230,7 +230,39 @@ The first line says which environment and where it goes, and kscript exits with 
    ENV  production · the only environment with a deploy provider → Server
 ```
 
-`kscript make deploy` writes an environment like this one for a project, beside its database, and installs the providers it uses (see [Deploying a project](projects.md#deploying-a-project)). An environment without `->deploy(to:)` can't be deployed; kscript says which line to add. A deploy provider is a type with `fn deploy(setup: Setup): int`, and `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)` when it can do those.
+### Backing up the database
+
+The `backups` provider dumps the database before each `kscript deploy` and every day while the project runs, and keeps the newest few. Put it after the database it backs up:
+
+```kscript
+import KScript.Run
+
+/// The live shop, with its orders backed up.
+environment production {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker(image: 'ghcr.io/acme/shop'), as: site, port: 8080)
+    ->provide([
+      Postgres(database: 'shop', password: @env('DATABASE_PASSWORD')),
+      Backups(keep: 14),
+    ])
+    ->deploy(to: Server(host: @env('DEPLOY_HOST'), folder: '/opt/shop'))
+}
+```
+
+Before the `Server` provider swaps anything, the backup goes into `/opt/shop/backups` as a gzipped SQL file named for when it was made, such as `2026-12-10-091512-shop-before-deploy.sql.gz`. A dump that fails stops the deploy, with nothing deployed. On the first deploy there is nothing running to back up yet, so it says so and carries on. A `backups` service beside the database makes one more every day, and once there are more than `keep`, the oldest go. It works with PostgreSQL, MySQL and MariaDB, and dumps with the database's own image, so the dump tool always matches the server:
+
+| Option | What it does |
+| --- | --- |
+| `Backups(keep: 14)` | Keeps the newest 14 backups (7 by default) |
+| `Backups(every: 6h)` | Makes a scheduled backup every six hours instead of every day |
+| `Backups(not scheduled)` | Backs up only before deploys |
+| `Backups(not before_deploy)` | Backs up only on the schedule |
+| `Backups(folder: 'data/backups')` | Puts them in another folder of the deploy folder |
+| `Backups(bucket: 'acme-backups', access_key: @env('BACKUP_ACCESS_KEY'), secret_key: @env('BACKUP_SECRET_KEY'))` | Copies the folder to an S3 bucket as well (any S3-compatible service with `endpoint:`), with the oldest removed there too |
+
+Install it with `kscript provider add backups`. Its README has every option and how to restore a backup.
+
+`kscript make deploy` writes an environment like this one for a project, beside its database, backed up as above, and installs the providers it uses (see [Deploying a project](projects.md#deploying-a-project)). An environment without `->deploy(to:)` can't be deployed; kscript says which line to add. A deploy provider is a type with `fn deploy(setup: Setup): int`, and `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)` when it can do those.
 
 ## Writing a provider
 
@@ -251,7 +283,7 @@ type Redis extends Provider {
 }
 ```
 
-`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `command:` and `variables:`. `files:` puts files and folders at paths in its container, read only: `{ '/etc/nginx/conf.d/default.conf': 'deploy/nginx.conf' }`, each a path in the project here and in the deploy folder on a server. `data:` is the folder it keeps its data in, which a runtime keeps between runs (a Docker volume), and `ready:` is a command that succeeds once it takes requests, so the project starts after it. `memory:` caps it (`'128m'`), `read_only` keeps it from writing anywhere but `/tmp`, and `networks:` names networks made outside the project that it joins as well. On a server, a service's ports are only reached from the project's own network; `public` publishes them on the server's own ports too, for a web front such as Caddy that answers the internet on 80 and 443:
+`->service()` describes a process that runs beside the project: `image:` is what a container runs, `package:` what must be installed when it runs on the host, with its `ports:`, `command:` and `variables:`. `files:` puts files and folders at paths in its container, read only: `{ '/etc/nginx/conf.d/default.conf': 'deploy/nginx.conf' }`, each a path in the project here and in the deploy folder on a server. `folders:` puts folders there that it can write to, in the same way: `{ '/backups': 'backups' }`. `entrypoint:` is the program its container starts instead of its image's own, with `command:` as that program's arguments. `data:` is the folder it keeps its data in, which a runtime keeps between runs (a Docker volume), and `ready:` is a command that succeeds once it takes requests, so the project starts after it. `memory:` caps it (`'128m'`), `read_only` keeps it from writing anywhere but `/tmp`, and `networks:` names networks made outside the project that it joins as well. On a server, a service's ports are only reached from the project's own network; `public` publishes them on the server's own ports too, for a web front such as Caddy that answers the internet on 80 and 443:
 
 ```kscript
 import KScript.Run

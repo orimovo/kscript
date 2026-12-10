@@ -10,7 +10,8 @@ namespace KScript.Scaffolding;
 /// <summary>
 /// <c>kscript make deploy</c> and <c>kscript make project --deploy</c>: environments/production.kscript, which
 /// <c>kscript deploy</c> puts on a server that has Docker, through the Server deploy provider, beside the database its
-/// kscript.json connects to. The providers it names (docker, server, and postgres or mysql) are installed with
+/// kscript.json connects to, backed up before each deploy and every day. The providers it names (docker, server, and
+/// postgres or mysql with backups) are installed with
 /// <c>kscript provider add</c>, as the Docker kit's are, so there is no Dockerfile, compose file or deploy script to keep.
 /// </summary>
 internal static class DeployMaker
@@ -23,7 +24,7 @@ internal static class DeployMaker
     /// <summary>The variables the environment reads with @env(), which must be set where kscript deploy runs.</summary>
     internal static readonly string[] Variables = { "DEPLOY_IMAGE", "DEPLOY_HOST", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS", "REGISTRY_USER", "REGISTRY_TOKEN" };
 
-    /// <summary>The environment's text and the providers it uses (docker and server, then postgres or mysql).</summary>
+    /// <summary>The environment's text and the providers it uses (docker and server, then postgres or mysql and backups).</summary>
     internal static (string Text, IReadOnlyList<string> Providers) Render(string title, string slug, string projectJson, int port)
     {
         var providers = new List<string> { "docker", "server" };
@@ -40,7 +41,9 @@ internal static class DeployMaker
             if (main.User != null && main.User != "app") options.Add($"user: '{main.User}'");
             options.Add("password: @env('DATABASE_PASSWORD')");
             variables.Add("DATABASE_PASSWORD");
-            provide = $"{type}({string.Join(", ", options)})";
+            // Backed up before each deploy and every day, keeping the newest seven, in the deploy folder's backups/.
+            providers.Add("backups");
+            provide = $"{type}({string.Join(", ", options)}), Backups";
         }
 
         string Env(string name) => $"@env('{name}')";
@@ -51,6 +54,7 @@ internal static class DeployMaker
         text.Append("/// waits for its health check; kscript deploy --rollback puts back the one\n");
         text.Append("/// before. The values come from environment variables (in CI, the\n");
         text.Append("/// workflow's secrets), so nothing secret is kept in the project.\n");
+        if (database != null) text.Append($"/// {database} is backed up before each deploy and every day, and the newest\n/// seven backups are kept in the deploy folder's backups/.\n");
         text.Append("environment production {\n");
         text.Append("  fn build(setup: Setup) => $setup\n");
         text.Append("    ->run(\n");
