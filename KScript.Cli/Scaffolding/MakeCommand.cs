@@ -43,8 +43,11 @@ namespace KScript.Scaffolding
 
             // kscript make project: a yes/no option (--docker) never takes the next word unless it is yes/no/true/false,
             // so kscript make project --docker shop names the folder shop.
-            HashSet<string> flags = args.FirstOrDefault(x => !x.StartsWith("-", StringComparison.Ordinal)) is string first
-                && string.Equals(first, "project", StringComparison.OrdinalIgnoreCase) ? ProjectFlags() : new HashSet<string>();
+            // kscript make deploy --redis is a flag the same way.
+            string first = args.FirstOrDefault(x => !x.StartsWith("-", StringComparison.Ordinal));
+            HashSet<string> flags = string.Equals(first, "project", StringComparison.OrdinalIgnoreCase) ? ProjectFlags()
+                : string.Equals(first, "deploy", StringComparison.OrdinalIgnoreCase) ? new HashSet<string>(DeployMaker.KeyValueServers, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>();
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -147,7 +150,11 @@ namespace KScript.Scaffolding
                         return 0;
                     }
                     string target = deploy && options.TryGetValue("to", out string to) ? to.Trim().ToLowerInvariant() : "server";
-                    if (positional.Count != 1 || options.Count != (deploy && options.ContainsKey("to") ? 1 : 0)) return Fail(error, kitHelp);
+                    // --redis or --valkey puts that server beside the project.
+                    string[] keyValues = deploy ? DeployMaker.KeyValueServers.Where(s => options.TryGetValue(s, out string on) && on == "true").ToArray() : Array.Empty<string>();
+                    int known = deploy ? (options.ContainsKey("to") ? 1 : 0) + DeployMaker.KeyValueServers.Count(options.ContainsKey) : 0;
+                    if (positional.Count != 1 || options.Count != known) return Fail(error, kitHelp);
+                    if (keyValues.Length > 1) return Fail(error, "--redis and --valkey both add the server the cache, the queue and the sessions use: give one.");
                     if (deploy && Array.IndexOf(DeployMaker.Targets, target) < 0)
                         return Fail(error, $"--to is where kscript deploy puts the project: one of {string.Join(", ", DeployMaker.Targets)}, not '{target}'.");
                     var cli = new CliOutput(output);
@@ -155,7 +162,7 @@ namespace KScript.Scaffolding
                     (string Root, string Text, IReadOnlyList<string> Providers) made;
                     if (deploy)
                     {
-                        var environment = DeployMaker.Make(root, force, dryRun, target);
+                        var environment = DeployMaker.Make(root, force, dryRun, target, keyValues.FirstOrDefault());
                         made = (environment.Root, environment.Text, environment.Providers);
                         reads = environment.Variables;
                     }

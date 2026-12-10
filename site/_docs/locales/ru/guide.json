@@ -775,6 +775,7 @@
 "qDuOkTpidCM653ERIk9E-m":"<a href=\"guide/types/joined-types.html\">Объединённые типы</a>",
 "qGlSyTgPezVYiKrgNxPFiQ":"<a href=\"guide/types/in-xml.html\">В XML</a>",
 "qJ4Dqd_boCxVK8Nr97KGp4":"<a href=\"guide/data.html#differences-between-databases\">Различия между базами данных</a>",
+"qSgFmuiYNxIbYEViOKEeGN":"<a href=\"guide/environments.html#backing-up-the-database\">Резервное копирование базы данных</a>",
 "qUCEEitsU55iAVyGuuab-M":"<a href=\"guide/language.html#argument-types\">Типы аргументов</a>",
 "qUgk6Izi1VexVVESM0O_m8":"<a href=\"guide/http.html#etags\">ETag</a>",
 "qYbSyEjFuQNQNScbZk4rYl":"<a href=\"guide/language.html#one-line-if\">Однострочный if</a>",
@@ -901,5 +902,6 @@
 "z_-tL1oEJ0H5D8lOglmf9i":"<a href=\"guide/stylesheets.html#sass\">Sass</a>",
 "za_1lSxy8rA4USqMZClide":"<a href=\"guide/language.html#throw-with-a-value-and-a-cause\">Генерация ошибки со значением и причиной</a>",
 "ztq04z1Nayz-FNUxGl1IxG":"<a href=\"guide/web.html#saving-edits-to-a-model\">Сохранение изменений модели</a>",
-"zw1Iun0EuEXhQcQISB7lUB":"<a href=\"guide/data.html#scopes\">Области видимости</a>"
+"zw1Iun0EuEXhQcQISB7lUB":"<a href=\"guide/data.html#scopes\">Области видимости</a>",
+"zydY5CRTgDpGxHySPgu6UB":"<a href=\"guide/storage.html#a-bucket-beside-the-project\">Бакет рядом с проектом</a>"
 }

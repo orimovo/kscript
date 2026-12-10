@@ -496,7 +496,7 @@ public class ScaffolderTests
         Assert.Contains("kscript make deploy", Make(web, "deploy", "--help").Out);
         var dry = Make(web, "deploy", "--dry-run").Out;
         Assert.Contains("Would create environments/production.kscript", dry);
-        Assert.Contains("Would install the providers it uses: docker, server, mysql", dry);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, mysql, backups", dry);
         Assert.False(File.Exists(Path.Combine(site.Root, "environments", "production.kscript")));
 
         var made = Make(web, "deploy");
@@ -508,13 +508,17 @@ public class ScaffolderTests
         Assert.Contains("in: Docker(image: @env('DEPLOY_IMAGE'), read_only, memory: '256m'),", environment);
         Assert.Contains("port: 4820,", environment);
         Assert.Contains("->check(path: '/_health')", environment);
+        Assert.Contains("Caddy(domains: [@env('DEPLOY_DOMAIN')], email: @env('DEPLOY_EMAIL'))", environment);
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "caddy", "caddy.kscript")));
         Assert.Contains("->deploy(to: Server(", environment);
         Assert.Matches(@"folder: '/opt/[a-z0-9-]+',", environment);
-        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD'))", environment);
+        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD')),\n      Backups\n", environment);
+        Assert.Contains("/// MySQL is backed up before each deploy and every day", environment);
         Assert.Contains("'DATABASE_PASSWORD'", environment);
         Assert.DoesNotContain("Dockerfile", string.Join(" ", Directory.GetFiles(site.Root)));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "server", "server.kscript")));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "mysql", "mysql.kscript")));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "backups", "backups.kscript")));
 
         // There already: replaced only with --force.
         File.WriteAllText(Path.Combine(site.Root, "environments", "production.kscript"), "mine");
@@ -552,6 +556,84 @@ public class ScaffolderTests
         var wrong = Make(site.Root, "deploy", "--to", "heroku");
         Assert.NotEqual(0, wrong.Code);
         Assert.Contains("server, fly, kubernetes, systemd", wrong.Err);
+    }
+
+    [Theory]
+    [InlineData("redis", "Redis(password: @env('REDIS_PASSWORD'))", "REDIS_PASSWORD")]
+    [InlineData("valkey", "Valkey(password: @env('VALKEY_PASSWORD'))", "VALKEY_PASSWORD")]
+    public void DeployKitPutsRedisOrValkeyBesideTheProject(string server, string provides, string variable)
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"postgres","database":"shop","username":"app","password":"secret"}}}}}
+            """));
+        // The flag never takes the next word: --dir after it is still the project's folder.
+        var dry = Make(site.Root, "deploy", "--" + server, "--dry-run");
+        Assert.Equal(0, dry.Code);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, postgres, backups, " + server, dry.Out);
+        Assert.Contains(variable, dry.Out);
+
+        var (text, providers, variables) = KScript.Scaffolding.DeployMaker.Render("Shop", "shop", File.ReadAllText(Path.Combine(site.Root, "kscript.json")), 4820, "server", server);
+        Assert.Contains(provides, text);
+        Assert.Contains("beside PostgreSQL and " + (server == "redis" ? "Redis" : "Valkey"), text);
+        Assert.Equal(server, providers[^1]);
+        Assert.Equal(variable, variables[^1]);
+        // Without the flag there is no server beside it.
+        Assert.DoesNotContain("Redis(", KScript.Scaffolding.DeployMaker.Render("Shop", "shop", null, 4820).Text);
+
+        var both = Make(site.Root, "deploy", "--redis", "--valkey");
+        Assert.NotEqual(0, both.Code);
+        Assert.Contains("give one", both.Err);
+        var fly = Make(site.Root, "deploy", "--to", "fly", "--" + server);
+        Assert.NotEqual(0, fly.Code);
+        Assert.Contains("fly redis create", fly.Err);
+    }
+
+    [Fact]
+    public void A_bucket_on_the_projects_own_server_gets_rustfs_beside_it()
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"storage":{"s3":{"endpoint":"http://localhost:9000","key":"kscript","secret":"kscript-secret","bucket":"photos"}}}}
+            """));
+        Assert.Contains("Would install the providers it uses: docker, rustfs", Make(site.Root, "docker", "--dry-run").Out);
+        Assert.Equal(0, Make(site.Root, "docker").Code);
+        Assert.Contains("->provide([RustFS(bucket: 'photos')])", Read(site, "environments/docker.kscript"));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "rustfs", "rustfs.kscript")));
+
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
+        Assert.Equal(0, Make(site.Root, "deploy").Code);
+        string production = Read(site, "environments/production.kscript");
+        Assert.Contains("RustFS(bucket: 'photos', secret: @env('S3_SECRET'))", production);
+        Assert.Contains("'S3_SECRET'", production);
+
+        // Fly runs the project only, so the bucket there is a hosted one, found from the deploy's environment.
+        Assert.Equal(0, Make(site.Root, "deploy", "--to", "fly", "--force").Code);
+        string fly = Read(site, "environments/production.kscript");
+        Assert.DoesNotContain("RustFS", fly);
+        Assert.Contains("endpoint: @env('AWS_ENDPOINT_URL_S3')", fly);
+        Assert.Contains("'AWS_ENDPOINT_URL_S3'", fly);
+    }
+
+    [Fact]
+    public void A_bucket_on_aws_takes_its_key_from_the_deploys_environment()
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"postgres","database":"shop"}}},
+                       "storage":{"s3":{"region":"eu-west-2","bucket":"shop-files"}}}}
+            """));
+        Assert.Equal(0, Make(site.Root, "docker").Code);
+        Assert.DoesNotContain("RustFS", Read(site, "environments/docker.kscript"));
+        var deploy = Make(site.Root, "deploy");
+        Assert.Equal(0, deploy.Code);
+        Assert.DoesNotContain("rustfs", deploy.Out);
+        string production = Read(site, "environments/production.kscript");
+        Assert.DoesNotContain("RustFS", production);
+        Assert.Contains("key: @env('AWS_ACCESS_KEY_ID')", production);
+        Assert.Contains("secret: @env('AWS_SECRET_ACCESS_KEY')", production);
+        Assert.Contains("'AWS_ACCESS_KEY_ID'", production);
+        Assert.Contains("'AWS_SECRET_ACCESS_KEY'", production);
     }
 
     [Fact]
