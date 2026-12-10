@@ -35,6 +35,10 @@ namespace KScript.Http
         private volatile RouteTable cached;
         private long nextCheck;
         private Dictionary<string, DateTime> stamps;
+
+        // The error the route files last failed to load with, until they change: every request gets it meanwhile,
+        // rather than some getting the routes from before the change (their old answers, or a 404 for a new route).
+        private volatile System.Runtime.ExceptionServices.ExceptionDispatchInfo loadFailure;
         private readonly Dictionary<string, (DateTime Start, int Count)> throttle = new Dictionary<string, (DateTime, int)>(StringComparer.Ordinal);
         private DateTime throttlePruned;
         private double longestThrottle;
@@ -234,7 +238,11 @@ namespace KScript.Http
             // In production the files are looked at again at most once a second, as PHP's opcache does by default:
             // looking at every file on every request costs more than the request.
             RouteTable known = cached;
-            if (Production && known != null && System.Environment.TickCount64 < nextCheck) return known;
+            if (Production && (known != null || loadFailure != null) && System.Environment.TickCount64 < nextCheck)
+            {
+                loadFailure?.Throw();
+                return known;
+            }
             lock (gate)
             {
                 nextCheck = System.Environment.TickCount64 + 1000;
@@ -246,14 +254,23 @@ namespace KScript.Http
                     try
                     {
                         cached = LoadRoutes();
+                        loadFailure = null;
+                    }
+                    catch (Exception ex)
+                    {
+                        // Until the files change again (see stamps, kept below), every request gets this error.
+                        loadFailure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+                        cached = null;
+                        throw;
                     }
                     finally
                     {
                         DependencyTrace.Current = outer;
                         outer?.AddAll(reached);
+                        stamps = Files.Select(f => f.Path).Concat(reached.Files.Keys).Distinct(StringComparer.Ordinal).ToDictionary(p => p, Stamp, StringComparer.Ordinal);
                     }
-                    stamps = Files.Select(f => f.Path).Concat(reached.Files.Keys).Distinct(StringComparer.Ordinal).ToDictionary(p => p, Stamp, StringComparer.Ordinal);
                 }
+                loadFailure?.Throw();
                 return cached;
             }
         }
