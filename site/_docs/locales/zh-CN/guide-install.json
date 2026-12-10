@@ -184,6 +184,7 @@
 "jhDCZG2aNoSsQYTJPEb_Nt":"在 Linux 和 macOS 上,运行:",
 "kgzLzSHO_yDAQPH3kOvH53":"打开文档。",
 "lFKfIovLePGvXPM38dZ2B_":"一个方法（加引号，这样 shell 不会把 &gt; 当作重定向）",
+"lJxl8gM79Mw2qX0eoPpzVO":"<code>kscript serve</code> 在 JIT 运行时上运行。首次运行时，kscript 会下载与其自身版本对应的运行时，对照发布版的 <code>SHA256SUMS</code> 进行校验，并将其保存在 <code>~/.kscript/runtimes</code> 中（Windows 上为 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>），同时用一行文字说明。之后，运行时会代替它提供服务，参数、文件夹、环境变量和终端都保持不变，因此 Ctrl+C、<code>docker stop</code> 和退出码的行为与之前相同。它的内存占用与已安装的 kscript 一样低：kscript 会给运行时同样的 32 MB 空间，用于在两次垃圾回收之间存放新值；否则运行时会根据处理器缓存来决定这个大小（在某些服务器上可达数百兆字节）。它还会在请求到来时立即让频繁运行的代码变快，因此在负载下启动的服务器几秒内就能达到全速。若无法下载运行时（例如离线，或在你自行构建的 kscript 中），服务器会在已安装的 kscript 中运行，并用一行文字说明原因。",
 "lP6YreVIEwswN8hq-2iPwB":"与任何页面或条目都不匹配的路径会报错，此时不会写入任何内容，因此拼写错误不会意外地留下页面。",
 "lt7KEI5448qM2r--601h-j":"<a href=\"../guide/install/introduction.html\">简介</a>",
 "mGJUy1RZX12Ntjg0RRzIo6":"<code>KSCRIPT_INSTALL</code> 选择安装文件夹。",
