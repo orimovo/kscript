@@ -2,12 +2,12 @@ namespace KScript.Http
 {
     /// <summary>
     /// The named route constraints (<c>int</c>, <c>number</c>, <c>alpha</c>, <c>alnum</c>, <c>slug</c>, <c>uuid</c>)
-    /// checked by hand, each matching exactly what its pattern in <see cref="RoutePattern.NamedConstraints"/>
-    /// matches as <c>^(?:pattern)$</c>: <c>\d</c> takes any Unicode digit, and <c>$</c> also allows one final newline.
+    /// checked by hand, each matching exactly the whole value its pattern in <see cref="RoutePattern.NamedConstraints"/>
+    /// describes: ASCII digits only, and nothing after (not even the final newline a regular expression's <c>$</c> allows).
     /// </summary>
     internal static class NamedMatch
     {
-        /// <summary><c>-?\d+</c></summary>
+        /// <summary><c>-?[0-9]+</c></summary>
         public static bool Int(string text)
         {
             int end = End(text), at = 0;
@@ -15,7 +15,7 @@ namespace KScript.Http
             return Digits(text, ref at, end) && at == end;
         }
 
-        /// <summary><c>-?\d+(\.\d+)?</c></summary>
+        /// <summary><c>-?[0-9]+(\.[0-9]+)?</c></summary>
         public static bool Number(string text)
         {
             int end = End(text), at = 0;
@@ -77,14 +77,13 @@ namespace KScript.Http
             return true;
         }
 
-        // Where the value ends for $: before one final newline, as a regular expression without Multiline allows.
-        private static int End(string text) => text.Length > 0 && text[^1] == '\n' ? text.Length - 1 : text.Length;
+        private static int End(string text) => text.Length;
 
-        // One or more \d (Unicode decimal digits, as .NET's \d without ECMAScript).
+        // One or more ASCII digits.
         private static bool Digits(string text, ref int at, int end)
         {
             int start = at;
-            while (at < end && char.IsDigit(text[at])) at++;
+            while (at < end && char.IsAsciiDigit(text[at])) at++;
             return at > start;
         }
     }
