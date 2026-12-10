@@ -184,7 +184,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         (code, output, err) = Make(parent.Root, "live-shop", "--template", "api", "--db", "postgres", "--deploy");
         Assert.True(code == 0, err);
         string live = File.ReadAllText(Path.Combine(parent.Root, "live-shop", "environments", "production.kscript"));
-        Assert.Contains("/// Live Shop, live on a server that has Docker, beside PostgreSQL.", live);
+        Assert.Contains("/// Live Shop, live on a server that has Docker, beside PostgreSQL, behind\n/// Caddy, which answers HTTPS on its domain and renews the certificate.", live);
         Assert.Contains("name: 'live-shop-web',", live);
         Assert.Contains("folder: '/opt/live-shop',", live);
         Assert.True(File.Exists(Path.Combine(parent.Root, "live-shop", "providers", "server", "server.kscript")));
