@@ -55,6 +55,7 @@
 "WuTAHWUyMw0PUI_3w6hXq-":"<a href=\"../../guide/redis/moving-stores-from-the-config.html\">Déplacer les stockages depuis la config</a>",
 "Y_d3KiVlWRfblXrC3KjraQ":"<code>kscript.json</code> indique où vivent le cache, la file et les sessions à chaque exécution. La config peut plutôt les déplacer pour un environnement : <code>cache.store</code>, <code>queue.default</code> et <code>auth.sessions</code> dans la config l'emportent sur <code>kscript.json</code>. Mettez-les dans <code>kscript.production.json</code>, renvoyez-les depuis <code>config.kscript</code>, ou laissez un <a href=\"../../guide/environments.html\">environnement d'exécution</a> les définir :",
 "ZIZIiFys-YmWgfQl7Ogb0j":"<a href=\"#sessions\">Sessions</a>",
+"ZaN9b5z3VPWqJUz9lvaDcQ":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>Précédent</span>Dans un environnement d'exécution</a><a class=\"next\" href=\"../../guide/search.html\"><span>Suivant</span>Recherche : KScript.Search</a>",
 "Zt1QUFD3naANmFTFhAo2fN":"<a href=\"../../guide/redis/queues.html\" aria-current=\"page\">Files d'attente</a>",
 "aP7_Pu0tei-RnvQnwuECWg":"<a class=\"prev\" href=\"../../guide/redis/introduction.html\"><span>Précédent</span>Introduction</a><a class=\"next\" href=\"../../guide/redis/the-cache.html\"><span>Suivant</span>Le cache</a>",
 "acY0rBSwWzCRhme8-yZ5_-":"<a href=\"../guide/redis/introduction.html\">Introduction</a>",

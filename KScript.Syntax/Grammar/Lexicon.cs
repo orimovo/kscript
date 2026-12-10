@@ -325,6 +325,9 @@ namespace KScript.Syntax.Grammar
             new("index", ModelSettingForm.List, Inherited: true),
             new("hidden", ModelSettingForm.List, Inherited: true),
             new("guarded", ModelSettingForm.List, Inherited: true),
+            new("searchable", ModelSettingForm.List, Inherited: true),
+            new("filterable", ModelSettingForm.List, Inherited: true),
+            new("sortable", ModelSettingForm.List, Inherited: true),
             new("mixin", ModelSettingForm.Flag),
             new("auto_create", ModelSettingForm.Flag),
         };

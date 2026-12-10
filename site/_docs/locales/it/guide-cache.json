@@ -72,6 +72,7 @@
 "ktPGx4ksJYlf8DVoyvug48":"<a href=\"../guide/cache/time-limits.html\">Limiti di tempo</a>",
 "l9tPZW45qgAzHaTVzwj54v":"Ogni lock è conservato sotto <code>lock:</code> e la sua chiave, con un token noto solo al suo detentore, quindi solo il detentore può rilasciarlo. Un archivio in memoria applica il lock all'interno di un singolo processo, quello su file tra processi su una stessa macchina, e quello su database tra tutti i server che usano il database.",
 "lQf3yyyYNk8BpO8qOTUax7":"<code>@cache(redis)</code> tiene i valori in un <a href=\"../../guide/redis.html\">server Redis o Valkey</a>, così tutti i server che lo usano li condividono, e il server fa scadere da solo ogni valore in tempo:",
+"ldXi7XtdaXM8IWFuvwWpJH":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Precedente</span>Limiti di tempo</a><a class=\"next\" href=\"../../guide/search.html\"><span>Successivo</span>Ricerca: KScript.Search</a>",
 "lzJ8JowDC3bXSaNJo7KyU9":"<a href=\"../../guide/cache/introduction.html\" aria-current=\"page\">Introduzione</a>",
 "mKDnCuHpx2M8-4-imr9zua":"<a class=\"prev\" href=\"../guide/storage/where-storage-works.html\"><span>Precedente</span>Dove funziona l'archiviazione</a><a class=\"next\" href=\"../guide/cache/introduction.html\"><span>Successivo</span>Introduzione</a>",
 "mVSKXso4h5KFF6rSQjBQvi":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Precedente</span>Limiti di tempo</a><a class=\"next\" href=\"../../guide/data.html\"><span>Successivo</span>Database: KScript.Data</a>",

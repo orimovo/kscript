@@ -1,0 +1,9 @@
+import KScript.Search
+import "../models/book.kscript"
+
+$found = Book->search('dune')->where(genre: 'sf')->order_by(year: desc)->get()
+echo $found->first()?.title
+
+$shelf = @search('shelf', filterable: [genre])
+$shelf->add({ id: 1, title: 'Emma', genre: 'classic' })
+echo $shelf->search('emma')->count()

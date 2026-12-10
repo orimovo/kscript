@@ -42,6 +42,7 @@
 "PzMwQPTF7Ll0kpJXsap5ZM":"<code>$cache</code>, <code>@cache()</code> без хранилища и <code>@rate_limit()</code> без хранилища используют память, если только <code>cache.store</code> из config не называет другое. Так среда может перенести кэш приложения, не меняя ни строки кода:",
 "QtAG_eyL6uE3w22VQpCM_L":"Учитывает попытку, например неудачный вход, и возвращает, сколько их осталось.",
 "SgWAhaY9CBNK-EsyI7gCmI":"<a href=\"#stores\">Хранилища</a>",
+"TQ2NlaGVaDp6_d0aNy6p6w":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Назад</span>Ограничения по времени</a><a class=\"next\" href=\"../../guide/search.html\"><span>Далее</span>Поиск: KScript.Search</a>",
 "UwuKZ9iy50HiX9H3U-GxHh":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Назад</span>Ограничения по времени</a><a class=\"next\" href=\"../../guide/redis.html\"><span>Далее</span>Redis и Valkey</a>",
 "WZVQ_Rz8x0NkN_2t4Uop52":"<code>remember</code> возвращает значение, сохранённое под ключом. Если его нет или срок его действия истёк, функция вызывается, её результат сохраняется на десять минут, и этот результат и возвращается.",
 "X-oGmfsVrlvscz1qoz-cnY":"Подробности см. в разделе <a href=\"../../guide/http.html#caching-and-etags\">Caching and ETags</a>.",

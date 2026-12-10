@@ -5,7 +5,6 @@
 "0UzVSB3dSt2oQFXbNAcjhY":"Отделяйте интроспекцию от авторизации. Список маршрутов может включать защищённые шаблоны, поэтому код публичной навигации или карты сайта должен сам выбирать, что показывать. Внутреннее устройство обработчиков и расположение файлов оставляйте инструментам разработки.",
 "0bFqOTuxagb-UlmKaXgVAz":"<a href=\"#web-and-http\">Веб и HTTP</a>",
 "0bnXQ5JCJjuKIvpY8JDgBf":"Коллекции и текст · Документация KScript",
-"160OYoTjCs0guSFCw70LCy":"Тестирование",
 "1H4cFe12O0et-wX_fg0Kds":"Используйте <code>@t()</code> для перевода и <code>@locale_path()</code> для локализованных ссылок. Подписи маршрутов могут опираться на оба.",
 "1eY8YyFKbOYslHjnXbLlqO":"<a href=\"../../guide/builtin-api-gaps/web-and-http.html\">Web и HTTP</a>",
 "1jp28harjcVPevyJki1BEE":"Core предоставляет <code>@now()</code>, <code>@today()</code> и <code>@env()</code>. Тесты очереди могут использовать <code>@fake_queue()</code>.",

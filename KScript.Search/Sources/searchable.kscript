@@ -1,0 +1,7 @@
+import KScript.Data
+
+/// Keeps a model's records in a search index: saving a record adds or updates
+/// it there, and deleting it takes it out. Book->search('dune') finds records
+/// by the words in them. The searchable, filterable and sortable options say
+/// which fields are matched, filtered on and sorted by.
+model Searchable(mixin)

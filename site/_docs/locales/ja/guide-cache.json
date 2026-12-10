@@ -47,6 +47,7 @@
 "WCar5t8VRkot4Uck3osGvd":"<code>@cache(file)</code> は、アプリの <code>cache</code> フォルダ内のファイルに各値を保存します（<a href=\"../../guide/storage.html\">アプリフォルダ</a>を参照）。そのため値は実行をまたいで残ります。値は JSON として保存されるため、ファイルストアはマップ、リスト、テキスト、数値、true や false を保持できます:",
 "XDEnCsCuqQFKmj1fl_7HND":"ttl は値を保持する期間で、期間の形式で書きます: 500ms、30s、10m、2h、1d、1w。複数を組み合わせることもできます（1h30m）。数値だけの場合は秒として扱われるため、ttl: 90 は 1 分 30 秒です…",
 "Z-ZMTo2rPSlyL1W47SRlpE":"<a href=\"#rate-limits\">レート制限</a>",
+"ZId3jZuukFBAP2Z4e1GNHO":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>前へ</span>時間制限</a><a class=\"next\" href=\"../../guide/search.html\"><span>次へ</span>検索: KScript.Search</a>",
 "ZQHL2ebev3q3XR1sV-ovfh":"<code>ttl</code> は値を保持する期間で、期間の形式で書きます: <code>500ms</code>、<code>30s</code>、<code>10m</code>、<code>2h</code>、<code>1d</code>、<code>1w</code>。複数を組み合わせることもできます（<code>1h30m</code>）。数値だけの場合は秒として扱われるため、<code>ttl: 90</code> は 1 分 30 秒です。<code>ttl</code> を指定しない場合、値は削除するか、ストアをクリアするまで保持されます。",
 "Zp6PaHT0gjIkdjzJIKJWyM":"ストアに名前を付けると、そのキーを他のストアのキーと分けられます: <code>@cache(file, name: 'weather')</code>。ストアはそれぞれのアプリにも属するため、2 つのアプリが互いのキーを見ることはありません。<code>@cache(memory)</code> は <code>$cache</code> と同じストアです。",
 "_HSdmz3YeB6CmUivE8OM_d":"<a href=\"../../guide/cache/introduction.html\">はじめに</a>",

@@ -1000,6 +1000,11 @@ namespace KScript
                 return KScript.Databases.DbCommand.Run(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
             }
 
+            if (args[0] == "search")
+            {
+                return KScript.Searching.SearchCommand.Run(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
+            }
+
             if (args[0] == "queue")
             {
                 return KScript.Queueing.QueueCommand.RunQueue(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);

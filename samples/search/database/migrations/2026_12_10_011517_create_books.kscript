@@ -1,0 +1,13 @@
+// Written by kscript db diff from the models. Read it, change it if you need
+// to, then run kscript db migrate.
+import KScript.Data
+
+Migration {
+  CreateTable(name: 'books') {
+    Field(name: 'id', type: int, key, auto)
+    Field(name: 'title', type: string, max: 200)
+    Field(name: 'author', type: string, max: 120)
+    Field(name: 'genre', type: enum, values: [fiction, science, history])
+    Field(name: 'year', type: int)
+  }
+}
