@@ -1,0 +1,40 @@
+name: Verify recursive calls on Intel macOS
+on:
+  push:
+    branches: ['perf/probe-intel-fib-final-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    env:
+      RID: osx-x64
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/bench-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+      - name: Publish the final native CLI
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(dotnet --version)" = 10.0.405
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o cpu-lean
+      - name: Check recursive calls in 101 interleaved fresh processes per runtime
+        run: |
+          mkdir result
+          python benchmarks/run.py --kscript kscript=./cpu-lean/KScriptLean --languages node --only fib --runs 101 --seed 6501 --resources --report result/fib.json | tee result/summary.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: intel-fib-final
+          path: result/
