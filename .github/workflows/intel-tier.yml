@@ -1,0 +1,41 @@
+name: Intel macOS numeric code generation
+on:
+  push:
+    branches: ['perf/probe-intel-tier-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-15-intel
+    timeout-minutes: 32
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/probe-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+      - name: Build native x64 and time fresh processes
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(sysctl -in sysctl.proc_translated || true)" != 1
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r osx-x64 -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o candidate
+          mkdir result
+          python benchmarks/intel-tier.py "$PWD/candidate/KScriptLean" result/tier.json | tee result/tier.txt
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: intel-tier
+          path: result/
+      - name: Check emitted execution, fallback and step limits
+        run: dotnet test KScript.Tests -c Release --filter FullyQualifiedName~NativeCodeTests

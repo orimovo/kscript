@@ -353,7 +353,7 @@ public class NativeCodeTests
     [Fact]
     public void FibRunsAsMachineCode()
     {
-        if (!FastBlocks.Native.On) return;
+        Assert.True(FastBlocks.Native.On);
         long before = Interlocked.Read(ref FastBlocks.Native.Runs);
         // Where the JIT is there, Full compiles to expression trees instead: Regions keeps the typed tier.
         var result = Run("""
@@ -370,7 +370,7 @@ public class NativeCodeTests
     [Fact]
     public void ASumLoopRunsAsMachineCode()
     {
-        if (!FastBlocks.Native.On) return;
+        Assert.True(FastBlocks.Native.On);
         long before = Interlocked.Read(ref FastBlocks.Native.Runs);
         var result = Run("""
             $total = 0
