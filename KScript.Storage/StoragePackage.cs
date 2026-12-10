@@ -229,7 +229,7 @@ namespace KScript.Storage
     {
         public override string Name => "KScript.Storage";
 
-        public override string Description => "App folders for config, data, cache, state and logs, in the right place on each platform.";
+        public override string Description => "App folders for config, data, cache, state and logs, in the right place on each platform, and buckets on S3-compatible servers (AWS S3, MinIO).";
 
         /// <summary>The app's name for a call: the app argument, else the script's project or name.</summary>
         public static string AppName(CallContext c, int appArgument)
@@ -246,6 +246,19 @@ namespace KScript.Storage
             return new StorageFolder(app, kind, AppFolders.Folder(app, kind));
         }
 
+        /// <summary>The bucket a call names (or the config's), made first when create is passed and it isn't there.</summary>
+        public static Buckets.Bucket Bucket(CallContext c, int nameArgument, int createArgument)
+        {
+            string name = c.Has(nameArgument) && c.Arg(nameArgument) != null ? c.Str(nameArgument) : null;
+            var client = new Buckets.S3Client(Buckets.S3Settings.For(c, name));
+            if (c.Bool(createArgument) && !client.BucketExists())
+            {
+                c.Host.CheckWrite("@bucket(create)");
+                client.CreateBucket();
+            }
+            return new Buckets.Bucket(client, string.Empty);
+        }
+
         protected override void Register(PackageBuilder p)
         {
             foreach (var f in StorageFolder.Fields)
@@ -253,7 +266,16 @@ namespace KScript.Storage
             foreach (var m in StorageFolder.Methods)
                 p.Method(KType.Storage, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((StorageFolder)t).Invoke(c, m.Name, out object r) ? r : null);
 
+            foreach (var f in Buckets.Bucket.Fields)
+                p.Field(KType.Bucket, f.Name, f.Type, f.Description);
+            foreach (var m in Buckets.Bucket.Methods)
+                p.Method(KType.Bucket, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((Buckets.Bucket)t).Invoke(c, m.Name, out object r) ? r : null);
+
             p.Requires("KScript.IO");
+            p.Command("bucket", "name?, create?: bool",
+                "A bucket on an S3-compatible server: AWS S3, MinIO, Cloudflare R2 and the like. The server and its key come from storage.s3 in the project's config (endpoint, region, key, secret, bucket), else the AWS_* variables. name picks another bucket on the same server; create makes the bucket when it isn't there.",
+                KType.Bucket, c => Bucket(c, 0, 1),
+                "<do>@bucket()->write('notes/today.txt', 'Buy milk')</do>\n<echo>{ @bucket()->read('notes/today.txt') }</echo>");
             p.Command("storage", "kind?: config|data|cache|state|logs, app?",
                 "One of the app's folders, in the right place for this platform: config (settings), data (the app's files), cache (files that can be made again), state (history, recent files) or logs. The default is data. The app is app.name in kscript.json, else the script's name.",
                 KType.Storage, c => Folder(c, 0, 1),
@@ -279,7 +301,17 @@ namespace KScript.Storage
                 ("storage->clear", "<echo>{ @storage(cache)->clear() } files removed</echo>"),
                 ("storage->file", "<do>@storage(data)->write('notes.txt', 'Buy milk')</do>\n<echo>{ @storage(data)->file('notes.txt').size } bytes</echo>"),
                 ("storage->move", "<do>@storage(data)->write('draft.txt', 'hi'); @storage(data)->move('draft.txt', 'final.txt')</do>\n<echo>{ @storage(data)->exists('final.txt') }</echo>"),
-                ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"));
+                ("storage->copy", "<do>@storage(data)->write('a.txt', 'hi'); @storage(data)->copy('a.txt', 'b.txt', overwrite)</do>\n<echo>{ @storage(data)->read('b.txt') }</echo>"),
+                ("bucket->exists", "<echo>{ @bucket()->exists('reports/june.pdf') }</echo>"),
+                ("bucket->read", "<!-- '' until notes.txt is written -->\n<echo>{ @bucket()->read('notes.txt', default: '') }</echo>"),
+                ("bucket->write", "<!-- a map written to settings.json is written as JSON -->\n<do>@bucket()->write('settings.json', { theme: 'dark' })</do>"),
+                ("bucket->delete", "<echo>{ @bucket()->delete('drafts') }</echo>"),
+                ("bucket->list", "<for each=\"name\" in=\"@bucket()->list('*.pdf', recursive)\"><echo>{ $name }</echo></for>"),
+                ("bucket->copy", "<do>@bucket()->copy('avatars/ann.png', 'backups/ann.png', overwrite)</do>"),
+                ("bucket->move", "<do>@bucket()->move('uploads/new.png', 'avatars/ann.png')</do>"),
+                ("bucket->folder", "<let name=\"avatars\" value=\"@bucket()->folder('avatars')\" />\n<echo>{ $avatars->list() }</echo>"),
+                ("bucket->clear", "<echo>{ @bucket()->folder('thumbnails')->clear() } objects removed</echo>"),
+                ("bucket->url", "<echo>{ @bucket()->url('reports/june.pdf', expires: 1h) }</echo>"));
         }
     }
 }

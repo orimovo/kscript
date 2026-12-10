@@ -108,13 +108,12 @@ public class MethodGuideTests
             // A fence marked file=path, of any language, is a file of the project the examples run in, such as a page
             // that @visit() opens. It is written before each example runs, and isn't run itself. One in the guide's
             // introduction is there for every section's examples.
-            var files = ProjectFile.Matches(guide.Intro + "\n" + section).Cast<Match>().Select(f => (Path: f.Groups[2].Value, Text: f.Groups[3].Value)).ToList();
+            var files = ProjectFile.Matches(guide.Intro + "\n" + section).Cast<Match>().Select(f => (Path: f.Groups[2].Value, Text: StandIn(type, f.Groups[3].Value))).ToList();
             foreach (Match fence in Fence.Matches(section))
             {
                 if (fence.Groups[0].Value.Split('\n')[0].Contains(" file=", StringComparison.Ordinal)) continue;
                 (string code, List<string> lines) = Claims(fence.Groups[2].Value);
-                // Examples for a local JSON Lines service talk to port 8765: an echo service stands in for it.
-                if (type.StartsWith("loopback_json", StringComparison.Ordinal)) code = code.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                code = StandIn(type, code);
                 // Each example runs in a folder of its own, app folders included, and as an app of its own (the app is
                 // named after the script), so the files, databases, memory queues and caches it makes don't meet
                 // another's or the computer's own. KScript.Tests runs one test at a time, so the variable
@@ -153,16 +152,26 @@ public class MethodGuideTests
             if (guide == null) continue;
             foreach ((string name, string section) in guide.Sections)
             {
-                var files = ProjectFile.Matches(guide.Intro + "\n" + section).Cast<Match>().Select(f => (Path: f.Groups[2].Value, Text: f.Groups[3].Value)).ToList();
+                var files = ProjectFile.Matches(guide.Intro + "\n" + section).Cast<Match>().Select(f => (Path: f.Groups[2].Value, Text: StandIn(type, f.Groups[3].Value))).ToList();
                 foreach (Match fence in Fence.Matches(section))
                 {
                     if (fence.Groups[0].Value.Split('\n')[0].Contains(" file=", StringComparison.Ordinal)) continue;
-                    string code = fence.Groups[2].Value;
-                    if (type.StartsWith("loopback_json", StringComparison.Ordinal)) code = code.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                    string code = StandIn(type, fence.Groups[2].Value);
                     yield return (type, name, code, files);
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The example with the services it talks to swapped for local stand-ins: an echo service for a local JSON Lines
+    /// service on port 8765, and <see cref="FakeS3"/> for MinIO at localhost:9000 (with its uploads bucket, empty).
+    /// </summary>
+    private static string StandIn(string type, string text)
+    {
+        if (type.StartsWith("loopback_json", StringComparison.Ordinal)) return text.Replace("8765", EchoService.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        if (type == KScript.Metadata.KType.Bucket) return text.Replace(FakeS3.DocsEndpoint, FakeS3.Shared.Value.Endpoint, StringComparison.Ordinal);
+        return text;
     }
 
     /// <summary>Runs one example as <see cref="Every_example_gives_what_its_comments_say"/> does: in a folder and app of its own.</summary>
@@ -179,6 +188,7 @@ public class MethodGuideTests
         }
         string storage = Environment.GetEnvironmentVariable(AppFolders.RootVariable);
         Environment.SetEnvironmentVariable(AppFolders.RootVariable, Path.Combine(folder, "apps"));
+        if (FakeS3.Shared.IsValueCreated) FakeS3.Shared.Value.Reset();
         try
         {
             return ScriptRunner.Run(code, path: Path.Combine(folder, $"guide-{id}.kscript"));

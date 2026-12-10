@@ -122,10 +122,11 @@ A key in square brackets is worked out when the map is made, so a map can be key
 ```kscript
 $name = 'ada'
 $scores = { [$name]: 3, bob: 2 }     // { ada: 3, bob: 2 } because [$name] is the value of $name
-$doubled = { ["{$name}-2"]: 6 }      // { 'ada-2': 6 } because any expression can be the key
+$doubled = { [$name + '-2']: 6 }    // { 'ada-2': 6 } because any expression can be the key
+$labels = { "{$name}-2": 6 }         // { 'ada-2': 6 } because a double-quoted key fills in its values
 ```
 
-The key is turned into text, as every map key is, and a key that is null stops the script with a `Null` error.
+A double-quoted key fills in its `{ }` values as any double-quoted text does, so it is worked out when the map is made too. The key is turned into text, as every map key is, and a key that is null stops the script with a `Null` error.
 
 ## Splitting a list: split
 

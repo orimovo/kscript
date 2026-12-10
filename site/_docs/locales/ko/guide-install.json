@@ -237,6 +237,7 @@
 "yFnfez7IZIqHj8jR1T2-23":"<a href=\"../../guide/install/installing.html\">설치</a>",
 "yTHEUUA_johq7NTNdSugxO":"<a href=\"../guide/install/editor-support.html\">편집기 지원</a>",
 "yfc0i1w07UG7eQDpaSXKHs":"모든 명령이 이제 KScript 0.66.0을 실행해요.",
+"yix7voe5Gx-FFwKhoY0-fR":"<code>kscript serve</code>은 JIT 런타임에서 실행됩니다. 처음에는 kscript가 자기 버전에 맞는 런타임을 내려받아 릴리스의 <code>SHA256SUMS</code>와 대조한 뒤 <code>~/.kscript/runtimes</code>에 보관합니다(Windows에서는 <code>%LOCALAPPDATA%\\kscript\\runtimes</code>). 이 과정은 한 줄로 알려 줍니다. 그다음부터는 런타임이 같은 인수, 폴더, 환경, 터미널로 대신 서빙하므로 Ctrl+C, <code>docker stop</code>, 종료 코드가 이전과 같이 동작합니다. 메모리도 설치된 kscript만큼 낮게 유지합니다. kscript는 런타임에 가비지 컬렉션 사이에 새 값을 둘 공간으로 같은 32MB를 줍니다. 그러지 않으면 런타임은 이 크기를 프로세서 캐시에 맞춰 정합니다(일부 서버에서는 수백 메가바이트). 또한 요청이 들어오는 즉시 자주 실행되는 코드를 빠르게 만들므로, 부하가 걸린 상태로 시작한 서버도 몇 초 안에 최대 속도에 도달합니다. 오프라인이거나 직접 빌드한 kscript처럼 런타임을 내려받을 수 없으면, 서버는 설치된 kscript에서 실행되고 그 이유를 한 줄로 알려 줍니다.",
 "yk7Ms2K_-9F4H8fam0MmuS":"KScript는 <code>kscript</code>이라는 하나의 프로그램으로, 스크립트를 실행하고, 사이트를 제공하고, 코드를 검사하고, 앱을 빌드합니다. 네이티브 프로그램이라 미리 다른 것을 설치할 필요가 없습니다. 설치 스크립트가 컴퓨터에 맞는 빌드를 골라 PATH에 넣어 줍니다.",
 "yxv2km86ZXvsvh6WmXkPOY":"문서 읽기",
 "zZWVdc9IfGmHiwl0NntjXo":"<code>KSCRIPT_USE</code>은(는) 다른 설정을 바꾸지 않고 특정 버전으로 명령을 실행해요. 프로젝트 설정과 컴퓨터 설정보다 우선하므로, CI에서 여러 릴리스에 대해 프로젝트를 테스트하는 데 적합해요:",

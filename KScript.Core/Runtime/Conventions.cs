@@ -156,6 +156,7 @@ namespace KScript.Runtime
             // Actions.
             ["cache->clear"] = "removes every key",
             ["storage->clear"] = "deletes every file",
+            ["bucket->clear"] = "deletes every object",
             ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",

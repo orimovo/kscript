@@ -6,6 +6,13 @@ describe(name: 'Computed map keys') {
     expect({ ["{$name}-2"]: 6 }, same: { 'ada-2': 6 })
   }
 
+  test(name: 'a double-quoted key fills in its values like any double-quoted text') {
+    $host = 'ghcr.io'
+    $logins = { "{$host}": 'ada', 'plain': 'bob' }
+    expect($logins, same: { 'ghcr.io': 'ada', plain: 'bob' })
+    expect({ "{$host}/{1 + 1}": 1 }->keys(), same: ['ghcr.io/2'])
+  }
+
   test(name: 'a number key becomes text, as every map key is') {
     expect({ [1 + 1]: 'two' }->keys(), same: ['2'])
   }
