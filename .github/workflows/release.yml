@@ -150,6 +150,8 @@ jobs:
           printf "import KScript.Markdown\nfn highlighted(text: string): bool => \$text->highlight()->contains('hl-num')\n" > render.kscript
           printf '%s\n' 'import "render.kscript"' "echo @highlighted('echo 42')" > use-markdown.kscript
           ./dist/kscript${{ matrix.ext }} use-markdown.kscript | tr -d '\r' | grep -Fx true
+          printf '%s\n' "try { echo 'echo 42'->highlight() } catch err { echo \$err.type }" > unimported-highlight.kscript
+          ./dist/kscript${{ matrix.ext }} unimported-highlight.kscript | tr -d '\r' | grep -Fx Import
           if [[ "${{ matrix.rid }}" == osx-* ]]; then
             # An older updater probes the binary before extracting its companions.
             mkdir standalone && cp dist/kscript standalone/
