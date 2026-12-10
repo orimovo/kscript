@@ -493,7 +493,7 @@ public sealed class SearchServerTests : DataFixture
 
     private readonly string prefix = "t" + Guid.NewGuid().ToString("N").Substring(0, 8) + "_";
 
-    private string[] Lines(string code)
+    private new string[] Lines(string code)
     {
         string key = Environment.GetEnvironmentVariable("KSCRIPT_TEST_MEILISEARCH_KEY");
         FileOf("kscript.json", "{ \"name\": \"search-server\", \"config\": { \"search\": { \"url\": \"" + Url + "\", \"prefix\": \"" + prefix + "\""
