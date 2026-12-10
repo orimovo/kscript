@@ -360,6 +360,54 @@ public class TextMapAndJsonSpeedTests
         Assert.NotNull(Same("echo null->split(',')[0]").Error);
     }
 
+    [Theory]
+    [InlineData("abc", "ABC", "abc")]
+    [InlineData("abc", "abc", "ABC")]
+    [InlineData("éΣςſİ", "ΣΣ", "é")]
+    [InlineData("Kx🙂", "K", "k")]
+    [InlineData("xyz", "", "missing")]
+    public void ChainedCaseSearchMatchesInvariantCasing(string suffix, string upperNeedle, string lowerNeedle)
+    {
+        string source = new string('q', 300) + suffix;
+        bool upper = source.ToUpperInvariant().Contains(upperNeedle, StringComparison.Ordinal);
+        bool lower = source.ToLowerInvariant().Contains(lowerNeedle, StringComparison.Ordinal);
+        Expect($$"""
+            $source = '{{source}}'
+            echo $source->upper()->contains('{{upperNeedle}}')
+            echo $source->lower()->contains('{{lowerNeedle}}')
+            """, $"{(upper ? "true" : "false")}\n{(lower ? "true" : "false")}\n");
+    }
+
+    [Fact]
+    public void TrimmedSplitsKeepEmptyFieldsAndOwnTheirList()
+    {
+        string repeated = string.Concat(Enumerable.Repeat("é||🙂||||", 100));
+        Expect($$"""
+            $source = '  {{repeated}} '
+            $empty = ' '->repeat(300)
+            $words = $source->trim()->split('||')
+            $saved = $words
+            $words[0] = 'changed'
+            echo "{ $words->count() }:{ $saved[0] }:{ $words[0] }:{ $words[1] }:{ $words[2] }"
+            echo $source->trim()->split('')->count()
+            echo $empty->trim()->split('|')->count()
+            """, "301:é:changed:🙂:\n1\n1\n");
+    }
+
+    [Fact]
+    public void StringChainsHonorMethodOverridesOnEitherReceiver()
+    {
+        Expect("""
+            extend string {
+              override fn trim() => 'a|b'
+              override fn contains(needle) => false
+            }
+            $source = 'xyz'->repeat(150)
+            echo $source->trim()->split('|')->join(',')
+            echo $source->upper()->contains('XYZ')
+            """, "a,b\nfalse\n");
+    }
+
     [Fact]
     public void IndexedSplitHonorsCustomMethodsAndRecordOwnership()
     {
