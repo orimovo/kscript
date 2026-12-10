@@ -243,6 +243,40 @@ public sealed class LeanServerTests
         Assert.DoesNotContain("Hello", answer);
     }
 
+    [Theory]
+    [InlineData("evil.example/path")]
+    [InlineData("user@evil.example")]
+    [InlineData("a b")]
+    [InlineData("evil.example?x")]
+    [InlineData("evil.example#x")]
+    [InlineData("caf\u00e9.example")]
+    public async Task A_host_header_a_url_couldnt_hold_is_refused(string host)
+    {
+        string answer = await Exchange(Hello, $"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
+    }
+
+    [Theory]
+    [InlineData("example.com")]
+    [InlineData("example.com:8080")]
+    [InlineData("127.0.0.1:80")]
+    [InlineData("[::1]:8080")]
+    [InlineData("")]
+    public async Task A_host_header_a_url_can_hold_is_answered(string host)
+    {
+        string answer = await Exchange(Hello, $"GET /x HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        Assert.Contains("Hello /x", answer);
+    }
+
+    [Theory]
+    [InlineData("/a%00b")]
+    [InlineData("/files/%ff%fe")]
+    public async Task A_path_with_a_nul_or_that_isnt_utf8_once_decoded_is_refused(string path)
+    {
+        string answer = await Exchange(Hello, $"GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
+    }
+
     [Fact]
     public async Task Headers_past_32_kb_are_refused()
     {
