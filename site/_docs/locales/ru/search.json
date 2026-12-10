@@ -609,6 +609,7 @@
 "7k3UgjWRWgOOo7820L931Z":"Элементы, содержимое которых сохраняется точно как написано, помимо <pre>, <textarea>, <script>, <style> и секций CDATA.",
 "7lW6RV2KEs2WYa6pZp8JsU":"record->is_dirty()",
 "7oMmegdTWWITMdOPsNBz9Y":"Политики, по одной на модель, которые запрашивают @can и @authorize (kscript make policy).",
+"7pso5UWKcbybvm7h2nSEnX":"Бакет рядом с проектом",
 "7pt4hPthr7V9HJ3LNNnmLl":"True, если объект (или папка объектов) есть. Без имени true, если существует сам бакет.",
 "7qxp3nQzXuryjV4w-NZdTy":"Порт SMTP: 587 для STARTTLS, 25 или порт тестового сервера в остальных случаях.",
 "7qz-IiJAfNK7Nu1VSF0K4x":"query->where()",

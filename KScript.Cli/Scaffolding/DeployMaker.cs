@@ -27,8 +27,8 @@ internal static class DeployMaker
     internal static readonly string[] KeyValueServers = { "redis", "valkey" };
 
     /// <summary>
-    /// The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql, then
-    /// redis or valkey when <paramref name="keyValue"/> names one) and the variables it reads with @env().
+    /// The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql,
+    /// redis or valkey when <paramref name="keyValue"/> names one, then rustfs) and the variables it reads with @env().
     /// </summary>
     internal static (string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Render(string title, string slug, string projectJson, int port, string target = "server", string keyValue = null)
     {
@@ -121,6 +121,37 @@ internal static class DeployMaker
         if (database != null) beside.Add(database);
         if (keyValueName != null) beside.Add(keyValueName);
 
+        // The project's bucket: RustFS beside it when the server is one of its own, else the key and secret of a
+        // hosted service (AWS S3, R2...) from the deploy's environment, unless the config holds them itself. Fly runs
+        // the project only and systemd only the machine's packages, so there a bucket on the project's own server
+        // becomes a hosted one, its address from the environment too.
+        string bucketConfig = null;
+        if (DockerMaker.Storage(projectJson) is { } bucket)
+        {
+            if (bucket.SelfHosted && target is "server" or "kubernetes")
+            {
+                providers.Add("rustfs");
+                var options = new List<string>();
+                if (bucket.Bucket is not null and not "uploads") options.Add($"bucket: '{bucket.Bucket}'");
+                options.Add($"secret: {Env("S3_SECRET")}");
+                provide.Add($"RustFS({string.Join(", ", options)})");
+            }
+            else
+            {
+                var keys = new List<string>();
+                if (bucket.SelfHosted) keys.Add($"endpoint: {Env("AWS_ENDPOINT_URL_S3")}");
+                if (!bucket.HasKey)
+                {
+                    keys.Add($"key: {Env("AWS_ACCESS_KEY_ID")}");
+                }
+                if (!bucket.HasSecret)
+                {
+                    keys.Add($"secret: {Env("AWS_SECRET_ACCESS_KEY")}");
+                }
+                if (keys.Count > 0) bucketConfig = $"{{ storage: {{ s3: {{ {string.Join(", ", keys)} }} }} }}";
+            }
+        }
+
         string provider = target switch { "fly" => "Fly", "kubernetes" => "Kubernetes", "systemd" => "Systemd", _ => "Server" };
         string secretsHome = target switch { "fly" => "on Fly", "kubernetes" => "in the cluster", "systemd" => "on the machine", _ => "on the server" };
         var text = new StringBuilder();
@@ -144,6 +175,7 @@ internal static class DeployMaker
         text.Append(target == "server" ? "      restart: unless_stopped,\n" : target == "systemd" ? "      restart: always,\n" : string.Empty);
         text.Append("    )\n");
         if (provide.Count > 0) text.Append($"    ->provide([{string.Join(", ", provide)}])\n");
+        if (bucketConfig != null) text.Append($"    ->config({bucketConfig})\n");
         text.Append($"    ->env(require: [{string.Join(", ", variables.ConvertAll(v => $"'{v}'"))}])\n");
         text.Append("    ->check(path: '/_health')\n");
         text.Append($"    ->deploy(to: {provider}(\n");

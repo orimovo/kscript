@@ -113,7 +113,7 @@ The api and fullstack templates share these options:
 
 ### Running a project in Docker
 
-Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript provider add`: `docker`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
+Run `kscript make docker` anywhere in a project. It adds an [environment](environments.md), `environments/docker.kscript`, that runs the project in Docker, and installs the providers it uses with `kscript provider add`: `docker`, `postgres` or `mysql` when `kscript.json` connects to one of those, and `rustfs` when its [bucket](storage.md#buckets-on-s3-and-minio) is on the project's own machine. There are no Docker files to keep: the Docker provider writes its `Dockerfile` and `compose.yaml` into `.kscript/docker/` from the environment each time it starts. Preview with `--dry-run`. If the environment is already there, the command stops; `--force` replaces it.
 
 ```sh
 kscript make project shop --template api --db postgres --docker -n
@@ -151,7 +151,7 @@ The volume outlives the container, so users, sessions and stored files stay when
 
 ### Deploying a project
 
-Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, behind Caddy, which answers HTTPS on the site's domain and gets and renews its certificate. It installs the providers it uses: `docker`, `server`, `caddy`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
+Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, behind Caddy, which answers HTTPS on the site's domain and gets and renews its certificate. It installs the providers it uses: `docker`, `server`, `caddy`, `postgres` or `mysql` when `kscript.json` connects to one of those, and `rustfs` when its [bucket](storage.md#buckets-on-s3-and-minio) is on the project's own machine. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
 
 `--redis` or `--valkey` adds a [Redis or Valkey server](redis.md) beside the site, which keeps the cache, the queue and the sessions, so they are shared and outlive a deploy.
 
@@ -226,6 +226,8 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 | `REGISTRY_USER`, `REGISTRY_TOKEN` | The image registry's login, to push here and pull on the server |
 | `DATABASE_PASSWORD` | The database user's password, with `--db postgres` or `mysql` |
 | `REDIS_PASSWORD`, `VALKEY_PASSWORD` | The password the Redis or Valkey server asks for, with `--redis` or `--valkey` |
+| `S3_SECRET` | The secret of the RustFS server beside the project, when its bucket is on the project's own machine |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The key to a bucket on AWS S3 or another hosted service, when `storage.s3` doesn't hold them |
 
 Caddy answers ports 80 and 443 on the server and passes each request to the site, which stays on the server's Docker network. Its certificates are kept in a volume, so they outlive a deploy. A server that already has a web front in front of its sites can keep it: take `Caddy` out and join the front's network with `Docker(networks: ['edge'])`, or keep Caddy behind it with `Caddy(domains: [...], not public)`. The `nginx` provider is the other front, for a project that wants nginx's own config (`Nginx(public)`). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
 
@@ -245,7 +247,7 @@ kscript deploy --plan
 | `kubernetes` | A Kubernetes cluster: a Deployment, a Service, an Ingress for `DEPLOY_DOMAIN`, and a pod and volume claim for the database | `DEPLOY_IMAGE`, `KUBECONFIG_TEXT`, `DEPLOY_DOMAIN`, `REGISTRY_USER`, `REGISTRY_TOKEN` |
 | `systemd` | A Linux machine without Docker, over SSH: the project as a systemd service in its own release folder, and the database as the machine's own package | `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
 
-Each also reads `DATABASE_PASSWORD` when it provides the database, and each puts the last version back when the new one doesn't pass its health check.
+Each also reads `DATABASE_PASSWORD` when it provides the database, and the bucket's variables when the project has one. Fly and systemd can't run RustFS beside the project, so there a bucket on the project's own machine is reached at `AWS_ENDPOINT_URL_S3` instead. Each puts the last version back when the new one doesn't pass its health check.
 
 ### The setup wizard
 
