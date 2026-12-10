@@ -319,7 +319,7 @@ namespace KScript.Running
             {
                 if (service is not ScriptMap s) continue;
                 string what = s.GetValueOrDefault("image") is string image ? image : s.GetValueOrDefault("package") is string package ? "package " + package : "a process";
-                string ports = s.GetValueOrDefault("ports") is List<object> { Count: > 0 } list ? " · port " + string.Join(", ", list.Select(Values.ToStr)) : string.Empty;
+                string ports = s.GetValueOrDefault("ports") is List<object> { Count: > 0 } list ? " · port " + string.Join(", ", list.Select(Values.ToStr)) + (s.GetValueOrDefault("public") is true ? ", public" : string.Empty) : string.Empty;
                 Step("Service", $"{Values.ToStr(s.GetValueOrDefault("name"))} ({what}){ports}{(Here ? " · expected to be running already" : string.Empty)}");
             }
             foreach (object before in Built["before"] as List<object> ?? new List<object>()) Step("Before", Values.Unwrap(before) is ICallable ? "a function" : Values.ToStr(before));
