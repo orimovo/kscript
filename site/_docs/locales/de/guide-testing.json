@@ -43,6 +43,7 @@
 "8Ibex7Q_it3GS40o-BdiSR":"Ein git-Diff testen",
 "8NNyzlubcbnAsUjeKujF71":"<a class=\"prev\" href=\"../../guide/testing/running-tests.html\"><span>Zurück</span>Tests ausführen</a><a class=\"next\" href=\"../../guide/testing/settings-in-kscriptjson.html\"><span>Weiter</span>Einstellungen in kscript.json</a>",
 "8lTv-oSiUiHCtTXtn49qvF":"Lauffähige Beispiele",
+"8mI0dApXM2aLmw-VL_6IaV":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Zurück</span>Fehler</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Weiter</span>Einführung</a>",
 "9Dq1nYuJhKDlXrOgWEtzNj":"<a class=\"prev\" href=\"../../guide/testing/running-only-what-changed.html\"><span>Zurück</span>Nur das Geänderte ausführen</a><a class=\"next\" href=\"../../guide/testing/testing-an-api.html\"><span>Weiter</span>Eine API testen</a>",
 "9NgMga4hu4yuS0LoHrk5YH":"<code>kscript make test checkout</code> legt <code>tests/checkout.test.kscript</code> im Projekt an (<code>--syntax xml</code> für <code>.test.ks.xml</code>). <code>kscript make project</code> startet neue Projekte mit den Regeln einer kleinen To-do-App in <code>lib/</code>, einem Skript, und Tests für beides.",
 "A5TTP-ow-trC8Uwpuywrh4":"<code>--compact</code> hält einen langen Lauf kurz, wie <code>--compact</code> bei Pest: Jede Datei ist eine <code>PASS</code>-Zeile, und nur ein fehlgeschlagener Test wird angezeigt, mit seiner Meldung, der Stelle, an der er fehlschlug, und dem, was er ausgegeben hat. Die Summen am Ende bleiben gleich. CI-Logs nutzen es, damit ein Fehler leicht zu finden ist.",

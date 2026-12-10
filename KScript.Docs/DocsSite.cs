@@ -111,6 +111,7 @@ namespace KScript.Docs
             new Guide("scheduling", "scheduling.md", "Data and services", "Scheduling tasks", "kscript"),
             new Guide("storage", "storage.md", "Data and services", "App folders: KScript.Storage", "kscript"),
             new Guide("cache", "cache.md", "Data and services", "Caching: KScript.Cache", "kscript"),
+            new Guide("redis", "redis.md", "Data and services", "Redis and Valkey", "kscript"),
             new Guide("testing", "testing.md", "Test and debug", "Testing"),
             new Guide("debugging", "debugging.md", "Test and debug", "Debugging", "kscript"),
             new Guide("timings", "timings.md", "Test and debug", "Timings", "kscript"),

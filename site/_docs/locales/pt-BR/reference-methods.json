@@ -550,6 +550,7 @@
 "923CkI5WZCawB1Ze1Ch4KR":"Métodos de list",
 "92kzAFEXzR1dN9634BvkAQ":"<a href=\"#m-remove-at\">-&gt;remove_at</a>",
 "93DEoDD3Ls-HHaYpKgYzl7":"<a class=\"anchor\" href=\"#m-move-to\">#</a><code><span class=\"recv\">file</span>-&gt;<span class=\"name\">move_to</span>(<span class=\"param\">to</span>, <span class=\"param\">overwrite?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/file.html\">file</a></span> <a class=\"badge\" href=\"../../reference/io.html\">KScript.IO</a>",
+"96A6XPvTrb9Twq2GF10Dfc":"Onde os valores ficam: memory, file, database ou redis.",
 "97GuZUwEafMsd2wIlAlxT_":"<a href=\"#m-clamp\">-&gt;clamp</a>",
 "98fwlj_I7JAvMP5MNq0HP2":"métodos de duração · documentação do KScript",
 "9Bwx9L742LBx4YtNL81xaK":"<a href=\"#m-all\">-&gt;all</a>",
