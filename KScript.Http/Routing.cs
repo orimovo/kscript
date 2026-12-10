@@ -179,8 +179,30 @@ namespace KScript.Http
         public bool TryMatch(string requestPath, out ScriptMap values) => TryMatch(PartsOf(requestPath), out values);
 
         /// <summary>A request path's segments, as <see cref="Normalise"/> would leave them: split once for every route tried.</summary>
-        internal static string[] PartsOf(string requestPath) =>
-            (requestPath ?? "/").Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        internal static string[] PartsOf(string requestPath)
+        {
+            string path = requestPath ?? "/";
+            // The usual path (no spaces at its ends, no backslash) is cut here, without Split's separator list.
+            if (path.Length == 0 || char.IsWhiteSpace(path[0]) || char.IsWhiteSpace(path[^1]) || path.Contains('\\'))
+                return path.Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            int count = 0;
+            for (int i = 0; i < path.Length; i++)
+                if (path[i] != '/' && (i == 0 || path[i - 1] == '/')) count++;
+            if (count == 0) return Array.Empty<string>();
+            var parts = new string[count];
+            int at = 0, start = -1;
+            for (int i = 0; i <= path.Length; i++)
+            {
+                if (i < path.Length && path[i] != '/')
+                {
+                    if (start < 0) start = i;
+                    continue;
+                }
+                if (start >= 0) parts[at++] = path.Substring(start, i - start);
+                start = -1;
+            }
+            return parts;
+        }
 
         internal bool TryMatch(string[] parts, out ScriptMap values)
         {
@@ -196,14 +218,14 @@ namespace KScript.Http
                 {
                     string rest = string.Join("/", parts.Skip(i));
                     if (seg.Constraint != null && !seg.Constraint(rest)) return false;
-                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = rest;
+                    (found ??= new ScriptMap(segments.Count))[seg.Param] = rest;
                     i = parts.Length;
                     continue;
                 }
                 if (i >= parts.Length)
                 {
                     if (!seg.Optional) return false;
-                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = null;
+                    (found ??= new ScriptMap(segments.Count))[seg.Param] = null;
                     continue;
                 }
                 string part = parts[i];
@@ -214,12 +236,12 @@ namespace KScript.Http
                 else
                 {
                     if (seg.Constraint != null && !seg.Constraint(part)) return false;
-                    (found ??= new ScriptMap(StringComparer.Ordinal))[seg.Param] = part;
+                    (found ??= new ScriptMap(segments.Count))[seg.Param] = part;
                 }
                 i++;
             }
             if (i != parts.Length) return false;
-            values = found ?? new ScriptMap(StringComparer.Ordinal);
+            values = found ?? new ScriptMap();
             return true;
         }
 
