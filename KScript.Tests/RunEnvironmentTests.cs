@@ -226,6 +226,34 @@ public sealed class RunEnvironmentTests : IDisposable
     }
 
     [Fact]
+    public void A_public_service_says_so_in_the_plan()
+    {
+        Write("kscript.json", """{ "name": "shop" }""");
+        Write("main.kscript", "echo 'hi'\n");
+        Write("providers/front.kscript", """
+            import KScript.Run
+
+            /// A web front that answers the internet.
+            type Front extends Provider {
+              fn provide(setup: Setup) {
+                $setup->service(name: 'front', image: 'caddy:2', ports: [80, 443], public)
+              }
+            }
+            """);
+        Write("environments/production.kscript", """
+            import KScript.Run
+
+            /// The live shop, behind its front.
+            environment production {
+              fn build(setup: Setup) => $setup->run(as: site, port: 8080)->provide([Front])
+            }
+            """);
+        var plan = Kscript("--env", "production", "run", "--plan");
+        Assert.True(plan.Code == 0, plan.Err);
+        Assert.Contains("Service    front (caddy:2) · port 80, 443, public", plan.Out);
+    }
+
+    [Fact]
     public void Kscript_env_lists_the_environments_and_run_plan_says_what_would_happen()
     {
         Shop();

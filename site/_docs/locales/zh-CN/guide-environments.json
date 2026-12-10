@@ -173,6 +173,7 @@
 "vN7fBp2d5YNJ9_K8O97lgR":"<code>kscript check</code> 和编辑器认识这些设置，所以在 <code>$config.</code> 之后会提示 <code>$config.mail.from</code>，也不算错误。",
 "vpRIoYhFq_Q1J83XsNvx58":"<a href=\"../guide/environments/writing-a-provider.html\">编写提供者</a>",
 "w7PoKB0ppEekWoQlttR5v6":"<a href=\"#deploying\">部署</a>",
+"wASw-7h1K1IYHZnd2Kv8aU":"<code>-&gt;service()</code> 描述一个在项目旁边运行的进程：<code>image:</code> 是容器运行的内容，<code>package:</code> 是在主机上运行时必须安装的内容，还有它的 <code>ports:</code>、<code>command:</code> 和 <code>variables:</code>。<code>files:</code> 把文件和文件夹以只读方式放到容器中的路径：<code>{ '/etc/nginx/conf.d/default.conf': 'deploy/nginx.conf' }</code>，每个在这里是项目中的路径，在服务器上是部署文件夹中的路径。<code>data:</code> 是它保存数据的文件夹，运行时会在多次运行之间保留它（一个 Docker 卷）；<code>ready:</code> 是一条在它开始接受请求后就会成功的命令，这样项目会在它之后启动。<code>memory:</code> 限制它（<code>'128m'</code>），<code>read_only</code> 让它只能写入 <code>/tmp</code>，<code>networks:</code> 指定它同时加入的、在项目之外创建的网络。在服务器上，服务的端口只能从项目自己的网络访问；<code>public</code> 会把它们也发布到服务器本身的端口上，供像 Caddy 这样在 80 和 443 端口面向互联网的 Web 前端使用：",
 "wDrYPnMLjLVBQE4P2PAqz6":"<a href=\"#running-other-programs-run\">运行其他程序：@run()</a>",
 "wEW5dQd53j3VRZXmHXaZCl":"<code>set:</code> 给出值：<code>-&gt;env(set: { APP_KEY: 'local-only-key' })</code>。",
 "wXvivWK2_X6enV7gUWYDOs":"<code>fn serving(setup: Setup)</code> 在站点开始响应请求后在站点内运行，之后只要站点还在运行就每天再运行一次。它负责照看运行中的站点，例如获取 HTTPS 证书并在过期前续期。失败的钩子会写入站点日志，站点继续运行。",
