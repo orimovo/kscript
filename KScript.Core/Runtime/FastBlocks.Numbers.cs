@@ -87,9 +87,9 @@ namespace KScript.Runtime
             {
                 double number = env.Args[0];
                 long argument = BitConverter.DoubleToInt64Bits(number);
-                int integer = (int)number;
-                // Nearby integer arguments get separate entries. Fold higher bits for larger strides.
-                int index = integer == number ? integer ^ (integer >> 6) : HashCode.Combine(argument);
+                // Whole numbers that fit in the table have distinct slots. Other keys keep their hash.
+                int index = (int)number;
+                if ((uint)index >= (uint)entries.Length || index != number) index = HashCode.Combine(argument);
                 ref Entry e = ref entries[index & (entries.Length - 1)];
                 int depth = env.Depth;
                 long before = interpreter.steps;
