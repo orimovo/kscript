@@ -1,0 +1,143 @@
+name: Native CPU benchmarks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/measure-*']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: CPU and desktop (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64,   os: ubuntu-24.04,     target: linux-x64,   ext: '' }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm, target: linux-arm64, ext: '' }
+          - { rid: osx-x64,     os: macos-15-intel,   target: mac-x64,     ext: '' }
+          - { rid: osx-arm64,   os: macos-15,         target: mac-arm64,   ext: '' }
+          - { rid: win-x64,     os: windows-2025,     target: win-x64,     ext: '.exe' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+      RID: ${{ matrix.rid }}
+      EXT: ${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cpu-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+
+      - name: Build PHP CLI from the release tarball
+        if: runner.os != 'Windows'
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | shasum -a 256 -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+
+      - name: Install the official Windows PHP CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $archive = "php-8.3.37-nts-Win32-vs16-x64.zip"
+          $uri = "https://downloads.php.net/~windows/releases"
+          try { Invoke-WebRequest "$uri/$archive" -OutFile $archive -ErrorAction Stop }
+          catch { Invoke-WebRequest "$uri/archives/$archive" -OutFile $archive }
+          if ((Get-FileHash $archive).Hash -ne "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6") {
+            throw "PHP archive checksum mismatch"
+          }
+          Expand-Archive $archive -DestinationPath php-cli
+          (Resolve-Path php-cli).Path >> $env:GITHUB_PATH
+
+      - name: Check pinned runtimes and publish the release entry point
+        run: |
+          test "$(node --version | tr -d '\r')" = v24.17.0
+          test "$(python --version | tr -d '\r')" = 'Python 3.15.2'
+          test "$(php -n -r 'echo PHP_VERSION;')" = 8.3.37
+          test "$(dotnet --version | tr -d '\r')" = 10.0.405
+          version=$(tr -d '\r\n' < VERSION)
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$version" -o cpu-lean
+
+      - name: Measure nine workloads
+        id: benchmark
+        run: |
+          mkdir cpu-results
+          python benchmarks/run.py --kscript "kscript=./cpu-lean/KScriptLean$EXT" --languages node,python,php \
+            --runs 15 --seed 6501 --clean-php --resources --report cpu-results/report.json \
+            --json cpu-results/best.json | tee cpu-results/medians.txt
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.benchmark.outcome != 'skipped' }}
+        with:
+          name: cpu-${{ matrix.rid }}
+          path: cpu-results/
+          if-no-files-found: error
+
+      - name: Publish the sibling CLI and standalone program runtime
+        id: desktop_publish
+        if: ${{ !cancelled() && steps.benchmark.outcome != 'skipped' }}
+        run: |
+          version=$(tr -d '\r\n' < VERSION)
+          dotnet publish KScriptApp/KScriptApp.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$version" -o cpu-dist
+          mv "cpu-dist/KScript$EXT" "cpu-dist/kscript-full$EXT"
+          cp "cpu-lean/KScriptLean$EXT" "cpu-dist/kscript$EXT"
+          compress=true
+          if [[ "$RID" == osx-* ]]; then
+            cp cpu-lean/libSystem.*.dylib cpu-dist/
+            compress=false
+          fi
+          dotnet publish KScriptApp/KScriptApp.csproj -c Release -r "$RID" --self-contained \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile="$compress" -p:DebugType=none -p:Version="$version" -o cpu-runtime
+
+      - name: Verify the compiled desktop event loop
+        if: ${{ !cancelled() && steps.desktop_publish.outcome == 'success' }}
+        run: |
+          check=(python .github/scripts/check-desktop.py "$PWD/cpu-dist/kscript$EXT" "$PWD/cpu-runtime/KScript$EXT" "${{ matrix.target }}")
+          if [[ "$RID" == linux-* ]]; then xvfb-run -a "${check[@]}"; else "${check[@]}"; fi
+
+      - name: Check that KScript leads every median
+        if: ${{ !cancelled() && steps.benchmark.outcome == 'success' }}
+        run: |
+          {
+            echo "### $RID process wall times (median seconds)"
+            echo '~~~text'
+            cat cpu-results/medians.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json, sys
+          with open("cpu-results/report.json", encoding="utf-8") as file:
+              results = json.load(file)
+          slower = [f"{name} ({row['fastest_median']})" for name, row in results["workloads"].items()
+                    if row["fastest_median"] != "kscript"]
+          if slower:
+              sys.exit("KScript lost a median to the named runtime on " + ", ".join(slower))
+          PY

@@ -867,11 +867,17 @@ public class CompiledCallTests
                 if $n >= 10 => return @shrink($n - 3)
                 return $n
             }
+            fn keep(x: number) => $x
+            fn adjusted(a: number, b: number) {
+                if $b <= 0.25 => return @keep($a + 2)
+                return @keep($a - 3)
+            }
             echo @fib(18)
             echo @half(7.25)
             echo [@three(3), @three(2.5), @other(3), @other(4)]
             echo @more(1, 7.5)
             echo @shrink(100)
+            echo [@adjusted(9007199254740991, 0.25), @adjusted(-9007199254740991, 0.5)]
             echo @fib(2.5)
             """;
         SameAsInterpreted(code);

@@ -20,9 +20,37 @@ namespace KScript.Runtime
     internal sealed class PackageTables
     {
         public readonly Dictionary<string, ElementDefinition> Elements;
-        public readonly Dictionary<string, CommandDefinition> Commands;
-        public readonly Dictionary<string, MethodDefinition> Methods;
-        public readonly Dictionary<string, ValueFieldDefinition> Fields;
+
+        private sealed class Bindings
+        {
+            public readonly Dictionary<string, CommandDefinition> Commands;
+            public readonly Dictionary<string, MethodDefinition> Methods;
+            public readonly Dictionary<string, ValueFieldDefinition> Fields;
+
+            public Bindings(Bindings from, bool commandsOnly = false)
+            {
+                Commands = from == null ? new(StringComparer.Ordinal) : new(from.Commands, StringComparer.Ordinal);
+                if (commandsOnly)
+                {
+                    Methods = from.Methods;
+                    Fields = from.Fields;
+                }
+                else
+                {
+                    Methods = from == null ? new(StringComparer.Ordinal) : new(from.Methods, StringComparer.Ordinal);
+                    Fields = from == null ? new(StringComparer.Ordinal) : new(from.Fields, StringComparer.Ordinal);
+                }
+            }
+        }
+
+        private Bindings bindings;
+        private object bindingGate;
+        private readonly CorePackage core;
+        private Bindings Registered => System.Threading.Volatile.Read(ref bindings) ?? LoadCoreBindings();
+
+        public Dictionary<string, CommandDefinition> Commands => Registered.Commands;
+        public Dictionary<string, MethodDefinition> Methods => Registered.Methods;
+        public Dictionary<string, ValueFieldDefinition> Fields => Registered.Fields;
         public readonly Dictionary<string, VariableDefinition> Variables;
         public readonly Dictionary<string, EchoFormatter> EchoFormats;
 
@@ -32,16 +60,50 @@ namespace KScript.Runtime
         /// <summary>The tables of a script with no packages yet: where every registry's shared tables start.</summary>
         public PackageTables() : this(null, shared: true) { }
 
-        private PackageTables(PackageTables from, bool shared)
+        private PackageTables(PackageTables from, bool shared, bool commandsOnly = false)
         {
-            Elements = from == null ? new(StringComparer.Ordinal) : new(from.Elements, StringComparer.Ordinal);
-            Commands = from == null ? new(StringComparer.Ordinal) : new(from.Commands, StringComparer.Ordinal);
-            Methods = from == null ? new(StringComparer.Ordinal) : new(from.Methods, StringComparer.Ordinal);
-            Fields = from == null ? new(StringComparer.Ordinal) : new(from.Fields, StringComparer.Ordinal);
-            Variables = from == null ? new(StringComparer.Ordinal) : new(from.Variables, StringComparer.Ordinal);
-            EchoFormats = from == null ? new(StringComparer.OrdinalIgnoreCase) : new(from.EchoFormats, StringComparer.OrdinalIgnoreCase);
+            bindings = new Bindings(from?.Registered, commandsOnly);
+            if (commandsOnly)
+            {
+                // Both snapshots are shared and immutable. Adding commands leaves the other names intact.
+                Elements = from.Elements;
+                Variables = from.Variables;
+                EchoFormats = from.EchoFormats;
+            }
+            else
+            {
+                Elements = from == null ? new(StringComparer.Ordinal) : new(from.Elements, StringComparer.Ordinal);
+                Variables = from == null ? new(StringComparer.Ordinal) : new(from.Variables, StringComparer.Ordinal);
+                EchoFormats = from == null ? new(StringComparer.OrdinalIgnoreCase) : new(from.EchoFormats, StringComparer.OrdinalIgnoreCase);
+            }
             if (shared) next = new();
         }
+
+        internal PackageTables(CorePackage core)
+        {
+            Elements = new(StringComparer.Ordinal);
+            Variables = new(StringComparer.Ordinal);
+            EchoFormats = new(StringComparer.OrdinalIgnoreCase);
+            next = new();
+            core.AddStatementsTo(this);
+            this.core = core;
+        }
+
+        // Register core before a host package can inspect it or override any of its bindings.
+        internal void PrepareForImport()
+        {
+            if (core != null) _ = Registered;
+        }
+
+        private Bindings LoadCoreBindings() =>
+            System.Threading.LazyInitializer.EnsureInitialized(ref bindings, ref bindingGate, () =>
+            {
+                var result = new Bindings(null);
+                foreach (var c in core.Commands) result.Commands.Add(c.Key, c.Value);
+                foreach (var m in core.Methods) result.Methods.Add(m.Receiver + ":" + m.Name, m);
+                foreach (var f in core.Fields) result.Fields.Add(f.Receiver + ":" + f.Name, f);
+                return result;
+            });
 
         /// <summary>True while other modules may be reading these tables.</summary>
         public bool Shared => next != null;
@@ -62,7 +124,7 @@ namespace KScript.Runtime
                 return this;
             }
             if (next.TryGetValue((package, commands), out PackageTables known)) return known;
-            var made = new PackageTables(this, shared: true);
+            var made = new PackageTables(this, shared: true, commandsOnly: commands);
             made.Add(package, commands);
             return next.GetOrAdd((package, commands), made);
         }

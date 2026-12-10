@@ -20,9 +20,20 @@ Run them with:
 python3 benchmarks/run.py --kscript kscript=$(which kscript)
 ```
 
-Give `--kscript NAME=PATH` more than once to compare builds (a release and a build of your branch, say). `--only fib,loop` runs some of them, `--runs 5` takes the best of five runs, and `--json results.json` saves the times. Node, PHP and Go are used when they are installed; each Go program is built before it is timed, so its time leaves out the build. The runner checks that every language printed the same answer, so a faster run that gives a wrong one is reported.
+Give `--kscript NAME=PATH` more than once to compare builds. `--only fib,loop` selects workloads. The default compares installed runtimes and shows the best of three launches. `--languages node,python,php` requires those three comparators. Each Go program is compiled before timing.
 
-Each time is the whole process, from start to exit, so it includes starting up.
+To reproduce the CPU comparison used in CI:
+
+```bash
+python3 benchmarks/run.py --kscript kscript=./path/to/KScriptLean --languages node,python,php \
+  --runs 15 --seed 6501 --clean-php --resources --report report.json --json best.json
+```
+
+Each timing starts a fresh process and includes startup. Within each workload the runner shuffles all languages once per round using the seed. Every launch must print the expected answer. A missing required runtime, incorrect answer, timeout or failed process makes the command fail. `--report` shows medians on the console and saves the samples in execution order, expected outputs, first-five minimum, full minimum and median, executable and workload hashes, versions and host details. `--json` saves the original best-of-all timing format (seconds). `--clean-php` skips PHP ini files and sets a 512 MiB memory limit.
+
+With `--resources`, the runner repeats the rounds separately for user, system and total CPU time (seconds) and peak resident memory (bytes). Linux uses a small launcher compiled with `cc` so that Python’s own memory footprint does not inflate the measured program’s peak. On Windows peak memory is the process's peak working set. The separate pass keeps resource collection out of the wall timings. Compare runtimes on the same host.
+
+The [Native CPU benchmarks workflow](../.github/workflows/cpu-benchmarks.yml) runs on request and on `perf/measure-*` branches. It measures each release architecture natively on Linux, Windows and macOS, uploads each report, verifies the compiled desktop app and checks KScript's median against Node, Python and PHP on all nine workloads. Every host uses the same pinned language versions.
 
 ## Web servers
 

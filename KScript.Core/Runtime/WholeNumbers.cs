@@ -119,7 +119,9 @@ namespace KScript.Runtime
         /// Plain digits with an optional leading minus and at most 15 of them ('42', '-7'): the number, read with no
         /// parser. False for anything else, which the full readers take.
         /// </summary>
-        public static bool TryParseSmall(string text, out double value)
+        public static bool TryParseSmall(string text, out double value) => TryParseSmall(text.AsSpan(), out value);
+
+        internal static bool TryParseSmall(ReadOnlySpan<char> text, out double value)
         {
             value = 0;
             int start = text.Length > 0 && text[0] == '-' ? 1 : 0;

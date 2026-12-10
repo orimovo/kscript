@@ -39,6 +39,80 @@ public class TextMapAndJsonSpeedTests
         return interpreted;
     }
 
+    [Fact]
+    public void AppendingCollectionsPreservesTheirItemsAndAliases()
+    {
+        Expect("""
+            fn field(n) {
+              echo "build { $n }"
+              return $n
+            }
+            $tags = ['original']
+            $rows = []
+            $lists = []
+            for n in 0..3 {
+              $rows += [{ id: @field($n), tags: $tags, pair: [$n, $n + 1] }]
+              $lists += [[$n, $n + 1]]
+            }
+            $old = $rows
+            $rows[0].tags[0] = 'changed'
+            $rows[0].pair[1] = 9
+            $lists[0][1] = 7
+            echo "{ $old[0].tags[0] } { $rows[1].tags[0] } { $tags[0] } { $rows[0].tags[0] }"
+            echo "{ $old[0].pair[1] } { $rows[0].pair[1] } { $lists[0][1] } { $lists[1][1] }"
+            """, "build 0\nbuild 1\nbuild 2\noriginal original original changed\n1 9 7 2\n");
+    }
+
+    [Fact]
+    public void RowsBuiltFromLoopValuesKeepTheirFieldTypesAndSeparateLists()
+    {
+        Expect("""
+            $rows = []
+            for i in 0..80 {
+              $rows += [{ id: $i, name: "row { $i }", tags: ['base'], score: 3 * $i }]
+            }
+            $saved = $rows
+            $rows[0].tags[0] = 'new'
+            echo "{ $rows[0].tags[0] } { $saved[0].tags[0] } { $rows[1].tags[0] }"
+            echo "{ $rows[70].id } { $rows[70].name } { $rows[70].score }"
+            $mixed = []
+            for item in [1, 'two', false] {
+              $mixed += [{ value: $item, tags: [1, null] }]
+            }
+            echo $mixed->convert(to: json)
+            """, "new base base\n70 row 70 210\n[{\"value\":1,\"tags\":[1,null]},{\"value\":\"two\",\"tags\":[1,null]},{\"value\":false,\"tags\":[1,null]}]\n");
+    }
+
+    [Fact]
+    public void TypedRowAppendEvaluatesItsFieldsBeforeLookingUpTheList()
+    {
+        Expect("""
+            type Row { id: int }
+            $rows: Row[] = []
+            fn replace(n) {
+              echo "build { $n }"
+              $rows = [Row(id: 100)]
+              return $n
+            }
+            for n in 0..3 {
+              $rows += [{ id: @replace($n) }]
+            }
+            echo "{ $rows->count() } { $rows[0].id } { $rows[1].id }"
+            """, "build 0\nbuild 1\nbuild 2\n2 100 2\n");
+    }
+
+    [Fact]
+    public void RepeatedRangeValuesInAListKeepTheirSignsAndText()
+    {
+        Expect("""
+            $lines: string[] = ['kept']
+            for n in 3..-4 {
+              $lines += ["{ $n } / { $n }!"]
+            }
+            echo $lines->join('|')
+            """, "kept|3 / 3!|2 / 2!|1 / 1!|0 / 0!|-1 / -1!|-2 / -2!|-3 / -3!\n");
+    }
+
     // $text += "..." in a loop adds to the text in place (see FastBlocks.TextAppendStep), and the text is filled in
     // on the stack (see FastBlocks.FilledText): numbers of every kind, and text too long for the buffer.
     [Fact]
@@ -70,6 +144,24 @@ public class TextMapAndJsonSpeedTests
             echo $seen
             """,
             "3715\nw0-0/0 w1-1.5/-1 w2-3/-2 w3-4.5/-3 w4-6/\n0|123456789012345|1000000000000000|0|0|123456789012346|1000000000000001|0.333333333333333|0|123456789012347|1000000000000002|0.666666666666667|\n210\n{\n  \"k0\": 3,\n  \"k1\": 2\n}\n");
+    }
+
+    [Fact]
+    public void InterpolatedMapKeysWorkAcrossTheBufferAndHashIndexSizes()
+    {
+        Expect("""
+            $map = {}
+            for i in 0..100 {
+              $map["κ{ $i }"] = $i
+              $map["a long prefix that fills the interpolation buffer before the number { $i }"] = $i
+            }
+            $total = 0
+            for i in 0..101 {
+              $total += ($map["κ{ $i }"] ?? -1)
+              $total += ($map["a long prefix that fills the interpolation buffer before the number { $i }"] ?? -1)
+            }
+            echo $total
+            """, "9898\n");
     }
 
     // What isn't plain text added to text goes the usual way, with the usual answer or error.
@@ -207,6 +299,48 @@ public class TextMapAndJsonSpeedTests
             "[\"a\",\"b\",\"\",\"c\",\"\"]\n[\"\",\"a\"]\n[\"abc\"]\n[\"a\",\"b\",\"c\"]\n[\"abc\"]\n[\"\"]\n356\n1|b|2.5|true|\n0\na, b\n");
     }
 
+    [Fact]
+    public void ReadingOneSplitFieldKeepsEmptyAndMissingFieldsDistinct()
+    {
+        Expect("""
+            for text in ['::one::::', '123', ''] {
+              echo [$text->split('::')[0], $text->split('::')[1], $text->split('::')[2], $text->split('::')[3]]->convert(to: json)
+              echo [$text->split('')[0], $text->split('')[1]]->convert(to: json)
+            }
+            """,
+            "[\"\",\"one\",\"\",\"\"]\n[\"::one::::\",null]\n[\"123\",null,null,null]\n[\"123\",null]\n[\"\",null,null,null]\n[\"\",null]\n");
+        Assert.NotNull(Same("echo null->split(',')[0]").Error);
+    }
+
+    [Fact]
+    public void IndexedSplitHonorsCustomMethodsAndRecordOwnership()
+    {
+        Expect("""
+            type Counter {
+              n: int
+              fn split(separator) {
+                .n += 1
+                return [.n]
+              }
+            }
+            fn read() {
+              $counter = Counter(n: 4)
+              $alias = $counter
+              for i in 0..2 {
+                $next = $counter->split(',')[0]
+              }
+              return [$counter.n, $alias.n]
+            }
+            echo @read()
+            """, "6, 4\n");
+        Expect("""
+            extend string {
+              override fn split(separator) => ['custom']
+            }
+            echo 'a,b'->split(',')[0]
+            """, "custom\n");
+    }
+
     // A loop of appends adds the rest of its items in one go once the first has made the list the variable's own (see
     // FastBlocks.AppendStep.Turns), and hands the loop back at the turn whose item a typed list doesn't take, or whose
     // value changed what the variable holds.
@@ -256,6 +390,50 @@ public class TextMapAndJsonSpeedTests
 
     // ->split() of a long text makes its list once at its size, and a text that ends in a space is still read as text,
     // not a number, when a method of it is found.
+    [Fact]
+    public void RepeatedAndNearlyRepeatedSplitsPreserveEveryPart()
+    {
+        var random = new Random(17);
+        string[] words = ["", "ä", "😊", "two words", "é", "e\u0301", "z"];
+        var pieces = Enumerable.Range(0, 70).Select(i => words[random.Next(words.Length)]).ToArray();
+        var input = new List<string>();
+        for (int turn = 0; turn < 60; turn++)
+        {
+            input.AddRange(pieces);
+            if (turn % 7 == 0) input.Add(turn.ToString(CultureInfo.InvariantCulture));
+        }
+        input.Add("");
+        string text = string.Join('|', input);
+        Assert.Equal(input.ToArray(), CorePackage.SplitItems(text, "|").Cast<string>().ToArray());
+        string unique = string.Join('|', Enumerable.Range(0, 900));
+        Assert.Equal(unique.Split('|'), CorePackage.SplitItems(unique, "|").Cast<string>().ToArray());
+    }
+
+    [Fact]
+    public void WholeRangesAppendRepeatedTextWithoutChangingOtherValues()
+    {
+        var result = Same("""
+            $text = 'prefix'
+            $saved = $text
+            for i in 0..1900 {
+              $text += "{ $i % 6 }🙂{ $i % 6 }|"
+            }
+            for n in -1200..2 {
+              $text += "{ $n % 7 }"
+            }
+            $words = $text->split('|')
+            $sum = 9007199254740950
+            for word in $words {
+              $sum += $word->count()
+            }
+            echo $saved
+            echo $sum
+            echo $text
+            """);
+        Assert.Null(result.Error);
+        Assert.StartsWith("prefix\n", result.Output);
+    }
+
     [Fact]
     public void LongTextsSplitAndAskedForMethodsGiveTheirParts()
     {

@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 
 using KScript.Projects;
@@ -24,21 +23,24 @@ namespace KScript.Lean
         static int Main(string[] args)
         {
             WorkingFolder.Remember();
+            string self = Launcher.Self();
             // kscript-full asked this kscript to keep a production site up (see ServeSupervisor.Become): it starts
             // kscript-full beside it as the site, and waits. Holding a fraction of kscript-full's memory to do so.
-            if (Environment.GetEnvironmentVariable(SiteSupervisor.SupervisorVariable) == "1" && Launcher.Full(Launcher.Self()) is string full && File.Exists(full))
+            if (Environment.GetEnvironmentVariable(SiteSupervisor.SupervisorVariable) == "1" && Launcher.Full(self) is string full && File.Exists(full))
                 return SiteSupervisor.Run(full, args, Console.Error);
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
                 if (e.ExceptionObject is Exception ex) ErrorReport.Write(Console.Error, ex);
             };
-            if (Launcher.AnswersVersion(args, Launcher.Self()))
+            if (Launcher.AnswersVersion(args, self))
             {
+                // Older updaters verify this executable before unpacking its native companions.
+                if (OperatingSystem.IsMacOS()) Console.OutputEncoding = System.Text.Encoding.UTF8;
                 Console.WriteLine(Launcher.Version());
                 return 0;
             }
-            string script = LeanRun.Script(args, Environment.GetEnvironmentVariable, WorkingFolder.Current, Launcher.Self());
-            if (script != null && LeanRun.Run(script, args.Skip(1).ToArray()) is int code) return code;
+            string script = LeanRun.Script(args, Environment.GetEnvironmentVariable, WorkingFolder.Current, self, out string text);
+            if (script != null && LeanRun.Run(script, args[1..], text) is int code) return code;
             return Launcher.HandOver(args);
         }
     }
@@ -51,8 +53,9 @@ namespace KScript.Lean
         /// it, outside any project (no kscript.json above it or the current folder, so no packages, environments,
         /// $config or pinned version), with no other version of KScript asked for and no JIT runtime asked for.
         /// </summary>
-        internal static string Script(string[] args, Func<string, string> variable, string workingFolder, string self)
+        internal static string Script(string[] args, Func<string, string> variable, string workingFolder, string self, out string text)
         {
+            text = null;
             if (args.Length == 0 || args[0].StartsWith('-')) return null;
             string path = Path.GetFullPath(Path.Combine(workingFolder, args[0]));
             if (!File.Exists(path) || !KScript.Syntax.Markup.ScriptFiles.IsScript(path) || TestSettings.IsTestFileName(path)) return null;
@@ -61,7 +64,8 @@ namespace KScript.Lean
                 && (!string.IsNullOrEmpty(variable(EnvironmentVariables.Use)) || HasDefaultVersion(self))) return null;
             if (variable(EnvironmentVariables.Jit)?.Trim() is "1" or "true") return null;
             if (ProjectConfig.Find(Path.GetDirectoryName(path)) != null || ProjectConfig.Find(workingFolder) != null) return null;
-            if (NeedsFull(File.ReadAllText(path))) return null;
+            text = File.ReadAllText(path);
+            if (NeedsFull(text)) return null;
             return path;
         }
 
@@ -86,12 +90,13 @@ namespace KScript.Lean
                 while (end < text.Length && char.IsAsciiLetter(text[end])) end++;
                 if (end > at + 8 && !Packages.Contains(text.Substring(at, end - at))) return true;
             }
-            foreach (string line in text.Split('\n'))
+            if (!text.Contains("strict", StringComparison.Ordinal)) return false;
+            foreach (Range line in text.AsSpan().Split('\n'))
             {
-                string code = line;
+                ReadOnlySpan<char> code = text.AsSpan(line);
                 int comment = code.IndexOf("//", StringComparison.Ordinal);
-                if (comment >= 0) code = code.Substring(0, comment);
-                if (code.Trim() == "strict") return true;
+                if (comment >= 0) code = code[..comment];
+                if (code.Trim().SequenceEqual("strict")) return true;
             }
             return false;
         }
@@ -115,11 +120,11 @@ namespace KScript.Lean
         /// Runs the script: its exit code, or null to hand it over, when it imports a package this kscript leaves out or
         /// is strict (the type checker is in kscript-full). Either is known once it is loaded, before it runs.
         /// </summary>
-        internal static int? Run(string path, string[] scriptArgs)
+        internal static int? Run(string path, string[] scriptArgs, string text = null)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            var options = new InterpreterOptions();
-            var host = KScriptHost.Console();
+            var options = new InterpreterOptions { DeferCoreBindings = true };
+            var host = KScriptHost.Console(deferInput: true);
             host.Arguments = scriptArgs;
 
             using var cancel = new System.Threading.CancellationTokenSource();
@@ -140,7 +145,7 @@ namespace KScript.Lean
                 Module module;
                 try
                 {
-                    module = interpreter.Load(path);
+                    module = text == null ? interpreter.Load(path) : interpreter.LoadText(text, path);
                 }
                 catch (HandOver)
                 {

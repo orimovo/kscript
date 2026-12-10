@@ -1,0 +1,25 @@
+<Project>
+  <!-- Let Native AOT load the SDK's framework-backed shims when first used. Linking Apple's
+       frameworks at startup initializes them even for scripts using only the standard streams. -->
+  <Target Name="PrepareMacNativeLibraries" AfterTargets="SetupOSSpecificProps">
+    <PropertyGroup>
+      <_MacNativeShims>System.Native;System.Globalization.Native;System.Net.Security.Native;System.Security.Cryptography.Native.Apple</_MacNativeShims>
+    </PropertyGroup>
+    <Exec Command="xcrun nm -gjU &quot;$(IlcFrameworkNativePath)libSystem.Native.a&quot;" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_MacNativeSymbol" />
+    </Exec>
+    <ItemGroup>
+      <DirectPInvoke Remove="$(_MacNativeShims)" />
+      <!-- Keep the ordinary POSIX calls and their shared state together in the executable.
+           The environment dictionary and special-folder APIs use Foundation. -->
+      <_MacPosix Include="@(_MacNativeSymbol)" Condition="$([System.String]::Copy('%(_MacNativeSymbol.Identity)').StartsWith('_SystemNative_'))" />
+      <_MacPosix Remove="_SystemNative_GetEnviron;_SystemNative_FreeEnviron;_SystemNative_SearchPath;_SystemNative_SearchPath_TempDirectory;_SystemNative_CreateAutoreleasePool;_SystemNative_DrainAutoreleasePool" />
+      <DirectPInvoke Include="@(_MacPosix->Replace('_SystemNative_', 'System.Native!SystemNative_'))" />
+      <LinkerArg Remove="-framework CoreFoundation;-framework Foundation;-framework CryptoKit;-framework Network;-framework Security;-framework GSS;-lobjc;-lswiftCore;-lswiftFoundation;-licucore" />
+      <_MacNativeShim Include="$(_MacNativeShims)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishMacNativeLibraries" AfterTargets="Publish">
+    <Copy SourceFiles="@(_MacNativeShim->'$(IlcFrameworkNativePath)lib%(Identity).dylib')" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

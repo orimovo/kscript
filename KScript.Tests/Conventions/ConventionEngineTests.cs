@@ -59,12 +59,17 @@ public class ConventionEngineTests
             checkedNames += package.Elements.Count + package.Commands.Count + package.Methods.Count + package.Fields.Count;
         }
         problems.AddRange(ErrorTypes.BuiltIn.Keys.Select(Conventions.ErrorTypeName));
+        problems.AddRange(Conventions.Together(new[] { PackageRegistry.Default.Core }));
         problems.AddRange(Conventions.Together(Packages));
         problems.AddRange(Conventions.Tables(Packages));
         problems.RemoveAll(p => p == null);
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         Assert.True(checkedNames > 700, $"Only {checkedNames} registrations were checked.");
     }
+
+    [Fact]
+    public void A_host_package_named_like_core_still_checks_its_declarations() =>
+        Assert.Contains("registers element 'before-each'", Refused(p => p.Element(Element("before-each"), null), "KScript.Core"));
 
     [Fact]
     public void Every_allow_list_is_short_and_says_why()

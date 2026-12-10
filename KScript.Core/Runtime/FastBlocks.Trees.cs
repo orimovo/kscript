@@ -3,6 +3,8 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+using static KScript.Runtime.FastBlocks.TreeMembers;
+
 using KScript.Syntax;
 using KScript.Syntax.Markup;
 
@@ -29,77 +31,83 @@ namespace KScript.Runtime
         internal static readonly bool Trees = System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled
             && Environment.GetEnvironmentVariable(EnvironmentVariables.NoTrees) != "1";
 
-        private static readonly System.Reflection.PropertyInfo RangeStart = typeof(NumberRange).GetProperty(nameof(NumberRange.Start), Any);
-        private static readonly System.Reflection.PropertyInfo RangeStep = typeof(NumberRange).GetProperty(nameof(NumberRange.Step), Any);
-        private static readonly System.Reflection.PropertyInfo RangeCount = typeof(NumberRange).GetProperty(nameof(NumberRange.Count), Any);
-
         /// <summary>How often a region without a loop runs before it is compiled to a method.</summary>
         private const int TreeAfter = 64;
 
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        private static readonly MethodInfo StepCheckMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.StepCheck), Any);
-        private static readonly MethodInfo StepDueMethod = typeof(FastBlocks).GetMethod(nameof(StepDue), Any);
-        private static readonly FieldInfo StepsField = typeof(Interpreter).GetField(nameof(Interpreter.steps), Any);
-        private static readonly FieldInfo StepStopField = typeof(Interpreter).GetField(nameof(Interpreter.stepStop), Any);
-        private static readonly MethodInfo TruthyMethod = typeof(Values).GetMethod(nameof(Values.Truthy), Any);
-        private static readonly MethodInfo BoxNumber = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(double) });
-        private static readonly MethodInfo BoxDualMethod = typeof(FastBlocks).GetMethod(nameof(BoxDual), Any);
-        private static readonly MethodInfo BoxBool = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(bool) });
-        private static readonly MethodInfo AbsMethod = typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(double) });
-        private static readonly MethodInfo FloorMethod = typeof(Math).GetMethod(nameof(Math.Floor), new[] { typeof(double) });
-        private static readonly MethodInfo ReadIndexAtMethod = typeof(FastBlocks).GetMethod(nameof(ReadIndexAt), Any);
-        private static readonly MethodInfo BinaryAtMethod = typeof(FastBlocks).GetMethod(nameof(BinaryAt), Any);
-        private static readonly MethodInfo NegateAtMethod = typeof(FastBlocks).GetMethod(nameof(NegateAt), Any);
-        private static readonly MethodInfo CombinedAtMethod = typeof(FastBlocks).GetMethod(nameof(CombinedAt), Any);
-        private static readonly MethodInfo AssignOutsideAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideAt), Any);
-        private static readonly MethodInfo AssignOutsideOrDeclareAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclareAt), Any);
-        private static readonly MethodInfo AssignThroughAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignThroughAt), Any);
-        private static readonly MethodInfo SetItemAtMethod = typeof(FastBlocks).GetMethod(nameof(SetItemAt), Any);
-        private static readonly MethodInfo ShareMethod = typeof(Ownership).GetMethod(nameof(Ownership.Share), Any);
-        private static readonly MethodInfo RunStatementMethod = typeof(FastBlocks).GetMethod(nameof(RunStatement), Any);
-        private static readonly MethodInfo RunExprMethod = typeof(FastBlocks).GetMethod(nameof(RunExpr), Any);
-        private static readonly MethodInfo RunAssignMethod = typeof(FastBlocks).GetMethod(nameof(RunAssign), Any);
-        private static readonly MethodInfo ScopeHasMethod = typeof(FastBlocks).GetMethod(nameof(ScopeHas), Any);
-        private static readonly MethodInfo LoopItemsMethod = typeof(FastBlocks).GetMethod(nameof(LoopItems), Any);
-        private static readonly MethodInfo LoopRangeMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.LoopRange), Any);
-        private static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
-        private static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
-        private static readonly MethodInfo ChangesErrorMethod = typeof(FastBlocks).GetMethod(nameof(ChangesError), Any);
-        private static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
-        private static readonly MethodInfo ReadOuterMethod = typeof(FastBlocks).GetMethod(nameof(ReadOuter), Any);
-        private static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
-        private static readonly MethodInfo ItemMethod = typeof(IReadOnlyList<object>).GetProperty("Item").GetMethod;
-        private static readonly PropertyInfo CountProperty = typeof(IReadOnlyCollection<object>).GetProperty("Count");
-        private static readonly PropertyInfo ListItem = typeof(List<object>).GetProperty("Item");
-        private static readonly PropertyInfo ListCount = typeof(List<object>).GetProperty("Count");
-        private static readonly MethodInfo ListAdd = typeof(List<object>).GetMethod("Add");
-        private static readonly MethodInfo CallCommandMethod = typeof(FastBlocks).GetMethod(nameof(CallCommand), Any);
-        private static readonly MethodInfo CoreMethodMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.CoreMethod), Any);
-        private static readonly MethodInfo MethodSlowMethod = typeof(FastBlocks).GetMethod(nameof(MethodSlow), Any);
-        private static readonly MethodInfo NewArgsMethod = typeof(FastBlocks).GetMethod(nameof(NewArgs), Any);
-        private static readonly MethodInfo MemberAtMethod = typeof(FastBlocks).GetMethod(nameof(MemberAt), Any);
-        private static readonly MethodInfo MapTryGet = typeof(ScriptMap).GetMethod(nameof(ScriptMap.TryGetValue));
-        private static readonly PropertyInfo MapItem = typeof(ScriptMap).GetProperty("Item");
-        private static readonly MethodInfo IsConstMethod = typeof(FastBlocks).GetMethod(nameof(IsConst), Any);
-        private static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
-        private static readonly FieldInfo OuterValueValue = typeof(OuterValue).GetField(nameof(OuterValue.Value));
-        private static readonly FieldInfo OuterValueOwn = typeof(OuterValue).GetField(nameof(OuterValue.Own));
-        private static readonly FieldInfo EnvScopeField = typeof(Env).GetField(nameof(Env.Scope));
-        private static readonly ConstructorInfo EnvConstructor = typeof(Env).GetConstructor(new[] { typeof(Scope), typeof(Cell[]) });
-        private static readonly MethodInfo OwnScopeMethod = typeof(FastBlocks).GetMethod(nameof(OwnScope), Any);
-        private static readonly MethodInfo ReadAroundMethod = typeof(FastBlocks).GetMethod(nameof(ReadAround), Any);
-        private static readonly MethodInfo CallAroundMethod = typeof(FastBlocks).GetMethod(nameof(CallAround), Any);
-        private static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
-        private static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
-        private static readonly FieldInfo CellD = typeof(Cell).GetField(nameof(Cell.D));
+        // Only the expression-tree compiler needs these reflection handles.
+        internal static partial class TreeMembers
+        {
+            internal static readonly System.Reflection.PropertyInfo RangeStart = typeof(NumberRange).GetProperty(nameof(NumberRange.Start), Any);
+            internal static readonly System.Reflection.PropertyInfo RangeStep = typeof(NumberRange).GetProperty(nameof(NumberRange.Step), Any);
+            internal static readonly System.Reflection.PropertyInfo RangeCount = typeof(NumberRange).GetProperty(nameof(NumberRange.Count), Any);
 
-        private static readonly Expression NumberTag = Expression.Constant(Number, typeof(object));
-        private static readonly Expression UnsetTag = Expression.Constant(Unset, typeof(object));
-        // The chain of an if, elif and else, which the first tier keeps as a bool?, is an int in the method: none, held
-        // or not. A bool? in the method is a struct made and read through its address, and kept in the method's frame.
-        private static readonly Expression NoChain = Expression.Constant(0), ChainHeld = Expression.Constant(1), ChainFailed = Expression.Constant(2);
-        private static readonly MethodInfo ChainOfMethod = typeof(FastBlocks).GetMethod(nameof(ChainOf), Any);
+            internal static readonly MethodInfo StepCheckMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.StepCheck), Any);
+            internal static readonly MethodInfo StepDueMethod = typeof(FastBlocks).GetMethod(nameof(StepDue), Any);
+            internal static readonly FieldInfo StepsField = typeof(Interpreter).GetField(nameof(Interpreter.steps), Any);
+            internal static readonly FieldInfo StepStopField = typeof(Interpreter).GetField(nameof(Interpreter.stepStop), Any);
+            internal static readonly MethodInfo TruthyMethod = typeof(Values).GetMethod(nameof(Values.Truthy), Any);
+            internal static readonly MethodInfo BoxNumber = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(double) });
+            internal static readonly MethodInfo BoxDualMethod = typeof(FastBlocks).GetMethod(nameof(BoxDual), Any);
+            internal static readonly MethodInfo BoxBool = typeof(Boxes).GetMethod(nameof(Boxes.Of), Any, new[] { typeof(bool) });
+            internal static readonly MethodInfo AbsMethod = typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(double) });
+            internal static readonly MethodInfo FloorMethod = typeof(Math).GetMethod(nameof(Math.Floor), new[] { typeof(double) });
+            internal static readonly MethodInfo ReadIndexAtMethod = typeof(FastBlocks).GetMethod(nameof(ReadIndexAt), Any);
+            internal static readonly MethodInfo BinaryAtMethod = typeof(FastBlocks).GetMethod(nameof(BinaryAt), Any);
+            internal static readonly MethodInfo NegateAtMethod = typeof(FastBlocks).GetMethod(nameof(NegateAt), Any);
+            internal static readonly MethodInfo CombinedAtMethod = typeof(FastBlocks).GetMethod(nameof(CombinedAt), Any);
+            internal static readonly MethodInfo AssignOutsideAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideAt), Any);
+            internal static readonly MethodInfo AssignOutsideOrDeclareAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignOutsideOrDeclareAt), Any);
+            internal static readonly MethodInfo AssignThroughAtMethod = typeof(FastBlocks).GetMethod(nameof(AssignThroughAt), Any);
+            internal static readonly MethodInfo SetItemAtMethod = typeof(FastBlocks).GetMethod(nameof(SetItemAt), Any);
+            internal static readonly MethodInfo ShareMethod = typeof(Ownership).GetMethod(nameof(Ownership.Share), Any);
+            internal static readonly MethodInfo RunStatementMethod = typeof(FastBlocks).GetMethod(nameof(RunStatement), Any);
+            internal static readonly MethodInfo RunExprMethod = typeof(FastBlocks).GetMethod(nameof(RunExpr), Any);
+            internal static readonly MethodInfo RunAssignMethod = typeof(FastBlocks).GetMethod(nameof(RunAssign), Any);
+            internal static readonly MethodInfo ScopeHasMethod = typeof(FastBlocks).GetMethod(nameof(ScopeHas), Any);
+            internal static readonly MethodInfo LoopItemsMethod = typeof(FastBlocks).GetMethod(nameof(LoopItems), Any);
+            internal static readonly MethodInfo LoopRangeMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.LoopRange), Any);
+            internal static readonly MethodInfo LoopCountMethod = typeof(NumberRange).GetMethod(nameof(NumberRange.LoopCount), Any);
+            internal static readonly MethodInfo StatementErrorMethod = typeof(FastBlocks).GetMethod(nameof(StatementError), Any);
+            internal static readonly MethodInfo ChangesErrorMethod = typeof(FastBlocks).GetMethod(nameof(ChangesError), Any);
+            internal static readonly MethodInfo OuterHasMethod = typeof(FastBlocks).GetMethod(nameof(OuterHas), Any);
+            internal static readonly MethodInfo ReadOuterMethod = typeof(FastBlocks).GetMethod(nameof(ReadOuter), Any);
+            internal static readonly MethodInfo SettleMethod = typeof(FastBlocks).GetMethod(nameof(Settle), Any);
+            internal static readonly MethodInfo ItemMethod = typeof(IReadOnlyList<object>).GetProperty("Item").GetMethod;
+            internal static readonly PropertyInfo CountProperty = typeof(IReadOnlyCollection<object>).GetProperty("Count");
+            internal static readonly PropertyInfo ListItem = typeof(List<object>).GetProperty("Item");
+            internal static readonly PropertyInfo ListCount = typeof(List<object>).GetProperty("Count");
+            internal static readonly MethodInfo ListAdd = typeof(List<object>).GetMethod("Add");
+            internal static readonly MethodInfo CallCommandMethod = typeof(FastBlocks).GetMethod(nameof(CallCommand), Any);
+            internal static readonly MethodInfo CoreMethodMethod = typeof(Interpreter).GetMethod(nameof(Interpreter.CoreMethod), Any);
+            internal static readonly MethodInfo MethodSlowMethod = typeof(FastBlocks).GetMethod(nameof(MethodSlow), Any);
+            internal static readonly MethodInfo NewArgsMethod = typeof(FastBlocks).GetMethod(nameof(NewArgs), Any);
+            internal static readonly MethodInfo MemberAtMethod = typeof(FastBlocks).GetMethod(nameof(MemberAt), Any);
+            internal static readonly MethodInfo MapTryGet = typeof(ScriptMap).GetMethod(nameof(ScriptMap.TryGetValue));
+            internal static readonly PropertyInfo MapItem = typeof(ScriptMap).GetProperty("Item");
+            internal static readonly MethodInfo IsConstMethod = typeof(FastBlocks).GetMethod(nameof(IsConst), Any);
+            internal static readonly FieldInfo PendingField = typeof(Interpreter).GetField(nameof(Interpreter.Pending), Any);
+            internal static readonly FieldInfo OuterValueValue = typeof(OuterValue).GetField(nameof(OuterValue.Value));
+            internal static readonly FieldInfo OuterValueOwn = typeof(OuterValue).GetField(nameof(OuterValue.Own));
+            internal static readonly FieldInfo EnvScopeField = typeof(Env).GetField(nameof(Env.Scope));
+            internal static readonly ConstructorInfo EnvConstructor = typeof(Env).GetConstructor(new[] { typeof(Scope), typeof(Cell[]) });
+            internal static readonly MethodInfo OwnScopeMethod = typeof(FastBlocks).GetMethod(nameof(OwnScope), Any);
+            internal static readonly MethodInfo ReadAroundMethod = typeof(FastBlocks).GetMethod(nameof(ReadAround), Any);
+            internal static readonly MethodInfo CallAroundMethod = typeof(FastBlocks).GetMethod(nameof(CallAround), Any);
+            internal static readonly FieldInfo SlotsField = typeof(Env).GetField(nameof(Env.Slots));
+            internal static readonly FieldInfo CellO = typeof(Cell).GetField(nameof(Cell.O));
+            internal static readonly FieldInfo CellD = typeof(Cell).GetField(nameof(Cell.D));
+
+            internal static readonly Expression NumberTag = Expression.Constant(Number, typeof(object));
+            internal static readonly Expression UnsetTag = Expression.Constant(Unset, typeof(object));
+            // The chain of an if, elif and else, which the first tier keeps as a bool?, is an int in the method: none, held
+            // or not. A bool? in the method is a struct made and read through its address, and kept in the method's frame.
+            internal static readonly Expression NoChain = Expression.Constant(0), ChainHeld = Expression.Constant(1), ChainFailed = Expression.Constant(2);
+            internal static readonly MethodInfo ChainOfMethod = typeof(FastBlocks).GetMethod(nameof(ChainOf), Any);
+            internal static readonly FieldInfo ReturnedField = typeof(FastBlocks).GetField(nameof(ReturnedValue), Any);
+            internal static readonly Expression NotCalledTag = Expression.Constant(NotCalled, typeof(object));
+        }
 
         /// <summary>A region that starts in the first tier and moves to a compiled method (see the class summary).</summary>
         private sealed class TieredBlock : Block
@@ -215,8 +223,6 @@ namespace KScript.Runtime
 
         /// <summary>A compiled method's return: the value is in <see cref="ReturnedValue"/>. Never leaves its block.</summary>
         private static readonly ControlSignal Returning = new ReturnSignal(null);
-
-        private static readonly FieldInfo ReturnedField = typeof(FastBlocks).GetField(nameof(ReturnedValue), Any);
 
         private static bool HasLoop(IReadOnlyList<MarkupNode> nodes) =>
             nodes.OfType<MarkupElement>().Any(e => e.Name is "for" or "while" || HasLoop(e.Children));
@@ -1448,7 +1454,7 @@ namespace KScript.Runtime
             }
             else
             {
-                Expr sourceOf = LoopSource(e, lex);
+                Expr sourceOf = LoopSource(e, lex, out _);
                 ParameterExpression walk = t.Temp(typeof(object), "walk");
                 code.Add(t.Leaving());
                 code.Add(Expression.Assign(walk, Expression.Call(RunExprMethod, Expression.Constant(sourceOf, typeof(object)), t.Scope(), t.Slots)));
@@ -1983,8 +1989,6 @@ namespace KScript.Runtime
 
         /// <summary>What <see cref="CallAround"/> gives when it can't make the call without the function's scope.</summary>
         private static readonly object NotCalled = new object();
-
-        private static readonly Expression NotCalledTag = Expression.Constant(NotCalled, typeof(object));
 
         /// <summary>
         /// A call CallCommand would make from a function's scope that isn't made yet, when the name finds a script

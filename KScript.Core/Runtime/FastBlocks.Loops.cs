@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+using static KScript.Runtime.FastBlocks.TreeMembers;
+
 using KScript.Syntax;
 using KScript.Syntax.Markup;
 
@@ -28,43 +30,53 @@ namespace KScript.Runtime
         // How many times a nest's second copy may hand back on a failed check before the first copy stops trying it.
         private const int MostBails = 8;
 
-        private static readonly FieldInfo StepLimitField = typeof(Interpreter).GetField(nameof(Interpreter.stepLimit), Any);
-        private static readonly MethodInfo ImportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ImportNumber), Any);
-        private static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
-        private static readonly MethodInfo OwnListMethod = typeof(FastBlocks).GetMethod(nameof(OwnList), Any);
-        private static readonly MethodInfo ItemsFitMethod = typeof(FastBlocks).GetMethod(nameof(ItemsFit), Any);
-        private static readonly MethodInfo WritableMethod = typeof(FastBlocks).GetMethod(nameof(Writable), Any);
-        private static readonly MethodInfo ExportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ExportNumber), Any);
-        private static readonly MethodInfo ExportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ExportObject), Any);
-        private static readonly MethodInfo BuiltInsMethod = typeof(FastBlocks).GetMethod(nameof(BuiltIns), Any);
-        private static readonly MethodInfo PowMethod = typeof(Math).GetMethod(nameof(Math.Pow), new[] { typeof(double), typeof(double) });
-        private static readonly MethodInfo CeilingMethod = typeof(Math).GetMethod(nameof(Math.Ceiling), new[] { typeof(double) });
-        private static readonly MethodInfo BitsMethod = typeof(BitConverter).GetMethod(nameof(BitConverter.DoubleToInt64Bits), new[] { typeof(double) });
-        // Unsafe.As for each type it is used with, named so that nothing is made from a generic method while running.
-        private static readonly MethodInfo AsListMethod = ((Func<object, List<object>>)Unsafe.As<List<object>>).Method;
+        internal static partial class TreeMembers
+        {
+            internal static readonly FieldInfo StepLimitField = typeof(Interpreter).GetField(nameof(Interpreter.stepLimit), Any);
+            internal static readonly MethodInfo ImportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ImportNumber), Any);
+            internal static readonly MethodInfo ImportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ImportObject), Any);
+            internal static readonly MethodInfo OwnListMethod = typeof(FastBlocks).GetMethod(nameof(OwnList), Any);
+            internal static readonly MethodInfo ItemsFitMethod = typeof(FastBlocks).GetMethod(nameof(ItemsFit), Any);
+            internal static readonly MethodInfo WritableMethod = typeof(FastBlocks).GetMethod(nameof(Writable), Any);
+            internal static readonly MethodInfo ExportNumberMethod = typeof(FastBlocks).GetMethod(nameof(ExportNumber), Any);
+            internal static readonly MethodInfo ExportObjectMethod = typeof(FastBlocks).GetMethod(nameof(ExportObject), Any);
+            internal static readonly MethodInfo BuiltInsMethod = typeof(FastBlocks).GetMethod(nameof(BuiltIns), Any);
+            internal static readonly MethodInfo PowMethod = typeof(Math).GetMethod(nameof(Math.Pow), new[] { typeof(double), typeof(double) });
+            internal static readonly MethodInfo CeilingMethod = typeof(Math).GetMethod(nameof(Math.Ceiling), new[] { typeof(double) });
+            internal static readonly MethodInfo BitsMethod = typeof(BitConverter).GetMethod(nameof(BitConverter.DoubleToInt64Bits), new[] { typeof(double) });
+            // Unsafe.As for each type it is used with, named so that nothing is made from a generic method while running.
+            internal static readonly MethodInfo AsListMethod = ((Func<object, List<object>>)Unsafe.As<List<object>>).Method;
 
-        // The runtime doesn't inline a call made from a compiled expression tree, not even a list's Count, and a call
-        // of any kind in a loop costs the loop its registers. So the second copy reads a list's array and length
-        // themselves, and reads a boxed number or bool in place: a box is laid out as a StrongBox of the same type.
-        private static readonly FieldInfo ListItems = typeof(List<object>).GetField("_items", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly FieldInfo ListSize = typeof(List<object>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly MethodInfo ListToArray = typeof(List<object>).GetMethod(nameof(List<object>.ToArray), Type.EmptyTypes);
-        private static readonly FieldInfo ListVersion = typeof(List<object>).GetField("_version", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly MethodInfo AsNumberBox = ((Func<object, StrongBox<double>>)Unsafe.As<StrongBox<double>>).Method;
-        private static readonly MethodInfo AsFlagBox = ((Func<object, StrongBox<bool>>)Unsafe.As<StrongBox<bool>>).Method;
-        private static readonly FieldInfo NumberBoxValue = typeof(StrongBox<double>).GetField(nameof(StrongBox<double>.Value));
-        private static readonly FieldInfo FlagBoxValue = typeof(StrongBox<bool>).GetField(nameof(StrongBox<bool>.Value));
-        private static readonly MethodInfo NewStateMethod = typeof(FastBlocks).GetMethod(nameof(NewState), Any);
+            // The runtime doesn't inline a call made from a compiled expression tree, not even a list's Count, and a call
+            // of any kind in a loop costs the loop its registers. So the second copy reads a list's array and length
+            // themselves, and reads a boxed number or bool in place: a box is laid out as a StrongBox of the same type.
+            internal static readonly FieldInfo ListItems = typeof(List<object>).GetField("_items", BindingFlags.NonPublic | BindingFlags.Instance);
+            internal static readonly FieldInfo ListSize = typeof(List<object>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance);
+            internal static readonly MethodInfo ListToArray = typeof(List<object>).GetMethod(nameof(List<object>.ToArray), Type.EmptyTypes);
+            internal static readonly FieldInfo ListVersion = typeof(List<object>).GetField("_version", BindingFlags.NonPublic | BindingFlags.Instance);
+            internal static readonly MethodInfo AsNumberBox = ((Func<object, StrongBox<double>>)Unsafe.As<StrongBox<double>>).Method;
+            internal static readonly MethodInfo AsFlagBox = ((Func<object, StrongBox<bool>>)Unsafe.As<StrongBox<bool>>).Method;
+            internal static readonly FieldInfo NumberBoxValue = typeof(StrongBox<double>).GetField(nameof(StrongBox<double>.Value));
+            internal static readonly FieldInfo FlagBoxValue = typeof(StrongBox<bool>).GetField(nameof(StrongBox<bool>.Value));
+            internal static readonly MethodInfo NewStateMethod = typeof(FastBlocks).GetMethod(nameof(NewState), Any);
 
-        private static readonly MethodInfo NewListsMethod = typeof(FastBlocks).GetMethod(nameof(NewLists), Any);
+            internal static readonly MethodInfo NewListsMethod = typeof(FastBlocks).GetMethod(nameof(NewLists), Any);
+            internal static readonly MethodInfo OutsideMethod = typeof(FastBlocks).GetMethod(nameof(Outside), Any);
+
+            // The compiled loop tier needs direct access to these List fields.
+            internal static bool EnableLoops = Environment.GetEnvironmentVariable(EnvironmentVariables.NoLoops) != "1"
+                && ListItems != null && ListSize != null && ListVersion != null;
+        }
 
         private static double[] NewState(int size) => new double[size];
 
         private static object[][] NewLists(int size) => new object[size][];
 
-        /// <summary>Off with KSCRIPT_NO_LOOPS=1, which leaves every loop to the method's first copy. Declared after the fields it reads; a test sets it to compare the two.</summary>
-        internal static bool Loops = Environment.GetEnvironmentVariable(EnvironmentVariables.NoLoops) != "1"
-            && ListItems != null && ListSize != null && ListVersion != null;
+        internal static bool Loops
+        {
+            get => TreeMembers.EnableLoops;
+            set => TreeMembers.EnableLoops = value;
+        }
 
         private static Expression BoxedNumber(Expression o) => Expression.Field(Expression.Call(AsNumberBox, o), NumberBoxValue);
 
@@ -382,8 +394,6 @@ namespace KScript.Runtime
         // Added to what the second copy returns when it came back on a failed check, and, times one more than its
         // number, for what it found wasn't whole.
         private const int Gave = 1 << 20, Demoted = 1 << 21, MostDemotable = 1000;
-        private static readonly MethodInfo OutsideMethod = typeof(FastBlocks).GetMethod(nameof(Outside), Any);
-
         private readonly struct FVal
         {
             public FVal(FType type, Expression e, bool elem = false, bool constant = false, FVar variable = null, ExprNode site = null, bool real = false,

@@ -18,6 +18,24 @@
     <NoWarn>$(NoWarn);IL2035</NoWarn>
   </PropertyGroup>
 
+  <!-- Store initialized metadata directly in Mach-O images to reduce startup work on macOS. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and $(RuntimeIdentifier.StartsWith('osx-')) and '$(IlcDehydrate)' == ''">
+    <IlcDehydrate>false</IlcDehydrate>
+  </PropertyGroup>
+
+  <!-- Standalone scripts favor throughput. Moderate memory conservation keeps repeated large
+       parses from growing the heap as much with foreground collections. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(ConcurrentGarbageCollection)' == ''">
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(ConcurrentGarbageCollection)' == 'false'">
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <RuntimeHostConfigurationOption Include="KScript.Core.IncludeToolingMetadata" Value="false" Trim="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="KScript.Tests" />
   </ItemGroup>
@@ -30,5 +48,7 @@
     <ProjectReference Include="..\KScript.Net\KScript.Net.csproj" />
     <ProjectReference Include="..\KScript.Terminal\KScript.Terminal.csproj" />
   </ItemGroup>
+
+  <Import Project="MacNativeLibraries.targets" Condition="'$(PublishAot)' == 'true' and $(RuntimeIdentifier.StartsWith('osx-'))" />
 
 </Project>

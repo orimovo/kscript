@@ -10,13 +10,19 @@ namespace KScript.Runtime
         {
             Out = TextWriter.Synchronized(output ?? TextWriter.Null);
             Error = TextWriter.Synchronized(error ?? output ?? TextWriter.Null);
-            In = input ?? TextReader.Null;
+            this.input = input ?? TextReader.Null;
             IsInteractive = interactive;
         }
 
         /// <summary>A host on the console. Input is interactive when it isn't redirected.</summary>
-        public static KScriptHost Console() =>
-            new KScriptHost(System.Console.Out, System.Console.Error, System.Console.In, interactive: !System.Console.IsInputRedirected && !System.Console.IsOutputRedirected);
+        public static KScriptHost Console() => Console(deferInput: false);
+
+        /// <summary>A process-owned CLI can wait to initialize the terminal encoding until a script reads input.</summary>
+        public static KScriptHost Console(bool deferInput) =>
+            new KScriptHost(System.Console.Out, System.Console.Error, interactive: !System.Console.IsInputRedirected && !System.Console.IsOutputRedirected)
+            {
+                input = deferInput ? null : System.Console.In,
+            };
 
         /// <summary>A host that reads <paramref name="input"/> and collects output in <see cref="Out"/> (use a StringWriter).</summary>
         public static KScriptHost ForText(StringWriter output, string input = null) =>
@@ -24,7 +30,9 @@ namespace KScript.Runtime
 
         public TextWriter Out { get; }
         public TextWriter Error { get; }
-        public TextReader In { get; }
+        public TextReader In => input ??= System.Console.In;
+
+        private TextReader input;
 
         /// <summary>True when a person is at a terminal (so prompts can use colours, cursor keys and so on).</summary>
         public bool IsInteractive { get; }

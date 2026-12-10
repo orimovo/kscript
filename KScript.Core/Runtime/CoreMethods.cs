@@ -33,7 +33,15 @@ namespace KScript.Runtime
         {
             ICallable fn = c.Fn(0);
             Lambda.PlainRun run = fn is Lambda lambda ? lambda.StartPlainRun(c.Interpreter) : null;
-            return ListFilters.Where(items, (x, i) => Values.Truthy(run != null && Lambda.PlainRun.Takes(x) ? run.Call(x, i) : Apply(c, fn, x, i)) == keep);
+            var kept = new List<object>();
+            for (int i = run?.CopyNumbers(items, kept, keep) ?? 0; i < items.Count; i++)
+            {
+                object item = items[i];
+                if (Values.Truthy(run != null && Lambda.PlainRun.Takes(item) ? run.Call(item, i) : Apply(c, fn, item, i)) == keep)
+                    kept.Add(items[i]);
+            }
+            if (kept.Count == 0) ListFilters.RememberEmptyType(kept, Shapes.ListElementType(items));
+            return kept;
         }
 
         /// <summary>How many parameters a script's function names; null for a built-in one.</summary>
@@ -77,6 +85,32 @@ namespace KScript.Runtime
             // array of a big list is a large object, and making one can start a collection of the whole heap.
             var items = new List<object>(text.Length < 256 ? 4 : text.AsSpan().Count(by.AsSpan()) + 1);
             int start = 0, at;
+            if (by.Length == 1 && items.Capacity >= 256)
+            {
+                // Repeated words need only one string each. Keep the lookup local to this split and stop
+                // looking when the first words show little reuse, as for long lists of unique identifiers.
+                var known = new (string Word, int Start, int Index)[256];
+                int matches = 0, nextCheck = 0;
+                char separator = by[0];
+                while ((at = text.IndexOf(separator, start)) >= 0)
+                {
+                    ReadOnlySpan<char> part = text.AsSpan(start, at - start);
+                    int slot = string.GetHashCode(part, StringComparison.Ordinal) & (known.Length - 1);
+                    var previous = known[slot];
+                    string word = previous.Word;
+                    if (word != null && part.SequenceEqual(word))
+                    {
+                        matches++;
+                        if (start >= nextCheck && CopyRepeatedParts(text, items, previous.Start, previous.Index, ref start, ref nextCheck))
+                            continue;
+                    }
+                    else word = part.ToString();
+                    known[slot] = (word, start, items.Count);
+                    items.Add(word);
+                    start = at + 1;
+                    if (items.Count == 512 && matches < 64) break;
+                }
+            }
             if (by.Length == 1)
             {
                 char separator = by[0];
@@ -96,6 +130,49 @@ namespace KScript.Runtime
             }
             items.Add(start == 0 ? text : text.Substring(start));
             return items;
+        }
+
+        // A matching token can begin a repeated run. Confirm the entire source span (including its
+        // separator) before reusing the tokens already split. Skip ahead after an unsuccessful check
+        // so nearly matching runs also take linear time.
+        private static bool CopyRepeatedParts(string text, List<object> items, int previous, int index, ref int start, ref int nextCheck)
+        {
+            int width = start - previous;
+            if (width > text.Length - start) return false;
+            ReadOnlySpan<char> earlier = text.AsSpan(previous, width);
+            int after = start;
+            while (text.Length - after >= width && earlier.SequenceEqual(text.AsSpan(after, width))) after += width;
+            if (after == start)
+            {
+                nextCheck = start + width;
+                return false;
+            }
+            int count = items.Count;
+            int copied = (after - start) / width * (count - index);
+            System.Runtime.InteropServices.CollectionsMarshal.SetCount(items, count + copied);
+            Span<object> entries = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(items);
+            for (int done = 0; done < copied;)
+            {
+                int batch = Math.Min(copied - done, count - index + done);
+                entries.Slice(index, batch).CopyTo(entries[(count + done)..]);
+                done += batch;
+            }
+            start = after;
+            return true;
+        }
+
+        internal static string SplitField(string text, string separator, int field)
+        {
+            if (separator.Length == 0) return field == 0 ? text : null;
+            int start = 0;
+            while (true)
+            {
+                int end = text.IndexOf(separator, start, StringComparison.Ordinal);
+                if (field == 0) return end < 0 ? text.Substring(start) : text.Substring(start, end - start);
+                if (end < 0) return null;
+                start = end + separator.Length;
+                field--;
+            }
         }
 
         /// <summary>
@@ -329,7 +406,7 @@ namespace KScript.Runtime
                 var mapped = new List<object>(items.Count);
                 // A plain lambda is made ready once for the whole list, rather than asked the same questions for each item.
                 Lambda.PlainRun run = fn is Lambda lambda ? lambda.StartPlainRun(c.Interpreter) : null;
-                for (int i = 0; i < items.Count; i++)
+                for (int i = run?.CopyNumbers(items, mapped, keep: null) ?? 0; i < items.Count; i++)
                 {
                     object item = items[i];
                     mapped.Add(run != null && Lambda.PlainRun.Takes(item) ? run.Call(item, i) : Apply(c, fn, item, i));

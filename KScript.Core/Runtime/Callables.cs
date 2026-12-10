@@ -363,6 +363,32 @@ namespace KScript.Runtime
                 numbers = body.Number != null || body.Test != null;
             }
 
+            /// <summary>
+            /// Apply a numeric map or predicate to consecutive numbers. A different item type or arithmetic that
+            /// needs the ordinary evaluator resumes at that item, keeping the results already produced.
+            /// </summary>
+            public int CopyNumbers(List<object> items, List<object> result, bool? keep)
+            {
+                if (!body.ParameterOnly || (keep.HasValue ? body.Test == null : body.Number == null)) return 0;
+                double argument = 0;
+                var env = new FastBlocks.NumberEnv { Args = new ReadOnlySpan<double>(in argument) };
+                int i = 0;
+                try
+                {
+                    for (; i < items.Count && items[i] is double number; i++)
+                    {
+                        argument = number;
+                        if (!keep.HasValue) result.Add(Boxes.Of(body.Number.Eval(ref env)));
+                        else if (body.Test.Eval(ref env) == keep.Value) result.Add(items[i]);
+                    }
+                }
+                catch (FastBlocks.NumberBail)
+                {
+                    // Call handles this item with the usual frame and error location.
+                }
+                return i;
+            }
+
             /// <summary>Whether <paramref name="item"/> is called here: false for one that takes <see cref="Call"/> (see CorePackage.Apply).</summary>
             public static bool Takes(object item) =>
                 item is double or string or bool

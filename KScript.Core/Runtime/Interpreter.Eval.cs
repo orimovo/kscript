@@ -1,6 +1,7 @@
 using KScript.Metadata;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -106,7 +107,8 @@ namespace KScript.Runtime
             return items.Any(x => x.Trim().Length == 0) ? null : items;
         }
 
-        private static readonly System.Text.RegularExpressions.Regex RawHandle = new System.Text.RegularExpressions.Regex(@"^@[\w.\-]+$");
+        [GeneratedRegex(@"^@[\w.\-]+$")]
+        private static partial Regex RawHandle { get; }
 
         /// <summary>
         /// Text that is plainly a raw value: a handle (<c>@a--b</c>, which would otherwise read as @a - -b) for a handle type,
@@ -777,6 +779,8 @@ namespace KScript.Runtime
 
                 case MethodCallNode method:
                 {
+                    if (NumericList.Source(method, out int receivers, out int callbacks) is VariableNode source && scope.PeekNumbers(source.Name) is NumericList numbers
+                        && numbers.TryCall(this, method, ctx, receivers, receivers + callbacks, out object packedResult)) return packedResult;
                     object target = Evaluate(method.Target, scope, ctx);
                     // $user?->name(): null for a null user, without reading the arguments.
                     if (target == null && method.NullSafe) return null;

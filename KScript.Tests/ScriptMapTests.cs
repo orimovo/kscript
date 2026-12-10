@@ -72,6 +72,24 @@ public class ScriptMapTests
         Assert.Equal(7, copy["X-HEADER-7"]);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(100)]
+    public void BufferedKeysUseTheMapsComparer(int size)
+    {
+        var custom = EqualityComparer<string>.Create(StringComparer.OrdinalIgnoreCase.Equals, StringComparer.OrdinalIgnoreCase.GetHashCode);
+        foreach (var comparer in new IEqualityComparer<string>[] { StringComparer.Ordinal, StringComparer.OrdinalIgnoreCase, custom })
+        {
+            var map = new ScriptMap(comparer);
+            for (int i = 0; i < size; i++) map["key" + i] = i;
+            Assert.Equal(2, map.ReadKey("!key2!".AsSpan(1, 4)));
+            Assert.Equal(comparer.Equals("key2", "KEY2") ? (object)2 : null, map.ReadKey("KEY2"));
+            Assert.Null(map.ReadKey("absent"));
+            map.Remove("key0");
+            Assert.Equal(2, map.ReadKey("key2"));
+        }
+    }
+
     [Fact]
     public void ChangingTheNamesWhileWalkingTheMapIsAnErrorButChangingAValueIsNot()
     {
@@ -97,5 +115,35 @@ public class ScriptMapTests
         Assert.False(map.ContainsKey("new"));
         Assert.Equal(map.Keys.Where(k => k != "key3").Append("new"), copy.Keys);
         Assert.Equal(new[] { "key0", "key1" }, map.Where(kv => (int)kv.Value < 2).ToScriptMap(kv => kv.Key, kv => kv.Value).Keys);
+    }
+
+    [Fact]
+    public void EachMapOwnsItsLiteralListAndShallowCopiesShareIt()
+    {
+        string[] names = { "items" };
+        var literal = new ScriptMap.ListLiteral(new List<object> { "first" });
+        ScriptMap Row() => ScriptMap.WithSharedNames(names, new object[] { literal }, listLiterals: true);
+        foreach (Func<ScriptMap, object> read in new Func<ScriptMap, object>[]
+        {
+            row => row["items"],
+            row => row.TryGetValue("items", out object value) ? value : null,
+            row => row.First().Value,
+            row => row.Values.ToArray()[0],
+            row =>
+            {
+                var lists = new List<object>[1];
+                row.Values.CopyTo(lists, 0);
+                return lists[0];
+            },
+            row => new ScriptMap(row)["items"],
+            row => row.CopySharingNames()["items"],
+        })
+        {
+            var row = Row();
+            var list = Assert.IsType<List<object>>(read(row));
+            list.Add("second");
+            Assert.Same(list, row["items"]);
+            Assert.Single(Assert.IsType<List<object>>(Row()["items"]));
+        }
     }
 }

@@ -435,7 +435,7 @@ namespace KScript.Runtime
                 ReferenceEquals(shape.Targets[i], body) && shape.Results[i] == way.Result && shape.Kinds[i].AsSpan().SequenceEqual(way.Kinds);
 
             /// <summary>The calls of a body in the order the machine code makes them, or null when it holds anything the code can't do.</summary>
-            private static List<CallNumber> Calls(NumberCode code)
+            internal static List<CallNumber> Calls(NumberCode code)
             {
                 var found = new List<CallNumber>();
                 foreach (StepNode step in code.Steps)
