@@ -2262,17 +2262,8 @@ namespace KScript.Runtime
         {
             if (TextMethodChain.Source(use, out string transform, out string argument) is not VariableNode variable) return null;
             int[] slots = lex?.Candidates(variable.Name) ?? Array.Empty<int>();
-            return env =>
-            {
-                object held = null;
-                foreach (int slot in slots)
-                {
-                    held = env.Slots[slot].O;
-                    if (held != Unset) break;
-                }
-                if (slots.Length == 0 || held == Unset) held = env.Scope.PeekStored(variable.Name);
-                return TextMethodChain.TryApply(it, ctx.Module, transform, argument, held, 0, out object result) ? result : fallback(env);
-            };
+            return env => TextMethodChain.TryApply(it, ctx.Module, transform, argument, Stored(env, slots, variable.Name), 0, out object result)
+                ? result : fallback(env);
         }
 
         private Expr RangeStringsCall(MethodCallNode call, EvalContext ctx, Lex lex, Expr fallback)
@@ -2287,13 +2278,13 @@ namespace KScript.Runtime
                     return result;
                 return fallback(env);
             };
+        }
 
-            static object Stored(Env env, int[] slots, string name)
-            {
-                foreach (int slot in slots)
-                    if (env.Slots[slot].O != Unset) return env.Slots[slot].O;
-                return env.Scope.PeekStored(name);
-            }
+        private static object Stored(Env env, int[] slots, string name)
+        {
+            foreach (int slot in slots)
+                if (env.Slots[slot].O != Unset) return env.Slots[slot].O;
+            return env.Scope.PeekStored(name);
         }
 
         // As Interpreter.Evaluate: an error that has no place yet is put at the innermost expression it came from.

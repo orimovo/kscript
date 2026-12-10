@@ -13,6 +13,8 @@ jobs:
       RID: linux-x64
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v5
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/probe-dotnet

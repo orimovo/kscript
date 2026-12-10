@@ -30,14 +30,12 @@ internal static class TextMethodChain
         if (split) result = CorePackage.SplitItems(text, argument, trim: true);
         else
         {
+            // ASCII has the same one-to-one mapping with invariant casing on every platform.
+            // Other text uses the method's ordinary Unicode casing, including its context rules.
+            if (!Ascii.IsValid(text)) return false;
             bool upper = transform == "upper";
             bool cased = Ascii.IsValid(argument) && argument.AsSpan().IndexOfAnyInRange(upper ? 'a' : 'A', upper ? 'z' : 'Z') < 0;
-            int index = cased ? text.IndexOf(argument, StringComparison.OrdinalIgnoreCase) : -1;
-            // ASCII letters within a match always have the invariant case mapping. For other matches
-            // or misses in non-ASCII input, let the ordinary method apply full Unicode casing.
-            if (index >= 0 && Ascii.IsValid(text.AsSpan(index, argument.Length))) result = true;
-            else if (Ascii.IsValid(text)) result = false;
-            else return false;
+            result = cased && text.Contains(argument, StringComparison.OrdinalIgnoreCase);
         }
         interpreter.steps += steps;
         return true;
