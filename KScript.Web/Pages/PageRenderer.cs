@@ -880,12 +880,20 @@ namespace KScript.Pages
             RenderHtmlElement(form, scope, sb, state);
         }
 
+        private static string[] KeepEachNames(PageElement el, string each)
+        {
+            string[] names = each.Split(',').Select(n => n.Trim().TrimStart('$')).ToArray();
+            el.EachNames = new PageElement.EachNamesKept(each, names);
+            return names;
+        }
+
         private static bool RenderFor(PageElement el, Scope scope, StringBuilder sb, RenderState state)
         {
             string each = el.Attr("each") ?? throw new PageException("<for> needs each and in attributes, e.g. <for each=\"p\" in=\"$people\">.");
             string inExpr = el.Attr("in") ?? throw new PageException("<for> needs an in attribute, e.g. <for each=\"p\" in=\"$people\">.");
             string indexName = el.Attr("at");
-            var names = each.Split(',').Select(n => n.Trim().TrimStart('$')).ToArray();
+            // The names a parsed <for> gives its items don't change: worked out once, not on every page drawn.
+            string[] names = el.EachNames is { } kept && ReferenceEquals(kept.Each, each) ? kept.Names : KeepEachNames(el, each);
 
             object source = Eval(inExpr, scope, state);
             bool loopVariable = el.MayReadLoop();

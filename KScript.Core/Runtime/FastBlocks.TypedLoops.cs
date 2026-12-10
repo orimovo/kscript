@@ -529,7 +529,7 @@ namespace KScript.Runtime
         {
             public override string Eval(ref NumberEnv env)
             {
-                if (texts.Length == 2) return string.Concat(Part(0, ref env), Part(1, ref env));
+                if (texts.Length == 2) return Values.Join(Part(0, ref env), Part(1, ref env));
                 var parts = new string[texts.Length];
                 for (int i = 0; i < parts.Length; i++) parts[i] = Part(i, ref env);
                 return string.Concat(parts);
