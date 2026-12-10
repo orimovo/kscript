@@ -83,6 +83,11 @@ namespace KScript.Pages
         /// <summary>The plan for this element's children (PageRenderer.PlanForChildren), once worked out.</summary>
         internal object ChildrenPlan;
 
+        /// <summary>A &lt;for&gt;'s item names, split from its each attribute (the text they came from, to tell a changed copy).</summary>
+        internal EachNamesKept EachNames;
+
+        internal sealed record EachNamesKept(string Each, string[] Names);
+
         /// <summary>
         /// False only when nothing inside this element can read <c>$loop</c>: no text or attribute names it, and
         /// there's no other file or component inside that might. A &lt;for&gt; makes <c>$loop</c> only when this is

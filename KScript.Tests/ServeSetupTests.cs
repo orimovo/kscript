@@ -46,6 +46,41 @@ public class ServeSetupTests
     }
 
     [Fact]
+    public void EachCharacterHtmlEscapesIsFoundAtEveryPlaceInTextsOfEveryLength()
+    {
+        // Short texts are checked a vector at a time, from both ends: every place must still be seen.
+        for (int length = 0; length <= 20; length++)
+        {
+            string plain = new string('a', length);
+            Assert.False(Values.NeedsEscape(plain), $"length {length}");
+            for (int at = 0; at < length; at++)
+            {
+                foreach (char special in "<>&\"'")
+                {
+                    string text = plain.Remove(at, 1).Insert(at, special.ToString());
+                    Assert.True(Values.NeedsEscape(text), $"{special} at {at} of {length}");
+                }
+                // Neighbours of the five, and characters whose low byte is one of them, are not.
+                foreach (char other in "=;%#(\u013c\u0122")
+                    Assert.False(Values.NeedsEscape(plain.Remove(at, 1).Insert(at, other.ToString())), $"{other} at {at} of {length}");
+            }
+        }
+    }
+
+    [Fact]
+    public void TwoTextsJoinWholeWhateverTheirLengths()
+    {
+        for (int first = 0; first <= 20; first++)
+        {
+            for (int second = 0; second <= 20; second++)
+            {
+                string a = string.Concat(Enumerable.Range(0, first).Select(i => (char)('a' + i))), b = string.Concat(Enumerable.Range(0, second).Select(i => (char)('A' + i)));
+                Assert.Equal(a + b, Values.Join(a, b));
+            }
+        }
+    }
+
+    [Fact]
     public void TextJoinedToAnythingElseReadsAsBefore()
     {
         Assert.Equal("Hello Ada", Values.JoinText("Hello ", "Ada", textFirst: true));
