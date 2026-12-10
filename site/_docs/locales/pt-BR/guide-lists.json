@@ -1,6 +1,7 @@
 {
 "00kRJHxUoz2-OO1Xf7HF9n":"<a class=\"prev\" href=\"../../guide/lists.html\"><span>Anterior</span>Listas e mapas</a><a class=\"next\" href=\"../../guide/lists/reading-a-field-from-each-item-pluck.html\"><span>Próximo</span>Lendo um campo de cada item: pluck</a>",
 "0E-r1hHHQkpQOAFvd1jT_i":"Lendo um campo de cada item: pluck · Documentação do KScript",
+"1QwygHApe86WKSG2PiKjR2":"Uma chave entre aspas duplas preenche seus valores <code>{ }</code> como qualquer texto entre aspas duplas, então ela também é calculada quando o mapa é criado. A chave vira texto, como toda chave de mapa, e uma chave null interrompe o script com um erro <code>Null</code>.",
 "38zapVz8P4UEYaeVFF8Tc-":"<a href=\"../../guide/lists/most-and-least-common-common.html\">O mais e o menos comum: common</a>",
 "3cL5CjG6lNgDFsttVeZnU0":"<a href=\"#copies-each-variable-has-its-own-list\">Cópias: cada variável tem sua própria lista</a>",
 "3dMswRUohEQgfPhOOGKcfD":"Quando você já tem uma lista, <code>-&gt;split(separator)</code> a corta em listas sempre que o item separador aparece, e descarta o separador. Passe um valor para comparar com <code>==</code>, ou uma verificação que seja verdadeira para o separador:",
@@ -73,7 +74,6 @@
 "nyXS98b5Ly4zyL9I9285hu":"Mapas · Documentação do KScript",
 "oGNLo-8cwLMgIjOF3GfzhJ":"<a href=\"#maps\">Mapas</a>",
 "qs-wjPCpFjwxeIz2MYnhuX":"<a class=\"prev\" href=\"../../guide/lists/comparing-lists.html\"><span>Anterior</span>Comparando listas</a><a class=\"next\" href=\"../../guide/lists/maps.html\"><span>Próximo</span>Mapas</a>",
-"s3u4Uvj0pxw0G6GNXMJMad":"A chave vira texto, como toda chave de mapa, e uma chave null interrompe o script com um erro <code>Null</code>.",
 "ssT5G-69HWXqFxR39qazoy":"<a class=\"prev\" href=\"../../guide/lists/finding-and-counting-items.html\"><span>Anterior</span>Encontrando e contando itens</a><a class=\"next\" href=\"../../guide/lists/most-and-least-common-common.html\"><span>Próximo</span>O mais e o menos comum: common</a>",
 "tiYYR2Fy5wxj6kFda5zDUI":"O mesmo vale para todas as outras formas pelas quais um valor se move: uma função recebe sua própria cópia de cada lista ou mapa que lhe é passado, o valor que ela retorna é de quem a chamou, e uma lista lida de um campo de registro ou de outra lista também é uma cópia. Para devolver uma mudança, retorne o valor alterado:",
 "tnfqmy2u5zzeS2yS4CrRRM":"<a href=\"../guide/lists/introduction.html\">Introdução</a>",

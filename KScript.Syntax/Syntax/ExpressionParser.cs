@@ -1595,9 +1595,22 @@ namespace KScript.Syntax
                         break;
                     }
                     Advance();
+                    // A double-quoted key fills in its values like any double-quoted string: { "{$host}": 1 } is the
+                    // key worked out when the map is made, as [$host]: 1 would be.
+                    Template keyTemplate = key.Kind == TokenKind.String ? QuotedTemplate(key) : null;
+                    ExprNode filledKey = keyTemplate != null && keyTemplate.HasExpressions
+                        ? new LiteralNode { Kind = LiteralKind.String, Value = key.Text, Span = key.Span, Template = keyTemplate }
+                        : null;
                     Expect(":", $"after the key '{key.Text}'");
                     ExprNode value = ParseExpr();
-                    map.Entries.Add(new MapEntryNode { Key = key.Text, KeySpan = key.Span, Value = value, Span = TextSpan.FromBounds(key.Span.Start, value.Span.End) });
+                    map.Entries.Add(new MapEntryNode
+                    {
+                        Key = filledKey != null ? lexer.Text.Substring(key.Span.Start, key.Span.Length) : key.Text,
+                        KeySpan = key.Span,
+                        KeyExpr = filledKey,
+                        Value = value,
+                        Span = TextSpan.FromBounds(key.Span.Start, value.Span.End),
+                    });
                 }
                 // A new key on its own line separates braced map entries. Type arguments keep their commas.
                 if (closing == "}" && StartsLine(Peek()) && (Peek(1).Is(":") || Peek().Is("["))) continue;
