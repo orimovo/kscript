@@ -72,6 +72,7 @@ public sealed class JitHandoverTests : IDisposable
         return new JitEnvironment
         {
             DynamicCode = false,
+            Processors = 8,
             Variable = name => variables.TryGetValue(name, out string value) ? value : null,
             Runtimes = new CompileEnvironment
             {
@@ -157,6 +158,53 @@ public sealed class JitHandoverTests : IDisposable
         Assert.Equal("2000000", one.Variables[JitHandover.YoungGenerationVariable]);
         // Busy code is made fast as soon as it is busy, not once the server has stopped meeting new code.
         Assert.Equal("0", one.Variables[JitHandover.CallCountingDelayVariable]);
+        // The collector that collects on several threads, with its heaps capped (8 processors here, 4 heaps).
+        Assert.Equal("1", one.Variables[JitHandover.ServerGcVariable]);
+        Assert.Equal("0", one.Variables[JitHandover.AdaptationVariable]);
+        Assert.Equal("4", one.Variables[JitHandover.HeapCountVariable]);
+    }
+
+    [Theory]
+    [InlineData(1, "1")]
+    [InlineData(2, "2")]
+    [InlineData(4, "4")]
+    [InlineData(64, "4")]
+    public void The_server_collector_has_a_heap_a_processor_up_to_four(int processors, string heaps)
+    {
+        var settings = JitHandover.ServerCollector(processors).ToDictionary(kv => kv.Key, kv => kv.Value);
+        Assert.Equal(heaps, settings[JitHandover.HeapCountVariable]);
+    }
+
+    [Fact]
+    public void A_collector_already_chosen_is_kept_with_its_own_settings()
+    {
+        KeepRuntime();
+        var launched = new List<Launched>();
+        Run(Env(variables: new() { [JitHandover.ServerGcVariable] = "0" }, launched: launched), JitWork.Serve, null, "serve");
+        Launched one = Assert.Single(launched);
+        Assert.False(one.Variables.ContainsKey(JitHandover.ServerGcVariable));
+        Assert.False(one.Variables.ContainsKey(JitHandover.AdaptationVariable));
+        Assert.False(one.Variables.ContainsKey(JitHandover.HeapCountVariable));
+    }
+
+    [Fact]
+    public void A_heap_count_already_set_is_kept()
+    {
+        KeepRuntime();
+        var launched = new List<Launched>();
+        Run(Env(variables: new() { [JitHandover.HeapCountVariable] = "10" }, launched: launched), JitWork.Serve, null, "serve");
+        Launched one = Assert.Single(launched);
+        Assert.Equal("1", one.Variables[JitHandover.ServerGcVariable]);
+        Assert.False(one.Variables.ContainsKey(JitHandover.HeapCountVariable));
+    }
+
+    [Fact]
+    public void A_script_on_the_runtime_keeps_the_usual_collector()
+    {
+        KeepRuntime();
+        var launched = new List<Launched>();
+        Run(Env(launched: launched), JitWork.Script, true, "solve.kscript");
+        Assert.False(Assert.Single(launched).Variables.ContainsKey(JitHandover.ServerGcVariable));
     }
 
     [Fact]
