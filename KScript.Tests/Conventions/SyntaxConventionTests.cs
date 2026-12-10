@@ -496,8 +496,7 @@ public class SyntaxConventionTests
     [Fact]
     public void The_parser_dispatches_on_every_statement_of_the_lexicon()
     {
-        // CodeParser.DispatchedWords lists the words ParseStatement's switch reads; its type initializer checks the
-        // Lexicon against that list, and this checks the list against the switch itself.
+        // Check the parser's keyword set and the lexicon against the cases the switch actually handles.
         string source = File.ReadAllText(Path.Combine(CliConventionTests.RepoRoot(), "KScript.Syntax", "Markup", "CodeParser.cs"));
         int start = source.IndexOf("private void ParseStatement(MarkupElement parent)", StringComparison.Ordinal);
         int end = source.IndexOf("ParseGenericElement(parent, start);", start, StringComparison.Ordinal);

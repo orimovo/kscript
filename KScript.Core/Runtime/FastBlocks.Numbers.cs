@@ -25,6 +25,7 @@ namespace KScript.Runtime
 
         // Values a number-only call works out on the stack.
         private const int MaxNumberArguments = 8;
+        private const int StackCheckInterval = 8;
 
         /// <summary>Where a typed body runs: its parameters, the scope it was made in, and how deep in calls it is.</summary>
         internal ref struct NumberEnv
@@ -34,6 +35,7 @@ namespace KScript.Runtime
             public Cell[] Slots;
             public Scope Scope;
             public int Depth;
+            public RepeatedCalls Repeats;
             // One run of typed code, from where it starts to where it gives control back (see Run): nothing in it can
             // define a function or change what a call finds, so a call checked once in it needs no second check.
             public int Run;
@@ -66,6 +68,50 @@ namespace KScript.Runtime
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double Bail() => throw NumberBail.Instance;
+
+        // Confined to one run of a numeric function whose only calls are to itself. A hit replays only
+        // completed pure arithmetic, with the same logical steps and without skipping any runtime check.
+        internal sealed class RepeatedCalls
+        {
+            private readonly Entry[] entries = new Entry[64];
+            private int deepest, misses;
+            internal bool Inactive => misses >= entries.Length;
+            private struct Entry
+            {
+                internal long Argument;
+                internal double Value;
+                internal int Steps, ExtraDepth;
+            }
+
+            public double Eval(Interpreter interpreter, NumberCode body, ref NumberEnv env)
+            {
+                long argument = BitConverter.DoubleToInt64Bits(env.Args[0]);
+                ref Entry e = ref entries[HashCode.Combine(argument) & (entries.Length - 1)];
+                int depth = env.Depth;
+                long before = interpreter.steps;
+                // Normal calls check the physical stack every eight levels. Run the body when its calls
+                // would cross that boundary, the configured depth limit, or the next statement check.
+                if (e.Steps > 0 && e.Argument == argument && depth % StackCheckInterval + e.ExtraDepth < StackCheckInterval
+                    && e.ExtraDepth <= interpreter.Options.MaxCallDepth - depth && before + e.Steps < interpreter.stepStop)
+                {
+                    misses = 0;
+                    interpreter.steps = before + e.Steps;
+                    deepest = Math.Max(deepest, depth + e.ExtraDepth);
+                    return e.Value;
+                }
+
+                misses++;
+                int previous = deepest;
+                deepest = depth;
+                double value = body.Eval(ref env);
+                int extraDepth = deepest - depth;
+                deepest = Math.Max(previous, deepest);
+                long steps = interpreter.steps - before;
+                if (!Inactive && extraDepth < StackCheckInterval && steps is > 0 and < 1024)
+                    e = new Entry { Argument = argument, Value = value, Steps = (int)steps, ExtraDepth = extraDepth };
+                return value;
+            }
+        }
 
         /// <summary>A number worked out by a typed body.</summary>
         internal abstract class NumberNode
@@ -105,9 +151,15 @@ namespace KScript.Runtime
             internal NativeCode Native;
             internal int NativeMisses;
 
-            public NumberCode(StepNode[] steps)
+            public NumberCode(StepNode[] steps, int parameters)
             {
                 this.steps = steps;
+                if (parameters == 1 && FastBlocks.Native.Calls(this) is { Count: >= 2 } calls
+                    && calls.All(c => c.Name == calls[0].Name && c.Args.Length == 1))
+                {
+                    // Mark the sites, then check their actual callee and closure when the name is resolved.
+                    foreach (CallNumber call in calls) call.RecursiveBody = this;
+                }
                 if (steps.Length == 2 && steps[0] is SingleIfStep { Body: ReturnStep first } single && steps[1] is ReturnStep second)
                 {
                     ifReturn = true;
@@ -128,13 +180,10 @@ namespace KScript.Runtime
                 if (ifReturn)
                 {
                     Step(interpreter, module, ifElement);
-                    if (test.Eval(ref env))
-                    {
-                        Step(interpreter, module, thenElement);
-                        return then.Eval(ref env);
-                    }
-                    Step(interpreter, module, otherwiseElement);
-                    return otherwise.Eval(ref env);
+                    bool chooseFirst = test.Eval(ref env);
+                    Step(interpreter, module, chooseFirst ? thenElement : otherwiseElement);
+                    ref readonly Operand result = ref (chooseFirst ? ref then : ref otherwise);
+                    return result.Eval(ref env);
                 }
                 StepNode[] all = steps;
                 double value;
@@ -172,7 +221,7 @@ namespace KScript.Runtime
         private NumberCode NumberBody(IReadOnlyList<MarkupNode> nodes, Lex lex, int parameters)
         {
             StepNode[] steps = NumberSteps(nodes.OfType<MarkupElement>().ToList(), lex, parameters);
-            return steps == null ? null : new NumberCode(steps);
+            return steps == null ? null : new NumberCode(steps, parameters);
         }
 
         private StepNode[] NumberSteps(List<MarkupElement> elements, Lex lex, int parameters)
@@ -464,6 +513,9 @@ namespace KScript.Runtime
         {
             private readonly TestNode general;
             private readonly Operand left, right;
+            // The common guard "$parameter < literal" reads both values without dispatching two operands.
+            private readonly int parameter;
+            private readonly double literal;
             private readonly byte kind; // 0 the test's, 1 <, 2 <=, 3 ==, 4 !=
 
             public Comparison(TestNode test)
@@ -475,13 +527,29 @@ namespace KScript.Runtime
                     case SameTest same: kind = same.Same ? (byte)3 : (byte)4; left = same.left; right = same.right; break;
                     default: general = test; break;
                 }
+                if (left.Node is ParameterNumber p && right.Node is ConstantNumber c)
+                {
+                    parameter = p.Index;
+                    literal = c.Value;
+                }
+                else parameter = -1;
             }
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool Eval(ref NumberEnv env)
             {
                 if (kind == 0) return general.Eval(ref env);
-                double a = left.Eval(ref env), b = right.Eval(ref env);
+                double a, b;
+                if (parameter >= 0)
+                {
+                    a = env.Args[parameter];
+                    b = literal;
+                }
+                else
+                {
+                    a = left.Eval(ref env);
+                    b = right.Eval(ref env);
+                }
                 // As the tests: CompareTo puts NaN below every number.
                 return kind switch
                 {
@@ -750,11 +818,31 @@ namespace KScript.Runtime
                 this.interpreter = interpreter;
                 this.name = name;
                 this.args = args;
-                first = args.Length > 0 ? args[0] : null;
-                second = args.Length > 1 ? args[1] : null;
+                first = args.Length > 0 ? Argument(args[0]) : null;
+                second = args.Length > 1 ? Argument(args[1]) : null;
                 this.ctx = ctx;
                 this.command = command;
             }
+
+            // Read an adjusted parameter without walking its addition or subtraction's two operands.
+            // The original tree remains available to the native compiler.
+            private static NumberNode Argument(NumberNode node) => node switch
+            {
+                AddNumber { left.Node: ParameterNumber p, right.Node: ConstantNumber c } => new OffsetArgument(p.Index, c.Value),
+                SubtractNumber { left.Node: ParameterNumber p, right.Node: ConstantNumber c } => new OffsetArgument(p.Index, -c.Value),
+                _ => node,
+            };
+
+            private sealed class OffsetArgument(int index, double offset) : NumberNode
+            {
+                public override double Eval(ref NumberEnv env)
+                {
+                    double value = env.Args[index] + offset;
+                    return Math.Abs(value) < WholeNumbers.SafeLimit ? value : Bail();
+                }
+            }
+
+            internal NumberCode RecursiveBody;
 
             internal NumberNode[] Args => args;
 
@@ -796,7 +884,19 @@ namespace KScript.Runtime
             }
 
             // The function this call found in a run, and the scope it looked in (see NumberEnv.Run).
-            private sealed record Checked_(int Run, Scope Scope, UserFunction Function, UserFunction.DirectCall Way, NumberCode Body);
+            private sealed record Checked_(int Run, Scope Scope, UserFunction Function, UserFunction.DirectCall Way, NumberCode Body, bool Recursive)
+            {
+                // Per run. A few calls to the same site need no table.
+                private int visits;
+
+                internal RepeatedCalls Start(Interpreter interpreter)
+                {
+                    if (visits < 0 || ++visits < 8) return null;
+                    if (!interpreter.HasSpawned) return new RepeatedCalls();
+                    visits = -1;
+                    return null;
+                }
+            }
 
             private Checked_ last;
 
@@ -809,7 +909,7 @@ namespace KScript.Runtime
                 NumberCode body = known.Body;
                 int depth = env.Depth + 1;
                 // Too deep: the usual way says so. The stack is checked now and then: each typed call takes little of it.
-                if (depth > interpreter.Options.MaxCallDepth || (depth & 7) == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
+                if (depth > interpreter.Options.MaxCallDepth || depth % StackCheckInterval == 0 && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Bail();
                 PlainKind[] kinds = way.Kinds;
                 // Worked out before the callee's body runs: a value can call a function itself.
                 double value;
@@ -825,7 +925,8 @@ namespace KScript.Runtime
                         Depth = depth,
                         Run = env.Run,
                     };
-                    value = body.Eval(ref inner);
+                    if (known.Recursive) inner.Repeats = env.Repeats ??= known.Start(interpreter);
+                    value = inner.Repeats is { Inactive: false } reuse ? reuse.Eval(interpreter, body, ref inner) : body.Eval(ref inner);
                 }
                 else value = EvalMany(ref env, function, body, kinds, depth);
                 PlainKind result = way.Result;
@@ -857,7 +958,8 @@ namespace KScript.Runtime
                 if (!ReferenceEquals(directFor, function) || !function.StillDirect(way)) way = Prepare(function);
                 // Reaching it once in a run is enough: the trace keeps a set.
                 Dependencies.DependencyTrace.Reached(function.Module, function.Element.Span.Start);
-                return last = new Checked_(env.Run, scope, function, way, body);
+                bool repeats = ReferenceEquals(RecursiveBody, body) && ReferenceEquals(scope, function.Closure);
+                return last = new Checked_(env.Run, scope, function, way, body, repeats);
             }
 
             [MethodImpl(MethodImplOptions.NoInlining)]
@@ -892,7 +994,7 @@ namespace KScript.Runtime
 
         /// <summary>Whether a number is one an <c>int</c> parameter takes as it is.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool IsWhole(double x) => Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x);
+        internal static bool IsWhole(double x) => Math.Truncate(x) == x;
 
         #endregion
     }

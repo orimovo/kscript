@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using KScript.Metadata;
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -222,8 +223,17 @@ namespace KScript.Runtime
             {
                 module.Aliases[alias] = new ImportNamespace(alias, package);
             }
+            if (Options.DeferCoreBindings && module.packages.Count == 0 && alias == null && package is CorePackage core && core.ScriptRequirements.Count == 0)
+            {
+                module.packages.Add(core);
+                module.UnqualifiedCommandPackages.Add(core);
+                module.Tables = core.ScriptTables;
+                if (module.HasRun && module.Globals?.Parent is Scope ready) DeclarePackageSources(module, core, ready);
+                return;
+            }
             if (!module.packages.Contains(package))
             {
+                module.Tables.PrepareForImport();
                 module.packages.Add(package);
                 foreach (string required in package.Requires)
                 {
@@ -729,7 +739,8 @@ namespace KScript.Runtime
         }
 
         /// <summary>The path in the runtime's "Could not find a part of the path '...'".</summary>
-        private static readonly System.Text.RegularExpressions.Regex MissingFolderPath = new System.Text.RegularExpressions.Regex(@"'(.+)'", System.Text.RegularExpressions.RegexOptions.Compiled);
+        [GeneratedRegex(@"'(.+)'")]
+        private static partial Regex MissingFolderPath { get; }
 
         /// <summary>Turns .NET exceptions from file, network and conversion code into KScript errors with a type a script can catch.</summary>
         internal static KScriptException Wrap(Exception ex) => ex switch
@@ -989,13 +1000,14 @@ namespace KScript.Runtime
         /// </summary>
         internal void DeclarePackageSources(Module module, KScriptPackage package, Scope scope)
         {
-            if (package.Sources.Count == 0) return;
+            IReadOnlyList<PackageSource> sources = Options.DeferCoreBindings ? package.ScriptSources : package.Sources;
+            if (sources.Count == 0) return;
             List<string> modelFiles = ProjectModelFiles(module.Directory);
             // The project's own copy of a package script (kscript publish) is one of the package's scripts too.
             string self = module.Path != null ? System.IO.Path.GetFullPath(module.Path) : null;
-            int own = package.Sources.ToList().FindIndex(s => s.Path == module.Path || (self != null && s.ProjectCopy(modelFiles) == self));
+            int own = sources.ToList().FindIndex(s => s.Path == module.Path || (self != null && s.ProjectCopy(modelFiles) == self));
             if (own < 0 && PackageSource.IsSource(module.Path) && module.Path.StartsWith(System.IO.Path.Combine(PackageSource.Root, package.Name), StringComparison.Ordinal)) return;
-            foreach (PackageSource source in own < 0 ? package.Sources : package.Sources.Take(own).Where(s => !s.Replaceable))
+            foreach (PackageSource source in own < 0 ? sources : sources.Take(own).Where(s => !s.Replaceable))
             {
                 string copy = source.ProjectCopy(modelFiles);
                 if (!modulesByPath.TryGetValue(copy ?? source.Path, out Module imported))

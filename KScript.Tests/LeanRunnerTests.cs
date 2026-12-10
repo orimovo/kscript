@@ -33,7 +33,7 @@ public sealed class LeanRunnerTests : IDisposable
 
     private string Pick(string[] args, Dictionary<string, string> variables = null, string workingFolder = null) =>
         LeanRun.Script(args, name => variables != null && variables.TryGetValue(name, out string value) ? value : null,
-            workingFolder ?? dir, Self);
+            workingFolder ?? dir, Self, out _);
 
     [Fact]
     public void A_plain_script_runs_in_the_lean_kscript()

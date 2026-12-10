@@ -201,7 +201,7 @@ namespace KScript.IO
             p.Command("read", "path: file_path, " + FileData.ReadAs + ", header?: bool",
                 "Reads a file in the format its extension names: JSON, YAML and CSV into maps and lists, .env into a map, images, pdf and zip as a base64 value of their bytes, and anything else as text. "
                 + "as: names the format when the extension doesn't (text, lines, json, yaml, csv, env or bytes), or a type the JSON, YAML or CSV is checked against and turned into records. `not header` reads a csv with no header line. Relative paths are from the script's folder.",
-                KType.Any, c => FileData.Read(c, PathOf(c.Need(0), c), 1, c.Bool(2, true)));
+                KType.Any, c => FileData.Read(c, PathOf(c.Need(0), c), 1, c.Bool(2, true), c.Site?.IsLoopSource == true && c.Interpreter.Options.Debugger == null && KScript.Runtime.Timing.Timings.Recorder == null));
             p.Command("write", "path: file_path, value, " + FileData.WriteAs + ", headers?: list, append?: bool, atomic?: bool",
                 "Writes a value to a file, replacing it. Text is written as it is, a base64 value as its bytes, and lists and maps in the format the extension names (json, yaml or csv). "
                 + "as: names the format (text, lines, json, yaml, csv or bytes), headers: picks and orders a csv's columns, append adds text to the end instead, and atomic replaces the file in one step so a reader never sees half of it. Folders are created as needed.",

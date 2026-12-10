@@ -145,6 +145,73 @@ public class NativeCodeTests
             """);
     }
 
+    // The first branch visits repeated arguments from shallower calls before the second branch reaches them.
+    private const string RepeatedBranches = """
+        fn branches(n: int): int {
+            if $n <= 1 => return 1
+            return @branches($n - 2) + @branches($n - 1)
+        }
+        echo @branches(12)
+        echo @branches(22)
+        """;
+
+    [Theory]
+    [InlineData(1023)]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    [InlineData(16017)]
+    public void RepeatedNumericCallsChargeEveryStatement(int limit)
+    {
+        var expected = Run(RepeatedBranches, Compilation.Scopes, native: false, maxSteps: limit);
+        Assert.NotNull(expected.Error);
+        foreach (Compilation mode in Compiled)
+            Assert.Equal(expected, Run(RepeatedBranches, mode, native: false, maxSteps: limit));
+    }
+
+    [Fact]
+    public void RepeatedNumericCallsStillReachTheDepthLimit()
+    {
+        var expected = Run(RepeatedBranches, Compilation.Scopes, native: false, depth: 19);
+        Assert.NotNull(expected.Error);
+        Assert.Equal("233\n", expected.Output);
+        foreach (Compilation mode in Compiled)
+            Assert.Equal(expected, Run(RepeatedBranches, mode, native: false, depth: 19));
+    }
+
+    [Fact]
+    public void RepeatedNumericCallsKeepBothSignsOfZero()
+    {
+        const string code = """
+            import KScript.Math
+            fn signs(n: number): number {
+                if $n == 0 => return $n
+                if $n == 1 => return @signs(0) * -1 + @signs(-0)
+                return @signs($n - 1) + @signs($n - 1)
+            }
+            echo @degrees(@atan2(@signs(11), -1))
+            """;
+        Assert.Equal(("-180\n", (string)null), Run(code, Compilation.Regions, native: false));
+    }
+
+    [Fact]
+    public void AColdRecursiveTableKeepsCountingWhileCallsUnwind()
+    {
+        const string code = """
+            fn parts(n: int): int {
+                if $n >= 256 => return 1
+                if $n == 1 => return @parts(2) + @parts(2)
+                return @parts($n * 2) + @parts($n * 2 + 1)
+            }
+            echo @parts(1)
+            """;
+        foreach (int? limit in new int?[] { 200, 1200, null })
+        {
+            var expected = Run(code, Compilation.Scopes, native: false, maxSteps: limit);
+            foreach (Compilation mode in Compiled)
+                Assert.Equal(expected, Run(code, mode, native: false, maxSteps: limit));
+        }
+    }
+
     [Fact]
     public void TooDeepStopsWhereItDoesWithoutTheMachineCode()
     {

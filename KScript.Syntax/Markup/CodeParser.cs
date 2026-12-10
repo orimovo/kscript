@@ -17,7 +17,7 @@ namespace KScript.Syntax.Markup
     {
         /// <summary>
         /// The words <see cref="ParseStatement"/>'s switch dispatches on. Every <see cref="Lexicon.Statements"/> word must
-        /// be one of them (checked when the parser is first used); the others are spellings it reports: retired
+        /// be one of them (checked by the syntax convention tests); the others are spellings it reports: retired
         /// (let, set, var), from other languages (function, def, func) or out of place (case, when, default).
         /// </summary>
         internal static readonly IReadOnlySet<string> DispatchedWords = new HashSet<string>(StringComparer.Ordinal)
@@ -33,13 +33,6 @@ namespace KScript.Syntax.Markup
         /// </summary>
         private static readonly HashSet<string> OneLineStatementWords = new HashSet<string>(
             DispatchedWords.Except(new[] { "catch", "finally", "case", "when", "default", "strict", "else", "elif" }), StringComparer.Ordinal);
-
-        static CodeParser()
-        {
-            string[] missing = Lexicon.Statements.Select(s => s.Word).Where(w => !DispatchedWords.Contains(w)).ToArray();
-            if (missing.Length > 0)
-                throw new InvalidOperationException("CodeParser.ParseStatement doesn't read these statements of the Lexicon: " + string.Join(", ", missing));
-        }
 
         private readonly SourceText source;
         private readonly string text;

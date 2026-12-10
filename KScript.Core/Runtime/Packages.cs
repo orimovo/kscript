@@ -200,6 +200,7 @@ namespace KScript.Runtime
     {
         private readonly object gate = new object();
         private bool registered;
+        private volatile bool statementsRegistered;
         private readonly Dictionary<string, ElementDefinition> elements = new Dictionary<string, ElementDefinition>(StringComparer.Ordinal);
         private readonly Dictionary<string, CommandDefinition> commands = new Dictionary<string, CommandDefinition>(StringComparer.Ordinal);
         private readonly List<MethodDefinition> methods = new List<MethodDefinition>();
@@ -242,24 +243,35 @@ namespace KScript.Runtime
         /// </summary>
         public IReadOnlyList<PackageSource> Sources { get { EnsureRegistered(); return sources; } }
 
-        internal void EnsureRegistered()
+        internal IReadOnlyList<string> ScriptRequirements { get { EnsureRegistered(statementsOnly: true); return requires; } }
+        internal IReadOnlyList<PackageSource> ScriptSources { get { EnsureRegistered(statementsOnly: true); return sources; } }
+
+        internal void EnsureRegistered(bool statementsOnly = false)
         {
-            if (registered) return;
+            if (registered || (statementsOnly && statementsRegistered)) return;
             lock (gate)
             {
-                if (registered) return;
+                if (registered || (statementsOnly && statementsRegistered)) return;
                 try
                 {
-                    Register(new PackageBuilder(this));
+                    var builder = new PackageBuilder(this);
+                    if (this is CorePackage && !statementsRegistered)
+                    {
+                        CorePackage.RegisterStatements(builder);
+                        statementsRegistered = true;
+                        if (statementsOnly) return;
+                    }
+                    Register(builder);
                     registered = true;
                     // The rules about several registrations together (a method that is also a field, a command
                     // that repeats a statement), now that the package has everything.
-                    Conventions.Enforce(Conventions.Together(new[] { this }));
+                    if (builder.CheckConventions) Conventions.Enforce(Conventions.Together(new[] { this }));
                 }
                 catch
                 {
                     // A package that breaks a rule doesn't load, and says the same thing every time it is asked.
                     registered = false;
+                    statementsRegistered = false;
                     elements.Clear();
                     commands.Clear();
                     methods.Clear();
@@ -274,6 +286,14 @@ namespace KScript.Runtime
             }
         }
 
+        internal void AddStatementsTo(PackageTables tables)
+        {
+            EnsureRegistered(statementsOnly: true);
+            foreach (var e in elements) tables.Elements[e.Key] = e.Value;
+            foreach (var v in variables) tables.Variables[v.Key] = v.Value;
+            foreach (var f in echoFormats) tables.EchoFormats[f.Key] = f.Value;
+        }
+
         public override string ToString() => Name;
 
         /// <summary>Adds elements, commands and methods to a package. Packages call it from <see cref="Register"/>.</summary>
@@ -281,7 +301,14 @@ namespace KScript.Runtime
         {
             private readonly KScriptPackage package;
 
-            internal PackageBuilder(KScriptPackage package) => this.package = package;
+            // ConventionEngineTests audits the sealed core declarations. Host packages are checked as they register.
+            internal bool CheckConventions { get; }
+
+            internal PackageBuilder(KScriptPackage package)
+            {
+                this.package = package;
+                CheckConventions = package is not CorePackage;
+            }
 
             public string Name => package.Name;
 
@@ -291,7 +318,7 @@ namespace KScript.Runtime
             /// <summary>Adds an element. <paramref name="handler"/> may be null for elements that only describe syntax.</summary>
             public ElementDefinition Element(ElementInfo info, ElementHandler handler, bool ownsContent = false, bool hoisted = false)
             {
-                Conventions.Enforce(Conventions.Element(package.Name, info));
+                if (CheckConventions) Conventions.Enforce(Conventions.Element(package.Name, info));
                 if (package.elements.ContainsKey(info.Name))
                     throw new ConventionException($"{package.Name} registers element '{info.Name}' twice: a package has each element once.");
                 info.Package = package.Name;
@@ -300,13 +327,16 @@ namespace KScript.Runtime
                 return def;
             }
 
+            private Signature DeclaredSignature(string text) =>
+                package is CorePackage ? Signature.ForBuiltIn(text) : Signature.Parse(text);
+
             /// <summary>Adds a command, called as <c>@name(args)</c>. Parameters are written like "path, pattern?, rest...".</summary>
             public CommandDefinition Command(string name, string parameters, string description, string returns, CommandHandler handler, string example = null) =>
-                Command(new CallableInfo(CallableKind.Command, name, description, new[] { Signature.Parse(parameters) }) { ReturnType = returns, Example = example }, handler);
+                Command(new CallableInfo(CallableKind.Command, name, description, new[] { DeclaredSignature(parameters) }) { ReturnType = returns, Example = example }, handler);
 
             public CommandDefinition Command(CallableInfo info, CommandHandler handler)
             {
-                Conventions.Enforce(Conventions.Callable(package.Name, info));
+                if (CheckConventions) Conventions.Enforce(Conventions.Callable(package.Name, info));
                 if (package.commands.ContainsKey(info.Name))
                     throw new ConventionException($"{package.Name} registers command '@{info.Name}' twice: a package has each command once.");
                 info.Package = package.Name;
@@ -335,8 +365,8 @@ namespace KScript.Runtime
             /// <summary>Adds a method, called as <c>value->name(args)</c> on values of <paramref name="receiver"/>.</summary>
             public MethodDefinition Method(string receiver, string name, string parameters, string description, string returns, MethodHandler handler)
             {
-                var info = new CallableInfo(CallableKind.Method, name, description, new[] { Signature.Parse(parameters) }) { ReceiverType = receiver, ReturnType = returns };
-                Conventions.Enforce(Conventions.Callable(package.Name, info));
+                var info = new CallableInfo(CallableKind.Method, name, description, new[] { DeclaredSignature(parameters) }) { ReceiverType = receiver, ReturnType = returns };
+                if (CheckConventions) Conventions.Enforce(Conventions.Callable(package.Name, info));
                 info.Package = package.Name;
                 var def = new MethodDefinition(info, handler, package);
                 package.methods.Add(def);
@@ -352,7 +382,7 @@ namespace KScript.Runtime
             public ValueFieldDefinition Field(string receiver, string name, string type, string description, FieldHandler handler = null)
             {
                 var info = new ValueFieldInfo(receiver, name, type, description) { Package = package.Name };
-                Conventions.Enforce(Conventions.Field(package.Name, info));
+                if (CheckConventions) Conventions.Enforce(Conventions.Field(package.Name, info));
                 var def = new ValueFieldDefinition(info, handler ?? ((t, _) => t is IKObject o && o.TryGetMember(name, out object v) ? v : null), package);
                 package.fields.Add(def);
                 return def;
@@ -489,7 +519,7 @@ namespace KScript.Runtime
 
             public VariableDefinition Variable(string name, string type, string description, Func<Interpreter, Module, object> value)
             {
-                Conventions.Enforce(Conventions.Name(package.Name, "variable", name));
+                if (CheckConventions) Conventions.Enforce(Conventions.Name(package.Name, "variable", name));
                 var def = new VariableDefinition(name, type, description, value, package);
                 package.variables[name] = def;
                 return def;
@@ -497,7 +527,7 @@ namespace KScript.Runtime
 
             public void EchoFormat(string name, EchoFormatter formatter)
             {
-                Conventions.Enforce(Conventions.Name(package.Name, "echo format", name));
+                if (CheckConventions) Conventions.Enforce(Conventions.Name(package.Name, "echo format", name));
                 package.echoFormats[name] = formatter;
             }
 
@@ -507,7 +537,7 @@ namespace KScript.Runtime
             /// </summary>
             public void LogProvider(string type, string description, Func<LogProviderContext, ILogProvider> create)
             {
-                Conventions.Enforce(Conventions.Name(package.Name, "log provider", type));
+                if (CheckConventions) Conventions.Enforce(Conventions.Name(package.Name, "log provider", type));
                 package.logProviders[type] = new LogProviderType(type, description, create, package.Name);
             }
 

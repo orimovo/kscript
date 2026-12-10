@@ -260,6 +260,8 @@ namespace KScript.Runtime
             return known.Ranges.TryGetValue(type, out NativeOperator[] found) ? found : Array.Empty<NativeOperator>();
         }
 
+        internal static bool HasNumberRange => RangesFrom("number").Length != 0;
+
         public static bool TryRange(object start, object end, object step, bool inclusive, out List<object> items)
         {
             items = null;

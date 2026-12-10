@@ -7,6 +7,55 @@ namespace KScript.Tests;
 /// <summary>Packages: imports, and the Terminal, Math, IO, Markdown and Net packages.</summary>
 public class PackageTests
 {
+    [Fact]
+    public void ConcurrentReadersShareTheSameCoreParameters()
+    {
+        var split = new CorePackage().Methods.Single(m => m.Receiver == "string" && m.Name == "split").Info.Signatures[0];
+        var parameters = new KScript.Metadata.ParameterInfo[32];
+        Parallel.For(0, parameters.Length, i => parameters[i] = split.Parameters[0]);
+        Assert.All(parameters, p => Assert.Same(split.Parameters[0], p));
+    }
+
+    [Fact]
+    public void Deferred_core_bindings_match_the_host_catalog_and_share_the_first_lookup()
+    {
+        var registry = new PackageRegistry();
+        var eager = new Interpreter(packages: registry).LoadText("<kscript><echo>ready</echo></kscript>");
+        registry = new PackageRegistry();
+        var lazy = new Interpreter(packages: registry, options: new InterpreterOptions { DeferCoreBindings = true })
+            .LoadText("<kscript><echo>ready</echo></kscript>");
+
+        Assert.Equal(eager.Elements.Keys, lazy.Elements.Keys);
+        Assert.Equal(eager.Variables.Keys, lazy.Variables.Keys);
+        Assert.Equal(eager.EchoFormats.Keys, lazy.EchoFormats.Keys);
+        var first = new MethodDefinition[16];
+        Parallel.For(0, first.Length, i => first[i] = lazy.Methods["string:upper"]);
+        Assert.All(first, m => Assert.Same(first[0], m));
+        Assert.Equal(eager.Methods.Keys, lazy.Methods.Keys);
+        Assert.Equal(eager.Commands.Keys, lazy.Commands.Keys);
+        Assert.Equal(eager.Fields.Keys, lazy.Fields.Keys);
+        Assert.Same(registry.Core.Commands["range"], lazy.Commands["range"]);
+    }
+
+    [Fact]
+    public void A_package_import_can_override_a_deferred_core_method()
+    {
+        var registry = new PackageRegistry();
+        registry.Register(new UpperPackage());
+        var output = new StringWriter();
+        var interpreter = new Interpreter(KScriptHost.ForText(output), registry, new InterpreterOptions { DeferCoreBindings = true });
+        interpreter.RunText("<kscript><import package=\"Upper\" /><echo>{ 'hello'->upper() }</echo></kscript>");
+        Assert.Equal("custom", output.ToString().Trim());
+    }
+
+    private sealed class UpperPackage : KScriptPackage
+    {
+        public override string Name => "KScript.Upper";
+        public override string Description => "A host-supplied text method.";
+        protected override void Register(PackageBuilder p) =>
+            p.Method("string", "upper", "", "The host's uppercase text.", "string", (_, _) => "custom");
+    }
+
     #region Imports
 
     [Fact]
