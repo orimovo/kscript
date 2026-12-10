@@ -146,16 +146,27 @@ namespace KScript.Scaffolding
                         output.WriteLine(deploy ? DeployMaker.Description : DockerMaker.Description);
                         return 0;
                     }
-                    if (positional.Count != 1 || options.Count != 0) return Fail(error, kitHelp);
+                    string target = deploy && options.TryGetValue("to", out string to) ? to.Trim().ToLowerInvariant() : "server";
+                    if (positional.Count != 1 || options.Count != (deploy && options.ContainsKey("to") ? 1 : 0)) return Fail(error, kitHelp);
+                    if (deploy && Array.IndexOf(DeployMaker.Targets, target) < 0)
+                        return Fail(error, $"--to is where kscript deploy puts the project: one of {string.Join(", ", DeployMaker.Targets)}, not '{target}'.");
                     var cli = new CliOutput(output);
-                    var made = deploy ? DeployMaker.Make(root, force, dryRun) : DockerMaker.Make(root, force, dryRun);
+                    IReadOnlyList<string> reads = null;
+                    (string Root, string Text, IReadOnlyList<string> Providers) made;
+                    if (deploy)
+                    {
+                        var environment = DeployMaker.Make(root, force, dryRun, target);
+                        made = (environment.Root, environment.Text, environment.Providers);
+                        reads = environment.Variables;
+                    }
+                    else made = DockerMaker.Make(root, force, dryRun);
                     cli.Info($"{(dryRun ? "Would create" : "Created")} {cli.Style.Bold(deploy ? DeployMaker.File : DockerMaker.File)}");
                     var missing = new List<string>();
                     if (dryRun) cli.Info("Would install the providers it uses: " + string.Join(", ", made.Providers));
                     else missing = DockerMaker.Install(made.Root, made.Providers);
                     foreach (string install in missing)
                         cli.Warn($"Couldn't install a provider it uses. Run {install} once GitHub can be reached.");
-                    if (deploy) cli.Info("It reads " + string.Join(", ", DeployMaker.Variables) + " with @env(): set them where kscript deploy runs (in CI, as secrets).");
+                    if (deploy) cli.Info("It reads " + string.Join(", ", reads) + " with @env(): set them where kscript deploy runs (in CI, as secrets).");
                     NextSteps(cli, missing.Append(deploy ? DeployMaker.Run : DockerMaker.Run).ToArray());
                     return 0;
                 }
