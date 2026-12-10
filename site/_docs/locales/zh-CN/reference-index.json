@@ -362,6 +362,7 @@
 "O08or9eXY96Bhm95tlhsSp":"KScript.Data 中的 mixin。",
 "OC_L1tNHFuApvLUTdGxogx":"整数：42、-7。带小数的数字不是 int。",
 "ODB0Ngfw9W7Qm6rafouxFM":"应用的某个文件夹，位于当前平台的正确位置：config（设置）、data（应用文件）……",
+"OFkNzO2ED4mBwahfVsZKlO":"设为 1 时，kscript serve 会在开始提供服务前应用待执行的迁移，任何一个失败就停止，与 kscript…",
 "OLYqc-GUz0EBMHVQdrrDC7":"添加了 other 的键的新映射;两者都有的键由 fn(mine, theirs, key) 合并。",
 "OMi1Ns24aal5uPQphjXuUq":"像 fn 参数那样写在一行上的字段：order_id: int, total: number 。 较大的事件每行…",
 "OOHwErH0faPWAf8jWRUESr":"渲染 Markdown：$doc.html、$doc.title、$doc.meta（前置元数据）和 $doc.text。文本中的原始 HTML 会显示为文本…",

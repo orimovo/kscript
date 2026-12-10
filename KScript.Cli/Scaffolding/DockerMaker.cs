@@ -59,10 +59,10 @@ internal static class DockerMaker
         return (text.ToString(), providers);
     }
 
-    private sealed record Connection(string Driver, string Database, string User, string Password);
+    internal sealed record Connection(string Driver, string Database, string User, string Password);
 
     /// <summary>config.database.connections.main from a kscript.json's text, or null.</summary>
-    private static Connection MainConnection(string projectJson)
+    internal static Connection MainConnection(string projectJson)
     {
         if (string.IsNullOrEmpty(projectJson)) return null;
         try

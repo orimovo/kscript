@@ -127,6 +127,7 @@
 "pq46OnWQ370nmGX9G8x5yi":"<a href=\"#env-kscript-locale\">KSCRIPT_LOCALE</a>",
 "qPsuQlmKBHlbBpnSycDnnk":"KScript.AI のリクエストを別のホストへ送ります(プロキシやテスト用のスタンドインサーバーなど)。詳しくは <a href=\"../guide/language.html\">言語</a> を参照してください。",
 "qtzYg9PA2CZA-1eMgDIBl_":"<a href=\"#env-kscript-source\">KSCRIPT_SOURCE</a>",
+"rG3z60tzu6fXkE6nMasGYF":"<code>1</code> にすると、<code>kscript serve</code> は配信を始める前に保留中のマイグレーションを適用し、失敗したら止まります。<code>kscript serve --migrate</code> と同じ動きで、コマンドを変更できないコンテナー向けです。詳しくは<a href=\"../guide/projects.html\">プロジェクトと kscript.json</a>を参照してください。",
 "rHAQvW57Wte5PCl1_TTjGX":"KScript.AI が Claude に送る API キーです。スクリプトがキーを直接保持することはありません。詳しくは <a href=\"../guide/language.html\">言語</a> を参照してください。",
 "socsL1Wr1cnzL_awXgK0dK":"プロジェクトとデータ",
 "tEBjbat8sL9GDMVO_P38pa":"<a href=\"#env-kscript-environment-config\">KSCRIPT_ENVIRONMENT_CONFIG</a>",
@@ -134,6 +135,7 @@
 "tRDm3jdfEaKKWZzbY0vNlK":"設定されていないとき: フルコスト（argon2id は 19 MiB・2 パス、bcrypt はコスト 12）。<code>kscript test</code> は <code>1</code> に設定します。",
 "tacw4BnEq1L4o5RafClyLE":"未設定の場合：kscript が起動するたびに新しいランダムな鍵。",
 "uUhzOZFl9KRoCPl3sU8bmk":"API キーの代わりに KScript.AI が送る OAuth トークンです。<code>ANTHROPIC_API_KEY</code> が設定されていない場合に使われます。どちらもない場合は、<code>ant auth login</code> に保存されたプロファイルを使います。詳しくは <a href=\"../guide/language.html\">言語</a> を参照してください。",
+"u_wyGya78785omj6xiu8Av":"<code>0</code> にすると、<code>--no-reload</code> と同じく <code>kscript serve</code> のライブリロードを無効にし、ファイルが変わっても開いているページを再読み込みしません。詳しくは<a href=\"../guide/web.html\">Web ページ</a>を参照してください。",
 "uoPE7YTiCtfDM3zNFCtQlw":"<a href=\"#env-kscript-supervised\">KSCRIPT_SUPERVISED</a>",
 "w1U819sh2Xosffqd3NTY0n":"<a href=\"#env-kscript-templates\">KSCRIPT_TEMPLATES</a>",
 "x7F9au60Q87bi-wgPRLff0":"何かの値に設定すると、kscript、<code>echo</code>、KScript.Terminal は色を付けずに出力します。詳しくは <a href=\"../guide/testing.html\">テスト</a> を参照してください。",
@@ -144,6 +146,7 @@
 "yqVAzaWac6ReWtfKjEtp4n":"未設定の場合: <code>kscript serve</code>は JIT ランタイムで実行され、スクリプトはインストール済みの kscript で実行されます。",
 "z1gnsAUYwN2C5Jm5-OzMni":"未設定の場合：マイグレーションは <code>kscript db migrate</code> に任されます。",
 "zAHIp_UWzilCbYCJe8QO8I":"環境のプロバイダーと <code>-&gt;config()</code> が与える設定で、JSON 形式です。<code>$config</code> が <code>kscript.&lt;env&gt;.json</code> の上、<code>config.kscript</code> の下に重ねます。kscript は、環境内でプロジェクトを実行するときにこれを設定します。自分で設定するものではありません。詳しくは<a href=\"../guide/environments.html\">環境: KScript.Run</a>をご覧ください。",
+"zPhlt8mC3x4d5LMENcQ8d0":"1 つのコマンドだけに変数を設定するには前に書きます。シェルや CI の設定で export することも、実行環境で <code>-&gt;env(set:)</code> を使って設定することもできます。プロジェクトの <code>.env</code> ファイルの値も、まだ設定されていなければ環境変数になります。",
 "zWwikRUKmofg5VOjDoDhBO":"<a href=\"#env-github-token\">GITHUB_TOKEN</a>",
 "zY-ncCkudNU9PE4flOMPQw":"<a href=\"#env-kscript-serve-migrate\">KSCRIPT_SERVE_MIGRATE</a>",
 "zmpHIsGxzSzATimTbgZlbA":"<a href=\"#env-kscript-perf-scale\">KSCRIPT_PERF_SCALE</a>"

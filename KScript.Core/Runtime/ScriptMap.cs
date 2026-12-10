@@ -87,6 +87,16 @@ namespace KScript
         /// <summary>True while <see cref="keys"/> is another map's or a literal's (see <see cref="WithSharedNames"/>).</summary>
         private bool namesShared;
 
+        /// <summary>
+        /// The names array while this map shares it (see <see cref="WithSharedNames"/>), else null. Every map that
+        /// shares it holds each name at the same place, so a reader that found a name once (a loop drawing a row for
+        /// each map a literal made) reads the rest with <see cref="SharedValue"/> and no search.
+        /// </summary>
+        internal string[] SharedNames => namesShared ? keys : null;
+
+        /// <summary>The value at <paramref name="at"/> in <see cref="SharedNames"/>: null when this map doesn't hold that name (yet).</summary>
+        internal object SharedValue(int at) => (uint)at < (uint)count ? values[at] : null;
+
         /// <summary>Gives the map names it may write, before an in-place change to them.</summary>
         private void OwnNames()
         {

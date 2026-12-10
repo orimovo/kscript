@@ -572,6 +572,7 @@
 "ZpmckXuP2y5Na3hSBB83Ox":"A pasta na qual os caminhos relativos de autenticação e SQLite em kscript.json ficam, em vez da pasta do projeto, como…",
 "_1ygYoujmNIcgZF2Imcizp":"Texto com todos os caracteres que têm significado em expressão regular escapados, para que corresponda somente a si mesmo…",
 "_CHX-4nrsVj68k-kmiN_D0":"O nó no centro do grafo. measure: farthest (o padrão) é o nó cujo nó mais distante está mais perto…",
+"_G6a3Ur-VV7DFvZAzhOnwy":"Com 1, o kscript serve aplica as migrations pendentes antes de servir e para se alguma falhar, como faz o kscript…",
 "_Mt-nrgqtrSa9VMo-vWwOU":"O valor que @encrypt() recebeu. Texto que foi alterado, ou criptografado com outro KSCRIPT_SECRET, é um erro de formato…",
 "_Qbsd5jrUQNGSsyFccacLL":"Formata o número com um formato numérico (N0 por padrão: 1,234; N2 para duas casas decimais, 0.00 ou #,##0…",
 "_RXWc_nhC03xbBn-WlTI3t":"Os itens das duas listas, cada um uma vez: primeiro os desta lista, depois os novos de other. Itens são comparados com ==, ou…",

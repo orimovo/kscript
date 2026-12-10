@@ -1,7 +1,6 @@
 {
 "0AT1BxTXmSyp8OzWkDCYp4":"比较列表 · KScript 文档",
 "0n21eWgbInvkcKcyX4eoWX":"<a href=\"../../guide/lists/maps.html\" aria-current=\"page\">映射</a>",
-"2NRvMH52ZhvD8ju9hwqhT7":"键会像所有映射键一样转换为文本，值为 null 的键会以 <code>Null</code> 错误停止脚本。",
 "3BRU6qS6nWstLuFZI9xDbU":"<a href=\"../../guide/lists/copies-each-variable-has-its-own-list.html\">副本：每个变量都有自己的列表</a>",
 "3posiQvP1Gc3uiDM2WL0hG":"列表可以使用 ->difference(other) 、->intersect(other) 和 ->union(other) 进行集合式比较。每个方法都保留第一个列表的顺序，每个项只返回一次，并使用 == … 匹配项：",
 "5VobSrfGr4qxz0TTG5dvs1":"<a href=\"../../guide/lists/maps.html\">映射</a>",
@@ -20,6 +19,7 @@
 "Ef3jxTgld_tGuf2EjUXl-d":"在有内容发生变化之前，复制不产生任何开销。<code>=</code> 和传值只是共享它；通过某个变量的第一次修改会为该变量复制一次，之后的每次修改都在原地进行。因此在循环中用 <code>$rows[$i] = ...</code> 或 <code>$rows += ...</code> 填充列表依然和以前一样快，列表的列表（网格）也只复制发生变化的行。<a href=\"../../guide/types.html\">记录</a>、<a href=\"../../guide/graphs.html\">图</a>和<a href=\"../../guide/sets.html\">集合</a>的行为也一样。",
 "FUw7Xv_zxODhAae8a2GE1x":"要把出现次数最多的三个数字相乘，先用<code>-&gt;common(3)</code>取出它们，再用<code>-&gt;product()</code>相乘：",
 "FhZoBs7VkgpPgx3Y7Fv-KV":"<a class=\"prev\" href=\"../../guide/lists/most-and-least-common-common.html\"><span>上一篇</span>最常见与最少见：common</a><a class=\"next\" href=\"../../guide/lists/splitting-a-list-split.html\"><span>下一篇</span>拆分列表：split</a>",
+"G2Z50z8iz2TLxVkXBESScZ":"双引号中的键会像任何双引号文本一样填入其中的 <code>{ }</code> 值，所以它同样在创建映射时求出。键会转换为文本，所有映射键都是如此；值为 null 的键会以 <code>Null</code> 错误停止脚本。",
 "H0Nt5_LAHrH_YxOyy-Acpv":"<a href=\"../guide/lists.html\" aria-current=\"page\">列表与映射</a>",
 "H8ylCoua6L0jmVwfB-YGLt":"<a href=\"../../guide/lists/splitting-a-list-split.html\">拆分列表：split</a>",
 "HX1Itcyv5vYslG6EdQEvJn":"<a href=\"../guide/lists/introduction.html\">简介</a>",

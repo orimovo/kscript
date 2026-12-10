@@ -132,8 +132,8 @@ public sealed class MakeGeneratorTests : IDisposable
     {
         var o = new StringWriter();
         var e = new StringWriter();
-        Assert.Equal(ExitCodes.Usage, MakeCommand.Run(new[] { "project", "shop", "--docker", "-n", "--dir", parent.Root }, o, e));
-        Assert.Contains("The web project template has no --docker option", e.ToString());
+        Assert.Equal(ExitCodes.Usage, MakeCommand.Run(new[] { "project", "shop", "--postgres", "-n", "--dir", parent.Root }, o, e));
+        Assert.Contains("The web project template has no --postgres option", e.ToString());
         Assert.False(Directory.Exists(Path.Combine(parent.Root, "shop")));
         Assert.Equal(ExitCodes.Usage, MakeCommand.Run(new[] { "project", "shop", "--no-dekstop", "-n", "--dry-run", "--dir", parent.Root }, o, e));
     }

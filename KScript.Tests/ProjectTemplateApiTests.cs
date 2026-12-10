@@ -178,6 +178,19 @@ public sealed class ProjectTemplateApiTests : IDisposable
         Assert.Contains("the app keeps its data in postgres, using the connection settings in kscript.json (DATABASE_URL can override them, through config.kscript), and kscript run --env docker starts the database too", output);
         Assert.Contains("kscript run --env docker  run the API and its database in Docker", output);
 
+        Assert.False(File.Exists(Path.Combine(root, "environments", "production.kscript")));
+
+        // --deploy adds the environment kscript deploy uses, with the server provider beside the database's.
+        (code, output, err) = Make(parent.Root, "live-shop", "--template", "api", "--db", "postgres", "--deploy");
+        Assert.True(code == 0, err);
+        string live = File.ReadAllText(Path.Combine(parent.Root, "live-shop", "environments", "production.kscript"));
+        Assert.Contains("/// Live Shop, live on a server that has Docker, beside PostgreSQL.", live);
+        Assert.Contains("name: 'live-shop-web',", live);
+        Assert.Contains("folder: '/opt/live-shop',", live);
+        Assert.True(File.Exists(Path.Combine(parent.Root, "live-shop", "providers", "server", "server.kscript")));
+        Assert.False(File.Exists(Path.Combine(parent.Root, "live-shop", "environments", "docker.kscript")));
+        Assert.Contains("kscript deploy --plan   list what kscript deploy would do", output);
+
         Assert.Equal(0, Make(parent.Root, "lite", "--template", "api", "--docker").Code);
         string lite = File.ReadAllText(Path.Combine(parent.Root, "lite", "environments", "docker.kscript"));
         Assert.DoesNotContain("->provide(", lite);
@@ -332,7 +345,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
         Assert.True(File.Exists(Path.Combine(t.Root, "made", "one.md")));
         Assert.False(File.Exists(Path.Combine(t.Root, "made", "two.md")));
 
-        Assert.Contains("only auth, users and docker can be made with a project", Make(t.Root, "other", "--template", Path.Combine(t.Root, "kit"), "--db", "b").Err);
+        Assert.Contains("only auth, users, docker and deploy can be made with a project", Make(t.Root, "other", "--template", Path.Combine(t.Root, "kit"), "--db", "b").Err);
         Assert.Contains("db.choices should be a list", Make(t.Root, "bad", "--template", Path.Combine(t.Root, "bad")).Err);
     }
 
@@ -345,8 +358,8 @@ public sealed class ProjectTemplateApiTests : IDisposable
     public void WithNoOptionsTheWizardAsksForEverything()
     {
         using var parent = new TempSite();
-        // Folder, template (by name), format, db (by number), auth, cache, docker, then a bad port and a good one.
-        Answer("my-api\napi\n\n4\nn\n\ny\n99999\n3000\n");
+        // Folder, template (by name), format, db (by number), auth, cache, docker, deploy, then a bad port and a good one.
+        Answer("my-api\napi\n\n4\nn\n\ny\n\n99999\n3000\n");
         var o = new StringWriter { NewLine = "\n" };
         var e = new StringWriter { NewLine = "\n" };
         int code = MakeCommand.Run(new[] { "project", "--dir", parent.Root }, o, e);
@@ -371,8 +384,8 @@ public sealed class ProjectTemplateApiTests : IDisposable
     public void TheFullstackWizardAsksAboutCachingSeparatelyFromTheExample()
     {
         using var parent = new TempSite();
-        // Fullstack, kscript, no example, SQLite, no sign-in, include caching, no Docker, default port.
-        Answer("fullstack\n\nn\n\nn\ny\nn\n\n");
+        // Fullstack, kscript, no example, SQLite, no sign-in, include caching, no Docker, no deploy, default port.
+        Answer("fullstack\n\nn\n\nn\ny\nn\n\n\n");
         var (code, output, err) = Make(parent.Root, "site");
         Assert.True(code == 0, err);
         Assert.Contains("Include the Notes example?", output);
@@ -389,7 +402,7 @@ public sealed class ProjectTemplateApiTests : IDisposable
     {
         using var parent = new TempSite();
         // Enter takes every default: the web template.
-        Answer("\n\n\n\n\n");
+        Answer("\n\n\n\n\n\n\n");
         var (code, output, err) = Make(parent.Root, "site");
         Assert.True(code == 0, err);
         Assert.DoesNotContain("What should the project folder be called?", output);

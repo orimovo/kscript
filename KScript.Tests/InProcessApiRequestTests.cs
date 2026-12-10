@@ -39,6 +39,48 @@ public sealed class InProcessApiRequestTests : StorageFixture
     }
 
     [Fact]
+    public void An_inline_route_reads_each_part_of_the_request_it_names()
+    {
+        // An inline route is given only the request's parts its code mentions: each one read here still arrives,
+        // also from inside a function the route makes, and one route mentioning none still answers.
+        using var site = new TempSite(
+            ("kscript.json", """{ "name": "parts" }"""),
+            ("routes/api.kscript", """
+                import KScript.Http
+                Routes {
+                  Get(path: /query) { return { q: $query.q, accept: $headers['x-want'] } }
+                  Get(path: /inner) {
+                    $read = fn() => $cookies.flavour
+                    return { flavour: $read() }
+                  }
+                  Post(path: /echo) { return { text: $body, json: $json.n } }
+                  Get(path: /plain) { return { ok: true } }
+                }
+                """),
+            ("parts.test.kscript", """
+                import KScript.Net
+                test(name: 'query and headers') {
+                  $reply = @api('/api/query?q=cats', options: { headers: { 'X-Want': 'tea' } })->convert(from: json)
+                  expect($reply.q, equals: 'cats')
+                  expect($reply.accept, equals: 'tea')
+                }
+                test(name: 'cookies inside a function') {
+                  expect(@api('/api/inner', options: { headers: { Cookie: 'flavour=plum' } })->convert(from: json).flavour, equals: 'plum')
+                }
+                test(name: 'body and json') {
+                  $reply = @api('/api/echo', post: '{"n": 4}', options: { headers: { 'Content-Type': 'application/json' } })->convert(from: json)
+                  expect($reply.json, equals: 4)
+                  // $body is the JSON read, when the body was JSON.
+                  expect($reply.text.n, equals: 4)
+                }
+                test(name: 'naming none') {
+                  expect(@api('/api/plain')->convert(from: json).ok, equals: true)
+                }
+                """));
+        AllPass(site, "parts.test.kscript");
+    }
+
+    [Fact]
     public void A_job_a_route_dispatches_runs_straight_away_under_test()
     {
         // The project queues to its database, but a test runs jobs as they are dispatched, the route's too.

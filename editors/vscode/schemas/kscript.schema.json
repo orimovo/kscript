@@ -172,18 +172,6 @@
             "password_env": { "type": "string", "description": "The environment variable holding the password of a .pfx/.p12 file or an encrypted PEM key." },
             "redirect": { "type": "boolean", "default": false, "description": "Answer every plain HTTP request with a permanent redirect (308) to the same address over HTTPS." }
           }
-        },
-        "docker": {
-          "type": ["boolean", "object"],
-          "description": "Run kscript serve through Docker Compose. True uses the default app service and mounts the working tree for development.",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean", "default": true, "description": "Launch Docker Compose by default." },
-            "compose_file": { "type": "string", "description": "Compose file relative to the project folder." },
-            "service": { "type": "string", "default": "app", "description": "The Compose service that runs the site." },
-            "build": { "type": "boolean", "default": true, "description": "Build the service image before starting." },
-            "mount": { "type": ["string", "null"], "default": "/app", "description": "Container path for a read-only project bind mount. Null uses the image's files." }
-          }
         }
       }
     },

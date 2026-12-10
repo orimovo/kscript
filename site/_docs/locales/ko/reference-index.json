@@ -285,6 +285,7 @@
 "Ibr4UB5KKy3huAJguNFgKv":"이 사이트의 경로로 브라우저를 보냅니다. go: '/notes'는 @live_redirect('/notes')와 같습니다.",
 "IcyiprFIOnFR-P8hqGUohI":"반드시 설정되어야 하는 값이에요. 설정되지 않으면 분명한 메시지와 함께 실패해요.",
 "IiA7e4B7a7qVaQeZyskJXY":"찾을 수 없는 import이거나 가져오지 않은 패키지입니다.",
+"IjJOb3MFoHzkCSxMaVR5Ki":"1로 설정하면 kscript serve는 제공을 시작하기 전에 대기 중인 마이그레이션을 적용하고, 하나라도 실패하면 멈춰요. kscript…",
 "IlLbvhUjvOVYgaQPHc2CAa":"모든 앱의 폴더를 &lt;root&gt;/&lt;app&gt;/&lt;kind&gt; 경로로 옮겨요. 예를 들어 &lt;root&gt;/notes/data처럼요. KScript.Auth의 사용자와 …",
 "IpS3Be8CLiKMRdT5bT66Kp":"통화가 붙은 금액입니다. 식에서는 GBP9.50처럼 직접 쓸 수 있습니다. 타입이 지정된 money는 'GBP…' 같은 텍스트도 받습니다.",
 "Iz1pZ5HnavIbqprSJz4s5M":"currency의 메서드입니다.",
