@@ -1,0 +1,41 @@
+name: Linux x64 Native AOT startup stages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-elf-x64-*']
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/elf-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - name: Instrument the native bootstrap
+        run: |
+          test "$(uname -m)" = x86_64
+          sh benchmarks/elf-stages/build.sh "$RUNNER_TEMP/wrapped" linux-x64
+      - name: Time process startup
+        run: |
+          mkdir -p elf-results
+          python3 benchmarks/elf-stages/measure.py "$RUNNER_TEMP/wrapped/bin/KScriptLean" benchmarks/kscript/hello.kscript elf-results/samples.json | tee elf-results/summary.txt
+          cat elf-results/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          readelf -W -lSd "$RUNNER_TEMP/wrapped/bin/KScriptLean" > elf-results/image.txt
+          LD_DEBUG=statistics "$RUNNER_TEMP/wrapped/bin/KScriptLean" benchmarks/kscript/hello.kscript 2>elf-results/loader.txt
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-x64-elf-stages
+          path: elf-results/
+          if-no-files-found: warn
