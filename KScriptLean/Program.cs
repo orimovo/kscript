@@ -24,6 +24,10 @@ namespace KScript.Lean
         static int Main(string[] args)
         {
             WorkingFolder.Remember();
+            // kscript-full asked this kscript to keep a production site up (see ServeSupervisor.Become): it starts
+            // kscript-full beside it as the site, and waits. Holding a fraction of kscript-full's memory to do so.
+            if (Environment.GetEnvironmentVariable(SiteSupervisor.SupervisorVariable) == "1" && Launcher.Full(Launcher.Self()) is string full && File.Exists(full))
+                return SiteSupervisor.Run(full, args, Console.Error);
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
                 if (e.ExceptionObject is Exception ex) ErrorReport.Write(Console.Error, ex);
