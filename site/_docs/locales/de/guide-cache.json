@@ -50,6 +50,7 @@
 "PRglR7laYbG4MBEOW9plPE":"<a class=\"prev\" href=\"../guide/storage/where-storage-works.html\"><span>Zurück</span>Wo Speicher funktioniert</a><a class=\"next\" href=\"../guide/cache/introduction.html\"><span>Weiter</span>Einführung</a>",
 "PXn7db6oNgHaMYUYCpOxfd":"<code>-&gt;increment()</code> addiert zu einer Zahl und liefert die neue. Ein nicht vorhandener Schlüssel beginnt bei 0. Das Addieren erfolgt in einem Schritt, daher zählen Anfragen und Skripte, die im selben Moment zählen, alle korrekt. Ein Zähler behält das Zeitlimit, mit dem er begonnen hat, sofern du kein neues angibst:",
 "QHOgMMDNX4L_YogXLRjqNI":"Sperren",
+"QhoEzwnde4EGQiIgVXfzoZ":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Zurück</span>Zeitlimits</a><a class=\"next\" href=\"../../guide/search.html\"><span>Weiter</span>Suche: KScript.Search</a>",
 "Qo-KigF67XclkV5gmfzhZo":"Das Zeitfenster beginnt mit dem ersten Versuch und dauert <code>per</code>. Um über mehrere Server hinweg zu zählen, gib einen gemeinsamen Speicher an: <code>@rate_limit('login:' + $email, limit: 5, per: 1m, store: @cache(database))</code>.",
 "RB1lwRO2FXWx45OlS_m1yl":"<a href=\"../../guide/cache/rate-limits.html\" aria-current=\"page\">Ratenbegrenzungen</a>",
 "RGGfvIT_LrMZTE2w4cyer1":"->get() liefert den Wert unter einem Schlüssel. Wenn der Schlüssel nicht existiert oder sein Wert abgelaufen ist, erhältst du null oder den Standardwert, den du angibst:",

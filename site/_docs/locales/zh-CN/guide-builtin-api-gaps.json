@@ -143,7 +143,6 @@
 "jG5FaH7NZVXjm7Z3Ua7cF0":"HTTP 重试共享同一个超时预算。对于 GET、HEAD 和 OPTIONS 请求,在连接失败或状态码为 408、429、502、503 或 504 时允许重试。HTTP 桩在其回调返回或抛出异常后会被恢复。",
 "jIzOXeu3Oj9SbFq5TO4oue":"具名路由有一个稳定的标识符，例如 <code>home</code>，供 <code>@route('home')</code> 使用。路由声明中没有用于面向读者的标签的字段，例如 <strong>Home</strong> 或 <strong>Maison</strong>。目前，模板可以调用 <code>@t('routes.home')</code>，但它必须自行知道翻译键。Markdown 前置元数据可以提供页面标题，这与路由元数据是分开的。",
 "jSbcwVVcKdR89fpLbR3MfW":"内置 API",
-"kUz3jzpICttrKUbp0UqZYm":"测试",
 "klQlEUaz5Dpdf_quI6QdA0":"待验证的行为",
 "kpRcVOYCNw-aTDmYuW2wHh":"CSV 读写",
 "kypXy5JGy8eioOb5Gza-ul":"让单元测试为外部 URL 提供响应或网络失败，而无需建立连接。将桩的作用范围限定在测试内。",

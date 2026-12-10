@@ -2,6 +2,7 @@
 "0ff_geqQapVgToOutnQMHz":"<a href=\"#cmd-run\">@run</a>",
 "0gGGjXudMyR4GyECBA-dIM":"<a href=\"../reference/run.html\" aria-current=\"page\">KScript.Run</a>",
 "24iT-ZdHGvXGxIgRxN4pAR":"<code>input</code> <span class=\"opt\">facoltativo</span>",
+"7-1V3WHNpsH1k4Eo6LfrU4":"<a class=\"prev\" href=\"../reference/search.html\"><span>Precedente</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>Successivo</span>KScript.Queue</a>",
 "A-cQmywFTZuzN-5clt5cBh":"Un ambiente su cui questo si basa: la sua build viene eseguita per prima, sullo stesso setup.",
 "AMUrvFUwsXTygvWwWHmoFD":"<code>program</code> <span class=\"req\">obbligatorio</span>",
 "CQ7KPC2JjNiPfNA6yeQQSI":"Il nome dell'ambiente, come lo scrivono --env e .env.&lt;name&gt;: local, stage, production.",

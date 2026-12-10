@@ -87,7 +87,7 @@ namespace KScript.Language.Analysis
         /// <summary>The records a model, a query or a record stands for: Self in its methods' types.</summary>
         public static TypeShape SelfOf(TypeShape receiver) =>
             receiver == null ? null
-            : receiver.Kind == KType.Model || receiver.Type == KType.Query ? receiver.Instance
+            : receiver.Kind == KType.Model || receiver.Type is KType.Query or KType.SearchQuery ? receiver.Instance
             : receiver.Kind == KType.Record ? receiver
             : null;
 
@@ -111,7 +111,7 @@ namespace KScript.Language.Analysis
         /// <summary>The records a model, or a query on one, gives; null when that isn't known here.</summary>
         public static TypeShape RecordOf(TypeShape receiver)
         {
-            TypeShape record = receiver.Kind == KType.Model || receiver.Type == KType.Query ? receiver.Instance : null;
+            TypeShape record = receiver.Kind == KType.Model || receiver.Type is KType.Query or KType.SearchQuery ? receiver.Instance : null;
             return record != null && record.Name != null && record.Fields.Count > 0 ? record : null;
         }
 

@@ -6,6 +6,7 @@
 "7kvO8CLdZe65oVEFCWRYng":"Окружение, на котором строится это: его build выполняется первым, на том же setup.",
 "AraSHjCJFOWzpkFuQVwUKT":"<a href=\"#elements\">1 <span class=\"f-xml\">элемент</span><span class=\"f-ks\">оператор</span></a><a href=\"#commands\">1 команда</a>",
 "ChtI7oqA7OljFRwoe7icJl":"<a class=\"prev\" href=\"../reference/cache.html\"><span>Назад</span>KScript.Cache</a><a class=\"next\" href=\"../reference/queue.html\"><span>Далее</span>KScript.Queue</a>",
+"CnWSOfPvpOvd-7UEepdNZR":"<a class=\"prev\" href=\"../reference/search.html\"><span>Назад</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>Далее</span>KScript.Queue</a>",
 "F2oVSLt2ITwVEigKPQCtQO":"Аргументы можно называть: <code>@run(…, args: …, folder: …)</code>.",
 "FEpHaJcHpeyI1u6OVJE8e6":"KScript.Run",
 "GBTp5zxVgwDE5ljbN-sYQu":"<code>folder</code> <span class=\"opt\">необязательный</span>",

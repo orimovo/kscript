@@ -23,6 +23,7 @@
 "EITwAJMbSsYz16F0h_FgMa":"kscript.json legt fest, wo der Cache, die Queue und die Sitzungen bei jedem Lauf liegen. Die Config kann sie stattdessen für eine Umgebung verschieben: cache.store , queue.default und…",
 "GJtdMfPO20SvaBoPJDT0Hv":"<a href=\"https://redis.io\">Redis</a> und <a href=\"https://valkey.io\">Valkey</a> sind Server, die Schlüssel und Werte im Arbeitsspeicher halten. Valkey begann als Kopie von Redis und spricht dasselbe Protokoll, daher behandelt KScript beide gleich: alles auf dieser Seite funktioniert mit beiden.",
 "H4bhUhVF91Malq5EnSfdjZ":"<a class=\"prev\" href=\"../../guide/redis/sessions.html\"><span>Zurück</span>Sitzungen</a><a class=\"next\" href=\"../../guide/redis/moving-stores-from-the-config.html\"><span>Weiter</span>Speicher über die Config verschieben</a>",
+"HvMuHfoRrWDFVcGE5HfE7K":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>Zurück</span>In einer Laufumgebung</a><a class=\"next\" href=\"../../guide/search.html\"><span>Weiter</span>Suche: KScript.Search</a>",
 "Ii0dREJqdWZ383i3d2Fqkf":"Um Sitzungen, API-Tokens, Tokens zum Zurücksetzen von Passwörtern und Passkey-Challenges auf dem Server zu halten, setze <code>sessions</code> in <code>http.auth</code>:",
 "J4OLlqlEycwXc83rQTtYHV":"<a href=\"../../guide/redis/connecting.html\" aria-current=\"page\">Verbinden</a>",
 "KwqDofNG18m-QVUh4C_E-d":"<a href=\"../../guide/redis/errors.html\">Fehler</a>",

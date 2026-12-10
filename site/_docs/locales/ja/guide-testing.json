@@ -179,6 +179,7 @@
 "dFWosUzFLnuvlpSV4-8LBg":"<code>.text</code> はページ上の単語、<code>.html</code> はその HTML、<code>-&gt;classes(text)</code> はそのテキストを持つ要素のクラスです。",
 "e9Tp1XuM0SgiLYM7mjWY-7":"すべてのテストが成功した場合、終了コードは0になります。テストが失敗した場合、テストファイルを実行できなかった場合、一致するテストがなかった場合、またはフォルダにテストファイルがない場合は1になります。コマンドラインや<code>kscript.json</code>が誤っている場合（不明なオプションや存在しないパスなど）は2になります。そのため、<code>kscript test</code>はCIジョブのゲートとして使えます。<a href=\"../../guide/projects.html#exit-codes\">終了コード</a>は、すべてのコマンドで同じです。",
 "eahx-p75N3THgBnV3e3ySu":"<code>test.env</code>はテストが実行される環境です。そのため、<code>kscript.test.json</code>は<code>kscript.json</code>の設定（<a href=\"../../guide/language.html#settings-config\">設定</a>を参照）の上に重ねて適用されます。APIおよびフルスタックの<a href=\"../../guide/projects.html#an-api---template-api\">プロジェクトテンプレート</a>では、テストにインメモリデータベースを提供するためにこれを使用しています。",
+"euPQJ1r3IwpXbEf5cFIIK5":"<a class=\"prev\" href=\"../guide/search/errors.html\"><span>前へ</span>エラー</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>次へ</span>はじめに</a>",
 "fMOtcXpHVsIVXiN2bNU26l":"<a href=\"../guide/testing/running-only-what-changed.html\">変更された部分だけを実行する</a>",
 "fSAayzXLvMBsaU42baq5sm":"<a href=\"#testing-who-may-do-what\">誰が何をできるかのテスト</a>",
 "f_ZE58z6aoqoylTAL1bV2u":"実行するファイルが 1 つだけ（またはワーカーが 1 つ）の場合は、振り分けるものがないので、ワーカーは起動しません。",

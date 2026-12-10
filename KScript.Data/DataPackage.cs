@@ -75,6 +75,9 @@ namespace KScript.Data
                 new A("index", K.Text, "Fields to index, so queries on them are fast: `[team_id, [team_id, created_at]]`.") { Type = "(Self.fields|Self.fields[])[]" },
                 new A("hidden", K.Text, "Fields left out of JSON (and so out of route responses): `[password]`.") { Type = "Self.fields[]" },
                 new A("guarded", K.Text, "Fields ->create($form) and ->update($form) don't set, so a form can't change them: `[role]`. Set them on the record instead: `user.role = 'admin'`.") { Type = "Self.fields[]" },
+                new A("searchable", K.Text, "The fields ->search() matches words in, most important first: `[title, author]`. Default: every text field. Needs the Searchable mixin from KScript.Search.") { Type = "Self.fields[]" },
+                new A("filterable", K.Text, "The fields a search's ->where() may name: `[genre, year]`. Needs the Searchable mixin from KScript.Search.") { Type = "Self.fields[]" },
+                new A("sortable", K.Text, "The fields a search's ->order_by() may name: `[year]`. Needs the Searchable mixin from KScript.Search.") { Type = "Self.fields[]" },
                 new A("extra", K.Enum, "Keys ->create() is given that the model doesn't have: drop them (the default), keep them, or make them an error.") { Type = "drop|keep|error" },
                 new A("description", K.Text, "What the model is, shown on hover."),
             };

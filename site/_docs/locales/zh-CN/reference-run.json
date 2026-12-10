@@ -14,6 +14,7 @@
 "JxC9_49BZxRcYxV65H5mXP":"<a href=\"#cmd-run\">@run</a>",
 "MCIeiGMaizQjrPjYI5p79R":"此环境所基于的环境：它的 build 先运行，作用在同一个 setup 上。",
 "MavZHUaTcEqBt6VySIqzFE":"<a class=\"anchor\" href=\"#cmd-run\">#</a><code>@<span class=\"name\">run</span>(<span class=\"param\">program: string</span>, <span class=\"param\">args?: list</span>, <span class=\"param\">folder?: file_path</span>, <span class=\"param\">variables?: map</span>, <span class=\"param\">input?: string</span>, <span class=\"param\">capture?: bool</span>, <span class=\"param\">allow_failure?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
+"YNmCan0fuIv6TyZT6mAvKP":"<a class=\"prev\" href=\"../reference/search.html\"><span>上一页</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>下一页</span>KScript.Queue</a>",
 "aeccEQYY1Y7bu5f3AsK5el":"KScript.Run 自带以下内容，用 KScript 编写：",
 "dB9ONXEbxD5PJ_JvcPwHO1":"没有 --env、KSCRIPT_ENV 或 .env.&lt;name&gt; 文件另作指定时选中。",
 "dHemsbav-YZ7ulrysLtkW8":"<code>input</code> <span class=\"opt\">可选</span>",

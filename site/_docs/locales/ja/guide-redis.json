@@ -58,6 +58,7 @@
 "fDhVhLrOsqaxfrrwnhra03":"<code>@cache(redis)</code> はサーバー上のキャッシュストアです。ほかのストアのメソッドをすべて持ち、そのカウント、ロック、レート制限はそれを使うすべてのサーバーにまたがって有効です:",
 "hLrf9gCoDhMb66-IzGRbxw":"セッション、API トークン、パスワードリセットトークン、パスキーのチャレンジをサーバーに保持するには、<code>http.auth</code> で <code>sessions</code> を設定します:",
 "hNYnb00Ad0bDDAiRDKUKZx":"設定がなければ、KScript は環境変数 REDIS_URL のサーバー、または redis://localhost:6379 に接続します。サーバーを自分で指定するには、kscript.json の config セクションに redis セクションを追加しま…",
+"hYFvz88qezCGvUBe_ytz8c":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>前へ</span>実行環境で</a><a class=\"next\" href=\"../../guide/search.html\"><span>次へ</span>検索: KScript.Search</a>",
 "hg5LizMCP17jl9CjftZo1_":"<a class=\"prev\" href=\"../../guide/redis/the-cache.html\"><span>前へ</span>キャッシュ</a><a class=\"next\" href=\"../../guide/redis/sessions.html\"><span>次へ</span>セッション</a>",
 "i7gKfM5vxvUGHHP67Yt7O0":"接続",
 "ikCFZ3rtOTBo8eGk1K9pxv":"<code>redis</code> キュー接続はジョブをサーバーに保持するので、すべてのサーバーのワーカーがキューを共有します:",

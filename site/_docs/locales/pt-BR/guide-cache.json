@@ -2,6 +2,7 @@
 "-01-wKc_T6t_qQqM77Lt-9":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Anterior</span>Limites de tempo</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Próximo</span>Testando scripts: kscript test</a>",
 "-CTzzczVCCPAWjPiUCSVar":"A janela começa com a primeira tentativa e dura <code>per</code>. Para contar em vários servidores, informe um armazenamento compartilhado: <code>@rate_limit('login:' + $email, limit: 5, per: 1m, store: @cache(database))</code>.",
 "-vdddWpIgns38IhY_ytwsp":"<a href=\"#storing-values\">Guardando valores</a>",
+"4ZV4P9V9Arhjl7ynn6qfrw":"<a class=\"prev\" href=\"../../guide/cache/time-limits.html\"><span>Anterior</span>Limites de tempo</a><a class=\"next\" href=\"../../guide/search.html\"><span>Próximo</span>Busca: KScript.Search</a>",
 "6jLiMa6RCV_HYhGV2KohGg":"<a href=\"../../guide/cache/time-limits.html\" aria-current=\"page\">Limites de tempo</a>",
 "83XXul3Q6wQx1V7Zg2jnns":"<a class=\"prev\" href=\"../../guide/cache/stores.html\"><span>Anterior</span>Armazenamentos</a><a class=\"next\" href=\"../../guide/cache/rate-limits.html\"><span>Próximo</span>Limites de taxa</a>",
 "8TJA5UrWELzmzu_fiIb-xH":"->get() retorna o valor associado a uma chave. Quando a chave não existe, ou seu valor já expirou, você recebe null , ou o padrão que informar:",

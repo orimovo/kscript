@@ -1,0 +1,10 @@
+import KScript.Data
+import KScript.Search
+
+/// A book in the shop, found by its title and author.
+model Book(searchable: [title, author], filterable: [genre, year], sortable: [year]) extends Searchable {
+  title: string
+  author: string
+  genre: string
+  year: int
+}

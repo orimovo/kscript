@@ -29,6 +29,7 @@
 "HSyVc8y5O9UALB4G3S5wU_":"워커는 다음 작업을 서버에서 실행되는 한 단계로 가져가므로 두 워커가 같은 작업을 받는 일은 없고, 워커가 멈춘 작업은 리스가 만료되는 즉시 다시 대기해요. 다른 Redis 연결을 쓰려면 <code>connection</code>로 지정하세요:",
 "ISN773_8kEGz6DoGSukxQb":"config에서 저장소 옮기기",
 "JPVXg62bk4JETmOW0ru-i1":"실행 환경에서",
+"JXb92JvZ4eTwjk9JgYRNu3":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>이전</span>실행 환경에서</a><a class=\"next\" href=\"../../guide/search.html\"><span>다음</span>검색: KScript.Search</a>",
 "JgYc2hLMuoND458UrJthhb":"@cache(redis)는 서버에 있는 캐시 저장소예요. 다른 저장소의 메서드를 모두 갖추고 있고, 카운트, 잠금, 속도 제한은 그것을 쓰는 모든 서버에 걸쳐 유지돼요:",
 "Jyr79MCBMrZfCGZzLeoEn2":"<a class=\"prev\" href=\"../../guide/redis/sessions.html\"><span>이전</span>세션</a><a class=\"next\" href=\"../../guide/redis/moving-stores-from-the-config.html\"><span>다음</span>config에서 저장소 옮기기</a>",
 "Ko45DAF-YYlIMzBDeMfIlX":"<a href=\"../../guide/redis/queues.html\" aria-current=\"page\">큐</a>",
