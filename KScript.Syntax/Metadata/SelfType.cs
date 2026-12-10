@@ -12,7 +12,7 @@ namespace KScript.Metadata
         public const string Name = "Self";
 
         /// <summary>Receivers whose methods may say Self.</summary>
-        public static readonly IReadOnlySet<string> Receivers = new HashSet<string>(StringComparer.Ordinal) { KType.Model, KType.Query, KType.Record };
+        public static readonly IReadOnlySet<string> Receivers = new HashSet<string>(StringComparer.Ordinal) { KType.Model, KType.Query, KType.Record, KType.SearchQuery };
 
         /// <summary>The return type read, or null when it doesn't say Self.</summary>
         public static SelfType Parse(string type)

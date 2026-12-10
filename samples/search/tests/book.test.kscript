@@ -1,0 +1,119 @@
+import KScript.Data
+import KScript.Search
+import "../models/book.kscript"
+
+// kscript test gives this file its own database in memory, made from the
+// migrations, and undoes each test's changes when it ends. The database
+// driver searches that table, so each test's books are its own.
+describe(name: 'Book search') {
+  test(name: 'finds a book by a word of its title or author') {
+    Book->create(
+      title: 'The Dispossessed',
+      author: 'Ursula K. Le Guin',
+      genre: fiction,
+      year: 1974
+    )
+    Book->create(
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1980
+    )
+    expect(
+      Book->search('dispossessed')->first().title,
+      same: 'The Dispossessed'
+    )
+    expect(Book->search('sagan')->get()->pluck(title), same: ['Cosmos'])
+  }
+
+  test(name: 'finds a word as it is typed, without case or accents') {
+    Book->create(
+      title: 'Émile',
+      author: 'Jean-Jacques Rousseau',
+      genre: history,
+      year: 1762
+    )
+    expect(Book->search('EMI')->count(), same: 1)
+    expect(Book->search('jean rous')->count(), same: 1)
+  }
+
+  test(name: 'needs every word searched for') {
+    Book->create(
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1980
+    )
+    expect(Book->search('cosmos sagan')->count(), same: 1)
+    expect(Book->search('cosmos hawking')->count(), same: 0)
+  }
+
+  test(name: 'keeps a genre and sorts by year') {
+    Book->create(
+      title: 'The Dispossessed',
+      author: 'Ursula K. Le Guin',
+      genre: fiction,
+      year: 1974
+    )
+    Book->create(
+      title: 'The Lathe of Heaven',
+      author: 'Ursula K. Le Guin',
+      genre: fiction,
+      year: 1971
+    )
+    Book->create(
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1980
+    )
+    $fiction = Book->search()->where(genre: fiction)->order_by(year)->get()
+    expect(
+      $fiction->pluck(title),
+      same: ['The Lathe of Heaven', 'The Dispossessed']
+    )
+    expect(Book->search()->where_not(genre: fiction)->count(), same: 1)
+  }
+
+  test(name: 'pages through the hits') {
+    Book->create(
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1980
+    )
+    Book->create(
+      title: 'Contact',
+      author: 'Carl Sagan',
+      genre: fiction,
+      year: 1985
+    )
+    Book->create(
+      title: 'Pale Blue Dot',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1994
+    )
+    $page = Book->search('carl')->order_by(year)->paginate(per_page: 2, page: 2)
+    expect($page.items->pluck(title), same: ['Pale Blue Dot'])
+    expect($page.total, same: 3)
+    expect($page.has_more, same: false)
+  }
+
+  test(name: 'leaves out a deleted book') {
+    $cosmos = Book->create(
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      genre: science,
+      year: 1980
+    )
+    $cosmos->delete()
+    expect(Book->search('cosmos')->count(), same: 0)
+  }
+
+  test(name: 'refuses a field the model does not filter on') {
+    expect_error(type: Argument, contains: "can't use year") {
+      Book->search()->where(year: 1980)->get()
+    }
+  }
+}

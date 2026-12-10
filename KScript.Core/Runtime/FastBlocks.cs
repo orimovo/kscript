@@ -113,6 +113,8 @@ namespace KScript.Runtime
             // fn(n) => $n * 3, fn(n) => $n % 2 == 0: the body worked out on typed nodes when given a number (see FastBlocks.Numbers).
             internal NumberNode Number;
             internal TestNode Test;
+            // fn(n) => { id: $n, name: "Item {$n}" }: a map made straight from the item (see ItemMap).
+            internal ItemMap Map;
             private int misses;
 
             /// <summary>
@@ -248,8 +250,99 @@ namespace KScript.Runtime
                     made.Number = null;
                     made.Test = null;
                 }
+                made.Map = ItemMap.For(node.Body, names[0]);
             }
             return made;
+        }
+
+        /// <summary>
+        /// A lambda body that is a map literal of the parameter itself, plain text, true or false, and "text {$item}"
+        /// or "{$item} text": each map is made straight from the item, as the compiled literal would make it (the same
+        /// shared names, <see cref="Values.JoinText"/> for the text), without a frame, a closure for each value or a
+        /// call. <c>(1..=100)-&gt;map(fn(n) =&gt; { id: $n, name: "Item {$n}" })</c> spent a third of each item on those.
+        /// </summary>
+        internal sealed class ItemMap
+        {
+            private enum Kind : byte { Item, Constant, TextFirst, TextLast }
+
+            private readonly string[] keys;
+            private readonly Kind[] kinds;
+            private readonly object[] constants;
+
+            private ItemMap(string[] keys, Kind[] kinds, object[] constants)
+            {
+                this.keys = keys;
+                this.kinds = kinds;
+                this.constants = constants;
+            }
+
+            /// <summary>Whether <see cref="Make"/> takes <paramref name="item"/>: one that sharing leaves as it is.</summary>
+            public static bool Takes(object item) => item is double or string or bool;
+
+            public ScriptMap Make(object item)
+            {
+                var values = new object[keys.Length];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = kinds[i] switch
+                    {
+                        Kind.Item => item,
+                        Kind.TextFirst => Values.JoinText((string)constants[i], item, textFirst: true),
+                        Kind.TextLast => Values.JoinText((string)constants[i], item, textFirst: false),
+                        _ => constants[i],
+                    };
+                }
+                return ScriptMap.WithSharedNames(keys, values);
+            }
+
+            public static ItemMap For(ExprNode body, string parameter)
+            {
+                if (body is not MapNode map || map.Entries.Count == 0) return null;
+                int count = map.Entries.Count;
+                var keys = new string[count];
+                var kinds = new Kind[count];
+                var constants = new object[count];
+                for (int i = 0; i < count; i++)
+                {
+                    MapEntryNode entry = map.Entries[i];
+                    if (entry.Key == null || entry.KeyExpr != null) return null;
+                    // Interned, as the compiled literal's names are.
+                    keys[i] = string.Intern(entry.Key);
+                    switch (entry.Value)
+                    {
+                        case VariableNode v when v.Name == parameter:
+                            kinds[i] = Kind.Item;
+                            break;
+                        case LiteralNode { Kind: LiteralKind.String, FenceTag: null, Template: null } text:
+                            kinds[i] = Kind.Constant;
+                            constants[i] = text.Value;
+                            break;
+                        case LiteralNode { Kind: LiteralKind.Bool, FenceTag: null } flag:
+                            kinds[i] = Kind.Constant;
+                            constants[i] = flag.Value == "true" ? Boxes.True : Boxes.False;
+                            break;
+                        case LiteralNode { Kind: LiteralKind.String, FenceTag: null, Template: Template { Segments.Count: 2 } template }:
+                        {
+                            TemplateSegment first = template.Segments[0], last = template.Segments[1];
+                            if (first.Kind == TemplateSegmentKind.Text && last.Kind == TemplateSegmentKind.Interpolation && last.Node is VariableNode after && after.Name == parameter)
+                            {
+                                kinds[i] = Kind.TextFirst;
+                                constants[i] = first.Text;
+                            }
+                            else if (last.Kind == TemplateSegmentKind.Text && first.Kind == TemplateSegmentKind.Interpolation && first.Node is VariableNode before && before.Name == parameter)
+                            {
+                                kinds[i] = Kind.TextLast;
+                                constants[i] = last.Text;
+                            }
+                            else return null;
+                            break;
+                        }
+                        default:
+                            return null;
+                    }
+                }
+                return keys.Distinct(StringComparer.Ordinal).Count() == count ? new ItemMap(keys, kinds, constants) : null;
+            }
         }
 
         /// <summary>
@@ -2275,11 +2368,14 @@ namespace KScript.Runtime
                 }
                 return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)));
             }
+            if (parts.Length == 3)
+                return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)), texts[2] ?? Values.ToStr(parts[2](env)));
+            // Each part made text, then joined in one go: the length is known before the text is made.
             return env =>
             {
-                var sb = new System.Text.StringBuilder();
-                for (int i = 0; i < parts.Length; i++) sb.Append(texts[i] ?? Values.ToStr(parts[i](env)));
-                return sb.ToString();
+                var made = new string[parts.Length];
+                for (int i = 0; i < parts.Length; i++) made[i] = texts[i] ?? Values.ToStr(parts[i](env));
+                return string.Concat(made);
             };
         }
 

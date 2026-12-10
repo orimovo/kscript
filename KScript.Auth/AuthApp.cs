@@ -50,6 +50,9 @@ namespace KScript.Auth
             return record != null && Delete(key) ? record : null;
         }
 
+        /// <summary>True when the store drops records whose <c>expires</c> has passed by itself, so sweeps leave it alone.</summary>
+        public virtual bool EndsOnItsOwn => false;
+
         /// <summary>A record as scripts see it: <paramref name="shown"/>, the record without its private fields, by default.</summary>
         public virtual ScriptMap Present(ScriptMap record, ScriptMap shown) => shown;
 
@@ -218,7 +221,19 @@ namespace KScript.Auth
                 ? new ModelRecordStore(ModelStore.Load(AppFolders.TestHost ?? KScriptHost.ForText(new StringWriter()), root, settings.Users, "http.auth.users"), settings.PasskeySignup)
                 : new FileRecordStore(Path.Combine(data, "users"));
             stateFolder = state;
-            if (settings.Sessions == "database")
+            string kind = SessionsKind(root, settings);
+            if (kind == "redis")
+            {
+                RedisSettings redis = RedisSettings.Resolve(RedisHost(root), root);
+                RedisClient client = RedisClient.For(redis);
+                string scope = redis.Prefix + name + ":auth:";
+                redisScope = (client, scope);
+                Sessions = new RedisRecordStore(client, scope + "sessions:");
+                Tokens = new RedisRecordStore(client, scope + "tokens:");
+                Resets = new RedisRecordStore(client, scope + "resets:");
+                Challenges = new RedisRecordStore(client, scope + "passkey_challenges:");
+            }
+            else if (kind == "database")
             {
                 var table = sessionTable = new KeyValueTable(root, AuthSettings.SessionsTable, settings.AutoCreate);
                 Sessions = new DatabaseRecordStore(table, "sessions");
@@ -228,7 +243,7 @@ namespace KScript.Auth
             }
             else
             {
-                bool memory = settings.Sessions == "memory";
+                bool memory = kind == "memory";
                 Sessions = memory ? new MemoryRecordStore() : new FileRecordStore(Path.Combine(state, "sessions"));
                 Tokens = new FileRecordStore(Path.Combine(state, "tokens"));
                 Resets = new FileRecordStore(Path.Combine(state, "resets"));
@@ -266,6 +281,15 @@ namespace KScript.Auth
 
         private readonly string stateFolder;
         private readonly KeyValueTable sessionTable;
+        private readonly (RedisClient Client, string Scope) redisScope;
+
+        /// <summary>
+        /// Where sessions are kept: the config's auth.sessions (set by a run environment, say), else http.auth.sessions.
+        /// </summary>
+        internal static string SessionsKind(string root, AuthSettings settings) =>
+            StoreChoice.Get(RedisHost(root), root, "auth.sessions", AuthSettings.SessionStores) ?? settings.Sessions;
+
+        private static KScriptHost RedisHost(string root) => AppFolders.TestHost ?? new KScriptHost(null) { WorkingDirectory = root };
         private readonly ConcurrentDictionary<string, RecordStore> stores = new ConcurrentDictionary<string, RecordStore>(StringComparer.Ordinal);
 
         /// <summary>
@@ -275,6 +299,7 @@ namespace KScript.Auth
         /// </summary>
         public RecordStore Store(string kind) => stores.GetOrAdd(kind, k =>
             sessionTable != null ? new DatabaseRecordStore(sessionTable, k)
+            : redisScope.Client != null ? new RedisRecordStore(redisScope.Client, redisScope.Scope + k + ":")
             : Settings.Sessions == "memory" ? new MemoryRecordStore()
             : new FileRecordStore(Path.Combine(stateFolder, k.Replace('_', '-'))));
 
@@ -297,7 +322,7 @@ namespace KScript.Auth
         {
             double now = Now();
             int removed = 0;
-            foreach (RecordStore store in new[] { Sessions, Resets, Challenges }.Concat(stores.Values))
+            foreach (RecordStore store in new[] { Sessions, Resets, Challenges }.Concat(stores.Values).Where(s => !s.EndsOnItsOwn))
             {
                 foreach (string key in store.All().Where(kv => kv.Value.GetValueOrDefault("expires") is double ends && ends <= now).Select(kv => kv.Key).ToList())
                 {

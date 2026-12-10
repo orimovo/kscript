@@ -105,6 +105,35 @@ namespace KScript.Data
 
         public HashSet<string> Guarded { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>The fields a search matches words in, most important first (the searchable option). Empty: every text field.</summary>
+        public List<string> Searchable { get; } = new List<string>();
+
+        /// <summary>The fields a search may filter on (the filterable option).</summary>
+        public List<string> Filterable { get; } = new List<string>();
+
+        /// <summary>The fields a search may be sorted by (the sortable option).</summary>
+        public List<string> Sortable { get; } = new List<string>();
+
+        /// <summary>The search options, which only models that extend a mixin marked <see cref="SearchMark"/> may set.</summary>
+        public static readonly string[] SearchOptions = { "searchable", "filterable", "sortable" };
+
+        /// <summary>The mark of KScript.Search's Searchable mixin.</summary>
+        public const string SearchMark = "searchable";
+
+        /// <summary>
+        /// What the behaviour mixins a model extends make it, such as <see cref="SearchMark"/>: a package marks one of
+        /// its own mixins with <see cref="MarkMixin"/>, and every model built on it carries the mark.
+        /// </summary>
+        public HashSet<string> Marks { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Package, string Mark)> MarkMixins = new();
+
+        /// <summary>
+        /// Says that the mixin <paramref name="name"/>, declared by one of <paramref name="package"/>'s own scripts (or
+        /// the project's copy of it), gives the models that extend it <paramref name="mark"/>. KScript.Search calls it for Searchable.
+        /// </summary>
+        public static void MarkMixin(string package, string name, string mark) => MarkMixins[name] = (package, mark);
+
         /// <summary>
         /// True for a model that extends an owner mixin (KScript.Auth's Ownable). Its <see cref="OwnerUser"/> and
         /// <see cref="OwnerGuest"/> relations say whose a record is: ->create() fills one from the current owner, and
@@ -463,6 +492,8 @@ namespace KScript.Data
             // Ownable (from KScript.Auth's own script, or the project's copy of it) and the models built on it are owned.
             model.IsOwned = mixin && OwnerMixins.TryGetValue(type.Name, out string ownerPackage) && run.Module.PackageOrigin?.Package == ownerPackage
                 || parents.Any(p => p.Model?.IsOwned == true);
+            if (mixin && MarkMixins.TryGetValue(type.Name, out var marking) && run.Module.PackageOrigin?.Package == marking.Package) model.Marks.Add(marking.Mark);
+            foreach (var parent in parents) if (parent.Model != null) model.Marks.UnionWith(parent.Model.Marks);
             foreach (var entry in type.Bases.Select(DefinitionOf).Where(b => b != null))
             {
                 foreach (var relation in entry.RelationArgs)
@@ -478,6 +509,11 @@ namespace KScript.Data
             foreach (List<string> group in Groups(run, "index", options)) model.Index.Add(group);
             foreach (string f in Names(run, "hidden", options)) model.Hidden.Add(f);
             foreach (string f in Names(run, "guarded", options)) model.Guarded.Add(f);
+            model.Searchable.AddRange(Names(run, "searchable", options).Distinct());
+            model.Filterable.AddRange(Names(run, "filterable", options).Distinct());
+            model.Sortable.AddRange(Names(run, "sortable", options).Distinct());
+            if (!model.Marks.Contains(SearchMark) && SearchOptions.FirstOrDefault(options.ContainsKey) is string searchOption)
+                throw run.Error(SearchNeedsMixin(searchOption, type.Name), searchOption, ErrorTypes.Syntax);
 
             // The key comes first. Without one, a model has id: an int the database numbers.
             if (type.Field(model.Key) == null)
@@ -492,7 +528,7 @@ namespace KScript.Data
             }
             if (model.SoftDeletes) AddOwn(type, DeletedAt, "When the record was deleted, or null. Queries leave deleted records out.", run);
 
-            foreach (string f in model.Unique.Concat(model.Index).SelectMany(g => g).Concat(model.Hidden).Concat(model.Guarded))
+            foreach (string f in model.Unique.Concat(model.Index).SelectMany(g => g).Concat(model.Hidden).Concat(model.Guarded).Concat(model.Searchable).Concat(model.Filterable).Concat(model.Sortable))
             {
                 if (type.Field(f) == null)
                 {
@@ -532,6 +568,10 @@ namespace KScript.Data
 
         private static FieldDefinition Field(string name, string type, string description) =>
             new FieldDefinition(name, TypeRef.Parse(type).WithOptional(true), null, new List<object> { name }, null, null, null, description, optional: true);
+
+        /// <summary>What a model that sets a search option without extending Searchable is told.</summary>
+        public static string SearchNeedsMixin(string option, string model) =>
+            $"{option}: is for models that extend Searchable from KScript.Search: import KScript.Search, then model {model ?? "Book"}({option}: [...]) extends Searchable {{ ... }}.";
 
         private static bool Flag(ElementRun run, string name, IReadOnlyDictionary<string, string> options = null)
         {

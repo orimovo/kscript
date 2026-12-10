@@ -196,8 +196,9 @@ jobs:
           JOB_NAME: ${{ github.job }}
         run: .github/scripts/stop-run.sh
 
-  # KScript.Data's and the database queue's tests, run again on each database server KScript.Data supports. The
-  # servers are service containers, so this runs on GitHub-hosted Linux, which has Docker.
+  # KScript.Data's and the database queue's tests, run again on each database server KScript.Data supports, and the
+  # Redis drivers' tests on Redis and on Valkey. The servers are service containers, so this runs on GitHub-hosted
+  # Linux, which has Docker.
   databases:
     name: Databases (${{ matrix.name }})
     if: inputs.full
@@ -213,6 +214,11 @@ jobs:
               health: 'mysqladmin ping -h 127.0.0.1 -ukscript -psecret' }
           - { name: mariadb, image: 'mariadb:11', port: 3306, url: 'mariadb://kscript:secret@127.0.0.1:3306/kscript',
               health: 'healthcheck.sh --connect --innodb_initialized' }
+          # The redis cache store, queue driver and session store, on Redis and on Valkey.
+          - { name: redis, image: 'redis:8-alpine', port: 6379, url: 'redis://127.0.0.1:6379', variable: KSCRIPT_TEST_REDIS_URL,
+              health: 'redis-cli ping', filter: 'FullyQualifiedName~KScript.Tests.Redis|FullyQualifiedName~KScript.Tests.QueueTests|FullyQualifiedName~KScript.Tests.SharedStoreTests' }
+          - { name: valkey, image: 'valkey/valkey:8-alpine', port: 6379, url: 'redis://127.0.0.1:6379', variable: KSCRIPT_TEST_REDIS_URL,
+              health: 'valkey-cli ping', filter: 'FullyQualifiedName~KScript.Tests.Redis|FullyQualifiedName~KScript.Tests.QueueTests|FullyQualifiedName~KScript.Tests.SharedStoreTests' }
     services:
       db:
         image: ${{ matrix.image }}
@@ -249,11 +255,13 @@ jobs:
 
       - name: Test on ${{ matrix.name }}
         env:
-          KSCRIPT_TEST_DATABASE_URL: ${{ matrix.url }}
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
-        run: >-
-          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
-          --filter "FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.DatabaseServer|FullyQualifiedName~KScript.Tests.QueueTests"
+          SERVER_VARIABLE: ${{ matrix.variable || 'KSCRIPT_TEST_DATABASE_URL' }}
+          SERVER_URL: ${{ matrix.url }}
+          TEST_FILTER: ${{ matrix.filter || 'FullyQualifiedName~KScript.Tests.Data|FullyQualifiedName~KScript.Tests.DatabaseServer|FullyQualifiedName~KScript.Tests.QueueTests' }}
+        run: |
+          export "$SERVER_VARIABLE=$SERVER_URL"
+          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal" --filter "$TEST_FILTER"
 
       # Each failed test once more, together at the end of the log, as annotations on the test's line, and as a
       # table in the job summary (.github/scripts/test-failures.py).
@@ -262,6 +270,57 @@ jobs:
         run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Databases (${{ matrix.name }})"
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
+
+  # KScript.Search's Meilisearch driver, against a real Meilisearch in a service container (SearchServerTests).
+  search:
+    name: Search (meilisearch)
+    if: inputs.full
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    services:
+      meilisearch:
+        image: getmeili/meilisearch:v1.60.0
+        ports:
+          - 7700:7700
+        env:
+          MEILI_MASTER_KEY: kscript-test-key
+          MEILI_NO_ANALYTICS: 'true'
+        options: >-
+          --health-cmd "curl -sf http://localhost:7700/health" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Test on Meilisearch
+        env:
+          KSCRIPT_TEST_MEILISEARCH_URL: http://127.0.0.1:7700
+          KSCRIPT_TEST_MEILISEARCH_KEY: kscript-test-key
+          KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+        run: >-
+          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=minimal"
+          --filter "FullyQualifiedName~KScript.Tests.Search"
+
+      - name: List the failed tests
+        if: failure()
+        run: .github/scripts/test-failures.sh "$RUNNER_TEMP/test-times" "Search (meilisearch)"
+
       - name: Stop the run
         if: failure()
         env:

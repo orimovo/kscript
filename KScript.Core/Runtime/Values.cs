@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Text;
 using System.Text.Json;
 
@@ -248,52 +250,90 @@ namespace KScript.Runtime
         private static class PlainJson
         {
             [ThreadStatic]
-            private static StringBuilder cached;
+            private static char[] cached;
 
             public static string TryWrite(object value)
             {
-                StringBuilder text = cached ?? new StringBuilder(256);
+                var text = new Chars(cached ?? new char[256]);
                 cached = null;
-                text.Clear();
-                string json = Write(text, value, 0) ? text.ToString() : null;
-                if (text.Capacity <= 16 * 1024) cached = text;
+                string json = Write(ref text, value, 0) ? new string(text.Buffer, 0, text.Length) : null;
+                if (text.Buffer.Length <= 16 * 1024) cached = text.Buffer;
                 return json;
             }
 
-            private static bool Write(StringBuilder text, object value, int depth)
+            /// <summary>The text written so far: a plain array grown as needed, cheaper a piece than a StringBuilder.</summary>
+            private struct Chars(char[] buffer)
+            {
+                public char[] Buffer = buffer;
+                public int Length;
+
+                public void Add(char c)
+                {
+                    if (Length == Buffer.Length) Grow(1);
+                    Buffer[Length++] = c;
+                }
+
+                public void Add(string s)
+                {
+                    if (Buffer.Length - Length < s.Length) Grow(s.Length);
+                    s.CopyTo(0, Buffer, Length, s.Length);
+                    Length += s.Length;
+                }
+
+                /// <summary>"<paramref name="s"/>", quotes and all.</summary>
+                public void Quoted(string s)
+                {
+                    if (Buffer.Length - Length < s.Length + 2) Grow(s.Length + 2);
+                    Buffer[Length] = '"';
+                    s.CopyTo(0, Buffer, Length + 1, s.Length);
+                    Length += s.Length + 2;
+                    Buffer[Length - 1] = '"';
+                }
+
+                public void Add(long n)
+                {
+                    if (Buffer.Length - Length < 20) Grow(20);
+                    n.TryFormat(Buffer.AsSpan(Length), out int written, default, CultureInfo.InvariantCulture);
+                    Length += written;
+                }
+
+                private void Grow(int more) => Array.Resize(ref Buffer, Math.Max(Buffer.Length * 2, Length + more));
+            }
+
+            private static bool Write(ref Chars text, object value, int depth)
             {
                 if (depth > 64) return false;
                 switch (Unwrap(value))
                 {
-                    case null: text.Append("null"); return true;
-                    case bool b: text.Append(b ? "true" : "false"); return true;
+                    case null: text.Add("null"); return true;
+                    case bool b: text.Add(b ? "true" : "false"); return true;
                     case double d when IsWhole(d):
-                        text.Append((long)d);
+                        text.Add((long)d);
                         return true;
-                    case string s: return Text(text, s);
+                    case string s: return Text(ref text, s);
                     case List<object> list:
-                        text.Append('[');
+                        text.Add('[');
                         for (int i = 0; i < list.Count; i++)
                         {
-                            if (i > 0) text.Append(',');
-                            if (!Write(text, list[i], depth + 1)) return false;
+                            if (i > 0) text.Add(',');
+                            if (!Write(ref text, list[i], depth + 1)) return false;
                         }
-                        text.Append(']');
+                        text.Add(']');
                         return true;
                     case ScriptMap map:
                         HashSet<string> hidden = (map as Record)?.Type.Unlisted;
-                        text.Append('{');
+                        text.Add('{');
                         bool first = true;
                         foreach (var kv in map)
                         {
                             if (hidden != null && hidden.Contains(kv.Key)) continue;
-                            if (!first) text.Append(',');
+                            if (!first) text.Add(',');
                             first = false;
-                            if (!Text(text, kv.Key)) return false;
-                            text.Append(':');
-                            if (!Write(text, kv.Value, depth + 1)) return false;
+                            if (!Text(ref text, kv.Key)) return false;
+                            text.Add(':');
+                            if (!Write(ref text, kv.Value, depth + 1)) return false;
                         }
-                        text.Append('}');
+                        text.Add('}');
                         return true;
                     default: return false;
                 }
@@ -303,10 +343,22 @@ namespace KScript.Runtime
             private static readonly System.Buffers.SearchValues<char> AsIs = System.Buffers.SearchValues.Create(
                 " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~");
 
-            private static bool Text(StringBuilder text, string s)
+            private static bool Text(ref Chars text, string s)
             {
-                if (s.AsSpan().IndexOfAnyExcept(AsIs) >= 0) return false;
-                text.Append('"').Append(s).Append('"');
+                if (!Plain(s)) return false;
+                text.Quoted(s);
+                return true;
+            }
+
+            /// <summary>
+            /// True when every character of <paramref name="s"/> is in <see cref="AsIs"/>. Most JSON names and values
+            /// are short, where a plain loop is quicker than a search: each character is one range test and two compares.
+            /// </summary>
+            internal static bool Plain(string s)
+            {
+                if (s.Length > 32) return s.AsSpan().IndexOfAnyExcept(AsIs) < 0;
+                foreach (char c in s)
+                    if ((uint)(c - ' ') > '~' - ' ' || c == '"' || c == '\\') return false;
                 return true;
             }
         }
@@ -776,15 +828,36 @@ namespace KScript.Runtime
         /// Writes <paramref name="value"/> as text into <paramref name="sb"/>, HTML-escaped when <paramref name="html"/>
         /// is true: the same text as <see cref="ToStr"/> then <see cref="HtmlEscape"/>, without the copies between.
         /// </summary>
-        // A short value (a name, a title) is checked a character at a time: quicker than setting up a vector search.
+        // A short value (a name, a title) is checked in one or two compares of a whole vector: from 4 to 16 characters,
+        // two loads from the start and to the end (they overlap) cover every character, with no loop and no search set
+        // up. A row of a page asks this for every value it writes.
         internal static bool NeedsEscape(string text)
         {
-            if (text.Length >= 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
-            // All five are below 64, so one bit test a character: a row of a page asks this for every value it writes.
-            foreach (char c in text)
+            int n = text.Length;
+            if (n > 16) return text.AsSpan().IndexOfAny(HtmlSpecials) >= 0;
+            ref ushort at = ref Unsafe.As<char, ushort>(ref MemoryMarshal.GetReference(text.AsSpan()));
+            if (n >= 8 && Vector128.IsHardwareAccelerated)
+                return (HtmlSpecialLanes(Vector128.LoadUnsafe(ref at)) | HtmlSpecialLanes(Vector128.LoadUnsafe(ref at, (nuint)(n - 8)))) != Vector128<ushort>.Zero;
+            if (n >= 4 && Vector128.IsHardwareAccelerated)
+            {
+                ulong head = Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<ushort, byte>(ref at));
+                ulong tail = Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<ushort, byte>(ref Unsafe.Add(ref at, n - 4)));
+                return HtmlSpecialLanes(Vector128.Create(head, tail).AsUInt16()) != Vector128<ushort>.Zero;
+            }
+            // All five are below 64, so one bit test a character.
+            for (int i = 0; i < n; i++)
+            {
+                char c = text[i];
                 if (c < 64 && (HtmlSpecialBits >> c & 1) != 0) return true;
+            }
             return false;
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<ushort> HtmlSpecialLanes(Vector128<ushort> chars) =>
+            Vector128.Equals(chars, Vector128.Create((ushort)'<')) | Vector128.Equals(chars, Vector128.Create((ushort)'>'))
+             | Vector128.Equals(chars, Vector128.Create((ushort)'&')) | Vector128.Equals(chars, Vector128.Create((ushort)'"'))
+             | Vector128.Equals(chars, Vector128.Create((ushort)'\''));
 
         public static void AppendText(StringBuilder sb, object value, bool html)
         {
@@ -822,8 +895,66 @@ namespace KScript.Runtime
             // The usual case, "Item {$n}" for a small whole number, alone here: the rest's room for digits on the
             // stack was set up on every call, more work than the joining.
             if (value is double d && IsWhole(d) && WholeText((long)d) is string whole)
-                return textFirst ? string.Concat(text, whole) : string.Concat(whole, text);
+                return textFirst ? Join(text, whole) : Join(whole, text);
             return JoinOther(text, value, textFirst);
+        }
+
+        /// <summary>
+        /// <paramref name="first"/> then <paramref name="second"/> as one string. Short ones ("Item 57") are copied here
+        /// with <see cref="CopyChars"/>: string.Concat's two general copies were three quarters of joining them.
+        /// </summary>
+        internal static string Join(string first, string second)
+        {
+            int a = first.Length, b = second.Length;
+            if (a > 16 || b > 16 || a == 0 || b == 0) return string.Concat(first, second);
+            // A new string of nothing but '\0' isn't filled first, and is written only here, before anyone sees it.
+            string joined = new string('\0', a + b);
+            ref char to = ref MemoryMarshal.GetReference(joined.AsSpan());
+            CopyChars(ref to, ref MemoryMarshal.GetReference(first.AsSpan()), a);
+            CopyChars(ref Unsafe.Add(ref to, a), ref MemoryMarshal.GetReference(second.AsSpan()), b);
+            return joined;
+        }
+
+        /// <summary>
+        /// Copies <paramref name="count"/> characters. Up to 16 take two copies of the same width, from the start and to
+        /// the end (they overlap in the middle), so no length needs a loop: the short texts of a page row or a joined
+        /// string cost a fraction of a call to copy memory.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void CopyChars(ref char into, ref char from, int count)
+        {
+            ref byte to = ref Unsafe.As<char, byte>(ref into);
+            ref byte source = ref Unsafe.As<char, byte>(ref from);
+            int bytes = count * 2;
+            if (count >= 8)
+            {
+                if (count <= 16)
+                {
+                    Vector128<byte> head = Vector128.LoadUnsafe(ref source), tail = Vector128.LoadUnsafe(ref source, (nuint)(bytes - 16));
+                    head.StoreUnsafe(ref to);
+                    tail.StoreUnsafe(ref to, (nuint)(bytes - 16));
+                }
+                else
+                {
+                    Unsafe.CopyBlockUnaligned(ref to, ref source, (uint)bytes);
+                }
+            }
+            else if (count >= 4)
+            {
+                ulong head = Unsafe.ReadUnaligned<ulong>(ref source), tail = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref source, bytes - 8));
+                Unsafe.WriteUnaligned(ref to, head);
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, bytes - 8), tail);
+            }
+            else if (count >= 2)
+            {
+                uint head = Unsafe.ReadUnaligned<uint>(ref source), tail = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref source, bytes - 4));
+                Unsafe.WriteUnaligned(ref to, head);
+                Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, bytes - 4), tail);
+            }
+            else if (count == 1)
+            {
+                into = from;
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

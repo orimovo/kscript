@@ -258,7 +258,7 @@ public class ProjectConfigTests
         Assert.Equal("src/public.kscript", library.Library.Entry);
         Assert.Equal(library.Packages, library.Library.Packages);
         // The config section holds the app's own settings: the schema only describes the ones packages read.
-        Assert.Equal("app,cache,database,i18n,logging,mail,money", Keys(props.GetProperty("config").GetProperty("properties")));
+        Assert.Equal("app,auth,cache,database,i18n,logging,mail,money,queue,redis", Keys(props.GetProperty("config").GetProperty("properties")));
         Assert.False(props.GetProperty("config").TryGetProperty("additionalProperties", out _));
 
         // Every key the schema allows is one ProjectConfig reads.

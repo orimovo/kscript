@@ -49,7 +49,6 @@
 "FDiBkL8Y3f6tWR8nLGTHCb":"Leia e escreva valores que preservam os bytes. Compartilhe a representação com corpos de resposta e codificadores, em vez de tratar bytes arbitrários como Unicode.",
 "FKDMGrU4lPRCGwSzmwSBmj":"<code>@http_client(base_url, options?)</code>, opções de nova tentativa de <code>@api</code>, <code>@parse_query(text)</code>, <code>@with_http_stub(handler, work)</code> com escopo e <code>response.bytes</code>",
 "FOnT8p5OQ7konYC-302lzI":"Metadados da rota correspondente e <code>@route_is(name_or_pattern)</code>",
-"FZQFHBtmNkxtgfS93yFmlr":"Testes",
 "F_c8svSXapkIXbMsMxz8n7":"O servidor faz a correspondência de rotas internamente. Chamar <code>@api</code> despacha uma requisição.",
 "G9F7J4Ck-A7Movt3AMPtMF":"Mantenha os dados de rota específicos da aplicação fora das exportações públicas por padrão. Teste um tipo ausente, um campo obrigatório ausente, dois tipos de registro diferentes com os mesmos campos e uma listagem tipada vazia.",
 "GimjSW-x9Zt8FoJNy57uJh":"Primeira prioridade: descoberta de rotas e páginas · Documentação do KScript",

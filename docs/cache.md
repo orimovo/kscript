@@ -18,7 +18,7 @@ echo "{ $repos->count() } repos"
 
 ## Stores
 
-A store is where cached values live. KScript.Cache has three.
+A store is where cached values live. KScript.Cache has four.
 
 `$cache` keeps values in memory, for as long as kscript runs. In `kscript serve`, every request shares it, so a value one request keeps is there for the next:
 
@@ -49,7 +49,26 @@ $shared->increment('built')
 echo "{ $shared->get('built') } reports built"
 ```
 
+`@cache(redis)` keeps values in a [Redis or Valkey server](redis.md), so every server that uses it shares them, and the server ends each value on time by itself:
+
+```kscript
+import KScript.Cache
+
+$shared = @cache(redis, name: 'reports')
+$shared->set('latest', 'March', ttl: 1d)
+echo $shared->get('latest') // 'March', on every server
+```
+
 Give a store a name to keep its keys apart from other stores': `@cache(file, name: 'weather')`. Stores also belong to their app, so two apps never see each other's keys. `@cache(memory)` is the same store as `$cache`.
+
+### The default store
+
+`$cache`, `@cache()` with no store and `@rate_limit()` with no store use memory, unless the config's `cache.store` names another. An environment can then move the app's cache without changing a line of code:
+
+```jsonc
+// kscript.production.json
+{ "config": { "cache": { "store": "redis" } } }
+```
 
 ## Using the cache
 
@@ -139,7 +158,7 @@ $report = $store->lock('report:daily', ttl: 5m, wait: 10s, work: fn() => 'built'
 if $report == null => echo 'Another worker is building it'
 ```
 
-Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process, the file store across processes on one machine, and the database store across every server that uses the database.
+Each lock is kept under `lock:` and its key, with a token only its holder knows, so only the holder releases it. A memory store locks within one process, the file store across processes on one machine, the database store across every server that uses the database, and the redis store across every server that uses the Redis server.
 
 ## Rate limits
 

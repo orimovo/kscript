@@ -154,8 +154,17 @@ namespace KScript.Http
         {
             ScriptMap kept = route.KeptInfo ??= HttpInfo(route, null);
             var copy = kept.CopySharingNames();
-            copy["methods"] = new List<object>((List<object>)kept["methods"]);
-            copy["parameters"] = new List<object>((List<object>)kept["parameters"]);
+            copy["methods"] = CopyOf((List<object>)kept["methods"]);
+            copy["parameters"] = CopyOf((List<object>)kept["parameters"]);
+            return copy;
+        }
+
+        // A list's copy, made straight from its items (the List constructor first asks what kind of collection it is given).
+        private static List<object> CopyOf(List<object> list)
+        {
+            var copy = new List<object>(list.Count);
+            System.Runtime.InteropServices.CollectionsMarshal.SetCount(copy, list.Count);
+            list.CopyTo(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(copy));
             return copy;
         }
 

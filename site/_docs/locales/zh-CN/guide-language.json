@@ -1,6 +1,7 @@
 {
 "-NJhpBgqPmTOG9jWpDT9ZI":"将<code>catch</code>附加到函数或方法上,即可为每个调用者处理错误。将其附加到类型上,则可在该类型的所有方法之间共享同一处理器。",
 "-NLO9LTCYB8UhGNY6TRUtc":"<a href=\"../../guide/text.html\">文本</a>：大小写、分隔符、行与块、文本中的数字、哈希与签名。",
+"-U_QK3GSsLUiIrwhFr1MpJ":"全文搜索：继承 <code>Searchable</code> 的模型会获得 <code>Book-&gt;search('dune')-&gt;where(genre: 'fiction')-&gt;get()</code>，并在保存记录时保持同步，<code>@search('help')</code> 则为你自己的文档建立索引。驱动有：数据库、内存和 Meilisearch。参见<a href=\"../guide/search.html\">搜索</a>。",
 "-UrwoYcfufduUPnTwE_028":"<a href=\"../../guide/sets.html\">集合</a>：每个项只出现一次的分组。",
 "-WnQ4kKZh0xEAhq5lNhqPt":"按序列工作",
 "-tjmbvoxpQ2wRWObI8d1RC":"用提前返回代替else",
@@ -553,6 +554,7 @@
 "xSrTfVmDFuAE_tWfx6moXM":"参数的类型由调用处推断，与 <code>fn(price) =&gt; …</code> 中的情况相同：这里 <code>$price</code> 是数字，因为 <code>$prices</code> 是数字列表，因此编辑器会在 <code>$price-&gt;</code> 之后建议数字方法，并显示 <code>with_tax: number[]</code>。",
 "xZJYtOy_A5Xe_KkHk3rqEx":"先尝试槽位。在方法内部，<code>@paint(color: .red)</code> 即为 <code>NoteColor.red</code>，即使记录中有名为 <code>red</code> 的字段也是如此。枚举中没有的名称属于记录自身，因此 <code>fn current(): NoteColor =&gt; .color</code> 返回记录的 <code>color</code>。两者都没有的名称则会报错。",
 "xhM-N4dnV0aUlYCgMisa_P":"数字（<code>number</code>、<code>int</code>、<code>float</code>）",
+"xw6z-9uM21riItLlHSmgYX":"全文搜索：继承 <code>Searchable</code> 的模型会获得 <code>Book-&gt;search('dune')-&gt;where(genre: 'fiction')-&gt;get()</code>，并在保存记录时保持同步，<code>@search('help')</code> 则为你自己的文档建立索引。驱动有：数据库、内存和 Meilisearch。参见<a href=\"../../guide/search.html\">搜索</a>。",
 "xxU-m9kWr_eKgYzR4Imas5":"<a class=\"prev\" href=\"../../guide/language/control-flow.html\"><span>上一页</span>控制流</a><a class=\"next\" href=\"../../guide/language/typed-data.html\"><span>下一页</span>类型化数据</a>",
 "y7W53UT45AQln1IfYG_eb4":"一个没有被任何代码调用的函数。脚本的 <a href=\"#the-main-function\">main 函数</a> 从不会被报告，因为它会自行运行。来自项目其他文件的调用同样算数：例如另一个脚本导入并调用的库函数、路由文件所指定的控制器（<code>to=&quot;people.show&quot;</code>，或其 index、store、show、update 和 destroy 对应的 <code>&lt;Resource to=&quot;people&quot;&gt;</code>），以及 <code>kscript.json</code> 中指定的中间件。仅调用自身的函数仍然属于未使用。",
 "y7g0qQaZtmmAFw_CzamIPj":"<code>enum</code> 用于声明一组命名值,<code>const</code> 用于声明一个不可更改的值。",
