@@ -1,7 +1,7 @@
-name: Linux x64 remaining PHP gaps
+name: Linux x64 string fusion comparison
 on:
   push:
-    branches: ['perf/probe-linux-remaining-*']
+    branches: ['perf/probe-linux-strings-candidate-*']
 permissions:
   contents: read
 jobs:
@@ -31,25 +31,18 @@ jobs:
           make -j4 sapi/cli/php
           echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
 
-      - name: Publish unchanged lean executable
+      - name: Publish both releases
         run: |
           test "$(uname -m)" = x86_64
           dotnet publish KScriptLean/KScriptLean.csproj -c Release -r linux-x64 -p:PublishAot=true \
-            -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o unchanged
+            -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o candidate
+          git worktree add --detach "$RUNNER_TEMP/original" 9513b5ad6009cd988ab489048e9891eaf0407b48
+          (cd "$RUNNER_TEMP/original" && dotnet publish KScriptLean/KScriptLean.csproj -c Release -r linux-x64 -p:PublishAot=true -p:DebugType=none -p:StripSymbols=true -p:Version=0.68.0 -o "$GITHUB_WORKSPACE/unchanged")
       - name: Compare 101 real CLI launches and string operations
         run: |
           mkdir result
-          python3 benchmarks/run.py --kscript kscript=./unchanged/KScriptLean --languages php \
+          python3 benchmarks/run.py --kscript kscript=./candidate/KScriptLean --kscript baseline=./unchanged/KScriptLean --languages php \
             --clean-php --only hello,strings --runs 101 --resources --report result/targeted.json | tee result/targeted.txt
-      - name: Measure separate string workload phases
-        run: |
-          python3 benchmarks/linux-target-phases.py "$PWD/unchanged/KScriptLean" result/phases.json | tee result/phases.txt
-      - name: Build ELF startup timestamps
-        run: sh benchmarks/elf-stages/build.sh "$RUNNER_TEMP/timed" linux-x64
-      - name: Measure startup phases
-        run: |
-          python3 benchmarks/elf-stages/measure.py "$RUNNER_TEMP/timed/bin/KScriptLean" benchmarks/kscript/hello.kscript result/bootstrap.json | tee result/bootstrap.txt
-          readelf -W -Slvd unchanged/KScriptLean > result/image.txt
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:

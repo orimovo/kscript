@@ -2231,6 +2231,7 @@ namespace KScript.Runtime
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
             }
+            if (node is MethodCallNode { Name: "split" or "contains" } consumer && TextChain(consumer, ctx, lex, core) is { } text) return text;
             if (node is MethodCallNode { Name: "join" or "count" } method && RangeStringsCall(method, ctx, lex, core) is { } packed) return packed;
             if (node is MethodCallNode call && NumericList.Source(call, out int receivers, out int callbacks) is VariableNode list)
             {
@@ -2253,6 +2254,25 @@ namespace KScript.Runtime
             }
             // Each compiled node puts its own errors in place (see Place), around the work that can fail.
             return core;
+        }
+
+        // A read-only chain can use the original string directly when both calls resolve to the core
+        // string methods. Keep evaluation, receiver ownership and traces on the usual path otherwise.
+        private Expr TextChain(MethodCallNode use, EvalContext ctx, Lex lex, Expr fallback)
+        {
+            if (TextMethodChain.Source(use, out string transform, out string argument) is not VariableNode variable) return null;
+            int[] slots = lex?.Candidates(variable.Name) ?? Array.Empty<int>();
+            return env =>
+            {
+                object held = null;
+                foreach (int slot in slots)
+                {
+                    held = env.Slots[slot].O;
+                    if (held != Unset) break;
+                }
+                if (slots.Length == 0 || held == Unset) held = env.Scope.PeekStored(variable.Name);
+                return TextMethodChain.TryApply(it, ctx.Module, transform, argument, held, 0, out object result) ? result : fallback(env);
+            };
         }
 
         private Expr RangeStringsCall(MethodCallNode call, EvalContext ctx, Lex lex, Expr fallback)
