@@ -26,8 +26,31 @@ namespace KScript.Language.Tests.Editor
     /// </summary>
     public class ProgramCrawlTests : IClassFixture<EditorWarmUp>
     {
-        /// <summary>The most one analysis and completion request may take, so typing in a program's file stays quick.</summary>
-        internal const int SlowestMs = 1500;
+        /// <summary>
+        /// The most one analysis and completion request may take, so typing in a program's file stays quick. The
+        /// slowest takes well under 100 ms on a developer's machine; CI machines are several times slower and run many
+        /// tests at once, which this leaves room for.
+        /// </summary>
+        internal const int SlowestMs = 500;
+
+        /// <summary>
+        /// How long an editor request takes, in <see cref="Stopwatch"/> ticks, given the first timing of it. A request
+        /// over <see cref="SlowestMs"/> is timed twice more and the quickest counts: a garbage collection, or a busy CI
+        /// machine, pausing one request isn't what the edit costs. Each retry adds a space to the end of the text, which
+        /// changes nothing it means, so what the editor kept from the first look (kept by text) doesn't serve it.
+        /// </summary>
+        internal static long QuickestTicks(long first, string text, Action<string> request)
+        {
+            long quickest = first;
+            long limit = SlowestMs * Stopwatch.Frequency / 1000;
+            for (int retry = 1; retry <= 2 && quickest > limit; retry++)
+            {
+                long start = Stopwatch.GetTimestamp();
+                request(text + new string(' ', retry));
+                quickest = Math.Min(quickest, Stopwatch.GetTimestamp() - start);
+            }
+            return quickest;
+        }
 
         internal static readonly string Root = Path.Combine(AppContext.BaseDirectory, "samples", "programs");
 
@@ -164,7 +187,11 @@ namespace KScript.Language.Tests.Editor
                     Problems.Add($"{what}: threw {e.GetType().Name}: {e.Message}");
                     return new List<CompletionItem>();
                 }
-                long took = Stopwatch.GetTimestamp() - start;
+                long took = QuickestTicks(Stopwatch.GetTimestamp() - start, text, again =>
+                {
+                    var retimed = new Opened(path, again);
+                    retimed.Service.GetCompletions(retimed.Analysis, caret, trigger);
+                });
                 Requests++;
                 if (took > SlowestTicks)
                 {
@@ -331,23 +358,30 @@ namespace KScript.Language.Tests.Editor
                 foreach ((string what, string broken) in cuts)
                 {
                     string where = $"{n + 1}: `{(code.Length > 60 ? code.Substring(0, 60) + "..." : code)}` {what}";
-                    long start = Stopwatch.GetTimestamp();
-                    try
+                    // What the editor asks for as the line is retyped must not throw either.
+                    int caret = Math.Min(lineStart + Math.Min(line.Length, broken.Length - lineStart), broken.Length);
+                    DocumentAnalysis Recheck(string edited)
                     {
-                        var files = new OverlayFiles(SnapshotFiles.Shared, path, broken);
+                        var files = new OverlayFiles(SnapshotFiles.Shared, path, edited);
                         var service = new LanguageService(files: files);
-                        DocumentAnalysis analysis = service.Analyze(broken, path, rules: DocumentRules.ForProject(ProgramCrawlTests.Root, files));
-                        if (!analysis.Errors.Any()) problems.Add($"{where}: no error");
-                        // What the editor asks for as the line is retyped must not throw either.
-                        int caret = Math.Min(lineStart + Math.Min(line.Length, broken.Length - lineStart), broken.Length);
+                        DocumentAnalysis analysis = service.Analyze(edited, path, rules: DocumentRules.ForProject(ProgramCrawlTests.Root, files));
                         service.GetCompletions(analysis, caret, null);
                         service.GetHover(analysis, Math.Max(0, caret - 1));
+                        return analysis;
+                    }
+                    long start = Stopwatch.GetTimestamp();
+                    bool threw = false;
+                    try
+                    {
+                        if (!Recheck(broken).Errors.Any()) problems.Add($"{where}: no error");
                     }
                     catch (Exception e)
                     {
+                        threw = true;
                         problems.Add($"{where}: threw {e.GetType().Name}: {e.Message}");
                     }
                     long took = Stopwatch.GetTimestamp() - start;
+                    if (!threw) took = ProgramCrawlTests.QuickestTicks(took, broken, again => Recheck(again));
                     if (took > slowest)
                     {
                         slowest = took;

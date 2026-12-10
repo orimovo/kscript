@@ -118,7 +118,7 @@ namespace KScript.Language.Analysis
                 try
                 {
                     string text = files.ReadText(file);
-                    return text == null ? new List<string>() : pick(ProjectConfig.Parse(text, file), files.DirectoryExists, files.FileExists, d => files.ListFiles(d, "*"), files.ListDirectories);
+                    return text == null ? new List<string>() : pick(ParseProject(text, file), files.DirectoryExists, files.FileExists, d => files.ListFiles(d, "*"), files.ListDirectories);
                 }
                 catch (ProjectConfigException)
                 {

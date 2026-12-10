@@ -330,7 +330,7 @@ namespace KScript.Language.Analysis
                 if (files.ReadText(manifest) is not string json) continue;
                 try
                 {
-                    var project = ProjectConfig.Parse(json, manifest, files.FileExists, files.ReadText);
+                    var project = ParseProject(json, manifest, files.FileExists, files.ReadText);
                     return KScript.Runtime.ConfigLoader.IsConfiguredScript(project.ConfigOptions(), System.IO.Path.GetFullPath(path));
                 }
                 catch (ProjectConfigException)

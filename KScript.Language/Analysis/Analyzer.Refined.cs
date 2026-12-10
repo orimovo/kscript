@@ -70,7 +70,7 @@ namespace KScript.Language.Analysis
                 if (!importedMarkup.TryGetValue(path, out MarkupDocument doc))
                 {
                     string text = files.ReadText(path);
-                    doc = text == null ? null : MarkupParser.Parse(new SourceText(text), MarkupParser.KindFromPath(path), path);
+                    doc = text == null ? null : PeekParse(text, path);
                     importedMarkup[path] = doc;
                 }
                 if (doc != null) yield return doc;

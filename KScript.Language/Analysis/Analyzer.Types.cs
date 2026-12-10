@@ -41,11 +41,39 @@ namespace KScript.Language.Analysis
         private static int sharedHits;
 
         /// <summary>
-        /// The exports worked out while one import is being analysed, shared by the nested analyses it starts, so a file
-        /// that many others reach (a project's native types, which every file sees) is analysed once, not once per path.
+        /// The exports worked out while one file is analysed, shared by every nested analysis it starts, so a file that
+        /// many others reach (a project's native types, which every file sees and which name each other) is analysed
+        /// once per edit, not once per outermost import that reaches it.
         /// </summary>
         [ThreadStatic]
         private static Dictionary<string, Dictionary<string, ImportedName>> nestedImportCache;
+
+        /// <summary>Each native file's <see cref="NativesFingerprint"/>, worked out once per analysis: no file changes during one.</summary>
+        [ThreadStatic]
+        private static Dictionary<string, string> nativeFingerprints;
+
+        /// <summary>
+        /// Runs <paramref name="analyse"/> with one export cache for every import it reaches, unless an analysis on this
+        /// thread already holds one (a nested analysis shares it).
+        /// </summary>
+        private static T SharingImports<T>(Func<T> analyse)
+        {
+            if (nestedImportCache != null)
+            {
+                return analyse();
+            }
+            nestedImportCache = new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
+            nativeFingerprints = new Dictionary<string, string>(StringComparer.Ordinal);
+            try
+            {
+                return analyse();
+            }
+            finally
+            {
+                nestedImportCache = null;
+                nativeFingerprints = null;
+            }
+        }
 
         /// <summary>The exports of imported files, by path, with their text and everything their analysis read.</summary>
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, LanguageCatalog Catalog, RecordingFileSystem Inputs, Dictionary<string, ImportedName> Exports)> ImportExports =
@@ -65,6 +93,14 @@ namespace KScript.Language.Analysis
         /// works out again only the native files that use it. Null for any other file.
         /// </summary>
         private string NativesFingerprint(string path)
+        {
+            if (nativeFingerprints != null && nativeFingerprints.TryGetValue(path, out string known)) return known;
+            string fingerprint = WorkOutNativesFingerprint(path);
+            if (nativeFingerprints != null) nativeFingerprints[path] = fingerprint;
+            return fingerprint;
+        }
+
+        private string WorkOutNativesFingerprint(string path)
         {
             List<string> natives = ProjectNativeFiles();
             if (!natives.Contains(path, StringComparer.Ordinal) || ImportsAnything(path))
@@ -250,11 +286,14 @@ namespace KScript.Language.Analysis
                 importCache[path] = known.Exports;
                 return known.Exports;
             }
-            if (outermost)
+            // An outermost import works its exports out itself, so they are whole; one inside it takes what any other
+            // branch of this analysis already worked out (cut cycles and all: that serves this analysis only).
+            bool ownCache = nestedImportCache == null;
+            if (ownCache)
             {
                 nestedImportCache = new Dictionary<string, Dictionary<string, ImportedName>>(StringComparer.Ordinal);
             }
-            else if (nestedImportCache != null && nestedImportCache.TryGetValue(path, out var shared))
+            if (!outermost && nestedImportCache.TryGetValue(path, out var shared))
             {
                 sharedHits++;
                 importCache[path] = shared;
@@ -309,10 +348,7 @@ namespace KScript.Language.Analysis
                 {
                     NativeExports[path] = (natives, catalog, exports);
                 }
-                if (nestedImportCache != null)
-                {
-                    nestedImportCache[path] = exports;
-                }
+                nestedImportCache[path] = exports;
                 return exports;
             }
             finally
@@ -320,7 +356,7 @@ namespace KScript.Language.Analysis
                 importStack.RemoveAt(importStack.Count - 1);
                 shallowestCut = Math.Min(outerCut, shallowestCut);
                 analysingImports.Remove(path);
-                if (outermost)
+                if (ownCache)
                 {
                     nestedImportCache = null;
                 }
