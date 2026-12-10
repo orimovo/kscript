@@ -77,14 +77,18 @@ namespace KScript.Runtime
             public readonly StringBuilder Builder;
             private string made;
 
+            // A Lock rather than the object's monitor: `$text += piece` in a loop takes it on every turn, and taking
+            // a monitor nobody else holds cost about a tenth of such a loop.
+            private readonly System.Threading.Lock gate = new();
+
             public int Length
             {
-                get { lock (this) return Builder.Length; }
+                get { lock (gate) return Builder.Length; }
             }
 
             public void Append(string more)
             {
-                lock (this)
+                lock (gate)
                 {
                     Builder.Append(more);
                     made = null;
@@ -93,7 +97,7 @@ namespace KScript.Runtime
 
             public string Value
             {
-                get { lock (this) return made ??= Builder.ToString(); }
+                get { lock (gate) return made ??= Builder.ToString(); }
             }
         }
 

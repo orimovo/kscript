@@ -138,7 +138,10 @@ namespace KScript.Runtime
             switch (to)
             {
                 case "json":
-                    return Native("json", Values.ToJson(data, indented));
+                    // Written here, so already strict JSON: Parse would only read it all again to say so.
+                    string json = Values.ToJson(data, indented);
+                    return NativeTypeRegistry.Get("json") is JsonType && json.Length > 0 && json.Trim().Length == json.Length
+                        ? JsonType.Written(json) : Native("json", json);
                 case "yaml":
                     return Yaml.Write(Values.Unwrap(data) is GraphValue graphData ? graphData.ToData() : data);
                 // A graph drawn by Mermaid (a ```mermaid block in Markdown) or by Graphviz.

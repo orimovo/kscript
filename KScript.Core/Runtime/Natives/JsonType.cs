@@ -68,6 +68,12 @@ namespace KScript.Runtime
             System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
+        /// <summary>
+        /// JSON text KScript has just written (Values.ToJson), which is strict JSON by how it is written, as a json value:
+        /// what <see cref="Parse"/> gives for it, without reading the whole text through once more to check it.
+        /// </summary>
+        internal static NativeText Written(string json) => new NativeText("json", json, new ReadWhenAsked(json));
+
         public override (object Value, string Reason) Parse(string s)
         {
             // Most text is valid JSON: checked now, and read into lists and maps only when something asks for them.

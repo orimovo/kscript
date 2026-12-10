@@ -25,6 +25,17 @@ namespace KScript.Runtime
             return TakesIndex(f) ? c.Call(f, item, (double)index) : c.Call(f, item);
         }
 
+        /// <summary>
+        /// ->filter(fn) and ->reject(fn): the items fn says true (or false) for. A plain lambda is made ready once for
+        /// the whole list, as ->map(fn) does, rather than asked the same questions for each item.
+        /// </summary>
+        private static List<object> Kept(List<object> items, CallContext c, bool keep)
+        {
+            ICallable fn = c.Fn(0);
+            Lambda.PlainRun run = fn is Lambda lambda ? lambda.StartPlainRun(c.Interpreter) : null;
+            return ListFilters.Where(items, (x, i) => Values.Truthy(run != null && Lambda.PlainRun.Takes(x) ? run.Call(x, i) : Apply(c, fn, x, i)) == keep);
+        }
+
         /// <summary>How many parameters a script's function names; null for a built-in one.</summary>
         private static int? ParameterCount(ICallable f) => f switch
         {
@@ -76,6 +87,23 @@ namespace KScript.Runtime
                 total = WholeNumbers.Apply(op, total, value, c.Display);
             }
             return total ?? plain;
+        }
+
+        /// <summary>
+        /// The largest (or smallest) item of a list that has one, the first of equal ones: a loop rather than Aggregate
+        /// with a delegate, and two numbers compared as numbers here, as Values.Compare would.
+        /// </summary>
+        private static object Extreme(List<object> items, bool max)
+        {
+            string op = max ? "max" : "min";
+            object best = items[0];
+            for (int i = 1; i < items.Count; i++)
+            {
+                object item = items[i];
+                int order = best is double a && item is double b ? a.CompareTo(b) : Values.Compare(best, item, op);
+                if (max ? order < 0 : order > 0) best = item;
+            }
+            return best;
         }
 
         private static double N(object target) => target is System.Numerics.BigInteger big ? (double)big : (double)target;
@@ -208,8 +236,8 @@ namespace KScript.Runtime
                 if (i < 0) i += list.Count;
                 return i >= 0 && i < list.Count ? list[i] : null;
             });
-            p.Method(l, "filter", "fn(item, index?)", "The items for which fn(item, index) is true.", l, (t, c) => ListFilters.Where(L(t), (x, i) => Values.Truthy(Apply(c, c.Fn(0), x, i))));
-            p.Method(l, "reject", "fn(item, index?)", "The items for which fn is false.", l, (t, c) => ListFilters.Where(L(t), (x, i) => !Values.Truthy(Apply(c, c.Fn(0), x, i))));
+            p.Method(l, "filter", "fn(item, index?)", "The items for which fn(item, index) is true.", l, (t, c) => Kept(L(t), c, keep: true));
+            p.Method(l, "reject", "fn(item, index?)", "The items for which fn is false.", l, (t, c) => Kept(L(t), c, keep: false));
             p.Method(l, "map", "fn(item, index?)", "A new list with fn(item, index) applied to each item.", l, (t, c) =>
             {
                 List<object> items = L(t);
@@ -290,9 +318,9 @@ namespace KScript.Runtime
                 return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
             });
             p.Method(l, "max", "by?: fn(item)", "The largest item, or the item with the largest by: fn(item): ->max(by: .score).", KType.Any, (t, c) =>
-                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: true) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "max") >= 0 ? a : b));
+                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: true) : L(t).Count == 0 ? null : Extreme(L(t), max: true));
             p.Method(l, "min", "by?: fn(item)", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>
-                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: false) : L(t).Count == 0 ? null : L(t).Aggregate((a, b) => Values.Compare(a, b, "min") <= 0 ? a : b));
+                c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: false) : L(t).Count == 0 ? null : Extreme(L(t), max: false));
             p.Method(l, "sum", "fn(item)?", "The total of the items (or of fn for each item).", KType.Number, (t, c) =>
                 Fold(L(t), c, "+", 0.0));
             p.Method(l, "average", "fn(item)?", "The mean of the items (or of fn for each item), or null when empty.", KType.Number, (t, c) =>

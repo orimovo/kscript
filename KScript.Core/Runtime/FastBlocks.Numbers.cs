@@ -42,7 +42,21 @@ namespace KScript.Runtime
         private static int typedRuns;
 
         /// <summary>A new run of typed code (see NumberEnv.Run).</summary>
-        internal static int NewRun() => Interlocked.Increment(ref typedRuns);
+        internal static int NewRun()
+        {
+            // Taken a block at a time for each thread: a typed lambda starts a run on every call (->filter(fn(n) =>
+            // $n % 2 == 0) a million times over), and a shared count each time cost more than the lambda's maths. Runs
+            // are only ever compared for being the same one, so a block's numbers need only be no other thread's.
+            if (runNext == runEnd)
+            {
+                runEnd = Interlocked.Add(ref typedRuns, RunBlock);
+                runNext = runEnd - RunBlock;
+            }
+            return ++runNext;
+        }
+
+        private const int RunBlock = 1024;
+        [ThreadStatic] private static int runNext, runEnd;
 
         /// <summary>Thrown inside a typed body when the numbers can't answer: the outermost call gives the call back.</summary>
         internal sealed class NumberBail : Exception

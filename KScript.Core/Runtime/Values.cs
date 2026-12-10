@@ -121,7 +121,7 @@ namespace KScript.Runtime
             {
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
                 if (!reader.Read()) return false;
-                value = ReadJson(ref reader);
+                value = ReadJson(ref reader, new string[JsonNames]);
                 if (reader.Read()) return false;
                 return true;
             }
@@ -141,7 +141,7 @@ namespace KScript.Runtime
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text),
                     new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
                 reader.Read();
-                object value = ReadJson(ref reader);
+                object value = ReadJson(ref reader, new string[JsonNames]);
                 // Nothing but comments may follow the value.
                 reader.Read();
                 return value;
@@ -163,7 +163,30 @@ namespace KScript.Runtime
         }
 
         /// <summary>The value the reader is at, as <see cref="FromJson"/> makes it from a document, leaving the reader at its end.</summary>
-        private static object ReadJson(ref Utf8JsonReader reader)
+        // How many short strings a read keeps to give again (see JsonString): a power of two.
+        private const int JsonNames = 64;
+
+        /// <summary>
+        /// The string the reader is at. A short one is kept and given again the next time the same text comes: JSON
+        /// writes every record's keys again ("id", "name", ...), and often the same short values, so a list of records
+        /// made a string for each key of each record. Strings never change, so sharing one is safe.
+        /// </summary>
+        private static string JsonString(ref Utf8JsonReader reader, string[] names)
+        {
+            if (reader.ValueIsEscaped || reader.HasValueSequence) return reader.GetString();
+            ReadOnlySpan<byte> text = reader.ValueSpan;
+            if (text.Length == 0) return string.Empty;
+            if (text.Length > 24) return reader.GetString();
+            int at = (text.Length * 31 + text[0] * 7 + text[^1]) & (JsonNames - 1);
+            string kept = names[at];
+            // Ascii.Equals is true only when both are the same ASCII text, so a name with other letters is never mistaken.
+            if (kept != null && kept.Length == text.Length && System.Text.Ascii.Equals(text, kept)) return kept;
+            string made = reader.GetString();
+            names[at] = made;
+            return made;
+        }
+
+        private static object ReadJson(ref Utf8JsonReader reader, string[] names)
         {
             switch (reader.TokenType)
             {
@@ -172,16 +195,16 @@ namespace KScript.Runtime
                     var map = new ScriptMap();
                     while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                     {
-                        string name = reader.GetString();
+                        string name = JsonString(ref reader, names);
                         reader.Read();
-                        map[name] = ReadJson(ref reader);
+                        map[name] = ReadJson(ref reader, names);
                     }
                     return map;
                 }
                 case JsonTokenType.StartArray:
                 {
                     var list = new List<object>();
-                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader));
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader, names));
                     return list;
                 }
                 case JsonTokenType.Number:
@@ -195,7 +218,7 @@ namespace KScript.Runtime
                 case JsonTokenType.False:
                     return false;
                 case JsonTokenType.String:
-                    return reader.GetString();
+                    return JsonString(ref reader, names);
                 case JsonTokenType.Null:
                     return null;
                 default:

@@ -327,7 +327,7 @@ namespace KScript.Runtime
                 int slot = Holder(slots, cells);
                 object held = cells[slot].O;
                 // As RegionAssignment: a borrowed typed list takes only what it holds already.
-                if (fact >= 0 && (cells[fact].O is not Lent lent || lent.Const || lent.Type is string type && !Fits(type, x)))
+                if (fact >= 0 && (cells[fact].O is not Lent lent || lent.Const || lent.Type is string type && !fits.Fits(type, x, module)))
                     return (int)Bail();
                 List<object> list = held switch
                 {
@@ -351,11 +351,20 @@ namespace KScript.Runtime
                 return Go;
             }
 
+            private readonly ListItemCheck fits = new();
+        }
+
+        /// <summary>
+        /// Whether a typed list (int[], bool[], ...) takes a value as it is, as Scope.AlreadyItem says, with the usual
+        /// list types tested straight: a loop that writes its items asks for every one.
+        /// </summary>
+        private sealed class ListItemCheck
+        {
             // The list type last asked about, and what Scope.AlreadyItem says of it: 1 int[], 2 number[], 3 bool[], 0 anything else.
             private string seen;
             private int kind;
 
-            private bool Fits(string type, object x)
+            public bool Fits(string type, object x, Module module)
             {
                 if (!ReferenceEquals(type, seen))
                 {
@@ -365,7 +374,8 @@ namespace KScript.Runtime
                 if (!TypeDefaults.NoneNow(module)) return false;
                 return kind switch
                 {
-                    1 => x is double w && Math.Abs(w) < WholeNumbers.SafeLimit && Math.Truncate(w) == w,
+                    // (long)w == w is Math.Truncate(w) == w below the limit, without the call: AOT code doesn't inline it.
+                    1 => x is double w && Math.Abs(w) < WholeNumbers.SafeLimit && (long)w == w,
                     2 => x is double d && double.IsFinite(d),
                     3 => x is bool,
                     _ => Scope.AlreadyItem(type, x),
@@ -391,12 +401,14 @@ namespace KScript.Runtime
                 {
                     // As AssignThrough: a const goes the usual way, and a typed list takes only what it holds already.
                     if (slots[fact].O is not Lent lent || lent.Const) return (int)Bail();
-                    if (lent.Type is string type && !(TypeDefaults.NoneNow(module) && Scope.AlreadyItem(type, v))) return (int)Bail();
+                    if (lent.Type is string type && !fits.Fits(type, v, module)) return (int)Bail();
                 }
                 Step(interpreter, module, element);
                 list[i] = v;
                 return Go;
             }
+
+            private readonly ListItemCheck fits = new();
         }
 
         private sealed class TextSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int declares,
