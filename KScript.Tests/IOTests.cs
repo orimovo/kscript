@@ -41,6 +41,36 @@ public sealed class IOTests : IDisposable
         Assert.Equal(File.ReadAllLines(P("lines.txt")).Length, int.Parse(Run("<echo>{ @read('lines.txt', as: lines)->count() }</echo>"), CultureInfo.InvariantCulture));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void File_loops_take_a_snapshot_and_sum_the_same_split_fields(bool unicode)
+    {
+        string path = P("rows.txt");
+        var encoding = unicode ? (System.Text.Encoding)System.Text.Encoding.Unicode : new System.Text.UTF8Encoding(false);
+        string code = """
+            import KScript.IO
+            $sum = 0
+            for line in @read('rows.txt', as: lines) {
+              $sum += $line->split('::')[1]->to_int()
+            }
+            echo $sum
+            for line in @read('rows.txt', as: lines) {
+              @write('rows.txt', 'changed')
+              echo $line
+            }
+            """;
+        foreach (var mode in new[] { Compilation.Off, Compilation.Scopes, Compilation.Regions, Compilation.Full })
+        {
+            File.WriteAllText(path, "a::10\r\nb::-3\rc::2.8\nd::7\n", encoding);
+            var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+            var options = new InterpreterOptions { Compile = mode };
+            new Interpreter(KScriptHost.ForText(output), options: options).RunText(code, P("lines.kscript"));
+            Assert.Equal("16\na::10\nb::-3\nc::2.8\nd::7\n", output.ToString());
+            Assert.Equal("changed", File.ReadAllText(path));
+        }
+    }
+
     [Fact]
     public void Append_starts_a_file_without_a_byte_order_mark()
     {

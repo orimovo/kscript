@@ -29,7 +29,7 @@ namespace KScript.Runtime
     /// Dictionary&lt;string, object&gt; (maps), <see cref="ICallable"/> (functions) and <see cref="IKObject"/>
     /// (values a package adds). These helpers convert, compare and print them.
     /// </summary>
-    public static class Values
+    public static partial class Values
     {
         /// <summary>Text parts as a list of items, made at its size (Cast and ToList grow it as they go).</summary>
         internal static List<object> ToItems(this string[] parts)
@@ -116,7 +116,7 @@ namespace KScript.Runtime
 
         internal static bool TryReadStrictJson(string text, out object value)
         {
-            value = null;
+            if (PlainJsonReader.TryRead(text, out value)) return true;
             try
             {
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
@@ -135,11 +135,16 @@ namespace KScript.Runtime
         public static object ParseJson(string text)
         {
             text ??= string.Empty;
+            if (PlainJsonReader.TryRead(text, out object plain)) return plain;
             try
             {
-                // Read straight into lists and maps, with no document in between.
-                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text),
-                    new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                // Checking for comments on every token is costly. Only a slash can start one.
+                var options = new JsonReaderOptions
+                {
+                    AllowTrailingCommas = true,
+                    CommentHandling = text.Contains('/') ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow,
+                };
+                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), options);
                 reader.Read();
                 object value = ReadJson(ref reader, new JsonRead(), 0);
                 // Nothing but comments may follow the value.
@@ -191,6 +196,9 @@ namespace KScript.Runtime
         {
             public readonly string[] Names = new string[JsonNames];
             public readonly string[][] Shapes = new string[MaxShapeDepth][];
+            // A repeated short array (for example the tags on each record) can use exactly as many slots as its predecessor.
+            public int LastArrayDepth = -1;
+            public int LastArraySize;
         }
 
         // Objects nested deeper than this are read without looking for names shared with the one before.
@@ -240,8 +248,15 @@ namespace KScript.Runtime
                 }
                 case JsonTokenType.StartArray:
                 {
-                    var list = new List<object>();
-                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) list.Add(ReadJson(ref reader, read, depth + 1));
+                    if (!reader.Read() || reader.TokenType == JsonTokenType.EndArray) return new List<object>();
+                    var list = new List<object>(read.LastArrayDepth == depth ? read.LastArraySize : 4);
+                    do
+                    {
+                        list.Add(ReadJson(ref reader, read, depth + 1));
+                    }
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray);
+                    read.LastArrayDepth = depth;
+                    read.LastArraySize = Math.Min(4, list.Count);
                     return list;
                 }
                 case JsonTokenType.Number:
@@ -249,6 +264,19 @@ namespace KScript.Runtime
                     // The reader is over one array, so the value is always in ValueSpan.
                     if (reader.ValueSpan.Length >= 16 && WholeNumbers.TryParseBig(Encoding.UTF8.GetString(reader.ValueSpan), out object big))
                         return big;
+                    // Most JSON numbers are small positive integers. Read their digits without
+                    // setting up the floating-point parser. It still handles -0, fractions and exponents.
+                    ReadOnlySpan<byte> digits = reader.ValueSpan;
+                    if (digits.Length <= 9)
+                    {
+                        int number = 0;
+                        foreach (byte digit in digits)
+                        {
+                            if ((uint)(digit - '0') > 9) return Boxes.Of(reader.GetDouble());
+                            number = number * 10 + digit - '0';
+                        }
+                        return Boxes.Of(number);
+                    }
                     return Boxes.Of(reader.GetDouble());
                 case JsonTokenType.True:
                     return true;
@@ -267,7 +295,8 @@ namespace KScript.Runtime
         private static ScriptMap Started(string[] shape, object[] values, int count)
         {
             var map = new ScriptMap(Math.Max(count, 4));
-            for (int i = 0; i < count; i++) map[shape[i]] = values[i];
+            for (int i = 0; i < count; i++)
+                map[shape[i]] = values[i] is ScriptMap.ListLiteral literal ? literal.Materialize() : values[i];
             return map;
         }
 
@@ -297,6 +326,8 @@ namespace KScript.Runtime
                     return null;
             }
         }
+
+        internal static string CompactListFragment(List<object> items) => PlainJson.TryWrite(items);
 
         public static string ToJson(object value, bool indented = false)
         {
@@ -369,12 +400,42 @@ namespace KScript.Runtime
                 }
             }
 
+            // Each literal or decoded row of the same shape uses the same immutable field names.
+            // Keep the punctuation and validated names for this list of rows only.
+            private sealed class RowKeys(string[] names, string[] prefixes, int width)
+            {
+                public readonly string[] Names = names;
+                public readonly string[] Prefixes = prefixes;
+                public readonly int Width = width;
+
+                public static RowKeys For(List<object> list)
+                {
+                    if (list.Count < 8 || list[0] is not ScriptMap first || list[1] is not ScriptMap next
+                        || first is Record || next is Record || first.SharedNames is not { Length: > 0 and <= 32 } names || !ReferenceEquals(names, next.SharedNames)
+                        || first.Count != names.Length || next.Count != names.Length) return null;
+                    foreach (string name in names)
+                        if (name.Length > 128 || !Plain(name)) return null;
+                    int width = 2; // The opening and closing braces.
+                    var prefixes = new string[names.Length];
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        prefixes[i] = (i == 0 ? "\"" : ",\"") + names[i] + "\":";
+                        width += prefixes[i].Length;
+                    }
+                    return new RowKeys(names, prefixes, width);
+                }
+
+                public bool Matches(ScriptMap map) => map is not Record && ReferenceEquals(Names, map.SharedNames) && Names.Length == map.Count;
+            }
+
             /// <summary>The length <see cref="Write"/> writes, or -1 when it would give up.</summary>
-            private static long Measure(object value, int depth)
+            private static long Measure(object value, int depth, RowKeys rows = null)
             {
                 if (depth > 64) return -1;
                 switch (Unwrap(value))
                 {
+                    case ScriptMap.ListLiteral literal:
+                        return depth < 64 && literal.CompactJson is { Length: > 0 } json ? json.Length : -1;
                     case null: return 4;
                     case bool b: return b ? 4 : 5;
                     case double d when IsWhole(d):
@@ -385,10 +446,11 @@ namespace KScript.Runtime
                     case string s: return Plain(s) ? s.Length + 2 : -1;
                     case List<object> list:
                     {
+                        RowKeys keys = RowKeys.For(list);
                         long total = 2 + Math.Max(0, list.Count - 1);
                         for (int i = 0; i < list.Count; i++)
                         {
-                            long item = Measure(list[i], depth + 1);
+                            long item = Measure(list[i], depth + 1, keys);
                             if (item < 0) return -1;
                             total += item;
                         }
@@ -397,10 +459,24 @@ namespace KScript.Runtime
                     case ScriptMap map:
                     {
                         HashSet<string> hidden = (map as Record)?.Type.Unlisted;
+                        if (rows != null && rows.Matches(map))
+                        {
+                            long width = rows.Width;
+                            var entries = map.JsonEnumerator();
+                            while (entries.MoveNext())
+                            {
+                                long item = Measure(entries.Current.Value, depth + 1);
+                                if (item < 0) return -1;
+                                width += item;
+                            }
+                            return width;
+                        }
                         long total = 2;
                         bool first = true;
-                        foreach (var kv in map)
+                        var pairs = map.JsonEnumerator();
+                        while (pairs.MoveNext())
                         {
+                            var kv = pairs.Current;
                             if (hidden != null && hidden.Contains(kv.Key)) continue;
                             if (!first) total++;
                             first = false;
@@ -489,11 +565,15 @@ namespace KScript.Runtime
                 }
             }
 
-            private static bool Write(ref Chars text, object value, int depth)
+            private static bool Write(ref Chars text, object value, int depth, RowKeys rows = null)
             {
                 if (depth > 64) return false;
                 switch (Unwrap(value))
                 {
+                    case ScriptMap.ListLiteral literal:
+                        if (depth >= 64 || literal.CompactJson is not { Length: > 0 } json) return false;
+                        text.Add(json);
+                        return true;
                     case null: text.Add("null"); return true;
                     case bool b: text.Add(b ? "true" : "false"); return true;
                     case double d when IsWhole(d):
@@ -501,20 +581,38 @@ namespace KScript.Runtime
                         return true;
                     case string s: return Text(ref text, s);
                     case List<object> list:
+                        RowKeys keys = RowKeys.For(list);
                         text.Add('[');
                         for (int i = 0; i < list.Count; i++)
                         {
                             if (i > 0) text.Add(',');
-                            if (!Write(ref text, list[i], depth + 1)) return false;
+                            if (!Write(ref text, list[i], depth + 1, keys)) return false;
                         }
                         text.Add(']');
                         return true;
                     case ScriptMap map:
                         HashSet<string> hidden = (map as Record)?.Type.Unlisted;
                         text.Add('{');
-                        bool first = true;
-                        foreach (var kv in map)
+                        if (rows != null && rows.Matches(map))
                         {
+                            int at = 0;
+                            var entries = map.JsonEnumerator();
+                            while (entries.MoveNext())
+                            {
+                                var pair = entries.Current;
+                                if (at >= rows.Names.Length || !ReferenceEquals(pair.Key, rows.Names[at])) return false;
+                                text.Add(rows.Prefixes[at++]);
+                                if (!Write(ref text, pair.Value, depth + 1)) return false;
+                            }
+                            if (at != rows.Names.Length) return false;
+                            text.Add('}');
+                            return true;
+                        }
+                        bool first = true;
+                        var pairs = map.JsonEnumerator();
+                        while (pairs.MoveNext())
+                        {
+                            var kv = pairs.Current;
                             if (hidden != null && hidden.Contains(kv.Key)) continue;
                             if (!first) text.Add(',');
                             first = false;

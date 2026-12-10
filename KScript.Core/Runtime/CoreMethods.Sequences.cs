@@ -11,9 +11,11 @@ namespace KScript.Runtime
         private const long MaxArrangements = 1_000_000;
 
         /// <summary>A number written in text, with an optional decimal part. A minus makes it negative unless a letter or digit comes right before it, so a range like 1-3 reads as 1 and 3, and x=-3 as -3.</summary>
-        private static readonly Regex NumberInText = new Regex(@"(?:(?<![\p{L}\p{Nd}_])-)?\d+(?:\.\d+)?", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        [GeneratedRegex(@"(?:(?<![\p{L}\p{Nd}_])-)?\d+(?:\.\d+)?", RegexOptions.CultureInvariant, 1000)]
+        private static partial Regex NumberInText { get; }
 
-        private static readonly Regex BlankLines = new Regex(@"\n[ \t]*\n(?:[ \t]*\n)*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        [GeneratedRegex(@"\n[ \t]*\n(?:[ \t]*\n)*", RegexOptions.CultureInvariant, 1000)]
+        private static partial Regex BlankLines { get; }
 
         private static IEnumerable<object> NumbersIn(string text) =>
             NumberInText.Matches(text).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture));

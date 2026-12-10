@@ -16,24 +16,44 @@ namespace KScript.Runtime
     /// </summary>
     public sealed partial class CorePackage : KScriptPackage
     {
+        private PackageTables tables;
+        internal PackageTables ScriptTables => LazyInitializer.EnsureInitialized(ref tables, () => new PackageTables(this));
+
         public override string Name => "KScript.Core";
 
         public override string Description => "The language itself: variables, branches, loops, functions, errors, imports and echo. Always imported.";
 
-        protected override void Register(PackageBuilder p)
+        // These declarations are enough to load and run statement-only scripts. Public metadata access
+        // and the first call binding complete the package through Register.
+        internal static void RegisterStatements(PackageBuilder p)
         {
             RegisterElements(p);
-            RegisterCommands(p);
             RegisterVariables(p);
+            RegisterConfigStatements(p);
+            RegisterLoggingStatements(p);
+            RegisterI18nStatements(p);
+        }
+
+        protected override void Register(PackageBuilder p)
+        {
+            RegisterCommands(p);
             RegisterMethods(p);
             FencedFile.Register(p);
             RegisterConfig(p);
             RegisterLogging(p);
             RegisterSecrets(p);
             RegisterI18n(p);
-            RegisterExamples(p);
-            RegisterAgentNotes(p);
+            if (IncludeToolingMetadata)
+            {
+                RegisterExamples(p);
+                RegisterAgentNotes(p);
+            }
         }
+
+        // The standalone interpreter delegates editor and documentation commands to the full CLI.
+        [System.Diagnostics.CodeAnalysis.FeatureSwitchDefinition("KScript.Core.IncludeToolingMetadata")]
+        private static bool IncludeToolingMetadata =>
+            !AppContext.TryGetSwitch("KScript.Core.IncludeToolingMetadata", out bool enabled) || enabled;
 
         #region Elements
 
@@ -41,6 +61,7 @@ namespace KScript.Runtime
 
         private static void RegisterElements(PackageBuilder p)
         {
+            string[] declarableTypes = Values.DeclarableTypes.ToArray();
             p.Element(new ElementInfo("kscript", "The root of a script. Everything the script does goes inside.", ContentKind.Statements)
             {
                 Context = ElementContext.Script,
@@ -54,7 +75,7 @@ namespace KScript.Runtime
                 ContentKind.Expression,
                 new A("name", K.DeclareVariable, "The variable to declare."),
                 new A("value", K.Expression, "The initial value. Can be written as the element's text instead."),
-                new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()),
+                new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, declarableTypes),
                 new A("const", K.Bool, "true makes a later <set> an error."))
             {
                 Example = "<let name=\"count\" value=\"0\" />\n<let name=\"people\">[{ name: 'Joan', age: 82 }]</let>\n<let>$x = 3</let>",
@@ -64,7 +85,7 @@ namespace KScript.Runtime
                 ContentKind.Expression,
                 new A("name", K.DeclareVariable, "The constant to declare.", true),
                 new A("value", K.Expression, "Its value. Can be written as the element's text instead."),
-                new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()),
+                new A("type", K.TypeName, "Convert the value to this type, or fail early: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, declarableTypes),
                 new A("description", K.Text, "What the constant is for, shown on hover."))
             {
                 Role = ElementRole.Constant,
@@ -105,7 +126,7 @@ namespace KScript.Runtime
                 new A("path", K.Path, "A JSON file holding a sample of the data. Its keys become fields; <field> elements and `fields` replace the ones they name.") { For = TypeOptions.For("path") },
                 new A("extra", K.Enum, "Keys in the data that the type doesn't list: drop them (the default), keep them, or make them an error. Written in brackets after the type's name: `type Repo(extra: error) { name: string }`.") { Type = "drop|keep|error", For = TypeOptions.For("extra") },
                 new A("extends", K.Text, "A type whose required method signatures this type implements.") { For = TypeOptions.For("extends") },
-                new A("with", K.TypeNames, "Other types this one is made from. Types with fields are joined: `with=\"User, Auditable\"` has all their fields and rules, and fits wherever they do. One built-in type, such as `with=\"int\"` or `with=\"handle\"`, makes a type with rules instead of fields: min, max, pattern, one_of, not, <validate>, <normalize> and <value>.", false, Values.DeclarableTypes.ToArray()),
+                new A("with", K.TypeNames, "Other types this one is made from. Types with fields are joined: `with=\"User, Auditable\"` has all their fields and rules, and fits wherever they do. One built-in type, such as `with=\"int\"` or `with=\"handle\"`, makes a type with rules instead of fields: min, max, pattern, one_of, not, <validate>, <normalize> and <value>.", false, declarableTypes),
                 new A("min", K.Text, "The smallest value allowed, read by the base type: a number for int and float, a date for date, a length for text (a handle's name without its @), and a count for lists. `type Age with [int] { min: 0 }`.") { For = TypeOptions.For("min"), ValueHint = "a number, a date, a length or a count" },
                 new A("max", K.Text, "The largest value allowed, read by the base type: a number for int and float, a date for date, a length for text, and a count for lists. `type Age with [int] { max: 150 }`.") { For = TypeOptions.For("max"), ValueHint = "a number, a date, a length or a count" },
                 new A("pattern", K.Text, "A regular expression the value's text must match: `/^[a-z0-9-]+$/`. On a type made from a number, the text is its digits, so a pattern of letters is an error. On a type with fields, its named groups fill the fields of the same name, so the type can be made from text.") { For = TypeOptions.For("pattern"), ValueHint = "a regular expression: `/^[a-z]+$/`" },
@@ -146,7 +167,7 @@ namespace KScript.Runtime
 
             p.Element(new ElementInfo("field", "One field of a <type>, <error>, <model> or <job>: in a .kscript file, one line of the block, `stars: int from stargazers_count`.", ContentKind.Empty,
                 new A("name", K.Text, "The field's name. End it with ? to make it optional.", true),
-                new A("type", K.TypeName, "The field's type: a built-in such as string or int, an <enum>, another <type>, T[] for a list, T? to allow null. Defaults to any.", false, Values.DeclarableTypes.ToArray()),
+                new A("type", K.TypeName, "The field's type: a built-in such as string or int, an <enum>, another <type>, T[] for a list, T? to allow null. Defaults to any.", false, declarableTypes),
                 new A("from", K.Text, "Where to read the value, when it isn't the field's name: `stargazers_count`, `owner.login`, `items[0].name`."),
                 new A("default", K.Expression, "The value when the data has none (makes the field optional)."),
                 new A("optional", K.Bool, "true lets the value be missing or null."),
@@ -200,7 +221,7 @@ namespace KScript.Runtime
                 new A("name", K.VariableReference, "The variable to change."),
                 new A("value", K.Expression, "The new value. Can be written as the element's text instead."),
                 new A("op", K.Enum, "Update instead of replace: op=\"+=\" value=\"1\".") { Type = "'='|'+='|'-='|'*='|'/='|'??='" },
-                new A("type", K.TypeName, "Convert the value to this type, or fail: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, Values.DeclarableTypes.ToArray()))
+                new A("type", K.TypeName, "Convert the value to this type, or fail: a built-in such as int, an <enum>, a <type>, T[] for a list, T? to allow null.", false, declarableTypes))
             {
                 Example = "<let name=\"total\" value=\"0\" />\n<let name=\"count\" value=\"0\" />\n<set name=\"total\" value=\"$total + 2.50 * 3\" />\n<set>$count += 1</set>\n<echo>$count item, $total</echo>",
             }, run => Assign(run, declare: false));
@@ -694,6 +715,9 @@ namespace KScript.Runtime
             object[] keys = null;
             switch (source)
             {
+                case AsciiLines lines:
+                    items = lines;
+                    break;
                 case NumberRange numbers:
                     items = numbers;
                     break;

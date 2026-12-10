@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
 
 using KScript.Syntax;
 using KScript.Syntax.Markup;
@@ -163,6 +165,8 @@ namespace KScript.Runtime
 
         private sealed class LeaveStep(Interpreter interpreter, Module module, MarkupElement element, int code) : LoopStep
         {
+            public int Code => code;
+
             public override int Run(ref NumberEnv env)
             {
                 Step(interpreter, module, element);
@@ -174,6 +178,13 @@ namespace KScript.Runtime
             LoopStep[] body, int[] own) : TypedStep(fallback)
         {
             internal LoopStep[] Body => body;
+
+            internal int FlagList(int loopSlot)
+            {
+                if (own.Length != 0 || body is not [LeaveStep { Code: Continue }] || test is not ItemTest flag) return -1;
+                TypedItem item = flag.Item;
+                return item.Index is SlotNumber index && index.Slot == loopSlot && item.Slot != loopSlot ? item.Slot : -1;
+            }
 
             internal override int Fast(ref NumberEnv env)
             {
@@ -215,7 +226,8 @@ namespace KScript.Runtime
             if (node.Operator == "+=" && node.Value is ListNode { Items.Count: 1 } single && lex.Candidates(node.Name) is { Length: > 0 } lists)
             {
                 // $list += [item]: the item added in place, as RegionAssignment adds it.
-                ItemValue item = TypedItemValue(single.Items[0], ctx, lex);
+                ExprNode source = single.Items[0];
+                ItemValue item = source is MapNode literal ? TypedRow(literal, ctx, lex) : TypedItemValue(source, ctx, lex);
                 int typed = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
                 return item == null ? null : new AppendStep(first, it, module, e, lists, typed, item);
             }
@@ -223,7 +235,8 @@ namespace KScript.Runtime
             if (node.Operator == "+=" && TypedText(node.Value, ctx, lex) is TextNode piece && lex.Candidates(node.Name) is { Length: > 0 } texts)
             {
                 int lentAt = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int lent) ? lent : -1;
-                return new TextAppendStep(first, it, module, e, texts, piece, lentAt);
+                bool pure = node.Value.DescendantsAndSelf().All(n => n is LiteralNode or VariableNode or BinaryNode);
+                return new TextAppendStep(first, it, module, e, texts, piece, lentAt, pure);
             }
             // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
             int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
@@ -239,6 +252,12 @@ namespace KScript.Runtime
             int code = op == "=" ? 0 : op.Length == 2 && op[1] == '=' ? NumberOperator(op[..1]) : 0;
             if (code == 0 && op != "=") return null;
             int[] candidates = lex.Candidates(node.Name);
+            if (op == "+=" && SplitColumn(node.Value, ctx) is { } column && column.Variable != node.Name
+                && lex.Slots.TryGetValue(column.Variable, out int lineSlot))
+                return new FieldTotalStep(first, it, module, e, string.Intern(node.Name), candidates, lineSlot, null, column);
+            if (op == "+=" && node.Value is MemberNode { Target: VariableNode row, Name: not null } field
+                && row.Name != node.Name && lex.Slots.TryGetValue(row.Name, out int rowSlot))
+                return new FieldTotalStep(first, it, module, e, string.Intern(node.Name), candidates, rowSlot, string.Intern(field.Name));
             if (candidates.Length == 0) return null;
             NumberNode value = TypedNumber(node.Value, ctx, lex, InLoop);
             int declared = module.IsCode && op == "=" && lex.Slots.TryGetValue(node.Name, out int own) ? own : -1;
@@ -263,6 +282,44 @@ namespace KScript.Runtime
             internal Module Module => module;
 
             internal MarkupElement Element => element;
+
+            // For a core string ->count(), accumulate lengths until a different type or a large
+            // integer requires regular dispatch. Leave the exact prefix committed for the next step check.
+            internal int AddStringLengths(IReadOnlyList<object> items, int loopSlot, ref NumberEnv env)
+            {
+                if (code != 1 || only < 0 || only == loopSlot || value is not CountNumber count || !count.CountsStrings(loopSlot)) return 0;
+                Cell[] cells = env.Slots;
+                ref Cell sumCell = ref cells[only];
+                if (sumCell.O != Number && sumCell.O is not double) return 0;
+                double sum = sumCell.O == Number ? sumCell.D : (double)sumCell.O;
+                int i = 0;
+                while (i < items.Count)
+                {
+                    long available = interpreter.stepStop - interpreter.steps - 1;
+                    bool check = available <= 0;
+                    int end = i + (int)Math.Min(check ? 1 : available, items.Count - i);
+                    int before = i;
+                    while (i < end && items[i] is string text)
+                    {
+                        double next = sum + text.Length;
+                        if (!(Math.Abs(next) < WholeNumbers.SafeLimit)) break;
+                        if (check)
+                        {
+                            cells[loopSlot].O = text;
+                            Step(interpreter, module, element);
+                        }
+                        sum = next;
+                        i++;
+                    }
+                    if (i == before) break;
+                    if (!check) interpreter.steps += i - before;
+                    cells[loopSlot].O = items[i - 1];
+                    sumCell.O = Number;
+                    sumCell.D = sum;
+                    if (i < end) break;
+                }
+                return i;
+            }
 
             internal override int Fast(ref NumberEnv env)
             {
@@ -308,6 +365,8 @@ namespace KScript.Runtime
 
         private sealed class ItemOrMapSetStep(Statement fallback, TypedStep item, TypedStep map, int slot) : TypedStep(fallback)
         {
+            internal TypedStep MapStep => map;
+
             internal override int Fast(ref NumberEnv env) =>
                 env.Slots[slot].O is ScriptMap ? map.Fast(ref env) : item.Fast(ref env);
         }
@@ -330,10 +389,15 @@ namespace KScript.Runtime
         }
 
         /// <summary>A value an item is set to: one worked out before (true, false), or a number.</summary>
-        private sealed record ItemValue(object Constant, NumberNode Number, TextNode Text = null)
+        private sealed record ItemValue(object Constant, NumberNode Number, TextNode Text = null, bool PlainArithmetic = false, RowFields Row = null)
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public object Eval(ref NumberEnv env) => Constant ?? (Text != null ? Text.Eval(ref env) : Boxes.Of(Number.Eval(ref env)));
+            public object Eval(ref NumberEnv env)
+            {
+                if (Constant != null) return Constant;
+                if (Number != null) return Boxes.Of(Number.Eval(ref env));
+                return Text != null ? Text.Eval(ref env) : Row.Make(ref env);
+            }
         }
 
         private ItemValue TypedItemValue(ExprNode node, EvalContext ctx, Lex lex) => node switch
@@ -346,8 +410,60 @@ namespace KScript.Runtime
                 TextNode filled => new ItemValue(null, null, filled),
                 null => null,
             },
-            _ => TypedNumber(node, ctx, lex, InLoop) is NumberNode number ? new ItemValue(null, number) : null,
+            _ => TypedNumber(node, ctx, lex, InLoop) switch
+            {
+                ConstantNumber c => new ItemValue(Boxes.Of(c.Value), null),
+                NumberNode number => new ItemValue(null, number, PlainArithmetic: node.DescendantsAndSelf().All(n => n is BinaryNode or VariableNode or LiteralNode)),
+                _ => null,
+            },
         };
+
+        private sealed class RowFields(string[] names, ItemValue[] fields, bool listLiterals)
+        {
+            public ScriptMap Make(ref NumberEnv env)
+            {
+                var values = new object[fields.Length];
+                for (int i = 0; i < fields.Length; i++) values[i] = fields[i].Eval(ref env);
+                return ScriptMap.WithSharedNames(names, values, listLiterals);
+            }
+        }
+
+        // A row of scalars can be built directly from the loop's cells. A field that could run user code
+        // stays on the usual path, where falling back after a later field never repeats its effects.
+        private ItemValue TypedRow(MapNode map, EvalContext ctx, Lex lex)
+        {
+            if (map.Entries.Count == 0) return null;
+            var names = new string[map.Entries.Count];
+            var fields = new ItemValue[names.Length];
+            bool listLiterals = false;
+            for (int i = 0; i < fields.Length; i++)
+            {
+                MapEntryNode field = map.Entries[i];
+                if (field.Key == null || field.KeyExpr != null) return null;
+                names[i] = string.Intern(field.Key);
+                if (LiteralListField(field.Value, ctx, lex) is { } list)
+                {
+                    fields[i] = new ItemValue(list, null);
+                    listLiterals = true;
+                    continue;
+                }
+                if (!field.Value.DescendantsAndSelf().All(n => n is LiteralNode or VariableNode or BinaryNode or UnaryNode)) return null;
+                fields[i] = TypedItemValue(field.Value, ctx, lex);
+                if (fields[i] == null) return null;
+            }
+            if (names.Distinct(StringComparer.Ordinal).Count() != names.Length) return null;
+            return new ItemValue(null, null, Row: new RowFields(names, fields, listLiterals));
+        }
+
+        // A loop consisting of a single write can count its steps together up to (but excluding) the next check.
+        // The caller has set the loop variable for the first write, in case that statement reaches a limit.
+        private static int CountTurns(Interpreter interpreter, Module module, MarkupElement element, int remaining)
+        {
+            Step(interpreter, module, element);
+            int more = (int)Math.Clamp(interpreter.stepStop - interpreter.steps - 1, 0L, remaining - 1L);
+            interpreter.steps += more;
+            return 1 + more;
+        }
 
         private sealed class AppendStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int fact,
             ItemValue value) : TypedStep(fallback)
@@ -419,8 +535,69 @@ namespace KScript.Runtime
                     lent = borrowed;
                     type = borrowed.Type;
                 }
-                list.EnsureCapacity((int)Math.Min((long)list.Count + (total - start), Interpreter.MaxJoinedItems));
+                int capacity = (int)Math.Min((long)list.Count + total - start, Interpreter.MaxJoinedItems);
                 int i = start;
+                object repeated = value.Constant;
+                // Within these bounds each range value is an exact whole number. Checking an int[] once per batch
+                // therefore covers every append, including ranges running backwards.
+                double last = first + (total - 1) * every;
+                bool wholeRange = value.Number is SlotNumber number && number.Slot == loopSlot
+                    && first == (int)first && every == (int)every && last == (int)last;
+                // The first scalar append made a private holder. Build the remaining numeric values in a fresh
+                // buffer, so even a reference handed out before this loop can never see its writes.
+                if (owned != null && total - start >= 64 && list.Count <= 1 && (list.Count == 0 || list[0] is double)
+                    && (repeated is double || value.PlainArithmetic))
+                {
+                    var numbers = new NumericList(capacity);
+                    if (list.Count == 1) numbers.Add((double)list[0]);
+                    cells[slot].O = new ScopeVariables.OwnedList(numbers);
+                    return NumberTurns(ref env, numbers, loopSlot, first, every, start, total, wholeRange, type);
+                }
+                list.EnsureCapacity(capacity);
+                if (value.Text is FilledText filled && filled.OnlyUses(loopSlot) && first == (int)first && every == (int)every
+                    && last == (int)last && (type == null || type == "string[]" && TypeDefaults.NoneNow(module)))
+                {
+                    ref Cell index = ref cells[loopSlot];
+                    Span<char> buffer = stackalloc char[128];
+                    index.O = Number;
+                    for (; i < total;)
+                    {
+                        int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - list.Count);
+                        if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
+                            || type != null && !TypeDefaults.NoneNow(module)) return i;
+                        index.D = first + i * every;
+                        int count = CountTurns(interpreter, module, element, remaining);
+                        for (int j = 0; j < count; j++) list.Add(filled.Format((int)(first + (i + j) * every), buffer));
+                        i += count;
+                    }
+                    index.D = last;
+                    return i;
+                }
+                if (repeated != null || wholeRange)
+                {
+                    ref Cell cell = ref cells[loopSlot];
+                    cell.O = Number;
+                    object sample = repeated ?? Boxes.Of(first);
+                    while (i < total)
+                    {
+                        int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - list.Count);
+                        if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
+                            || type != null && (!TypeDefaults.NoneNow(module) || !Scope.AlreadyItem(type, sample))) return i;
+                        cell.D = first + i * every;
+                        int count = CountTurns(interpreter, module, element, remaining);
+                        int oldCount = list.Count;
+                        CollectionsMarshal.SetCount(list, oldCount + count);
+                        Span<object> added = CollectionsMarshal.AsSpan(list).Slice(oldCount, count);
+                        if (wholeRange)
+                        {
+                            for (int j = 0; j < count; j++) added[j] = Boxes.Of(first + (i + j) * every);
+                        }
+                        else added.Fill(repeated);
+                        i += count;
+                    }
+                    cell.D = first + (i - 1) * every;
+                    return i;
+                }
                 try
                 {
                     for (; i < total; i++)
@@ -443,6 +620,44 @@ namespace KScript.Runtime
                     return i;
                 }
                 return total;
+            }
+
+            private int NumberTurns(ref NumberEnv env, NumericList numbers, int loopSlot, double first, double every,
+                int start, int total, bool wholeRange, string type)
+            {
+                ref Cell cell = ref env.Slots[loopSlot];
+                cell.O = Number;
+                int i = start;
+                try
+                {
+                    while (i < total && numbers.Remaining > 0)
+                    {
+                        cell.D = first + i * every;
+                        if (!wholeRange && value.Constant == null)
+                        {
+                            // Arithmetic may overflow or give a number the list's declared type won't take.
+                            // The ordinary statement runs that item again, after the completed prefix.
+                            double item = value.Number.Eval(ref env);
+                            if (type != null && !fits.Fits(type, Boxes.Of(item), module)) return i;
+                            Step(interpreter, module, element);
+                            numbers.Add(item);
+                            i++;
+                            continue;
+                        }
+                        if (type != null && (!TypeDefaults.NoneNow(module) ||
+                            !Scope.AlreadyItem(type, value.Constant ?? Boxes.Of(cell.D)))) return i;
+                        int count = CountTurns(interpreter, module, element, Math.Min(total - i, numbers.Remaining));
+                        if (wholeRange) numbers.AddRange(first, every, i, count);
+                        else numbers.Repeat((double)value.Constant, count);
+                        i += count;
+                        cell.D = first + (i - 1) * every;
+                    }
+                }
+                catch (NumberBail)
+                {
+                    // No write or step for the item that needs the interpreter.
+                }
+                return i;
             }
 
             /// <summary>Room for <paramref name="more"/> items in a list the variable owns, before a loop that adds that many.</summary>
@@ -545,9 +760,23 @@ namespace KScript.Runtime
                 if (slots[slot].O is not WritableList list || !ReferenceEquals(list.Owner, Ownership.Variable)) return 0;
                 if (fact >= 0 && (slots[fact].O is not Lent lent || lent.Const || lent.Type is string type && !fits.Fits(type, v, module))) return 0;
                 // Nothing in the turns can change the list's length: each sets one item in place.
-                Span<object> items = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
+                Span<object> items = CollectionsMarshal.AsSpan(list);
                 ref Cell cell = ref slots[loopSlot];
                 if (cell.O != Number) cell.O = Number;
+                double last = first + (total - 1) * every;
+                if (first == (int)first && every == (int)every && (uint)(int)first < (uint)items.Length && last >= 0 && last < items.Length)
+                {
+                    int index = (int)first, stride = (int)every;
+                    for (int done = 0; done < total;)
+                    {
+                        cell.D = index;
+                        int count = CountTurns(interpreter, module, element, total - done);
+                        for (int j = 0; j < count; j++, index += stride) items[index] = v;
+                        done += count;
+                    }
+                    cell.D = last;
+                    return total;
+                }
                 for (int t = 0; t < total; t++)
                 {
                     double x = first + t * every;
@@ -555,8 +784,6 @@ namespace KScript.Runtime
                     if (i != x || (uint)i >= (uint)items.Length) return t;
                     cell.D = x;
                     Step(interpreter, module, element);
-                    // An item that holds the value already is left alone: a write costs the collector's barrier, and
-                    // a page written while it marks is one it looks at again.
                     items[i] = v;
                 }
                 return total;
@@ -566,6 +793,16 @@ namespace KScript.Runtime
         private sealed class TextSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int declares,
             string name, TextNode value, int fact) : TypedStep(fallback)
         {
+            internal FilledText Template => value as FilledText;
+            internal MarkupElement Site => element;
+            internal int Local => declares == slots[0] ? declares : -1;
+            internal bool IsLocal(ref NumberEnv env)
+            {
+                if (fact >= 0 && env.Slots[fact].O is Lent) return false;
+                for (int i = 1; i < slots.Length; i++) if (env.Slots[slots[i]].O != Unset) return false;
+                return !env.Scope.Has(name);
+            }
+
             internal override int Fast(ref NumberEnv env)
             {
                 string text = value.Eval(ref env);
@@ -581,7 +818,7 @@ namespace KScript.Runtime
 
         /// <summary>As RegionAssignment adds text to text: in place, as ScopeVariables.AppendedText does.</summary>
         private sealed class TextAppendStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots,
-            TextNode piece, int fact) : TypedStep(fallback)
+            TextNode piece, int fact, bool pure) : TypedStep(fallback)
         {
             internal override int Fast(ref NumberEnv env)
             {
@@ -597,6 +834,69 @@ namespace KScript.Runtime
                 Step(interpreter, module, element);
                 cells[slot].O = ScopeVariables.AppendedText(held, more);
                 return Go;
+            }
+
+            internal int Turns(ref NumberEnv env, int loopSlot, double first, double every, int i, int total)
+            {
+                Cell[] cells = env.Slots;
+                if (!pure || slots.Length != 1 || slots[0] == loopSlot || cells[slots[0]].O is not ScopeVariables.OwnedText text
+                    || fact >= 0 && cells[fact].O is not Lent { Const: false, Type: null }) return i;
+                ref Cell cell = ref cells[loopSlot];
+                Span<char> buffer = stackalloc char[128];
+                try
+                {
+                    int period = piece is FilledText filled ? filled.Period(loopSlot, first, every, total) : piece is ConstantText ? 1 : 0;
+                    string cycle = null;
+                    int origin = i;
+                    if (period > 0 && total - origin >= 4 * period)
+                    {
+                        var sample = new StringBuilder();
+                        for (int k = 0; k < period; k++)
+                        {
+                            cell.D = first + (origin + k) * every;
+                            sample.Append(piece.Eval(ref env));
+                            if (sample.Length > 8192) break;
+                        }
+                        if (sample.Length <= 8192) cycle = sample.ToString();
+                    }
+                    while (i < total)
+                    {
+                        int count = (int)Math.Min(total - i, interpreter.stepStop - interpreter.steps - 1);
+                        if (count <= 0)
+                        {
+                            cell.D = first + i * every;
+                            Fast(ref env);
+                            i++;
+                            continue;
+                        }
+                        int end = i + Math.Min(count, 256), start = i;
+                        StringBuilder builder = text.BeginBatch();
+                        try
+                        {
+                            while (i < end)
+                            {
+                                if (cycle != null && end - i >= period && (i - origin) % period == 0
+                                    && cycle.Length <= Interpreter.MaxRepeatedLength - builder.Length)
+                                {
+                                    builder.Append(cycle);
+                                    i += period;
+                                    cell.D = first + (i - 1) * every;
+                                    continue;
+                                }
+                                cell.D = first + i * every;
+                                if (!piece.Append(builder, buffer, ref env)) return i;
+                                i++;
+                            }
+                        }
+                        finally
+                        {
+                            interpreter.steps += i - start;
+                            text.EndBatch();
+                        }
+                    }
+                }
+                catch (NumberBail) { }
+                return i;
             }
         }
 
@@ -617,6 +917,12 @@ namespace KScript.Runtime
         private sealed class MapSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int slot, int fact,
             TextNode key, NumberNode value) : TypedStep(fallback)
         {
+            internal NumberNode Value => value;
+            internal int Slot => slot;
+            internal TextNode Key => key;
+            internal MarkupElement Site => element;
+            internal bool CanWrite(Cell[] cells) => fact < 0 || cells[fact].O is Lent { Const: false, Type: null };
+
             internal override int Fast(ref NumberEnv env)
             {
                 string k = key.Eval(ref env);
@@ -642,6 +948,14 @@ namespace KScript.Runtime
         internal abstract class TextNode
         {
             public abstract string Eval(ref NumberEnv env);
+
+            public virtual bool Append(StringBuilder builder, scoped Span<char> buffer, ref NumberEnv env)
+            {
+                string part = Eval(ref env);
+                if (part.Length > Interpreter.MaxRepeatedLength - builder.Length) return false;
+                builder.Append(part);
+                return true;
+            }
         }
 
         /// <summary>Text: a literal, a variable of the region that holds text, or "...{ n }..." filled in with numbers and such text.</summary>
@@ -690,6 +1004,8 @@ namespace KScript.Runtime
 
         private sealed class SlotText(int[] slots) : TextNode
         {
+            internal int First => slots[0];
+
             /// <summary>The text the variable holds, else null.</summary>
             public string Held(ref NumberEnv env) => env.Slots[Holder(slots, env.Slots)].O as string;
 
@@ -714,11 +1030,116 @@ namespace KScript.Runtime
         /// <summary>"k{ $i % 50 }": each part as FillIn writes it (see Values.ToStr).</summary>
         private sealed class FilledText(string[] texts, NumberNode[] numbers, TextNode[] inner) : TextNode
         {
+            internal NumberedKey NumberKey(int loopSlot)
+            {
+                int hole = Array.FindIndex(numbers, n => n != null);
+                if (hole < 0 || numbers.Count(n => n != null) != 1) return null;
+                int modulo = 0;
+                NumberNode source = numbers[hole];
+                if (source is RemainderByNumber reduced && Math.Abs(reduced.By) <= int.MaxValue)
+                {
+                    modulo = (int)reduced.By;
+                    source = reduced.left.Node;
+                }
+                return source is SlotNumber slot && slot.Slot == loopSlot
+                    ? new NumberedKey(string.Concat(texts.Take(hole)), string.Concat(texts.Skip(hole + 1)), modulo) : null;
+            }
+
             public override string Eval(ref NumberEnv env)
             {
-                // Written into a buffer on the stack and made into one string: a whole number is written as Values.FormatNumber
-                // writes it, without a string of its own first ("k{ $i % 50000 }" in a loop made two strings each turn).
                 Span<char> buffer = stackalloc char[64];
+                int n = Fill(buffer, ref env);
+                return n >= 0 ? new string(buffer[..n]) : Parts(ref env);
+            }
+
+            // The parts of a single interpolation always alternate: optional literal, expression, optional literal.
+            private readonly int single = texts.Length <= 3 && numbers.Count(n => n != null) == 1
+                ? Array.FindIndex(numbers, n => n != null) : -1;
+
+            // A whole-number range on one side of zero repeats every divisor turns for a remainder.
+            // Confirm every interpolation has the same period before reusing a rendered cycle.
+            public int Period(int loopSlot, double first, double every, int total)
+            {
+                double last = first + (total - 1) * every;
+                if (first != (int)first || last != (int)last || every != (int)every || (first < 0) != (last < 0)) return 0;
+                int period = 1;
+                foreach (NumberNode number in numbers)
+                {
+                    if (number is null or ConstantNumber) continue;
+                    if (number is not RemainderByNumber { left.Node: SlotNumber slot, By: >= -256 and <= 256 } mod || slot.Slot != loopSlot) return 0;
+                    int by = (int)Math.Abs(mod.By);
+                    if (period != 1 && period != by) return 0;
+                    period = by;
+                }
+                return period;
+            }
+
+            public override bool Append(StringBuilder builder, scoped Span<char> buffer, ref NumberEnv env)
+            {
+                if (single is 0 or 1 && texts.Length - single <= 2)
+                {
+                    string part = inner[single] is SlotText held ? held.Held(ref env) : null;
+                    part ??= Values.FormatNumber(numbers[single].Eval(ref env));
+                    string prefix = single == 0 ? string.Empty : texts[0];
+                    string suffix = single == texts.Length - 1 ? string.Empty : texts[^1];
+                    if ((long)prefix.Length + part.Length + suffix.Length > Interpreter.MaxRepeatedLength - builder.Length) return false;
+                    builder.Append(prefix).Append(part).Append(suffix);
+                    return true;
+                }
+                int n = Fill(buffer, ref env);
+                if (n < 0) return base.Append(builder, buffer, ref env);
+                if (n > Interpreter.MaxRepeatedLength - builder.Length) return false;
+                builder.Append(buffer[..n]);
+                return true;
+            }
+
+            internal bool OnlyUses(int slot)
+            {
+                int width = 0;
+                for (int i = 0; i < texts.Length; i++)
+                {
+                    if (texts[i] == null && !(numbers[i] is SlotNumber number && number.Slot == slot)) return false;
+                    width += texts[i]?.Length ?? 11;
+                    if (width > 128) return false;
+                }
+                return true;
+            }
+
+            internal string Format(int index, Span<char> buffer)
+            {
+                int length = 0, first = 0, digits = 0;
+                foreach (string text in texts)
+                {
+                    if (text != null)
+                    {
+                        text.CopyTo(buffer[length..]);
+                        length += text.Length;
+                    }
+                    else
+                    {
+                        if (digits == 0)
+                        {
+                            first = length;
+                            index.TryFormat(buffer[length..], out digits, default, System.Globalization.CultureInfo.InvariantCulture);
+                        }
+                        else buffer.Slice(first, digits).CopyTo(buffer[length..]);
+                        length += digits;
+                    }
+                }
+                return new string(buffer[..length]);
+            }
+
+            public object ReadKey(ScriptMap map, ref NumberEnv env)
+            {
+                Span<char> buffer = stackalloc char[64];
+                int n = Fill(buffer, ref env);
+                if (n >= 0) return map.ReadKey(buffer[..n]);
+                return map.TryGetValue(Parts(ref env), out object value) ? value : null;
+            }
+
+            // A whole number is written as Values.FormatNumber writes it, without making a string for that part.
+            private int Fill(scoped Span<char> buffer, ref NumberEnv env)
+            {
                 int n = 0;
                 for (int i = 0; i < texts.Length; i++)
                 {
@@ -729,17 +1150,17 @@ namespace KScript.Runtime
                         long whole = (long)d;
                         if (whole == d && Math.Abs(d) < 1e15)
                         {
-                            if (!whole.TryFormat(buffer[n..], out int wrote, default, System.Globalization.CultureInfo.InvariantCulture)) return Parts(ref env);
+                            if (!whole.TryFormat(buffer[n..], out int wrote, default, System.Globalization.CultureInfo.InvariantCulture)) return -1;
                             n += wrote;
                             continue;
                         }
                         part = Values.FormatNumber(d);
                     }
-                    if (part.Length > buffer.Length - n) return Parts(ref env);
+                    if (part.Length > buffer.Length - n) return -1;
                     part.CopyTo(buffer[n..]);
                     n += part.Length;
                 }
-                return new string(buffer[..n]);
+                return n;
             }
 
             // Too long for the buffer: each part made on its own and joined. Every part is worked out again, which
@@ -776,6 +1197,7 @@ namespace KScript.Runtime
         /// <summary>The value, as GetIndex reads a plain map's (a key that isn't there gives null); throws NumberBail for anything else.</summary>
         private static object ReadMap(TypedEntry item, ref NumberEnv env)
         {
+            if (item.Key is FilledText filled && env.Slots[item.Slot].O is ScriptMap keyed) return filled.ReadKey(keyed, ref env);
             string key = item.Key.Eval(ref env);
             if (key == null || env.Slots[item.Slot].O is not ScriptMap map) return Bail();
             return map.TryGetValue(key, out object value) ? value : null;
@@ -789,11 +1211,140 @@ namespace KScript.Runtime
 
         private sealed class MapNumber(TypedEntry item) : NumberNode
         {
+            internal TypedEntry Entry => item;
+
             public override double Eval(ref NumberEnv env) => ReadMap(item, ref env) is double d ? d : Bail();
+        }
+
+        private sealed record Column(string Variable, string Separator, int Index, int MethodCount)
+        {
+            private readonly byte[] ascii = System.Text.Ascii.IsValid(Separator) ? System.Text.Encoding.ASCII.GetBytes(Separator) : null;
+
+            private ReadOnlySpan<T> Field<T>(ReadOnlySpan<T> text, ReadOnlySpan<T> by) where T : IEquatable<T>
+            {
+                if (by.IsEmpty) return Index == 0 ? text : default;
+                for (int i = 0; i < Index; i++)
+                {
+                    int next = text.IndexOf(by);
+                    if (next < 0) return default;
+                    text = text[(next + by.Length)..];
+                }
+                int end = text.IndexOf(by);
+                return end < 0 ? text : text[..end];
+            }
+
+            public bool Number(ReadOnlySpan<char> text, out double number) =>
+                WholeNumbers.TryParseSmall(Field<char>(text, Separator), out number);
+
+            public bool Number(ReadOnlySpan<byte> text, out double number)
+            {
+                ReadOnlySpan<byte> field = Field<byte>(text, ascii);
+                number = 0;
+                if (field.IsEmpty || field.Length > 16) return false;
+                Span<char> digits = stackalloc char[16];
+                System.Text.Ascii.ToUtf16(field, digits, out int length);
+                return WholeNumbers.TryParseSmall(digits[..length], out number);
+            }
+        }
+
+        private Column SplitColumn(ExprNode expression, EvalContext ctx)
+        {
+            if (expression is not MethodCallNode { Name: "to_int", NullSafe: false, Arguments.Count: 0, Target: IndexNode index }
+                || !SplitAt(index, ctx, out MethodCallNode split, out string separator, out int field) || split.Target is not VariableNode text)
+                return null;
+            MethodDefinition convert = it.PlainMethod("1", "to_int", ctx.Module);
+            return convert?.Package is CorePackage && convert.Receiver == "string"
+                ? new Column(text.Name, separator, field, ctx.Module.Methods.Count) : null;
+        }
+
+        // A loop consisting of one addition can keep the running total for numeric fields. The ordinary
+        // statement resumes at the first value that needs coercion, dynamic dispatch or an error.
+        private sealed class FieldTotalStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element,
+            string name, int[] totals, int rowSlot, string field, Column column = null) : LoopStep
+        {
+            public override int Run(ref NumberEnv env) => RunFirstTier(fallback, ref env);
+
+            internal int AddRows(IReadOnlyList<object> rows, int loopSlot, ref NumberEnv env)
+            {
+                if (column != null && (Timing.Timings.Recorder != null || Interpreter.HasExtensions(module) || module.Methods.Count != column.MethodCount)) return 0;
+                if (rowSlot != loopSlot || rows.Count == 0 || interpreter.HasSpawned || interpreter.Options.Debugger != null) return 0;
+                int slot = totals.Length == 0 ? -1 : Holder(totals, env.Slots);
+                Scope owner = null;
+                object current;
+                if (slot < 0 || env.Slots[slot].O == Unset)
+                {
+                    if (interpreter.Options.Scripts != null) return 0;
+                    owner = env.Scope.TryBorrow(name, true, false, out current, out _, out _);
+                    if (owner == null) return 0;
+                }
+                else
+                {
+                    ref Cell target = ref env.Slots[slot];
+                    current = target.O == Number ? Boxes.Of(target.D) : target.O;
+                }
+                if (current is not double sum) return 0;
+                string[] known = null;
+                int at = -1, i = 0, start = 0, last = 0;
+                try
+                {
+                    for (; i < rows.Count; i++)
+                    {
+                        if (column != null)
+                        {
+                            double by;
+                            if (rows is AsciiLines lines)
+                            {
+                                last = start;
+                                if (!column.Number(lines.Next(ref start), out by)) break;
+                            }
+                            else if (rows[i] is not string text || !column.Number(text, out by)) break;
+                            if (!Interpreter.PlainNumber("+", sum, by, out double added)) break;
+                            Step(interpreter, module, element);
+                            sum = added;
+                            continue;
+                        }
+                        object row = rows[i];
+                        if (!Ownership.IsPlainMap(row)) break;
+                        var map = (ScriptMap)row;
+                        object value;
+                        if (map.SharedNames is { Length: <= 32 } names)
+                        {
+                            if (known != names)
+                            {
+                                known = names;
+                                at = Array.IndexOf(names, field);
+                            }
+                            value = map.SharedValue(at);
+                        }
+                        else map.TryGetValue(field, out value);
+                        if (value is not double n || !Interpreter.PlainNumber("+", sum, n, out double next)) break;
+                        env.Slots[rowSlot].O = row;
+                        Step(interpreter, module, element);
+                        sum = next;
+                    }
+                    return i;
+                }
+                finally
+                {
+                    if (i != 0)
+                    {
+                        if (column != null) env.Slots[loopSlot].O = rows is AsciiLines lines ? lines.AtOffset(last) : rows[i - 1];
+                        if (owner != null) owner.GiveBack(name, Boxes.Of(sum));
+                        else
+                        {
+                            env.Slots[slot].O = Number;
+                            env.Slots[slot].D = sum;
+                        }
+                    }
+                }
+            }
         }
 
         private sealed class MapNumberOr(TypedEntry item, NumberNode otherwise) : NumberNode
         {
+            internal TypedEntry Entry => item;
+            internal NumberNode Default => otherwise;
+
             public override double Eval(ref NumberEnv env) => ReadMap(item, ref env) switch
             {
                 double d => d,
@@ -835,6 +1386,9 @@ namespace KScript.Runtime
         /// <summary>$word->count() of text or a list a variable of the region holds, as the first tier's core method gives it.</summary>
         private sealed class CountNumber(Interpreter interpreter, Module module, int[] holders) : NumberNode
         {
+            internal bool CountsStrings(int slot) => holders.Length == 1 && holders[0] == slot
+                && !Interpreter.HasExtensions(module) && interpreter.CoreMethod("x", 1, null, module) is double;
+
             public override double Eval(ref NumberEnv env)
             {
                 object held = env.Slots[Holder(holders, env.Slots)].O;
@@ -851,6 +1405,8 @@ namespace KScript.Runtime
 
         private sealed class ItemTest(TypedItem item) : TestNode
         {
+            public TypedItem Item => item;
+
             public override bool Eval(ref NumberEnv env)
             {
                 object x = ReadItem(item, ref env);
@@ -967,7 +1523,7 @@ namespace KScript.Runtime
             if (body == null) return null;
             // Its own cells are emptied each turn, as a new scope would be; the loop's name is set straight after.
             int[] own = inner.Own.Where(s => s != loopSlot).ToArray();
-            return new TypedForStep(first, it, module, e, range, ctx, from, to, by, loopSlot, own, body);
+            return new TypedForStep(first, it, module, e, range, from, to, by, loopSlot, own, body);
         }
 
         /// <summary>Whether no statement of a loop's body can change a list: they only set numbers and text, or leave.</summary>
@@ -1033,7 +1589,9 @@ namespace KScript.Runtime
                 turns = total;
                 LoopStep only = body.Length == 1 ? body[0] : null;
                 TypedStep typed = only as TypedStep;
-                for (int i = 0; i < total; i++)
+                int start = own.Length == 0 && only is FieldTotalStep fields && items is object[] rows ? fields.AddRows(rows, loopSlot, ref env) : 0;
+                if (own.Length == 0 && typed is NumberSetStep add) start = add.AddStringLengths(items, loopSlot, ref env);
+                for (int i = start; i < total; i++)
                 {
                     if (own.Length != 0) Reset(slots, own);
                     slots[loopSlot].O = items[i];
@@ -1047,11 +1605,28 @@ namespace KScript.Runtime
         }
 
         private sealed class TypedForStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, RangeNode range,
-            EvalContext ctx, NumberNode from, NumberNode to, NumberNode by, int loopSlot, int[] own, LoopStep[] body) : TypedStep(fallback)
+            NumberNode from, NumberNode to, NumberNode by, int loopSlot, int[] own, LoopStep[] body) : TypedStep(fallback)
         {
             // The loop's machine code (see FastBlocks.Native), once made, and whether making it was tried.
+            private readonly NumberedMapLoop mapLoop = NumberedMapLoop.Create(body, own, loopSlot);
             private NativeLoop nativeLoop;
             private bool nativeTried;
+            private readonly int flagList = body.Length > 0 && body[0] is IfLoopStep guard ? guard.FlagList(loopSlot) : -1;
+
+            // "if flags[i] => continue" runs just those two statements for each set flag. Stop before the next
+            // interpreter check, so limits and cancellation still occur at the precise statement that triggered them.
+            private int SkipFlags(Cell[] slots, int index, int remaining)
+            {
+                object held = slots[flagList].O;
+                List<object> flags = held as List<object> ?? (held as ScopeVariables.OwnedList)?.List;
+                if (flags == null || (uint)index >= (uint)flags.Count) return 0;
+                int available = Math.Min(remaining, flags.Count - index);
+                int limit = (int)Math.Min(available, (interpreter.stepStop - interpreter.steps - 1) / 2);
+                int skipped = 0;
+                while (skipped < limit && ReferenceEquals(flags[index + skipped], Boxes.True)) skipped++;
+                interpreter.steps += 2 * skipped;
+                return skipped;
+            }
 
             /// <summary>The loop as a statement of the first tier: false when it didn't run (the first tier ran it instead), as its else reads it.</summary>
             public bool? RunStatement(Env env, Statement first, bool? chain)
@@ -1077,22 +1652,12 @@ namespace KScript.Runtime
 
             private int Turns(ref NumberEnv env, out int turns)
             {
-                double start = from.Eval(ref env), end = to.Eval(ref env);
-                object step = by == null ? null : Boxes.Of(by.Eval(ref env));
-                NumberRange numbers;
-                try
-                {
-                    numbers = interpreter.LoopRange(range, Boxes.Of(start), Boxes.Of(end), step, ctx) as NumberRange;
-                }
-                catch (Exception)
-                {
-                    // The first tier works it out again and says what is wrong.
-                    numbers = null;
-                }
                 turns = 0;
-                if (numbers == null) return (int)Bail();
-                double first = numbers.Start, every = numbers.Step;
-                int total = numbers.Count;
+                if (NativeTypeRegistry.HasNumberRange) return (int)Bail();
+                double first = from.Eval(ref env), end = to.Eval(ref env);
+                double every = by == null ? (end >= first ? 1 : -1) : by.Eval(ref env);
+                int total = NumberRange.LoopCount(first, end, every, range.Inclusive);
+                if (total < 0) return (int)Bail();
                 turns = total;
                 Cell[] slots = env.Slots;
                 LoopStep only = body.Length == 1 ? body[0] : null;
@@ -1101,15 +1666,38 @@ namespace KScript.Runtime
                 int i = 0;
                 // A sum kept in a number, the commonest loop of all: as machine code, which hands back the turn it
                 // stopped at when the numbers can't answer.
-                if (own.Length == 0 && typed is NumberSetStep set && Native.On && !interpreter.NoNative && total > 1)
-                    i = Native.RunLoop(ref nativeLoop, ref nativeTried, set, slots, loopSlot, first, every, total);
+                if (own.Length == 0 && typed is NumberSetStep set && total > 1)
+                {
+                    if (Native.On && !interpreter.NoNative)
+                        i = Native.RunLoop(ref nativeLoop, ref nativeTried, set, slots, loopSlot, first, every, total);
+                    if (i == 0) i = SumRange(set, slots, loopSlot, first, every, total);
+                }
                 else if (own.Length == 0 && typed is ItemSetStep item && total > 1) i = item.Turns(slots, loopSlot, first, every, total);
                 // A loop of appends: room for them all once the first has made the list the variable's own.
                 AppendStep append = typed as AppendStep;
                 if (total < 16) append = null;
+                bool scanFlags = flagList >= 0 && every == 1 && first >= 0 && first == (int)first && first + total <= int.MaxValue;
                 for (; i < total; i++)
                 {
+                    if (i == 1 && mapLoop != null && total >= 32 && !interpreter.HasSpawned && interpreter.Options.Debugger == null)
+                    {
+                        i = mapLoop.Turns(interpreter, module, ref env, loopSlot, first, every, total);
+                        if (i == total) break;
+                    }
                     if (own.Length != 0) Reset(slots, own);
+                    if (scanFlags)
+                    {
+                        int skipped = SkipFlags(slots, (int)first + i, total - i);
+                        if (skipped != 0)
+                        {
+                            i += skipped - 1;
+                            slots[loopSlot].O = Number;
+                            slots[loopSlot].D = first + i;
+                            continue;
+                        }
+                    }
+                    if (i == 1 && total >= 16 && own.Length == 0 && typed is TextAppendStep text &&
+                        (i = text.Turns(ref env, loopSlot, first, every, i, total)) == total) break;
                     if (i == 1 && append != null)
                     {
                         // The first turn made the list the variable's own: the rest added in one go where they can be.

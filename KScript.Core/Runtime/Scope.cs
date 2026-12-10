@@ -89,6 +89,13 @@ namespace KScript.Runtime
             return false;
         }
 
+        internal NumericList PeekNumbers(string name)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+                if (s.vars.TryGetStored(name, out object stored)) return (stored as ScopeVariables.OwnedList)?.Numbers;
+            return null;
+        }
+
         public bool Has(string name)
         {
             // Without reading the value, so a list the variable keeps to itself stays its own (see ScopeVariables.OwnedList).

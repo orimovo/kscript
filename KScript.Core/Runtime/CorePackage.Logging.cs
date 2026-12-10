@@ -11,24 +11,11 @@ namespace KScript.Runtime
         private static readonly string[] ProviderOptions = { "type", "name", "level", "format", "path", "roll", "stream", "color", "time", "url", "batch", "dsn_env", "environment", "release", "subject" };
 
         /// <summary>Logging: $log, &lt;log&gt; and &lt;log_provider&gt;.</summary>
-        private static void RegisterLogging(PackageBuilder p)
+        private static void RegisterLoggingStatements(PackageBuilder p)
         {
             p.Variable("log", KType.Logger,
                 "The script's logger: $log->info('Saved', { id: $id }), $log->named('db')->debug(...). Providers and levels come from $config.logging.",
                 (i, m) => new LoggerValue(i, m));
-
-            foreach (string level in LogLevels.Names.Take(6))
-            {
-                p.Method(KType.Logger, level, "message, fields?", $"Logs a message at {level} level, with an optional map of fields.", KType.Null, LoggerMethod(level));
-            }
-            p.Field(KType.Logger, "category", KType.String, "The logger's category, such as db, or null.");
-            p.Field(KType.Logger, "fields", KType.Map, "The fields the logger adds to everything it logs.");
-            p.Method(KType.Logger, "log", $"level: {WordUnion.Write(LogLevels.Names.Take(6))}, message, fields?", "Logs a message at a level given by name.", KType.Null, LoggerMethod("log"));
-            p.Method(KType.Logger, "with", "fields", "A logger that adds these fields to everything it logs.", KType.Logger, LoggerMethod("with"));
-            p.Method(KType.Logger, "named", "category", "A logger for a category, such as db (inside a named logger, db.queries).", KType.Logger, LoggerMethod("named"));
-            p.Method(KType.Logger, "is_enabled", $"level: {WordUnion.Write(LogLevels.Names.Take(6))}", "True when entries at this level would be written, so costly messages can be skipped.", KType.Bool, LoggerMethod("is_enabled"));
-            p.Method(KType.Logger, "entries", "", "What memory providers kept: a list of { time, level, category, message, fields, script, line }.", KType.List, LoggerMethod("entries"));
-            p.Method(KType.Logger, "flush", "", "Writes out entries that providers hold back (they are also written when the script ends).", KType.Null, LoggerMethod("flush"));
 
             p.Element(new ElementInfo("log", "Logs its text through $log's providers, at a level. Fields add values such as { user: $id }.", ContentKind.Template,
                 new A("level", K.Enum, "How serious it is (default info).") { Type = WordUnion.Write(LogLevels.Names.Take(6)) },
@@ -104,6 +91,22 @@ namespace KScript.Runtime
                 }
                 return null;
             });
+        }
+
+        private static void RegisterLogging(PackageBuilder p)
+        {
+            foreach (string level in LogLevels.Names.Take(6))
+            {
+                p.Method(KType.Logger, level, "message, fields?", $"Logs a message at {level} level, with an optional map of fields.", KType.Null, LoggerMethod(level));
+            }
+            p.Field(KType.Logger, "category", KType.String, "The logger's category, such as db, or null.");
+            p.Field(KType.Logger, "fields", KType.Map, "The fields the logger adds to everything it logs.");
+            p.Method(KType.Logger, "log", $"level: {WordUnion.Write(LogLevels.Names.Take(6))}, message, fields?", "Logs a message at a level given by name.", KType.Null, LoggerMethod("log"));
+            p.Method(KType.Logger, "with", "fields", "A logger that adds these fields to everything it logs.", KType.Logger, LoggerMethod("with"));
+            p.Method(KType.Logger, "named", "category", "A logger for a category, such as db (inside a named logger, db.queries).", KType.Logger, LoggerMethod("named"));
+            p.Method(KType.Logger, "is_enabled", $"level: {WordUnion.Write(LogLevels.Names.Take(6))}", "True when entries at this level would be written, so costly messages can be skipped.", KType.Bool, LoggerMethod("is_enabled"));
+            p.Method(KType.Logger, "entries", "", "What memory providers kept: a list of { time, level, category, message, fields, script, line }.", KType.List, LoggerMethod("entries"));
+            p.Method(KType.Logger, "flush", "", "Writes out entries that providers hold back (they are also written when the script ends).", KType.Null, LoggerMethod("flush"));
         }
 
         private static MethodHandler LoggerMethod(string name) => (t, c) => ((LoggerValue)t).TryCallMethod(c, name, out object r) ? r : null;

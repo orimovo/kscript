@@ -56,9 +56,11 @@ namespace KScript.IO
         /// Reads the file at <paramref name="path"/>. <paramref name="asIndex"/> is where the call's as: argument is: a
         /// format, or a type the data is checked against. <paramref name="header"/> is false for a csv with no header line.
         /// </summary>
-        public static object Read(CallContext c, string path, int asIndex, bool header)
+        public static object Read(CallContext c, string path, int asIndex, bool header) => Read(c, path, asIndex, header, false);
+
+        internal static object Read(CallContext c, string path, int asIndex, bool header, bool iterate)
         {
-            return Decode(c, path, asIndex, header, () => DependencyTrace.ReadText(path), () => LinesOf(DependencyTrace.ReadText(path)), () => DependencyTrace.ReadBytes(path), () =>
+            return Decode(c, path, asIndex, header, () => DependencyTrace.ReadText(path), () => iterate ? LinesForLoop(path) : LinesOf(DependencyTrace.ReadText(path)), () => DependencyTrace.ReadBytes(path), () =>
             {
                 if (!File.Exists(path) && !Directory.Exists(path)) throw new KScriptException($"There is no file at '{path}'.", ErrorTypes.FileNotFound);
             });
@@ -87,7 +89,7 @@ namespace KScript.IO
             return Decode(c, name, asIndex, header, Text, Lines, () => bytes, null);
         }
 
-        private static object Decode(CallContext c, string path, int asIndex, bool header, Func<string> text, Func<List<object>> lines, Func<byte[]> bytes, Action exists)
+        private static object Decode(CallContext c, string path, int asIndex, bool header, Func<string> text, Func<object> lines, Func<byte[]> bytes, Action exists)
         {
             object given = c.Has(asIndex) ? c.Arg(asIndex, "as") : null;
             string format = FormatNamed(given, ReadFormats);
@@ -133,6 +135,14 @@ namespace KScript.IO
                 at += text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n' ? 2 : 1;
             }
             return lines;
+        }
+
+        private static object LinesForLoop(string path)
+        {
+            byte[] bytes = DependencyTrace.ReadBytes(path);
+            if (Ascii.IsValid(bytes)) return new AsciiLines(bytes);
+            using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return LinesOf(reader.ReadToEnd());
         }
 
         private static ScriptMap Env(CallContext c, string text, string path)

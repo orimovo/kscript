@@ -10,12 +10,15 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>The words of an identifier or a phrase: userId, user_id, User ID and user-id all give user and id. Acronyms stay together (HTMLParser is HTML, Parser).</summary>
-        private static readonly Regex IdentifierWords = new Regex(@"(?:\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}?[\p{Ll}\p{Lo}\p{Lm}\p{Mn}]+|\p{Lu}+|\p{Nd}+)\p{Nd}*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        [GeneratedRegex(@"(?:\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}?[\p{Ll}\p{Lo}\p{Lm}\p{Mn}]+|\p{Lu}+|\p{Nd}+)\p{Nd}*", RegexOptions.CultureInvariant, 1000)]
+        private static partial Regex IdentifierWords { get; }
 
         /// <summary>Words as a reader sees them: letters, marks and digits, with an apostrophe or hyphen inside (don't, well-known).</summary>
-        private static readonly Regex ReadableWords = new Regex(@"[\p{L}\p{M}\p{Nd}]+(?:['’\-][\p{L}\p{M}\p{Nd}]+)*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        [GeneratedRegex(@"[\p{L}\p{M}\p{Nd}]+(?:['’\-][\p{L}\p{M}\p{Nd}]+)*", RegexOptions.CultureInvariant, 1000)]
+        private static partial Regex ReadableWords { get; }
 
-        private static readonly Regex Spaces = new Regex(@"\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant, 1000)]
+        private static partial Regex Spaces { get; }
 
         /// <summary>How an ignore_case argument compares text.</summary>
         private static StringComparison CaseOf(CallContext c, int i) => c.Bool(i) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

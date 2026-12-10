@@ -113,6 +113,8 @@ namespace KScript.Runtime
             // fn(n) => $n * 3, fn(n) => $n % 2 == 0: the body worked out on typed nodes when given a number (see FastBlocks.Numbers).
             internal NumberNode Number;
             internal TestNode Test;
+            // With only its parameter, constants and operators, a numeric lambda needs no call frame or scope.
+            internal bool ParameterOnly;
             // fn(n) => { id: $n, name: "Item {$n}" }: a map made straight from the item (see ItemMap).
             internal ItemMap Map;
             private int misses;
@@ -250,6 +252,8 @@ namespace KScript.Runtime
                     made.Number = null;
                     made.Test = null;
                 }
+                made.ParameterOnly = (made.Number != null || made.Test != null)
+                    && !node.Body.DescendantsAndSelf().Any(n => n is CommandCallNode);
                 made.Map = ItemMap.For(node.Body, names[0]);
             }
             return made;
@@ -924,7 +928,7 @@ namespace KScript.Runtime
                         block.NumberBody = null;
                     }
                 }
-                if (it.Options.Compile != Compilation.Full || region.Appends) return block;
+                if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
                 if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
                 return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
             }
@@ -1713,20 +1717,21 @@ namespace KScript.Runtime
 
             // $list += [item]: the item added to the list the variable keeps to itself, with no list made for it, when it
             // is already of the type a borrowed list was declared with.
-            if (op == "+=" && node.Value is ListNode { Items.Count: 1 } single && single.Items[0] is not (IdentifierNode or ListNode or MapNode)
+            if (op == "+=" && node.Value is ListNode { Items.Count: 1 } single && single.Items[0] is not IdentifierNode
                 && !single.DescendantsAndSelf().Any(n => n is UnaryNode { Operator: "..." }))
             {
                 Expr item = Compile(single.Items[0], ctx, lex);
                 Module where = module;
                 return env =>
                 {
+                    // As in a list literal, evaluate and share the item before looking up the assignment target.
+                    object x = Ownership.Share(item(env));
                     Cell[] slots = env.Slots;
                     foreach (int c in candidates)
                     {
                         object held = slots[c].O;
                         if (held == Unset) continue;
                         if (held is not (ScopeVariables.OwnedList or List<object>)) break;
-                        object x = item(env);
                         string type = fact >= 0 ? (slots[fact].O as Lent)?.Type : null;
                         if (type == null || TypeDefaults.NoneNow(where) && Scope.AlreadyItem(type, x))
                         {
@@ -1742,10 +1747,9 @@ namespace KScript.Runtime
                                 return;
                             }
                         }
-                        Assign(env, new List<object>(1) { x });
-                        return;
+                        break;
                     }
-                    Assign(env, value(env));
+                    Assign(env, new List<object>(1) { x });
                 };
             }
 
@@ -2003,7 +2007,7 @@ namespace KScript.Runtime
         private Statement For(MarkupElement e, ElementDefinition def, Lex lex)
         {
             if (e.GetAttribute("each") == null || e.GetAttribute("in") == null) return null;
-            Expr source = LoopSource(e, lex);
+            Expr source = LoopSource(e, lex, out bool commandSource);
             // The names, checked once when they pass: the checks depend on nothing but the element.
             CorePackage.LoopNaming naming;
             try
@@ -2039,6 +2043,9 @@ namespace KScript.Runtime
             int itemSlot = inner.Slots.TryGetValue(DotMembers.LoopItemVariable, out int li) ? li : -1;
             int[] outerItems = lex.Candidates(DotMembers.LoopItemVariable);
             Interpreter interpreter = it;
+            FieldTotalStep sum = null;
+            if (!firstTierOnly && commandSource && statements.Length == 1 && first >= 0 && second < 0 && atSlot < 0 && loopSlot < 0 && itemSlot < 0 && own.All(x => x == first))
+                sum = LoopSteps(e, inner) is [FieldTotalStep total] ? total : null;
             Statement firstTier = (env, chain) =>
             {
                 IReadOnlyList<object> items;
@@ -2049,6 +2056,10 @@ namespace KScript.Runtime
                 {
                     // A list is copied here: the loop walks it as it was, whatever the body then does to it.
                     items = ((List<object>)walked).ToArray();
+                }
+                else if (walked is AsciiLines lines)
+                {
+                    items = lines;
                 }
                 else if (walked is NumberRange range)
                 {
@@ -2087,7 +2098,9 @@ namespace KScript.Runtime
                     }
                     return total > 0;
                 }
-                for (int i = 0; i < items.Count; i++)
+                var numbersEnv = new NumberEnv { Slots = slots, Scope = env.Scope };
+                int startAt = sum?.AddRows(items, first, ref numbersEnv) ?? 0;
+                for (int i = startAt; i < items.Count; i++)
                 {
                     Reset(slots, own);
                     if (count == 2)
@@ -2152,10 +2165,14 @@ namespace KScript.Runtime
         }
 
         /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>
-        private Expr LoopSource(MarkupElement e, Lex lex)
+        private Expr LoopSource(MarkupElement e, Lex lex, out bool commandSource)
         {
             MarkupAttribute a = e.GetAttribute("in");
-            if (a.Value == null || it.GetParse(module, a.Value, Interpreter.ParseMode.Expression).Root is not RangeNode { Start: not null, End: not null } range)
+            ExprNode node = a.Value == null ? null : it.GetParse(module, a.Value, Interpreter.ParseMode.Expression).Root;
+            commandSource = node is CommandCallNode { ArgumentList: not null };
+            if (commandSource)
+                return Compile(node, new EvalContext(module, a.Value), lex, iterate: true);
+            if (node is not RangeNode { Start: not null, End: not null } range)
                 return Attribute(e, "in", lex);
             var ctx = new EvalContext(module, a.Value);
             Expr from = Compile(range.Start, ctx, lex), to = Compile(range.End, ctx, lex);
@@ -2192,7 +2209,7 @@ namespace KScript.Runtime
         #region Expressions
 
         /// <summary>An expression, compiled where its meaning is plain, else evaluated by the interpreter.</summary>
-        private Expr Compile(ExprNode node, EvalContext ctx, Lex lex)
+        private Expr Compile(ExprNode node, EvalContext ctx, Lex lex, bool iterate = false)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
             if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
@@ -2200,7 +2217,7 @@ namespace KScript.Runtime
             Expr core;
             try
             {
-                core = CompileCore(node, ctx, lex);
+                core = CompileCore(node, ctx, lex, iterate);
             }
             catch (Exception)
             {
@@ -2213,6 +2230,25 @@ namespace KScript.Runtime
                 if (lex != null && UnsafeLambda(node, lex)) lex.Region.Refused = true;
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
+            }
+            if (node is MethodCallNode call && NumericList.Source(call, out int receivers, out int callbacks) is VariableNode list)
+            {
+                int[] slots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
+                return env =>
+                {
+                    NumericList numbers = null;
+                    bool local = false;
+                    foreach (int slot in slots)
+                    {
+                        object held = env.Slots[slot].O;
+                        if (held == Unset) continue;
+                        local = true;
+                        numbers = (held as ScopeVariables.OwnedList)?.Numbers;
+                        break;
+                    }
+                    if (!local) numbers = env.Scope.PeekNumbers(list.Name);
+                    return numbers != null && numbers.TryCall(it, call, ctx, receivers, callbacks, out object result) ? result : core(env);
+                };
             }
             // Each compiled node puts its own errors in place (see Place), around the work that can fail.
             return core;
@@ -2391,7 +2427,15 @@ namespace KScript.Runtime
             };
         }
 
-        private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex)
+        private ScriptMap.ListLiteral LiteralListField(ExprNode node, EvalContext ctx, Lex lex, Expr compiled = null)
+        {
+            if (node is not ListNode list || list.Span.Length > 1024 || !list.Items.All(item =>
+                item is LiteralNode { FenceTag: null, Template: null, Kind: LiteralKind.String or LiteralKind.Number or LiteralKind.Bool or LiteralKind.Null })) return null;
+            Expr items = compiled ?? Compile(list, ctx, lex);
+            return new ScriptMap.ListLiteral((List<object>)items(default));
+        }
+
+        private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex, bool iterate)
         {
             Interpreter interpreter = it;
             if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return null;
@@ -2464,12 +2508,21 @@ namespace KScript.Runtime
                     }
                     if (keys.Length > 0 && keys.Distinct(StringComparer.Ordinal).Count() == keys.Length)
                     {
+                        // A small list of constant scalars can be kept as a template for this field. The map
+                        // materializes its own mutable list on first read, or writes the template directly as JSON.
+                        bool listLiterals = false;
+                        for (int i = 0; i < values.Length; i++)
+                        {
+                            if (LiteralListField(map.Entries[i].Value, ctx, lex, values[i]) is not { } literal) continue;
+                            values[i] = _ => literal;
+                            listLiterals = true;
+                        }
                         // Every map this literal makes has the same names, so they share one array of them.
                         return env =>
                         {
                             var made = new object[keys.Length];
                             for (int i = 0; i < made.Length; i++) made[i] = Ownership.Share(values[i](env));
-                            return ScriptMap.WithSharedNames(keys, made);
+                            return ScriptMap.WithSharedNames(keys, made, listLiterals);
                         };
                     }
                     return env =>
@@ -2521,6 +2574,7 @@ namespace KScript.Runtime
 
                 case IndexNode index:
                 {
+                    if (SplitField(index, ctx, lex) is Expr field) return field;
                     // $list[$i] reads an item, so the list stays its variable's own (see Peek).
                     Expr target = index.Target is VariableNode held ? Peek(held, ctx, lex) : Compile(index.Target, ctx, lex);
                     Expr key = Compile(index.Index, ctx, lex);
@@ -2618,7 +2672,7 @@ namespace KScript.Runtime
                 {
                     string name = command.Name;
                     Expr[] args = PlainArguments(command.Arguments, name, ctx, lex);
-                    var site = new CallSite(command, command.Arguments, ctx);
+                    var site = new CallSite(command, command.Arguments, ctx) { IsLoopSource = iterate };
                     // @f(...) where f is one of the region's variables (a function kept in it) is found by name.
                     bool local = lex != null && lex.Region.Names.Contains(name);
                     if (args == null || local)
@@ -2805,7 +2859,51 @@ namespace KScript.Runtime
             return null;
         }
 
-        /// <summary>$list[i], $map['key']: an item of a list by number here, anything else as the interpreter reads it.</summary>
+        private bool SplitAt(IndexNode index, EvalContext ctx, out MethodCallNode method, out string by, out int field)
+        {
+            method = index.Target as MethodCallNode;
+            by = null;
+            field = -1;
+            if (method is not { Name: "split", NullSafe: false }
+                || method.Arguments is not [{ Name: null, Flag: false, Value: LiteralNode { Kind: LiteralKind.String, FenceTag: null, Template: null } separator }]
+                || index.Index is not LiteralNode { Kind: LiteralKind.Number, FenceTag: null } number
+                || !int.TryParse(number.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out field))
+                return false;
+
+            MethodDefinition split = it.PlainMethod("x", "split", ctx.Module);
+            if (split?.Package is not CorePackage || split.Receiver != "string" || it.PlainMethod("1", "split", ctx.Module) != split) return false;
+            by = separator.Value;
+            return true;
+        }
+
+        /// <summary>A constant field of a split only needs the separators up to that field.</summary>
+        private Expr SplitField(IndexNode index, EvalContext ctx, Lex lex)
+        {
+            if (!SplitAt(index, ctx, out MethodCallNode method, out string by, out int field)) return null;
+            Module module = ctx.Module;
+            int basis = module.Methods.Count;
+            Expr receiver = Compile(method.Target, ctx, lex);
+            Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
+            return env =>
+            {
+                object target = receiver(env);
+                if (target is string text && module.Methods.Count == basis && !Interpreter.HasExtensions(module) && Timing.Timings.Recorder == null)
+                    return CorePackage.SplitField(text, by, field);
+
+                if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(target), "split")) target = writable(env);
+                object parts;
+                try
+                {
+                    parts = it.InvokeMethod(target, "split", new List<object> { by }, null, CallerScope(env, lex), ctx, method);
+                }
+                catch (Exception ex) when (NeedsPlace(ex, method, ctx))
+                {
+                    throw Place(ex, method, ctx);
+                }
+                return ReadIndex(parts, (double)field, index, ctx, env);
+            };
+        }
+
         /// <summary>$x.name for anything but a plain map.</summary>
         private object MemberSlow(object t, Env env, MemberNode member, EvalContext ctx)
         {

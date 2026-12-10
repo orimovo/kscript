@@ -41,6 +41,19 @@ namespace KScript.Runtime
                     return "/" + string.Join("/", segments);
                 }, "<a href=\"{ @locale_path($request.path, 'fr') }\">Français</a>");
 
+            p.Command("format_number", "number, decimals?, locale?", "A number written for the locale: 1,234.5 in en, 1 234,5 in fr.", KType.String,
+                c => Formats.Number(c.Num(0), c.Has(1, "decimals") && c.Arg(1, "decimals") != null ? c.Int(1) : null, LocaleArg(c, 2)));
+            p.Command("format_percent", "fraction, decimals?, locale?", "A fraction as a percentage for the locale: 0.25 is 25%.", KType.String,
+                c => Formats.Percent(c.Num(0), c.Int(1, 0), LocaleArg(c, 2)));
+            p.Command("format_currency", "amount, currency, locale?", "An amount of money for the locale: @format_currency(9.5, 'EUR') is €9.50 in en and 9,50 € in fr.", KType.String,
+                c => Formats.Currency(c.Num(0), c.Str(1), LocaleArg(c, 2)));
+            p.Command("format_date", "date: date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
+                c => Formats.Date((DateTime)Values.Unwrap(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
+            RegisterHumanFormats(p);
+        }
+
+        private static void RegisterI18nStatements(PackageBuilder p)
+        {
             p.Element(new ElementInfo("locale", "Changes the current locale, which @t() and the @format_ commands use. Without `set`, picks the best available locale from `from` (a list of wishes, such as an Accept-Language header).", ContentKind.Empty,
                 new A("set", K.Template, "The locale, such as fr or en-GB."),
                 new A("from", K.Expression, "Wishes in order, as a list or an Accept-Language header: the best available locale is used."))
@@ -71,16 +84,6 @@ namespace KScript.Runtime
                 tr.Configure(run.Has("folder") ? run.Template("folder") : null, run.Has("default") ? run.Template("default") : null);
                 return null;
             });
-
-            p.Command("format_number", "number, decimals?, locale?", "A number written for the locale: 1,234.5 in en, 1 234,5 in fr.", KType.String,
-                c => Formats.Number(c.Num(0), c.Has(1, "decimals") && c.Arg(1, "decimals") != null ? c.Int(1) : null, LocaleArg(c, 2)));
-            p.Command("format_percent", "fraction, decimals?, locale?", "A fraction as a percentage for the locale: 0.25 is 25%.", KType.String,
-                c => Formats.Percent(c.Num(0), c.Int(1, 0), LocaleArg(c, 2)));
-            p.Command("format_currency", "amount, currency, locale?", "An amount of money for the locale: @format_currency(9.5, 'EUR') is €9.50 in en and 9,50 € in fr.", KType.String,
-                c => Formats.Currency(c.Num(0), c.Str(1), LocaleArg(c, 2)));
-            p.Command("format_date", "date: date, style?, locale?", "A date for the locale. style: short, medium (the default), long, full, time, datetime, or a pattern such as 'd MMMM yyyy'.", KType.String,
-                c => Formats.Date((DateTime)Values.Unwrap(c.Need(0)), c.Arg(1, "style") is object s ? Values.ToStr(s) : null, LocaleArg(c, 2)));
-            RegisterHumanFormats(p);
         }
 
         private static string LocaleArg(CallContext c, int i) =>
