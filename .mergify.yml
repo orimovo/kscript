@@ -19,6 +19,13 @@ queue_rules:
       - -conflict
       - label!=do-not-merge
       - check-success=PR check
+      # A `merge-last` pull request, and every release (release/... branch), waits until no other pull request is
+      # open: merge-last.yml passes its `Merge last` status then.
+      - or:
+          - and:
+              - label!=merge-last
+              - -head~=^release/
+          - check-success=Merge last
     merge_conditions:
       - check-success=Train result
     merge_method: squash
