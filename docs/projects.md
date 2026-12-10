@@ -153,6 +153,8 @@ The volume outlives the container, so users, sessions and stored files stay when
 
 Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, behind Caddy, which answers HTTPS on the site's domain and gets and renews its certificate. It installs the providers it uses: `docker`, `server`, `caddy`, `postgres` or `mysql` when `kscript.json` connects to one of those, with `backups`, which dumps that database before each deploy and every day and keeps the newest seven (see [Backing up the database](environments.md#backing-up-the-database)), and `rustfs` when its [bucket](storage.md#buckets-on-s3-and-minio) is on the project's own machine. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
 
+`--redis` or `--valkey` adds a [Redis or Valkey server](redis.md) beside the site, which keeps the cache, the queue and the sessions, so they are shared and outlive a deploy.
+
 ```sh
 kscript make project shop --template api --db postgres --deploy -n
 cd shop
@@ -222,6 +224,7 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 | `DEPLOY_KNOWN_HOSTS` | The server's host key, as `ssh-keyscan` prints it |
 | `REGISTRY_USER`, `REGISTRY_TOKEN` | The image registry's login, to push here and pull on the server |
 | `DATABASE_PASSWORD` | The database user's password, with `--db postgres` or `mysql` |
+| `REDIS_PASSWORD`, `VALKEY_PASSWORD` | The password the Redis or Valkey server asks for, with `--redis` or `--valkey` |
 | `S3_SECRET` | The secret of the RustFS server beside the project, when its bucket is on the project's own machine |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The key to a bucket on AWS S3 or another hosted service, when `storage.s3` doesn't hold them |
 
