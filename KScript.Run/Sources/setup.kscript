@@ -64,8 +64,8 @@ type Setup {
   health?: map
 
   /// The processes providers describe, each a map with name, image, package,
-  /// ports, files, command, variables, data, ready, memory, read_only,
-  /// networks and public.
+  /// ports, files, folders, entrypoint, command, variables, data, ready,
+  /// memory, read_only, networks and public.
   services: list = []
 
   /// Where kscript deploy puts the environment: a deploy provider such as
@@ -166,19 +166,23 @@ type Setup {
   /// environment itself). image: is what a container runs; package: is what
   /// must be installed when it runs on the host. files: puts project files
   /// (or, on a server, the deploy folder's) at paths in the container, read
-  /// only. data: is the folder it keeps its data in, which outlives a new
-  /// container; ready: is a command that succeeds once it takes requests, so
-  /// the project starts after it. memory: caps it ('128m'), read_only keeps it
-  /// from writing anywhere but /tmp, networks: names networks made outside
-  /// the project that it joins as well, and public publishes its ports on a
-  /// server too, for a web front that answers the internet (Caddy on 80 and
-  /// 443).
+  /// only. folders: puts folders there that it can write to, such as where it
+  /// leaves backups. entrypoint: is the program a container starts instead of
+  /// its image's own, with command: as its arguments. data: is the folder it
+  /// keeps its data in, which outlives a new container; ready: is a command
+  /// that succeeds once it takes requests, so the project starts after it.
+  /// memory: caps it ('128m'), read_only keeps it from writing anywhere but
+  /// /tmp, networks: names networks made outside the project that it joins as
+  /// well, and public publishes its ports on a server too, for a web front that
+  /// answers the internet (Caddy on 80 and 443).
   fn service(
     name: string,
     image: string? = null,
     package: string? = null,
     ports: list = [],
     files: map = {},
+    folders: map = {},
+    entrypoint: string? = null,
     command: string? = null,
     variables: map = {},
     data: string? = null,
@@ -194,6 +198,8 @@ type Setup {
       package: $package,
       ports: $ports,
       files: $files,
+      folders: $folders,
+      entrypoint: $entrypoint,
       command: $command,
       variables: $variables,
       data: $data,

@@ -697,6 +697,7 @@ namespace KScript.Language.Analysis
                     Report(TrimmedSpan(nameAttr.Value), DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, $"The field '{name}' is listed twice.");
                 }
             }
+            CheckFieldsNamedLikeMethods(e, seen);
             bool hasMembers = seen.Count > 0 || e.GetAttribute("path") != null || e.GetAttribute("with") != null || e.GetAttribute("extends") != null
                 || (IsModelElement(e) && IsModelMixin(e))
                 || ((IsKScriptElementName(e, "type") || IsModelElement(e)) && e.ChildElements.Any(c => IsKScriptElementName(c, "fn")));
@@ -1012,6 +1013,35 @@ namespace KScript.Language.Analysis
                         result.References.Add(new SymbolReference(symbol, with.Value.ToSource(new TextSpan(at, bare.Length)), false, false));
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// A method with the name of one of the type's own fields: the runtime refuses the type ("has a field and a method
+        /// both called"), unless a type it extends declares the field, so <c>kscript check</c> says so first.
+        /// </summary>
+        private void CheckFieldsNamedLikeMethods(MarkupElement type, HashSet<string> fields)
+        {
+            if (fields.Count == 0) return;
+            var inherited = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string baseName in WithNames(type))
+            {
+                MarkupElement baseElement = TypeElementNamed(TypeInference.WithoutTypeArguments(baseName));
+                if (baseElement == null) continue;
+                foreach (MarkupElement field in baseElement.ChildElements.Where(c => IsKScriptElementName(c, "field")))
+                {
+                    string name = field.GetAttributeValue("name")?.Trim().TrimEnd('?').TrimEnd();
+                    if (!string.IsNullOrEmpty(name)) inherited.Add(name);
+                }
+            }
+            string typeName = type.GetAttributeValue("name")?.Trim();
+            foreach (MarkupElement fn in FnChildren(type))
+            {
+                MarkupAttribute nameAttr = fn.GetAttribute("name");
+                string name = nameAttr?.ValueText?.Trim().TrimStart('@');
+                if (string.IsNullOrEmpty(name) || !fields.Contains(name) || inherited.Contains(name)) continue;
+                Report(TrimmedSpan(nameAttr.Value), DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration,
+                    $"{typeName} has a field and a method both called '{name}'. Rename one of them.");
             }
         }
 

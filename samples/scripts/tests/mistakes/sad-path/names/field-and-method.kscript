@@ -1,0 +1,10 @@
+// expect check: error KS4004 at 8:6: Job has a field and a method both called 'scheduled'. Rename one of them.
+// expect run: Syntax at 4:1: Job has a field and a method both called 'scheduled'.
+
+type Job {
+  scheduled: bool = true
+
+  /// What runs: a field already has this name.
+  fn scheduled(): string => 'nightly'
+}
+echo Job().scheduled

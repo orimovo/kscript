@@ -496,7 +496,7 @@ public class ScaffolderTests
         Assert.Contains("kscript make deploy", Make(web, "deploy", "--help").Out);
         var dry = Make(web, "deploy", "--dry-run").Out;
         Assert.Contains("Would create environments/production.kscript", dry);
-        Assert.Contains("Would install the providers it uses: docker, server, mysql", dry);
+        Assert.Contains("Would install the providers it uses: docker, server, mysql, backups", dry);
         Assert.False(File.Exists(Path.Combine(site.Root, "environments", "production.kscript")));
 
         var made = Make(web, "deploy");
@@ -510,11 +510,13 @@ public class ScaffolderTests
         Assert.Contains("->check(path: '/_health')", environment);
         Assert.Contains("->deploy(to: Server(", environment);
         Assert.Matches(@"folder: '/opt/[a-z0-9-]+',", environment);
-        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD'))", environment);
+        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD')),\n      Backups\n", environment);
+        Assert.Contains("/// MySQL is backed up before each deploy and every day", environment);
         Assert.Contains("'DATABASE_PASSWORD'", environment);
         Assert.DoesNotContain("Dockerfile", string.Join(" ", Directory.GetFiles(site.Root)));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "server", "server.kscript")));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "mysql", "mysql.kscript")));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "backups", "backups.kscript")));
 
         // There already: replaced only with --force.
         File.WriteAllText(Path.Combine(site.Root, "environments", "production.kscript"), "mine");
