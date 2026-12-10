@@ -1,0 +1,90 @@
+name: Native x64 startup profile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/profile-x64-*']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Startup stages (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64,   os: ubuntu-24.04 }
+          - { rid: osx-x64,     os: macos-15-intel }
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+      RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cpu-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+      - name: Build PHP CLI from the release tarball
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | shasum -a 256 -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+
+      - name: Build unchanged release and instrumented release
+        run: |
+          test "$(dotnet --version)" = '10.0.405'
+          test "$(php -n -r 'echo PHP_VERSION;')" = '8.3.37'
+          test "$(uname -m)" = 'x86_64'
+          version=$(tr -d '\r\n' < VERSION)
+          publish=(-c Release -r "$RID" -p:PublishAot=true -p:DebugType=none -p:StripSymbols=true "-p:Version=$version")
+          dotnet publish KScriptLean/KScriptLean.csproj "${publish[@]}" -o "$RUNNER_TEMP/cpu-release"
+          python benchmarks/x64-profile/instrument.py
+          dotnet publish KScriptLean/KScriptLean.csproj "${publish[@]}" -o "$RUNNER_TEMP/cpu-probe"
+          cc -O2 benchmarks/x64-profile/native.c -o "$RUNNER_TEMP/native-probe"
+
+      - name: Profile startup on this host
+        run: |
+          mkdir startup-profile
+          python benchmarks/x64-profile/run.py --release "$RUNNER_TEMP/cpu-release/KScriptLean" \
+            --probe "$RUNNER_TEMP/cpu-probe/KScriptLean" --native "$RUNNER_TEMP/native-probe" \
+            --report startup-profile/rounds.json | tee startup-profile/summary.txt
+          cat startup-profile/summary.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Inspect native images
+        run: |
+          for label in release probe; do
+            binary="$RUNNER_TEMP/cpu-$label/KScriptLean"
+            if [[ "$RID" == linux-* ]]; then
+              readelf -W -l -S -d "$binary" > "startup-profile/$label-image.txt"
+              readelf -W -r "$binary" | awk '/R_X86_64_/ {counts[$3]++} END {for (k in counts) print k, counts[k]}' >> "startup-profile/$label-image.txt"
+            else
+              otool -lL "$binary" > "startup-profile/$label-image.txt"
+            fi
+            { file "$binary"; wc -c "$binary"; shasum -a 256 "$binary"; } >> "startup-profile/$label-image.txt"
+          done
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: startup-profile-${{ matrix.rid }}
+          path: startup-profile/
+          if-no-files-found: warn
