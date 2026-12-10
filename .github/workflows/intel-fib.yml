@@ -1,0 +1,73 @@
+name: Intel Mac Fibonacci timing
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/intel-fib-*']
+permissions:
+  contents: read
+jobs:
+  intel-fib:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cpu-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+      - name: Build the ordinary release and single-threaded C control
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(dotnet --version)" = 10.0.405
+          test "$(node --version)" = v24.17.0
+          test "$(python --version)" = 'Python 3.15.2'
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r osx-x64 -p:PublishAot=true \
+            -p:Version=0.68.0 -p:DebugType=none -p:StripSymbols=true -o "$RUNNER_TEMP/fib-release"
+          cc -O2 -DCONTROL benchmarks/intel-fib/native.c -o "$RUNNER_TEMP/fib-control"
+      - name: Compare normal processes across parent wait and output modes
+        run: |
+          mkdir fib-normal
+          sysctl hw.model machdep.cpu.brand_string hw.logicalcpu hw.physicalcpu hw.memsize > fib-normal/host.txt
+          python benchmarks/intel-fib/run.py --cli "$RUNNER_TEMP/fib-release/KScriptLean" \
+            --control "$RUNNER_TEMP/fib-control" --runs 101 --report fib-normal/rounds.json | tee fib-normal/summary.txt
+          cat fib-normal/summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: intel-fib-normal
+          path: fib-normal/
+      - name: Build diagnostic copies with per-process phase marks
+        run: |
+          node_headers=$(dirname "$(dirname "$(command -v node)")")/include/node
+          cc -O2 -dynamiclib benchmarks/intel-fib/native.c -o "$RUNNER_TEMP/libfibphase.dylib"
+          cc -O2 -DNODE_PHASE -bundle -undefined dynamic_lookup -I"$node_headers" \
+            benchmarks/intel-fib/native.c -o "$RUNNER_TEMP/fibphase.node"
+          python benchmarks/intel-fib/instrument.py "$RUNNER_TEMP/libfibphase.dylib"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r osx-x64 -p:PublishAot=true \
+            -p:Version=0.68.0 -p:DebugType=none -p:StripSymbols=true -o "$RUNNER_TEMP/fib-marked"
+      - name: Compare main, worker entry, execution, completion and shutdown
+        run: |
+          mkdir fib-phases
+          python benchmarks/intel-fib/run.py --cli "$RUNNER_TEMP/fib-marked/KScriptLean" \
+            --addon "$RUNNER_TEMP/fibphase.node" --control "$RUNNER_TEMP/fib-control" \
+            --runs 101 --report fib-phases/rounds.json | tee fib-phases/summary.txt
+          cat fib-phases/summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: intel-fib-phases
+          path: fib-phases/
