@@ -1,0 +1,21 @@
+{
+"HoJ_OBN6g4kwUnvkH0wSsK":"<code>filterable</code> <span class=\"opt\">省略可</span>",
+"KCYaEVPlSC449hhagHpe2f":"<a href=\"../reference/methods/search_query.html\">search_query</a> 値に対して: <a href=\"../reference/methods/search_query.html#m-where\"><code>-&gt;where()</code></a>、<a href=\"../reference/methods/search_query.html#m-where-not\"><code>-&gt;where_not()</code></a>、<a href=\"../reference/methods/search_query.html#m-order-by\"><code>-&gt;order_by()</code></a>、<a href=\"../reference/methods/search_query.html#m-limit\"><code>-&gt;limit()</code></a>、<a href=\"../reference/methods/search_query.html#m-offset\"><code>-&gt;offset()</code></a>、<a href=\"../reference/methods/search_query.html#m-get\"><code>-&gt;get()</code></a>、<a href=\"../reference/methods/search_query.html#m-first\"><code>-&gt;first()</code></a>、<a href=\"../reference/methods/search_query.html#m-count\"><code>-&gt;count()</code></a>、<a href=\"../reference/methods/search_query.html#m-paginate\"><code>-&gt;paginate()</code></a>",
+"PxznsezMgu3psYTbZphfwD":"KScript.Search",
+"QxgJEXuUqRTctX9tPUIc1a":"全文検索です。保存に合わせて同期される検索可能なモデルと、独自のインデックスを扱えます。Meilisearch、データベース、メモリの各ドライバーがあります。",
+"RELl8uMANN70DgCOnBkhtv":"<code>searchable</code> <span class=\"opt\">省略可</span>",
+"RWxc2pRt5LJmFzcJulySLa":"引数には名前を付けられます: <code>@search(…, key: …, searchable: …)</code>。",
+"S9kw7XU4UmEHqMSAVPw3ao":"<a class=\"prev\" href=\"../reference/cache.html\"><span>前へ</span>KScript.Cache</a><a class=\"next\" href=\"../reference/run.html\"><span>次へ</span>KScript.Run</a>",
+"Sfj6wQYbevHcr5T-6G6pZw":"<code>sortable</code> <span class=\"opt\">省略可</span>",
+"Sul9CkAjam-rCW1ZqgXYZ1":"検索インデックスです。@search('books') は、自分で追加するドキュメントのインデックスで、それぞれを識別するフィールド（デフォルトは key、id）と、検索、フィルター、並べ替えに使うフィールドを指定します。@search(Book) は検索可能なモデルのインデックスで、レコードの保存に合わせて同期されます。ドキュメントの保存先は、設定の search.driver で決まります: meilisearch、database（デフォルト）、memory のいずれかです。",
+"T58mrtNU4FRZPSaDYFWCWN":"<a href=\"#cmd-search\">@search</a>",
+"UhpLpvaliYd90CpWPAG3lP":"<a href=\"#commands\">1個のコマンド</a><a href=\"#methods\">16個のメソッド</a>",
+"aH6U_XoLxdXmxLv3Zx455c":"<a href=\"../reference/models.html#decl-searchable\"><code>Searchable</code></a>、ミックスイン: モデルのレコードを検索インデックスに保持します。レコードを保存するとインデックスに追加または更新され、削除すると取り除かれます。Book-&gt;search('dune') は、レコードに含まれる単語でレコードを探します。…",
+"giCmKU7J4jnCycxnhHso18":"<a class=\"anchor\" href=\"#cmd-search\">#</a><code>@<span class=\"name\">search</span>(<span class=\"param\">index</span>, <span class=\"param\">key?: string</span>, <span class=\"param\">searchable?: string[]</span>, <span class=\"param\">filterable?: string[]</span>, <span class=\"param\">sortable?: string[]</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/search_index.html\">search_index</a></span>",
+"kDOEmpRDD50Ry3CXpa8k-R":"<a href=\"../reference/search.html\" aria-current=\"page\">KScript.Search</a>",
+"nYrpg9HKO3j182ssWSZrdZ":"KScript.Search · KScript ドキュメント",
+"nhD5JDKY2haG4BPQVWaJuy":"全文検索です。保存に合わせて同期される検索可能なモデルと、独自のインデックスを扱えます。Meilisearch、データベース、メモリの各ドライバーがあります。",
+"qyQHZzyjxBo1kQpuEXBjed":"<a href=\"../reference/methods/search_index.html\">search_index</a> 値に対して: <a href=\"../reference/methods/search_index.html#m-search\"><code>-&gt;search()</code></a>、<a href=\"../reference/methods/search_index.html#m-add\"><code>-&gt;add()</code></a>、<a href=\"../reference/methods/search_index.html#m-remove\"><code>-&gt;remove()</code></a>、<a href=\"../reference/methods/search_index.html#m-clear\"><code>-&gt;clear()</code></a>、<a href=\"../reference/methods/search_index.html#m-import\"><code>-&gt;import()</code></a>、<a href=\"../reference/methods/search_index.html#m-count\"><code>-&gt;count()</code></a>",
+"vkpv_EdJ-esDxXtbzBltrB":"<a href=\"../reference/methods/model.html\">model</a> 値に対して: <a href=\"../reference/methods/model.html#m-search\"><code>-&gt;search()</code></a>",
+"yiC0puzKrUdazZgjzCP32W":"KScript.Search には、KScript で書かれた次のものが付属しています。"
+}

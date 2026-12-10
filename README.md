@@ -214,6 +214,7 @@ import "lib/strings.kscript" // your own functions
 | `KScript.Data` | Models with relations, a query builder, transactions, safe raw SQL and migrations, on SQLite, Postgres, MySQL and MariaDB |
 | `KScript.Auth` | Accounts, passwords, passkeys, sessions, CSRF protection and API tokens |
 | `KScript.Run` | Run environments: where and how a project runs, with providers, `kscript env` and `kscript run --plan` |
+| `KScript.Search` | Full-text search: searchable models, `@search()` indexes, database/memory/Meilisearch drivers and `kscript search` |
 | `KScript.Queue` | Background jobs with retries, failed jobs, chains, and `kscript worker` to run them |
 | `KScript.Mail` | Email over SMTP, to the log or to a fake, now or queued |
 | `KScript.Document` | Papers, reports, letters and invoices with LaTeX maths, tables and citations, saved as PDF, Word, LaTeX, Markdown or HTML |

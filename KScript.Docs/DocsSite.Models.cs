@@ -58,6 +58,9 @@ namespace KScript.Docs
             ["hidden"] = "model Account(hidden: [password]) {\n  email: email\n  password: password\n}",
             ["guarded"] = "model Member(guarded: [role]) {\n  email: email\n  role: string = 'member'\n}",
             ["extra"] = "model Event(extra: keep) {\n  name: string\n}",
+            ["searchable"] = "import KScript.Search\n\nmodel Book(searchable: [title, author]) extends Searchable {\n  title: string\n  author: string\n}",
+            ["filterable"] = "import KScript.Search\n\nmodel Book(filterable: [genre, year]) extends Searchable {\n  title: string\n  genre: string\n  year: int\n}",
+            ["sortable"] = "import KScript.Search\n\nmodel Book(sortable: [year]) extends Searchable {\n  title: string\n  year: int\n}",
         };
 
         /// <summary>The tables KScript makes and keeps for itself in a project's database, and what writes them.</summary>

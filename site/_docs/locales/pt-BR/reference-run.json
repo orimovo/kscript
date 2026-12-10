@@ -11,6 +11,7 @@
 "GT0FE--KwINGPhSl9NPx9A":"<a href=\"../reference/models.html#decl-provider\"><code>Provider</code></a>, um tipo: O que todo provedor é: um tipo que adiciona o que ele traz (um serviço, configurações, variáveis) ao setup de um ambiente. Escreva um como type Varnish extends Provider { fn provide(setup…",
 "Hdprl2EGqQ7VjXffFAfHRn":"<code>program</code> <span class=\"req\">obrigatório</span>",
 "M0AxViljz7v93pQ29l38z0":"<a href=\"../reference/run.html\" aria-current=\"page\">KScript.Run</a>",
+"M9hwnt1CFHH7sgbIvu2X2-":"<a class=\"prev\" href=\"../reference/search.html\"><span>Anterior</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>Próximo</span>KScript.Queue</a>",
 "Q-aaEO4U53mg95JUFHgLzH":"KScript.Run inclui estes, escritos em KScript:",
 "RLQ48RF8n8hKVl7uzvgti-":"Executa outro programa e espera por ele: @run('git', args: ['status']). A saída vai para o terminal enquanto ele roda; capture a guarda em vez disso, em .output (e .errors). Um programa que falha (código de saída diferente de 0) interrompe o script com a saída dele, a menos que allow_failure. folder: é onde ele roda (por padrão, a pasta do script), variables: adiciona variáveis de ambiente e input: é escrito nele. Retorna { code, output, errors }. Não é permitido em páginas, que não podem executar programas.",
 "SEnREz2MQ5bl1FHjnQ8uUN":"<a href=\"#elements\">1 <span class=\"f-xml\">elemento</span><span class=\"f-ks\">instrução</span></a><a href=\"#commands\">1 comando</a>",

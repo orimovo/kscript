@@ -546,6 +546,7 @@ namespace KScript.Runtime
             ("KScript.Document", "KScript.Documents.DocumentPackage, KScript.Document", "Scientific and professional documents (papers, reports, letters, invoices) with LaTeX maths, citations and tables, saved as PDF, Word, LaTeX, Markdown or HTML."),
             ("KScript.Data", "KScript.Data.DataPackage, KScript.Data", "Databases: models, a query builder, transactions and raw SQL, on SQLite, Postgres, MySQL and MariaDB."),
             ("KScript.Cache", "KScript.Caching.CachePackage, KScript.Cache", "A cache of values by key, with time limits: in memory, or in files in the app's cache folder."),
+            ("KScript.Search", "KScript.Searching.SearchPackage, KScript.Search", "Full-text search: searchable models kept in step as they are saved, and indexes of your own, with Meilisearch, database and memory drivers."),
             ("KScript.Run", "KScript.Running.RunPackage, KScript.Run", "Run environments: where and how a project runs (here, in Docker, as a service), the providers that come with it, deploying, and @run() for other programs."),
             ("KScript.Queue", "KScript.Queueing.QueuePackage, KScript.Queue", "Queued jobs: job declarations, dispatch, retries with backoff, failed jobs, and the worker that runs them."),
             ("KScript.Mail", "KScript.Mail.MailPackage, KScript.Mail", "Email: @send_mail over SMTP, to the log or to a fake, now or on a queue, with HTML, text or a view, and @fake_mail for tests."),
@@ -670,6 +671,7 @@ namespace KScript.Runtime
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Storage.StoragePackage", "KScript.Storage")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Caching.CachePackage", "KScript.Cache")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Data.DataPackage", "KScript.Data")]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Searching.SearchPackage", "KScript.Search")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Running.RunPackage", "KScript.Run")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Queueing.QueuePackage", "KScript.Queue")]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, "KScript.Mail.MailPackage", "KScript.Mail")]

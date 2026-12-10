@@ -116,7 +116,6 @@
 "Z_cnqZTaWEp5psZ1icemi6":"Primera prioridad: descubrimiento de rutas y páginas",
 "ZcWbVk_iOu1MGCMhjjfYQl":"Reserva una clave en una sola operación y especifica la garantía tanto para el almacenamiento en memoria como en archivos.",
 "_Vy_p3ZlYw6oFz4rQ4Ya6h":"<a href=\"#collections-and-text\">Colecciones y texto</a>",
-"_jimP5lIjWObnCj8M_tMSV":"Pruebas",
 "_s1CBw6KvQz8HSX2liaik2":"<code>kscript routes -v</code> imprime las rutas HTTP declaradas y sus ubicaciones en el código. <code>@route(name, ...)</code> construye una ruta a partir de un nombre de ruta conocido. La exportación de OpenAPI describe las rutas de la API seleccionadas por su configuración. Antes de <code>@routes()</code>, los scripts tenían que reunir esas fuentes por separado. Esto dificulta crear un mapa del sitio, generar la navegación, comprobar enlaces o probar la forma de la tabla de rutas de un proyecto. Consulta la <a href=\"../guide/http.html\">guía de HTTP</a>, la <a href=\"../guide/web.html\">guía web</a> y la <a href=\"https://github.com/orimovo/kscript/blob/master/KScript.Http/HttpServer.cs\">implementación del listado de rutas</a>.",
 "_utpeww2Irwsjd2iutlq4k":"Por defecto, incluye ambos tipos. Admite <code>kind: page</code> y <code>kind: http</code> para que los scripts puedan pedir uno solo. Los sitios sin archivos de rutas explícitos siguen devolviendo sus páginas basadas en archivos.",
 "_wTcFWHaRH9NpmesDs7_DU":"<a href=\"#type-arguments-and-constraints\">Argumentos de tipo y restricciones</a>",

@@ -32,6 +32,27 @@ public sealed class LanguageCoreAuditTests : IDisposable
     }
 
     [Fact]
+    public void A_chain_on_a_new_value_carries_on_onto_the_next_line()
+    {
+        // The formatter wraps a long Type(...)->method() this way, so the parser has to read it as one statement.
+        string code = """
+            type Crate {
+              size: int = 1
+              fn show(label: string) {
+                echo "{$label} {.size}"
+              }
+            }
+            Crate(size: 2)->show('one')
+            Crate(size: 3)
+              ->show('two')
+            Crate(size: 4)
+              // a note between the call and its method
+              ->show('three')
+            """;
+        Assert.Equal(new[] { "one 2", "two 3", "three 4" }, Run(code).Trim().Split('\n'));
+    }
+
+    [Fact]
     public void A_type_named_like_a_built_in_error_makes_the_type()
     {
         string code = """
