@@ -12,7 +12,14 @@ namespace KScript.Pages
     internal sealed class BatchedLog : TextWriter
     {
         private readonly TextWriter target;
-        private readonly System.Collections.Concurrent.ConcurrentQueue<string> lines = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Entry> lines = new();
+
+        /// <summary>A queued line: written text, or a request whose line is made when the batch is written.</summary>
+        private readonly record struct Entry(string Text, string Time, string Method, string Path, string Query, long Took, int Status);
+
+        // How request lines are laid out (see PageServer.AppendRequestLine): styled or not, and how wide.
+        private bool styled;
+        private int width = 80;
         private readonly Timer timer;
         private int writing;
 
@@ -30,11 +37,22 @@ namespace KScript.Pages
 
         public override Encoding Encoding => target.Encoding;
 
-        public override void WriteLine(string value) => lines.Enqueue(value ?? string.Empty);
+        /// <summary>How request lines are laid out: as the terminal's other lines are, styled or not, at its width.</summary>
+        public void LayOut(bool styled, int width)
+        {
+            this.styled = styled;
+            this.width = width;
+        }
 
-        public override void Write(char value) => lines.Enqueue(value.ToString());
+        /// <summary>A request that ended: its line is made with the batch, away from the thread that answered it.</summary>
+        public void Request(string time, string method, string path, string query, long took, int status) =>
+            lines.Enqueue(new Entry(null, time, method, path ?? string.Empty, query ?? string.Empty, took, status));
 
-        public override void Write(string value) => lines.Enqueue(value ?? string.Empty);
+        public override void WriteLine(string value) => lines.Enqueue(new Entry(value ?? string.Empty, null, null, null, null, 0, 0));
+
+        public override void Write(char value) => lines.Enqueue(new Entry(value.ToString(), null, null, null, null, 0, 0));
+
+        public override void Write(string value) => lines.Enqueue(new Entry(value ?? string.Empty, null, null, null, null, 0, 0));
 
         /// <summary>Writes what is queued. One flush at a time; another caller returns at once.</summary>
         public override void Flush()
@@ -46,7 +64,13 @@ namespace KScript.Pages
                 while (!lines.IsEmpty)
                 {
                     // In pieces of about 16 KB, each one write.
-                    while (batch.Length < 16 * 1024 && lines.TryDequeue(out string line)) batch.Append(line).Append(target.NewLine);
+                    while (batch.Length < 16 * 1024 && lines.TryDequeue(out Entry line))
+                    {
+                        if (line.Text != null) batch.Append(line.Text);
+                        else PageServer.AppendRequestLine(batch, styled, width, line.Time, line.Method,
+                            PageServer.LogText(line.Query.Length == 0 ? line.Path : line.Path + line.Query), line.Took, line.Status);
+                        batch.Append(target.NewLine);
+                    }
                     target.Write(batch);
                     batch.Clear();
                 }
