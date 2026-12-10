@@ -432,7 +432,9 @@ namespace KScript
             }
             try
             {
-                if (watch && !inDocker) WatchOutputs(root, watching.Token);
+                // A production site serves a release that is never edited where it runs (and is often read-only
+                // to the site's own user), so it keeps no agent docs or other outputs up to date.
+                if (watch && !inDocker && !production) WatchOutputs(root, watching.Token);
                 return KScript.Http.HttpServer.RunAsync(folder ?? ".", project, port ?? 8080, host ?? "localhost", Out, Cancellation,
                     liveReload: watch && liveReload && !production, production: production, environment: environment, https: https).GetAwaiter().GetResult();
             }
