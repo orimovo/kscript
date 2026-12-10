@@ -320,6 +320,7 @@
 "Lbno1UugR-hwg-hB39ispY":"commande de KScript.Terminal",
 "LkhABxoEwToQX456Q38UL0":"Le texte complété à la fin jusqu'à width, ou au début avec start: '7'->pad(3, '0', start) donne 007.",
 "Lrl1yBJGPALZbvyYA5_NXz":" Dans le handle d'une tâche : remet la tâche dans sa file sans consommer une tentative, pour qu'elle s'exécute à nouveau après un certain temps…",
+"LsMJAt5NaIw_teP7DyoqjS":"À 1, kscript serve applique les migrations en attente avant de servir et s'arrête si l'une échoue, comme kscript…",
 "LsxboFn0oRTaHX6-GD4KV6":" Une redirection vers la page d'où vient la requête (son Referer), la réponse habituelle à un formulaire non validé…",
 "LvlMHPulAS7LWDY9CNhDq-":"option de event",
 "M40j6HE0goZ0dblVBqJetZ":" Lit un fichier Markdown : $doc.html, $doc.title, $doc.meta (front matter) et $doc.text. Les chemins relatifs partent du…",

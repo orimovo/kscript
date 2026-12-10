@@ -23,12 +23,10 @@ namespace KScript.Runtime
         public const string Secret = "KSCRIPT_SECRET";
         public const string StorageRoot = "KSCRIPT_STORAGE_ROOT";
         public const string ProjectDataRoot = "KSCRIPT_PROJECT_DATA_ROOT";
-        public const string ServeInDocker = "KSCRIPT_SERVE_IN_DOCKER";
         public const string ServeMigrate = "KSCRIPT_SERVE_MIGRATE";
         public const string Supervisor = "KSCRIPT_SUPERVISOR";
         public const string Supervised = "KSCRIPT_SUPERVISED";
         public const string LiveReload = "KSCRIPT_LIVE_RELOAD";
-        public const string Source = "KSCRIPT_SOURCE";
         public const string Templates = "KSCRIPT_TEMPLATES";
         public const string AiModel = "KSCRIPT_AI_MODEL";
         public const string Repository = "KSCRIPT_REPO";
@@ -107,9 +105,6 @@ namespace KScript.Runtime
             new Variable(ServeLoops, "Serving and Docker", "on Linux, `kscript serve` answers quick requests on one event loop per core",
                 "Set to `0` and `kscript serve` answers every request on the thread pool, as it does on macOS and Windows, instead of on its event loops. Requests that wait on a database server or another site move to the thread pool by themselves, so this is only for comparing the two.",
                 "KSCRIPT_SERVE_LOOPS=0 kscript serve", "/guide/web"),
-            new Variable(ServeInDocker, "Serving and Docker", "`kscript serve` hands over to Docker when the project has a Compose file",
-                "Tells `kscript serve` it is already inside a container, so it starts the web server instead of handing over to Docker. The Dockerfiles `kscript make docker` writes set it. Set it yourself in a custom image that runs `kscript serve`.",
-                "docker run -e KSCRIPT_SERVE_IN_DOCKER=1 my-app kscript serve", "/guide/projects"),
             new Variable(Supervisor, "Serving and Docker", "not set",
                 "Set by `kscript serve` for the small process it becomes in production, which starts the site in a child process and starts it again if it crashes (`serve.restart`). You don't set it.",
                 "kscript serve --env production", "/guide/http#staying-up"),
@@ -117,15 +112,11 @@ namespace KScript.Runtime
                 "Set by `kscript serve` for the site it starts and looks after: `1` the first time, `restart` after a crash, when migrations aren't applied again. You don't set it.",
                 "kscript serve --env production", "/guide/http#staying-up"),
             new Variable(ServeMigrate, "Serving and Docker", "migrations are left to `kscript db migrate`",
-                "Set to `1` and `kscript serve` applies pending migrations before it serves, and stops if one fails. `kscript serve --docker` sets it in the container, so you don't need to.",
+                "Set to `1` and `kscript serve` applies pending migrations before it serves, and stops if one fails, as `kscript serve --migrate` does: for a container whose command you can't change.",
                 "KSCRIPT_SERVE_MIGRATE=1 kscript serve", "/guide/projects"),
             new Variable(LiveReload, "Serving and Docker", "on",
-                "Set to `0` to turn off live reload in `kscript serve`, as `--no-reload` does, so open pages aren't refreshed when a file changes. `kscript serve --docker --no-reload` passes it into the container.",
+                "Set to `0` to turn off live reload in `kscript serve`, as `--no-reload` does, so open pages aren't refreshed when a file changes.",
                 "KSCRIPT_LIVE_RELOAD=0 kscript serve", "/guide/web"),
-            new Variable(Source, "Serving and Docker", "the released KScript source",
-                "The KScript checkout the Docker files `kscript make docker` writes build from, for an unpublished or modified runtime. It is read by `docker compose`, not by kscript.",
-                "KSCRIPT_SOURCE=/absolute/path/to/kscript docker compose up --build", "/guide/projects"),
-
             new Variable(StorageRoot, "Projects and data", "each app's usual folders for this computer",
                 "Moves every app's folders to `<root>/<app>/<kind>`, such as `<root>/notes/data`: KScript.Auth's users and sessions, `@storage()` files and the file cache. It needs an absolute path. It is handy for tests, portable installs and containers.",
                 "KSCRIPT_STORAGE_ROOT=/var/lib/kscript/storage kscript serve", "/guide/storage"),
