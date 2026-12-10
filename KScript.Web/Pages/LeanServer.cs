@@ -699,7 +699,7 @@ namespace KScript.Pages
                     switch (name)
                     {
                         case "Host":
-                            if (host) return 400;
+                            if (host || !ValidHost(valueBytes)) return 400;
                             host = true;
                             break;
                         case "Content-Length":
@@ -815,6 +815,24 @@ namespace KScript.Pages
                 return path != null;
             }
 
+            /// <summary>
+            /// A Host header as RFC 3986 lets one be written (a name, an IPv4 or bracketed IPv6 address, then perhaps a
+            /// port): only the characters those use. A host with a slash, an @ or a space could make a link the site
+            /// builds from it (a redirect, a password-reset address) point somewhere else.
+            /// </summary>
+            internal static bool ValidHost(ReadOnlySpan<byte> host)
+            {
+                foreach (byte b in host)
+                {
+                    bool ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+                              || b is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~' or (byte)'!' or (byte)'$' or (byte)'&'
+                                  or (byte)'\'' or (byte)'(' or (byte)')' or (byte)'*' or (byte)'+' or (byte)',' or (byte)';'
+                                  or (byte)'=' or (byte)'%' or (byte)':' or (byte)'[' or (byte)']';
+                    if (!ok) return false;
+                }
+                return true;
+            }
+
             private static string DecodePath(ReadOnlySpan<byte> raw)
             {
                 bool plain = raw.IndexOf((byte)'%') < 0 && raw.IndexOf("/."u8) < 0;
@@ -828,6 +846,8 @@ namespace KScript.Pages
                     if (b == '%' && i + 2 < raw.Length && Hex(raw[i + 1]) is int high && Hex(raw[i + 2]) is int low)
                     {
                         int value = high * 16 + low;
+                        // A NUL in a path is never a name a site means, and some file APIs stop reading at one.
+                        if (value == 0) return null;
                         // An encoded slash stays encoded: it is part of a segment, not between two.
                         if (value == '/') { decoded[length++] = b; continue; }
                         decoded[length++] = (byte)value;
@@ -842,8 +862,8 @@ namespace KScript.Pages
                 }
                 catch (DecoderFallbackException)
                 {
-                    // Not UTF-8 once decoded: the path as sent.
-                    return Encoding.ASCII.GetString(raw);
+                    // Not UTF-8 once decoded: refused (400). The path as sent would still have its dot segments.
+                    return null;
                 }
             }
 
@@ -909,6 +929,9 @@ namespace KScript.Pages
             internal async ValueTask<int> ReadBodyAsync(Memory<byte> destination, CancellationToken cancel)
             {
                 maxBodySizeFixed = true;
+                // No Content-Length and not chunked: the request has no body (RFC 9112 6.3), and whatever follows
+                // the head is the next request. Reading it as chunked would let a request hide another one.
+                if (!HasBody) bodyDone = true;
                 if (bodyDone || destination.Length == 0) return 0;
                 if (contentLength is long declared && declared > maxBodySize)
                     throw TooLarge();
@@ -933,8 +956,8 @@ namespace KScript.Pages
                     else
                     {
                         Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
-                        read = await Read(destination[..want], cancel).ConfigureAwait(false);
-                        Volatile.Write(ref Deadline, 0);
+                        try { read = await Read(destination[..want], cancel).ConfigureAwait(false); }
+                        finally { Volatile.Write(ref Deadline, 0); }
                         if (read == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
                     }
                 }
@@ -988,6 +1011,9 @@ namespace KScript.Pages
                             throw new BadHttpRequestException("Bad chunked request body.", 400);
                     }
                     ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
+                    // A bare CR or LF (or any control character) in the line could end it for one reader and not
+                    // for another: refused, as a proxy in front might frame the body differently.
+                    if (HasControl(sizeLine, allowTab: true)) throw new BadHttpRequestException("Bad chunked request body.", 400);
                     int semicolon = sizeLine.IndexOf((byte)';');
                     ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
                     if (digits.Length == 0 || digits.Length > 15) throw new BadHttpRequestException("Bad chunked request body.", 400);
@@ -1003,15 +1029,19 @@ namespace KScript.Pages
                         chunkLeft = size;
                         continue;
                     }
-                    // The last chunk: trailer lines until an empty one.
+                    // The last chunk: trailer lines until an empty one, 8 KB of them at most, each without control characters.
+                    int trailers = 0;
                     while (true)
                     {
                         int end;
                         while ((end = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                         {
-                            if (filled - consumed > 8192 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
+                            if (filled - consumed > MaxTrailerBytes || await MoreAsync(cancel).ConfigureAwait(false) == 0)
                                 throw new BadHttpRequestException("Bad chunked request body.", 400);
                         }
+                        trailers += end + 2;
+                        if (trailers > MaxTrailerBytes || HasControl(input.AsSpan(consumed, end), allowTab: true))
+                            throw new BadHttpRequestException("Bad chunked request body.", 400);
                         consumed += end + 2;
                         if (end == 0) break;
                     }
@@ -1022,11 +1052,21 @@ namespace KScript.Pages
 
             private async ValueTask<int> MoreAsync(CancellationToken cancel)
             {
-                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
                 cancel.ThrowIfCancellationRequested();
-                int read = await ReceiveAsync().ConfigureAwait(false);
-                Volatile.Write(ref Deadline, 0);
-                return read;
+                Volatile.Write(ref Deadline, Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds);
+                try { return await ReceiveAsync().ConfigureAwait(false); }
+                finally { Volatile.Write(ref Deadline, 0); }
+            }
+
+            /// <summary>The most bytes of trailer lines a chunked body may end with.</summary>
+            internal const int MaxTrailerBytes = 8192;
+
+            // Control characters (CR and LF included), and DEL; a tab too unless allowed (a trailer's value may hold one).
+            private static bool HasControl(ReadOnlySpan<byte> line, bool allowTab = false)
+            {
+                foreach (byte b in line)
+                    if ((b < 0x20 && !(allowTab && b == (byte)'\t')) || b == 0x7F) return true;
+                return false;
             }
 
             /// <summary>Reads what is left of a body nobody read, so the next request can follow; false to close instead.</summary>
