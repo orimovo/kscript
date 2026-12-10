@@ -385,6 +385,66 @@ namespace KScript.Runtime
 
             private readonly ListItemCheck fits = new();
 
+            /// <summary>
+            /// The turns of a loop whose body is this statement alone, from <paramref name="start"/>, once the list is the
+            /// variable's own: what Fast checks of the variable, checked once, then each turn's value, step and item. The
+            /// turn it stopped at; the loop goes on from there the usual way.
+            /// </summary>
+            internal int Turns(ref NumberEnv env, int loopSlot, double first, double every, int start, int total)
+            {
+                Cell[] cells = env.Slots;
+                int slot;
+                try
+                {
+                    slot = Holder(slots, cells);
+                }
+                catch (NumberBail)
+                {
+                    return start;
+                }
+                object held = cells[slot].O;
+                ScopeVariables.OwnedList owned = held as ScopeVariables.OwnedList;
+                List<object> list = held switch
+                {
+                    ScopeVariables.OwnedList { Shared: false } => owned.List,
+                    WritableList own when ReferenceEquals(own.Owner, Ownership.Variable) => own,
+                    _ => null,
+                };
+                if (list == null || slot == loopSlot) return start;
+                object lent = null;
+                string type = null;
+                if (fact >= 0)
+                {
+                    if (cells[fact].O is not Lent { Const: false } borrowed) return start;
+                    lent = borrowed;
+                    type = borrowed.Type;
+                }
+                list.EnsureCapacity((int)Math.Min((long)list.Count + (total - start), Interpreter.MaxJoinedItems));
+                int i = start;
+                try
+                {
+                    for (; i < total; i++)
+                    {
+                        ref Cell cell = ref cells[loopSlot];
+                        if (cell.O != Number) cell.O = Number;
+                        cell.D = first + i * every;
+                        object x = value.Eval(ref env);
+                        // A value that calls a function may have changed what the variables hold: the usual way then.
+                        if (!ReferenceEquals(cells[slot].O, held) || owned is { Shared: true } || lent != null && !ReferenceEquals(cells[fact].O, lent))
+                            return i;
+                        if (type != null && !fits.Fits(type, x, module) || list.Count >= Interpreter.MaxJoinedItems) return i;
+                        Step(interpreter, module, element);
+                        list.Add(x);
+                    }
+                }
+                catch (NumberBail)
+                {
+                    // Thrown before the turn changed anything: the usual way runs it again.
+                    return i;
+                }
+                return total;
+            }
+
             /// <summary>Room for <paramref name="more"/> items in a list the variable owns, before a loop that adds that many.</summary>
             internal void Expect(Cell[] cells, int more)
             {
@@ -413,7 +473,7 @@ namespace KScript.Runtime
         /// </summary>
         private sealed class ListItemCheck
         {
-            // The list type last asked about, and what Scope.AlreadyItem says of it: 1 int[], 2 number[], 3 bool[], 0 anything else.
+            // The list type last asked about, and what Scope.AlreadyItem says of it: 1 int[], 2 number[], 3 bool[], 4 string[], 0 anything else.
             private string seen;
             private int kind;
             private int trusted;
@@ -423,7 +483,7 @@ namespace KScript.Runtime
             {
                 if (!ReferenceEquals(type, seen))
                 {
-                    kind = type switch { "int[]" => 1, "number[]" => 2, "bool[]" => 3, _ => 0 };
+                    kind = type switch { "int[]" => 1, "number[]" => 2, "bool[]" => 3, "string[]" => 4, _ => 0 };
                     seen = type;
                 }
                 // Asked again every so many items, not for each: it reads the clock, which cost a loop of writes more
@@ -440,6 +500,7 @@ namespace KScript.Runtime
                     1 => x is double w && Math.Abs(w) < WholeNumbers.SafeLimit && (long)w == w,
                     2 => x is double d && double.IsFinite(d),
                     3 => x is bool,
+                    4 => x is string,
                     _ => Scope.AlreadyItem(type, x),
                 };
             }
@@ -494,6 +555,8 @@ namespace KScript.Runtime
                     if (i != x || (uint)i >= (uint)items.Length) return t;
                     cell.D = x;
                     Step(interpreter, module, element);
+                    // An item that holds the value already is left alone: a write costs the collector's barrier, and
+                    // a page written while it marks is one it looks at again.
                     items[i] = v;
                 }
                 return total;
@@ -788,7 +851,14 @@ namespace KScript.Runtime
 
         private sealed class ItemTest(TypedItem item) : TestNode
         {
-            public override bool Eval(ref NumberEnv env) => ReadItem(item, ref env) is bool b ? b : Bail() != 0;
+            public override bool Eval(ref NumberEnv env)
+            {
+                object x = ReadItem(item, ref env);
+                // The shared boxes first: nearly every true and false a list holds is one of them.
+                if (ReferenceEquals(x, Boxes.True)) return true;
+                if (ReferenceEquals(x, Boxes.False)) return false;
+                return x is bool b ? b : Bail() != 0;
+            }
         }
 
         private sealed class NotTest(TestNode inner) : TestNode
@@ -1040,10 +1110,15 @@ namespace KScript.Runtime
                 for (; i < total; i++)
                 {
                     if (own.Length != 0) Reset(slots, own);
+                    if (i == 1 && append != null)
+                    {
+                        // The first turn made the list the variable's own: the rest added in one go where they can be.
+                        if (own.Length == 0 && (i = append.Turns(ref env, loopSlot, first, every, 1, total)) == total) break;
+                        append.Expect(slots, total - i);
+                    }
                     ref Cell cell = ref slots[loopSlot];
                     if (cell.O != Number) cell.O = Number;
                     cell.D = first + i * every;
-                    if (i == 1 && append != null) append.Expect(slots, total - 1);
                     int done = typed != null ? typed.Run(ref env) : only != null ? only.Run(ref env) : RunSteps(body, ref env);
                     if (done == Go || done == Continue) continue;
                     if (done == Break) break;

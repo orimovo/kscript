@@ -207,6 +207,70 @@ public class TextMapAndJsonSpeedTests
             "[\"a\",\"b\",\"\",\"c\",\"\"]\n[\"\",\"a\"]\n[\"abc\"]\n[\"a\",\"b\",\"c\"]\n[\"abc\"]\n[\"\"]\n356\n1|b|2.5|true|\n0\na, b\n");
     }
 
+    // A loop of appends adds the rest of its items in one go once the first has made the list the variable's own (see
+    // FastBlocks.AppendStep.Turns), and hands the loop back at the turn whose item a typed list doesn't take, or whose
+    // value changed what the variable holds.
+    [Fact]
+    public void AppendsInALoopStopWhereTheUsualWayWould()
+    {
+        Same("""
+            $a: int[] = []
+            for i in 0..40 {
+              $a += [$i / 2]
+            }
+            echo $a->count() $a[3]
+            """);
+        Same("""
+            $b: int[] = []
+            for i in 0..40 {
+              $b += [$i % 7 == 6 ? 0.5 : $i]
+            }
+            echo $b
+            """);
+        Same("""
+            $words: string[] = []
+            for i in 0..30 {
+              $words += [$i == 25 ? $i : "w{ $i }"]
+            }
+            echo $words->count() $words[24] $words[25]
+            """);
+        Same("""
+            $c = []
+            $d = $c
+            for i in 0..50 {
+              $c += [$i * 2]
+            }
+            echo $c->count() $d->count() $c->sum()
+            """);
+        Same("""
+            $e = [1]
+            for i in 0..20 {
+              $e += [$i]
+              if $i == 10 {
+                $e = []
+              }
+            }
+            echo $e
+            """);
+    }
+
+    // ->split() of a long text makes its list once at its size, and a text that ends in a space is still read as text,
+    // not a number, when a method of it is found.
+    [Fact]
+    public void LongTextsSplitAndAskedForMethodsGiveTheirParts()
+    {
+        Same("""
+            $text = ''
+            for i in 0..2000 {
+              $text += "w{ $i % 10 } "
+            }
+            $parts = $text->split(' ')
+            echo $parts->count() $parts[0] $parts[1999] $parts[2000]->count()
+            echo $text->split('w1 ')->count() $text->split('3')->count()
+            echo ' 12 '->to_int() '7 '->upper() $text->trim()->count()
+            """);
+    }
+
     // $lines += ["{ $i },line { $i }"] in a loop adds the filled-in text in place (see FastBlocks.AppendStep), and
     // ->join() of texts writes them straight into one text; a typed list that doesn't take text goes the usual way.
     [Fact]

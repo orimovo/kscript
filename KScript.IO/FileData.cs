@@ -58,7 +58,7 @@ namespace KScript.IO
         /// </summary>
         public static object Read(CallContext c, string path, int asIndex, bool header)
         {
-            return Decode(c, path, asIndex, header, () => DependencyTrace.ReadText(path), () => DependencyTrace.ReadLines(path), () => DependencyTrace.ReadBytes(path), () =>
+            return Decode(c, path, asIndex, header, () => DependencyTrace.ReadText(path), () => LinesOf(DependencyTrace.ReadText(path)), () => DependencyTrace.ReadBytes(path), () =>
             {
                 if (!File.Exists(path) && !Directory.Exists(path)) throw new KScriptException($"There is no file at '{path}'.", ErrorTypes.FileNotFound);
             });
@@ -77,17 +77,17 @@ namespace KScript.IO
                 using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 return text = reader.ReadToEnd();
             }
-            string[] Lines()
+            List<object> Lines()
             {
                 string all = Text();
-                var lines = new List<string>(all.Split('\n').Select(l => l.EndsWith('\r') ? l[..^1] : l));
-                if (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
-                return lines.ToArray();
+                var lines = new List<object>(all.Split('\n').Select(l => l.EndsWith('\r') ? l[..^1] : l));
+                if (lines.Count > 0 && ((string)lines[^1]).Length == 0) lines.RemoveAt(lines.Count - 1);
+                return lines;
             }
             return Decode(c, name, asIndex, header, Text, Lines, () => bytes, null);
         }
 
-        private static object Decode(CallContext c, string path, int asIndex, bool header, Func<string> text, Func<string[]> lines, Func<byte[]> bytes, Action exists)
+        private static object Decode(CallContext c, string path, int asIndex, bool header, Func<string> text, Func<List<object>> lines, Func<byte[]> bytes, Action exists)
         {
             object given = c.Has(asIndex) ? c.Arg(asIndex, "as") : null;
             string format = FormatNamed(given, ReadFormats);
@@ -100,7 +100,7 @@ namespace KScript.IO
             exists?.Invoke();
             object data = format switch
             {
-                "lines" => lines().Cast<object>().ToList(),
+                "lines" => lines(),
                 "json" => Values.ParseJson(text()),
                 "yaml" => Yaml.Parse(text(), Path.GetFileName(path)),
                 "csv" => Csv.Read(c, new StringReader(text()), header),
@@ -109,6 +109,30 @@ namespace KScript.IO
                 _ => text(),
             };
             return typed ? Shapes.MapJson(c, data, asIndex) : data;
+        }
+
+        /// <summary>
+        /// The lines of a file's text as File.ReadAllLines splits them (at \r\n, \n or \r, with no line after a last
+        /// line break), straight into the list a script is given.
+        /// </summary>
+        internal static List<object> LinesOf(string text)
+        {
+            var lines = new List<object>(text.AsSpan().Count('\n') + 1);
+            ReadOnlySpan<char> rest = text;
+            int at = 0;
+            while (at < text.Length)
+            {
+                int end = rest[at..].IndexOfAny('\n', '\r');
+                if (end < 0)
+                {
+                    lines.Add(text[at..]);
+                    break;
+                }
+                lines.Add(text.Substring(at, end));
+                at += end;
+                at += text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n' ? 2 : 1;
+            }
+            return lines;
         }
 
         private static ScriptMap Env(CallContext c, string text, string path)

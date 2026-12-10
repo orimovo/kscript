@@ -73,12 +73,26 @@ namespace KScript.Runtime
         {
             // As string.Split: no separator, or an empty one, leaves the text whole.
             if (string.IsNullOrEmpty(by)) return new List<object>(1) { text };
-            var items = new List<object>();
+            // A long text's parts counted first, so the list is made once at its size: grown as it filled, each larger
+            // array of a big list is a large object, and making one can start a collection of the whole heap.
+            var items = new List<object>(text.Length < 256 ? 4 : text.AsSpan().Count(by.AsSpan()) + 1);
             int start = 0, at;
-            while ((at = text.IndexOf(by, start, StringComparison.Ordinal)) >= 0)
+            if (by.Length == 1)
             {
-                items.Add(text.Substring(start, at - start));
-                start = at + by.Length;
+                char separator = by[0];
+                while ((at = text.IndexOf(separator, start)) >= 0)
+                {
+                    items.Add(text.Substring(start, at - start));
+                    start = at + 1;
+                }
+            }
+            else
+            {
+                while ((at = text.IndexOf(by, start, StringComparison.Ordinal)) >= 0)
+                {
+                    items.Add(text.Substring(start, at - start));
+                    start = at + by.Length;
+                }
             }
             items.Add(start == 0 ? text : text.Substring(start));
             return items;

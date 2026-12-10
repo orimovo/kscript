@@ -9,8 +9,10 @@ namespace KScript.Syntax.Text
         public static bool TryRead(string text, out double number)
         {
             number = 0;
-            string t = text?.Trim();
-            if (string.IsNullOrEmpty(t)) return false;
+            if (text == null) return false;
+            // Trimmed as a span: text that ends in a space would otherwise be copied whole to be turned away.
+            ReadOnlySpan<char> t = text.AsSpan().Trim();
+            if (t.IsEmpty) return false;
             // A finite number starts with a digit or a point, after its sign: most text is turned away here, before parsing.
             char first = t[0] is '+' or '-' && t.Length > 1 ? t[1] : t[0];
             if (first is not ((>= '0' and <= '9') or '.')) return false;

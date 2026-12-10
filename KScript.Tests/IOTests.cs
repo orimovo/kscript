@@ -26,6 +26,21 @@ public sealed class IOTests : IDisposable
 
     private string P(params string[] parts) => Path.Combine(new[] { dir }.Concat(parts).ToArray());
 
+    // as: lines splits as File.ReadAllLines does: at \r\n, \n or \r, with no line after a last line break.
+    [Theory]
+    [InlineData("one\ntwo", "[\"one\",\"two\"]")]
+    [InlineData("one\r\ntwo\r\n", "[\"one\",\"two\"]")]
+    [InlineData("one\rtwo\n\nthree", "[\"one\",\"two\",\"\",\"three\"]")]
+    [InlineData("\n", "[\"\"]")]
+    [InlineData("", "[]")]
+    [InlineData("\uFEFFfirst\r", "[\"first\"]")]
+    public void Lines_are_read_as_ReadAllLines_reads_them(string text, string lines)
+    {
+        File.WriteAllText(P("lines.txt"), text);
+        Assert.Equal(lines + "\n", Run("<echo>{ @read('lines.txt', as: lines)->convert(to: json) }</echo>"));
+        Assert.Equal(File.ReadAllLines(P("lines.txt")).Length, int.Parse(Run("<echo>{ @read('lines.txt', as: lines)->count() }</echo>"), CultureInfo.InvariantCulture));
+    }
+
     [Fact]
     public void Append_starts_a_file_without_a_byte_order_mark()
     {
