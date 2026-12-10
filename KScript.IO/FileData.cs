@@ -58,6 +58,37 @@ namespace KScript.IO
         /// </summary>
         public static object Read(CallContext c, string path, int asIndex, bool header)
         {
+            return Decode(c, path, asIndex, header, () => DependencyTrace.ReadText(path), () => DependencyTrace.ReadLines(path), () => DependencyTrace.ReadBytes(path), () =>
+            {
+                if (!File.Exists(path) && !Directory.Exists(path)) throw new KScriptException($"There is no file at '{path}'.", ErrorTypes.FileNotFound);
+            });
+        }
+
+        /// <summary>
+        /// Reads bytes that came from somewhere other than a file, such as an object in a bucket, as <see cref="Read"/> reads
+        /// a file: in the format <paramref name="name"/>'s extension (or the call's as:) names.
+        /// </summary>
+        public static object Decode(CallContext c, string name, byte[] bytes, int asIndex, bool header)
+        {
+            string text = null;
+            string Text()
+            {
+                if (text != null) return text;
+                using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return text = reader.ReadToEnd();
+            }
+            string[] Lines()
+            {
+                string all = Text();
+                var lines = new List<string>(all.Split('\n').Select(l => l.EndsWith('\r') ? l[..^1] : l));
+                if (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+                return lines.ToArray();
+            }
+            return Decode(c, name, asIndex, header, Text, Lines, () => bytes, null);
+        }
+
+        private static object Decode(CallContext c, string path, int asIndex, bool header, Func<string> text, Func<string[]> lines, Func<byte[]> bytes, Action exists)
+        {
             object given = c.Has(asIndex) ? c.Arg(asIndex, "as") : null;
             string format = FormatNamed(given, ReadFormats);
             bool typed = given != null && format == null;
@@ -66,24 +97,24 @@ namespace KScript.IO
                 throw c.Error($"as: a type checks JSON, YAML or CSV, but {Path.GetFileName(path)} is read as {format}. Name the format the file is written in: as: json.", ErrorTypes.Argument);
             if (!header && format != "csv")
                 throw c.Error($"`not header` says a csv has no header line, but {Path.GetFileName(path)} is read as {format}.", ErrorTypes.Argument);
-            if (!File.Exists(path) && !Directory.Exists(path)) throw new KScriptException($"There is no file at '{path}'.", ErrorTypes.FileNotFound);
+            exists?.Invoke();
             object data = format switch
             {
-                "lines" => DependencyTrace.ReadLines(path).Cast<object>().ToList(),
-                "json" => Values.ParseJson(DependencyTrace.ReadText(path)),
-                "yaml" => Yaml.Parse(DependencyTrace.ReadText(path), Path.GetFileName(path)),
-                "csv" => Csv.Read(c, new StringReader(DependencyTrace.ReadText(path)), header),
-                "env" => Env(c, path),
-                "bytes" => Base64Type.EncodeBytes(DependencyTrace.ReadBytes(path)),
-                _ => DependencyTrace.ReadText(path),
+                "lines" => lines().Cast<object>().ToList(),
+                "json" => Values.ParseJson(text()),
+                "yaml" => Yaml.Parse(text(), Path.GetFileName(path)),
+                "csv" => Csv.Read(c, new StringReader(text()), header),
+                "env" => Env(c, text(), path),
+                "bytes" => Base64Type.EncodeBytes(bytes()),
+                _ => text(),
             };
             return typed ? Shapes.MapJson(c, data, asIndex) : data;
         }
 
-        private static ScriptMap Env(CallContext c, string path)
+        private static ScriptMap Env(CallContext c, string text, string path)
         {
             var map = new ScriptMap();
-            foreach (var pair in DotEnv.Parse(DependencyTrace.ReadText(path), c.Host.EnvironmentVariable, Path.GetFileName(path))) map[pair.Key] = pair.Value;
+            foreach (var pair in DotEnv.Parse(text, c.Host.EnvironmentVariable, Path.GetFileName(path))) map[pair.Key] = pair.Value;
             return map;
         }
 
