@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading;
 using System.Text;
@@ -20,7 +21,10 @@ namespace KScript.Pages
         // How request lines are laid out (see PageServer.AppendRequestLine): styled or not, and how wide.
         private bool styled;
         private int width = 80;
-        private readonly Timer timer;
+        // Writes the queued lines every Every ms: a thread that sleeps between, as a thread-pool timer this often
+        // wakes pool threads that then spin looking for more work.
+        private readonly Thread writer;
+        private volatile bool stopped;
         private int writing;
 
         /// <summary>How often queued lines are written, in milliseconds.</summary>
@@ -32,7 +36,16 @@ namespace KScript.Pages
         public BatchedLog(TextWriter target)
         {
             this.target = target;
-            timer = new Timer(_ => Flush(), null, Every, Every);
+            writer = new Thread(() =>
+            {
+                while (!stopped)
+                {
+                    Thread.Sleep(Every);
+                    try { Flush(); }
+                    catch (Exception) { }
+                }
+            }) { IsBackground = true, Name = "kscript request log" };
+            writer.Start();
         }
 
         public override Encoding Encoding => target.Encoding;
@@ -86,7 +99,9 @@ namespace KScript.Pages
         {
             if (disposing)
             {
-                timer.Dispose();
+                stopped = true;
+                // The writer's last batch is done before the rest is written here, so the two never share it.
+                writer.Join();
                 // Whatever came in last is written before the server stops.
                 Volatile.Write(ref writing, 0);
                 Flush();
