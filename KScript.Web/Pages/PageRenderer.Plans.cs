@@ -128,6 +128,8 @@ namespace KScript.Pages
             public readonly bool[] Html;
             // The steps reading the row counts: one for each { }, and one more for each field read.
             public readonly int Steps;
+            // Where each field is among the names the items share (see ScriptMap.SharedNames), once a row found them.
+            public RowSlots Slots;
 
             public Row(List<object> parts)
             {
@@ -150,6 +152,22 @@ namespace KScript.Pages
                 Fields = fields.Select(f => f.Field).ToArray();
                 Html = fields.Select(f => f.Html).ToArray();
                 Steps = fields.Count + fields.Count(f => f.Field != null);
+            }
+        }
+
+        /// <summary>
+        /// Where each of a <see cref="Row"/>'s fields is in a names array its items share. Made whole and then stored, so
+        /// a thread drawing the same row reads the names and the places together.
+        /// </summary>
+        internal sealed class RowSlots
+        {
+            public readonly string[] Names;
+            public readonly int[] At;
+
+            public RowSlots(string[] names, int[] at)
+            {
+                Names = names;
+                At = at;
             }
         }
 

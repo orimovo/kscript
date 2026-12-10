@@ -34,6 +34,11 @@ public class ServeSetupTests
     [InlineData(2.5d)]
     [InlineData(1e20)]
     [InlineData(9007199254740991d)]
+    [InlineData(-9007199254740991d)]
+    [InlineData(9d)]
+    [InlineData(10d)]
+    [InlineData(-10d)]
+    [InlineData(1000000d)]
     public void TextJoinedToANumberReadsAsTheNumbersOwnText(double number)
     {
         Assert.Equal("Item " + Values.ToStr(number), Values.JoinText("Item ", number, textFirst: true));
