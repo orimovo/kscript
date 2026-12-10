@@ -926,7 +926,7 @@ The `http` section of `kscript.json` holds the settings for routes and their mid
     "write_files": true,                        // false: controllers and their live actions can only read files
     "cors": { "origins": ["*"], "methods": ["GET", "POST"], "headers": ["Content-Type", "Authorization"], "credentials": false },  // credentials needs listed origins
     "auth": { "token_env": "API_TOKEN", "login": "/login", "lifetime": "2h" },  // and the KScript.Auth settings in auth.md
-    "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file or database (shared by every server)
+    "throttle": { "limit": 60, "seconds": 60, "store": "memory" },  // store: memory, file, database or redis (shared by every server)
     "upload_limit": "8MB",                      // the most a request's uploaded files may be, in all
     "body_limit": "1MB",                        // the most a body without files (a form, JSON, text) may be
     "timeout": 30,                              // seconds a request may run before it gets a 503; false for no limit

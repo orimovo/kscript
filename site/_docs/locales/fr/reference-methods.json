@@ -1923,6 +1923,7 @@
 "aKfR_KH7QZcgaVsiyrDjK0":"Le numéro de semaine ISO 8601, de 1 à 53. Les semaines commencent le lundi, et la semaine 1 contient le premier jeudi de l'année.",
 "aLU5HjtmVEXY60yu5rlz74":"<a href=\"#m-advance\">-&gt;advance</a>",
 "aMHB70I-ubIQ3EKGtdxyRq":"<a href=\"#m-set-password\">-&gt;set_password</a>",
+"aNGKFdsYidn0YAMdt1Ohcg":"Où les valeurs sont gardées : memory, file, database ou redis.",
 "aOPCBnCXcebHgCBMj7CxGM":"<a class=\"anchor\" href=\"#m-is-even\">#</a><code><span class=\"recv\">number</span>-&gt;<span class=\"name\">is_even</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/bool.html\">bool</a></span>",
 "aOrEjRRAHKmOeGb__BTp-d":"<a href=\"../../reference/methods/jwt.html\" aria-current=\"page\">jwt</a>",
 "aRWlZrxVlQ1q6mYRMWbNAx":"<a class=\"prev\" href=\"../../reference/methods/iban.html\"><span>Précédent</span>méthodes de iban</a><a class=\"next\" href=\"../../reference/methods/job.html\"><span>Suivant</span>méthodes de job</a>",
