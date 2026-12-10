@@ -782,13 +782,15 @@ namespace KScript.Runtime
                 turns = total;
                 Cell[] slots = env.Slots;
                 LoopStep only = body.Length == 1 ? body[0] : null;
+                // Run is sealed on a typed statement: called through the type, it is a straight call, not a virtual one.
+                TypedStep typed = only as TypedStep;
                 for (int i = 0; i < total; i++)
                 {
                     if (own.Length != 0) Reset(slots, own);
                     ref Cell cell = ref slots[loopSlot];
                     if (cell.O != Number) cell.O = Number;
                     cell.D = first + i * every;
-                    int done = only != null ? only.Run(ref env) : RunSteps(body, ref env);
+                    int done = typed != null ? typed.Run(ref env) : only != null ? only.Run(ref env) : RunSteps(body, ref env);
                     if (done == Go || done == Continue) continue;
                     if (done == Break) break;
                     return Stop;

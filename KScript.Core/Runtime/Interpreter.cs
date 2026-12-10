@@ -1466,6 +1466,7 @@ namespace KScript.Runtime
         /// <see cref="Step"/> when no check is due, which is nearly always; false, with nothing counted, when one is, so the
         /// caller takes <see cref="Step"/> where it can place what the check throws.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal bool StepQuick()
         {
             long next = steps + 1;

@@ -89,12 +89,46 @@ namespace KScript.Runtime
         internal sealed class NumberCode
         {
             private readonly StepNode[] steps;
+            // if <test> => return <a>, then return <b>: the commonest body of all (fib's), run in one method with its
+            // comparison and its two values read in place, as the steps would run it.
+            private readonly bool ifReturn;
+            private readonly Comparison test;
+            private readonly Operand then, otherwise;
+            private readonly Interpreter interpreter;
+            private readonly Module module;
+            private readonly MarkupElement ifElement, thenElement, otherwiseElement;
 
-            public NumberCode(StepNode[] steps) => this.steps = steps;
+            public NumberCode(StepNode[] steps)
+            {
+                this.steps = steps;
+                if (steps.Length == 2 && steps[0] is SingleIfStep { Body: ReturnStep first } single && steps[1] is ReturnStep second)
+                {
+                    ifReturn = true;
+                    test = new Comparison(single.Test);
+                    then = new Operand(first.Value);
+                    otherwise = new Operand(second.Value);
+                    interpreter = single.Interpreter;
+                    module = single.Module;
+                    ifElement = single.Element;
+                    thenElement = first.Element;
+                    otherwiseElement = second.Element;
+                }
+            }
 
             /// <summary>The body's number; throws <see cref="NumberBail"/> when it gives the call back.</summary>
             public double Eval(ref NumberEnv env)
             {
+                if (ifReturn)
+                {
+                    Step(interpreter, module, ifElement);
+                    if (test.Eval(ref env))
+                    {
+                        Step(interpreter, module, thenElement);
+                        return then.Eval(ref env);
+                    }
+                    Step(interpreter, module, otherwiseElement);
+                    return otherwise.Eval(ref env);
+                }
                 StepNode[] all = steps;
                 double value;
                 if (all.Length == 2)
@@ -195,6 +229,10 @@ namespace KScript.Runtime
             private readonly MarkupElement element;
             private readonly NumberNode value;
 
+            public MarkupElement Element => element;
+
+            public NumberNode Value => value;
+
             public ReturnStep(Interpreter interpreter, Module module, MarkupElement element, NumberNode value)
             {
                 this.interpreter = interpreter;
@@ -238,6 +276,16 @@ namespace KScript.Runtime
 
         private sealed class SingleIfStep(Interpreter interpreter, Module module, MarkupElement element, TestNode test, StepNode body) : StepNode
         {
+            public Interpreter Interpreter => interpreter;
+
+            public Module Module => module;
+
+            public MarkupElement Element => element;
+
+            public TestNode Test => test;
+
+            public StepNode Body => body;
+
             public override bool Run(ref NumberEnv env, out double value)
             {
                 Step(interpreter, module, element);
@@ -360,23 +408,62 @@ namespace KScript.Runtime
 
         private sealed class LessTest(NumberNode l, NumberNode r) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) < 0;
         }
 
         private sealed class LessOrSameTest(NumberNode l, NumberNode r) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
 
             public override bool Eval(ref NumberEnv env) => left.Eval(ref env).CompareTo(right.Eval(ref env)) <= 0;
         }
 
         private sealed class SameTest(NumberNode l, NumberNode r, bool same) : TestNode
         {
-            private readonly Operand left = new(l), right = new(r);
+            internal readonly Operand left = new(l), right = new(r);
+
+            internal bool Same => same;
 
             public override bool Eval(ref NumberEnv env) => (left.Eval(ref env) == right.Eval(ref env)) == same;
+        }
+
+        /// <summary>
+        /// A test worked out in place: a comparison of two numbers reads both sides as <see cref="Operand"/> does, with
+        /// no call; anything else is the test's.
+        /// </summary>
+        private readonly struct Comparison
+        {
+            private readonly TestNode general;
+            private readonly Operand left, right;
+            private readonly byte kind; // 0 the test's, 1 <, 2 <=, 3 ==, 4 !=
+
+            public Comparison(TestNode test)
+            {
+                switch (test)
+                {
+                    case LessTest less: kind = 1; left = less.left; right = less.right; break;
+                    case LessOrSameTest most: kind = 2; left = most.left; right = most.right; break;
+                    case SameTest same: kind = same.Same ? (byte)3 : (byte)4; left = same.left; right = same.right; break;
+                    default: general = test; break;
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool Eval(ref NumberEnv env)
+            {
+                if (kind == 0) return general.Eval(ref env);
+                double a = left.Eval(ref env), b = right.Eval(ref env);
+                // As the tests: CompareTo puts NaN below every number.
+                return kind switch
+                {
+                    1 => a.CompareTo(b) < 0,
+                    2 => a.CompareTo(b) <= 0,
+                    3 => a == b,
+                    _ => a != b,
+                };
+            }
         }
 
         #endregion
