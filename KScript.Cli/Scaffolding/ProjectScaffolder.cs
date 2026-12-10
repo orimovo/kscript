@@ -137,7 +137,11 @@ namespace KScript.Scaffolding
                     environmentProviders.AddRange(made.Providers.Where(p => !environmentProviders.Contains(p)));
                 }
                 if (docker) Add(DockerMaker.File, "Docker", DockerMaker.Render(values["title"], config, servePort));
-                if (deploy) Add(DeployMaker.File, "deploy", DeployMaker.Render(values["title"], values["kebab"], config, servePort));
+                if (deploy)
+                {
+                    var environment = DeployMaker.Render(values["title"], values["kebab"], config, servePort);
+                    Add(DeployMaker.File, "deploy", (environment.Text, environment.Providers));
+                }
             }
 
             if (!force)
