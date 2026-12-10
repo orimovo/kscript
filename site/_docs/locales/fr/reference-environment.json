@@ -31,6 +31,7 @@
 "D1aW3orNfa2IKR_v5oxGVj":"<a href=\"#env-kscript-supervised\">KSCRIPT_SUPERVISED</a>",
 "D400c6AfPhgQDRXbAwMCNH":"<a href=\"#env-anthropic-base-url\">ANTHROPIC_BASE_URL</a>",
 "DE5K4N8zpdacXMnE4Z1BCh":"Définissez-la à <code>1</code> et <code>kscript serve</code> applique les migrations en attente avant de servir, et s'arrête si l'une d'elles échoue. <code>kscript serve --docker</code> la définit dans le conteneur, vous n'avez donc pas à le faire. Pour en savoir plus, voir <a href=\"../guide/projects.html\">Projets et kscript.json</a>.",
+"DHIKFY9siUsBNiIqItUFas":"Si la variable est absente, sous Linux x64 et macOS sur Intel, les fonctions numériques qui s’appellent entre elles et les boucles qui additionnent des nombres peuvent s’exécuter en code natif.",
 "Dzs-57f1oYd0sU6NrrSJjo":"Quand elle n'est pas définie : les couleurs ne sont utilisées que dans un terminal.",
 "E4mxlTsZ2Ox62Rmq5vUC_s":"<a href=\"#env-kscript-no-typed-loops\">KSCRIPT_NO_TYPED_LOOPS</a>",
 "EDPiCKdPDT2BGGaNS5i5Jc":"Mettre à <code>1</code> pour conserver chaque variable d'un corps compilé dans des portées retrouvées par leur nom, comme le fait l'interpréteur, afin de vérifier si les emplacements modifient le comportement d'un script. Pour en savoir plus, voir <a href=\"../guide/language.html\">Le langage</a>.",
