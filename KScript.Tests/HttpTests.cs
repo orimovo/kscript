@@ -43,7 +43,7 @@ public class RoutePatternTests
         Assert.Equal(matches, new RoutePattern("/p/{id}", where).TryMatch(path, out _));
 
     [Fact]
-    public void NamedConstraintsMatchExactlyWhatTheirPatternsMatch()
+    public void NamedConstraintsMatchExactlyTheWholeValueTheirPatternsDescribe()
     {
         string[] values =
         {
@@ -56,10 +56,14 @@ public class RoutePatternTests
         };
         foreach ((string name, string pattern) in RoutePattern.NamedConstraints)
         {
-            var regex = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant);
+            // The whole value, with nothing after it: \z, not $ (which also allows a final newline).
+            var regex = new Regex("^(?:" + pattern + ")\\z", RegexOptions.CultureInvariant);
             Func<string, bool> check = RoutePattern.NamedChecks[name];
             foreach (string value in values)
                 Assert.True(regex.IsMatch(value) == check(value), $"{name} on '{value}': the pattern says {regex.IsMatch(value)}");
+            // Digits are ASCII only, and a value ending in a newline never fits.
+            Assert.False(check("\u0663\u0664"));
+            Assert.False(check("12\n"));
         }
         Assert.Equal(RoutePattern.NamedConstraints.Keys.OrderBy(k => k), RoutePattern.NamedChecks.Keys.OrderBy(k => k));
     }
@@ -744,6 +748,32 @@ public class HttpAppTests
         File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(2));
         Assert.Equal(2, production.Table().Routes.Count);
         Assert.Single(app.Table().Routes);
+    }
+
+    [Fact]
+    public void A_route_file_broken_while_serving_in_production_gives_its_error_to_every_request_until_fixed()
+    {
+        // Once a change fails to load, each request within the next second gets the same error: none falls back
+        // to the routes from before the change (their old answers, or a 404 for a route the change added).
+        using var site = Site("<KScript.Routes><Get path=\"/a\"><return value=\"'a'\" /></Get></KScript.Routes>");
+        var app = App(site);
+        app.Production = true;
+        Assert.Equal("a", Send(app, "GET", "/a").Body);
+
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\"><return value=\"'a' +\" /></Get><Get path=\"/b\"><return value=\"'b'\" /></Get></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(1));
+        Thread.Sleep(1100);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal(500, Send(app, "GET", "/b").Status);
+            Assert.Equal(500, Send(app, "GET", "/a").Status);
+        }
+
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\"><return value=\"'a2'\" /></Get><Get path=\"/b\"><return value=\"'b'\" /></Get></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(2));
+        Thread.Sleep(1100);
+        Assert.Equal("b", Send(app, "GET", "/b").Body);
+        Assert.Equal("a2", Send(app, "GET", "/a").Body);
     }
 
     [Fact]

@@ -27,8 +27,8 @@ namespace KScript.Http
         /// <summary>Words that name a common constraint in <c>where</c>.</summary>
         public static readonly IReadOnlyDictionary<string, string> NamedConstraints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["number"] = @"-?\d+(\.\d+)?",
-            ["int"] = @"-?\d+",
+            ["number"] = @"-?[0-9]+(\.[0-9]+)?",
+            ["int"] = @"-?[0-9]+",
             ["alpha"] = @"[A-Za-z]+",
             ["alnum"] = @"[A-Za-z0-9]+",
             ["slug"] = @"[a-z0-9]+(-[a-z0-9]+)*",

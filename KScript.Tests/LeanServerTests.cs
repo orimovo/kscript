@@ -312,6 +312,48 @@ public sealed class LeanServerTests
     }
 
     [Fact]
+    public async Task A_post_with_no_length_and_not_chunked_has_no_body_and_what_follows_is_the_next_request()
+    {
+        // RFC 9112 6.3: no Content-Length and no Transfer-Encoding means no body. Reading the bytes after the head as
+        // chunks would hide a request inside the first one from a proxy that frames it by the RFC.
+        string answer = await Exchange(Echo,
+            "POST /in HTTP/1.1\r\nHost: x\r\n\r\n5\r\na=bcd\r\n0\r\n\r\nGET /after HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+        // The first request's body is empty ("got " and nothing), and the bytes after its head are read as the next
+        // request: "5" isn't one, so it is refused.
+        Assert.StartsWith("HTTP/1.1 200 OK", answer);
+        Assert.Contains("\r\n\r\ngot HTTP/1.1 400 ", answer);
+        Assert.DoesNotContain("a=bcd", answer);
+    }
+
+    [Theory]
+    [InlineData("1;a\nb\r\nX\r\n0\r\n\r\n")]
+    [InlineData("1;a\rb\r\nX\r\n0\r\n\r\n")]
+    [InlineData("1\r\nX\r\n0\r\nBad: a\nb\r\n\r\n")]
+    public async Task A_chunk_line_or_trailer_with_a_bare_line_break_is_refused(string body)
+    {
+        string answer = await Exchange(Echo, "POST /in HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + body);
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
+    }
+
+    [Fact]
+    public async Task Trailers_past_8_kb_are_refused()
+    {
+        var trailers = new StringBuilder();
+        for (int i = 0; i < 200; i++) trailers.Append("X-T").Append(i).Append(": ").Append('a', 60).Append("\r\n");
+        string answer = await Exchange(Echo,
+            "POST /in HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n1\r\nX\r\n0\r\n" + trailers + "\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
+    }
+
+    [Fact]
+    public async Task A_chunk_line_may_have_tabs_and_spaces_around_its_extension()
+    {
+        string answer = await Exchange(Echo,
+            "POST /in HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5 \t;\tnote=x\r\nhello\r\n0\r\nTrailer: a\tb\r\n\r\n");
+        Assert.Contains("got hello", answer);
+    }
+
+    [Fact]
     public async Task A_client_that_expects_100_continue_is_told_to_send_the_body()
     {
         string answer = await Exchange(Echo,
@@ -384,6 +426,40 @@ public sealed class LeanServerTests
         Assert.StartsWith($"HTTP/1.1 {status} ", answer);
         Assert.Contains("Connection: close", answer);
         Assert.DoesNotContain("Hello", answer);
+    }
+
+    [Theory]
+    [InlineData("evil.example/path")]
+    [InlineData("user@evil.example")]
+    [InlineData("a b")]
+    [InlineData("evil.example?x")]
+    [InlineData("evil.example#x")]
+    [InlineData("caf\u00e9.example")]
+    public async Task A_host_header_a_url_couldnt_hold_is_refused(string host)
+    {
+        string answer = await Exchange(Hello, $"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
+    }
+
+    [Theory]
+    [InlineData("example.com")]
+    [InlineData("example.com:8080")]
+    [InlineData("127.0.0.1:80")]
+    [InlineData("[::1]:8080")]
+    [InlineData("")]
+    public async Task A_host_header_a_url_can_hold_is_answered(string host)
+    {
+        string answer = await Exchange(Hello, $"GET /x HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        Assert.Contains("Hello /x", answer);
+    }
+
+    [Theory]
+    [InlineData("/a%00b")]
+    [InlineData("/files/%ff%fe")]
+    public async Task A_path_with_a_nul_or_that_isnt_utf8_once_decoded_is_refused(string path)
+    {
+        string answer = await Exchange(Hello, $"GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", answer);
     }
 
     [Fact]
