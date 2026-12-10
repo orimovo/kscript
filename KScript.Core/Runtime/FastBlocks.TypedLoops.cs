@@ -869,7 +869,9 @@ namespace KScript.Runtime
                             i++;
                             continue;
                         }
-                        int end = i + Math.Min(count, 256), start = i;
+                        // End on a cycle boundary when possible so the next batch can reuse a whole cycle.
+                        int chunk = cycle == null ? 256 : 256 - (256 + (i - origin) % period) % period;
+                        int end = i + Math.Min(count, chunk), start = i;
                         StringBuilder builder = text.BeginBatch();
                         try
                         {
@@ -1386,8 +1388,8 @@ namespace KScript.Runtime
         /// <summary>$word->count() of text or a list a variable of the region holds, as the first tier's core method gives it.</summary>
         private sealed class CountNumber(Interpreter interpreter, Module module, int[] holders) : NumberNode
         {
-            internal bool CountsStrings(int slot) => holders.Length == 1 && holders[0] == slot
-                && !Interpreter.HasExtensions(module) && interpreter.CoreMethod("x", 1, null, module) is double;
+            // foreach assigns its slot before every body, so it wins over any outer candidate.
+            internal bool CountsStrings(int slot) => holders[0] == slot && interpreter.CoreMethod("x", 1, null, module) is double;
 
             public override double Eval(ref NumberEnv env)
             {

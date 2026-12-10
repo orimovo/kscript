@@ -188,6 +188,54 @@ public class FastLoopTests
         else Assert.StartsWith("Limit:", scalar.Error);
     }
 
+    [Theory]
+    [InlineData(267)]
+    [InlineData(1034)]
+    [InlineData(1348)]
+    [InlineData(null)]
+    public void RepeatedTextAndShadowedLengthReadsRespectLoopBoundaries(int? maxSteps)
+    {
+        const string script = """
+            $piece = 'outside'
+            $text = ''
+            for i in 0..1300 {
+              $text += "{ $i % 251 }|"
+            }
+            $pieces = $text->split('|')
+            $total = 0
+            for piece in $pieces {
+              $total += $piece->count()
+            }
+            echo "{ $piece } { $total }"
+            """;
+        if (maxSteps == null) Assert.Equal(("outside 3295\n", (string)null), Same(script));
+        else
+        {
+            var scalar = Run(script, Compilation.Scopes, maxSteps);
+            Assert.StartsWith("Limit:", scalar.Error);
+            Assert.Equal(scalar, Run(script, Compilation.Regions, maxSteps));
+            Assert.Equal(scalar, Run(script, Compilation.Full, maxSteps));
+        }
+    }
+
+    [Fact]
+    public void ShadowedLengthReadsHonorMethodOverridesAndMixedLists()
+    {
+        var result = Same("""
+            extend string {
+              override fn count() => 21
+            }
+            $word = 'outside'
+            $words = ['a', [1, 2, 3], 'b']
+            $sum = 0
+            for word in $words {
+              $sum += $word->count()
+            }
+            echo "{ $word } { $sum }"
+            """);
+        Assert.Equal(("outside 45\n", (string)null), result);
+    }
+
     [Fact]
     public void TotallingRowFieldsHonoursFieldAccessTypesAndLargeSums()
     {
