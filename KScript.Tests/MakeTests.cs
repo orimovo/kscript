@@ -496,7 +496,7 @@ public class ScaffolderTests
         Assert.Contains("kscript make deploy", Make(web, "deploy", "--help").Out);
         var dry = Make(web, "deploy", "--dry-run").Out;
         Assert.Contains("Would create environments/production.kscript", dry);
-        Assert.Contains("Would install the providers it uses: docker, server, caddy, mysql", dry);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, mysql, backups", dry);
         Assert.False(File.Exists(Path.Combine(site.Root, "environments", "production.kscript")));
 
         var made = Make(web, "deploy");
@@ -512,11 +512,13 @@ public class ScaffolderTests
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "caddy", "caddy.kscript")));
         Assert.Contains("->deploy(to: Server(", environment);
         Assert.Matches(@"folder: '/opt/[a-z0-9-]+',", environment);
-        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD'))", environment);
+        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD')),\n      Backups\n", environment);
+        Assert.Contains("/// MySQL is backed up before each deploy and every day", environment);
         Assert.Contains("'DATABASE_PASSWORD'", environment);
         Assert.DoesNotContain("Dockerfile", string.Join(" ", Directory.GetFiles(site.Root)));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "server", "server.kscript")));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "mysql", "mysql.kscript")));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "backups", "backups.kscript")));
 
         // There already: replaced only with --force.
         File.WriteAllText(Path.Combine(site.Root, "environments", "production.kscript"), "mine");
@@ -568,7 +570,7 @@ public class ScaffolderTests
         // The flag never takes the next word: --dir after it is still the project's folder.
         var dry = Make(site.Root, "deploy", "--" + server, "--dry-run");
         Assert.Equal(0, dry.Code);
-        Assert.Contains("Would install the providers it uses: docker, server, caddy, postgres, " + server, dry.Out);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, postgres, backups, " + server, dry.Out);
         Assert.Contains(variable, dry.Out);
 
         var (text, providers, variables) = KScript.Scaffolding.DeployMaker.Render("Shop", "shop", File.ReadAllText(Path.Combine(site.Root, "kscript.json")), 4820, "server", server);
