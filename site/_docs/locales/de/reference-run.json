@@ -27,6 +27,7 @@
 "qjWsY-xlhDbEWFTQAV0fsm":"ein Flag: <code>allow_failure</code> oder <code>not allow_failure</code>",
 "rpK3AvIE-8bObcaf-TGw1O":"Eine Umgebung, auf der diese aufbaut: Ihr Build läuft zuerst, auf demselben Setup.",
 "sjOJ0XK_qyv160uRg40cFm":"<code>capture</code> <span class=\"opt\">optional</span>",
+"sv4jnaew5Z_Vv6F1SLG-jq":"<a class=\"prev\" href=\"../reference/search.html\"><span>Zurück</span>KScript.Search</a><a class=\"next\" href=\"../reference/queue.html\"><span>Weiter</span>KScript.Queue</a>",
 "tPPoKT27J2TB-LeCOC7Zoz":"Wird gewählt, wenn weder --env noch KSCRIPT_ENV noch eine Datei .env.&lt;name&gt; etwas anderes vorgibt.",
 "tSCd0CWVXM5DYGGJYVwyDI":"<a href=\"#el-environment\"><span class=\"f-xml\">&lt;environment&gt;</span><span class=\"f-ks\">environment</span></a>",
 "y2_mKf89HVKnmLTxvWlbBY":"<code>allow_failure</code> <span class=\"opt\">optional</span>"

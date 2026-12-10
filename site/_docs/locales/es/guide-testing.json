@@ -104,6 +104,7 @@
 "NB2tABe-vneqfJKJWv9fNP":"<a href=\"#performance-budgets\">Presupuestos de rendimiento</a>",
 "ND37NH9eQFUsYDGU-_D2EZ":"Probar una API",
 "NLMnnzS6cHGltvk6x5YN57":"El valor es un <code>string</code>, <code>number</code>, <code>bool</code>, <code>list</code>, <code>map</code>, <code>date</code>, <code>fn</code> o <code>null</code>.",
+"O2Fr69uXMJdKc8GUFrre6u":"<a class=\"prev\" href=\"../guide/search/errors.html\"><span>Anterior</span>Errores</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "O8lJ9CNc3BVlkQpjUa5F35":"<a href=\"../guide/testing/running-tests.html\">Ejecutar las pruebas</a>",
 "OJqF6btMQx3rmpb3GDtZlt":"<code>@run_script(path, { args, input })</code> ejecuta otro script por su cuenta, como lo haría <code>kscript path args…</code>, y devuelve <code>{ output, code, error }</code>: lo que imprimió, su código de salida (3 cuando se detuvo con un error) y el error o <code>null</code>. La ruta es relativa al archivo de prueba. El script recibe los paquetes del proyecto, pero no KScript.Test.",
 "OVLUp7QHNiMpz6ztYSsOwN":"<a class=\"prev\" href=\"../../guide/testing/writing-tests.html\"><span>Anterior</span>Escribir pruebas</a><a class=\"next\" href=\"../../guide/testing/running-tests.html\"><span>Siguiente</span>Ejecutar pruebas</a>",

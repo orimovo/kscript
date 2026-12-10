@@ -177,7 +177,6 @@
 "sb6CqW0UWCxaIMfZFWw8ck":"Asserzioni sulle risposte HTTP per i test",
 "sbHZksHsJwTpr3pZgaopMP":"Il chiamante fornisce un tipo lista di KScript, facoltativamente con un tipo di elemento noto. Usalo quando un'API richiede in modo specifico ordinamento, indicizzazione o metodi delle liste.",
 "sh5Sj21D1OXIy7iejuwseU":"Etichette di route localizzate",
-"sicSKeQZEqIqvnhA6F88Ym":"Test",
 "smSc3wOEJFM0m7zKuYdqyG":"Memorizza l'identità del tipo insieme al record. Un elenco tipizzato filtra per dichiarazione, quindi un record con gli stessi campi proveniente da un altro tipo non compare per errore nel menu. Il completamento dovrebbe proporre i campi dichiarati su <code>$entry.data</code>, anche nell'HTML.",
 "tfqtMSd29dCGfxKVOTPzJK":"<a href=\"../../guide/builtin-api-gaps/files-data-cache-and-tests.html\">File, dati, cache e test</a>",
 "tjQCGunAGKtKpvhAecQBBH":"<code>-&gt;paginate()</code> fornisce pagine con offset e un totale.",

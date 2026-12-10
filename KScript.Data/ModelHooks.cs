@@ -23,6 +23,15 @@ namespace KScript.Data
             (Deleted, "Runs after a record is deleted, in the same transaction: an error undoes the delete."),
         };
 
+        /// <summary>
+        /// Packages that keep something in step with a model's records (KScript.Search's indexes): called once a record
+        /// has been saved (false) or deleted, soft deletes included (true), after its hooks and its transaction.
+        /// </summary>
+        public static event Action<CallContext, Record, bool> Written;
+
+        /// <summary>Tells <see cref="Written"/> about a write that is done.</summary>
+        internal static void Wrote(CallContext call, Record record, bool deleted) => Written?.Invoke(call, record, deleted);
+
         /// <summary>True when <paramref name="name"/> is a hook's name.</summary>
         public static bool IsHook(string name) => All.Any(h => h.Name == name);
 

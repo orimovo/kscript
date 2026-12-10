@@ -1,0 +1,21 @@
+{
+"-uowbhyxULYG_XytHTZdqJ":"<code>filterable</code> <span class=\"opt\">선택</span>",
+"1kncnpbZ4HP87fLPwzrA8C":"<a href=\"../reference/search.html\" aria-current=\"page\">KScript.Search</a>",
+"4-UKyk4NYrzq_Hsd5zVn2e":"KScript.Search",
+"9SSGlmTRdIHb5ZGmbA5LXx":"<a class=\"anchor\" href=\"#cmd-search\">#</a><code>@<span class=\"name\">search</span>(<span class=\"param\">index</span>, <span class=\"param\">key?: string</span>, <span class=\"param\">searchable?: string[]</span>, <span class=\"param\">filterable?: string[]</span>, <span class=\"param\">sortable?: string[]</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/search_index.html\">search_index</a></span>",
+"ItTq3tHHA0yNipGi7YzyOJ":"전체 텍스트 검색: 저장할 때 함께 갱신되는 검색 가능한 모델, 직접 만드는 인덱스, 그리고 Meilisearch, database, memory 드라이버.",
+"JXIDFXGoL8UDlLHiWrA07i":"<a href=\"#cmd-search\">@search</a>",
+"Phz48J48TuE-zGOAhS20tm":"<a href=\"../reference/models.html#decl-searchable\"><code>Searchable</code></a>, 믹스인: 모델의 레코드를 검색 인덱스에 유지해요. 레코드를 저장하면 인덱스에 추가하거나 갱신하고, 삭제하면 제거해요. Book-&gt;search('dune')은 레코드 안의 단어로 레코드를 찾아요…",
+"PxWXqPNi4xxPsjR0Iboub-":"전체 텍스트 검색: 저장할 때 함께 갱신되는 검색 가능한 모델, 직접 만드는 인덱스, 그리고 Meilisearch, database, memory 드라이버.",
+"c6R_cb4Fs8mm24_2V7di3N":"<a href=\"../reference/methods/model.html\">model</a> 값에서: <a href=\"../reference/methods/model.html#m-search\"><code>-&gt;search()</code></a>",
+"dCvZW_31Wi5nZ0xTiEjJAn":"인수에 이름을 붙일 수 있어요: <code>@search(…, key: …, searchable: …)</code>.",
+"dmNvEG_8Sl5IIHXslLJoma":"KScript.Search는 KScript로 작성된 다음을 제공해요.",
+"dpkxNv6rc1sBUydSZzcAX6":"<code>sortable</code> <span class=\"opt\">선택</span>",
+"hW9iCL5K0pn6qqDQffgPS-":"검색 인덱스예요. @search('books')는 직접 추가하는 문서를 위한 것으로, 각 문서를 식별하는 필드(기본은 key, id)와 검색, 필터링, 정렬에 쓸 필드를 지정해요. @search(Book)은 검색 가능한 모델을 위한 것으로, 레코드를 저장하면 함께 갱신돼요. 문서가 어디에 있는지는 설정의 search.driver에서 정해요: meilisearch, database(기본값), memory.",
+"ldkyF2r1LQiAAXKjgFumgA":"KScript.Search · KScript 문서",
+"oaZ43qm_JRDAzz4V-rhfHL":"<a class=\"prev\" href=\"../reference/cache.html\"><span>이전</span>KScript.Cache</a><a class=\"next\" href=\"../reference/run.html\"><span>다음</span>KScript.Run</a>",
+"thwwVyaz2D7E7CCqyutMJe":"<a href=\"../reference/methods/search_query.html\">search_query</a> 값에서: <a href=\"../reference/methods/search_query.html#m-where\"><code>-&gt;where()</code></a>, <a href=\"../reference/methods/search_query.html#m-where-not\"><code>-&gt;where_not()</code></a>, <a href=\"../reference/methods/search_query.html#m-order-by\"><code>-&gt;order_by()</code></a>, <a href=\"../reference/methods/search_query.html#m-limit\"><code>-&gt;limit()</code></a>, <a href=\"../reference/methods/search_query.html#m-offset\"><code>-&gt;offset()</code></a>, <a href=\"../reference/methods/search_query.html#m-get\"><code>-&gt;get()</code></a>, <a href=\"../reference/methods/search_query.html#m-first\"><code>-&gt;first()</code></a>, <a href=\"../reference/methods/search_query.html#m-count\"><code>-&gt;count()</code></a>, <a href=\"../reference/methods/search_query.html#m-paginate\"><code>-&gt;paginate()</code></a>",
+"uAvJbzy18jkAbRfg9gydpQ":"<a href=\"#commands\">명령 1개</a><a href=\"#methods\">메서드 16개</a>",
+"wqihMcBLJ4cfOZnWnZeKpU":"<code>searchable</code> <span class=\"opt\">선택</span>",
+"xYnK9Ifji56Ox0Nspfdx5q":"<a href=\"../reference/methods/search_index.html\">search_index</a> 값에서: <a href=\"../reference/methods/search_index.html#m-search\"><code>-&gt;search()</code></a>, <a href=\"../reference/methods/search_index.html#m-add\"><code>-&gt;add()</code></a>, <a href=\"../reference/methods/search_index.html#m-remove\"><code>-&gt;remove()</code></a>, <a href=\"../reference/methods/search_index.html#m-clear\"><code>-&gt;clear()</code></a>, <a href=\"../reference/methods/search_index.html#m-import\"><code>-&gt;import()</code></a>, <a href=\"../reference/methods/search_index.html#m-count\"><code>-&gt;count()</code></a>"
+}

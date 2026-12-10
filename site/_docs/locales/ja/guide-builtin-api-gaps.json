@@ -99,7 +99,6 @@
 "WPuaeLFV0LNVb2xe2PwPRR":"得られる保証",
 "WRsIQYr5MvmnA6vgIcY4qR":"パスに現れる順序で並べたパスパラメータ名。",
 "X0-6z5R4D2Kpn9jL-7O6tV":"ページでも同じ宣言をインポートします。<code>data_type:</code>フィルターは、その型を持つルートを選択し、ループに型付きの<code>$entry.data</code>を与えます。テンプレートでは、宣言された<code>order</code>で並べ替えを行い、翻訳済みのラベルを使用できます。",
-"XhptzVEXmDDMofKbQytq1w":"テスト",
 "Y1ViP6-89ohATHPlfNuxy8":"<a href=\"../../guide/builtin-api-gaps/behavior-to-verify.html\">動作の確認項目</a>",
 "YFOEqBhASrgDH0UpC6DFAI":"ネストされた設定をマージします。配列の置き換え、null値、キーの優先順位を文書化します。",
 "YppLcZurXEDstFaK9Iyzv4":"安定した名前または正規のパターンで、アクティブなナビゲーション項目を照合します。既存の文字列フィールドを変更せずに、名前のないHTTPルートやファイルベースのページにも対応します。",

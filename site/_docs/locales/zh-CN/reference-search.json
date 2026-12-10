@@ -1,0 +1,21 @@
+{
+"-ibL8vL43RZduaWHhYmQOn":"<code>filterable</code> <span class=\"opt\">可选</span>",
+"0HhYKe3o9QTJs8jtWN1kKP":"全文搜索：保存时保持同步的可搜索模型，以及你自己的索引，支持 Meilisearch、数据库和内存驱动。",
+"3dCmmZ51hH8zIQCMS378bu":"<code>sortable</code> <span class=\"opt\">可选</span>",
+"9p1kf5KQbiO8xbWJ-XOXvv":"<a class=\"prev\" href=\"../reference/cache.html\"><span>上一页</span>KScript.Cache</a><a class=\"next\" href=\"../reference/run.html\"><span>下一页</span>KScript.Run</a>",
+"Q0Dju6zlH9K7IXid69WVJj":"<code>searchable</code> <span class=\"opt\">可选</span>",
+"QU0O9FLnnEDwkRcdo29hsB":"<a href=\"../reference/methods/model.html\">model</a> 值的方法：<a href=\"../reference/methods/model.html#m-search\"><code>-&gt;search()</code></a>",
+"QnaQYk21ps5X2Bz7WQwtPO":"KScript.Search",
+"_dSDXGG2Vw0qbOPjM4lUxB":"<a href=\"../reference/methods/search_query.html\">search_query</a> 值的方法：<a href=\"../reference/methods/search_query.html#m-where\"><code>-&gt;where()</code></a>、<a href=\"../reference/methods/search_query.html#m-where-not\"><code>-&gt;where_not()</code></a>、<a href=\"../reference/methods/search_query.html#m-order-by\"><code>-&gt;order_by()</code></a>、<a href=\"../reference/methods/search_query.html#m-limit\"><code>-&gt;limit()</code></a>、<a href=\"../reference/methods/search_query.html#m-offset\"><code>-&gt;offset()</code></a>、<a href=\"../reference/methods/search_query.html#m-get\"><code>-&gt;get()</code></a>、<a href=\"../reference/methods/search_query.html#m-first\"><code>-&gt;first()</code></a>、<a href=\"../reference/methods/search_query.html#m-count\"><code>-&gt;count()</code></a>、<a href=\"../reference/methods/search_query.html#m-paginate\"><code>-&gt;paginate()</code></a>",
+"atbRv5ocwXa7gtCiuyEKhv":"KScript.Search 附带以下内容，均用 KScript 编写：",
+"d6aV5IWqU48hlcsEHy_SA3":"全文搜索：保存时保持同步的可搜索模型，以及你自己的索引，支持 Meilisearch、数据库和内存驱动。",
+"dB4wxx1D9wYWTaw0XpETLF":"KScript.Search · KScript 文档",
+"jIO2ZV71TsfKxJt_Gp-EUS":"参数可以命名：<code>@search(…, key: …, searchable: …)</code>。",
+"n7N10Iwvdh8FQfmYx-STpP":"<a class=\"anchor\" href=\"#cmd-search\">#</a><code>@<span class=\"name\">search</span>(<span class=\"param\">index</span>, <span class=\"param\">key?: string</span>, <span class=\"param\">searchable?: string[]</span>, <span class=\"param\">filterable?: string[]</span>, <span class=\"param\">sortable?: string[]</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/search_index.html\">search_index</a></span>",
+"qKkbgwt-_d52rX_RZU-CVU":"<a href=\"../reference/models.html#decl-searchable\"><code>Searchable</code></a>，一个混入：把模型的记录保存在搜索索引中：保存记录会在索引中添加或更新它，删除记录则会把它移出索引。Book-&gt;search('dune') 按记录中的词语查找记录。…",
+"qMBgp8QGXSH9bjAwrw7die":"搜索索引：@search('books') 用于你自己添加的文档，并指定命名每个文档的字段（默认为 key、id）以及用于搜索、过滤和排序的字段；@search(Book) 则用于可搜索模型的索引，保存其记录时会保持同步。文档存放在哪里取决于配置中的 search.driver：meilisearch、database（默认）或 memory。",
+"v6QTdmYmw2KNe_Hcx9rcOe":"<a href=\"#cmd-search\">@search</a>",
+"wIUqi7RlWK9LDsXqlq9uYh":"<a href=\"#commands\">1 个命令</a><a href=\"#methods\">16 个方法</a>",
+"zKyjv20uNir2noXT-SzSm3":"<a href=\"../reference/methods/search_index.html\">search_index</a> 值的方法：<a href=\"../reference/methods/search_index.html#m-search\"><code>-&gt;search()</code></a>、<a href=\"../reference/methods/search_index.html#m-add\"><code>-&gt;add()</code></a>、<a href=\"../reference/methods/search_index.html#m-remove\"><code>-&gt;remove()</code></a>、<a href=\"../reference/methods/search_index.html#m-clear\"><code>-&gt;clear()</code></a>、<a href=\"../reference/methods/search_index.html#m-import\"><code>-&gt;import()</code></a>、<a href=\"../reference/methods/search_index.html#m-count\"><code>-&gt;count()</code></a>",
+"zwvrntCkqn_TDEkasVzTP9":"<a href=\"../reference/search.html\" aria-current=\"page\">KScript.Search</a>"
+}
