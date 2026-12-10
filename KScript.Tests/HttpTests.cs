@@ -747,6 +747,32 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void A_route_file_broken_while_serving_in_production_gives_its_error_to_every_request_until_fixed()
+    {
+        // Once a change fails to load, each request within the next second gets the same error: none falls back
+        // to the routes from before the change (their old answers, or a 404 for a route the change added).
+        using var site = Site("<KScript.Routes><Get path=\"/a\"><return value=\"'a'\" /></Get></KScript.Routes>");
+        var app = App(site);
+        app.Production = true;
+        Assert.Equal("a", Send(app, "GET", "/a").Body);
+
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\"><return value=\"'a' +\" /></Get><Get path=\"/b\"><return value=\"'b'\" /></Get></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(1));
+        Thread.Sleep(1100);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal(500, Send(app, "GET", "/b").Status);
+            Assert.Equal(500, Send(app, "GET", "/a").Status);
+        }
+
+        site.Write("routes.ks.xml", "<KScript.Routes><Get path=\"/a\"><return value=\"'a2'\" /></Get><Get path=\"/b\"><return value=\"'b'\" /></Get></KScript.Routes>");
+        File.SetLastWriteTimeUtc(Path.Combine(site.Root, "routes.ks.xml"), DateTime.UtcNow.AddMinutes(2));
+        Thread.Sleep(1100);
+        Assert.Equal("b", Send(app, "GET", "/b").Body);
+        Assert.Equal("a2", Send(app, "GET", "/a").Body);
+    }
+
+    [Fact]
     public void WarmWorkersKeepOnlyConstValuesBetweenRequests()
     {
         // Kyle chose warm workers: the route files run once and answer request after request. Only const values are
