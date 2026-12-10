@@ -486,6 +486,7 @@ namespace KScript.Pages
             // Production writes the per-request lines in batches (see BatchedLog), styled as they would be here.
             using BatchedLog batched = log != null && site.BatchRequestLog ? new BatchedLog(log) : null;
             CliOutput requests = batched == null ? cli : new CliOutput(batched, cli.Style.Enabled, cli.Width);
+            batched?.LayOut(cli.Style.Enabled, cli.Width);
 
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = site.Root });
             builder.Logging.ClearProviders();
@@ -553,7 +554,7 @@ namespace KScript.Pages
                 try
                 {
                     // The folder kscript serve started in may have been deleted or recreated since: go back to it.
-                    KScript.Runtime.WorkingFolder.Check();
+                    KScript.Runtime.WorkingFolder.CheckNowAndThen();
                     result = (handler != null ? await handler(http.Request) : null) ?? await HandleAsync(site, http.Request, types);
                 }
                 catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
@@ -577,7 +578,7 @@ namespace KScript.Pages
                 if (result.Takeover != null)
                 {
                     deadline?.Dispose();
-                    if (requests != null) LogRequest(requests, http.Request.Method, LogText(http.Request.Path + http.Request.QueryString), (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
+                    if (requests != null) LogEnded(batched, requests, http.Request, (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
                     try { await result.Takeover(http); }
                     catch (OperationCanceledException) { }
                     return;
@@ -632,7 +633,7 @@ namespace KScript.Pages
                 if (requests != null)
                 {
                     long took = (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds);
-                    LogRequest(requests, http.Request.Method, LogText(http.Request.Path + http.Request.QueryString), took, result.Status);
+                    LogEnded(batched, requests, http.Request, took, result.Status);
                 }
             });
 
@@ -680,11 +681,11 @@ namespace KScript.Pages
 
             public static string Now()
             {
-                DateTime now = DateTime.Now;
-                long second = now.Ticks / TimeSpan.TicksPerSecond;
+                // The second by UTC, so the local time (a time zone lookup) is worked out only when it changes.
+                long second = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
                 Stamp seen = Volatile.Read(ref last);
                 if (seen.Second == second) return seen.Text;
-                var made = new Stamp(second, now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                var made = new Stamp(second, DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Volatile.Write(ref last, made);
                 return made.Text;
             }
@@ -698,33 +699,37 @@ namespace KScript.Pages
         /// </summary>
         internal static void LogRequest(CliOutput requests, string method, string target, long took, int status, string time = null)
         {
-            CliStyle style = requests.Style;
-            time ??= LogClock.Now();
+            StringBuilder line = logLine ??= new StringBuilder(160);
+            line.Clear();
+            AppendRequestLine(line, requests.Style.Enabled, requests.Width, time ?? LogClock.Now(), method, target, took, status);
+            string text = line.ToString();
+            if (line.Capacity > 1024) logLine = null;
+            requests.Line(text);
+        }
+
+        /// <summary>One request's log line (see <see cref="LogRequest"/>), without the line break, added to <paramref name="line"/>.</summary>
+        internal static void AppendRequestLine(StringBuilder line, bool styled, int width, string time, string method, string target, long took, int status)
+        {
             string code = status >= 500 ? "1;31" : status >= 400 ? "1;33" : status >= 300 ? "36" : "32";
             int tookDigits = Digits(took), statusDigits = Digits(status);
             int left = time.Length + 1 + method.Length + 1 + target.Length;
             int right = 2 + tookDigits + 2 + 1 + statusDigits;
-            int dots = Math.Max(2, requests.Width - 4 - left - right - 1);
+            int dots = Math.Max(2, width - 4 - left - right - 1);
 
-            StringBuilder line = logLine ??= new StringBuilder(160);
-            line.Clear();
             line.Append("  ");
-            Styled(line, style, "90").Append(time);
-            Unstyled(line, style).Append(' ').Append(method).Append(' ').Append(target).Append(' ');
-            Styled(line, style, "90").Append('.', dots);
-            Unstyled(line, style).Append(' ');
-            Styled(line, style, "90").Append("~ ").Append(took).Append("ms");
-            Unstyled(line, style).Append(' ');
-            Styled(line, style, code).Append(status);
-            Unstyled(line, style);
-            string text = line.ToString();
-            if (line.Capacity > 1024) logLine = null;
-            requests.Line(text);
+            Styled(line, styled, "90").Append(time);
+            Unstyled(line, styled).Append(' ').Append(method).Append(' ').Append(target).Append(' ');
+            Styled(line, styled, "90").Append('.', dots);
+            Unstyled(line, styled).Append(' ');
+            Styled(line, styled, "90").Append("~ ").Append(took).Append("ms");
+            Unstyled(line, styled).Append(' ');
+            Styled(line, styled, code).Append(status);
+            Unstyled(line, styled);
 
-            static StringBuilder Styled(StringBuilder sb, CliStyle style, string code) =>
-                style.Enabled ? sb.Append("\u001b[").Append(code).Append('m') : sb;
+            static StringBuilder Styled(StringBuilder sb, bool styled, string code) =>
+                styled ? sb.Append("\u001b[").Append(code).Append('m') : sb;
 
-            static StringBuilder Unstyled(StringBuilder sb, CliStyle style) => style.Enabled ? sb.Append("\u001b[0m") : sb;
+            static StringBuilder Unstyled(StringBuilder sb, bool styled) => styled ? sb.Append("\u001b[0m") : sb;
 
             static int Digits(long number)
             {
@@ -732,6 +737,22 @@ namespace KScript.Pages
                 for (long rest = Math.Abs(number) / 10; rest > 0; rest /= 10) digits++;
                 return digits;
             }
+        }
+
+        /// <summary>
+        /// Logs a request that has ended: queued as it is when the log is batched, so the line is made with the next
+        /// batch rather than by the thread answering requests; written at once otherwise.
+        /// </summary>
+        private static void LogEnded(BatchedLog batched, CliOutput requests, HttpRequest request, long took, int status)
+        {
+            if (batched != null)
+            {
+                // As the path is written in a URL (percent-encoded), as `Path + QueryString` gives it: a decoded path could
+                // put spaces or direction marks from the URL into the log and make a line look like something else.
+                batched.Request(LogClock.Now(), request.Method, request.Path.ToUriComponent(), request.QueryString.ToUriComponent(), took, status);
+                return;
+            }
+            LogRequest(requests, request.Method, LogText(request.Path + request.QueryString), took, status);
         }
 
         public static string LogText(string text)

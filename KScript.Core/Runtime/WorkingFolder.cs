@@ -43,9 +43,28 @@ namespace KScript.Runtime
 
         /// <summary>
         /// Makes sure the working folder still exists, going back to the remembered path when it was replaced.
-        /// kscript serve calls this before each request, so a recreated project folder keeps being served.
+        /// kscript serve calls it (through <see cref="CheckNowAndThen"/>) before requests, so a recreated project folder keeps being served.
         /// </summary>
         public static void Check() => _ = Current;
+
+        // When CheckNowAndThen last found the folder there (Environment.TickCount64).
+        private static long checkedAt = -1_000_000;
+
+        /// <summary>
+        /// <see cref="Check"/> at most ten times a second: kscript serve calls this before each request, and reading
+        /// the working folder is a system call and a new string each time. A folder that is missing is looked at again
+        /// on every call until it is back.
+        /// </summary>
+        public static void CheckNowAndThen()
+        {
+            long now = Environment.TickCount64;
+            if (now - Volatile.Read(ref checkedAt) < CheckEvery) return;
+            Check();
+            Volatile.Write(ref checkedAt, now);
+        }
+
+        /// <summary>How long <see cref="CheckNowAndThen"/> trusts its last look, in milliseconds.</summary>
+        internal const int CheckEvery = 100;
 
         private static string Recover(Exception ex)
         {

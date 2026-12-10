@@ -18,7 +18,7 @@ namespace KScript.Pages
     internal sealed class LeanLoop
     {
         private const int EPOLLIN = 0x001, EPOLLOUT = 0x004, EPOLLERR = 0x008, EPOLLHUP = 0x010, EPOLLRDHUP = 0x2000;
-        private const uint EPOLLONESHOT = 1u << 30;
+        private const uint EPOLLET = 1u << 31;
         private const int EPOLL_CTL_ADD = 1, EPOLL_CTL_DEL = 2, EPOLL_CTL_MOD = 3;
         private const int EINTR = 4;
 
@@ -166,15 +166,19 @@ namespace KScript.Pages
         // epoll_event is packed (12 bytes) on x64 and padded (16 bytes) elsewhere.
         private static int EventSize => RuntimeInformation.ProcessArchitecture == Architecture.X64 ? 12 : 16;
 
-        private void Arm(Waiter waiter, uint events, bool added)
+        /// <summary>
+        /// Adds a connection's socket to this loop, once: edge-triggered, for reading and writing both, so a wait needs
+        /// no system call of its own (see <see cref="Waiter.Ready"/> for how no edge is missed).
+        /// </summary>
+        private void Add(Waiter waiter)
         {
             int size = EventSize;
             byte[] ev = eventBuffer ??= new byte[16];
             Array.Clear(ev);
-            MemoryMarshal.Write(ev, events | EPOLLONESHOT);
+            MemoryMarshal.Write(ev, (uint)(EPOLLIN | EPOLLOUT | EPOLLRDHUP) | EPOLLET);
             MemoryMarshal.Write(ev.AsSpan(size == 12 ? 4 : 8), ((long)waiter.Generation << 32) | (uint)waiter.Slot);
             int fd = (int)waiter.Socket.SafeHandle.DangerousGetHandle();
-            if (epoll_ctl(epoll, added ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, fd, ev) == 0) return;
+            if (epoll_ctl(epoll, EPOLL_CTL_ADD, fd, ev) == 0) return;
             throw new SocketException(Marshal.GetLastPInvokeError());
         }
 
@@ -207,7 +211,14 @@ namespace KScript.Pages
             private readonly Signal read = new Signal(), write = new Signal();
             private readonly object gate = new object();
             private bool added, closed;
-            private uint armed;
+            // Whether a read or a write is waiting for the loop; and, when none was, that the loop saw the socket become
+            // ready since (edge-triggered, it won't say so again), so the next wait ends at once and tries again.
+            private bool readWaiting, writeWaiting, readReady, writeReady;
+            // The client has stopped sending (reads end) or the socket failed (everything ends): stays true.
+            private bool readEnded, failed;
+            // The last read took all the socket had (less than asked for, or nothing yet): the next one can wait
+            // for the loop first, without a read that would only say there is nothing yet.
+            private bool drained;
 
             internal Waiter(LeanLoop loop, Socket socket)
             {
@@ -220,8 +231,13 @@ namespace KScript.Pages
             /// <summary>Reads what is there; waits on the loop when nothing is yet. 0 when the client has closed.</summary>
             internal ValueTask<int> ReceiveAsync(Memory<byte> into, CancellationToken cancel)
             {
+                if (Volatile.Read(ref drained) && !Volatile.Read(ref readReady) && into.Length > 0) return WaitAndReceiveAsync(into, cancel);
                 int got = Socket.Receive(into.Span, SocketFlags.None, out SocketError error);
-                if (error == SocketError.Success) return new ValueTask<int>(got);
+                if (error == SocketError.Success)
+                {
+                    Volatile.Write(ref drained, got < into.Length);
+                    return new ValueTask<int>(got);
+                }
                 if (error != SocketError.WouldBlock) return ValueTask.FromException<int>(new SocketException((int)error));
                 return WaitAndReceiveAsync(into, cancel);
             }
@@ -232,7 +248,11 @@ namespace KScript.Pages
                 {
                     await Wait(read, EPOLLIN, cancel).ConfigureAwait(false);
                     int got = Socket.Receive(into.Span, SocketFlags.None, out SocketError error);
-                    if (error == SocketError.Success) return got;
+                    if (error == SocketError.Success)
+                    {
+                        Volatile.Write(ref drained, got < into.Length);
+                        return got;
+                    }
                     if (error != SocketError.WouldBlock) throw new SocketException((int)error);
                 }
             }
@@ -263,36 +283,60 @@ namespace KScript.Pages
                 lock (gate)
                 {
                     if (closed) throw new ObjectDisposedException(nameof(Socket));
+                    bool reading = events == EPOLLIN;
+                    // Ready since the last wait (or ended): the caller tries again at once.
+                    if (failed || (reading ? readReady || readEnded : writeReady))
+                    {
+                        if (reading) readReady = false;
+                        else writeReady = false;
+                        return ValueTask.CompletedTask;
+                    }
                     waiting = signal.Begin();
-                    armed |= (uint)events;
-                    loop.Arm(this, armed | EPOLLRDHUP, added);
-                    added = true;
+                    if (reading) readWaiting = true;
+                    else writeWaiting = true;
+                    if (!added)
+                    {
+                        try { loop.Add(this); }
+                        catch (Exception)
+                        {
+                            if (reading) readWaiting = false;
+                            else writeWaiting = false;
+                            signal.Set(null);
+                            throw;
+                        }
+                        added = true;
+                    }
                 }
                 if (cancel.CanBeCanceled)
                     signal.Watch(cancel);
                 return waiting;
             }
 
-            /// <summary>On the loop's thread: the socket is ready for what was waited for.</summary>
+            /// <summary>
+            /// On the loop's thread: the socket became ready. A read or write waiting for that is woken; otherwise it
+            /// is noted, so the next wait doesn't wait for an edge that has already passed.
+            /// </summary>
             internal void Ready(uint flags)
             {
-                bool wakeRead, wakeWrite;
+                bool wakeRead = false, wakeWrite = false;
                 lock (gate)
                 {
-                    bool failed = (flags & (EPOLLERR | EPOLLHUP | EPOLLRDHUP)) != 0;
-                    wakeRead = (armed & EPOLLIN) != 0 && ((flags & EPOLLIN) != 0 || failed);
-                    wakeWrite = (armed & EPOLLOUT) != 0 && ((flags & EPOLLOUT) != 0 || failed);
-                    if (wakeRead) armed &= ~(uint)EPOLLIN;
-                    if (wakeWrite) armed &= ~(uint)EPOLLOUT;
-                    // One-shot: whatever is still waited for is armed again.
-                    if (armed != 0 && !closed)
+                    if ((flags & (EPOLLERR | EPOLLHUP)) != 0) failed = true;
+                    if ((flags & EPOLLRDHUP) != 0) readEnded = true;
+                    if ((flags & EPOLLIN) != 0 || readEnded || failed)
                     {
-                        try { loop.Arm(this, armed | EPOLLRDHUP, true); }
-                        catch (Exception) { wakeRead |= (armed & EPOLLIN) != 0; wakeWrite |= (armed & EPOLLOUT) != 0; armed = 0; }
+                        if (readWaiting) { readWaiting = false; wakeRead = true; }
+                        else readReady = true;
+                    }
+                    if ((flags & EPOLLOUT) != 0 || failed)
+                    {
+                        if (writeWaiting) { writeWaiting = false; wakeWrite = true; }
+                        else writeReady = true;
                     }
                 }
-                if (wakeRead) read.Set(null);
-                if (wakeWrite) write.Set(null);
+                // A wait that was cancelled meanwhile isn't woken: the readiness is kept for the next one instead.
+                if (wakeRead && !read.Set(null)) lock (gate) readReady = true;
+                if (wakeWrite && !write.Set(null)) lock (gate) writeReady = true;
             }
 
             /// <summary>The connection is closing: whatever waits on it ends with an error.</summary>
@@ -302,7 +346,7 @@ namespace KScript.Pages
                 {
                     if (closed) return;
                     closed = true;
-                    armed = 0;
+                    readWaiting = writeWaiting = false;
                     if (added) loop.Remove(this);
                 }
                 loop.Leave(this);
@@ -337,13 +381,15 @@ namespace KScript.Pages
                 if (Volatile.Read(ref waiting) == 0) registration.Dispose();
             }
 
-            internal void Set(Exception error)
+            /// <summary>Ends the wait; false when there was none (it was cancelled, say).</summary>
+            internal bool Set(Exception error)
             {
-                if (Interlocked.Exchange(ref waiting, 0) == 0) return;
+                if (Interlocked.Exchange(ref waiting, 0) == 0) return false;
                 cancelled.Dispose();
                 cancelled = default;
                 if (error != null) core.SetException(error);
                 else core.SetResult(true);
+                return true;
             }
 
             public void GetResult(short token) => core.GetResult(token);
