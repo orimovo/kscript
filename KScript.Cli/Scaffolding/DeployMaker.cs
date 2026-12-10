@@ -9,15 +9,15 @@ namespace KScript.Scaffolding;
 
 /// <summary>
 /// <c>kscript make deploy</c> and <c>kscript make project --deploy</c>: environments/production.kscript, which
-/// <c>kscript deploy</c> puts where <c>--to</c> says (a server that has Docker, Fly.io, a Kubernetes cluster or a Linux
-/// machine as a systemd service), beside the database its kscript.json connects to. The providers it names (docker, the deploy provider, and postgres or mysql, backed up with backups on a server) are
+/// <c>kscript deploy</c> puts where <c>--to</c> says (a server that has Docker, behind Caddy for HTTPS, Fly.io, a Kubernetes
+/// cluster or a Linux machine as a systemd service), beside the database its kscript.json connects to. The providers it names (docker, the deploy provider, caddy on a server, and postgres or mysql, backed up with backups on a server) are
 /// installed with
 /// <c>kscript provider add</c>, as the Docker kit's are, so there is no Dockerfile, compose file or deploy script to keep.
 /// </summary>
 internal static class DeployMaker
 {
     internal const string Help = "kscript make deploy [--to server|fly|kubernetes|systemd] [--dir <project>] [--dry-run] [--force]";
-    internal const string Description = "Add environments/production.kscript, which kscript deploy puts where --to says (server, the default: a server that has Docker; fly: Fly.io; kubernetes: a cluster; systemd: a Linux machine without Docker), and install the providers it uses.";
+    internal const string Description = "Add environments/production.kscript, which kscript deploy puts where --to says (server, the default: a server that has Docker, behind Caddy for HTTPS; fly: Fly.io; kubernetes: a cluster; systemd: a Linux machine without Docker), and install the providers it uses.";
     internal const string File = "environments/production.kscript";
     internal const string Run = "kscript deploy --plan";
 
@@ -37,6 +37,10 @@ internal static class DeployMaker
             return $"@env('{name}')";
         }
 
+        // On a server, Caddy answers 80 and 443 and gets the certificate: its variables come first.
+        var provide = new List<string>();
+        if (target == "server") provide.Add($"Caddy(domains: [{Env("DEPLOY_DOMAIN")}], email: {Env("DEPLOY_EMAIL")})");
+
         string where = target switch
         {
             "fly" => "on Fly.io",
@@ -52,6 +56,7 @@ internal static class DeployMaker
         };
         if (target != "systemd") providers.Add("docker");
         providers.Add(target);
+        if (target == "server") providers.Add("caddy");
 
         var deploy = new List<string>();
         switch (target)
@@ -84,7 +89,6 @@ internal static class DeployMaker
         }
         // Fly runs the project only: a database beside it is one of Fly's own, reached through ->config().
         string database = null;
-        string provide = null;
         if (target != "fly" && DockerMaker.MainConnection(projectJson) is { } main && main.Driver is "postgres" or "mysql")
         {
             string type = main.Driver == "postgres" ? "Postgres" : "MySql";
@@ -94,12 +98,12 @@ internal static class DeployMaker
             if (main.Database != null) options.Add($"database: '{main.Database}'");
             if (main.User != null && main.User != "app") options.Add($"user: '{main.User}'");
             options.Add($"password: {Env("DATABASE_PASSWORD")}");
-            provide = $"{type}({string.Join(", ", options)})";
+            provide.Add($"{type}({string.Join(", ", options)})");
             if (target == "server")
             {
                 // Backed up before each deploy and every day, keeping the newest seven, in the deploy folder's backups/.
                 providers.Add("backups");
-                provide += ", Backups";
+                provide.Add("Backups");
             }
         }
 
@@ -116,8 +120,7 @@ internal static class DeployMaker
                 var options = new List<string>();
                 if (bucket.Bucket is not null and not "uploads") options.Add($"bucket: '{bucket.Bucket}'");
                 options.Add($"secret: {Env("S3_SECRET")}");
-                string rustfs = $"RustFS({string.Join(", ", options)})";
-                provide = provide == null ? rustfs : provide + ", " + rustfs;
+                provide.Add($"RustFS({string.Join(", ", options)})");
             }
             else
             {
@@ -139,7 +142,8 @@ internal static class DeployMaker
         string secretsHome = target switch { "fly" => "on Fly", "kubernetes" => "in the cluster", "systemd" => "on the machine", _ => "on the server" };
         var text = new StringBuilder();
         text.Append("import KScript.Run\n\n");
-        text.Append($"/// {title}, live {where}{(database != null ? ", beside " + database : string.Empty)}.\n");
+        text.Append($"/// {title}, live {where}{(database != null ? ", beside " + database : string.Empty)}{(target == "server" ? ", behind" : ".")}\n");
+        if (target == "server") text.Append("/// Caddy, which answers HTTPS on its domain and renews the certificate.\n");
         text.Append(target switch
         {
             "fly" => "/// kscript deploy builds the image on Fly, rolls it out and waits for its\n/// health check; kscript deploy --rollback puts back the one before. Fly runs\n/// the project only: give it a database of Fly's own in ->config(). The\n/// token comes from an environment variable (in CI, the workflow's secret),\n/// so nothing secret is kept in the project.\n",
@@ -157,7 +161,7 @@ internal static class DeployMaker
         text.Append($"      port: {port.ToString(CultureInfo.InvariantCulture)},\n");
         text.Append(target == "server" ? "      restart: unless_stopped,\n" : target == "systemd" ? "      restart: always,\n" : string.Empty);
         text.Append("    )\n");
-        if (provide != null) text.Append($"    ->provide([{provide}])\n");
+        if (provide.Count > 0) text.Append($"    ->provide([{string.Join(", ", provide)}])\n");
         if (bucketConfig != null) text.Append($"    ->config({bucketConfig})\n");
         text.Append($"    ->env(require: [{string.Join(", ", variables.ConvertAll(v => $"'{v}'"))}])\n");
         text.Append("    ->check(path: '/_health')\n");

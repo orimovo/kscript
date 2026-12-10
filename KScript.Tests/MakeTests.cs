@@ -496,7 +496,7 @@ public class ScaffolderTests
         Assert.Contains("kscript make deploy", Make(web, "deploy", "--help").Out);
         var dry = Make(web, "deploy", "--dry-run").Out;
         Assert.Contains("Would create environments/production.kscript", dry);
-        Assert.Contains("Would install the providers it uses: docker, server, mysql, backups", dry);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, mysql, backups", dry);
         Assert.False(File.Exists(Path.Combine(site.Root, "environments", "production.kscript")));
 
         var made = Make(web, "deploy");
@@ -508,6 +508,8 @@ public class ScaffolderTests
         Assert.Contains("in: Docker(image: @env('DEPLOY_IMAGE'), read_only, memory: '256m'),", environment);
         Assert.Contains("port: 4820,", environment);
         Assert.Contains("->check(path: '/_health')", environment);
+        Assert.Contains("Caddy(domains: [@env('DEPLOY_DOMAIN')], email: @env('DEPLOY_EMAIL'))", environment);
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "caddy", "caddy.kscript")));
         Assert.Contains("->deploy(to: Server(", environment);
         Assert.Matches(@"folder: '/opt/[a-z0-9-]+',", environment);
         Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD')),\n      Backups\n", environment);
@@ -568,7 +570,7 @@ public class ScaffolderTests
         Assert.Contains("->provide([RustFS(bucket: 'photos')])", Read(site, "environments/docker.kscript"));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "rustfs", "rustfs.kscript")));
 
-        Assert.Contains("Would install the providers it uses: docker, server, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
         Assert.Equal(0, Make(site.Root, "deploy").Code);
         string production = Read(site, "environments/production.kscript");
         Assert.Contains("RustFS(bucket: 'photos', secret: @env('S3_SECRET'))", production);
