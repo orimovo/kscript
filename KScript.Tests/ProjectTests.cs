@@ -615,7 +615,7 @@ public class MakeProjectTests : IDisposable
         using var parent = new TempSite();
         var (code, _, err) = Make(parent.Root, "site", "--no-dekstop");
         Assert.Equal(2, code);
-        Assert.Contains("The web project template has no --dekstop option. Its options: --syntax, --desktop, --http, --port.", err);
+        Assert.Contains("The web project template has no --dekstop option. Its options: --syntax, --desktop, --http, --docker, --deploy, --port.", err);
         Assert.False(Directory.Exists(Path.Combine(parent.Root, "site")));
     }
 
