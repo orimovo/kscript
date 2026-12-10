@@ -24,7 +24,7 @@ namespace KScript.Language.Analysis
                 if (files.ReadText(manifest) is not string json) continue;
                 try
                 {
-                    return entryFunctionName = EntryScript.FunctionName(ProjectConfig.Parse(json, manifest, files.FileExists, files.ReadText));
+                    return entryFunctionName = EntryScript.FunctionName(ParseProject(json, manifest, files.FileExists, files.ReadText));
                 }
                 catch (ProjectConfigException)
                 {
