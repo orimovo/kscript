@@ -112,6 +112,7 @@
 "nhDd5gAWZRKos4b3XeBV03":"<code>sortable</code> elenca i campi che il <code>-&gt;order_by()</code> di una ricerca può nominare.",
 "pJ6J5PFw_6w0CZXt-o5o8b":"<a href=\"../../guide/search/drivers.html\" aria-current=\"page\">Driver</a>",
 "pumDwG07o_PLFmWhx5xENk":"<code>prefix</code> tiene separati gli indici di più app o ambienti quando condividono un unico Meilisearch. <code>key_env</code> indica un'altra variabile d'ambiente da cui leggere la chiave. KScript crea ogni indice e gli invia i campi ricercabili, filtrabili e ordinabili la prima volta che viene usato.",
+"sicSKeQZEqIqvnhA6F88Ym":"Test",
 "t8MYlK8pyd7Ufs7d4kZsIP":"Modelli ricercabili · Documentazione di KScript",
 "tKbtLcTuI6EW8Ma-BRzqyv":"<code>-&gt;search()</code> su un modello ricercabile avvia una ricerca delle parole che gli dai. Come una <a href=\"../guide/data.html#queries\">query</a>, si costruisce passo dopo passo, e <code>-&gt;get()</code> la esegue. I risultati arrivano con la corrispondenza migliore per prima, come record del modello stesso, letti di nuovo dalla sua tabella:",
 "tYY4P5zUq5z92_WZVYdmYx":"Meilisearch ha impiegato più di un minuto per applicare una modifica.",

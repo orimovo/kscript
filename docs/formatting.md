@@ -84,10 +84,11 @@ if $x->count() > 2 {
 A line longer than `print_width` is broken where the code joins most loosely, one step at a time, until it fits, the way Prettier and dart format do. Each step is tried in this order:
 
 1. **A one-line function's body** moves to the next line, after the `=>`.
-2. **A chain** of `->` calls, or a pipe of `|>` steps, puts each call on its own line, one level in from where the chain starts. One call on a plain name (`$user->save(...)`) is left for its arguments to wrap, and a name no wider than an indent keeps its first call (`$s->trim()`).
-3. **A call, array or map** puts one item per line.
-4. **A lambda** that is a call's only argument moves down between the call's brackets, on a line of its own (`->filter(`, then `fn(item) => ...`, then `)`). If it is still too long there, its body breaks after the `=>`, one level further in.
-5. **A string** is broken between words, with a `\` at the end of the line so the break isn't part of it (the [`wrap_strings`](#turning-rules-off) rule).
+2. **A conditional** (`cond ? one : other`) puts `? one` and `: other` on lines of their own, one level in. A conditional inside one of them goes one level further in, so its `?` and `:` don't read as more branches of the outer one, and one in brackets, `: (cond ? one : other)`, breaks inside them. A conditional that is a call's only argument moves down between the call's brackets first.
+3. **A chain** of `->` calls, or a pipe of `|>` steps, puts each call on its own line, one level in from where the chain starts. One call on a plain name (`$user->save(...)`) is left for its arguments to wrap, and a name no wider than an indent keeps its first call (`$s->trim()`).
+4. **A call, array or map** puts one item per line.
+5. **A lambda** that is a call's only argument moves down between the call's brackets, on a line of its own (`->filter(`, then `fn(item) => ...`, then `)`). If it is still too long there, its body breaks after the `=>`, one level further in.
+6. **A string** is broken between words, with a `\` at the end of the line so the break isn't part of it (the [`wrap_strings`](#turning-rules-off) rule).
 
 A `//` or `///` comment that runs past `print_width` is broken between words, and the words that move down join the next comment line when it carries on the same paragraph. In a doc comment, the rest of a tag (`@param`) or a list item hangs under its text. `@example` code, ``` fences, tables, headings and words too long to fit (like links) are left alone, and a line is never broken just before a word that would start something new on its own line: a tag such as `@deprecated`, a list item or a heading.
 
@@ -214,7 +215,7 @@ Each thing the formatter does is a rule you can turn off under `format.rules` (`
 | `spacing` | `.kscript` files: adds a missing space after commas and colons, around `=` and `=>`, and before a block's `{`. | Spacing inside lines is kept. |
 | `brace_style` | `.kscript` files: `} else {`, `} catch {` on one line. | `else` and `catch` stay on the line they're on. |
 | `wrap_chains` | `.kscript` files: puts each call of a `->` chain or `\|>` pipe that runs past `print_width` on its own line. | Chains stay on one line. |
-| `wrap_bodies` | `.kscript` files: moves a long one-line function's body to the line after its `=>`, and a long lambda that is a call's only argument onto its own line between the call's brackets. | Bodies stay on the `=>` line. |
+| `wrap_bodies` | `.kscript` files: moves a long one-line function's body to the line after its `=>`, a long lambda or conditional that is a call's only argument onto its own line between the call's brackets, and breaks a long conditional before its `?` and `:`. | Bodies and conditionals stay on their line. |
 | `wrap_comments` | `.kscript` files: breaks a `//` or `///` comment line that runs past `print_width` between words. | Comments stay as written. |
 | `wrap_strings` | `.kscript` files: breaks a string that runs past `print_width` at a space, ending the line with `\` so the break isn't part of the string. | Long strings stay on one line. |
 

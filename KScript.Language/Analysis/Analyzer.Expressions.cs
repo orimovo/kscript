@@ -1175,6 +1175,7 @@ namespace KScript.Language.Analysis
             Scope inner = new Scope(scope, span);
             List<Symbol> declared = new List<Symbol>();
             lambdaParameters.Add(declared);
+            lambdaSpans.Add(span);
             for (int i = 0; i < lambda.Parameters.Count; i++)
             {
                 ParameterNode p = lambda.Parameters[i];

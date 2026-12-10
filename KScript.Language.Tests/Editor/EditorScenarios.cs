@@ -112,6 +112,10 @@ namespace KScript.Language.Tests.Editor
             Script("own-field-whole-record-kept", DotNote + "  fn me() => $this‸\n}", ReportsNoErrors()),
             Script("own-field-binding-kept", "import KScript.UI\n\ntype Panel extends Component {\n  open: bool\n\n  fn render(window) {\n    Button(toggle: $open‸) \"Toggle\"\n  }\n}", DoesNotReport("KS6012")),
             Script("own-field-outside-methods-kept", "type Span2 {\n  start: int\n  end: int\n  validate: $end > $start‸, 'ends after it starts'\n}", DoesNotReport("KS6012")),
+            // KS2007: a function inside another shares its variables, so its change is kept for whatever reads them later.
+            Script("lost-change-nested-fn-kept", "fn run() {\n  $flags = [false, false]\n  fn show() { echo $flags }\n  fn clear() { $flags[0]‸ = false }\n  @clear()\n  @show()\n}\n@run()", DoesNotReport("KS2007")),
+            Script("lost-change-lambda-kept", "fn run() {\n  $flags = [false]\n  $show = fn() { echo $flags }\n  $mark = fn() { $flags[0]‸ = true }\n  $mark()\n  $show()\n}\n@run()", DoesNotReport("KS2007")),
+            Script("lost-change-own-local-reported", "fn run() {\n  $flags = [false]\n  echo $flags\n  $flags[0]‸ = true\n}\n@run()", Reports("KS2007", DiagnosticSeverity.Warning)),
             // In a for loop .name reads the item: the innermost that has it, then the record. The slot is still tried first.
             Script("dot-loop-item-is-clean", DotRows + "for row in $rows {\n  echo .id‸\n}", Expect.All(ReportsNoErrors(), DoesNotReport("KS6003"))),
             Script("dot-loop-item-typo", DotRows + "for row in $rows {\n  echo .nmae‸\n}", ReportsError("Row has no field 'nmae'")),

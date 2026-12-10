@@ -107,6 +107,7 @@
 "mbrnFSSwtCg9ErogQ6t-FL":"<a href=\"../guide/search/searchable-models.html\">검색 가능한 모델</a>",
 "mh9_3hHIuTKg1KqEmwRLe-":"<code>-&gt;where()</code>은(는) 필드가 지정한 값을 가진 결과만 남기고, <code>-&gt;where_not()</code>은(는) 그런 결과를 제외해요. 목록을 주면 그중 하나라도 해당하는 경우를 뜻해요. 여러 필드나 여러 번의 호출은 모두 만족해야 해요.",
 "nKQX37V_MFTsUtKfh0Ngu6":"<a href=\"../../guide/search/searchable-models.html\">검색 가능한 모델</a>",
+"ngOkCtLeQ3q8geQaFx0hHN":"테스트",
 "nin5cxvFQZLcSd4ZBAEcgU":"<a href=\"#keeping-the-index-in-step\">인덱스를 최신 상태로 유지하기</a>",
 "nmaRnobLp0zqLSvlN2LyZn":"<code>searchable</code>은(는) 단어를 비교할 필드를 중요한 순서대로 나열해요. 제목에서 일치하는 것이 저자 이름에서 일치하는 것보다 더 높게 평가돼요. 지정하지 않으면 <a href=\"../guide/data.html#protecting-fields\">hidden</a> 필드를 제외한 모든 텍스트 필드를 검색해요.",
 "nuuoQtHSArsy8peDHTe8G0":"<a href=\"../../guide/search/errors.html\">오류</a>",

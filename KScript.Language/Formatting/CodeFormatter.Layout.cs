@@ -41,6 +41,9 @@ namespace KScript.Language.Formatting
             bool[] carriedInBrackets = new bool[s.LineStarts.Count];
             // The last line inside each bracket that carried on with an operator, by the bracket's opener.
             var carriedIn = new Dictionary<int, int>();
+            // The columns of the ? lines of the conditionals the statement has open, innermost last: a ? line right
+            // after another ? or : line starts a conditional inside it, one level in, and a : line lines up with its ?.
+            var questionColumns = new List<int>();
 
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
@@ -141,6 +144,20 @@ namespace KScript.Language.Formatting
                                 : lineColumns[lastCodeLine] + options.IndentSize;
                             carriedInBrackets[line] = true;
                             carriedIn[opener] = line;
+                        }
+                        if (!closes && lastCodeLine >= 0 && TernaryLine(s, first, end) is char branch)
+                        {
+                            if (branch == '?')
+                            {
+                                if (TernaryLine(s, FirstCode(s, lastCodeLine), s.LineEnd(lastCodeLine)) != null) indent = lineColumns[lastCodeLine] + options.IndentSize;
+                                else questionColumns.Clear();
+                                questionColumns.Add(indent);
+                            }
+                            else if (questionColumns.Count > 0)
+                            {
+                                indent = questionColumns[questionColumns.Count - 1];
+                                questionColumns.RemoveAt(questionColumns.Count - 1);
+                            }
                         }
                         columns = options.Indent ? indent : Columns(raw, options);
                         statementLines[line] = closesKnown ? statementLines[openerLine]
@@ -296,6 +313,10 @@ namespace KScript.Language.Formatting
             while (start < end && s.Text[start] is ' ' or '\t') start++;
             return start;
         }
+
+        /// <summary>'?' or ':' when the line from <paramref name="first"/> starts with a conditional's ? or : (followed by a space), else null.</summary>
+        private static char? TernaryLine(Scan s, int first, int end) =>
+            first + 1 < end && s.States[first] == State.Code && s.Text[first] is '?' or ':' && s.Text[first + 1] == ' ' ? s.Text[first] : null;
 
         private static bool IsContinuation(Scan s, int previousLine, int first)
         {

@@ -162,6 +162,8 @@ fn with_point(score: map): map {
 }
 ```
 
+A change a function inside another makes to the outer function's variable isn't lost: the two share the variable (see [Functions inside functions](language.md#functions-inside-functions)), so KS2007 doesn't report it.
+
 ## Statements
 
 ## KS3001

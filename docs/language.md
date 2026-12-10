@@ -240,6 +240,23 @@ $shops = $orders->map(.shop.name |> lower())        // the field, then piped
 
 `$line |> trim()` written inside the brackets pipes a variable called `$line`, which isn't the item: a name with `$` is always read, never declared. Start the callback with `|>` instead. A `.method()` step after `|>` calls that method on the value so far, so `$text |> .trim()` is `$text->trim()`.
 
+### Functions inside functions
+
+A function declared inside another, or a lambda made there, shares that function's variables rather than getting copies of them. A change it makes to one, such as `$flags[0] = true`, is made to the outer function's variable, so the outer function and any other function inside it see it afterwards:
+
+```kscript
+fn run() {
+  $flags = [false, false]
+  fn mark() { $flags[0] = true }
+  $show = fn() { echo $flags }
+  @mark()
+  $show()          // true, false because mark changed run's $flags
+}
+@run()
+```
+
+Only parameters are copies: a function's own parameters are its own copies of what the caller passed (see [Copies](lists.md#copies-each-variable-has-its-own-list)), and a variable a nested function declares itself is its own.
+
 ### The main function
 
 A script can keep its work in a function called `main`. When the script is the one being run, `main` runs by itself once the top-level code has run, so the top-level code sets things up and `main` does the job:

@@ -154,6 +154,7 @@
 "PNyDhH-dS_p-FrUXLl1XE4":"任何装有 Docker 的机器,通过 SSH,与其数据库放在一起",
 "PidXIGz0o-O4Ge9vOkadrp":"<a href=\"#changing-what-new-projects-get\">更改新项目的默认设置</a>",
 "PtvCawy-Y1f4EOdmPfxZMl":"要部署到的服务器",
+"Q2_Pdz2yBjZ5nR6J13l0er":"含义",
 "Q4_f3xhLK3FHL359dn-K5w":"<code>library.version</code> 是语义化版本号。<code>library.entry</code> 是相对于此文件的 .kscript 或 .ks.xml 路径，可指向嵌套模块。当入口为清单旁边的 <code>main.kscript</code> 或 <code>index.kscript</code> 时可省略：<code>&quot;library&quot;: { &quot;version&quot;: &quot;1.0.0&quot; }</code> 即已足够。在 <code>packages</code> 下列出所需的原生运行时包，例如 <code>KScript.Net</code>，并在使用它们的源模块中导入。在入口模块中声明公共函数。之后用户即可通过限定名称安装你发布的库。",
 "QK0eUn-CDCi8F_Oen-czYs":"按 Ctrl+C 停止。<code>kscript serve</code> 和 <code>kscript watch</code> 会一直运行直到被停止,因此 Ctrl+C 是它们的结束方式,退出代码为 0。",
 "QRWU9dKN8kymoMigvsqhn9":"将清单文件放在公共源码旁边。例如，<code>libraries/slugs/kscript.json</code> 可以声明一个仅依赖 Core 的库。",

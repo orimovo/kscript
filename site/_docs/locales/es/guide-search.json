@@ -76,6 +76,7 @@
 "XnuxNr5rPhS7-npdmSwVXv":"<a href=\"#paging\">Paginar</a>",
 "ZUqkbIftc6qYPeEnaDBYlC":"Un campo por el que una búsqueda filtra u ordena tiene que figurar en la lista. Meilisearch solo filtra por los campos que conoce, así que KScript aplica la misma regla a todos los drivers: una búsqueda que funciona en tu máquina funciona también en producción. Si nombras un campo que no figura, el error indica cuáles sí:",
 "_MWday3smZLURrAZzg2mTc":"<a href=\"../guide/search/errors.html\">Errores</a>",
+"_jimP5lIjWObnCj8M_tMSV":"Pruebas",
 "ckUIEtl-7loRElXlxIEwm0":"Un servidor Meilisearch",
 "dLU7xPI9KXhPjFobvVkRYD":"No todo lo que quieres buscar es un modelo. <code>@search('name')</code> es un índice de documentos que añades tú: mapas de campos, cada uno con una clave que lo identifica (<code>id</code>, salvo que <code>key:</code> indique otro campo). Admite las mismas listas <code>searchable</code>, <code>filterable</code> y <code>sortable</code>, y sus búsquedas funcionan igual, devolviendo los propios documentos:",
 "dTmDgNEaodlqqCj3S1-Aq-":"Un ajuste de <code>search</code> es incorrecto, o Meilisearch rechazó la clave.",
