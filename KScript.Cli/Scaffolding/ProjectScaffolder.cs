@@ -119,15 +119,25 @@ namespace KScript.Scaffolding
 
             var rendered = template.Render(values);
             var kits = ProjectTemplate.RenderLines(template.Makes, values).Select(line => line.Trim()).ToList();
-            // The Docker kit: environments/docker.kscript, and the providers it uses, installed once the files are written.
-            IReadOnlyList<string> dockerProviders = null;
-            if (kits.RemoveAll(kit => string.Equals(kit, "docker", StringComparison.OrdinalIgnoreCase)) > 0)
+            // The environment kits: environments/docker.kscript (Docker) and environments/production.kscript (kscript
+            // deploy), and the providers they use, installed once the files are written.
+            var environmentProviders = new List<string>();
+            var environmentFiles = new List<string>();
+            bool docker = kits.RemoveAll(kit => string.Equals(kit, "docker", StringComparison.OrdinalIgnoreCase)) > 0;
+            bool deploy = kits.RemoveAll(kit => string.Equals(kit, "deploy", StringComparison.OrdinalIgnoreCase)) > 0;
+            if (docker || deploy)
             {
                 rendered.TryGetValue("kscript.json", out string config);
                 var project = config != null ? ProjectConfig.Parse(config, Path.Combine(dir, "kscript.json")) : null;
-                var (environment, providers) = DockerMaker.Render(values["title"], config, project?.Serve.Port ?? 8080);
-                if (!rendered.TryAdd(DockerMaker.File, environment)) throw new StubException($"The project template already makes the Docker kit's {DockerMaker.File}.");
-                dockerProviders = providers;
+                int servePort = project?.Serve.Port ?? 8080;
+                void Add(string file, string kit, (string Text, IReadOnlyList<string> Providers) made)
+                {
+                    if (!rendered.TryAdd(file, made.Text)) throw new StubException($"The project template already makes the {kit} kit's {file}.");
+                    environmentFiles.Add(file);
+                    environmentProviders.AddRange(made.Providers.Where(p => !environmentProviders.Contains(p)));
+                }
+                if (docker) Add(DockerMaker.File, "Docker", DockerMaker.Render(values["title"], config, servePort));
+                if (deploy) Add(DeployMaker.File, "deploy", DeployMaker.Render(values["title"], values["kebab"], config, servePort));
             }
 
             if (!force)
@@ -167,7 +177,7 @@ namespace KScript.Scaffolding
                     continue;
                 }
                 if (!string.Equals(kit, "auth", StringComparison.OrdinalIgnoreCase))
-                    throw new StubException($"The project template asks for 'make: {kit}', but only auth, users and docker can be made with a project.");
+                    throw new StubException($"The project template asks for 'make: {kit}', but only auth, users, docker and deploy can be made with a project.");
                 if (dryRun)
                 {
                     notes.Add("Note: --dry-run leaves out the sign-in files (kscript make auth), which are made once the project is.");
@@ -180,15 +190,16 @@ namespace KScript.Scaffolding
                 foreach (var (_, path) in auth.Files) if (!files.Contains(path) && File.Exists(Path.Combine(dir, path))) files.Add(path);
             }
 
-            // The providers the Docker environment uses, installed by name and pinned in kscript.json.
-            if (dockerProviders != null)
+            // The providers the environments use, installed by name and pinned in kscript.json.
+            if (environmentProviders.Count > 0)
             {
-                if (dryRun) notes.Add("Note: --dry-run leaves out the providers environments/docker.kscript uses (" + string.Join(", ", dockerProviders) + "), installed with kscript provider add once the project is made.");
+                string uses = string.Join(" and ", environmentFiles);
+                if (dryRun) notes.Add($"Note: --dry-run leaves out the providers {uses} {(environmentFiles.Count == 1 ? "uses" : "use")} (" + string.Join(", ", environmentProviders) + "), installed with kscript provider add once the project is made.");
                 else
                 {
-                    foreach (string install in DockerMaker.Install(dir, dockerProviders))
-                        notes.Add($"Note: couldn't install a provider environments/docker.kscript uses. Run {install} in the project once GitHub can be reached.");
-                    foreach (string provider in dockerProviders)
+                    foreach (string install in DockerMaker.Install(dir, environmentProviders))
+                        notes.Add($"Note: couldn't install a provider {uses} {(environmentFiles.Count == 1 ? "uses" : "use")}. Run {install} in the project once GitHub can be reached.");
+                    foreach (string provider in environmentProviders)
                     {
                         string folder = Path.Combine(dir, ProjectConfig.ProvidersFolder, provider);
                         if (!System.IO.Directory.Exists(folder)) continue;

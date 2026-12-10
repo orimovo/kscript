@@ -501,6 +501,7 @@
 "WrvX2pRoS-VHL26O2Lm-VN":"Conserva un valore nella sessione, per questa richiesta e quelle successive. Avvia una sessione (e ne invia il…",
 "WsX5BFdcCTJS7nsRXSFT7r":"Usato da kscript fmt e da Formatta documento dell'editor. I valori impostati qui hanno la precedenza sulle impostazioni di tabulazione dell'editor.",
 "WtkQQK5ZfCP3aTuGB3308O":"metodo di base64",
+"Wx_2aiO_RJSiu-Ofq57SBc":"Impostata a 1, kscript serve applica le migrazioni in sospeso prima di servire e si ferma se una fallisce, come fa kscript…",
 "WzHpUbHAkFoyN_z-riGg-A":"metodo di number",
 "X51ucBaXsbPoFGK5F6uymE":"Le impostazioni del progetto: la sezione &quot;config&quot; di kscript.json, con kscript.&lt;env&gt;.json e config.kscript sovrapposti…",
 "X5VVjmPde8AZsjsWFvpd1o":"Toglie il nodo, o ogni nodo di una lista o di un insieme, e ogni arco che li tocca, come fa $graph -…",

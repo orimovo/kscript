@@ -486,6 +486,45 @@ public class ScaffolderTests
     }
 
     [Fact]
+    public void DeployKitWritesAProductionEnvironmentThatKscriptDeployUses()
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"root":"public","port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"mysql","database":"shop","username":"app","password":"secret"}}}}}
+            """), ("public/index.html", "Ready"));
+        string web = Path.Combine(site.Root, "public");
+        Assert.Contains("kscript make deploy", Make(web, "deploy", "--help").Out);
+        var dry = Make(web, "deploy", "--dry-run").Out;
+        Assert.Contains("Would create environments/production.kscript", dry);
+        Assert.Contains("Would install the providers it uses: docker, server, mysql", dry);
+        Assert.False(File.Exists(Path.Combine(site.Root, "environments", "production.kscript")));
+
+        var made = Make(web, "deploy");
+        Assert.Equal(0, made.Code);
+        Assert.Contains("kscript deploy --plan", made.Out);
+        Assert.Contains("DEPLOY_HOST", made.Out);
+        string environment = Read(site, "environments/production.kscript");
+        Assert.Contains("environment production {", environment);
+        Assert.Contains("in: Docker(image: @env('DEPLOY_IMAGE'), read_only, memory: '256m'),", environment);
+        Assert.Contains("port: 4820,", environment);
+        Assert.Contains("->check(path: '/_health')", environment);
+        Assert.Contains("->deploy(to: Server(", environment);
+        Assert.Matches(@"folder: '/opt/[a-z0-9-]+',", environment);
+        Assert.Contains("MySql(database: 'shop', password: @env('DATABASE_PASSWORD'))", environment);
+        Assert.Contains("'DATABASE_PASSWORD'", environment);
+        Assert.DoesNotContain("Dockerfile", string.Join(" ", Directory.GetFiles(site.Root)));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "server", "server.kscript")));
+        Assert.True(File.Exists(Path.Combine(site.Root, "providers", "mysql", "mysql.kscript")));
+
+        // There already: replaced only with --force.
+        File.WriteAllText(Path.Combine(site.Root, "environments", "production.kscript"), "mine");
+        Assert.NotEqual(0, Make(web, "deploy").Code);
+        Assert.Equal("mine", Read(site, "environments/production.kscript"));
+        Assert.Equal(0, Make(web, "deploy", "--force").Code);
+        Assert.Contains("environment production {", Read(site, "environments/production.kscript"));
+    }
+
+    [Fact]
     public void DockerKitSaysWhichProviderToInstallWhenGitHubCantBeReached()
     {
         using var site = new TempSite(("kscript.json", """{"serve":{"port":4820}}"""));
