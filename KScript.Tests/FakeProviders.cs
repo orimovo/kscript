@@ -21,6 +21,7 @@ internal sealed class FakeProviders : HttpMessageHandler
             .Replace("  fn provide(setup: Setup) {\n  }\n", "  fn provide(setup: Setup) {\n  }\n\n  fn deploy(setup: Setup): int => 0\n"),
         ["postgres"] = Provider("Postgres", "PostgreSQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
         ["mysql"] = Provider("MySql", "MySQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
+        ["backups"] = Provider("Backups", "Backs up the database.", "keep: int = 7"),
     };
 
     private static string Provider(string type, string doc, params string[] fields) =>
