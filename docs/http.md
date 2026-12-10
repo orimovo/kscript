@@ -142,6 +142,93 @@ Routes {
 
 `@route('people.page', id: 3)` then gives `/people/3`. A controller can read the name of the route that matched it from `$request.route`.
 
+## Listing routes
+
+`@routes()` lists the project's routes: the ones its route files declare and the pages its site folder serves. Each is a map with `kind` (`'http'` for a declared route, `'page'` for a page), `path`, `name`, `methods`, `any_method`, `parameters`, `label_key`, `label` and `data`. A page's path is its address pattern, so `posts/[slug].md` is `/posts/{slug}`, with `['slug']` as its `parameters`. `kind: page` or `kind: http` lists only one kind:
+
+```kscript
+import KScript.Http
+
+$pages = @routes(kind: page)
+$post = $pages->find(fn(entry) => $entry.path == '/posts/{slug}')
+echo $post.parameters                  // ['slug']
+```
+
+The list follows the same rules as the server: a page a route already answers, a template whose name starts with `_` and a static file aren't listed, and a page has one entry however many addresses reach it. Listing doesn't run a route, a page or middleware. It lists protected routes too, so a menu or a sitemap picks the ones it shows. `kscript routes --output json` prints the same list.
+
+### Labels and data for a route
+
+`label_key:` names a [translation](language.md#translations-t) for a route's label, and `data:` attaches a record of a type you declare, such as a menu's order and icon:
+
+```kscript
+// routes/web.kscript
+import KScript.Http
+
+type NavigationData {
+  order: int
+  icon: string
+}
+
+Routes {
+  Get(path: '/', view: 'home.html', name: 'home', label_key: 'routes.home', data: NavigationData(order: 10, icon: 'home'))
+  Get(path: '/about', view: 'about.html', name: 'about', label_key: 'routes.about', data: NavigationData(order: 20, icon: 'info'))
+}
+```
+
+`@routes()` gives each route its `label` in the current locale, or the one `locale:` names, falling back as `@t()` does, and `null` when there is no translation. `data_type:` lists only the routes whose `data` is that type, so a page can build its menu from them. Another type with the same fields doesn't count:
+
+```html
+<nav>
+  <for each="entry" in="@routes(data_type: NavigationData)->sort(by: .data.order)">
+    <a href="{ @route($entry.name) }" data-icon="{ $entry.data.icon }">{ $entry.label }</a>
+  </for>
+</nav>
+```
+
+A Markdown page sets its key with `label_key:` in its front matter, and an HTML page with `<meta name="kscript:label-key" content="routes.about">`. A route without `data:` has `data: null`. `kscript routes --output json` leaves `data` out, since it belongs to the app.
+
+### Matching a path
+
+`@route_match()` finds what would answer a path without running it. It gives a `status` (200 when something answers, 405 when a route has the path but not the method, 404 when nothing has it), the `route` (as `@routes()` gives it), its `parameters` and the `allowed` methods:
+
+```kscript
+import KScript.Http
+
+$match = @route_match('/posts/hello')
+echo $match.parameters.slug            // hello
+echo @route_match('/notes', method: 'DELETE').allowed
+```
+
+While a request is answered, `$request.route_info` is the route that matched it, and `@route_is()` says whether that is the one with this name or path pattern, such as for the link of the page you are on:
+
+```html
+<a href="{ @route('about') }" class="{ @route_is('about') ? 'current' : '' }">About</a>
+```
+
+### Sitemaps and asset addresses
+
+`@sitemap()` writes the XML of a sitemap for the paths you give it, at an origin. It takes paths rather than reading `@routes()` by itself, because only you know which pages are public and what fills in a pattern such as `/posts/{slug}`:
+
+```kscript
+import KScript.Http
+
+Routes {
+  Get(path: '/sitemap.xml') {
+    $slugs = ['hello', 'second-post']
+    $paths = ['/', '/about'] + $slugs->map(fn(slug) => "/posts/{ $slug }")
+    return @response(@sitemap($paths, origin: 'https://example.com'), type: 'application/xml')
+  }
+}
+```
+
+`@asset_url()` gives the address of a file in the public folder. With `assets` in the project's `config`, it puts `base` in front and looks the file up in `manifest`, so a page can link to a file whose name carries a hash:
+
+```json
+{ "config": { "assets": { "base": "/static", "manifest": { "app.css": "app.3f9a.css" } } } }
+```
+
+`@asset_url('app.css')` is then `/static/app.3f9a.css`, and `@asset_url('logo.png')` is `/static/logo.png`.
+
 ## Route groups
 
 `Group` shares a path prefix, middleware or a name prefix between the routes inside it. Groups nest:
@@ -776,6 +863,28 @@ Your own routes take `encoding: form` and JSON; multipart is for addresses on th
 `post: null` and `delete: false` send nothing, so a helper may pass its own arguments straight on: `@api($url, post: $post, delete: $delete)`. An option given both ways is an error, so a request says each thing once.
 
 `@api()` sends `User-Agent: kscript` by default, to remote and local addresses alike. To name your own client, pass `options: { headers: { 'User-Agent': 'my-app' } }`, which applies to that one request.
+
+### A client for one service
+
+`@http_client()` keeps a base URL and the options every call to one service shares. It gives a function: call it with a path under the base URL, and options of its own if a call needs them. Its headers are added to the client's, and its other options replace the client's. A path that would leave the base URL, such as `../admin`, is an error:
+
+```kscript
+import KScript.Net
+
+$github = @http_client('https://api.github.com/', options: { headers: { Accept: 'application/vnd.github+json' }, timeout: 10s, retries: 2 })
+$repo = $github('repos/orimovo/kscript')->check()->convert(from: json)
+$issues = $github('repos/orimovo/kscript/issues', options: { query: { state: 'open' } })
+```
+
+`retries:` tries a request again when the network fails or the answer is 408, 429, 502, 503 or 504, up to 10 more times, waiting `retry_delay:` (0.1 seconds unless you say) between tries. Only GET, HEAD and OPTIONS requests are retried, because sending a POST twice could do its work twice, so `retries:` on another method is an error. Every try shares the one `timeout:`.
+
+A response's `.body` is text, and `.bytes` is the body's bytes as a `base64` value, for a picture or a zip file. `@parse_query()` reads a query string the way `$request.query` does, with a list for a name given more than once:
+
+```kscript
+import KScript.Net
+
+echo @parse_query('?tag=a+b&tag=c%2Bd&empty')    // { tag: ['a b', 'c+d'], empty: '' }
+```
 
 ### Cookies and sign-in
 

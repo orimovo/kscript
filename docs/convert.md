@@ -186,3 +186,42 @@ echo $prices->cells() // the rows, read from the text itself
 ```kscript
 $prices->save('prices') // writes prices.csv
 ```
+
+## Files in a format
+
+`@read` and `@write` from KScript.IO pick a file's format from its extension. A `.csv` file is written from a list of maps, the first one's keys making the header, and read back as one map per row. Cells that hold a comma, a quote or a line break are quoted, so they come back as they were. Every cell is read as text, and `as:` turns the rows into records of a type:
+
+```kscript
+import KScript.IO
+
+type Person {
+  name: string
+  age: int
+}
+
+@write(./people.csv, [{ name: 'Ada, Countess', age: 36 }, { name: 'Alan', age: 41 }])
+$people = @read(./people.csv, as: Person[])
+echo $people[0].age + 1 // 37: as: made the cell a number
+```
+
+`as: bytes` reads any file as a `base64` value of its bytes, and `@write` writes a `base64` value as its bytes, so a picture or a zip file is copied exactly. `atomic` writes beside the file and then moves the new one into place, so a crash never leaves half a file:
+
+```kscript
+import KScript.IO
+
+$logo = @read(./logo.png, as: bytes)
+@write(./copy.png, $logo)
+@write(./state.json, { count: 1 }, atomic)
+```
+
+`@with_temp_file()` and `@with_temp_folder()` give a function a new empty file or folder of its own, and delete it when the function returns, or when it fails:
+
+```kscript
+import KScript.IO
+
+$rows = @with_temp_folder(fn(folder) {
+  $table = $folder->join('rows.csv')
+  @write($table, [{ id: 1 }])
+  return @read($table)
+})
+```
