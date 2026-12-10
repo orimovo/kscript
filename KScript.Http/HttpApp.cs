@@ -7,6 +7,7 @@ using KScript.Pages;
 using KScript.Projects;
 using KScript.Runtime;
 using KScript.Runtime.Dependencies;
+using KScript.Syntax.Markup;
 
 using Microsoft.AspNetCore.Http;
 
@@ -189,10 +190,11 @@ namespace KScript.Http
 
         internal string FindView(string name)
         {
+            long now = Production ? System.Environment.TickCount64 : 0;
+            // Only a name that passed the check below is kept, so one found here needs no checking again.
+            if (now > 0 && name != null && foundViews.TryGetValue(name, out var known) && now < known.Checked + 1000) return known.File;
             if (string.IsNullOrWhiteSpace(name) || name.Replace('\\', '/').Split('/').Any(s => s == ".."))
                 throw new KScriptException($"'{name}' isn't a view name. Views are paths inside the site folder, such as people/show.", ErrorTypes.Argument);
-            long now = Production ? System.Environment.TickCount64 : 0;
-            if (now > 0 && foundViews.TryGetValue(name, out var known) && now < known.Checked + 1000) return known.File;
             string file = ViewCandidates(name).FirstOrDefault(c => File.Exists(Path.Combine(SiteRoot, c)));
             if (now > 0)
             {
@@ -829,6 +831,46 @@ namespace KScript.Http
         /// <summary>The names a route's code is given besides its path parameters, in the order CallController fills them.</summary>
         private static readonly string[] ControllerNames = { "request", "json", "body", "query", "form", "files", "input", "headers", "cookies" };
 
+        /// <summary>
+        /// Which of <see cref="ControllerNames"/> appear anywhere in an inline route's code: in its elements' and
+        /// attributes' names, attribute values and text, its block functions' included. Any mention counts (in a
+        /// string, a comment or a longer name too), so a name the code reads is never left out.
+        /// </summary>
+        internal static bool[] NamesIn(MarkupElement inline)
+        {
+            var used = new bool[ControllerNames.Length];
+            var seen = new HashSet<MarkupElement>();
+            Visit(inline);
+            return used;
+
+            void Look(string text)
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                for (int i = 0; i < ControllerNames.Length; i++)
+                    used[i] |= text.Contains(ControllerNames[i], StringComparison.OrdinalIgnoreCase);
+            }
+
+            void Visit(MarkupElement element)
+            {
+                if (!seen.Add(element)) return;
+                Look(element.Name);
+                foreach (MarkupAttribute attribute in element.Attributes)
+                {
+                    Look(attribute.Name);
+                    Look(attribute.Value?.Value);
+                }
+                foreach (MarkupNode child in element.Children)
+                {
+                    if (child is MarkupElement inner) Visit(inner);
+                    else if (child is MarkupText text) Look(text.Value);
+                    else if (child is MarkupComment) continue;
+                    // Anything else (a node this doesn't know): every part counts as named.
+                    else Array.Fill(used, true);
+                }
+                foreach (MarkupElement block in element.FunctionBlocks) Visit(block);
+            }
+        }
+
         /// <summary>The value of <see cref="ControllerNames"/>[<paramref name="at"/>] for a request.</summary>
         private static object ControllerValue(ScriptMap request, int at) => at switch
         {
@@ -852,12 +894,18 @@ namespace KScript.Http
 
             if (route.Inline != null)
             {
-                // What a route's code can name: the request's parts, then the path's parameters (which win a clash).
+                // What a route's code can name: the request's parts it mentions, then the path's parameters (which win a
+                // clash). A part the code never mentions isn't looked up.
+                bool[] used = route.InlineNames ??= NamesIn(route.Inline);
                 var names = new string[ControllerNames.Length + parameters.Count];
                 var values = new object[names.Length];
-                ControllerNames.CopyTo(names, 0);
-                for (int i = 0; i < ControllerNames.Length; i++) values[i] = ControllerValue(request, i);
-                int count = ControllerNames.Length;
+                int count = 0;
+                for (int i = 0; i < ControllerNames.Length; i++)
+                {
+                    if (!used[i]) continue;
+                    names[count] = ControllerNames[i];
+                    values[count++] = ControllerValue(request, i);
+                }
                 foreach (var kv in parameters)
                 {
                     int at = Array.IndexOf(names, kv.Key, 0, count);

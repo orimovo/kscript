@@ -76,6 +76,50 @@ public class TagDirectiveTests
     }
 
     [Fact]
+    public void ARowReadsEachFieldFromMapsThatShareNamesAndMapsThatDoNot()
+    {
+        // Maps a literal made share its names, so a row finds each field's place once: maps with other names, with
+        // fewer of them filled, or that gave theirs up must still read their own.
+        var row = new KScript.Pages.PageRenderer.Row(new List<object> { new KScript.Pages.PageRenderer.RowField("id", false), ":", new KScript.Pages.PageRenderer.RowField("name", false), ";" });
+        string[] names = { "id", "name" }, otherOrder = { "name", "id" };
+        ScriptMap removed = ScriptMap.WithSharedNames(names, new object[] { 5d, "e" });
+        removed.Remove("id");
+        var items = new[]
+        {
+            ScriptMap.WithSharedNames(names, new object[] { 1d, "a" }),
+            ScriptMap.WithSharedNames(names, new object[] { 2d, null }, 1),
+            new ScriptMap { ["name"] = "c", ["id"] = 3d },
+            ScriptMap.WithSharedNames(otherOrder, new object[] { "d", 4d }),
+            ScriptMap.WithSharedNames(names, new object[] { 6d, "f" }),
+            removed,
+        };
+        var sb = new System.Text.StringBuilder();
+        KScript.Pages.RowWriter rows = KScript.Pages.RowWriter.Take();
+        foreach (ScriptMap item in items) rows.Row(row, item);
+        rows.FlushTo(sb);
+        KScript.Pages.RowWriter.Give(rows);
+        Assert.Equal("1:a;2:;3:c;4:d;6:f;:e;", sb.ToString());
+    }
+
+    [Fact]
+    public void ARowCopiesTextsOfEveryLengthWhole()
+    {
+        var sb = new System.Text.StringBuilder();
+        var expected = new System.Text.StringBuilder();
+        KScript.Pages.RowWriter rows = KScript.Pages.RowWriter.Take();
+        for (int length = 0; length <= 40; length++)
+        {
+            string text = string.Concat(Enumerable.Range(0, length).Select(i => (char)('a' + (i + length) % 26)));
+            var row = new KScript.Pages.PageRenderer.Row(new List<object> { text, new KScript.Pages.PageRenderer.RowField("v", false), text });
+            rows.Row(row, new ScriptMap { ["v"] = text });
+            expected.Append(text).Append(text).Append(text);
+        }
+        rows.FlushTo(sb);
+        KScript.Pages.RowWriter.Give(rows);
+        Assert.Equal(expected.ToString(), sb.ToString());
+    }
+
+    [Fact]
     public void TagsInsidePreLoopAndKeepTheirSpacing()
     {
         // A <pre>'s spacing is output as written, but its tags are still read, so @each and <for> repeat.

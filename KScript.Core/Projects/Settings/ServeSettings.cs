@@ -23,7 +23,6 @@ namespace KScript.Projects
 
         /// <summary>The port the docs are served on; null picks 4180, or a free port if that is in use.</summary>
         public int? DocsPort { get; set; }
-        public DockerServeSettings Docker { get; } = new DockerServeSettings();
 
         /// <summary>
         /// serve.restart: on_failure runs the site in a child process and starts it again when it crashes; no serves it
@@ -63,18 +62,5 @@ namespace KScript.Projects
 
         /// <summary>True to answer every plain HTTP request with a redirect to the same address over HTTPS.</summary>
         public bool Redirect { get; set; }
-    }
-
-    /// <summary>How kscript serve launches the project's Docker Compose service.</summary>
-    public sealed class DockerServeSettings
-    {
-        /// <summary>Null means detect a Compose file for local serving.</summary>
-        public bool? Enabled { get; set; }
-        public string ComposeFile { get; set; }
-        public string Service { get; set; } = "app";
-        public bool Build { get; set; } = true;
-
-        /// <summary>Container directory for the read-only project mount. Null uses the image's files.</summary>
-        public string Mount { get; set; } = "/app";
     }
 }

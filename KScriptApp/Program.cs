@@ -84,6 +84,12 @@ namespace KScript
         public Action<string, string> ShowError { get; init; } = (title, message) => KScript.UI.DesktopHost.ShowError(title, message);
 
         /// <summary>The first Ctrl+C stops the work cleanly (finally blocks run); a second one ends the process.</summary>
+        /// <summary>
+        /// True inside a Docker or Podman container (such as the one the Docker provider starts), where a site serves on
+        /// 0.0.0.0 so the host can reach it, and the host, not the container, watches the files.
+        /// </summary>
+        internal static bool InContainer() => File.Exists("/.dockerenv") || File.Exists("/run/.containerenv");
+
         internal static bool StopOnFirstCtrlC(System.Threading.CancellationTokenSource cancel)
         {
             if (cancel.IsCancellationRequested) return false;
@@ -220,11 +226,10 @@ namespace KScript
             int? docsPort = null;
             bool withWorker = false;
             bool withScheduler = false;
-            bool? withDocker = null;
             bool? withHttps = null;
             int? httpsPort = null;
-            bool migrate = watch && Environment.GetEnvironmentVariable(DockerServe.MigrateSetting) == "1";
-            bool liveReload = Environment.GetEnvironmentVariable(DockerServe.ReloadSetting) != "0";
+            bool migrate = watch && Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.ServeMigrate) == "1";
+            bool liveReload = Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.LiveReload) != "0";
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -285,8 +290,9 @@ namespace KScript
                         break;
                     case "--docker":
                     case "--no-docker":
-                        withDocker = args[i] == "--docker";
-                        break;
+                        // Retired with serve.docker: Docker is a run environment's runtime, not a way to serve.
+                        Error.WriteLine($"kscript serve {args[i]} was retired. Run the project in Docker with kscript run --env docker (kscript make docker adds environments/docker.kscript); kscript serve always serves here.");
+                        return ExitCodes.Usage;
                     case "--docs-port":
                         if (i + 1 >= args.Length || !int.TryParse(args[++i], out int dp) || dp < 1 || dp > 65535)
                         {
@@ -329,16 +335,11 @@ namespace KScript
 
             string root = project?.Directory ?? Path.GetFullPath(folder ?? ".");
             string environment = project?.ConfigOptions(EnvironmentName).Environment ?? EnvironmentName ?? Environment.GetEnvironmentVariable("KSCRIPT_ENV");
-            bool inDocker = DockerServe.IsContainer(Environment.GetEnvironmentVariable(DockerServe.ContainerMarker));
-            bool subfolder = folder != null && project != null && !Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Equals(
-                root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            bool localOptions = port.HasValue || host != null || withDocs.HasValue || docsPort.HasValue || withWorker || withScheduler || withHttps.HasValue;
-            var dockerSettings = project?.Serve.Docker ?? new DockerServeSettings();
-            bool docker = watch && !inDocker && DockerServe.ShouldLaunch(root, dockerSettings, withDocker, environment, !subfolder && !localOptions);
+            bool inDocker = InContainer();
 
             // In production the site runs in a child process that is started again if it crashes (serve.restart).
             bool production = string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase);
-            if (!docker && ServeSupervisor.Wanted(project?.Serve.Restart, production, Environment.GetEnvironmentVariable)
+            if (ServeSupervisor.Wanted(project?.Serve.Restart, production, Environment.GetEnvironmentVariable)
                 && ServeSupervisor.Launcher() is { } launcher)
             {
                 if (project != null)
@@ -348,35 +349,10 @@ namespace KScript
             if (ServeSupervisor.IsRestart(Environment.GetEnvironmentVariable)) migrate = false;
 
             // The release kscript has no JIT compiler, so it hands the server to the JIT runtime, which says the rest.
-            if (watch && !docker && handoverArgs != null && HandOver(serve: true, root) is int handedOver) return handedOver;
+            if (watch && handoverArgs != null && HandOver(serve: true, root) is int handedOver) return handedOver;
 
             if (project != null)
                 foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
-            if (inDocker && DockerServe.StorageWarning(Environment.GetEnvironmentVariable) is string storageWarning) Error.WriteLine(storageWarning);
-            if (docker)
-            {
-                if (subfolder)
-                {
-                    Error.WriteLine("Use the project folder with --docker. Set serve.root for the site served inside Docker.");
-                    return ExitCodes.Usage;
-                }
-                if (localOptions)
-                {
-                    Error.WriteLine("Set Docker ports and the service command in Compose, or use --no-docker with local server options.");
-                    return ExitCodes.Usage;
-                }
-                using var dockerStop = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-                ConsoleCancelEventHandler interrupt = (_, e) => e.Cancel = StopOnFirstCtrlC(dockerStop);
-                Console.CancelKeyPress += interrupt;
-                try
-                {
-                    return DockerServe.Run(root, dockerSettings, Error, dockerStop.Token, liveReload, environment);
-                }
-                finally
-                {
-                    Console.CancelKeyPress -= interrupt;
-                }
-            }
 
             if (project != null)
             {
@@ -1184,7 +1160,7 @@ namespace KScript
             if (code != 0) return code;
             if (launch.RunsAs == "site")
             {
-                var serve = new List<string> { launch.Built.Root, "--no-docker" };
+                var serve = new List<string> { launch.Built.Root };
                 if (launch.Port is int port) serve.AddRange(new[] { "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture) });
                 if (!launch.Reload) serve.Add("--no-reload");
                 servingHooks = launch.HasServingHooks ? launch.RunServingHooksAsync : null;

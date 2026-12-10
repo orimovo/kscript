@@ -54,9 +54,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection App = new("app", "app", "main", "main_function", "name", "id", "version", "icon", "user_config");
 
-        public static readonly SettingsSection Serve = new("serve", "serve", "root", "public", "port", "host", "docs", "docs_port", "docker", "https", "restart");
-
-        public static readonly SettingsSection ServeDocker = new("serve.docker", "serve/docker", "enabled", "build", "compose_file", "service", "mount");
+        public static readonly SettingsSection Serve = new("serve", "serve", "root", "public", "port", "host", "docs", "docs_port", "https", "restart");
 
         public static readonly SettingsSection Lint = new("lint", "lint", "include", "exclude", "rules", "warnings_as_errors");
 
@@ -94,7 +92,7 @@ namespace KScript.Projects
         /// <summary>Every section, for the schema check.</summary>
         public static readonly IReadOnlyList<SettingsSection> All = new[]
         {
-            Root, Agents, Make, App, Serve, ServeDocker, Lint, Test, Format, Http, HttpRoute, HttpCors, HttpOutbound, HttpThrottle, HttpOpenApi,
+            Root, Agents, Make, App, Serve, Lint, Test, Format, Http, HttpRoute, HttpCors, HttpOutbound, HttpThrottle, HttpOpenApi,
             Queue, QueueConnection, QueueTables, QueueFailed, QueueWorker, QueueEnvironment, Auth,
         };
     }

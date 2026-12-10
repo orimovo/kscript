@@ -37,7 +37,8 @@ namespace KScript.Projects
                         else config.Warnings.Add($"serve.docs_port should be a number from 1 to 65535.");
                         break;
                     case "docker":
-                        ReadDockerServe(p.Value, config);
+                        // Retired: kscript serve no longer hands over to a Compose file. Docker is a run environment's runtime.
+                        config.Errors.Add("serve.docker was retired: kscript serve always serves here. Run the project in Docker with kscript run --env docker (kscript make docker adds environments/docker.kscript), and remove serve.docker.");
                         break;
                     case "https":
                         ReadHttpsServe(p.Value, config);
@@ -94,49 +95,6 @@ namespace KScript.Projects
             }
             if (https.Key != null && https.Cert == null)
                 config.Errors.Add("serve.https.key names a private key but serve.https.cert names no certificate. Add \"cert\": \"certs/fullchain.pem\" next to it.");
-        }
-
-        private static void ReadDockerServe(JsonElement value, ProjectConfig config)
-        {
-            var docker = config.Serve.Docker;
-            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                docker.Enabled = value.GetBoolean();
-                return;
-            }
-            if (value.ValueKind == JsonValueKind.String && value.GetString() == "auto")
-            {
-                docker.Enabled = null;
-                return;
-            }
-            if (!Object(value, "serve.docker", config)) return;
-            docker.Enabled = true;
-            foreach (var property in value.EnumerateObject())
-            {
-                switch (property.Name)
-                {
-                    case "enabled":
-                        docker.Enabled = property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() == "auto"
-                            ? null : Bool(property.Value, "serve.docker.enabled", config) ?? false;
-                        break;
-                    case "build":
-                        docker.Build = Bool(property.Value, "serve.docker.build", config) ?? true;
-                        break;
-                    case "compose_file":
-                        docker.ComposeFile = String(property.Value, "serve.docker.compose_file", config);
-                        break;
-                    case "service":
-                        docker.Service = String(property.Value, "serve.docker.service", config) ?? "app";
-                        break;
-                    case "mount":
-                        docker.Mount = property.Value.ValueKind == JsonValueKind.Null
-                            ? null : String(property.Value, "serve.docker.mount", config) ?? "/app";
-                        break;
-                    default:
-                        config.Warnings.Add(SettingsSections.ServeDocker.Unknown(property.Name));
-                        break;
-                }
-            }
         }
 
         /// <summary>

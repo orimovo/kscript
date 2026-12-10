@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 
@@ -818,9 +819,18 @@ namespace KScript.Runtime
         /// </summary>
         public static string JoinText(string text, object value, bool textFirst)
         {
+            // The usual case, "Item {$n}" for a small whole number, alone here: the rest's room for digits on the
+            // stack was set up on every call, more work than the joining.
+            if (value is double d && IsWhole(d) && WholeText((long)d) is string whole)
+                return textFirst ? string.Concat(text, whole) : string.Concat(whole, text);
+            return JoinOther(text, value, textFirst);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string JoinOther(string text, object value, bool textFirst)
+        {
             if (value is double d && IsWhole(d))
             {
-                if (WholeText((long)d) is string whole) return textFirst ? string.Concat(text, whole) : string.Concat(whole, text);
                 Span<char> digits = stackalloc char[24];
                 ((long)d).TryFormat(digits, out int written, default, CultureInfo.InvariantCulture);
                 ReadOnlySpan<char> number = digits[..written];
