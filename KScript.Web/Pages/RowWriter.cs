@@ -23,6 +23,12 @@ namespace KScript.Pages
         private char[] buffer = new char[4096];
         private int length;
 
+        /// <summary>How many characters are written and not yet flushed.</summary>
+        public int Length => length;
+
+        /// <summary>Past this many characters a loop flushes what it has written (see PageRenderer.RenderFor).</summary>
+        public const int FlushAt = 32 * 1024;
+
         /// <summary>This thread's writer, empty; give it back with <see cref="Give"/>.</summary>
         public static RowWriter Take()
         {

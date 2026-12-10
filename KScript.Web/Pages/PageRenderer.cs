@@ -293,32 +293,16 @@ namespace KScript.Pages
         }
 
         /// <summary>
-        /// Whether <paramref name="html"/> holds "data-ks-", and " live-navigate" in any case. Both have a hyphen, and a
-        /// page has few, so it looks only around each one: a search for one character is the quickest there is, where
-        /// searching for each text in turn read the whole page two or three times.
+        /// Whether a page has "data-ks-" anywhere, and " live-navigate" in any case: two vectorised searches, which beat
+        /// stopping at every hyphen (a page of utility classes has one every few characters).
         /// </summary>
-        internal static (bool DataKs, bool Navigate) LiveMarks(string html)
-        {
-            ReadOnlySpan<char> text = html;
-            bool dataKs = false;
-            int from = 0;
-            while (true)
-            {
-                int found = text.Slice(from).IndexOf('-');
-                if (found < 0) return (dataKs, false);
-                int at = from + found;
-                // The hyphen that ends "data-ks-", and the one in " live-navigate".
-                if (!dataKs && at >= 7 && text.Slice(at - 7, 8).SequenceEqual("data-ks-")) dataKs = true;
-                if (at >= 5 && text.Length - at >= 9 && text.Slice(at - 5, 14).Equals(" live-navigate", StringComparison.OrdinalIgnoreCase))
-                    return (dataKs || html.Contains("data-ks-", StringComparison.Ordinal), true);
-                from = at + 1;
-            }
-        }
+        internal static (bool DataKs, bool Navigate) LiveMarks(string html) =>
+            (html.Contains("data-ks-", StringComparison.Ordinal), html.Contains(" live-navigate", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Live blocks and passkey buttons share one delegated browser runtime.</summary>
         private static string AddLiveRuntime(string html)
         {
-            // Most pages have neither data-ks- nor live-navigate: one quick look at each hyphen rules out all four.
+            // Most pages have neither data-ks- nor live-navigate: two quick searches rule out all four.
             (bool dataKs, bool navigate) = LiveMarks(html);
             bool marked = dataKs &&
                           (html.Contains("data-ks-live=\"", StringComparison.Ordinal) || html.Contains("data-ks-passkey=\"", StringComparison.Ordinal)
@@ -936,6 +920,8 @@ namespace KScript.Pages
                                 // The steps reading the row counts, as rendering its plan would.
                                 interpreter.Step(row.Steps);
                                 rows.Row(row, map);
+                                // A long loop is copied across in pieces, so the buffer stays small.
+                                if (rows.Length > RowWriter.FlushAt) rows.FlushTo(sb);
                                 continue;
                             }
                             rows.FlushTo(sb);
