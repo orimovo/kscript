@@ -472,7 +472,7 @@ namespace KScript.Http
             if (!(request.TryGetValue(RequestFields.Params.Name, out object made) && made is ScriptMap { Count: 0 } empty && empty.GetType() == typeof(ScriptMap)))
                 request[RequestFields.Params.Name] = new ScriptMap();
             request[RequestFields.Method.Name] = Values.ToStr(request[RequestFields.Method.Name]).ToUpperInvariant();
-            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock());
+            request[RouteRequestFields.HasValidSignature.Name] = SignedUrls.IsValid(request, Clock);
         }
 
         /// <summary>
@@ -773,7 +773,7 @@ namespace KScript.Http
             object json = null;
             string body = Values.ToStr(request.TryGetValue("body", out object b) ? b : string.Empty);
             string type = request["headers"] is ScriptMap h && h.TryGetValue("content-type", out object t) ? Values.ToStr(t) : string.Empty;
-            if (type.Contains("json", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(body))
+            if (type.Length > 0 && type.Contains("json", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(body))
             {
                 try
                 {
@@ -939,7 +939,7 @@ namespace KScript.Http
             ScriptMap named = null;
             if (route.Controller is UserFunction or Lambda)
             {
-                named = new ScriptMap(StringComparer.Ordinal);
+                named = new ScriptMap(route.Controller is UserFunction f ? f.Parameters.Count : ((Lambda)route.Controller).Parameters.Count);
                 if (route.Controller is UserFunction fn)
                     foreach (Parameter parameter in fn.Parameters) Take(parameter.Name);
                 else
@@ -953,7 +953,26 @@ namespace KScript.Http
             }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
             CheckCan(ctx, interpreter, route, parameters);
+            if (named != null && route.Controller is UserFunction whole && PlainArguments(whole, named) is object[] inOrder && interpreter.Options.Debugger == null && whole.TakesPlain(inOrder))
+                return interpreter.CallPlain(whole, inOrder);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
+        }
+
+        /// <summary>
+        /// The usual controller (<c>fn user(id: int)</c>) gets a value for every parameter: those values in its order, to
+        /// call it the way a script calls a function. Null when any parameter has none (it takes its default the usual way).
+        /// </summary>
+        private static object[] PlainArguments(UserFunction fn, ScriptMap named)
+        {
+            if (named.Count != fn.Parameters.Count) return null;
+            var values = new object[named.Count];
+            int i = 0;
+            foreach (var kv in named)
+            {
+                if (!string.Equals(kv.Key, fn.Parameters[i].Name, StringComparison.Ordinal)) return null;
+                values[i++] = kv.Value;
+            }
+            return values;
         }
 
         /// <summary>
@@ -1003,6 +1022,13 @@ namespace KScript.Http
             {
                 if (p.Type == null || !named.TryGetValue(p.Name, out object value)) continue;
                 bool fromPath = pathParams.ContainsKey(p.Name);
+                TypeRef parsed = TypeRef.Parse(p.Type);
+                // The usual typed path parameter, an id: its digits are the number, with nothing to describe or look up.
+                if (fromPath && Shapes.PlainRequestId(value, parsed, fn.Module) is double id)
+                {
+                    named[p.Name] = id;
+                    continue;
+                }
                 string what = fromPath ? $"The {{{p.Name}}} in the path" : p.Name switch
                 {
                     "json" or "body" => "The request body",
@@ -1013,7 +1039,7 @@ namespace KScript.Http
                     _ => $"The request's {p.Name}",
                 };
                 // A path parameter typed with a model is the record its key names: fn show(post: Post) on /posts/{post}.
-                if (fromPath && TypeRef.Parse(p.Type) is { IsSimple: true, IsBuiltIn: false } t && Shapes.Resolve(t, fn.Closure, fn.Module) is RecordType { Tag: IRecordKind kind } type
+                if (fromPath && parsed is { IsSimple: true, IsBuiltIn: false } t && Shapes.Resolve(t, fn.Closure, fn.Module) is RecordType { Tag: IRecordKind kind } type
                     && kind.TryFind(new CallContext(interpreter, p.Name, Array.Empty<object>(), scope: fn.Closure, module: fn.Module), type, value, out object found))
                 {
                     named[p.Name] = found;

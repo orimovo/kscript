@@ -1439,7 +1439,8 @@ namespace KScript.Runtime
         internal void BeginRequest(CancellationToken cancellation)
         {
             Options.Cancellation = cancellation;
-            started = DateTime.UtcNow;
+            // Read at the first step check that needs it: most servers set no Timeout, and a clock read is a system call's cost.
+            started = default;
             steps = 0;
             stepStop = 0;
             stepDue = 1024;
@@ -1494,7 +1495,7 @@ namespace KScript.Runtime
             if (due)
             {
                 Options.Cancellation.ThrowIfCancellationRequested();
-                if (Options.Timeout is TimeSpan limit && DateTime.UtcNow - started > limit)
+                if (Options.Timeout is TimeSpan limit && (started == default ? (started = DateTime.UtcNow) : DateTime.UtcNow) - started > limit)
                     throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", ErrorTypes.Limit);
                 if (Options.ShortLived) WatchMemory();
             }
