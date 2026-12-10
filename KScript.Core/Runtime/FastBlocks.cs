@@ -1313,16 +1313,20 @@ namespace KScript.Runtime
             return Interpreted(e, lex);
         }
 
-        /// <summary>The step count, and errors placed at the statement, as <see cref="Interpreter.ExecuteElement(MarkupElement, Scope, Module, bool?)"/> does.</summary>
+        /// <summary>
+        /// The step count, and errors placed at the statement, as <see cref="Interpreter.ExecuteElement(MarkupElement, Scope, Module, bool?)"/> does.
+        /// A step limit or a stop is placed at the statement that took the step, as the typed tier (FastBlocks.Numbers)
+        /// and the method tier (FastBlocks.Trees) place it, so every compiled tier names the same statement.
+        /// </summary>
         private Statement Guarded(MarkupElement e, Statement inner)
         {
             Interpreter interpreter = it;
             Module m = module;
             return (env, chain) =>
             {
-                interpreter.Step();
                 try
                 {
+                    interpreter.Step();
                     return inner(env, chain);
                 }
                 catch (KScriptException ex) when (!interpreter.Settled(ex))

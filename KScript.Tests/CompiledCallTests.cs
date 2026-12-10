@@ -742,6 +742,27 @@ public class CompiledCallTests
             """);
     }
 
+    // Every compiled tier counts the same steps for a recursive function of numbers, and places the limit at the
+    // statement whose step went past it: the closure tier (Scopes) as the typed tier (Regions, Full) does. The
+    // interpreter counts a step for each expression too, so it stops elsewhere.
+    [Theory]
+    [InlineData(4_996, "3:5")]
+    [InlineData(5_000, "2:18")]
+    [InlineData(5_001, "2:5")]
+    public void StepLimitInARecursiveNumberFunctionIsPlacedAlikeInEveryCompiledTier(long limit, string at)
+    {
+        const string code = """
+            fn fib(n: int): int {
+                if $n < 2 => return $n
+                return @fib($n - 1) + @fib($n - 2)
+            }
+            echo @fib(18)
+            """;
+        var stopped = (string.Empty, $"Limit: The script took more than {limit:N0} steps. Is there an endless loop? @{at}");
+        foreach (var mode in new[] { Compilation.Scopes, Compilation.Regions, Compilation.Full })
+            Assert.Equal(stopped, Run(code, mode, limit));
+    }
+
     // The step limit stops a run of compiled calls at the same step.
     [Fact]
     public void StepLimitAcrossManyCompiledCalls()
@@ -760,7 +781,7 @@ public class CompiledCallTests
                 return $t
             }
             echo @run()
-            """, "1000\n2000\n3000\n4000\n", "Limit: The script took more than 20,000 steps. Is there an endless loop? @7:5",
+            """, "1000\n2000\n3000\n4000\n", "Limit: The script took more than 20,000 steps. Is there an endless loop? @8:9",
             maxSteps: 20_000, interpreted: ("1000\n", "Limit: The script took more than 20,000 steps. Is there an endless loop? @9:12"));
     }
 
@@ -1073,20 +1094,20 @@ public class CompiledCallTests
             """);
     }
 
-    // The step limit stops a body with no scope at the same step, inside a call that is compiled. Each tier stops
-    // where it always did: the method counts a run of steps and looks at the count when one is due.
+    // The step limit stops a body with no scope at the same step, inside a call that is compiled. The interpreter
+    // stops where it always did; every compiled tier stops at the same statement, the one whose step went past it.
     [Theory]
-    [InlineData(1_000, "3:5", "8:29", "2:5")]
-    [InlineData(3_333, "2:5", "8:29", "4:5")]
-    [InlineData(9_999, "3:8", "8:5", "8:24")]
-    public void StepLimitInsideACallWithNoScope(long limit, string interpreted, string compiled, string methods)
+    [InlineData(1_000, "3:5", "2:5")]
+    [InlineData(3_333, "2:5", "4:5")]
+    [InlineData(9_999, "3:8", "8:24")]
+    public void StepLimitInsideACallWithNoScope(long limit, string interpreted, string compiled)
     {
         string code = StepsInsideACall;
         string stopped = $"Limit: The script took more than {limit:N0} steps. Is there an endless loop? @";
         Assert.Equal((string.Empty, stopped + interpreted), Run(code, Compilation.Off, limit));
         Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Scopes, limit));
         Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Regions, limit));
-        Assert.Equal((string.Empty, stopped + methods), Run(code, Compilation.Full, limit));
+        Assert.Equal((string.Empty, stopped + compiled), Run(code, Compilation.Full, limit));
     }
 
     private const string StepsInsideACall = """
