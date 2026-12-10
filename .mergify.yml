@@ -22,6 +22,10 @@ queue_rules:
     merge_conditions:
       - check-success=Train result
     merge_method: squash
+    # The squash commit is the title and number only: branch commit messages and their trailers (Co-authored-by,
+    # session links) stay out of master's history.
+    commit_message_template: |
+      {{ title }} (#{{ number }})
     batch_size: 10
     batch_max_wait_time: 10 seconds
     # From the shared rule, which this one replaces: a batch whose checks fail runs them once more before anything
