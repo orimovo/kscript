@@ -193,6 +193,69 @@ echo $config->reload().greeting
 
 The `config` statement does the same for one script: `config(user)`.
 
+## Buckets on S3 and MinIO
+
+App folders are on the machine the app runs on. When the app runs on more than one machine, or in a container that is replaced on each deploy, keep uploads, reports and backups in a bucket instead. `@bucket()` gives one on an S3-compatible server: AWS S3, MinIO, Cloudflare R2, Backblaze B2, DigitalOcean Spaces and the like. A bucket has the methods a folder has, so moving from one to the other is a change of one line:
+
+```kscript
+import KScript.Storage
+
+$files = @bucket()
+$files->write('avatars/ann.png', $upload.bytes)
+echo $files->exists('avatars/ann.png')                  // true because it was just written
+echo $files->url('avatars/ann.png', expires: 1h)        // an address anyone can open for an hour
+```
+
+[Buckets](/reference/methods/bucket) lists every method, with examples.
+
+### The settings
+
+The server and the key to sign in with go in the `storage.s3` section of your config. For MinIO on your own machine:
+
+```jsonc
+// kscript.json
+{
+  "config": {
+    "storage": {
+      "s3": {
+        "endpoint": "http://localhost:9000",
+        "key": "minioadmin",
+        "secret": "minioadmin",
+        "bucket": "uploads"
+      }
+    }
+  }
+}
+```
+
+For AWS S3, leave out `endpoint` and give the region instead. Keep the key and secret out of the project: put them in the environment, where KScript finds them under the names the AWS tools use.
+
+| Setting | Variable | What it is |
+| --- | --- | --- |
+| `endpoint` | `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL` | The server's address, such as `http://localhost:9000`. Leave it out for AWS S3 |
+| `region` | `AWS_REGION`, `AWS_DEFAULT_REGION` | The bucket's region, such as `eu-west-2`. `us-east-1` when left out, which MinIO uses too |
+| `key` | `AWS_ACCESS_KEY_ID` | The access key |
+| `secret` | `AWS_SECRET_ACCESS_KEY` | Its secret |
+| `token` | `AWS_SESSION_TOKEN` | A session token, for keys that only last a while |
+| `bucket` | `AWS_BUCKET` | The bucket `@bucket()` gives when no name is passed |
+| `path_style` | `AWS_USE_PATH_STYLE_ENDPOINT` | `true` reaches a bucket as `endpoint/bucket`, which MinIO needs. It is on when there is an `endpoint`, and off for AWS, which gives each bucket its own host name |
+| `url` | `AWS_URL` | The address a CDN or public domain serves the bucket at, for `->url()` |
+
+A setting in the config wins over its variable. With no key or secret anywhere, `@bucket()` stops with an error that says where they go.
+
+### Choosing a bucket
+
+`@bucket()` gives the bucket the settings name, and `@bucket('reports')` another bucket on the same server. A bucket has to be made before it is used. On your own MinIO, `create` makes it the first time, and does nothing once it is there:
+
+```kscript
+import KScript.Storage
+
+$reports = @bucket('reports', create)
+$reports->write('june.csv', $rows)
+```
+
+On AWS, make buckets with the AWS console or your infrastructure tools instead, so their access rules are set on purpose.
+
 ## Where storage works
 
 You may use KScript.Storage in scripts, desktop apps and the controllers of `kscript serve`. In a controller, the app's folders are the one place outside the site folder it can write to. Pages are read-only, so they can read from storage but not write.

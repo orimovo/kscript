@@ -49,6 +49,9 @@ namespace KScript.Metadata
         /// <summary>KScript.Http: a test's own end of a WebSocket, from <c>@connect('/chat')</c>.</summary>
         public const string SocketClient = "socket_client";
         public const string Storage = "storage";
+
+        /// <summary>KScript.Storage: a bucket on an S3-compatible server (AWS S3, MinIO), from <c>@bucket()</c>.</summary>
+        public const string Bucket = "bucket";
         public const string Cache = "cache";
         public const string RateLimit = "rate_limit";
         public const string RandomGenerator = "random_generator";

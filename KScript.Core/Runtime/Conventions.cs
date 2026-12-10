@@ -159,6 +159,7 @@ namespace KScript.Runtime
             ["search_index->clear"] = "takes every document out of the index",
             ["search_index->import"] = "reads every record of the model into its index",
             ["storage->clear"] = "deletes every file",
+            ["bucket->clear"] = "deletes every object",
             ["file->delete"] = "deletes the file",
             ["chat->reset"] = "forgets the conversation",
             ["session->regenerate"] = "gives the session a new id",
