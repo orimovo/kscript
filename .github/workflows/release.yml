@@ -115,6 +115,7 @@ jobs:
           done
           mv "dist/KScript${{ matrix.ext }}" "dist/kscript-full${{ matrix.ext }}"
           cp "lean/KScriptLean${{ matrix.ext }}" "dist/kscript${{ matrix.ext }}"
+          if [[ "${{ matrix.rid }}" == osx-* ]]; then cp lean/libSystem.*.dylib dist/; fi
           cp "runtime/KScript${{ matrix.ext }}" "runtime-dist/kscript${{ matrix.ext }}"
           shopt -u nocasematch
           ls -l dist runtime-dist
@@ -142,6 +143,19 @@ jobs:
           printf 'echo "lean ok: { 6 * 7 }"\n' > lean.kscript
           ./dist/kscript${{ matrix.ext }} lean.kscript | grep -q "lean ok: 42"
           ./dist/kscript${{ matrix.ext }} check lean.kscript
+          if [[ "${{ matrix.rid }}" == osx-* ]]; then
+            # An older updater probes the binary before extracting its companions.
+            mkdir standalone && cp dist/kscript standalone/
+            ./standalone/kscript --version | grep -Fx "$VERSION"
+            # Exercise the packaged globalization, cryptography and environment shims.
+            cat > native-shims.kscript <<'KSCRIPT'
+          echo 'naïve cats'->title()
+          echo 'hello'->sha1()
+          echo $env.KSCRIPT_SMOKE
+          KSCRIPT
+            KSCRIPT_SMOKE=ok ./dist/kscript native-shims.kscript > native-shims.out
+            printf 'Naïve Cats\naaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d\nok\n' | diff - native-shims.out
+          fi
           ./runtime-dist/kscript${{ matrix.ext }} smoke.ks.xml | grep -q "kscript ok: 3"
           # The native kscript compiles programs with the runtime it would download from the release.
           mkdir hello && cp smoke.ks.xml hello/hello.ks.xml

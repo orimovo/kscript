@@ -19,6 +19,9 @@ namespace KScript.Runtime
         /// <summary>The call: <c>@name(...)</c> or <c>name(...)</c>.</summary>
         public ExprNode Node { get; }
 
+        // A package may return a snapshot for the loop to walk directly, when the value never reaches script code.
+        internal bool IsLoopSource { get; init; }
+
         /// <summary>The arguments as written.</summary>
         public IReadOnlyList<ArgumentNode> Arguments { get; }
 

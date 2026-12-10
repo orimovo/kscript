@@ -25,6 +25,7 @@ That builds the whole of kscript as one binary, named `KScript`. To lay it out a
 ```sh
 dotnet publish KScriptLean -c Release -r osx-arm64 -p:PublishAot=true -o lean   # plain scripts
 mv out/KScript out/kscript-full && cp lean/KScriptLean out/kscript
+if [ "$(uname -s)" = Darwin ]; then cp lean/libSystem.*.dylib out/; fi
 ```
 
 ## Repository layout

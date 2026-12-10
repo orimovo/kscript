@@ -339,6 +339,25 @@ public sealed class BuiltInTests : IDisposable
     }
 
     [Fact]
+    public void Console_hosts_capture_their_input_when_requested()
+    {
+        TextReader original = Console.In;
+        try
+        {
+            Console.SetIn(new StringReader("first"));
+            var eager = KScriptHost.Console();
+            var deferred = KScriptHost.Console(deferInput: true);
+            Console.SetIn(new StringReader("second\nthird"));
+            Assert.Equal("first", eager.ReadLine());
+            Assert.Equal("second", deferred.ReadLine());
+            Console.SetIn(TextReader.Null);
+            Assert.Equal("third", deferred.ReadLine());
+            Assert.Null(new KScriptHost(TextWriter.Null).ReadLine());
+        }
+        finally { Console.SetIn(original); }
+    }
+
+    [Fact]
     public void Elements_check_variable_names_at_run_time()
     {
         Assert.Contains("isn't a variable name", Fails("<for each=\"i\" in=\"[1]\" at=\"2x\"></for>").Message);

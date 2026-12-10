@@ -139,9 +139,28 @@ namespace KScript.Metadata
     /// <summary>One way to call a command or method.</summary>
     public sealed class Signature
     {
-        public Signature(params ParameterInfo[] parameters) => Parameters = parameters;
+        private readonly string declaration;
+        private IReadOnlyList<ParameterInfo> parameters;
 
-        public IReadOnlyList<ParameterInfo> Parameters { get; }
+        public Signature(params ParameterInfo[] parameters) => this.parameters = parameters;
+
+        private Signature(string declaration) => this.declaration = declaration;
+
+        // Word unions depend on which native type names are registered at declaration time.
+        // Other built-in signatures can wait until the runtime or tooling inspects them.
+        internal static Signature ForBuiltIn(string text) =>
+            string.IsNullOrEmpty(text) || text.Contains('|') ? Parse(text) : new Signature(text);
+
+        public IReadOnlyList<ParameterInfo> Parameters
+        {
+            get
+            {
+                var known = Volatile.Read(ref parameters);
+                if (known != null || declaration == null) return known;
+                var parsed = Parse(declaration).Parameters;
+                return Interlocked.CompareExchange(ref parameters, parsed, null) ?? parsed;
+            }
+        }
 
         private Tuple<int, IReadOnlyList<BindingSlot>> bindingSlots;
 
@@ -254,8 +273,8 @@ namespace KScript.Metadata
                         // as?: text|lines|'json'|type: one of the words, or a type's name.
                         ParameterInfo Make(string name, bool optional, bool variadic) =>
                             new ParameterInfo(name, optional: optional, variadic: variadic, type: KType.Type) { TypeWords = typeWords };
-                        return p.EndsWith("...") ? Make(p.Substring(0, p.Length - 3), false, true)
-                            : p.EndsWith("?") ? Make(p.Substring(0, p.Length - 1), true, false) : Make(p, false, false);
+                        return p.EndsWith("...", StringComparison.Ordinal) ? Make(p.Substring(0, p.Length - 3), false, true)
+                            : p.EndsWith('?') ? Make(p.Substring(0, p.Length - 1), true, false) : Make(p, false, false);
                     }
                     else if (WordUnion.Words(spec) is IReadOnlyList<string> words)
                     {
@@ -266,7 +285,7 @@ namespace KScript.Metadata
                     {
                         // A named callback: by?: fn(item).
                         Signature callback = Parse(spec.Substring(3, spec.Length - 4));
-                        return p.EndsWith("?") ? new ParameterInfo(p.Substring(0, p.Length - 1), optional: true, type: KType.Fn) { FunctionSignature = callback }
+                        return p.EndsWith('?') ? new ParameterInfo(p.Substring(0, p.Length - 1), optional: true, type: KType.Fn) { FunctionSignature = callback }
                             : new ParameterInfo(p, type: KType.Fn) { FunctionSignature = callback };
                     }
                     else
@@ -274,8 +293,8 @@ namespace KScript.Metadata
                         type = spec;
                     }
                 }
-                return p.EndsWith("...") ? new ParameterInfo(p.Substring(0, p.Length - 3), variadic: true, type: type, values: values)
-                    : p.EndsWith("?") ? new ParameterInfo(p.Substring(0, p.Length - 1), optional: true, type: type, values: values)
+                return p.EndsWith("...", StringComparison.Ordinal) ? new ParameterInfo(p.Substring(0, p.Length - 3), variadic: true, type: type, values: values)
+                    : p.EndsWith('?') ? new ParameterInfo(p.Substring(0, p.Length - 1), optional: true, type: type, values: values)
                     : new ParameterInfo(p, type: type, values: values);
             }).ToArray());
         }

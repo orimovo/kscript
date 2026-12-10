@@ -67,6 +67,50 @@ public class JsonOutputTests
     {
         Assert.False(RunBody(Person + "<echo>$p</echo>").Contains('\u001b'));
     }
+
+    [Fact]
+    public void RepeatedRowsKeepTheirOwnKeysAndEscaping()
+    {
+        string[] fields = { "id", "name" };
+        var rows = new List<object>();
+        for (int i = 0; i < 2500; i++)
+            rows.Add(ScriptMap.WithSharedNames(fields, new object[] { (double)i, "a long enough name for two passes" }));
+        rows[8] = ScriptMap.WithSharedNames(fields, new object[] { 8d, null }, 1);
+        var changed = (ScriptMap)rows[20];
+        changed.Remove("id");
+        changed.Add("extra", "value");
+
+        void AssertMatchesFullWriter()
+        {
+            using var stream = new MemoryStream();
+            Values.WriteJson(stream, rows);
+            Assert.Equal(System.Text.Encoding.UTF8.GetString(stream.ToArray()), Values.ToJson(rows));
+        }
+        AssertMatchesFullWriter();
+        changed.Add("a quoted \"key\"", "a newline\n");
+        AssertMatchesFullWriter();
+    }
+
+    [Theory]
+    [InlineData("plain", 0)]
+    [InlineData("quoted \"text\" and\nlines", 0)]
+    [InlineData("plain", 63)]
+    public void CompactListsInRowsMatchMaterializedJson(string text, int nesting)
+    {
+        string[] names = { "values" };
+        var literal = new ScriptMap.ListLiteral(new List<object> { text, 1d, true, null });
+        var rows = Enumerable.Range(0, 3000)
+            .Select(_ => (object)ScriptMap.WithSharedNames(names, new object[] { literal }, listLiterals: true)).ToList();
+        var changed = Assert.IsType<List<object>>(((ScriptMap)rows[10])["values"]);
+        changed[0] = "changed";
+        object data = rows;
+        for (int i = 0; i < nesting; i++) data = new List<object> { data };
+        string json = Values.ToJson(data);
+        using var stream = new MemoryStream();
+        Values.WriteJson(stream, data);
+        Assert.Equal(System.Text.Encoding.UTF8.GetString(stream.ToArray()), json);
+    }
+
     /// <summary>Compact JSON comes from a quick writer for the usual values; it must match the full writer exactly.</summary>
     [Fact]
     public void CompactJsonIsTheSameFromBothWriters()

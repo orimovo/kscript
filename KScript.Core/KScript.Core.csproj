@@ -15,7 +15,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="KScript.Tests" />
+    <InternalsVisibleTo Include="KScriptLean" />
     <InternalsVisibleTo Include="KScript.Http" />
+    <InternalsVisibleTo Include="KScript.IO" />
     <InternalsVisibleTo Include="KScript.Web" />
     <InternalsVisibleTo Include="KScript.Queue" />
     <InternalsVisibleTo Include="KScript.Language" />

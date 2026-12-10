@@ -49,9 +49,23 @@ namespace KScript.Runtime
         /// </summary>
         internal sealed class OwnedList
         {
-            public OwnedList(List<object> list) => List = list;
+            public OwnedList(List<object> list) => storage = list;
+            public OwnedList(NumericList numbers) => storage = numbers;
 
-            public List<object> List;
+            private object storage;
+            public NumericList Numbers => Volatile.Read(ref storage) as NumericList;
+            public List<object> List
+            {
+                get
+                {
+                    if (Volatile.Read(ref storage) is List<object> list) return list;
+                    lock (this)
+                    {
+                        if (storage is NumericList numbers) Volatile.Write(ref storage, numbers.Box());
+                        return (List<object>)storage;
+                    }
+                }
+            }
             public volatile bool Shared;
 
             public List<object> HandOut()
@@ -95,6 +109,15 @@ namespace KScript.Runtime
             }
 
             private void Leave() => Volatile.Write(ref busy, 0);
+
+            public StringBuilder BeginBatch()
+            {
+                Enter();
+                made = null;
+                return Builder;
+            }
+
+            public void EndBatch() => Leave();
 
             public int Length
             {

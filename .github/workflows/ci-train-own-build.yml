@@ -166,6 +166,7 @@ jobs:
             -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output lean > /dev/null
           mv "aot/KScript${{ matrix.ext }}" "aot/kscript-full${{ matrix.ext }}"
           cp "lean/KScriptLean${{ matrix.ext }}" "aot/kscript${{ matrix.ext }}"
+          if [[ "${{ matrix.rid }}" == osx-* ]]; then cp lean/libSystem.*.dylib aot/; fi
           ls -l aot
           echo "K=$PWD/aot/kscript${{ matrix.ext }}" >> "$GITHUB_ENV"
 
@@ -249,6 +250,14 @@ jobs:
             windows) test -f "$RUNNER_TEMP/life-lab/win-x64/Life Lab.exe" ;;
             linux) test -x "$RUNNER_TEMP/life-lab/linux-x64/Life-Lab" && test -f "$RUNNER_TEMP/life-lab/linux-x64/Life-Lab.desktop" ;;
           esac
+
+      - name: Run a compiled desktop app
+        run: |
+          if [[ "${{ runner.os }}" == Linux ]]; then
+            xvfb-run -a python3 .github/scripts/check-desktop.py "$K" "$RUNTIME" "${{ matrix.target }}"
+          else
+            python3 .github/scripts/check-desktop.py "$K" "$RUNTIME" "${{ matrix.target }}"
+          fi
 
       - name: Compile and serve a site
         timeout-minutes: 5

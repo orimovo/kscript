@@ -55,6 +55,9 @@ namespace KScript
         /// </summary>
         internal static ScriptMap WithSharedNames(string[] names, object[] values) => new ScriptMap(names, values, names.Length);
 
+        internal static ScriptMap WithSharedNames(string[] names, object[] values, bool listLiterals) =>
+            new ScriptMap(names, values, names.Length) { listLiterals = listLiterals };
+
         /// <summary>
         /// A map holding the first <paramref name="count"/> of <paramref name="names"/>, sharing the array: the names
         /// after them are the ones it is expected to be given next, in order, so adding them writes nothing to the array
@@ -72,7 +75,7 @@ namespace KScript
             if (comparer != null || index != null) return new ScriptMap(this, comparer);
             namesShared = true;
             object[] copied = new object[keys.Length];
-            Array.Copy(values, copied, count);
+            CopyValuesTo(copied, 0);
             return new ScriptMap(keys, copied, count);
         }
 
@@ -86,6 +89,7 @@ namespace KScript
 
         /// <summary>True while <see cref="keys"/> is another map's or a literal's (see <see cref="WithSharedNames"/>).</summary>
         private bool namesShared;
+        private bool listLiterals;
 
         /// <summary>
         /// The names array while this map shares it (see <see cref="WithSharedNames"/>), else null. Every map that
@@ -95,7 +99,7 @@ namespace KScript
         internal string[] SharedNames => namesShared ? keys : null;
 
         /// <summary>The value at <paramref name="at"/> in <see cref="SharedNames"/>: null when this map doesn't hold that name (yet).</summary>
-        internal object SharedValue(int at) => (uint)at < (uint)count ? values[at] : null;
+        internal object SharedValue(int at) => (uint)at < (uint)count ? ValueAt(at) : null;
 
         /// <summary>Gives the map names it may write, before an in-place change to them.</summary>
         private void OwnNames()
@@ -121,7 +125,7 @@ namespace KScript
             {
                 // Its names are already distinct under this comparer: the arrays are copied as they are (an index is built again if needed).
                 Array.Copy(other.keys, keys, other.count);
-                Array.Copy(other.values, values, other.count);
+                other.CopyValuesTo(values, 0);
                 count = other.count;
                 return;
             }
@@ -148,7 +152,7 @@ namespace KScript
             {
                 int at = Find(key);
                 if (at < 0) throw new KeyNotFoundException($"The given key '{key}' was not present in the dictionary.");
-                return values[at];
+                return ValueAt(at);
             }
             set
             {
@@ -164,7 +168,7 @@ namespace KScript
 
         /// <summary>Where <paramref name="key"/> is in the arrays, or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int Find(string key)
+        internal int Find(string key)
         {
             if (key == null) ThrowNullKey();
             if (index != null) return index.TryGetValue(key, out int found) ? found : -1;
@@ -200,6 +204,12 @@ namespace KScript
 
         [DoesNotReturn]
         private static void ThrowNullKey() => throw new ArgumentNullException("key");
+
+        internal void StoreAt(int at, string key, object value)
+        {
+            if (at < 0) Append(key, value);
+            else values[at] = value;
+        }
 
         private void Append(string key, object value)
         {
@@ -254,7 +264,7 @@ namespace KScript
         {
             for (int i = 0; i < count; i++)
             {
-                if (Equals(values[i], value)) return true;
+                if (Equals(ValueAt(i), value)) return true;
             }
             return false;
         }
@@ -264,11 +274,26 @@ namespace KScript
             int at = Find(key);
             if (at >= 0)
             {
-                value = values[at];
+                value = ValueAt(at);
                 return true;
             }
             value = null;
             return false;
+        }
+
+        /// <summary>Reads an interpolated key while it is still in the caller's buffer. A missing key gives null.</summary>
+        internal object ReadKey(ReadOnlySpan<char> key)
+        {
+            if (index == null && count > IndexFrom && ++scans > IndexFrom) BuildIndex();
+            if (index != null && index.TryGetAlternateLookup<ReadOnlySpan<char>>(out var lookup))
+                return lookup.TryGetValue(key, out int at) ? ValueAt(at) : null;
+            if (comparer != null)
+                return TryGetValue(key.ToString(), out object value) ? value : null;
+            for (int i = 0; i < count; i++)
+            {
+                if (key.SequenceEqual(keys[i])) return ValueAt(i);
+            }
+            return null;
         }
 
         public bool Remove(string key) => Remove(key, out _);
@@ -281,7 +306,7 @@ namespace KScript
                 value = null;
                 return false;
             }
-            value = values[at];
+            value = ValueAt(at);
             RemoveAt(at);
             return true;
         }
@@ -344,7 +369,39 @@ namespace KScript
         /// <summary>The name and the value at a place in the map's order (for callers that walk it by position).</summary>
         internal string KeyAt(int at) => keys[at];
 
-        internal object ValueAt(int at) => values[at];
+        // Each row of a compiled map literal can refer to the same list of constant scalar values until
+        // a caller reads the field. Public reads always return a separate, stable list for each map.
+        internal sealed class ListLiteral(List<object> template)
+        {
+            private string json;
+            internal List<object> Materialize() => new List<object>(template);
+
+            // An empty string means the compact writer needs its usual fallback (for example, to escape text).
+            internal string CompactJson => json ??= Runtime.Values.CompactListFragment(template) ?? string.Empty;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal object ValueAt(int at)
+        {
+            ref object slot = ref values[at];
+            object value = slot;
+            return listLiterals && value is ListLiteral literal ? Materialize(ref slot, literal) : value;
+        }
+
+        private static object Materialize(ref object slot, ListLiteral literal)
+        {
+            List<object> list = literal.Materialize();
+            object seen = Interlocked.CompareExchange(ref slot, list, literal);
+            return ReferenceEquals(seen, literal) ? list : seen;
+        }
+
+        private void CopyValuesTo(object[] array, int at)
+        {
+            // A shallow copy must share the original row's materialized list, including through the .NET API.
+            if (listLiterals)
+                for (int i = 0; i < count; i++) _ = ValueAt(i);
+            Array.Copy(values, 0, array, at, count);
+        }
 
         public KeyView Keys => new KeyView(this);
 
@@ -363,13 +420,13 @@ namespace KScript
         bool ICollection<KeyValuePair<string, object>>.Contains(KeyValuePair<string, object> item)
         {
             int at = Find(item.Key);
-            return at >= 0 && EqualityComparer<object>.Default.Equals(values[at], item.Value);
+            return at >= 0 && EqualityComparer<object>.Default.Equals(ValueAt(at), item.Value);
         }
 
         bool ICollection<KeyValuePair<string, object>>.Remove(KeyValuePair<string, object> item)
         {
             int at = Find(item.Key);
-            if (at < 0 || !EqualityComparer<object>.Default.Equals(values[at], item.Value)) return false;
+            if (at < 0 || !EqualityComparer<object>.Default.Equals(ValueAt(at), item.Value)) return false;
             RemoveAt(at);
             return true;
         }
@@ -378,10 +435,13 @@ namespace KScript
         {
             ArgumentNullException.ThrowIfNull(array);
             if (arrayIndex < 0 || arrayIndex > array.Length || array.Length - arrayIndex < count) throw new ArgumentException("The array is too small.", nameof(array));
-            for (int i = 0; i < count; i++) array[arrayIndex + i] = new KeyValuePair<string, object>(keys[i], values[i]);
+            for (int i = 0; i < count; i++) array[arrayIndex + i] = new KeyValuePair<string, object>(keys[i], ValueAt(i));
         }
 
         public Enumerator GetEnumerator() => new Enumerator(this);
+
+        // Only serialization can consume a ListLiteral without materializing the mutable field.
+        internal Enumerator JsonEnumerator() => new Enumerator(this, forJson: true);
 
         IEnumerator<KeyValuePair<string, object>> IEnumerable<KeyValuePair<string, object>>.GetEnumerator() => GetEnumerator();
 
@@ -400,8 +460,11 @@ namespace KScript
             private int at;
             private KeyValuePair<string, object> current;
 
-            internal Enumerator(ScriptMap map)
+            private readonly bool forJson;
+
+            internal Enumerator(ScriptMap map, bool forJson = false)
             {
+                this.forJson = forJson;
                 this.map = map;
                 version = map.version;
                 at = 0;
@@ -413,7 +476,7 @@ namespace KScript
                 map.ThrowIfChanged(version);
                 if (at < map.count)
                 {
-                    current = new KeyValuePair<string, object>(map.keys[at], map.values[at]);
+                    current = new KeyValuePair<string, object>(map.keys[at], forJson ? map.values[at] : map.ValueAt(at));
                     at++;
                     return true;
                 }
@@ -509,7 +572,7 @@ namespace KScript
 
             public bool Contains(object item) => map.ContainsValue(item);
 
-            public void CopyTo(object[] array, int arrayIndex) => Array.Copy(map.values, 0, array, arrayIndex, map.count);
+            public void CopyTo(object[] array, int arrayIndex) => map.CopyValuesTo(array, arrayIndex);
 
             public ValueEnumerator GetEnumerator() => new ValueEnumerator(map);
 
@@ -543,7 +606,7 @@ namespace KScript
                 return ++at < map.count;
             }
 
-            public object Current => map.values[at];
+            public object Current => map.ValueAt(at);
 
             object IEnumerator.Current => Current;
 

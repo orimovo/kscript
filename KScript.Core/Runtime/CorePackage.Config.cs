@@ -8,7 +8,7 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>Settings: $config, &lt;config&gt;, and .env text.</summary>
-        private static void RegisterConfig(PackageBuilder p)
+        private static void RegisterConfigStatements(PackageBuilder p)
         {
             p.Variable("config", KType.Config,
                 "The project's settings: the \"config\" section of kscript.json, with kscript.<env>.json and config.kscript laid over it: $config.database.host.",
@@ -58,7 +58,10 @@ namespace KScript.Runtime
                 }
                 return null;
             });
+        }
 
+        private static void RegisterConfig(PackageBuilder p)
+        {
             p.Method(KType.Config, "get", "path, default?", "A setting by path (database.port, servers.0.name), or default when it isn't set.", KType.Any, ConfigMethod("get"));
             p.Method(KType.Config, "has", "path", "True when the setting is set.", KType.Bool, ConfigMethod("has"));
             p.Method(KType.Config, "require", "path", "A setting that must be set: fails with a clear message when it isn't.", KType.Any, ConfigMethod("require"));

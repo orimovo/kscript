@@ -38,6 +38,249 @@ public class FastLoopTests
         return interpreted;
     }
 
+    [Fact]
+    public void NumberedKeysRespectMapOrderAndOrdinaryStringEquality()
+    {
+        const string code = """
+            $counts = { 'id01!': 88, 'id+1!': 77, 'id-0!': 66, 'id8!': null }
+            $original = $counts
+            for i in -60..140 {
+              $key = "id{ $i % 13 }!"
+              $counts[$key] = ($counts[$key] ?? 2) + 3
+            }
+            for i in 140..70 step -1 {
+              $counts["id{ $i % 13 }!"] = ($counts["id{ $i % 13 }!"] ?? 4) * 2
+            }
+            $total = 0
+            for i in 110..-60 step -2 {
+              $total += $counts["id{ $i % 13 }!"]
+            }
+            echo $total
+            echo $counts->keys()
+            echo $original
+            """;
+        var result = Same(code);
+        Assert.Null(result.Error);
+        Assert.Contains("id01!, id+1!, id-0!, id8!,", result.Output);
+    }
+
+    [Fact]
+    public void NumberedMapUpdatesResumeAtTheFirstDynamicValue()
+    {
+        const string code = """
+            $scores = { 'key19': 'odd' }
+            for i in 0..80 {
+              $key = "key{ $i }"
+              $scores[$key] = ($scores[$key] ?? 1) + 1
+            }
+            echo $scores['key18']
+            echo $scores['key19']
+            echo $scores['key79']
+            $key = 'external'
+            for i in 50..0 step -1 {
+              $key = "key{ $i }"
+              $scores[$key] = ($scores[$key] ?? 1) + 1
+            }
+            echo $key
+            """;
+        Same(code);
+    }
+
+    [Theory]
+    [InlineData(34)]
+    [InlineData(35)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(171)]
+    [InlineData(500)]
+    public void NumberedMapUpdatesAndTotalsKeepStatementLimits(int maxSteps)
+    {
+        const string code = """
+            $counts = {}
+            for i in 0..80 {
+              $key = "id{ $i % 7 }!"
+              $counts[$key] = ($counts[$key] ?? 0) + 1
+            }
+            $sum = 0
+            for i in 0..80 {
+              $sum += $counts["id{ $i % 7 }!"]
+            }
+            echo $sum
+            """;
+        var expected = Run(code, Compilation.Scopes, maxSteps);
+        Assert.Equal(expected, Run(code, Compilation.Regions, maxSteps));
+        Assert.Equal(expected, Run(code, Compilation.Full, maxSteps));
+        if (maxSteps == 500) Assert.Equal("916\n", expected.Output);
+        else Assert.NotNull(expected.Error);
+    }
+
+    [Theory]
+    [InlineData(1023, "@4:5")]
+    [InlineData(1024, "@4:5")]
+    [InlineData(1025, "@4:5")]
+    [InlineData(2060, "@8:5")]
+    [InlineData(4000, null)]
+    public void RepeatedListWritesKeepAliasesAndStatementLimits(int maxSteps, string location)
+    {
+        const string code = """
+            $flags: bool[] = [true]
+            $before = $flags
+            for i in 0..2050 {
+                $flags += [false]
+            }
+            $flags[2049] = true
+            for i in 2048..0 step -2 {
+                $flags[$i] = true
+            }
+            echo "{ $flags->count() } { $flags[2] } { $flags[3] } { $flags[2048] } { $before->count() }"
+            """;
+        // Compiled modes charge a statement once. The interpreter also charges for evaluating its expressions.
+        var scalar = Run(code, Compilation.Scopes, maxSteps);
+        Assert.Equal(scalar, Run(code, Compilation.Regions, maxSteps));
+        Assert.Equal(scalar, Run(code, Compilation.Full, maxSteps));
+        if (location == null) Assert.Equal(("2051 true false true 1\n", (string)null), scalar);
+        else Assert.EndsWith(location, scalar.Error);
+    }
+
+    [Fact]
+    public void AppendingTheRangeVariableKeepsItsStepAndType()
+    {
+        const string code = """
+            $evens: int[] = [100]
+            $before = $evens
+            for i in 98..=0 step -2 {
+                $evens += [$i]
+            }
+            $halves: number[] = []
+            for i in 0.5..20 {
+                $halves += [$i]
+            }
+            echo "{ $evens->count() } { $evens[25] } { $evens[50] } { $before->count() } { $halves[19] }"
+            """;
+        Assert.Equal(("51 50 0 1 19.5\n", (string)null), Same(code));
+    }
+
+    [Theory]
+    [InlineData(2047)]
+    [InlineData(2048)]
+    [InlineData(2049)]
+    [InlineData(5000)]
+    public void FlagGuardsRespectChangesAndStepLimits(int maxSteps)
+    {
+        const string code = """
+            $flags = []
+            for i in 0..1200 {
+                $flags += [true]
+            }
+            $flags[17] = false
+            $visits = []
+            for i in 0..1200 {
+                if $flags[$i] => continue
+                $visits += [$i]
+                $flags[1100] = false
+            }
+            echo $visits
+            """;
+        var scalar = Run(code, Compilation.Scopes, maxSteps);
+        Assert.Equal(scalar, Run(code, Compilation.Regions, maxSteps));
+        Assert.Equal(scalar, Run(code, Compilation.Full, maxSteps));
+        if (maxSteps == 5000) Assert.Equal(("17, 1100\n", (string)null), scalar);
+        else Assert.StartsWith("Limit:", scalar.Error);
+    }
+
+    [Fact]
+    public void TotallingRowFieldsHonoursFieldAccessTypesAndLargeSums()
+    {
+        const string code = """
+            type SecretRow {
+                private score: int = 90
+            }
+            fn sum(rows, initial) {
+                $result = $initial
+                for row in $rows {
+                    $result += $row.score
+                }
+                return $result
+            }
+            $rows = [{id: 1, score: 3}, {score: 4, id: 2}]
+            echo @sum($rows, 10)
+            echo @sum($rows, 9007199254740991)
+            $rows += [SecretRow()]
+            $total = 5
+            try {
+                for row in $rows {
+                    $total += $row.score
+                }
+            } catch err {
+                echo "{ $err.type } { $total }"
+            }
+            $fractions = [{score: 1.75}, {score: 2.5}]
+            $count: int = 0
+            for row in $fractions {
+                $count += $row.score
+            }
+            echo $count
+            """;
+        Assert.Equal(("17\n9007199254740998\nContext 12\n3\n", (string)null), Same(code));
+    }
+
+    [Fact]
+    public void RangeSumsKeepPrecisionAndSignedZero()
+    {
+        const string program = """
+            $sum = 7
+            for i in 400..0 {
+                $sum += (($i + 3) * ($i - 80)) % 11 + $i % 5
+            }
+            echo $sum
+            $exact = 9007199254740991
+            for i in 0..270 {
+                $exact += $i % 5
+            }
+            echo $exact
+            $large = 0
+            for i in 94906240..94906700 {
+                $large += ($i * $i) % 7
+            }
+            echo $large
+            $fraction = 0.5
+            for i in 0.5..201 {
+                $fraction += $i * 0.5
+            }
+            echo $fraction
+            $negative = (0 - 1) * 0
+            for i in 0..129 {
+                $negative += (0 - 1) * 0
+            }
+            echo $negative ** (0 - 1)
+            """;
+        Assert.Equal(("1692\n9007199254741531\n923\n10100.75\n-Infinity\n", (string)null), Same(program));
+    }
+
+    [Theory]
+    [InlineData(127)]
+    [InlineData(128)]
+    [InlineData(129)]
+    [InlineData(1023)]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    [InlineData(2500)]
+    public void BatchedRangeSumsCountEveryStatement(int maxSteps)
+    {
+        const string program = """
+            $total = 7
+            for i in 0..2400 {
+                $total += (($i + 3) * ($i - 1)) % 11
+            }
+            echo $total
+            """;
+        var scalar = Run(program, Compilation.Scopes, maxSteps);
+        Assert.Equal(scalar, Run(program, Compilation.Regions, maxSteps));
+        Assert.Equal(scalar, Run(program, Compilation.Full, maxSteps));
+        if (maxSteps == 2500) Assert.Equal(("11994\n", (string)null), scalar);
+        else Assert.EndsWith("@3:5", scalar.Error);
+    }
+
     [Theory]
     // A table filled and read by nested loops.
     [InlineData("""
@@ -1299,6 +1542,13 @@ public class FastLoopTests
         echo $lengths->join(',')
         echo [1, 2, 3, 4]->filter(fn(n) => $n % 2 == 0)->map(fn(n) => $n * 10)->join(',')
         """, "b0,a1,c2\n20,40\n")]
+    [InlineData("""
+        $items = [1, 3, '2', 4]
+        echo $items->filter(fn(n) => $n % 2 == 0)->join(',')
+        echo $items->reject(fn(n) => $n % 2 == 0)->join(',')
+        echo [1, 2, 4503599627370496, 4]->map(fn(n) => $n * 2)->join(',')
+        echo [1, 3]->filter(fn(n) => $n == 2)->type()
+        """, "2,4\n1,3\n2,4,9007199254740992,8\nnumber[]\n")]
     public void MethodSitesAgree(string code, string expected)
     {
         var result = Same(code);
@@ -1331,6 +1581,69 @@ public class FastLoopTests
             """;
         var results = new[] { Compilation.Regions, Compilation.Full }.AsParallel().AsOrdered().Select(compile => Run(code, compile)).ToArray();
         Assert.All(results, result => Assert.Equal(("1400000\n", (string)null), result));
+    }
+
+    [Theory]
+    [InlineData("""
+        $numbers: int[] = []
+        for i in 0..128 {
+          $numbers += [$i * 3]
+        }
+        echo $numbers->filter(fn(n) => $n % 2 == 0)->map(fn(n) => $n * 2)->sum()
+        echo $numbers->reject(fn(n) => $n >= 0)->type()
+        echo $numbers->filter(fn(n) => $n < 0)->map(fn(n) => $n * 2)->type()
+        $copy = $numbers
+        $numbers[0] = -5
+        echo "{ $copy[0] } { $numbers[0] } { $copy->max() }"
+        """, "24192\nnumber[]\nany[]\n0 -5 381\n")]
+    [InlineData("""
+        $large = []
+        for i in 0..80 {
+          $large += [4503599627370496]
+        }
+        echo $large->sum()
+        echo $large->map(fn(n) => $n * 2)->first()
+        $large += ['end']
+        echo $large->last()
+        """, "360287970189639680\n9007199254740992\nend\n")]
+    [InlineData("""
+        extend list {
+          override fn count() => 42
+        }
+        $numbers = []
+        for i in 0..128 {
+          $numbers += [$i]
+        }
+        echo $numbers->filter(fn(n) => $n < 60)->count()
+        """, "42\n")]
+    public void NumericListOperationsAgree(string code, string expected)
+    {
+        Assert.Equal((expected, (string)null), Same(code));
+    }
+
+    [Theory]
+    [InlineData(85, "", "@5:63")]
+    [InlineData(87, "", "@5:11")]
+    [InlineData(90, "1680\n", "@6:1")]
+    [InlineData(100, "1680\n100\n", null)]
+    public void NumericListCallsKeepExpressionStepLocations(int limit, string output, string errorAt)
+    {
+        const string code = """
+            $xs: int[] = []
+            for i in 0..80 {
+              $xs += [$i]
+            }
+            echo $xs->filter(fn(x) => $x % 2 == 0)->map(fn(x) => $x + 3)->sum()
+            $xs[0] = 100
+            echo $xs->max()
+            """;
+        foreach (Compilation mode in new[] { Compilation.Regions, Compilation.Full })
+        {
+            var actual = Run(code, mode, limit);
+            Assert.Equal(output, actual.Output);
+            if (errorAt == null) Assert.Null(actual.Error);
+            else Assert.EndsWith(errorAt, actual.Error);
+        }
     }
 
     private static readonly object Switch = new object();

@@ -634,8 +634,9 @@ namespace KScript.Runtime
         /// <summary>A variable, log provider, echo format or native type a package adds: snake_case, and color.</summary>
         public static string Name(string package, string kind, string name)
         {
-            if (SaysColour(name)) return Color(package, $"{kind} '{name}'", name);
-            return IsSnakeCase(name) ? null : Said(package, $"{kind} '{name}'", $"names are snake_case ({ToSnakeCase(name)}).");
+            bool snake = IsSnakeCase(name);
+            if (snake ? name.Contains("colour", StringComparison.Ordinal) : SaysColour(name)) return Color(package, $"{kind} '{name}'", name);
+            return snake ? null : Said(package, $"{kind} '{name}'", $"names are snake_case ({ToSnakeCase(name)}).");
         }
 
         /// <summary>An error type's name is PascalCase, and only the root, Error, ends in Error (Query, not QueryError).</summary>

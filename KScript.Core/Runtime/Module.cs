@@ -66,6 +66,9 @@ namespace KScript.Runtime
 
         private bool shortLived;
 
+        // A process-owned launcher can defer core call bindings until the script first needs them.
+        internal bool DeferCoreBindings { get; set; }
+
         /// <summary>How blocks run: compiled (the default), compiled with every variable in a scope, or interpreted. For tests that compare the three.</summary>
         internal Compilation Compile { get; set; } = FastBlocks.Enabled ? (FastBlocks.Regions ? (FastBlocks.Trees ? Compilation.Full : Compilation.Regions) : Compilation.Scopes) : Compilation.Off;
     }
