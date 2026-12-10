@@ -38,6 +38,7 @@
 "NRo6K1OoQZkt7M6e8GzqYj":"Кэш · KScript docs",
 "OsiDsNfLojHP_4AJttmsQC":"Разделение приложений",
 "PrhpD5B93HSrwjwDeVZ8A6":"Воркер берёт следующее задание за один шаг, который выполняется на сервере, поэтому два воркера никогда не получат одно и то же задание, а задание, чей воркер остановился, снова ждёт, как только истечёт его аренда. Чтобы использовать другое подключение Redis, укажите его через <code>connection</code>:",
+"Qnr_RzZ-6fC7gxEFx-_qr-":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>Назад</span>В среде запуска</a><a class=\"next\" href=\"../../guide/search.html\"><span>Далее</span>Поиск: KScript.Search</a>",
 "RiqvN1zhLLK2nh3Ke4uZ_k":"<a href=\"../../guide/redis/throttling.html\">Ограничение запросов</a>",
 "S5XY-WjUAVTCDYzkprWx9v":"<a href=\"../../guide/redis/sessions.html\" aria-current=\"page\">Сессии</a>",
 "Tk9hhSnwJ4mPZBIHSlYOSf":"<a href=\"../guide/redis/sessions.html\">Сессии</a>",

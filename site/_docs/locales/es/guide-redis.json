@@ -14,6 +14,7 @@
 "3GIi8mdorCH9Bmebew4xeM":"<a href=\"../guide/redis/queues.html\">Colas</a>",
 "3JJ2fbAIQhZSMi_tRZ9ZFI":"Un worker que no llega al servidor lo dice y vuelve a intentarlo tras una pausa, en lugar de detenerse.",
 "3uoPFqK9sfmoYVlRwZomwa":"<a class=\"prev\" href=\"../../guide/redis/introduction.html\"><span>Anterior</span>Introducción</a><a class=\"next\" href=\"../../guide/redis/the-cache.html\"><span>Siguiente</span>La caché</a>",
+"3ypGmPSnueaomvcIUKQKeM":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>Anterior</span>En un entorno de ejecución</a><a class=\"next\" href=\"../../guide/search.html\"><span>Siguiente</span>Búsqueda: KScript.Search</a>",
 "4a2DotHEw9gy1SD4p3GRra":"Sesiones",
 "4qVOV_FwyAzX9WR2NtykKC":"Mover almacenes desde la config",
 "5RCLUUvT30vMsSUZil2cd7":"<a href=\"../../guide/redis/the-cache.html\" aria-current=\"page\">La caché</a>",

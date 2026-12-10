@@ -92,6 +92,7 @@
 "k_pP7mdYsHpMjBVaf62QdO":"试用",
 "kxYmsXl30JdX_enArMP6BQ":"<code>filterable</code> 列出搜索的 <code>-&gt;where()</code> 可以指定的字段。",
 "mEAkd6ojodjxBrDB_gR2C6":"你搜索的每个词都必须出现在记录中。大小写和重音符号不影响匹配，最后一个词只需是某个词的开头，所以在有人还在输入 <code>cos</code> 时，搜索框就能找到 <code>Cosmos</code>。Meilisearch 更进一步：它容忍一两处拼写错误（<code>cosmso</code>），并会考虑各个词彼此的距离。",
+"mNVNZByDLtX6qZ_OyD4tN3":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>上一页</span>错误</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>下一页</span>简介</a>",
 "nZWcaVi4iU99g8pXOkAx8p":"<code>database</code>（默认）",
 "nal3tBTHKLfiXZA1ehECLx":"kscript 的内存，仅在其运行期间有效",
 "o418YfW_aen2hTthhZkyO8":"可搜索模型",

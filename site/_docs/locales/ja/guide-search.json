@@ -102,6 +102,7 @@
 "p80c9rrVGXKq1rrSmmoqHo":"ドライバー",
 "pF_BSiqaSqhK4jEt-gZdU8":"<a href=\"../../guide/search/drivers.html\" aria-current=\"page\">ドライバー</a>",
 "pfyD7MWR-Ge797Jiltuh_V":"<a href=\"../../guide/search/indexes-of-your-own.html\">独自のインデックス</a>",
+"pmaMO-YVP6RVVEbSMv7RFG":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>前へ</span>エラー</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>次へ</span>はじめに</a>",
 "ptucWs195bgz8rkwxLQ3Su":"<a href=\"#drivers\">ドライバー</a>",
 "q2jl3GqotntuWJVAflcoMy":"開発、テスト、検索サーバーを使いたくない小規模なサイト",
 "sIKUp-LU-2n5IvpUWv8sQ4":"ドライバーは設定の search : で指定します。kscript.json の config 内、環境ごとの kscript.<env>.json 内、または環境の provider で設定できます。ドライバーは3種類あります。",

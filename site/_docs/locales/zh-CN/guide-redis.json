@@ -44,6 +44,7 @@
 "VXXqe0xpom9IZPSZgBkwC5":"连接也可以逐项给出，适合从多个独立环境变量读取的设置：",
 "WRjTmE5NtcAtBYU-dsOUm2":"<a href=\"../../guide/redis/in-a-run-environment.html\" aria-current=\"page\">在运行环境中</a>",
 "XYv3Ixi1rjvTXnSXesXnsI":"throttle 中间件默认在当前进程中统计请求。要在所有服务器之间统计，把计数保存在 Redis 中：",
+"XsCRj7driSOTWXPFGAI7e2":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>上一页</span>在运行环境中</a><a class=\"next\" href=\"../../guide/search.html\"><span>下一页</span>搜索：KScript.Search</a>",
 "YVvGnyg4AbBn1ITv-SXPQe":"<a href=\"../../guide/redis/the-cache.html\" aria-current=\"page\">缓存</a>",
 "YxRV1Q4u5xq6lGlsPM238C":"<a href=\"#sessions\">会话</a>",
 "_47ZZwFrtLA4zBljjV9yiV":"worker 在服务器上运行的单个步骤中取走下一个作业，因此两个 worker 永远不会拿到同一个作业；worker 停止了的作业会在租约到期后立即重新等待。要使用另一个 Redis 连接，用 <code>connection</code> 指定它：",

@@ -68,6 +68,7 @@
 "U7cm5k2E5ojoJ6CGBuq4Hy":"El campo de una relación filtra por el registro que contiene, como hace una consulta: <code>-&gt;where(author: $herbert)</code>. Las fechas se comparan como instantes en el tiempo.",
 "UVAEojynwlWvB3NN3o-ZEy":"Modelos con búsqueda",
 "VE_noH1rnDGxM8hHGC-M7j":"<code>kscript search import Book</code> procesa un solo modelo, y <code>kscript search status</code> muestra cada modelo con búsqueda con su índice, su driver y cuántos documentos contiene. Desde un script, <code>@search(Book)-&gt;import()</code> hace lo mismo.",
+"Vty_oRzWlxLLuAw_bXdPnP":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Anterior</span>Errores</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "WVwSB7AmeqdCHhgikJQHEw":"Ordenar",
 "X5zgq0KLud03Im7Ab2yxze":"<a href=\"#keeping-the-index-in-step\">Mantener el índice sincronizado</a>",
 "XSQrPQ8K0CVqC_Kq-mSqNu":"Producción: ordenación por relevancia, tolerancia a erratas, millones de registros",

@@ -14,6 +14,7 @@
 "7C4sXOSCsynmmk2o2ts7rw":"<a href=\"../../guide/redis/queues.html\">Code</a>",
 "86yeIzfFmBPm0R16BtOGLP":"Ogni chiave che KScript scrive inizia con <code>kscript:</code> e il nome dell'app, per esempio <code>kscript:shop:cache:default:k:visits</code>, così più app possono condividere un server senza vedere le chiavi delle altre. Imposta <code>prefix</code> per far iniziare le chiavi con qualcos'altro:",
 "8X9UX0HvzHMkjw0uYDSWa0":"I provider di Redis e Valkey avviano un server accanto al tuo progetto e lo puntano lì. Aggiungi quello che vuoi:",
+"8uehHTKjegad1hQQ82sV_k":"<a class=\"prev\" href=\"../../guide/redis/in-a-run-environment.html\"><span>Precedente</span>In un ambiente di esecuzione</a><a class=\"next\" href=\"../../guide/search.html\"><span>Successivo</span>Ricerca: KScript.Search</a>",
 "8w7HB1qiixcqxxhV3qirHK":"In un ambiente di esecuzione · KScript docs",
 "9Cq34nsnJmUbFXcpYKoshc":"Redis e Valkey · KScript docs",
 "9utBoQOoa_HmsoQA5hsOmk":"<a href=\"../guide/redis/the-cache.html\">La cache</a>",

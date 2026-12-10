@@ -124,6 +124,7 @@
 "x3Aal6lpGxoHOlL6wznviW":"Собственная таблица модели, поиск идёт по ней как есть; документы обычного индекса лежат в таблице <code>kscript_search</code>",
 "xcbfAAb4M1nP6CzIOpodRL":"Модели с поиском · документация KScript",
 "xiK-ewtqKPkIdfI1iVzilc":"Драйвер задаётся в конфигурации, в разделе <code>search</code>: в <code>config</code> из <code>kscript.json</code>, в <code>kscript.&lt;env&gt;.json</code> для одного окружения или через <a href=\"../guide/environments.html#providers-provide-and-without\">provider окружения</a>. Их три.",
+"y0oclF1UA7JWz7Wp-J4dTH":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Назад</span>Ошибки</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>Далее</span>Введение</a>",
 "y5UtQWvDdl9sQoiCA0i--P":"<a href=\"../../guide/search/testing.html\">Тестирование</a>",
 "yxVziXYfU8HNYvRwVnpPoR":"Разработки, тестов и небольших сайтов, которым не нужен поисковый сервер"
 }

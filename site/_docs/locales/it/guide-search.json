@@ -85,6 +85,7 @@
 "drdQJBMwTIMqqlCXwIUpAp":"Test · Documentazione di KScript",
 "egHnWakIuaL-wL2OiT-ihn":"Ogni parola che cerchi deve essere nel record. Maiuscole e accenti non contano, e l'ultima parola deve solo iniziare una parola, quindi una casella di ricerca trova <code>Cosmos</code> mentre qualcuno sta ancora scrivendo <code>cos</code>. Meilisearch va oltre: perdona un refuso in una parola più lunga (<code>cosmus</code>, <code>herbart</code>) e valuta quanto le parole sono vicine tra loro.",
 "fOlQivdKBqpiaq05abVNVd":"Una ricerca filtra o ordina su un campo che non è elencato come <code>filterable</code> o <code>sortable</code>, oppure un documento non ha chiave.",
+"f_LGKjv-wwVkA12JuwNBfN":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Precedente</span>Errori</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>Successivo</span>Introduzione</a>",
 "g0HflmPZZ2r5e6cMXhTUAV":"L'indice conserva la chiave del record e i campi indicati nelle tre opzioni, e nient'altro, quindi una password o una nota privata non lascia mai il database.",
 "gGygiUkDYH_OSr7fbOuSUF":"Indici personalizzati · Documentazione di KScript",
 "gN5NzJMD0SfHdSwdgx5Etx":"<a href=\"../../guide/search/testing.html\" aria-current=\"page\">Test</a>",

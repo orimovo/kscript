@@ -22,6 +22,7 @@
 "9NJ9otV5VeNkOCIrSscbt6":"<code>prefix</code> hält die Indizes mehrerer Apps oder Umgebungen auseinander, wenn sie sich eine Meilisearch-Instanz teilen. <code>key_env</code> nennt eine andere Umgebungsvariable, aus der der Key gelesen wird. KScript legt jeden Index an und sendet ihm beim ersten Gebrauch die durchsuchbaren, filterbaren und sortierbaren Felder.",
 "9kSCbwC5AEKowgJspOPmX8":"Geeignet für",
 "9lWLPMZsyig1OqJv58AJNQ":"<code>-&gt;first()</code> liefert den besten Treffer oder <code>null</code>, und <code>-&gt;count()</code> gibt an, wie viele Datensätze passen, ohne sie zu lesen. <code>-&gt;search()</code> ohne Wörter findet jeden Datensatz, was mit Filtern nützlich ist:",
+"A6ygY5eBcQGstTkY-T4NaD":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Zurück</span>Fehler</a><a class=\"next\" href=\"../guide/search/introduction.html\"><span>Weiter</span>Einführung</a>",
 "A8ZejZHESUOWF1h-HsmVKM":"Entwicklung, Tests und kleine Seiten, die keinen Suchserver brauchen",
 "B21_6SODvzDVmHD3j8mzXW":"Treiber · KScript-Dokumentation",
 "BF9c0sffjGGXew7Bg4YoJX":"->search() auf einem durchsuchbaren Modell startet eine Suche nach den Wörtern, die du angibst. Wie eine Abfrage wird sie Schritt für Schritt aufgebaut, und ->get() führt sie aus. Treffer kommen in der Reihenfolge des besten Treffers, wie die…",
