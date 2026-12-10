@@ -556,6 +556,37 @@ public class ScaffolderTests
         Assert.Contains("server, fly, kubernetes, systemd", wrong.Err);
     }
 
+    [Theory]
+    [InlineData("redis", "Redis(password: @env('REDIS_PASSWORD'))", "REDIS_PASSWORD")]
+    [InlineData("valkey", "Valkey(password: @env('VALKEY_PASSWORD'))", "VALKEY_PASSWORD")]
+    public void DeployKitPutsRedisOrValkeyBesideTheProject(string server, string provides, string variable)
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"postgres","database":"shop","username":"app","password":"secret"}}}}}
+            """));
+        // The flag never takes the next word: --dir after it is still the project's folder.
+        var dry = Make(site.Root, "deploy", "--" + server, "--dry-run");
+        Assert.Equal(0, dry.Code);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, postgres, " + server, dry.Out);
+        Assert.Contains(variable, dry.Out);
+
+        var (text, providers, variables) = KScript.Scaffolding.DeployMaker.Render("Shop", "shop", File.ReadAllText(Path.Combine(site.Root, "kscript.json")), 4820, "server", server);
+        Assert.Contains(provides, text);
+        Assert.Contains("beside PostgreSQL and " + (server == "redis" ? "Redis" : "Valkey"), text);
+        Assert.Equal(server, providers[^1]);
+        Assert.Equal(variable, variables[^1]);
+        // Without the flag there is no server beside it.
+        Assert.DoesNotContain("Redis(", KScript.Scaffolding.DeployMaker.Render("Shop", "shop", null, 4820).Text);
+
+        var both = Make(site.Root, "deploy", "--redis", "--valkey");
+        Assert.NotEqual(0, both.Code);
+        Assert.Contains("give one", both.Err);
+        var fly = Make(site.Root, "deploy", "--to", "fly", "--" + server);
+        Assert.NotEqual(0, fly.Code);
+        Assert.Contains("fly redis create", fly.Err);
+    }
+
     [Fact]
     public void DockerKitSaysWhichProviderToInstallWhenGitHubCantBeReached()
     {

@@ -153,6 +153,8 @@ The volume outlives the container, so users, sessions and stored files stay when
 
 Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, behind Caddy, which answers HTTPS on the site's domain and gets and renews its certificate. It installs the providers it uses: `docker`, `server`, `caddy`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
 
+`--redis` or `--valkey` adds a [Redis or Valkey server](redis.md) beside the site, which keeps the cache, the queue and the sessions, so they are shared and outlive a deploy.
+
 ```sh
 kscript make project shop --template api --db postgres --deploy -n
 cd shop
@@ -223,6 +225,7 @@ Set the variables it reads where `kscript deploy` runs: in `.env.production` on 
 | `DEPLOY_KNOWN_HOSTS` | The server's host key, as `ssh-keyscan` prints it |
 | `REGISTRY_USER`, `REGISTRY_TOKEN` | The image registry's login, to push here and pull on the server |
 | `DATABASE_PASSWORD` | The database user's password, with `--db postgres` or `mysql` |
+| `REDIS_PASSWORD`, `VALKEY_PASSWORD` | The password the Redis or Valkey server asks for, with `--redis` or `--valkey` |
 
 Caddy answers ports 80 and 443 on the server and passes each request to the site, which stays on the server's Docker network. Its certificates are kept in a volume, so they outlive a deploy. A server that already has a web front in front of its sites can keep it: take `Caddy` out and join the front's network with `Docker(networks: ['edge'])`, or keep Caddy behind it with `Caddy(domains: [...], not public)`. The `nginx` provider is the other front, for a project that wants nginx's own config (`Nginx(public)`). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
 
