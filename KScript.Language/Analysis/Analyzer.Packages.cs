@@ -159,7 +159,7 @@ namespace KScript.Language.Analysis
                     string text = files.ReadText(file);
                     if (text != null)
                     {
-                        middlewareGroups.UnionWith(ProjectConfig.Parse(text, file).Http.Groups.Keys);
+                        middlewareGroups.UnionWith(ParseProject(text, file).Http.Groups.Keys);
                     }
                 }
                 catch (ProjectConfigException)
@@ -187,7 +187,7 @@ namespace KScript.Language.Analysis
                 }
                 try
                 {
-                    ProjectConfig config = ProjectConfig.Parse(text, file);
+                    ProjectConfig config = ParseProject(text, file);
                     return isTestFile ? config.Packages.Concat(config.Test.Packages).ToList() : config.Packages;
                 }
                 catch (ProjectConfigException)

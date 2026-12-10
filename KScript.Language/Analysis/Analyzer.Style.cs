@@ -190,7 +190,7 @@ namespace KScript.Language.Analysis
                 try
                 {
                     string text = files.ReadText(file);
-                    return text == null ? null : ProjectConfig.Parse(text, file);
+                    return text == null ? null : ParseProject(text, file);
                 }
                 catch (ProjectConfigException)
                 {

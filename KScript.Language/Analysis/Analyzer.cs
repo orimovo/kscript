@@ -66,7 +66,7 @@ namespace KScript.Language.Analysis
         internal static DocumentAnalysis Analyze(string text, string path, IFileSystem files, LanguageCatalog catalog, DocumentKind? kind, bool projectWide)
         {
             DocumentKind documentKind = kind ?? MarkupParser.KindFromPath(path);
-            Analyzer analyzer = RunToFixedPoint(() => new Analyzer(new SourceText(text), path, documentKind, files, catalog));
+            Analyzer analyzer = SharingImports(() => RunToFixedPoint(() => new Analyzer(new SourceText(text), path, documentKind, files, catalog)));
             analyzer.CheckConfigScript();
             analyzer.ReportDeferred();
             FunctionErrors.Infer(analyzer.result, analyzer.importedErrors);
@@ -505,8 +505,9 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
-                SourceText other = new SourceText(text);
-                MarkupElement fileRoot = MarkupParser.Parse(other, MarkupParser.KindFromPath(full), full).RootElements.FirstOrDefault();
+                MarkupDocument peeked = PeekParse(text, full);
+                SourceText other = peeked.Source;
+                MarkupElement fileRoot = peeked.RootElements.FirstOrDefault();
                 foreach (MarkupElement e in fileRoot?.ChildElements.Where(x => x.Name == "type" || x.Name == "enum") ?? Enumerable.Empty<MarkupElement>())
                 {
                     MarkupAttribute nameAttr = e.GetAttribute("name");
@@ -556,8 +557,9 @@ namespace KScript.Language.Analysis
                 {
                     continue;
                 }
-                SourceText other = new SourceText(text);
-                MarkupElement model = MarkupParser.Parse(other, MarkupParser.KindFromPath(full), full).DescendantElements()
+                MarkupDocument peeked = PeekParse(text, full);
+                SourceText other = peeked.Source;
+                MarkupElement model = peeked.DescendantElements()
                     .FirstOrDefault(e => e.Name == "model" && e.GetAttributeValue("name")?.Trim() == name);
                 if (model == null)
                 {
