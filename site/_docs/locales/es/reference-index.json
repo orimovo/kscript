@@ -94,6 +94,7 @@
 "5HXtSZzwOqAqpfUfAzUcB_":"El modelo que usan llm y @llm() cuando un script no indica uno con model: .",
 "5LnXSuXWgFSejZXnpl2cYe":"Dentro de un &lt;type&gt;: la función es lo que hace un operador con los registros del tipo, y su nombre es ese operador:…",
 "5PfplNTFhGgnZFqp8OStTJ":"Una solicitud de firma de certificado (PKCS#10) para los dominios, firmada con esta clave, como DER en base64url: lo que se…",
+"5QyoKmLrw7X4u88iFq5YfK":"Con 1, kscript serve aplica las migraciones pendientes antes de servir y se detiene si alguna falla, como hace kscript…",
 "5TcZTHqWSPL6Q1nwOZy8vC":"Muestra Run encima de un script, Run test encima de cada prueba y cuántas veces se usa cada función.",
 "5ag7s-6LQrO9BSyJ9LZIsf":"La función que un script ejecuta por sí mismo una vez que se ha ejecutado su código de nivel superior, cuando es el script que se ejecuta (no uno…",
 "5cDsYyD3VMZKc11DoT01eO":"Lo usa kscript compile, que compila un script, una aplicación de escritorio o un sitio en un programa para macOS, Windows y…",

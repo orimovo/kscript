@@ -253,10 +253,10 @@ kscript serve --no-jit           # serve from the installed kscript
 
 The flag wins over the variable, and the variable over kscript.json.
 
-`kscript version` says where the JIT compiler is. `kscript version jit` downloads the runtime now, so that a Docker image or a CI job has it before `kscript serve` first runs:
+`kscript version` says where the JIT compiler is. `kscript version jit` downloads the runtime now, so that a CI job has it before `kscript serve` first runs. The image the Docker provider builds for a [run environment](environments.md) runs it for you:
 
-```dockerfile
-RUN kscript version jit
+```sh
+kscript version jit
 ```
 
 A kscript built from source has the JIT compiler already, and never hands over.

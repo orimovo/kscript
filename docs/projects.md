@@ -106,9 +106,10 @@ The api and fullstack templates share these options:
 | `--auth`, `--no-auth` | on (api), off (fullstack) | Sign-in. In the api template: `POST /api/register`, `/api/tokens`, `GET /api/me`, and notes that belong to who is signed in. In the fullstack template it also runs [`kscript make auth`](auth.md) for the sign-in pages; the pages call the API as whoever is viewing them. |
 | `--cache`, `--no-cache` | on | Adds cache configuration and helpers. The Notes example uses them to cache the list and answer repeat requests with `304 Not Modified`. |
 | `--docker` | off | Adds `environments/docker.kscript`, which runs the app in Docker beside a Postgres or MySQL server for those databases (`kscript run --env docker`, or `make up` / `make down`), and installs the providers it uses with `kscript provider add`. |
+| `--deploy` | off | Adds `environments/production.kscript`, which `kscript deploy` puts on a server that has Docker, beside the Postgres or MySQL server for those databases, and installs the providers it uses (see [Deploying a project](#deploying-a-project)). |
 | `--port` | `8080` | The port `kscript serve` uses. |
 
-Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
+`--docker` and `--deploy` work with the web and bare templates too. Options can be written `--db postgres` or `--db=postgres`, and a yes/no option takes `yes`/`no` (`--cache no`) but never the folder name, so `kscript make project --docker shop` makes `shop`.
 
 ### Running a project in Docker
 
@@ -146,38 +147,76 @@ The Docker provider sets two folders on its `kscript_data` volume:
 | `KSCRIPT_STORAGE_ROOT` | `/var/lib/kscript/storage` | Every app's [app folders](storage.md#the-folders): KScript.Auth users, sessions and API tokens kept in its default folder, `@storage()` files and the file cache |
 | `KSCRIPT_PROJECT_DATA_ROOT` | `/var/lib/kscript/project` | Relative paths in `kscript.json` for auth data (`http.auth.folder`) and SQLite databases |
 
-The volume outlives the container, so users, sessions and stored files stay when the image is rebuilt. A database provider keeps its own data in a volume of its own. `kscript serve` in a container prints a warning when either variable is missing.
+The volume outlives the container, so users, sessions and stored files stay when the image is rebuilt. A database provider keeps its own data in a volume of its own.
 
-#### Docker files from an earlier kscript make docker
+### Deploying a project
 
-An earlier `kscript make docker` wrote a `Dockerfile`, `compose.yaml` and `.dockerignore` into the project. They keep working with `docker compose up --build`. To move to the environment, run `kscript make docker`, move any service you added to compose.yaml into the environment (`->service()`, or a provider such as `Postgres`), then delete the three files.
+Run `kscript make deploy` anywhere in a project, or make it with `--deploy`. It adds `environments/production.kscript`, an [environment](environments.md#deploying) that `kscript deploy` puts on any machine that has Docker, over SSH, and installs the providers it uses: `docker`, `server`, and `postgres` or `mysql` when `kscript.json` connects to one of those. There is no Dockerfile, compose file or deploy script to keep: the `server` provider builds the image, pushes it, copies the compose file the `docker` provider writes to the server, starts the new image and waits for the health check. If the check fails, the image that ran before comes back. Preview with `--dry-run`, and `--force` replaces an environment that is already there.
 
-### Running the development site in Docker
+```sh
+kscript make project shop --template api --db postgres --deploy -n
+cd shop
+kscript deploy --plan
+```
 
-Run `kscript serve` in a local project with a Compose file to start its app service. Use `--no-docker` to serve on the host. It bind-mounts the project read-only at `/app` and defaults to the development environment. Open the site and edit pages, styles, or route files locally. The browser reloads when the container sees the edits. Use `--no-reload` to refresh manually. Restart the service after changing startup configuration or image dependencies. Existing Compose data volumes still apply. For a named or anonymous volume mounted under the source directory, such as `/app/data`, KScript creates the local mountpoint directory before starting Compose.
+The environment it writes for that project:
 
-Use `serve.docker` in `kscript.json` to configure local Docker serving.
+```kscript
+import KScript.Run
 
-```json
-{
-  "serve": {
-    "docker": {
-      "compose_file": "compose.yaml",
-      "service": "app",
-      "mount": "/app",
-      "build": true
-    }
-  }
+/// Shop, live on a server that has Docker, beside PostgreSQL.
+/// kscript deploy builds the image, pushes it, starts it on the server and
+/// waits for its health check; kscript deploy --rollback puts back the one
+/// before. The values come from environment variables (in CI, the
+/// workflow's secrets), so nothing secret is kept in the project.
+environment production {
+  fn build(setup: Setup) => $setup
+    ->run(
+      in: Docker(image: @env('DEPLOY_IMAGE'), read_only, memory: '256m'),
+      as: site,
+      name: 'shop-web',
+      port: 8080,
+      restart: unless_stopped,
+    )
+    ->provide([Postgres(
+      database: 'shop',
+      user: 'shop',
+      password: @env('DATABASE_PASSWORD')
+    )])
+    ->env(require: [
+      'DEPLOY_IMAGE',
+      'DEPLOY_HOST',
+      'DEPLOY_SSH_KEY',
+      'DEPLOY_KNOWN_HOSTS',
+      'REGISTRY_USER',
+      'REGISTRY_TOKEN',
+      'DATABASE_PASSWORD'
+    ])
+    ->check(path: '/_health')
+    ->deploy(to: Server(
+      host: @env('DEPLOY_HOST'),
+      key: @env('DEPLOY_SSH_KEY'),
+      known_hosts: @env('DEPLOY_KNOWN_HOSTS'),
+      folder: '/opt/shop',
+      registry: { user: @env('REGISTRY_USER'), token: @env('REGISTRY_TOKEN') },
+      // Made once on the server, at random: signs sessions and live blocks.
+      secrets: ['KSCRIPT_SECRET'],
+    ))
 }
 ```
 
-`"docker": "auto"` detects a Compose file during local serving and is the default. Set `"docker": true` to require Compose locally or `"docker": false` to require `--docker`. With the object form, use `enabled: "auto"` for detection with custom settings. Host-specific options such as `--port` select the host in auto mode. Set `mount` to the app directory in a custom image. Set `mount: null` to serve the files baked into the image, or `build: false` to reuse an existing image. Use `kscript serve --docker --env test` to select test settings. Compose controls the published ports and the service command. Ctrl+C stops the development app container. Its dependencies can remain running, and `docker compose down` stops them.
+Set the variables it reads where `kscript deploy` runs: in `.env.production` on your own machine, or as a workflow's secrets in CI. Until they are set, `kscript deploy` stops before it starts and names the ones missing.
 
-Use `COMPOSE_PROJECT_NAME=myapp-test kscript serve --docker --env test` to put test services and their Compose-managed volumes in a separate project. Use a separate host port in the test Compose file if both sites run at once.
+| Variable | What it holds |
+| --- | --- |
+| `DEPLOY_IMAGE` | The name the image is pushed and pulled as, such as `ghcr.io/acme/shop` |
+| `DEPLOY_HOST` | The server to deploy to |
+| `DEPLOY_SSH_KEY` | The private key `kscript deploy` signs in with, as text |
+| `DEPLOY_KNOWN_HOSTS` | The server's host key, as `ssh-keyscan` prints it |
+| `REGISTRY_USER`, `REGISTRY_TOKEN` | The image registry's login, to push here and pull on the server |
+| `DATABASE_PASSWORD` | The database user's password, with `--db postgres` or `mysql` |
 
-The generated Dockerfiles and `kscript serve --docker` apply pending migrations to the container's configured database before serving. Startup stops if a migration fails. To apply migrations manually, run `docker compose exec app kscript db migrate --force` when the service is running, or `docker compose run --rm app kscript db migrate --force` before startup. Inside Docker, live reload still watches the mounted source. Run `kscript agents` on the host to refresh generated guidance.
-
-`docker compose up --build` serves the source copied into the generated image. For a custom image that invokes `kscript serve` directly, set `KSCRIPT_SERVE_IN_DOCKER=1` inside the container so it starts the web server.
+The site answers on its port inside the server's Docker network. To answer the internet on ports 80 and 443, put a web front in front of it (the server's own Caddy or nginx, or the `nginx` provider), or let `kscript serve` answer HTTPS itself with the `lets-encrypt` provider (see [HTTPS](web.md#https)). `kscript deploy --rollback` puts back the image before the last deploy. See [Deploying](environments.md#deploying) for every command.
 
 ### The setup wizard
 

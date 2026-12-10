@@ -242,7 +242,7 @@ public class ProjectConfigTests
             Assert.Equal(string.Join(",", section.Keys.OrderBy(k => k, StringComparer.Ordinal)), Keys(at.GetProperty("properties")));
             Assert.Equal(System.Text.Json.JsonValueKind.False, at.GetProperty("additionalProperties").ValueKind);
         }
-        Assert.Equal("unknown setting 'serve.nope' (expected root, public, port, host, docs, docs_port, docker, https or restart).", SettingsSections.Serve.Unknown("nope"));
+        Assert.Equal("unknown setting 'serve.nope' (expected root, public, port, host, docs, docs_port, https or restart).", SettingsSections.Serve.Unknown("nope"));
         var agents = Parse("""{ "agents": { "merge": ["docs/team.md", "docs/checks.md"] } }""");
         Assert.Empty(agents.Warnings);
         Assert.Equal(new[] { "docs/team.md", "docs/checks.md" }, agents.AgentMarkdown);
@@ -615,7 +615,7 @@ public class MakeProjectTests : IDisposable
         using var parent = new TempSite();
         var (code, _, err) = Make(parent.Root, "site", "--no-dekstop");
         Assert.Equal(2, code);
-        Assert.Contains("The web project template has no --dekstop option. Its options: --syntax, --desktop, --http, --port.", err);
+        Assert.Contains("The web project template has no --dekstop option. Its options: --syntax, --desktop, --http, --docker, --deploy, --port.", err);
         Assert.False(Directory.Exists(Path.Combine(parent.Root, "site")));
     }
 
