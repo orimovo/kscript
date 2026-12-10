@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using KScript.Data;
 using KScript.Metadata;
 using KScript.Runtime;
 using KScript.Storage;
@@ -25,7 +26,7 @@ namespace KScript.Caching
         /// <summary>The store's name, which keeps its keys apart from other stores'.</summary>
         public string Name { get; }
 
-        /// <summary>memory, file or database.</summary>
+        /// <summary>memory, file, database or redis.</summary>
         public abstract string Kind { get; }
 
         public string TypeName => KType.Cache;
@@ -222,7 +223,7 @@ namespace KScript.Caching
         internal static readonly (string Name, string Type, string Description)[] Fields =
         {
             ("name", KType.String, "The store's name, which keeps its keys apart from other stores'."),
-            ("kind", KType.String, "Where the values are kept: memory, file or database."),
+            ("kind", KType.String, "Where the values are kept: memory, file, database or redis."),
         };
 
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
@@ -591,20 +592,37 @@ namespace KScript.Caching
             }
         }
 
-        /// <summary>The store a script asks for: memory (the default) or file, with an optional name.</summary>
+        /// <summary>
+        /// The store a script asks for: memory (the default, or the config's cache.store), file,
+        /// database or redis, with an optional name.
+        /// </summary>
         internal static CacheStore Store(CallContext c, int kindArgument, int nameArgument)
         {
-            string kind = c.Has(kindArgument) && c.Arg(kindArgument) != null ? c.Str(kindArgument).Trim().ToLowerInvariant() : "memory";
+            string folder = c.Module?.Directory ?? c.Host.WorkingDirectory;
+            string kind = c.Has(kindArgument) && c.Arg(kindArgument) != null ? c.Str(kindArgument).Trim().ToLowerInvariant() : DefaultKind(c.Host, folder);
             string app = StoragePackage.AppName(c, 99);
             string name = c.Has(nameArgument) && c.Arg(nameArgument) != null ? StoreName(c, c.Str(nameArgument)) : "default";
-            // The store's type (memory|file) means the interpreter has already refused any other name.
-            return kind switch
-            {
-                "file" => new FileCacheStore(name, Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", name)),
-                "database" => DatabaseCacheStore.For(c.Module?.Directory ?? c.Host.WorkingDirectory, app, name, c.Host),
-                _ => MemoryCacheStore.Named(app + "/" + name),
-            };
+            // The store's type (memory|file|database|redis) means the interpreter has already refused any other name.
+            return Open(kind, c.Host, folder, app, name);
         }
+
+        /// <summary>An app's store of one kind, by name.</summary>
+        internal static CacheStore Open(string kind, KScriptHost host, string folder, string app, string name) => kind switch
+        {
+            "file" => new FileCacheStore(name, Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", name)),
+            "database" => DatabaseCacheStore.For(folder, app, name, host),
+            "redis" => RedisCacheStore.For(host, folder, app, name),
+            _ => MemoryCacheStore.Named(app + "/" + name),
+        };
+
+        /// <summary>The app's default store, which $cache is: memory unless the config's cache.store names another.</summary>
+        internal static CacheStore AppDefault(KScriptHost host, string folder, string app) => Open(DefaultKind(host, folder), host, folder, app, "default");
+
+        /// <summary>The stores a cache can be kept in.</summary>
+        internal static readonly string[] Kinds = { "memory", "file", "database", "redis" };
+
+        /// <summary>The store $cache and @cache() use: the config's cache.store, else memory.</summary>
+        internal static string DefaultKind(KScriptHost host, string folder) => StoreChoice.Get(host, folder, "cache.store", Kinds) ?? "memory";
 
         protected override void Register(PackageBuilder p)
         {
@@ -614,18 +632,22 @@ namespace KScript.Caching
                 p.Method(KType.Cache, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((CacheStore)t).Invoke(c, m.Name, out object r) ? r : null);
 
             p.Variable("cache", KType.Cache,
-                "The app's cache in memory: $cache->remember('repos', fn() => @get_json($url), ttl: 10m). It lasts while kscript runs, so in kscript serve it is shared by every request. @cache(file) keeps values between runs.",
-                (i, m) => MemoryCacheStore.Named(AppFolders.CleanName(AppFolders.AppNameFor(m?.Directory ?? i.Host.WorkingDirectory, m?.Path)) + "/default"));
+                "The app's cache in memory: $cache->remember('repos', fn() => @get_json($url), ttl: 10m). It lasts while kscript runs, so in kscript serve it is shared by every request. @cache(file) keeps values between runs. The config's cache.store moves it: with store: 'redis', $cache is in Redis, shared by every server.",
+                (i, m) =>
+                {
+                    string folder = m?.Directory ?? i.Host.WorkingDirectory;
+                    return AppDefault(i.Host, folder, AppFolders.CleanName(AppFolders.AppNameFor(folder, m?.Path)));
+                });
 
-            p.Command("cache", "store?: memory|file|database, name?",
-                "A cache store: memory (the default, like $cache), file, which keeps values in files in the app's cache folder so they last between runs, or database, which keeps them in the kscript_cache table of the project's database so every server shares them. A name keeps a store's keys apart from other stores'.",
+            p.Command("cache", "store?: memory|file|database|redis, name?",
+                "A cache store: memory (the default, like $cache, unless the config's cache.store names another), file, which keeps values in files in the app's cache folder so they last between runs, database, which keeps them in the kscript_cache table of the project's database so every server shares them, or redis, which keeps them in a Redis or Valkey server (the config's redis connection) so every server shares them and they run out on the server. A name keeps a store's keys apart from other stores'.",
                 KType.Cache, c => Store(c, 0, 1),
                 "<let name=\"weather\" value=\"@cache(file, name: 'weather')\" />\n<echo>{ $weather->remember('today', fn() => 'sunny', ttl: 1h) }</echo>");
 
             foreach (var m in RateLimitValue.Methods)
                 p.Method(KType.RateLimit, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((RateLimitValue)t).Invoke(c, m.Name));
             p.Command("rate_limit", "key, limit: number, per: duration, store?: cache",
-                "A rate limit for anything, not just routes: at most limit attempts per key in each window of per, such as 5 password resets an hour per email. The attempts are counted in a cache store: the app's memory cache by default, or the store given (@cache(file), or a shared store when several servers must count together).",
+                "A rate limit for anything, not just routes: at most limit attempts per key in each window of per, such as 5 password resets an hour per email. The attempts are counted in a cache store: the app's cache by default (memory, or the config's cache.store), or the store given (@cache(file), or a shared store when several servers must count together).",
                 KType.RateLimit, c =>
                 {
                     double limit = c.Num(1);
@@ -633,7 +655,7 @@ namespace KScript.Caching
                     double per = Seconds(c.Need(2)) ?? throw c.Error("per: is how long the attempts are counted for, such as 1m or 1h.", ErrorTypes.Argument);
                     CacheStore store = c.Has(3) && c.Arg(3) != null
                         ? c.Arg(3) as CacheStore ?? throw c.Error("store: is a cache, such as @cache(file).", ErrorTypes.Type)
-                        : MemoryCacheStore.Named(StoragePackage.AppName(c, 99) + "/default");
+                        : AppDefault(c.Host, c.Module?.Directory ?? c.Host.WorkingDirectory, StoragePackage.AppName(c, 99));
                     string key = c.Str(0);
                     if (string.IsNullOrEmpty(key)) throw c.Error("A rate limit needs a key, such as 'reset:' + $email.", ErrorTypes.Argument);
                     return new RateLimitValue(store, key, limit, per);

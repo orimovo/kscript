@@ -46,17 +46,17 @@ namespace KScript.Projects
         {
             public string Name { get; set; }
 
-            /// <summary>sync, memory, file or database (redis comes later).</summary>
+            /// <summary>sync, memory, file, database or redis.</summary>
             public string Driver { get; set; }
 
             /// <summary>For the file driver: the folder, relative to the project. Default: the app's data folder.</summary>
             public string Path { get; set; }
 
-            /// <summary>For the database driver: the database connection's name (database.connections). Default: the default database.</summary>
+            /// <summary>
+            /// "connection": for the database driver, the database connection's name (database.connections); for the
+            /// redis driver, the redis connection's name (redis.connections). Default: the default one.
+            /// </summary>
             public string Database { get; set; }
-
-            /// <summary>For the redis driver: the environment variable holding the URL.</summary>
-            public string UrlEnv { get; set; }
 
             /// <summary>For the database driver: the table jobs wait in ("tables": { "jobs": ... }).</summary>
             public string JobsTable { get; set; } = DefaultJobsTable;
@@ -79,7 +79,7 @@ namespace KScript.Projects
 
         public const string DefaultJobsTable = "kscript_jobs", DefaultFailedTable = "kscript_failed_jobs", DefaultLocksTable = "kscript_job_locks", DefaultBatchesTable = "kscript_job_batches";
 
-        public static readonly string[] Drivers = { "sync", "memory", "file", "database" };
+        public static readonly string[] Drivers = { "sync", "memory", "file", "database", "redis" };
 
         /// <summary>The connection jobs use unless they name one.</summary>
         public string Default { get; set; } = "file";
@@ -87,13 +87,14 @@ namespace KScript.Projects
         /// <summary>The default connection per environment: "env": { "test": { "default": "sync" } }.</summary>
         public Dictionary<string, string> DefaultByEnvironment { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>The connections by name. sync, memory, file and database always exist with their own driver.</summary>
+        /// <summary>The connections by name. sync, memory, file, database and redis always exist with their own driver.</summary>
         public Dictionary<string, Connection> Connections { get; } = new Dictionary<string, Connection>(StringComparer.OrdinalIgnoreCase)
         {
             ["sync"] = new Connection { Name = "sync", Driver = "sync" },
             ["memory"] = new Connection { Name = "memory", Driver = "memory" },
             ["file"] = new Connection { Name = "file", Driver = "file" },
             ["database"] = new Connection { Name = "database", Driver = "database" },
+            ["redis"] = new Connection { Name = "redis", Driver = "redis" },
         };
 
         /// <summary>

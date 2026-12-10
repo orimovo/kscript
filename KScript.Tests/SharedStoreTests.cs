@@ -51,9 +51,9 @@ public sealed class SharedStoreTests : StorageFixture
         KeyValueTable.ForgetTables();
     }
 
-    private HttpApp App(string http)
+    private HttpApp App(string http, string config = "")
     {
-        FileOf("kscript.json", "{ \"name\": \"" + app + "\", \"http\": " + http + " }");
+        FileOf("kscript.json", "{ \"name\": \"" + app + "\", \"http\": " + http + config + " }");
         return new HttpApp(Project, ProjectConfig.Load(Path.Combine(Project, "kscript.json")), new StringWriter());
     }
 
@@ -82,6 +82,38 @@ public sealed class SharedStoreTests : StorageFixture
         Assert.Equal(42d, Json(b.Send("POST", "/api/take", json: "{}"))["code"]);
         Assert.Equal("gone", Json(b.Send("POST", "/api/take", json: "{}"))["code"]);
         Assert.False(Directory.Exists(Path.Combine(AppFolder(app, "state"), "auth", "sessions")));
+    }
+
+    [Fact]
+    public void Redis_sessions_are_shared_by_every_server()
+    {
+        if (RedisServer.Url == null) return;
+        var first = new Browser(App("{ \"auth\": { \"sessions\": \"redis\" } }", RedisServer.Config()));
+        Json(first.Send("POST", "/api/put", json: "{ \"code\": 42 }"));
+        Assert.False(Directory.Exists(Path.Combine(AppFolder(app, "state"), "auth", "sessions")));
+        Assert.Equal(42d, Json(first.Send("POST", "/api/take", json: "{}"))["code"]);
+        Assert.Equal("gone", Json(first.Send("POST", "/api/take", json: "{}"))["code"]);
+    }
+
+    [Fact]
+    public void The_configs_auth_sessions_moves_the_sessions_to_redis()
+    {
+        if (RedisServer.Url == null) return;
+        var b = new Browser(App("{ \"auth\": { \"sessions\": \"file\" } }", RedisServer.Config(", \"auth\": { \"sessions\": \"redis\" }")));
+        Json(b.Send("POST", "/api/put", json: "{ \"code\": 7 }"));
+        Assert.False(Directory.Exists(Path.Combine(AppFolder(app, "state"), "auth", "sessions")));
+        Assert.Equal(7d, Json(b.Send("POST", "/api/take", json: "{}"))["code"]);
+    }
+
+    [Fact]
+    public void Throttle_counts_can_live_in_redis()
+    {
+        if (RedisServer.Url == null) return;
+        Assert.Equal(200, From(App("{ \"throttle\": { \"store\": \"redis\" } }", RedisServer.Config()), "10.0.2.1", "/api/limited").Status);
+        Assert.Equal(200, From(App("{ \"throttle\": { \"store\": \"redis\" } }", RedisServer.Config()), "10.0.2.1", "/api/limited").Status);
+        PageResult refused = From(App("{ \"throttle\": { \"store\": \"redis\" } }", RedisServer.Config()), "10.0.2.1", "/api/limited");
+        Assert.Equal(429, refused.Status);
+        Assert.True(int.Parse(refused.Headers["Retry-After"], CultureInfo.InvariantCulture) > 0);
     }
 
     [Fact]
@@ -153,9 +185,9 @@ public sealed class SharedStoreTests : StorageFixture
     {
         var config = ProjectConfig.Parse("""{ "http": { "auth": { "sessions": "database", "auto_create": false }, "throttle": { "store": "database" } } }""", "kscript.json");
         Assert.Equal(("database", false, "database"), (config.Http.Auth.Sessions, config.Http.Auth.AutoCreate, config.Http.ThrottleStore));
-        var bad = ProjectConfig.Parse("""{ "http": { "auth": { "sessions": "redis" }, "throttle": { "store": "disk" } } }""", "kscript.json");
-        Assert.Contains(bad.Warnings, w => w.Contains("should be file, memory or database"));
-        Assert.Contains(bad.Warnings, w => w.Contains("http.throttle.store should be memory, file or database"));
+        var bad = ProjectConfig.Parse("""{ "http": { "auth": { "sessions": "disk" }, "throttle": { "store": "disk" } } }""", "kscript.json");
+        Assert.Contains(bad.Warnings, w => w.Contains("should be file, memory, database or redis"));
+        Assert.Contains(bad.Warnings, w => w.Contains("http.throttle.store should be memory, file, database or redis"));
     }
 
     [Fact]

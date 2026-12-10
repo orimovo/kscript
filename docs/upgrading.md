@@ -291,6 +291,7 @@ Keys are `snake_case`. An old key is an error that names the new one.
 | `format.rules.trimTrailingWhitespace`, `collapseBlankLines`, `finalNewline` | `format.rules.trim_trailing_whitespace`, `collapse_blank_lines`, `final_newline` |
 | `format.rules.braceStyle`, `wrapStrings`, `wrapChains`, `wrapBodies`, `wrapComments` | `format.rules.brace_style`, `wrap_strings`, `wrap_chains`, `wrap_bodies`, `wrap_comments` |
 | `make.format` | `make.syntax` |
+| `queue.connections.<name>.url_env` | `"driver": "redis"` with `"connection"` naming a connection under `redis.connections` in the config (see [Redis and Valkey](redis.md)) |
 
 The `config` section holds your app's own settings now, and nothing in it says which files to load. `config.files` is an error that says where each of its files goes:
 

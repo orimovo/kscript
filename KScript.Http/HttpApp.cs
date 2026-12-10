@@ -1108,21 +1108,24 @@ namespace KScript.Http
         private KScript.Caching.CacheStore throttleStore;
 
         /// <summary>
-        /// The cache store the throttle middleware counts in when http.throttle.store is file or database, so the
+        /// The cache store the throttle middleware counts in when http.throttle.store is file, database or redis, so the
         /// counts last across restarts or are shared by every server. Null for memory: the counts below.
         /// </summary>
         internal KScript.Caching.CacheStore ThrottleStore
         {
             get
             {
-                if (Settings.ThrottleStore is not ("file" or "database")) return null;
+                if (Settings.ThrottleStore is not ("file" or "database" or "redis")) return null;
                 lock (throttle)
                 {
                     if (throttleStore != null) return throttleStore;
                     string app = AppFolders.CleanName(AppFolders.AppNameFor(projectRoot, null));
-                    return throttleStore = Settings.ThrottleStore == "file"
-                        ? new KScript.Caching.FileCacheStore("throttle", Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", "throttle"))
-                        : KScript.Caching.DatabaseCacheStore.For(projectRoot, app, "throttle");
+                    return throttleStore = Settings.ThrottleStore switch
+                    {
+                        "file" => new KScript.Caching.FileCacheStore("throttle", Path.Combine(AppFolders.Folder(app, "cache"), "kscript-cache", "throttle")),
+                        "redis" => KScript.Caching.RedisCacheStore.For(AppFolders.TestHost ?? new KScriptHost(null) { WorkingDirectory = projectRoot }, projectRoot, app, "throttle"),
+                        _ => KScript.Caching.DatabaseCacheStore.For(projectRoot, app, "throttle"),
+                    };
                 }
             }
         }
