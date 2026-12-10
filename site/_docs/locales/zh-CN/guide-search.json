@@ -56,6 +56,7 @@
 "RHLFyigHxbMJjgEVYLX9Eo":"<code>sortable</code> 列出搜索的 <code>-&gt;order_by()</code> 可以指定的字段。",
 "RjfNU8U9o0a_A2feejNeFT":"搜索了一个没有继承 <code>Searchable</code> 的模型，或者 <code>@search()</code> 收到的模型不是可搜索模型。",
 "S2HYd4BFi4Hu8WLwHgG3Us":"<a href=\"#paging\">分页</a>",
+"SQ-W3tJaiY22iPXe7E-vyL":"你搜索的每个词都必须出现在记录中。大小写和重音符号不影响匹配，最后一个词只需是某个词的开头，所以在有人还在输入 <code>cos</code> 时，搜索框就能找到 <code>Cosmos</code>。Meilisearch 更进一步：它容忍较长单词中的一处拼写错误（<code>cosmus</code>、<code>herbart</code>），并会考虑各个词彼此的距离。",
 "SSyQxarxfVILvxA6AygRIy":"<a href=\"../guide/search/indexes-of-your-own.html\">自定义索引</a>",
 "Sia0KSbna1or59tEddeQoK":"可搜索模型 · KScript 文档",
 "TDSm4CVRfu1CnKKaxgxA3p":"搜索 · KScript 文档",

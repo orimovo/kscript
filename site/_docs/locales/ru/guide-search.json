@@ -55,6 +55,7 @@
 "TzTF_eHqJLTpUhbEiqbwUY":"Драйвер задаётся в конфигурации, в разделе search : в config из kscript.json , в kscript.<env>.json для одного окружения или через provider окружения. Их три.",
 "U-MAJ58cYs0Be23eGhJjYy":"<code>kscript search import Book</code> обрабатывает одну модель, а <code>kscript search status</code> показывает каждую модель с поиском, её индекс, драйвер и число документов в нём. Из скрипта то же делает <code>@search(Book)-&gt;import()</code>.",
 "UAjHFXt3W9l4z_qslGDPSd":"<a href=\"../../guide/search/errors.html\">Ошибки</a>",
+"UPQBC_eh-1EaU9LLlU9eDZ":"Каждое искомое слово должно быть в записи. Регистр и диакритические знаки не важны, а последнее слово должно лишь начинать слово, так что поле поиска находит <code>Cosmos</code>, пока человек ещё печатает <code>cos</code>. Meilisearch идёт дальше: он прощает опечатку в длинном слове (<code>cosmus</code>, <code>herbart</code>) и учитывает, насколько слова близки друг к другу.",
 "URfU5xqrrcwn4kca7kFw7s":"Не всё, что вы хотите искать, является моделью. @search('name') — это индекс документов, которые вы добавляете сами: словарей полей, у каждого из которых есть ключ ( id , если key: не указывает…",
 "UUDgrllG-jaSSOAVnJRpQu":"Модели с поиском",
 "UZm5xAZfTpRzYMQ7wVTwCw":"<a href=\"../../guide/search/searchable-models.html\">Модели с поиском</a>",

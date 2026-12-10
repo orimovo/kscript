@@ -50,6 +50,7 @@
 "K3Ht4M_4W0F17I0IGG8Khp":"O Meilisearch recusou uma requisição; a mensagem é dele.",
 "KqTtheHlGkbKh8ukF4TjRA":"O provider <code>meilisearch</code> executa o Meilisearch junto ao seu projeto e aponta <code>search</code> para ele, no Docker ou em um servidor:",
 "LUFihK1xHcWHI5UeqkHQ7c":"Produção: ranking por relevância, tolerância a erros de digitação, milhões de registros",
+"LgDgJ_UV3wvqkNcQbzCLYD":"Toda palavra buscada precisa estar no registro. Maiúsculas e acentos não importam, e a última palavra só precisa começar uma palavra, de modo que uma caixa de busca encontra <code>Cosmos</code> enquanto alguém ainda está digitando <code>cos</code>. O Meilisearch vai além: ele perdoa um erro de digitação em uma palavra mais longa (<code>cosmus</code>, <code>herbart</code>) e avalia a proximidade entre as palavras.",
 "M1O6IX54f9f4nwrlHJTcxS":"O driver é definido na sua configuração, em <code>search</code>: no <code>config</code> de <code>kscript.json</code>, em <code>kscript.&lt;env&gt;.json</code> para um ambiente, ou pelo <a href=\"../../guide/environments.html#providers-provide-and-without\">provider de um ambiente</a>. São três.",
 "MiZgXIjg3_jTVRVEV4ahBm":"Driver",
 "MpYFFL8VEmljT4We1cHl2T":"<a href=\"../guide/search/indexes-of-your-own.html\">Índices próprios</a>",

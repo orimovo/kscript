@@ -516,7 +516,7 @@ public sealed class SearchServerTests : DataFixture
             $dune = Book->create(title: 'Dune', author: 'Frank Herbert', genre: 'sf', year: 1965)
             Book->create(title: 'Emma', author: 'Jane Austen', genre: 'classic', year: 1815)
             $hyperion = Book->create(title: 'Hyperion', author: 'Dan Simmons', genre: 'sf', year: 1989)
-            echo Book->search('dnue')->get()->pluck(title)
+            echo Book->search('herbart')->get()->pluck(title)
             echo Book->search('frank')->first().title
             echo Book->search()->where(genre: 'sf')->order_by(year: desc)->get()->pluck(title)
             echo Book->search()->where_not(genre: 'sf')->get()->pluck(title)

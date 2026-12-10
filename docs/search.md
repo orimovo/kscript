@@ -108,7 +108,7 @@ for book in Book->search('le guin')->get() {
 }
 ```
 
-Every word you search for has to be in the record. Case and accents don't matter, and the last word only has to start a word, so a search box finds `Cosmos` while someone is still typing `cos`. Meilisearch goes further: it forgives a typo or two (`cosmso`) and weighs how close the words are to each other.
+Every word you search for has to be in the record. Case and accents don't matter, and the last word only has to start a word, so a search box finds `Cosmos` while someone is still typing `cos`. Meilisearch goes further: it forgives a typo in a longer word (`cosmus`, `herbart`) and weighs how close the words are to each other.
 
 `->first()` gives the best hit or `null`, and `->count()` says how many records match without reading them. `->search()` with no words finds every record, which is useful with filters:
 

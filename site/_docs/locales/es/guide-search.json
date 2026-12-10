@@ -32,6 +32,7 @@
 "B4fsA0BykYFRW1d4N87uEJ":"Búsqueda: KScript.Search · Documentación de KScript",
 "BGw7uW13Dj5MmgOU0mDBvi":"Desarrollo, pruebas y sitios pequeños que no necesitan un servidor de búsqueda",
 "Bc2FY584TLTDkJObzk_wEt":"<code>searchable</code> enumera los campos cuyas palabras se comparan, los más importantes primero: una coincidencia en el título cuenta más que una en el nombre del autor. Sin ella, se busca en todos los campos de texto, salvo los <a href=\"../../guide/data.html#protecting-fields\">hidden</a>.",
+"BtwonmqvHXCa5BhqHsXuSd":"Todas las palabras que buscas tienen que estar en el registro. No importan las mayúsculas ni los acentos, y la última palabra solo tiene que ser el comienzo de una palabra, así que un cuadro de búsqueda encuentra <code>Cosmos</code> mientras alguien aún escribe <code>cos</code>. Meilisearch va más allá: perdona una errata en una palabra larga (<code>cosmus</code>, <code>herbart</code>) y valora lo cerca que están las palabras entre sí.",
 "C9xr1jWpm4kRa0BCmEuqQB":"<a href=\"#finding-records\">Encontrar registros</a>",
 "CDAVSR4vcal34jRvTJ2L8Q":"Encontrar registros",
 "CRXVPBnbdAgefZ-gbc6KS_":"<a href=\"../../guide/search/searching.html\">Búsqueda</a>",

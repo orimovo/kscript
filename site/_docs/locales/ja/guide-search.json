@@ -105,6 +105,7 @@
 "ptucWs195bgz8rkwxLQ3Su":"<a href=\"#drivers\">ドライバー</a>",
 "q2jl3GqotntuWJVAflcoMy":"開発、テスト、検索サーバーを使いたくない小規模なサイト",
 "sIKUp-LU-2n5IvpUWv8sQ4":"ドライバーは設定の search : で指定します。kscript.json の config 内、環境ごとの kscript.<env>.json 内、または環境の provider で設定できます。ドライバーは3種類あります。",
+"sxrc54UzCv3ORNPTCc3tgO":"検索した単語はすべてレコードに含まれている必要があります。大文字と小文字、アクセントは区別されません。また、最後の単語は単語の先頭と一致すれば十分なので、検索ボックスでは <code>cos</code> と入力している途中でも <code>Cosmos</code> が見つかります。Meilisearch はさらに、長めの単語のタイプミス（<code>cosmus</code>、<code>herbart</code>）を許容し、単語同士の近さも考慮します。",
 "tMNkTD9UykCXUOYgZPBpAB":"<a href=\"../../guide/search/testing.html\" aria-current=\"page\">テスト</a>",
 "tQ-PX22VBQXCMHaIU6wJu0":"ドライバーは設定の <code>search</code> で指定します。<code>kscript.json</code> の <code>config</code> 内、環境ごとの <code>kscript.&lt;env&gt;.json</code> 内、または<a href=\"../../guide/environments.html#providers-provide-and-without\">環境のプロバイダー</a>で設定できます。ドライバーは3種類あります。",
 "ta22YgH_BlEwzl9jPifDS7":"並べ替え",

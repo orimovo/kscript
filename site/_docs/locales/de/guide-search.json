@@ -5,6 +5,7 @@
 "0kOd6yOoZB-hBlcJrORUwS":"Den Index synchron halten",
 "1jqjoEwyfjyujh5Vx1eG6n":"Die Optionen funktionieren auch in deinen eigenen <a href=\"../guide/data.html#extending-models\">Mixins</a>, sodass sich mehrere Modelle sie teilen können.",
 "2afYdjd3CT82QZheovOtOQ":"<a class=\"prev\" href=\"../../guide/search/testing.html\"><span>Zurück</span>Testen</a><a class=\"next\" href=\"../../guide/testing.html\"><span>Weiter</span>Skripte testen: kscript test</a>",
+"3EK7GKqQWSSgh83HypG0tT":"Jedes Wort, nach dem du suchst, muss im Datensatz vorkommen. Groß- und Kleinschreibung und Akzente spielen keine Rolle, und das letzte Wort muss nur den Anfang eines Wortes bilden, sodass ein Suchfeld <code>Cosmos</code> findet, während jemand noch <code>cos</code> tippt. Meilisearch geht weiter: Es verzeiht einen Tippfehler in einem längeren Wort (<code>cosmus</code>, <code>herbart</code>) und gewichtet, wie nah die Wörter beieinanderstehen.",
 "3OODJRavvN2V-MlXDy_t4G":"Filtern",
 "3djLu_tm9dr5reIQjhKLBy":"kscript test macht die Datenbankänderungen jedes Tests am Ende rückgängig. Der Datenbanktreiber durchsucht die Tabellen selbst, sodass die Datensätze jedes Tests nur ihm gehören, und das ist der Treiber zum Testen…",
 "4pEriSzh_XyG59Cm6VEfqR":"<a href=\"../guide/environments.html\">Umgebungen</a> behandelt Provider, und die README des Providers listet seine Einstellungen auf.",

@@ -76,6 +76,7 @@
 "_5Vn2v4lMYZurv4to1KJUC":"검색이 <code>filterable</code> 또는 <code>sortable</code>에 나열되지 않은 필드로 필터링하거나 정렬할 때, 또는 문서에 키가 없을 때예요.",
 "aSICtHV_WVy7wQi7-B6shO":"Meilisearch 서버",
 "ad1P0ZO2zfYJ8mbuX8Gbad":"<code>searchable</code>은(는) 단어를 비교할 필드를 중요한 순서대로 나열해요. 제목에서 일치하는 것이 저자 이름에서 일치하는 것보다 더 높게 평가돼요. 지정하지 않으면 <a href=\"../../guide/data.html#protecting-fields\">hidden</a> 필드를 제외한 모든 텍스트 필드를 검색해요.",
+"aePVmM6eCULwzZLShkymXx":"검색하는 모든 단어가 레코드에 있어야 해요. 대소문자와 악센트는 구분하지 않고, 마지막 단어는 어떤 단어의 앞부분이기만 하면 돼요. 그래서 사용자가 <code>cos</code>을(를) 입력하는 도중에도 검색창이 <code>Cosmos</code>을(를) 찾아요. Meilisearch는 한발 더 나아가 긴 단어의 오타(<code>cosmus</code>, <code>herbart</code>)도 허용하고, 단어끼리 얼마나 가까운지도 따져요.",
 "bWMIUQwkJWqRkaUbgoKde2":"<a href=\"#running-meilisearch-with-an-environment\">환경으로 Meilisearch 실행하기</a>",
 "cDupmrRs3piXBD26qMbVs8":"모델을 검색 가능하게 만들기",
 "cE57tsTlQMvZnqyZR38aJp":"<a href=\"../../guide/search/searching.html\" aria-current=\"page\">검색하기</a>",
