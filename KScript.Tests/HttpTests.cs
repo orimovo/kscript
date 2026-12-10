@@ -43,7 +43,7 @@ public class RoutePatternTests
         Assert.Equal(matches, new RoutePattern("/p/{id}", where).TryMatch(path, out _));
 
     [Fact]
-    public void NamedConstraintsMatchExactlyWhatTheirPatternsMatch()
+    public void NamedConstraintsMatchExactlyTheWholeValueTheirPatternsDescribe()
     {
         string[] values =
         {
@@ -56,10 +56,14 @@ public class RoutePatternTests
         };
         foreach ((string name, string pattern) in RoutePattern.NamedConstraints)
         {
-            var regex = new Regex("^(?:" + pattern + ")$", RegexOptions.CultureInvariant);
+            // The whole value, with nothing after it: \z, not $ (which also allows a final newline).
+            var regex = new Regex("^(?:" + pattern + ")\\z", RegexOptions.CultureInvariant);
             Func<string, bool> check = RoutePattern.NamedChecks[name];
             foreach (string value in values)
                 Assert.True(regex.IsMatch(value) == check(value), $"{name} on '{value}': the pattern says {regex.IsMatch(value)}");
+            // Digits are ASCII only, and a value ending in a newline never fits.
+            Assert.False(check("\u0663\u0664"));
+            Assert.False(check("12\n"));
         }
         Assert.Equal(RoutePattern.NamedConstraints.Keys.OrderBy(k => k), RoutePattern.NamedChecks.Keys.OrderBy(k => k));
     }
