@@ -52,6 +52,7 @@ public sealed class GeneratedCodeFormattingTests : IDisposable
 
     [Theory]
     [InlineData("docker")]
+    [InlineData("deploy")]
     [InlineData("auth")]
     public void AKitAddedToAProjectIsFormatted(string kit)
     {

@@ -188,6 +188,8 @@
 "ib95-e6JEQPPBclIltvOto":"コンポーネントとインクルード",
 "ihOvYylFeUQU59EOAJ0Ges":"<a href=\"../guide/web/template-props-and-component-scripts.html\">テンプレートのpropsとコンポーネントスクリプト</a>",
 "is8EC6FkxT3RBNyHRKZpzZ":"ここでは、プレイリストをドラッグで並べ替えます。各曲はそれぞれ <code>sort-item</code> なので、<code>$event.order</code> は新しい順序の曲のリストになり、ハンドラーがそれを保持します:",
+"isb63h1lBTfQBNNaA73G5u":"代わりにサイトをコンテナーで、データベースと並べて配信するには、<code>kscript make docker</code> を一度実行してから <code>kscript run --env docker</code> を実行します。これは Docker プロバイダーを使う<a href=\"../../guide/environments.html\">環境</a>で、プロジェクトをマウントするので、保存した変更はすぐに反映されます。<a href=\"../../guide/projects.html#running-a-project-in-docker\">Docker でプロジェクトを実行する</a>を参照してください。",
+"jI1o85Ih-Po0ep6_oPGdnj":"代わりにサイトをコンテナーで、データベースと並べて配信するには、<code>kscript make docker</code> を一度実行してから <code>kscript run --env docker</code> を実行します。これは Docker プロバイダーを使う<a href=\"../guide/environments.html\">環境</a>で、プロジェクトをマウントするので、保存した変更はすぐに反映されます。<a href=\"../guide/projects.html#running-a-project-in-docker\">Docker でプロジェクトを実行する</a>を参照してください。",
 "jYrwqIZkeXycq5LjSq_3DC":"クラス",
 "j_m8p2iuBfOwd3oQuEomca":"<code>{ value }</code>は値をページに出力します。HTMLエスケープされます(<code>.md</code>ページではMarkdownエスケープされます)。<code>{! value }</code>は信頼されたHTMLをそのまま出力します。<code>{{</code>と<code>}}</code>はリテラルの波かっこです:",
 "j_yQKlXhzpa6bLdVBWvW7t":"<code>on-tick=&quot;…&quot; every=&quot;200ms&quot;</code>は、要素がブロック内にある限り200ミリ秒ごとにハンドラーを実行します。間隔は最後の応答が届いた時点から数えられます。開始と停止には<code>@if</code>を使います:",

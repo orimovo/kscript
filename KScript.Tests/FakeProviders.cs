@@ -6,7 +6,7 @@ namespace KScript.Tests;
 
 /// <summary>
 /// GitHub as kscript provider add sees it, with library-sources.json naming one stand-in repository as the kscript namespace, which publishes the
-/// providers the Docker kit installs: docker, postgres and mysql, each a small stand-in with the fields the generated
+/// providers the Docker and deploy kits install: docker, server, postgres and mysql, each a small stand-in with the fields the generated
 /// environment gives it.
 /// </summary>
 internal sealed class FakeProviders : HttpMessageHandler
@@ -16,7 +16,9 @@ internal sealed class FakeProviders : HttpMessageHandler
 
     internal static readonly Dictionary<string, string> Sources = new()
     {
-        ["docker"] = Provider("Docker", "Runs the project in Docker.", "mount: bool = false"),
+        ["docker"] = Provider("Docker", "Runs the project in Docker.", "mount: bool = false", "image?: string", "read_only: bool = false", "memory?: string"),
+        ["server"] = Provider("Server", "Deploys the project to a server.", "host?: string", "key?: string", "known_hosts?: string", "folder: string", "registry?: map", "secrets: list = []")
+            .Replace("  fn provide(setup: Setup) {\n  }\n", "  fn provide(setup: Setup) {\n  }\n\n  fn deploy(setup: Setup): int => 0\n"),
         ["postgres"] = Provider("Postgres", "PostgreSQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
         ["mysql"] = Provider("MySql", "MySQL beside the project.", "database?: string", "user: string = 'app'", "password: string = 'secret'"),
     };

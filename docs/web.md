@@ -47,7 +47,7 @@ A save shows up on the next request without restarting the server: routes are an
 
 The installed kscript hands the server to the [JIT runtime](install.md#the-jit-runtime), which runs busy routes several times faster, downloading it the first time. `kscript serve --no-jit` serves from the installed kscript instead.
 
-For a development site in a container, add a Compose file and run `kscript serve`, which then serves from Docker. `--no-docker` serves on the host instead, and `serve.docker` in `kscript.json` makes Docker the default. See [Running the development site in Docker](projects.md#running-the-development-site-in-docker).
+To serve the site in a container instead, with its database beside it, run `kscript make docker` once and then `kscript run --env docker`: an [environment](environments.md) with the Docker provider, which mounts the project so a save shows at once. See [Running a project in Docker](projects.md#running-a-project-in-docker).
 
 ### HTTPS
 
