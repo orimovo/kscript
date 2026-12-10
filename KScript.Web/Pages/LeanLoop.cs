@@ -103,16 +103,39 @@ namespace KScript.Pages
             }
         }
 
-        private void Run()
+        private void Run() => Pump(helper: false);
+
+        // 1 while a helper thread is pumping this loop's events (see Help).
+        private int helping;
+
+        /// <summary>
+        /// The loop's thread is held by one request (it waits on something only this loop could say is ready, or just
+        /// runs long): a second thread takes this loop's events until the first is back, so its other connections
+        /// keep being read and written. Requests it reads go to the thread pool meanwhile (see LeanServer.PoolUntil),
+        /// so the helper is never held itself.
+        /// </summary>
+        internal void Help()
+        {
+            if (stopping || Interlocked.CompareExchange(ref helping, 1, 0) != 0) return;
+            var thread = new Thread(() =>
+            {
+                try { Pump(helper: true); }
+                finally { Volatile.Write(ref helping, 0); }
+            }) { IsBackground = true, Name = "kscript serve loop helper" };
+            thread.Start();
+        }
+
+        private void Pump(bool helper)
         {
             const int Max = 256;
             int size = EventSize;
             IntPtr events = Marshal.AllocHGlobal(Max * size);
             try
             {
-                while (!stopping)
+                // A helper stops once the loop's own thread is free again.
+                while (!stopping && (!helper || Volatile.Read(ref BusySince) != 0))
                 {
-                    int n = epoll_wait(epoll, events, Max, 1000);
+                    int n = epoll_wait(epoll, events, Max, helper ? 20 : 1000);
                     if (n < 0)
                     {
                         if (Marshal.GetLastPInvokeError() == EINTR) continue;
@@ -136,7 +159,7 @@ namespace KScript.Pages
             finally
             {
                 Marshal.FreeHGlobal(events);
-                close(epoll);
+                if (!helper) close(epoll);
             }
         }
 

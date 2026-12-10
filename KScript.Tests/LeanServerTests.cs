@@ -50,6 +50,149 @@ public sealed class LeanServerTests
         }
     }
 
+    /// <summary>Serves <paramref name="handler"/> on a free port, with the server set up by <paramref name="setUp"/>, until disposed.</summary>
+    private sealed class Running : IAsyncDisposable
+    {
+        private readonly WebApplication app;
+        public readonly int Port;
+
+        private Running(WebApplication app, int port)
+        {
+            this.app = app;
+            Port = port;
+        }
+
+        public static async Task<Running> Start(RequestDelegate handler, Action<LeanServer> setUp = null)
+        {
+            int port = TestServer.FreePort();
+            var server = new LeanServer("127.0.0.1", port);
+            setUp?.Invoke(server);
+            var builder = WebApplication.CreateSlimBuilder();
+            builder.Logging.ClearProviders();
+            builder.Services.AddSingleton<IServer>(server);
+            WebApplication app = builder.Build();
+            app.Run(handler);
+            await app.StartAsync();
+            return new Running(app, port);
+        }
+
+        public async Task<TcpClient> Connect()
+        {
+            var client = new TcpClient();
+            await client.ConnectAsync("127.0.0.1", Port);
+            return client;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+    }
+
+    /// <summary>Sends one request on <paramref name="client"/> and reads until its (short, Content-Length) answer has come.</summary>
+    private static async Task<string> Ask(TcpClient client, string path, TimeSpan within)
+    {
+        NetworkStream stream = client.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n"));
+        using var timeout = new CancellationTokenSource(within);
+        var text = new StringBuilder();
+        var buffer = new byte[4096];
+        while (true)
+        {
+            int read = await stream.ReadAsync(buffer, timeout.Token);
+            if (read == 0) return text.ToString();
+            text.Append(Encoding.ASCII.GetString(buffer, 0, read));
+            string so = text.ToString();
+            int head = so.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (head < 0) continue;
+            int at = so.IndexOf("Content-Length: ", StringComparison.Ordinal);
+            int length = int.Parse(so[(at + 16)..so.IndexOf('\r', at)]);
+            if (so.Length - head - 4 >= length) return so;
+        }
+    }
+
+    [Fact]
+    public async Task A_request_holding_its_loop_doesnt_hold_up_the_other_connections_on_it()
+    {
+        // One request that keeps its thread (here it sleeps) must not stop the other connections answered on the same
+        // event loop: a helper takes the loop's events meanwhile. One connection more than there are loops shares one.
+        using var release = new ManualResetEventSlim();
+        await using Running server = await Running.Start(http =>
+        {
+            if (http.Request.Path == "/hold") release.Wait(TimeSpan.FromSeconds(10));
+            return Hello(http);
+        });
+        var clients = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i <= Environment.ProcessorCount; i++)
+            {
+                TcpClient client = await server.Connect();
+                clients.Add(client);
+                Assert.Contains("Hello /warm", await Ask(client, "/warm", TimeSpan.FromSeconds(10)));
+            }
+            Task<string> held = Ask(clients[0], "/hold", TimeSpan.FromSeconds(20));
+            await Task.Delay(100);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach (TcpClient other in clients.Skip(1))
+                Assert.Contains("Hello /other", await Ask(other, "/other", TimeSpan.FromSeconds(5)));
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"the others took {watch.Elapsed}");
+            Assert.False(held.IsCompleted);
+            release.Set();
+            Assert.Contains("Hello /hold", await held);
+        }
+        finally
+        {
+            release.Set();
+            foreach (TcpClient client in clients) client.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_client_that_stops_reading_is_closed_after_the_send_timeout()
+    {
+        var failed = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using Running server = await Running.Start(async http =>
+        {
+            byte[] piece = new byte[64 * 1024];
+            try
+            {
+                // Far more than the socket buffers hold, to a client that reads none of it.
+                for (int i = 0; i < 1024; i++) await http.Response.Body.WriteAsync(piece);
+                failed.TrySetResult(null);
+            }
+            catch (Exception ex) { failed.TrySetResult(ex); throw; }
+        }, s => s.SendTimeout = TimeSpan.FromSeconds(1));
+        using TcpClient client = await server.Connect();
+        client.ReceiveBufferSize = 4096;
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes("GET /big HTTP/1.1\r\nHost: x\r\n\r\n"));
+        Task done = await Task.WhenAny(failed.Task, Task.Delay(TimeSpan.FromSeconds(15)));
+        Assert.Same(failed.Task, done);
+        Assert.NotNull(await failed.Task);
+    }
+
+    [Fact]
+    public async Task Connections_past_the_most_allowed_are_closed_as_they_come()
+    {
+        await using Running server = await Running.Start(Hello, s => s.MaxConnections = 2);
+        using TcpClient one = await server.Connect(), two = await server.Connect();
+        Assert.Contains("Hello /one", await Ask(one, "/one", TimeSpan.FromSeconds(5)));
+        Assert.Contains("Hello /two", await Ask(two, "/two", TimeSpan.FromSeconds(5)));
+        using (TcpClient three = await server.Connect())
+        {
+            string answer;
+            try { answer = await Ask(three, "/three", TimeSpan.FromSeconds(5)); }
+            catch (IOException) { answer = string.Empty; }
+            Assert.DoesNotContain("Hello", answer);
+        }
+        // Once one closes, a new connection is let in again.
+        one.Dispose();
+        await Task.Delay(300);
+        using TcpClient four = await server.Connect();
+        Assert.Contains("Hello /four", await Ask(four, "/four", TimeSpan.FromSeconds(5)));
+    }
+
     private static Task Hello(HttpContext http)
     {
         string text = "Hello " + http.Request.Path.Value + http.Request.QueryString.Value;
