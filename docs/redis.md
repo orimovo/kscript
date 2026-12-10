@@ -149,6 +149,12 @@ environment local(default) {
 }
 ```
 
+`kscript make deploy --redis` (or `--valkey`) writes a production environment with the server beside the site, and installs its provider. The password comes from `REDIS_PASSWORD` (or `VALKEY_PASSWORD`), so it isn't kept in the project (see [Deploying a project](projects.md#deploying-a-project)):
+
+```sh
+kscript make deploy --redis
+```
+
 ## Errors
 
 A server that can't be reached, or that refuses a step, is a `Connection` error, which answers 503 in `kscript serve`. The message says which server, and never shows its password:
