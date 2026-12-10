@@ -87,7 +87,10 @@ namespace KScript.Pages
             foreach (LeanLoop loop in loops)
             {
                 long since = Volatile.Read(ref loop.BusySince);
-                if (since != 0 && now - since > HeldTooLong) Volatile.Write(ref PoolUntil, now + 1000);
+                if (since == 0 || now - since <= HeldTooLong) continue;
+                Volatile.Write(ref PoolUntil, now + 1000);
+                // Its other connections are read and written by a helper until the request lets the loop go.
+                loop.Help();
             }
         }
 
@@ -113,6 +116,12 @@ namespace KScript.Pages
             certificates = https?.Certificates;
             Features.Set<IServerAddressesFeature>(addresses);
         }
+
+        /// <summary>How long accepting waits after an error (out of file handles, say) before it tries again.</summary>
+        internal static TimeSpan AcceptRetryDelay = TimeSpan.FromMilliseconds(50);
+
+        /// <summary>How long a response may wait for the client to take any of it before the connection is closed.</summary>
+        internal TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
 
         /// <summary>How long a client may take over the TLS handshake.</summary>
         internal static TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
@@ -166,7 +175,19 @@ namespace KScript.Pages
                 }
                 catch (ObjectDisposedException) { return; }
                 catch (SocketException) when (stopping) { return; }
-                catch (SocketException) { continue; }
+                catch (SocketException)
+                {
+                    // Out of file handles, say: trying again at once would spin, so wait a moment first.
+                    await Task.Delay(AcceptRetryDelay).ConfigureAwait(false);
+                    continue;
+                }
+                // Past MaxConnections open at once, a new one is closed straight away rather than queued: each holds
+                // buffers and a file handle, and a flood of idle ones shouldn't take what the server needs to answer.
+                if (Volatile.Read(ref open) >= MaxConnections)
+                {
+                    socket.Dispose();
+                    continue;
+                }
                 socket.NoDelay = true;
                 var connection = new Connection<TContext>(this, socket, Interlocked.Increment(ref nextId), application, tls ? certificates : null);
                 // A TLS connection reads through SslStream, on .NET's own async sockets: only plain ones join a loop.
@@ -175,12 +196,24 @@ namespace KScript.Pages
                     try { connection.Waiter = loops[(int)((uint)Interlocked.Increment(ref nextLoop) % (uint)loops.Length)].Join(socket); }
                     catch (Exception) { socket.Dispose(); continue; }
                 }
+                Interlocked.Increment(ref open);
                 connections[connection.Id] = connection;
-                _ = connection.RunAsync();
+                // On the thread pool: the first request may already be here, and answering it on this thread would
+                // keep every new connection waiting behind it.
+                ThreadPool.UnsafeQueueUserWorkItem(static c => _ = c.RunAsync(), connection, preferLocal: false);
             }
         }
 
-        internal void Closed(Connection connection) => connections.TryRemove(connection.Id, out _);
+        internal void Closed(Connection connection)
+        {
+            if (connections.TryRemove(connection.Id, out _)) Interlocked.Decrement(ref open);
+        }
+
+        // How many connections are open (counted here: ConcurrentDictionary.Count takes every lock).
+        private int open;
+
+        /// <summary>The most connections open at once; past it, new ones are closed as they come.</summary>
+        internal int MaxConnections = 10_000;
 
         /// <summary>Once a second: the Date header's text, and connections that have waited too long are closed.</summary>
         private void Tick()
@@ -1112,7 +1145,9 @@ namespace KScript.Pages
                     extras = 0;
                     ownReplaced = false;
                 }
-                if (aborted != null && !aborted.TryReset())
+                // A new token for each request: one reset keeps what the last request registered on it, which would then
+                // run when this request's client leaves.
+                if (aborted != null)
                 {
                     aborted.Dispose();
                     aborted = null;
@@ -1377,8 +1412,11 @@ namespace KScript.Pages
 
             private async Task SendRawAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel)
             {
+                // A client that takes none of the response for SendTimeout is closed (see Tick), so one that stops
+                // reading can't hold the connection, its buffers and whatever thread is sending, for ever.
                 if (tls != null)
                 {
+                    Volatile.Write(ref Deadline, Environment.TickCount64 + (long)server.SendTimeout.TotalMilliseconds);
                     try
                     {
                         await tls.WriteAsync(bytes, cancel).ConfigureAwait(false);
@@ -1388,6 +1426,7 @@ namespace KScript.Pages
                         Gone();
                         throw new OperationCanceledException("The client closed the connection.", ex, RequestAborted);
                     }
+                    finally { Volatile.Write(ref Deadline, 0); }
                     return;
                 }
                 while (bytes.Length > 0)
@@ -1395,7 +1434,15 @@ namespace KScript.Pages
                     int sent;
                     try
                     {
-                        sent = await SocketSendAsync(bytes, cancel).ConfigureAwait(false);
+                        ValueTask<int> sending = SocketSendAsync(bytes, cancel);
+                        if (sending.IsCompleted) sent = sending.GetAwaiter().GetResult();
+                        else
+                        {
+                            // The socket's buffer is full: the client has until SendTimeout to take more.
+                            Volatile.Write(ref Deadline, Environment.TickCount64 + (long)server.SendTimeout.TotalMilliseconds);
+                            try { sent = await sending.ConfigureAwait(false); }
+                            finally { Volatile.Write(ref Deadline, 0); }
+                        }
                     }
                     catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
                     {
