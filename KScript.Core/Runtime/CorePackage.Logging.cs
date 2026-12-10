@@ -18,7 +18,7 @@ namespace KScript.Runtime
                 (i, m) => new LoggerValue(i, m));
 
             p.Element(new ElementInfo("log", "Logs its text through $log's providers, at a level. Fields add values such as { user: $id }.", ContentKind.Template,
-                new A("level", K.Enum, "How serious it is (default info).") { Type = WordUnion.Write(LogLevels.Names.Take(6)) },
+                new A("level", K.Enum, "How serious it is (default info).") { Type = WordUnion.Write(LogLevels.Names.Take(6), quoteAll: !IncludeToolingMetadata) },
                 new A("message", K.Template, "The message, instead of the element's text."),
                 new A("category", K.Template, "Where it comes from, such as db or payments."),
                 new A("fields", K.Expression, "A map of extra values, such as { order: $order.id, total: $total }."))
@@ -39,7 +39,7 @@ namespace KScript.Runtime
                 ContentKind.Empty,
                 new A("type", K.Text, "console, file, memory, or a type a package adds: http, sentry or mail. Leave it out when using fn."),
                 new A("fn", K.FunctionReference, "A function called with each entry (a map of time, level, category, message, fields, script and line): `@alert` (in XML, fn=\"alert\")."),
-                new A("level", K.Enum, "The lowest level this provider writes (default: all that logging lets through).") { Type = WordUnion.Write(LogLevels.Names) },
+                new A("level", K.Enum, "The lowest level this provider writes (default: all that logging lets through).") { Type = WordUnion.Write(LogLevels.Names, quoteAll: !IncludeToolingMetadata) },
                 new A("format", K.Enum, "text or json (console and file).") { Type = "text|'json'" },
                 new A("path", K.Template, "The file to append to (file)."),
                 new A("roll", K.Enum, "daily starts a new file each day: app-2026-11-20.log (file).") { Type = "never|daily" },
