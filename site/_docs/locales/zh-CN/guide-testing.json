@@ -159,6 +159,7 @@
 "_v4ysu3wTx_RcgdEacZwgm":"你未提交的更改可能影响到的测试。",
 "a3ZLrXBjcSfzvioTLw2pKU":"转换集合与文本",
 "a8cUVjfEGNki4kgyoYCSJW":"测试最近三次提交可能影响到的内容。",
+"aH6yUgLhZ-bPqfZyqveGVh":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>上一页</span>错误</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>下一页</span>简介</a>",
 "aQP0jRDTjPTlM6Ijt22dqT":"运行 <code>kscript test samples/scripts/tests/language/checkout-workflow.test.kscript</code> 可以跟踪一张多币种发票,从行校验、折扣、结算到退款。测试会断言两种币种下的金额,从缺失报价中还原原始错误,并检查部分退款后保留的零头。<a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/checkout-workflow.test.kscript\">结账脚本</a>",
 "aZepBC8Txv-J6BrEeXUVW1":"<a href=\"#testing-an-api\">测试 API</a>",
 "af7j6gLesOdGn8SBr5XraH":"<code>@connect(path)</code>（来自 KScript.Http）像浏览器一样向项目的某个 <a href=\"../../guide/http.html#websockets\">Socket 路由</a>打开 WebSocket：握手经过路由的中间件，并运行它的 <code>open:</code> 函数。<code>-&gt;send(value)</code> 发送消息并立即应答，所以服务器发回的内容在下一行已经在 <code>.received</code> 中了。<code>-&gt;close()</code> 关闭它，并运行路由的 <code>close:</code> 函数。",

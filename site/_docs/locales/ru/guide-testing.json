@@ -1,4 +1,5 @@
 {
+"-EFkfUnq0-SN4otDeq1lH8":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>Назад</span>Ошибки</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>Далее</span>Введение</a>",
 "0Fp4sujVQ9SIxAzQ4Hja4H":"Тесты, на которые может повлиять эта ветка, до открытия запроса на слияние.",
 "0Y0SIjG0Yq-91FU2-4nuMv":"<a href=\"#whole-scripts\">Целые скрипты</a>",
 "0eClfw78uluDS0BkYiXXWI":"В samples/task-board есть страница, где все кнопки используют сокращённую запись обработчиков, и для каждой есть тест.",

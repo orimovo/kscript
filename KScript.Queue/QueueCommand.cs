@@ -166,6 +166,7 @@ namespace KScript.Queueing
                     cli.TwoColumn(cli.Style.Bold("Connection"), $"{driver.Name} ({driver.Kind})");
                     if (driver is FileQueueDriver f) cli.TwoColumn(cli.Style.Bold("Folder"), f.Folder);
                     if (driver is DatabaseQueueDriver d) cli.TwoColumn(cli.Style.Bold("Database"), d.Where);
+                    if (driver is RedisDriver r) cli.TwoColumn(cli.Style.Bold("Server"), r.Where);
                     cli.NewLine();
                     string Count(int n, Func<string, string> colour) => n == 0 ? cli.Style.Gray("0") : colour(N(n));
                     cli.Table(new[] { "Queue", "Waiting", "Delayed", "Running", "Failed" },

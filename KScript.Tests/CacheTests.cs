@@ -224,7 +224,7 @@ public sealed class CacheTests : StorageFixture
         Assert.False(store.TryGetMember("size", out _));
         Assert.False(store.TryCallMethod(null, "get", out _));
         Assert.False(store.Invoke(new CallContext(new Interpreter(), "nope", new List<object>()), "nope", out _));
-        Assert.Contains("isn't a valid store", Assert.Throws<KScriptException>(() => Run("<echo>{ @cache('redis') }</echo>")).Message);
+        Assert.Contains("isn't a valid store", Assert.Throws<KScriptException>(() => Run("<echo>{ @cache('disk') }</echo>")).Message);
         Assert.Equal("memory memory\n", Run("<echo>{ @cache().kind } { @cache(memory, name: 'x').kind }</echo>"));
         Assert.NotEmpty(new CachePackage().Description);
     }

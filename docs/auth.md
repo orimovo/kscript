@@ -948,7 +948,7 @@ Every setting has a safe default, so set only what you want to change. Times are
 | --- | --- | --- |
 | `login` | `/login` | Where `auth` sends people who aren't signed in. |
 | `home` | `/` | Where `guest` sends people who are, and `@intended()`'s default. |
-| `sessions` | `file` | Where sessions, API tokens, reset tokens and passkey challenges are kept. `file` keeps them in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. `database` keeps them in the project's database, so every server shares them. See [Sessions on several servers](#sessions-on-several-servers). |
+| `sessions` | `file` | Where sessions, API tokens, reset tokens and passkey challenges are kept. `file` keeps them in the app's state folder, so they last across restarts. `memory` keeps them until kscript stops. `database` keeps them in the project's database, and `redis` in a [Redis or Valkey server](redis.md), so every server shares them. The config's `auth.sessions` wins over this, so an environment can move them. See [Sessions on several servers](#sessions-on-several-servers). |
 | `auto_create` | `true` | With `sessions: database`, `false` leaves making the `kscript_sessions` table to the project's migrations. |
 | `folder` | the app folders | A folder, relative to the site, for users, sessions and tokens. |
 | `users` | files | A KScript.Data model in the models folder, such as `User`, that holds the users. See [Users in a model](#users-in-a-model). |
@@ -990,5 +990,11 @@ kscript db migrate
 ```
 
 Users stay where `users` says. A passkey challenge started on one server can be finished on another, but only once.
+
+`"sessions": "redis"` keeps them in a [Redis or Valkey server](redis.md) instead. Each session ends on the server when it runs out, so none are left behind:
+
+```json
+{ "http": { "auth": { "sessions": "redis" } } }
+```
 
 The password rules are the `password` type's, under `types` (see [Types and validation](types.md)). `@register`, `@reset_password` and `->set_password` use them, and so do typed fields such as `password: password` in a `type`.

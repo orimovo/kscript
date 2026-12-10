@@ -445,7 +445,8 @@ A connection is where jobs wait, and its driver decides how. You name connection
     "default": "file",                 // the connection jobs go to
     "connections": {
       "uploads": { "driver": "file", "path": "storage/queue" },
-      "reports": { "driver": "database", "connection": "reports" }
+      "reports": { "driver": "database", "connection": "reports" },
+      "shared": { "driver": "redis" }
     },
     "queues": ["high", "default"],     // only these, first to last
     "failed": { "keep": "7d" },        // how long failed jobs are kept
@@ -457,7 +458,7 @@ A connection is where jobs wait, and its driver decides how. You name connection
 }
 ```
 
-Four connections are always there, named after their drivers: `file`, `database`, `memory` and `sync`. Without `queues`, workers take the `default` queue first, then every other queue.
+Five connections are always there, named after their drivers: `file`, `database`, `redis`, `memory` and `sync`. The config's `queue.default` wins over `default` here, so an environment can move the queue (see [Moving stores from the config](redis.md#moving-stores-from-the-config)); tests still run jobs as they are dispatched. Without `queues`, workers take the `default` queue first, then every other queue.
 
 ### The file driver
 
@@ -503,6 +504,17 @@ kscript db migrate
 `kscript publish queue` writes `database/migrations/<time>_create_queue_tables.kscript`, using the names in `tables`, and sets the connection's `auto_create` to `false`. The driver then leaves the tables to the migration, and says to run `kscript db migrate` if they aren't there yet. Test databases run the migrations, so tests that dispatch to the database queue keep working. A connection that keeps its jobs in another database (`connection`) leaves its tables to the driver, because `kscript db migrate` runs on the default database.
 
 A worker takes a job in one write transaction that reads the next due row and marks it as running, so two workers never get the same job. If the database is busy or can't be reached, the worker says so and tries again after a pause, rather than stopping.
+
+### The redis driver
+
+The `redis` driver keeps jobs in a [Redis or Valkey server](redis.md), so workers on every server share the queues. With no `connection`, it uses the config's main redis connection: `REDIS_URL`, or `redis://localhost:6379`. Name another with `connection`:
+
+```jsonc
+// kscript.json
+{ "queue": { "default": "jobs", "connections": { "jobs": { "driver": "redis", "connection": "queue" } } } }
+```
+
+Each queue is a sorted set of the jobs waiting on it, ordered by when each is due, and the jobs themselves are kept once, by id. A worker takes the next due job in one step that runs on the server, so two workers never get the same job, and a job whose worker stopped waits again when its lease runs out. If the server can't be reached, the worker says so and tries again after a pause.
 
 ### The memory and sync drivers
 

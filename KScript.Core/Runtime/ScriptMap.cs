@@ -215,6 +215,14 @@ namespace KScript
         private void Grow(int needed)
         {
             int size = Math.Max(needed, keys.Length == 0 ? 4 : keys.Length * 2);
+            if (count == 0)
+            {
+                // Nothing to carry over (a map made empty): new arrays, without Resize's copy.
+                keys = new string[size];
+                values = new object[size];
+                namesShared = false;
+                return;
+            }
             Array.Resize(ref keys, size);
             Array.Resize(ref values, size);
             namesShared = false;

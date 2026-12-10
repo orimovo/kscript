@@ -46,6 +46,41 @@ public class ServeSetupTests
     }
 
     [Fact]
+    public void EachCharacterHtmlEscapesIsFoundAtEveryPlaceInTextsOfEveryLength()
+    {
+        // Short texts are checked a vector at a time, from both ends: every place must still be seen.
+        for (int length = 0; length <= 20; length++)
+        {
+            string plain = new string('a', length);
+            Assert.False(Values.NeedsEscape(plain), $"length {length}");
+            for (int at = 0; at < length; at++)
+            {
+                foreach (char special in "<>&\"'")
+                {
+                    string text = plain.Remove(at, 1).Insert(at, special.ToString());
+                    Assert.True(Values.NeedsEscape(text), $"{special} at {at} of {length}");
+                }
+                // Neighbours of the five, and characters whose low byte is one of them, are not.
+                foreach (char other in "=;%#(\u013c\u0122")
+                    Assert.False(Values.NeedsEscape(plain.Remove(at, 1).Insert(at, other.ToString())), $"{other} at {at} of {length}");
+            }
+        }
+    }
+
+    [Fact]
+    public void TwoTextsJoinWholeWhateverTheirLengths()
+    {
+        for (int first = 0; first <= 20; first++)
+        {
+            for (int second = 0; second <= 20; second++)
+            {
+                string a = string.Concat(Enumerable.Range(0, first).Select(i => (char)('a' + i))), b = string.Concat(Enumerable.Range(0, second).Select(i => (char)('A' + i)));
+                Assert.Equal(a + b, Values.Join(a, b));
+            }
+        }
+    }
+
+    [Fact]
     public void TextJoinedToAnythingElseReadsAsBefore()
     {
         Assert.Equal("Hello Ada", Values.JoinText("Hello ", "Ada", textFirst: true));
@@ -186,6 +221,49 @@ public class ServeSetupTests
             cli.TwoColumn($"{style.Gray("12:34:56")} GET {target}", $"{style.Gray($"~ {took}ms")} {coloured}");
 
             Assert.Equal(expected.ToString(), built.ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/users/42")]
+    [InlineData("/")]
+    [InlineData("")]
+    [InlineData("api/users")]
+    [InlineData("//api///users//")]
+    [InlineData(" /api/users ")]
+    [InlineData("/api\\users\\42")]
+    [InlineData("/a/b c/d")]
+    [InlineData("///")]
+    [InlineData("x")]
+    public void APathIsCutIntoTheSamePartsAsSplittingItAtEverySlash(string path)
+    {
+        string[] expected = path.Trim().Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(expected, RoutePattern.PartsOf(path));
+    }
+
+    [Fact]
+    public void PlainJsonIsWhatTheFullWriterWrites()
+    {
+        string longText = new string('a', 40) + " plain " + new string('z', 40);
+        var values = new object[]
+        {
+            new ScriptMap { ["id"] = 42.0, ["name"] = "User 42", ["roles"] = new List<object> { "admin", "editor" }, ["active"] = true, ["none"] = null },
+            new ScriptMap { ["text"] = longText, ["n"] = -9007199254740991.0, ["inner"] = new ScriptMap { ["deep"] = new List<object> { 1.0, false } } },
+            new ScriptMap { ["quote"] = "say \"hi\"" },
+            new ScriptMap { ["slash"] = "a\\b" },
+            new ScriptMap { ["line"] = "a\nb" },
+            new ScriptMap { ["accent"] = "café" },
+            new ScriptMap { ["long quote"] = longText + "\"" },
+            new List<object>(),
+            new ScriptMap(),
+            "~ ! { } [ ]",
+            1.5,
+        };
+        foreach (object value in values)
+        {
+            using var stream = new MemoryStream();
+            Values.WriteJson(stream, value);
+            Assert.Equal(System.Text.Encoding.UTF8.GetString(stream.ToArray()), Values.ToJson(value));
         }
     }
 }

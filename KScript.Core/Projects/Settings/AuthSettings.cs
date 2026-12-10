@@ -21,9 +21,13 @@ namespace KScript.Projects
 
         /// <summary>
         /// Where sessions, API tokens, password reset tokens and passkey challenges are kept: file (the app's state
-        /// folder, so they last across restarts), memory, or database (the kscript_sessions table, shared by every server).
+        /// folder, so they last across restarts), memory, database (the kscript_sessions table, shared by every server) or
+        /// redis (a Redis or Valkey server, shared by every server).
         /// </summary>
         public string Sessions { get; set; } = "file";
+
+        /// <summary>Where sessions can be kept.</summary>
+        public static readonly string[] SessionStores = { "file", "memory", "database", "redis" };
 
         /// <summary>The sessions table of sessions: database.</summary>
         public const string SessionsTable = "kscript_sessions";

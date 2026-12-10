@@ -75,6 +75,7 @@
 "G4_Fbi37rz9hAtvJZiL71d":"読み込まれたスクリプトが、宣言の外側（import、定数、トップレベルのコード）で変更された場合、またはそのために読み込んだファイルが変更された場合。",
 "GIFL2Lyr4DRkqp_8VdKd8x":"<code>@connect(path)</code>（KScript.Http）は、ブラウザーと同じようにプロジェクトの <a href=\"../../guide/http.html#websockets\">Socket ルート</a>の 1 つへ WebSocket を開きます。ハンドシェイクはルートのミドルウェアを通り、その <code>open:</code> 関数が実行されます。<code>-&gt;send(value)</code> はメッセージを送ってその場で応答するので、サーバーが返したものは次の行でもう <code>.received</code> に入っています。<code>-&gt;close()</code> は閉じ、ルートの <code>close:</code> 関数が実行されます。",
 "GZZoTC285aSiJhSFo_-QMd":"<code>kscript test samples/scripts/tests/language/dispatch-workflow.test.kscript</code>を実行すると、受信したJSONを型付きレコードに変換し、チーム名の正規化、優先度による並べ替え、キューの選択まで追えます。同じポリシーで、未知のチームはフォールバックを選ぶか、検索エラーを伝播させます。<a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/dispatch-workflow.test.kscript\">ディスパッチスクリプト</a>",
+"H17WyHAEOGalFysx74aQwb":"<a class=\"prev\" href=\"../guide/redis/errors.html\"><span>前へ</span>エラー</a><a class=\"next\" href=\"../guide/testing/introduction.html\"><span>次へ</span>はじめに</a>",
 "HAXp_TNk4_A1bY3aGvBVm2":"<a href=\"../guide/testing/running-tests.html\">テストの実行</a>",
 "HBuLnIXU0KB4OyjL1EETdX":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/guarded-errors.test.kscript\">ガード付きthrow</a> · <a href=\"https://github.com/orimovo/kscript/blob/master/samples/scripts/tests/language/catch-propagation.test.kscript\">catchの伝播</a>",
 "HNy896KNeiIM7xYWJGKmAK":"マップには次のキーとその値があり、他のキーを持つこともできます。ネストされたマップも同じ方法でチェックされます。リストの場合は、すべての項目がこれらを持っている必要があります。",

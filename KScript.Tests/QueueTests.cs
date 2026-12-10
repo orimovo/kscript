@@ -448,9 +448,10 @@ public sealed class QueueTests : StorageFixture
     {
         FileOf("jobs/sync.kscript", "job SyncUser(unique_for: 10m) {\n  user_id: int\n\n  fn handle() {\n    echo \"sync {$user_id}\"\n  }\n}");
         const string dispatch = "import \"jobs/sync.kscript\"\n$q = SyncUser(user_id: 1)->dispatch()\necho \"{$q == null}\"";
-        foreach (string connection in new[] { "file", "memory", "database" })
+        foreach (string connection in new[] { "file", "memory", "database", "redis" })
         {
-            UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" } }");
+            if (connection == "redis" && RedisServer.Url == null) continue;
+            UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" }" + RedisServer.Config() + " }");
             Assert.Equal("false\n", Code(dispatch));
             Assert.Equal("true\n", Code(dispatch));
             Assert.Equal(1, Driver().Clear(null));
@@ -1162,6 +1163,7 @@ public sealed class QueueTests : StorageFixture
                   "fast": { "driver": "Memory" },
                   "db": { "driver": "database", "connection": "main" },
                   "cache": { "driver": "redis", "url_env": "REDIS_URL" },
+                  "shared": { "driver": "redis", "connection": "jobs" },
                   "lite": { "driver": "sqlite" },
                   "odd": { "driver": "carrier-pigeon" },
                   "none": { "path": "x" },
@@ -1181,7 +1183,8 @@ public sealed class QueueTests : StorageFixture
         Assert.Equal("storage/queue", q.Connections["local"].Path);
         Assert.Equal("memory", q.Connections["fast"].Driver);
         Assert.Equal("main", q.Connections["db"].Database);
-        Assert.False(q.Connections.ContainsKey("cache"));
+        Assert.Equal("redis", q.Connections["cache"].Driver);
+        Assert.Equal("jobs", q.Connections["shared"].Database);
         Assert.False(q.Connections.ContainsKey("lite"));
         Assert.Equal(new[] { "high", "default" }, q.Queues);
         Assert.Equal(3 * 86400, q.FailedKeep);
@@ -1191,7 +1194,7 @@ public sealed class QueueTests : StorageFixture
         Assert.Equal("local", q.DefaultFor(null));
         string warnings = string.Join("\n", config.Warnings);
         Assert.Contains("queue.connections.lite: use the database driver", warnings);
-        Assert.Contains("the redis driver isn't available yet", warnings);
+        Assert.Contains("queue.connections.cache.url_env was retired", warnings);
         Assert.Contains("there is no queue driver 'carrier-pigeon'", warnings);
         Assert.Contains("queue.connections.none needs a driver", warnings);
         Assert.Contains("queue.connections.bad should be an object", warnings);
@@ -1347,9 +1350,11 @@ public sealed class QueueTests : StorageFixture
     [InlineData("memory")]
     [InlineData("file")]
     [InlineData("database")]
+    [InlineData("redis")]
     public void BatchesKeepTheirProgressAndDispatchThenCatchAndFinally(string connection)
     {
-        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" } }");
+        if (connection == "redis" && RedisServer.Url == null) return;
+        UseProject("{ \"name\": \"" + app + "\", \"queue\": { \"default\": \"" + connection + "\" }" + RedisServer.Config() + " }");
         FileOf("jobs/steps.kscript", StepJobs);
         string output = Code("""
             import "jobs/steps.kscript"
