@@ -818,6 +818,7 @@
 "pITOUSD6MaajdOI4iKEbd9":"Dibuja el contenido de este &lt;template&gt; en otro lugar de la página, en el selector CSS indicado: live-portal=&quot;#modals&quot;…",
 "pPY_Xh1pBBj2UgTHDa2BzY":"Dónde se guardan las claves de acceso: file (un archivo SQLite en la carpeta de datos de la app) o database (la tabla kscript_passkeys…",
 "pRVlVPZx8T0dMC2JH6Ldid":"Lee texto escrito así como fecha: dd-MM-yyyy lee '07-03-2026'.",
+"pVnNoxgfyGdYNnmxPqfpRM":"Ponla a 1 para ejecutar con tipos las funciones numéricas y los bucles que suman un número, sin convertirlos en código nativo…",
 "pWYHbhseh6og1WiojXK_Jd":"Comprueba KScript en páginas .html y .md (los sitios se ejecutan con kscript serve ).",
 "p_B5yGpB8R_9ivpC4mdf9w":"Ajustes de inicio de sesión que un entorno de ejecución o config.kscript aplica sobre http.auth de kscript.json.",
 "p_onRnJiigGj6lLP3SuDDS":"El texto de un archivo, o default (null) si todavía no existe.",

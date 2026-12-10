@@ -935,6 +935,7 @@
 "xbXXozRtO_uGOpPaSdRmll":"other に含まれない要素を、順序を保ったまま、それぞれ1回ずつ返します。要素は == で比較され、by: を指定すると、その結果で比較されます。",
 "xgJKTcdOooFNYK5SAoh5tU":"要素がクリックされたときに実行されます: @on-click(toggle: $open) 。",
 "xj3WqnM3Ub_NYmZQt--mkb":"@cache(redis)、redis キュードライバー、sessions: redis、http.throttle.store: redis で使う Re…",
+"xjtco-rmQ9uajSclVfNQGw":"1 に設定すると、数値関数と数を足し上げるループをネイティブコードにせず型付きのまま実行し…",
 "xo38lSZY3zvH9EQuqWoli9":"2 つのシークレット (Webhook の署名と、自分で計算した値など) が同じ場合に true です。同じ引数を受け取ります。",
 "xq1u0WZ2Btty-oM5XfdwEf":"locale のメソッド",
 "xsciWWHmkIoS4DGWpHDUr-":"kscript が、実行する KScript のバージョンに合わせて設定します (KSCRIPT_USE を参照)。これにより、そのバージョンでコマンドが実行されます…",

@@ -249,6 +249,19 @@ namespace KScript.Runtime
         {
             private readonly int only = slots.Length == 1 ? slots[0] : -1;
 
+            // What the native tier reads (see FastBlocks.Native): the one cell set, = (0) or += (1), and the value.
+            internal int Only => only;
+
+            internal int Code => code;
+
+            internal NumberNode Value => value;
+
+            internal Interpreter Interpreter => interpreter;
+
+            internal Module Module => module;
+
+            internal MarkupElement Element => element;
+
             internal override int Fast(ref NumberEnv env)
             {
                 double by = value.Eval(ref env);
@@ -358,6 +371,27 @@ namespace KScript.Runtime
             }
 
             private readonly ListItemCheck fits = new();
+
+            /// <summary>Room for <paramref name="more"/> items in a list the variable owns, before a loop that adds that many.</summary>
+            internal void Expect(Cell[] cells, int more)
+            {
+                int at;
+                try
+                {
+                    at = Holder(slots, cells);
+                }
+                catch (NumberBail)
+                {
+                    return;
+                }
+                List<object> list = cells[at].O switch
+                {
+                    ScopeVariables.OwnedList { Shared: false } owned => owned.List,
+                    WritableList own when ReferenceEquals(own.Owner, Ownership.Variable) => own,
+                    _ => null,
+                };
+                if (list != null) list.EnsureCapacity((int)Math.Min((long)list.Count + more, Interpreter.MaxJoinedItems));
+            }
         }
 
         /// <summary>
@@ -369,6 +403,8 @@ namespace KScript.Runtime
             // The list type last asked about, and what Scope.AlreadyItem says of it: 1 int[], 2 number[], 3 bool[], 0 anything else.
             private string seen;
             private int kind;
+            private int trusted;
+            private const int TrustFor = 1024;
 
             public bool Fits(string type, object x, Module module)
             {
@@ -377,7 +413,14 @@ namespace KScript.Runtime
                     kind = type switch { "int[]" => 1, "number[]" => 2, "bool[]" => 3, _ => 0 };
                     seen = type;
                 }
-                if (!TypeDefaults.NoneNow(module)) return false;
+                // Asked again every so many items, not for each: it reads the clock, which cost a loop of writes more
+                // than the writes. A default added to kscript.json reaches a script within a quarter of a second anyway.
+                if (trusted > 0) trusted--;
+                else
+                {
+                    if (!TypeDefaults.NoneNow(module)) return false;
+                    trusted = TrustFor;
+                }
                 return kind switch
                 {
                     // (long)w == w is Math.Truncate(w) == w below the limit, without the call: AOT code doesn't inline it.
@@ -415,6 +458,33 @@ namespace KScript.Runtime
             }
 
             private readonly ListItemCheck fits = new();
+
+            /// <summary>
+            /// The turns of a loop whose body is this statement alone, setting a list's item at the loop's number to a
+            /// value written in the script (<c>$seen[$j] = true</c>): what Fast checks, checked once, then each turn's
+            /// step and item. The turns it ran; the loop goes on from there the usual way.
+            /// </summary>
+            internal int Turns(Cell[] slots, int loopSlot, double first, double every, int total)
+            {
+                object v = value.Constant;
+                if (v == null || key is not SlotNumber { Slot: var at } || at != loopSlot) return 0;
+                if (slots[slot].O is not WritableList list || !ReferenceEquals(list.Owner, Ownership.Variable)) return 0;
+                if (fact >= 0 && (slots[fact].O is not Lent lent || lent.Const || lent.Type is string type && !fits.Fits(type, v, module))) return 0;
+                // Nothing in the turns can change the list's length: each sets one item in place.
+                Span<object> items = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
+                ref Cell cell = ref slots[loopSlot];
+                if (cell.O != Number) cell.O = Number;
+                for (int t = 0; t < total; t++)
+                {
+                    double x = first + t * every;
+                    int i = (int)x;
+                    if (i != x || (uint)i >= (uint)items.Length) return t;
+                    cell.D = x;
+                    Step(interpreter, module, element);
+                    items[i] = v;
+                }
+                return total;
+            }
         }
 
         private sealed class TextSetStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, int[] slots, int declares,
@@ -796,6 +866,10 @@ namespace KScript.Runtime
         private sealed class TypedForStep(Statement fallback, Interpreter interpreter, Module module, MarkupElement element, RangeNode range,
             EvalContext ctx, NumberNode from, NumberNode to, NumberNode by, int loopSlot, int[] own, LoopStep[] body) : TypedStep(fallback)
         {
+            // The loop's machine code (see FastBlocks.Native), once made, and whether making it was tried.
+            private NativeLoop nativeLoop;
+            private bool nativeTried;
+
             /// <summary>The loop as a statement of the first tier: false when it didn't run (the first tier ran it instead), as its else reads it.</summary>
             public bool? RunStatement(Env env, Statement first, bool? chain)
             {
@@ -841,12 +915,22 @@ namespace KScript.Runtime
                 LoopStep only = body.Length == 1 ? body[0] : null;
                 // Run is sealed on a typed statement: called through the type, it is a straight call, not a virtual one.
                 TypedStep typed = only as TypedStep;
-                for (int i = 0; i < total; i++)
+                int i = 0;
+                // A sum kept in a number, the commonest loop of all: as machine code, which hands back the turn it
+                // stopped at when the numbers can't answer.
+                if (own.Length == 0 && typed is NumberSetStep set && Native.On && !interpreter.NoNative && total > 1)
+                    i = Native.RunLoop(ref nativeLoop, ref nativeTried, set, slots, loopSlot, first, every, total);
+                else if (own.Length == 0 && typed is ItemSetStep item && total > 1) i = item.Turns(slots, loopSlot, first, every, total);
+                // A loop of appends: room for them all once the first has made the list the variable's own.
+                AppendStep append = typed as AppendStep;
+                if (total < 16) append = null;
+                for (; i < total; i++)
                 {
                     if (own.Length != 0) Reset(slots, own);
                     ref Cell cell = ref slots[loopSlot];
                     if (cell.O != Number) cell.O = Number;
                     cell.D = first + i * every;
+                    if (i == 1 && append != null) append.Expect(slots, total - 1);
                     int done = typed != null ? typed.Run(ref env) : only != null ? only.Run(ref env) : RunSteps(body, ref env);
                     if (done == Go || done == Continue) continue;
                     if (done == Break) break;

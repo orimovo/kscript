@@ -258,6 +258,7 @@
 "FW3CtwEPEwyCeBQFKxKkvd":"名称与值:{ name: 'Joan', age: 82 }。",
 "FXQHwsYggVpiONjEg2cbKf":"不存在的文件或文件夹。",
 "FZsC4T1FPiJE9GhtKujDLq":"method of iban",
+"Fjs2pf6YuFMMi46330X36e":"设为 1 时，数值函数和累加数值的循环按类型化方式运行，不编译成原生代码……",
 "FlXkzfPTcISLV_XtnnGGtq":"当 fn 对任一项为真时返回真(若不提供 fn,则列表不为空时返回真)。",
 "Flh4VVrzOMK9pMmNUJZEVz":"在具有相同字段的任务等待或运行期间，该任务的另一次派发会被丢弃，持续时间为此处设定的时长……",
 "FoIU98m4KijPJVqq3Pzs8c":"PEM 证书的私钥文件（privkey.pem），相对于 kscript.json。如果私钥…",

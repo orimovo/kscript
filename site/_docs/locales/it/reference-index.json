@@ -636,6 +636,7 @@
 "d4i91VtD0gUaaXfw6LNHmv":"Le sue celle. Da solo, o con rows, ogni riga; con columns, ogni colonna. row: sceglie una riga, contata da…",
 "d6ZnlZwqOMDNIPVkDDBUcF":"Blocca le righe lette fino alla fine della transazione, così nessun altro le modifica prima. Usalo dentro una…",
 "d8981dOms4fjyOaKc4snEk":"Gli elementi di entrambe le liste, ciascuno una sola volta: prima quelli della lista corrente, poi i nuovi di other. Gli elementi corrispondono con ==, oppure…",
+"dGZfjsR9eKxQkil_Nod4Js":"Impostala a 1 per eseguire tipizzate le funzioni numeriche e i cicli che sommano un numero, senza trasformarli in codice nativo…",
 "dHkj8ab1DiPvTx1L9vJd-c":"Mostra del testo. { } inserisce dei valori.",
 "dO-JvdF00p8ob-9ZLu21ub":"metodo di cidr",
 "dXHULg1UGquAE9hbfdgaOU":"metodo di socket_client",
