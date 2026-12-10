@@ -699,7 +699,7 @@ namespace KScript.Pages
                     switch (name)
                     {
                         case "Host":
-                            if (host) return 400;
+                            if (host || !ValidHost(valueBytes)) return 400;
                             host = true;
                             break;
                         case "Content-Length":
@@ -815,6 +815,24 @@ namespace KScript.Pages
                 return path != null;
             }
 
+            /// <summary>
+            /// A Host header as RFC 3986 lets one be written (a name, an IPv4 or bracketed IPv6 address, then perhaps a
+            /// port): only the characters those use. A host with a slash, an @ or a space could make a link the site
+            /// builds from it (a redirect, a password-reset address) point somewhere else.
+            /// </summary>
+            internal static bool ValidHost(ReadOnlySpan<byte> host)
+            {
+                foreach (byte b in host)
+                {
+                    bool ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+                              || b is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~' or (byte)'!' or (byte)'$' or (byte)'&'
+                                  or (byte)'\'' or (byte)'(' or (byte)')' or (byte)'*' or (byte)'+' or (byte)',' or (byte)';'
+                                  or (byte)'=' or (byte)'%' or (byte)':' or (byte)'[' or (byte)']';
+                    if (!ok) return false;
+                }
+                return true;
+            }
+
             private static string DecodePath(ReadOnlySpan<byte> raw)
             {
                 bool plain = raw.IndexOf((byte)'%') < 0 && raw.IndexOf("/."u8) < 0;
@@ -828,6 +846,8 @@ namespace KScript.Pages
                     if (b == '%' && i + 2 < raw.Length && Hex(raw[i + 1]) is int high && Hex(raw[i + 2]) is int low)
                     {
                         int value = high * 16 + low;
+                        // A NUL in a path is never a name a site means, and some file APIs stop reading at one.
+                        if (value == 0) return null;
                         // An encoded slash stays encoded: it is part of a segment, not between two.
                         if (value == '/') { decoded[length++] = b; continue; }
                         decoded[length++] = (byte)value;
@@ -842,8 +862,8 @@ namespace KScript.Pages
                 }
                 catch (DecoderFallbackException)
                 {
-                    // Not UTF-8 once decoded: the path as sent.
-                    return Encoding.ASCII.GetString(raw);
+                    // Not UTF-8 once decoded: refused (400). The path as sent would still have its dot segments.
+                    return null;
                 }
             }
 
