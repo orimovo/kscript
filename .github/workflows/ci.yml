@@ -40,6 +40,10 @@ jobs:
   #   the rest: Windows and macOS, Native AOT, the databases and the project templates. The Linux tests still run
   #   for docs, as they check the docs (examples, links, error tables) and the docs are built into kscript.
   # - vscode: the VS Code extension, or anything full covers (the extension runs the language server).
+  # - docs: the docs' pages or how the website shows them changed: docs/, site/_docs/ (not its translations), the
+  #   docs' stylesheet and fonts in site/assets/, the palette, KScript.Docs/ (which writes the pages), the layout
+  #   check itself (deploy/checks/docs-layout.cjs, .github/scripts/docs-layout.sh) or this file. It runs the docs
+  #   layout check, on the pull request's own run and on its batch.
   # - release: VERSION changed, so merging it tags a release (tag-release.yml). Only then does a train publish the
   #   Linux Native AOT build (ci-train-own-build.yml), even when nothing else changed: master is checked as the
   #   release will build it, before the tag.
@@ -66,6 +70,7 @@ jobs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
       full: ${{ steps.filter.outputs.full }}
       vscode: ${{ steps.filter.outputs.vscode }}
+      docs: ${{ steps.filter.outputs.docs }}
       train: ${{ steps.filter.outputs.train }}
       release: ${{ steps.filter.outputs.release }}
     steps:
@@ -98,7 +103,7 @@ jobs:
           # except that a batch changing VERSION still publishes Native AOT on Linux (release, below).
           # (site.yml tests the site and its own files on a pull request that changes them.)
           not_dotnet_workflows='\.github/workflows/(release|site|tag-release|update-prs|update-open-prs|merge-queue-status|stacks|test-map|reminders)\.yml'
-          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|merge-queue-status\.sh|stacks\.sh|site-releases\.sh|check-site-art\.py|site-kscript\.sh|test-map\.py|reminders\.py)'
+          not_dotnet_scripts='\.github/scripts/(merge-queue\.sh|merge-queue-status\.sh|stacks\.sh|site-releases\.sh|check-site-art\.py|site-kscript\.sh|docs-layout\.sh|test-map\.py|reminders\.py)'
           not_dotnet_github='\.github/([^/]+\.md|dependabot\.yml|CODEOWNERS|reminders\.json)'
           not_dotnet_root='\.mergify\.yml|VERSION|install\.(sh|ps1)|LICENSE|\.gitignore|\.gitattributes|\.dockerignore'
           not_dotnet="^($not_dotnet_workflows|$not_dotnet_scripts|$not_dotnet_github|$not_dotnet_root)\$|^deploy/"
@@ -116,6 +121,8 @@ jobs:
           not_docs=$(printf '%s\n' "$code" | grep -Ev "$docs" | grep . || true)
           vscode_files=$(printf '%s\n' "$lines" | grep -E '^editors/vscode/' || true)
           version_file=$(printf '%s\n' "$lines" | grep -x 'VERSION' || true)
+          docs_layout='^(docs/|site/_docs/|site/assets/(docs-theme\.ks\.css$|fonts/)|site/_data/palette\.json$|KScript\.Docs/|deploy/checks/docs-layout\.cjs$|\.github/scripts/docs-layout\.sh$|\.github/workflows/ci\.yml$)'
+          docs_files=$(printf '%s\n' "$lines" | grep -E "$docs_layout" | grep -Ev '^site/_docs/locales/' || true)
 
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ]; then
             dotnet=true
@@ -131,13 +138,15 @@ jobs:
           fi
           if [ "$full" = true ] || [ -n "$vscode_files" ]; then vscode=true; else vscode=false; fi
           if [ -n "$version_file" ]; then release=true; else release=false; fi
+          if [ "$count" -eq 0 ] || [ "$count" -ge 300 ] || [ -n "$docs_files" ]; then docs=true; else docs=false; fi
 
           echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "vscode=$vscode" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
           echo "train=$TRAIN" >> "$GITHUB_OUTPUT"
-          echo "dotnet: $dotnet, full: $full, vscode: $vscode, release: $release, train: $TRAIN"
+          echo "dotnet: $dotnet, full: $full, vscode: $vscode, docs: $docs, release: $release, train: $TRAIN"
 
       # How many machines a batch's tests take on each system (.github/scripts/plan-shards.py): enough for about a
       # minute of tests each on Linux and a minute and a half on Windows and macOS, which also build (2.5 minutes).
@@ -169,8 +178,8 @@ jobs:
   build-linux:
     name: Build (linux)
     needs: changes
-    # The VS Code extension needs this build too; the tests and sample checks run only for dotnet.
-    if: needs.changes.outputs.dotnet == 'true' || needs.changes.outputs.vscode == 'true'
+    # The VS Code extension and the docs layout check need this build too; the tests and sample checks run only for dotnet.
+    if: needs.changes.outputs.dotnet == 'true' || needs.changes.outputs.vscode == 'true' || needs.changes.outputs.docs == 'true'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
@@ -270,6 +279,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }} || true
+
+  # Every page of the docs as the website publishes them (site/_docs/export.json, its stylesheet and fonts), opened in
+  # Chromium at a wide window and a laptop's: the sidebar beside the page, nothing past the page's column and no
+  # table too wide to read (deploy/checks/docs-layout.cjs). Only when the docs changed (the docs output above), on the
+  # pull request and on its batch, so a broken page stops the pull request rather than a release's deploy, where
+  # this check used to run (site.yml). Skipped, it counts as passed for "PR check", "Train result" and ci-ok.
+  docs-layout:
+    name: Docs layout
+    needs: [ changes, build-linux ]
+    if: needs.changes.outputs.docs == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kscript-linux-release
+          path: ${{ runner.temp }}
+
+      - name: Unpack the Linux build
+        run: tar -xf "$RUNNER_TEMP/kscript-linux-release.tar"
+
+      - name: Every docs page keeps its layout
+        env:
+          KSCRIPT: dotnet ${{ github.workspace }}/KScriptApp/bin/Release/net10.0/KScript.dll
+        run: .github/scripts/docs-layout.sh
 
   # A pull request's own run: every KScript sample and the whole programs in samples/programs through kscript itself
   # (run, check --warnings-as-errors, fmt --check, test, the data sample's migrations, kscript make), as the batch
@@ -460,7 +502,7 @@ jobs:
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # actions: read, to name the step that failed (below).
     permissions:
       actions: read
@@ -495,7 +537,7 @@ jobs:
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
     if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
+    needs: [ changes, build-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:
