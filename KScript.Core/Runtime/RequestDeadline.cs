@@ -32,7 +32,9 @@ namespace KScript.Runtime
         /// </summary>
         private sealed class Shared
         {
-            private static Shared latest;
+            // One a thread: every request's deadline links to its timer's token, and requests on all the threads linking
+            // to one token wait on one another for its lock.
+            [ThreadStatic] private static Shared latest;
 
             private readonly TimeSpan limit;
             private readonly long openUntil;
@@ -48,12 +50,12 @@ namespace KScript.Runtime
             public static CancellationToken For(TimeSpan limit)
             {
                 long now = Environment.TickCount64;
-                Shared shared = Volatile.Read(ref latest);
+                Shared shared = latest;
                 if (shared == null || shared.limit != limit || now >= shared.openUntil)
                 {
                     long width = Math.Clamp((long)limit.TotalMilliseconds / 16, 1, 100);
                     shared = new Shared(limit, now, width);
-                    Volatile.Write(ref latest, shared);
+                    latest = shared;
                 }
                 return shared.source.Token;
             }
