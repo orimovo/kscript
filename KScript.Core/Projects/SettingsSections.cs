@@ -76,7 +76,7 @@ namespace KScript.Projects
 
         public static readonly SettingsSection Queue = new("queue", "queue", "default", "connections", "queues", "failed", "worker", "env");
 
-        public static readonly SettingsSection QueueConnection = new("queue.connections.*", "queue/connections/*", "driver", "path", "connection", "url_env", "tables", "auto_create");
+        public static readonly SettingsSection QueueConnection = new("queue.connections.*", "queue/connections/*", "driver", "path", "connection", "tables", "auto_create");
 
         public static readonly SettingsSection QueueTables = new("queue.connections.*.tables", "queue/connections/*/tables", "jobs", "failed", "locks", "batches");
 
