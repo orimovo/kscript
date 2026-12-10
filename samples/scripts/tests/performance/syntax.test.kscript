@@ -137,7 +137,9 @@ describe(name: 'Calls') {
     $result = 0
     $missing: string? = null
     budget(runs: 2000, within: 13ms, allocates: 900) {
-      $result = ('  x '->trim() == 'x' ? 1 : 0) + ([1]->!is_empty() ? 1 : 0) + ($missing?->count() ?? 1)
+      $result = ('  x '->trim() == 'x'
+        ? 1
+        : 0) + ([1]->!is_empty() ? 1 : 0) + ($missing?->count() ?? 1)
     }
     expect($result, same: 3)
   }
