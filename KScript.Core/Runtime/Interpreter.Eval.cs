@@ -696,7 +696,7 @@ namespace KScript.Runtime
                 case LiteralNode lit:
                     return lit.Kind switch
                     {
-                        LiteralKind.Number => lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big : double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
+                        LiteralKind.Number => lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value),
                         LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
                         LiteralKind.Bool => lit.Value == "true",
                         LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),

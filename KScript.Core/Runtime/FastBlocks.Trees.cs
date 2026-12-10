@@ -1714,8 +1714,7 @@ namespace KScript.Runtime
             {
                 case LiteralNode { FenceTag: null, Kind: LiteralKind.Number } number:
                 {
-                    object n = number.Memo ??= WholeNumbers.TryParseBig(number.Value, out object big) ? big
-                        : double.Parse(number.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    object n = number.Memo ??= WholeNumbers.ParseLiteral(number.Value);
                     return n is double d ? Val.Num(Expression.Constant(d)) : Val.Fixed(n);
                 }
 

@@ -2471,8 +2471,7 @@ namespace KScript.Runtime
                     {
                         case LiteralKind.Number:
                         {
-                            object n = lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big
-                                : double.Parse(lit.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                            object n = lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value);
                             return _ => n;
                         }
                         case LiteralKind.String when lit.Template == null:
@@ -3110,8 +3109,7 @@ namespace KScript.Runtime
             {
                 case LiteralNode { Kind: LiteralKind.Number, FenceTag: null } lit:
                 {
-                    object n = lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big
-                        : double.Parse(lit.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    object n = lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value);
                     if (n is not double d) return null;
                     return (Env _, out double value) =>
                     {
