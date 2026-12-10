@@ -127,12 +127,16 @@ namespace KScript.Language.Formatting
                 if (options.WrapComments && !keepComment[line] && WrapComment(s, line, keepComment, options, edits)) continue;
                 if (!joined && options.WrapBodies && WrapBody(s, start, end, edits)) continue;
                 if (!joined && options.WrapBodies && WrapTernary(s, start, end, edits)) continue;
-                if (!joined && options.WrapChains && WrapChain(s, start, end, options, edits)) continue;
+                // A statement that starts with a call to a type (Backups(keep: 7)->provide($setup)) keeps that call on
+                // its line: broken over lines, or ended there, it would read as an element, Backups(...) { }.
+                int typeCallEnd = joined ? -1 : TypeCallAtStart(s, start, end);
+                if (!joined && typeCallEnd < 0 && options.WrapChains && WrapChain(s, start, end, options, edits)) continue;
 
                 bool wrapped = false;
                 for (int i = start; i < end && options.WrapAttributes; i++)
                 {
                     char c = text[i];
+                    if (i <= typeCallEnd) continue;
                     if (!Editable(s, i) || !(c == '(' || c == '[' || (c == '{' && !s.IsBlock[i]))) continue;
                     int close = s.Match[i];
                     if (close < 0 || close > end) continue;
@@ -173,6 +177,24 @@ namespace KScript.Language.Formatting
                 }
             }
             return edits.Apply(text);
+        }
+
+        /// <summary>
+        /// Where the call closes when the line from <paramref name="start"/> starts a statement with a call to a type
+        /// (a capitalised name and its brackets, closed on the line, with more after it), else -1.
+        /// </summary>
+        private static int TypeCallAtStart(Scan s, int start, int end)
+        {
+            string text = s.Text;
+            int i = SkipAllSpaces(text, start);
+            if (i >= end || !char.IsUpper(text[i]) || !Editable(s, i)) return -1;
+            int name = i;
+            while (i < end && (char.IsLetterOrDigit(text[i]) || text[i] == '_')) i++;
+            if (i >= end || text[i] != '(' || i == name) return -1;
+            int close = s.Match[i];
+            if (close < 0 || close >= end) return -1;
+            int after = SkipAllSpaces(text, close + 1);
+            return after < end ? close : -1;
         }
 
         /// <summary>
