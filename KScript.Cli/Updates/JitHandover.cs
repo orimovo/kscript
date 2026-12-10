@@ -66,6 +66,13 @@ namespace KScript.Updates
         internal const string YoungGenerationVariable = "DOTNET_GCgen0size";
         internal const string YoungGeneration = "2000000";
 
+        /// <summary>
+        /// How long the runtime waits, after it last compiled a method for the first time, before it counts calls to
+        /// make the busy ones fast. 0: counting starts at once.
+        /// </summary>
+        internal const string CallCountingDelayVariable = "DOTNET_TC_CallCountingDelayMs";
+        internal const string CallCountingDelay = "0";
+
         /// <summary>Set for the runtime a hand-over starts, so it runs the command itself instead of handing over again.</summary>
         public const string HandoverVariable = KScript.Runtime.EnvironmentVariables.JitHandover;
 
@@ -118,6 +125,10 @@ namespace KScript.Updates
             // megabytes of garbage between collections (364 MB against 141 MB for the bench site), no faster for it.
             // A value already set wins.
             if (string.IsNullOrEmpty(env.Variable(YoungGenerationVariable))) marks[YoungGenerationVariable] = YoungGeneration;
+            // A server starts with requests already coming: each method run for the first time put off counting for
+            // a tenth of a second, so under load the busy code stayed slow. The bench site's /page took about 7 seconds
+            // to reach full speed on two cores (6k requests a second at first, against 38k), and 3 to 4 without the wait.
+            if (string.IsNullOrEmpty(env.Variable(CallCountingDelayVariable))) marks[CallCountingDelayVariable] = CallCountingDelay;
             try
             {
                 return env.Launch(runtime, args, marks);
