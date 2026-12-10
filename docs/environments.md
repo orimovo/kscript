@@ -258,7 +258,7 @@ Before the `Server` provider swaps anything, the backup goes into `/opt/shop/bac
 | `Backups(not scheduled)` | Backs up only before deploys |
 | `Backups(not before_deploy)` | Backs up only on the schedule |
 | `Backups(folder: 'data/backups')` | Puts them in another folder of the deploy folder |
-| `Backups(bucket: 'acme-backups', access_key: @env('BACKUP_ACCESS_KEY'), secret_key: @env('BACKUP_SECRET_KEY'))` | Copies the folder to an S3 bucket as well (any S3-compatible service with `endpoint:`), with the oldest removed there too |
+| `Backups(bucket: 'acme-backups')` | Copies the folder to an S3 bucket as well (any S3-compatible service with `endpoint:`), with the oldest removed there too |
 
 Install it with `kscript provider add backups`. Its README has every option and how to restore a backup.
 

@@ -4,9 +4,12 @@
 // no status code shows it.
 //
 //   node deploy/checks/docs-layout.cjs https://kscript.orimovo.co.uk/docs/0.56.0/
+//   node deploy/checks/docs-layout.cjs http://localhost:8090/docs/dev/
 //
-// site.yml runs it in Playwright's own image after publishing a release's
-// docs. Anywhere else it needs the playwright package and its Chromium.
+// CI's "Docs layout" job runs it on a pull request or merge queue batch that
+// changes the docs, against an export served on the runner (ci.yml), so a
+// broken page never reaches a release. It needs the playwright package and its
+// Chromium (CI runs it in Playwright's own image).
 const { chromium } = require('playwright');
 
 (async () => {
@@ -22,12 +25,14 @@ const problems = [];
 const jobs = [1600, 1100].flatMap(width => pages.map(path => ({ width, path })));
 // The site allows a visitor 20 requests a second (site/_deploy/nginx.conf) and answers 429 past that, to a page or
 // to its stylesheet, which would look like a broken layout. So the tabs share one cache, page loads start 200ms
-// apart, and a page that met a 429 anywhere is loaded again after a wait.
+// apart, and a page that met a 429 anywhere is loaded again after a wait. A copy served on this machine (CI's) has
+// no such limit, so its pages start as soon as a tab is free.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const spacing = ['localhost', '127.0.0.1', '[::1]'].includes(root.hostname) ? 0 : 200;
 let nextStart = 0;
 const turn = async () => {
   const wait = Math.max(0, nextStart - Date.now());
-  nextStart = Date.now() + wait + 200;
+  nextStart = Date.now() + wait + spacing;
   await sleep(wait);
 };
 const check = async (context, width) => {
