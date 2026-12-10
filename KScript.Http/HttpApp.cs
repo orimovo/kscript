@@ -953,7 +953,26 @@ namespace KScript.Http
             }
             if (route.Controller is UserFunction typed) CheckTypedParameters(ctx, interpreter, typed, named, parameters);
             CheckCan(ctx, interpreter, route, parameters);
+            if (named != null && route.Controller is UserFunction whole && PlainArguments(whole, named) is object[] inOrder && interpreter.Options.Debugger == null && whole.TakesPlain(inOrder))
+                return interpreter.CallPlain(whole, inOrder);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
+        }
+
+        /// <summary>
+        /// The usual controller (<c>fn user(id: int)</c>) gets a value for every parameter: those values in its order, to
+        /// call it the way a script calls a function. Null when any parameter has none (it takes its default the usual way).
+        /// </summary>
+        private static object[] PlainArguments(UserFunction fn, ScriptMap named)
+        {
+            if (named.Count != fn.Parameters.Count) return null;
+            var values = new object[named.Count];
+            int i = 0;
+            foreach (var kv in named)
+            {
+                if (!string.Equals(kv.Key, fn.Parameters[i].Name, StringComparison.Ordinal)) return null;
+                values[i++] = kv.Value;
+            }
+            return values;
         }
 
         /// <summary>
