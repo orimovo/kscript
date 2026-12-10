@@ -539,6 +539,12 @@ namespace KScript.Pages
                             Volatile.Write(ref Deadline, Math.Min(Volatile.Read(ref Deadline), Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds));
                     }
                     Volatile.Write(ref Deadline, 0);
+                    // A head that came whole in one read (a large one fits) is held to the same limit as one still arriving.
+                    if (end - consumed >= MaxHeaderBytes)
+                    {
+                        await RejectAsync(431).ConfigureAwait(false);
+                        return;
+                    }
 
                     int status = ParseHead(input.AsSpan(consumed, end - consumed));
                     consumed = end + 4;
