@@ -16,19 +16,30 @@ namespace KScript.Scaffolding;
 /// </summary>
 internal static class DeployMaker
 {
-    internal const string Help = "kscript make deploy [--to server|fly|kubernetes|systemd] [--dir <project>] [--dry-run] [--force]";
-    internal const string Description = "Add environments/production.kscript, which kscript deploy puts where --to says (server, the default: a server that has Docker, behind Caddy for HTTPS; fly: Fly.io; kubernetes: a cluster; systemd: a Linux machine without Docker), and install the providers it uses.";
+    internal const string Help = "kscript make deploy [--to server|fly|kubernetes|systemd] [--redis|--valkey] [--dir <project>] [--dry-run] [--force]";
+    internal const string Description = "Add environments/production.kscript, which kscript deploy puts where --to says (server, the default: a server that has Docker, behind Caddy for HTTPS; fly: Fly.io; kubernetes: a cluster; systemd: a Linux machine without Docker), and install the providers it uses. --redis or --valkey adds a Redis or Valkey server beside it, for the cache, the queue and the sessions.";
     internal const string File = "environments/production.kscript";
     internal const string Run = "kscript deploy --plan";
 
     /// <summary>Where <c>--to</c> can deploy: the deploy provider of each.</summary>
     internal static readonly string[] Targets = { "server", "fly", "kubernetes", "systemd" };
 
-    /// <summary>The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql (with backups on a server), then rustfs) and the variables it reads with @env().</summary>
-    internal static (string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Render(string title, string slug, string projectJson, int port, string target = "server")
+    /// <summary>The key-value servers <c>--redis</c> and <c>--valkey</c> put beside the project: the provider and its type.</summary>
+    internal static readonly string[] KeyValueServers = { "redis", "valkey" };
+
+    /// <summary>
+    /// The environment's text, the providers it uses (the runtime, the deploy provider, then postgres or mysql (with backups on a server),
+    /// redis or valkey when <paramref name="keyValue"/> names one, then rustfs) and the variables it reads with @env().
+    /// </summary>
+    internal static (string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Render(string title, string slug, string projectJson, int port, string target = "server", string keyValue = null)
     {
         if (System.Array.IndexOf(Targets, target) < 0)
             throw new StubException($"--to is one of {string.Join(", ", Targets)}, not '{target}'.");
+        if (keyValue != null && System.Array.IndexOf(KeyValueServers, keyValue) < 0)
+            throw new StubException($"The server beside the project is one of {string.Join(", ", KeyValueServers)}, not '{keyValue}'.");
+        // Fly runs the project only, so a Redis there is one of Fly's own.
+        if (keyValue != null && target == "fly")
+            throw new StubException($"--{keyValue} puts a server beside the project, and Fly runs the project only. Make a Redis of Fly's own (fly redis create) and put its url in the config's redis connection instead.");
         var providers = new List<string>();
         var variables = new List<string>();
         string Env(string name)
@@ -106,6 +117,16 @@ internal static class DeployMaker
                 provide.Add("Backups");
             }
         }
+        // Redis or Valkey beside it: the provider points the cache, the queue and the sessions at it.
+        string keyValueName = keyValue == "valkey" ? "Valkey" : keyValue == "redis" ? "Redis" : null;
+        if (keyValueName != null)
+        {
+            providers.Add(keyValue);
+            provide.Add($"{keyValueName}(password: {Env(keyValue == "valkey" ? "VALKEY_PASSWORD" : "REDIS_PASSWORD")})");
+        }
+        var beside = new List<string>();
+        if (database != null) beside.Add(database);
+        if (keyValueName != null) beside.Add(keyValueName);
 
         // The project's bucket: RustFS beside it when the server is one of its own, else the key and secret of a
         // hosted service (AWS S3, R2...) from the deploy's environment, unless the config holds them itself. Fly runs
@@ -142,7 +163,7 @@ internal static class DeployMaker
         string secretsHome = target switch { "fly" => "on Fly", "kubernetes" => "in the cluster", "systemd" => "on the machine", _ => "on the server" };
         var text = new StringBuilder();
         text.Append("import KScript.Run\n\n");
-        text.Append($"/// {title}, live {where}{(database != null ? ", beside " + database : string.Empty)}{(target == "server" ? ", behind" : ".")}\n");
+        text.Append($"/// {title}, live {where}{(beside.Count > 0 ? ", beside " + string.Join(" and ", beside) : string.Empty)}{(target == "server" ? ", behind" : ".")}\n");
         if (target == "server") text.Append("/// Caddy, which answers HTTPS on its domain and renews the certificate.\n");
         text.Append(target switch
         {
@@ -176,13 +197,13 @@ internal static class DeployMaker
     }
 
     /// <summary>The environment for the project in <paramref name="folder"/>; throws when it is there already and not <paramref name="force"/>.</summary>
-    internal static (string Root, string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Make(string folder, bool force, bool dryRun, string target = "server")
+    internal static (string Root, string Text, IReadOnlyList<string> Providers, IReadOnlyList<string> Variables) Make(string folder, bool force, bool dryRun, string target = "server", string keyValue = null)
     {
         ProjectConfig project = ProjectConfig.FindAndLoad(folder);
         string root = project?.Directory ?? Path.GetFullPath(folder);
         string config = Path.Combine(root, ProjectConfig.FileName);
         string name = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar));
-        var (text, providers, variables) = Render(StubNames.Title(name), StubNames.Kebab(name), System.IO.File.Exists(config) ? System.IO.File.ReadAllText(config) : null, project?.Serve.Port ?? 8080, target);
+        var (text, providers, variables) = Render(StubNames.Title(name), StubNames.Kebab(name), System.IO.File.Exists(config) ? System.IO.File.ReadAllText(config) : null, project?.Serve.Port ?? 8080, target, keyValue);
         string path = Path.Combine(root, File);
         if (System.IO.File.Exists(path) && !force)
             throw new StubException($"Cannot create {File}: the file already exists. Move it first, or use --force to replace it.");
