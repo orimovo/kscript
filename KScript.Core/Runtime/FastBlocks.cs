@@ -2275,11 +2275,14 @@ namespace KScript.Runtime
                 }
                 return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)));
             }
+            if (parts.Length == 3)
+                return env => string.Concat(texts[0] ?? Values.ToStr(parts[0](env)), texts[1] ?? Values.ToStr(parts[1](env)), texts[2] ?? Values.ToStr(parts[2](env)));
+            // Each part made text, then joined in one go: the length is known before the text is made.
             return env =>
             {
-                var sb = new System.Text.StringBuilder();
-                for (int i = 0; i < parts.Length; i++) sb.Append(texts[i] ?? Values.ToStr(parts[i](env)));
-                return sb.ToString();
+                var made = new string[parts.Length];
+                for (int i = 0; i < parts.Length; i++) made[i] = texts[i] ?? Values.ToStr(parts[i](env));
+                return string.Concat(made);
             };
         }
 
