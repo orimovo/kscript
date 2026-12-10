@@ -7,6 +7,7 @@
 "-G3mqFnLSprduBBIvgtYCT":"Legge un file Markdown: $doc.html, $doc.title, $doc.meta (front matter) e $doc.text. I percorsi relativi partono dalla cartella…",
 "-KVGmf6LeLgEV4V8BOmPtS":"Toglie l'arco tra i due nodi. Entrambi i nodi restano. Cambia il grafo; con new, dà una copia…",
 "-OzSQzLGDYfhs1VrODw3lK":"Viene eseguito di nuovo e ancora, con la frequenza indicata da @every: &lt;p @on-tick(increment: $seconds) every=&quot;1s&quot;&gt; .",
+"-TkRW1K6wJ5Q5rZYaJb3sT":"Un oggetto letto nel formato indicato dall'estensione del suo nome, decodificato come @read() decodifica un file (settings.json come…",
 "-U-kNTUKXn6IaWVGZus3oZ":"Mantiene allineati un controllo e un campo: @bind($title). Opzioni come on: blur e trim seguono il campo.",
 "-j7sH0gsO5PhHwcmA37fFH":"Fa fallire il test a meno che il suo corpo non si interrompa con un errore. type e contains verificano quale errore; as lo salva per usarlo dopo.",
 "-kZmO29O8rgPiUXGrQosSF":"Legge un testo scritto in un formato: una scorciatoia per ->convert(from: type). ->from(type: csv, not header) legge csv…",

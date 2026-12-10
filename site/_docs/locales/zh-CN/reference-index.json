@@ -66,6 +66,7 @@
 "30wXrwfoyPWUEGWeH1ZnzO":"像 @write() 写文件一样把值写入对象：文本按原样，base64 值（上传的…",
 "33OYJwn7gmi5z-SLwFExh_":"当页面上的另一个实时块通过 @emit_event 或 emit: 发送事件时运行。选择哪一个……",
 "3A_Lmxk3trc56gclvF2HBz":"要添加方法的类型：date、string、number、bool、list、map、fn、email、handle、uuid、regex、password、a…",
+"3N9Fu4apBxta3HT5YnfJOp":"按名字扩展名所示格式读取的对象，解码方式与 @read() 解码文件相同（settings.json 读作…",
 "3NLPQO5XdnrOZ76ojySg0x":"检查登录提供方发送的已签名通知（安全事件令牌，application/secevent+jwt），例如…",
 "3Qq69nahM64efb4eDhM2PJ":"下一个版本:bump('major')、bump('minor')或bump('patch')。预发布版本号会被丢弃。",
 "3UhuRazBhNm9ZeOqnZHxok":"一封信:右侧是发件人地址和日期,然后是收件人、主题行、问候语、正文……",

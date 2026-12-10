@@ -222,6 +222,7 @@
 "Eqi0QZ7pGxhmgd2OKwGbw_":"Eine Route für PUT-Anfragen an einen Pfad. Sie wird von einem Controller (to), einer View, einer Weiterleitung oder den Anweisungen im Block beantwortet.",
 "EqilW3CV8k_3GYz7ZZsPaR":"Liest die Einstellungen des Skripts mit weiteren Optionen: eine Umgebung, andere Dateien, ein Präfix für Umgebungsvariablen…",
 "ErZwbXF5I5LtqAKP577oR7":"Fügt einem Modell deleted_at hinzu: ->delete() setzt diesen Wert, statt die Zeile zu entfernen, und Abfragen lassen solche Datensätze aus …",
+"EtjIV4yNUWoeUO-gAQyi9c":"Ein Objekt, gelesen in dem Format, das die Endung seines Namens nennt, so dekodiert, wie @read() eine Datei dekodiert (settings.json als…",
 "F-YMAeU5C5UWVCM36uK_BG":"Die Felder in einer Zeile, wie fn-Parameter: user_id: int, email: email . Größere Jobs führen sie je Zeile einzeln auf. XML…",
 "FB82XFaojZq3OcB7zVCueB":"Fasst die Elemente in der Reihenfolge, in der sie hinzugefügt wurden, zu einem Wert zusammen: fn(total, item) liefert die nächste Summe…",
 "FDeFFm4-W6LKaXb6xBs4P0":"Die Klassen des ersten Elements, dessen eigener Text dieser ist: classes(&#39;Buy milk&#39;).",

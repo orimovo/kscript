@@ -4173,6 +4173,7 @@
 "xxjXCD-EcWNAGwRSkXQb_P":"@sort-axis",
 "xxpEBgQD5-iS50NzLwejt_":"queue->clear()",
 "xy3hhGJLb5iohJz_VNoclG":"Einen Graphen durchlaufen",
+"xyGZQzFbm5KB0MtoMGxWaC":"Ein Objekt, gelesen in dem Format, das die Endung seines Namens nennt, so dekodiert, wie @read() eine Datei dekodiert (settings.json als JSON, notes.txt als Text, photo.png als Bytes), oder default (null), wenn es nicht…",
 "xzuN9R3hVCBwC0cJQSmj9x":"Wie oft ein Textstück vorkommt.",
 "y-CUXUsAa8037z-BoMqHif":"MultipleRecordsFound",
 "y0S5dPGt8hpT6ZNOEjPhav":"@csrf_token()",

@@ -1873,6 +1873,7 @@
 "ZUW-nIzzJagEwE0L42WKYO":"<a href=\"#m-set-password\">-&gt;set_password</a>",
 "ZWOSUWvDef-Q0ymbWkJliJ":"Los argumentos pueden tener nombre: <code>-&gt;starts_with(…, ignore_case: …)</code>.",
 "ZX4SNH_PQPeNAPvMH4DVOn":"<code>-&gt;run()</code> ejecuta aquí y ahora el <code>handle</code> del trabajo, sin cola y sin reintentos, y devuelve lo que devuelve <code>handle</code>. Los errores llegan al llamador. Úsalo en un script que se ejecuta por su cuenta, o para probar un trabajo mientras lo escribes:",
+"ZXPyfvg8yBd246PmLNeTKr":"Un objeto leído en el formato que indica la extensión de su nombre, decodificado igual que @read() decodifica un archivo (settings.json como JSON, notes.txt como texto, photo.png como bytes), o default (null) cuando no existe. as: indica el formato, o un tipo con el que se comprueban los datos.",
 "ZX_wVZFIulzSPQRMgRP0tL":"<code>-&gt;delete(name)</code> borra un objeto, o una carpeta y todos los objetos que contiene, y es true cuando había algo que borrar. Borrar lo que no existe no es un error, así que no hace falta comprobarlo antes:",
 "ZZ2mLYTGZuoRcaeP42oEnt":"<a href=\"#m-lock\">-&gt;lock</a>",
 "Zb-fhg55iXrlAzO4tuDezn":"Métodos de formatted_file · Documentación de KScript",

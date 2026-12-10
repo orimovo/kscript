@@ -3911,6 +3911,7 @@
 "u4HhFNT85fwc7fREWhytCP":"自定义错误类型",
 "u4MJKPtXOJuL5-Bzsf08OY":"duration",
 "u5ALeQHUxH21G9GpCEdkOI":"请求需要登录。返回 401。",
+"u5gVuEI_VfJzZEjBVUQhf8":"按名字扩展名所示格式读取的对象，解码方式与 @read() 解码文件相同（settings.json 读作 JSON，notes.txt 读作文本，photo.png…",
 "u60vyR6Nl5pClnxoxPUlWI":"@read_bytes()",
 "u77eHasrKS4T26QdKC44eG":"适用于宽度小于此值的屏幕的媒体查询：@down('md') 即 (max-width: 767.98px)。",
 "u7ckaDcFaLYf592i0R26CC":"graph->order()",

@@ -2278,6 +2278,7 @@
 "XR5ohaF2gghrjBxIRy5sjX":"kscript lib",
 "XR9wPKcVBwrof1WuDjrciV":"Middleware em middleware/: uma função que roda ao redor das rotas e pode interromper uma requisição ou alterar a sua resposta",
 "XRBwyReiKrg1-V95YubGHq":"KS3010",
+"XRzlNXKzrdkpmh65QZObTp":"Um objeto lido no formato que a extensão do nome indica, decodificado como @read() decodifica um arquivo (settings.json como JSON, notes.txt como texto, photo.png como bytes), ou default (null) quando ele não…",
 "XS0rzRluGaPP5x4herOqVW":"config.mail.driver",
 "XTpVt7iKUp4-TYpxPIbl2d":"queue->clear()",
 "XYRY5LR7cCbybQbUQbwkR_":"Defina como 1 e o kscript serve aplica as migrações pendentes antes de servir, e para se alguma falhar. O kscript serve --docker o define no contêiner, então você não precisa fazer isso.",

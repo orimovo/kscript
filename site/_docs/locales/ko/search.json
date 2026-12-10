@@ -2587,6 +2587,7 @@
 "apuZTdZ8mWLwHjb6Akz7lY":"소켓이 닫힌 뒤의 종료 코드(정상 종료면 1000), 아니면 null이에요.",
 "arGhHH7qwAmDYabyM6ecI2":"COLUMNS",
 "atqAsvA4ZfDoU122qrr8ZK":"serve.https.key",
+"auNW7eV4orGiZ1oXY8SRfU":"이름의 확장자가 가리키는 형식으로 읽은 객체로, @read()가 파일을 디코딩하는 것과 같은 방식으로 디코딩해요(settings.json은 JSON, notes.txt는 텍스트, photo.png는 바이트). 없으면…",
 "avI67VQxXyq01Iu-hpUOnI":"slash_path.is_root",
 "ayAux2xFd79pEPfsMTWdqU":"GET 요청을 경로에 연결하는 라우트입니다. 컨트롤러(to), 뷰, 리다이렉트 또는 내부의 구문(<return value=\"...\" />)이 응답합니다.",
 "ayhUqAH3ubuRRSqiyzjN2I":"금액의 소수점 자릿수: GBP는 2, JPY는 0.",

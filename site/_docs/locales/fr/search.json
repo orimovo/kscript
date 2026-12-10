@@ -967,6 +967,7 @@
 "DbK1JQ_jypcrtlmQbUtqy2":"Exécute un traitement en interceptant les appels sortants de @api et du client HTTP avec handler(request).",
 "DcpUr3uH3n2tZ-Vub0dVLZ":"Exécute ses instructions dans une transaction : ce qu'elles enregistrent est conservé à la fin du bloc, et annulé si l'une d'elles échoue (l'erreur est alors propagée). Une transaction à l'intérieur d'une autre est une…",
 "Ddin6IVejqbTFXl1UgTN2Y":"markdown->words()",
+"DdmiNsDaLQZd5mKF0oPWFw":"Un objet lu dans le format qu'indique l'extension de son nom, décodé comme @read() décode un fichier (settings.json en JSON, notes.txt en texte, photo.png en octets), ou default (null) quand il n'existe…",
 "DhSGL4IuLb3CeM_Uqkv9ue":"Le date écrite ainsi : 07-03-2026.",
 "DiGPoeRdbRXmdBXTqzBnqk":"response.body",
 "DizDw_4Jsm9NNf7hj1gb5T":"record->load()",

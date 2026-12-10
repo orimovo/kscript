@@ -147,6 +147,7 @@
 "18D_gHYqN76PIvP7gR7xYX":"User",
 "19v0M5s6N_MSBUjhuydNUa":"lint.warnings_as_errors",
 "1CJFXZI_cA5XiDlJwkshXN":"Redondeado hacia arriba.",
+"1DCXltpjIwhTzbIKWtRsQW":"Un objeto leído en el formato que indica la extensión de su nombre, decodificado igual que @read() decodifica un archivo (settings.json como JSON, notes.txt como texto, photo.png como bytes), o default (null) cuando…",
 "1DXlcMeQEEOe9jKtrtdXrT":"name",
 "1DlgKHGVltVDw6EjYIQrTB":"Un espacio entre atributos, y <x /> para etiquetas de cierre automático. Desactivado: las etiquetas de apertura se mantienen tal como están escritas.",
 "1E-C1iQL3hRGNFvak3t1rS":"Con sesiones en database, false deja la creación de la tabla kscript_sessions en manos de las migraciones del proyecto (kscript publish sessions la configura).",

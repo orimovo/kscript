@@ -104,6 +104,7 @@
 "5E7afGYc1Lgenqj1s9RH5N":"오류 여부와 관계없이 &lt;try&gt; 본문과 &lt;catch&gt; 뒤에 실행돼요.",
 "5HniyZ7wqRK_fwJ_4tVvCp":"로그인한 사용자의 앱 접근 권한을 회수합니다. 해당 앱의 토큰은 즉시 사용할 수 없게 되며, 앱은 다시 요청해야 합니다…",
 "5QcFG9BTzLvOdUbewqpxuF":"fn의 결과에서 그 결과를 낸 항목의 수로 가는 맵입니다. ['a', 'bb', 'cc']->count_by(->count())는 { 1: 1, 2: 2 }입니다.",
+"5ZxrCPktR-Hc9HUHUwkb2Y":"이름의 확장자가 가리키는 형식으로 읽은 객체로, @read()가 파일을 디코딩하는 것과 같은 방식으로 디코딩해요(settings.json은…",
 "5bz9HoPqFQ3TljEBxpp1bs":"localhost에서 KScript 문서도 함께 제공하며, 이 프로젝트의 라우트, 함수, 타입을 설명하는 페이지를 포함합니다. 실행 중에는…",
 "5nP-R0uXvzuqw-8U_wYYIa":" 항목마다 태그를 한 번씩 그려요: @each($tasks, as: task, at: i). &lt;for each=\"task\" in=\"$tasks\"&gt;로 감싸는 것과 같아요.",
 "5rt_rKWPM_OdX6ycPMai7E":"문서를 base64 값으로 pdf, docx 또는 html로 렌더링해요. @response($doc->bytes(as: pdf), type…에 바로 사용할 수 있어요.",

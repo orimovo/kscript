@@ -582,6 +582,7 @@
 "bEx1UJ9mvLKVSWA1DNU3dF":"Réglé sur full, l'erreur qui arrête un script indique son fichier par son chemin complet, afin qu'un éditeur qui exécute les scripts…",
 "bF6LdTN_imjxacRfsbh45M":"instruction dans KScript.Run",
 "bIu7UYMD08mfYdb4uoDq1A":"instruction, écrite _ =&gt; …",
+"bPtZSLVxTqXf649cZOb1PJ":"Un objet lu dans le format qu'indique l'extension de son nom, décodé comme @read() décode un fichier (settings.json en…",
 "bSCc3kS-pna3hYPxP9cnh6":"Mettre à 1 pour conserver les couleurs lorsque la sortie n'est pas un terminal, par exemple dans les journaux CI. 0 et false les désactivent.",
 "bWDm91PZsMwC9ICiZnbwuq":"commande dans KScript.Run",
 "bY1OqawI7dF0VoS9NLk8ux":"Retire à la luminosité HSL. Par exemple, @darken('red', '10%') donne le même CSS que…",

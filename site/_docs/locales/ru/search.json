@@ -1306,6 +1306,7 @@
 "IIqQXZqqH2DjH0BIWvomrc":"database->sql()",
 "IK333a8XOnkBR36LXcemGb":"Код как HTML с подсветкой для <pre>, раскрашенный грамматиками, которые использует расширение VS Code: каждый токен в <span class=\"hl-kw\"> (hl-com, hl-str, hl-num, hl-kw, hl-op, hl-fn…",
 "ILB8SURJ7FJ_MGHE-NNhxO":"Читает файл Markdown: $doc.html, $doc.title, $doc.meta (front matter) и $doc.text. Относительные пути отсчитываются от папки скрипта.",
+"ILggk52JjhYD3eSFYmiXCN":"Объект, прочитанный в формате, который указывает расширение его имени, декодированный так же, как @read() декодирует файл (settings.json как JSON, notes.txt как текст, photo.png как байты), или default…",
 "ILsxc1iBLSmFn0Z3o6Ekx9":"string->is_numeric()",
 "IM5yrkD7XReuiQc2jF8bJt":"database->drop_table()",
 "IMJfwXFWPNd1zC7u8ZnNpx":"Количество пустых строк подряд, которое сохраняется; лишние удаляются.",

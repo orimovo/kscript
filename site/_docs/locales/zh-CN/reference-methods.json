@@ -2741,6 +2741,7 @@
 "py64206pRPLfhmSDmN-Sqq":"<strong>不用代码块。</strong> 图也可以从列表构建，或者逐个添加节点和边。声明为 <code>[] as graph</code> 或 <code>graph</code> 的变量从空图开始，<code>-&gt;add()</code> 添加节点（可以带位置 <code>x:</code> 和 <code>y:</code>），<code>-&gt;connect()</code> 添加边，并在边的节点是新节点时一并添加。",
 "q-r-w4ol-Fl_lisCLgg8-O":"<a href=\"#m-case\">-&gt;case</a>",
 "q0b5IBQPrF4VBZklXn1Q-V":"<code>-&gt;paginate(per_page?, page?)</code> 读取查询结果中的一页行，并返回 <code>{ items, page, per_page, total, last_page, from, to, has_more }</code>。<code>page</code> 可以是来自请求 <code>?page=</code> 的文本，因此列表页只需一行代码：",
+"q0xDxbV-ZZUbUaUiBbuiK9":"按名字扩展名所示格式读取的对象，解码方式与 @read() 解码文件相同（settings.json 读作 JSON，notes.txt 读作文本，photo.png 读作字节），不存在时为 default（null）。as: 指定格式，或用于检查数据的类型。",
 "q6EsVeSgAJt0d58c6rVq-T":"<a href=\"#m-then\">->then</a>",
 "q6nvILTPXGz_93FssNYSXK":"<a class=\"anchor\" href=\"#m-decrement\">#</a><code><span class=\"recv\">number</span>-&gt;<span class=\"name\">decrement</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/number.html\">number</a></span>",
 "qAWgzrWEwsEgn0XDIDgEp9":"<a class=\"anchor\" href=\"#m-chunk\">#</a><code><span class=\"recv\">model</span>-&gt;<span class=\"name\">chunk</span>(<span class=\"param\">size: number</span>, <span class=\"param\">work: fn</span>)</code> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",

@@ -331,6 +331,7 @@
 "Lj6cAyNgTepmg2AOKWZiyZ":"Asigna campos y guarda: $user-&gt;update(name: &#39;Joan&#39;) o -&gt;update($form). Cada valor se comprueba según el…",
 "LuJoNZ5zEKzwxan_iU52hY":"Una ventana de escritorio que no se puede abrir, como en una máquina sin la biblioteca de ventanas.",
 "LvGVVbZJjKX6LwNG1vue3q":"Envía un correo electrónico y lo devuelve como un mapa. to (y cc y bcc) aceptan una dirección, un usuario con correo electrónico o una lista…",
+"LvGhYriiggGonRYPp-AZuy":"Un objeto leído en el formato que indica la extensión de su nombre, decodificado igual que @read() decodifica un archivo (settings.json como…",
 "M7Nx-pmzIB1a-2eRL9hLCN":"Pone en cola el primer trabajo de la cadena; cada uno de los demás se pone en cola cuando el anterior tiene éxito. Dentro de una…",
 "M9JfBkzdwMUIFyO8T-C-5D":"Lo que rellena la función build de un entorno: dónde se ejecuta el proyecto, qué tipo de proceso es, los…",
 "MF6pjYfZUmi6ChwjfXffR4":"método de money[]",

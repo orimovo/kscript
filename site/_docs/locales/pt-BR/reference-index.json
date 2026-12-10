@@ -794,6 +794,7 @@
 "oSdQDG3ueLJ2KV_GFDCRAa":"Um nome que não existe: uma variável, função, campo ou método.",
 "oZ3_pje7RrTiCas9w5jmIx":"True quando a JSON Web Signature, em texto compacto ou no map achatado { protected, payload, signature }, foi…",
 "obwZBSuwFscmw_4fYdRB1A":"Altera uma coluna para a descrita: seu tipo, se pode ser nula, seu padrão ou a que ela referencia…",
+"odu-TZgE7SHtsgOv88TcuA":"Um objeto lido no formato que a extensão do nome indica, decodificado como @read() decodifica um arquivo (settings.json como…",
 "onKIULucgvN8A6ZNI4dnbM":"Verdadeiro quando o endereço está no bloco, como '10.0.0.0/8'.",
 "ooh_oUf5Dm4Ht5fSq4aQFu":"O nome do cookie do id de visitante.",
 "oz3FcqDcpMVNoJIw3F-lY6":"Os valores, como lista: [small, medium, large] (em XML, small, medium, large).",
