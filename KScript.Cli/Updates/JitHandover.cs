@@ -34,6 +34,9 @@ namespace KScript.Updates
         /// <summary>Reads an environment variable, such as KSCRIPT_JIT.</summary>
         public Func<string, string> Variable { get; set; } = Environment.GetEnvironmentVariable;
 
+        /// <summary>How many processors the machine has.</summary>
+        public int Processors { get; set; } = Environment.ProcessorCount;
+
         private CompileEnvironment runtimes;
 
         /// <summary>
@@ -72,6 +75,37 @@ namespace KScript.Updates
         /// </summary>
         internal const string CallCountingDelayVariable = "DOTNET_TC_CallCountingDelayMs";
         internal const string CallCountingDelay = "0";
+
+        /// <summary>
+        /// The server's garbage collector: one that collects on several threads at once. The workstation one collects
+        /// on one thread while every other thread waits, which on the bench site's /page under load was about 75 pauses
+        /// of 1.3 ms a second, a tenth of the time with the server's loops all stopped: 11% fewer pages a second than
+        /// with this one, for about 100 MB more memory. Unset, or set by hand, it is left alone.
+        /// </summary>
+        internal const string ServerGcVariable = "DOTNET_gcServer";
+        internal const string ServerGc = "1";
+
+        /// <summary>
+        /// Off: the server collector's dynamic sizing (DATAS) shrinks the heap so far under load that it collects all
+        /// the time, slower than the workstation collector.
+        /// </summary>
+        internal const string AdaptationVariable = "DOTNET_GCDynamicAdaptationMode";
+        internal const string Adaptation = "0";
+
+        /// <summary>
+        /// How many heaps the server collector keeps (hexadecimal): one a processor, at most <see cref="MostHeaps"/>, as
+        /// each holds its own young generation and a large machine would otherwise take gigabytes for them.
+        /// </summary>
+        internal const string HeapCountVariable = "DOTNET_GCHeapCount";
+        internal const int MostHeaps = 4;
+
+        /// <summary>The collector settings for a server with this many processors, as environment variables.</summary>
+        internal static IEnumerable<KeyValuePair<string, string>> ServerCollector(int processors)
+        {
+            yield return new(ServerGcVariable, ServerGc);
+            yield return new(AdaptationVariable, Adaptation);
+            yield return new(HeapCountVariable, Math.Clamp(processors, 1, MostHeaps).ToString("x", System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         /// <summary>Set for the runtime a hand-over starts, so it runs the command itself instead of handing over again.</summary>
         public const string HandoverVariable = KScript.Runtime.EnvironmentVariables.JitHandover;
@@ -129,6 +163,14 @@ namespace KScript.Updates
             // a tenth of a second, so under load the busy code stayed slow. The bench site's /page took about 7 seconds
             // to reach full speed on two cores (6k requests a second at first, against 38k), and 3 to 4 without the wait.
             if (string.IsNullOrEmpty(env.Variable(CallCountingDelayVariable))) marks[CallCountingDelayVariable] = CallCountingDelay;
+            // Only for kscript serve, and only when nothing chose a collector already (a set one wins with its own settings).
+            if (work == JitWork.Serve && string.IsNullOrEmpty(env.Variable(ServerGcVariable)))
+            {
+                foreach (var setting in ServerCollector(env.Processors))
+                {
+                    if (string.IsNullOrEmpty(env.Variable(setting.Key))) marks[setting.Key] = setting.Value;
+                }
+            }
             try
             {
                 return env.Launch(runtime, args, marks);

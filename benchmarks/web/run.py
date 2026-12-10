@@ -49,10 +49,11 @@ def certificate(tmp):
     return cert, key
 
 
-# kscript's own settings for a server: a secret, and the young generation size and call-counting delay the installed
-# kscript gives the JIT runtime it hands kscript serve to (JitHandover), so a JIT build run here directly measures
-# what installs run.
-KSCRIPT_ENV = {'KSCRIPT_SECRET': 'x' * 40, 'DOTNET_GCgen0size': '2000000', 'DOTNET_TC_CallCountingDelayMs': '0'}
+# kscript's own settings for a server: a secret, and the young generation size, call-counting delay and collector the
+# installed kscript gives the JIT runtime it hands kscript serve to (JitHandover), so a JIT build run here directly
+# measures what installs run. The heap count is the most JitHandover gives, as this machine has 4 processors or more.
+KSCRIPT_ENV = {'KSCRIPT_SECRET': 'x' * 40, 'DOTNET_GCgen0size': '2000000', 'DOTNET_TC_CallCountingDelayMs': '0',
+               'DOTNET_gcServer': '1', 'DOTNET_GCDynamicAdaptationMode': '0', 'DOTNET_GCHeapCount': '4'}
 
 
 def servers(args):
