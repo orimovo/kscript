@@ -599,7 +599,7 @@ public class ScaffolderTests
         Assert.Contains("->provide([RustFS(bucket: 'photos')])", Read(site, "environments/docker.kscript"));
         Assert.True(File.Exists(Path.Combine(site.Root, "providers", "rustfs", "rustfs.kscript")));
 
-        Assert.Contains("Would install the providers it uses: docker, server, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
+        Assert.Contains("Would install the providers it uses: docker, server, caddy, rustfs", Make(site.Root, "deploy", "--dry-run").Out);
         Assert.Equal(0, Make(site.Root, "deploy").Code);
         string production = Read(site, "environments/production.kscript");
         Assert.Contains("RustFS(bucket: 'photos', secret: @env('S3_SECRET'))", production);
