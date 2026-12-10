@@ -262,7 +262,7 @@ Before the `Server` provider swaps anything, the backup goes into `/opt/shop/bac
 
 Install it with `kscript provider add backups`. Its README has every option and how to restore a backup.
 
-`kscript make deploy` writes an environment like this one for a project, beside its database, backed up as above, and installs the providers it uses (see [Deploying a project](projects.md#deploying-a-project)). An environment without `->deploy(to:)` can't be deployed; kscript says which line to add. A deploy provider is a type with `fn deploy(setup: Setup): int`, and `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)` when it can do those.
+`kscript make deploy` writes an environment like this one for a project, beside its database, backed up as above when it goes to a server, and installs the providers it uses (see [Deploying a project](projects.md#deploying-a-project)). `Server` is one of four deploy providers: `Fly` deploys to Fly.io, `Kubernetes` to a cluster and `Systemd` to a Linux machine without Docker, and `kscript make deploy --to fly` (or `kubernetes`, `systemd`) writes the environment for one of those instead. An environment without `->deploy(to:)` can't be deployed; kscript says which line to add. A deploy provider is a type with `fn deploy(setup: Setup): int`, and `rollback(setup)`, `upload(setup, from, to)` and `plan(setup)` when it can do those.
 
 ## Writing a provider
 

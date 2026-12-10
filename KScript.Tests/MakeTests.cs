@@ -526,6 +526,36 @@ public class ScaffolderTests
         Assert.Contains("environment production {", Read(site, "environments/production.kscript"));
     }
 
+    [Theory]
+    [InlineData("fly", "->deploy(to: Fly(", "in: Docker,", "docker, fly", "FLY_API_TOKEN")]
+    [InlineData("kubernetes", "->deploy(to: Kubernetes(", "in: Docker(image: @env('DEPLOY_IMAGE'), read_only, memory: '256m'),", "docker, kubernetes, mysql", "KUBECONFIG_TEXT")]
+    [InlineData("systemd", "->deploy(to: Systemd(", "in: Host,", "systemd, mysql", "DEPLOY_SSH_KEY")]
+    public void DeployKitWritesAnEnvironmentForTheTargetToNames(string target, string deploys, string runsIn, string providers, string variable)
+    {
+        using var site = new TempSite(("kscript.json", """
+            {"serve":{"port":4820},
+             "config":{"database":{"connections":{"main":{"driver":"mysql","database":"shop","username":"app","password":"secret"}}}}}
+            """));
+        var dry = Make(site.Root, "deploy", "--to", target, "--dry-run");
+        Assert.Equal(0, dry.Code);
+        Assert.Contains("Would install the providers it uses: " + providers, dry.Out);
+        Assert.Contains(variable, dry.Out);
+
+        var (text, _, variables) = KScript.Scaffolding.DeployMaker.Render("Shop", "shop", File.ReadAllText(Path.Combine(site.Root, "kscript.json")), 4820, target);
+        Assert.Contains(deploys, text);
+        Assert.Contains(runsIn, text);
+        Assert.Contains("secrets: ['KSCRIPT_SECRET'],", text);
+        Assert.Contains(variable, variables);
+        // Every variable the environment reads is one it requires, and the kit lists.
+        foreach (string name in variables) Assert.Contains($"'{name}'", text);
+        // Fly runs the project only: no database beside it.
+        Assert.Equal(target != "fly", text.Contains("MySql(", StringComparison.Ordinal));
+
+        var wrong = Make(site.Root, "deploy", "--to", "heroku");
+        Assert.NotEqual(0, wrong.Code);
+        Assert.Contains("server, fly, kubernetes, systemd", wrong.Err);
+    }
+
     [Fact]
     public void DockerKitSaysWhichProviderToInstallWhenGitHubCantBeReached()
     {
