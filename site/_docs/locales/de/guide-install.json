@@ -1,4 +1,5 @@
 {
+"-0YkZCe1aw6HA4LaFg9Vuz":"<code>kscript version</code> zeigt, wo der JIT-Compiler liegt. <code>kscript version jit</code> lädt die Runtime sofort herunter, damit ein CI-Job sie hat, bevor <code>kscript serve</code> zum ersten Mal läuft. Das Image, das der Docker-Provider für eine <a href=\"../guide/environments.html\">Laufumgebung</a> baut, erledigt das für dich:",
 "-1xe8vwQ1esPIqiJ-qwKuO":"Auch Helix, Sublime oder Emacs.",
 "-6LRKuEqXo8CdWFaK5bw-J":"Die Installationsskripte lesen einige <a href=\"../reference/environment.html#installing-and-updating\">Umgebungsvariablen</a>:",
 "-J3TYUOGuMk_SgF1WTac8z":"Die Erweiterung ermittelt die Typen während du arbeitest. <code>$person.</code> und <code>$name-&gt;</code> bieten die Felder und Methoden dieses Werts an, einschließlich dessen, was deine eigenen Funktionen zurückgeben. Inlay-Hinweise zeigen die Typen, die du nicht selbst geschrieben hast, und dünne Linien teilen ein Skript in Blöcke auf, ähnlich wie in einem Notebook.",
@@ -189,6 +190,7 @@
 "mqP1ZZ6GA7OnVQgOKVeVBA":"<code>kscript version use</code> wählt die Version aus, die jeder Ordner auf diesem Computer verwendet, sofern kein Projekt eine andere anfordert. Eine Version, die noch nicht auf dem Computer ist, wird zuerst heruntergeladen und gegen deren <code>SHA256SUMS</code> geprüft, genauso wie <a href=\"../../guide/install.html#updating\"><code>kscript update</code></a> eine prüft:",
 "munSn_3qWmBGVKSH6Ki5rS":"Skripte laufen im installierten kscript, weil die JIT-Laufzeit etwa eine Drittelsekunde länger zum Starten braucht, was die meisten Skripte nie wieder aufholen. Ein Skript, das Sekunden in Schleifen verbringt, kann sie anfordern:",
 "nIA-DUXnXzwfr8q72uZB8i":"Aktualisieren · KScript-Doku",
+"nQHVveq_oWq9cwDBoc82uI":"<code>kscript version</code> zeigt, wo der JIT-Compiler liegt. <code>kscript version jit</code> lädt die Runtime sofort herunter, damit ein CI-Job sie hat, bevor <code>kscript serve</code> zum ersten Mal läuft. Das Image, das der Docker-Provider für eine <a href=\"../../guide/environments.html\">Laufumgebung</a> baut, erledigt das für dich:",
 "nTp7q4UCQPS2TCh1YI6rZI":"<a href=\"../../guide/install/checking-downloads.html\">Downloads werden überprüft</a>",
 "nW5TQw3QCi-ko6WeZoJUv2":"nichts",
 "ndIHic7zOgern-x9EDFtfW":"Die Skripte wählen den Build für dein Betriebssystem und deine CPU aus und installieren ihn nach <code>~/.kscript/bin</code> (unter Windows <code>%LOCALAPPDATA%\\Programs\\kscript</code>). Anschließend fügen sie diesen Ordner zu deinem PATH hinzu. Unter macOS entfernen sie außerdem das Quarantäne-Flag, da das Binary nicht notarisiert ist.",

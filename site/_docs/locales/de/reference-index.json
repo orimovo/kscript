@@ -209,6 +209,7 @@
 "DuT28KbJistT5betMN4LYT":"Eine Map vom Ergebnis von fn zu den Elementen, die es erzeugt haben.",
 "DwxNvuwMf14lcRgoCdhr7B":"Methode der Dauer",
 "Dx-IX-yk776ey7YHaYkAPq":"Alles, was in KScript eingebaut ist, in einer Liste: Anweisungen und ihre Optionen, Befehle, Methoden, Variablen, Typen, Fehlertypen, Einstellungen in kscript.json und Befehle der Kommandozeile. Nutze die Suche deines Browsers oder das Suchfeld, um etwas nachzuschlagen.",
+"EGHZRhRayUKzGLtrWx5ek9":"Auf 1 gesetzt, wendet kscript serve ausstehende Migrationen an, bevor es ausliefert, und hält an, wenn eine fehlschlägt, so wie kscript…",
 "EMjkviNujsWeTxZSoQyE-W":"Der Text vor dem ersten Vorkommen des Zeittextes (oder dem letzten, mit last), oder der gesamte Text, wenn er nicht …",
 "EO9kNRnDFNmrILMsc-zA0I":"Die nächste Version: bump(&#39;major&#39;), bump(&#39;minor&#39;) oder bump(&#39;patch&#39;). Das Prerelease wird verworfen.",
 "ESiQP7eNJo6bUbUpgS33Eo":"Einstellung in kscript.json",

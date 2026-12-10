@@ -481,6 +481,7 @@
 "Xxn-L7AxXNuYD-6brevrW7":"名前付きルートの URL を返します。ルート名は空でないテキストで指定し、そのパスに必要な値を渡してください。",
 "XzMb5fXLIYKO1AyM5RRUf2":"別の単位での長さ。例:@convert_length(12, in, cm)は30.48になります。単位:mm、cm、m、km、in、ft、yd、mi、pt、px…",
 "Y1R2cId4UzjjklUYIP9Ulo":"各グループの行数: Order-&gt;group_by(status)-&gt;count() は { open: 3, paid: 5 } を返します。",
+"Y3SZtERoP1JbmjqFJEfyQ-":"1 にすると、kscript serve は配信を始める前に保留中のマイグレーションを適用し、失敗したら止まります。kscript…",
 "Y4VA6jaPvzFzgb7ZXvIFsg":"項目を持つ型では、テキストを項目のマップに変換する式です。テキストは $value として渡されます…",
 "Y7cUzO4kjvV8UM5ZwWCWVx":"プロバイダーの https アドレス（localhost の場合のみ http）。",
 "YDcDf6Xy7izCvTChNeu9T-":"クライアントと同じようにサーバーへメッセージを送り（テキストはそのまま、それ以外は JSON）、その場で…",

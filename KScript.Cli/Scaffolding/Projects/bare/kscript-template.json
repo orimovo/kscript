@@ -29,13 +29,18 @@
       "default": false,
       "description": "Add environments/docker.kscript (kscript run --env docker), which runs the site in Docker, and install the providers it uses with kscript provider add."
     },
+    "deploy": {
+      "question": "Deploy it to a server with kscript deploy?",
+      "default": false,
+      "description": "Add environments/production.kscript, which kscript deploy puts on a server that has Docker (the server provider), and install the providers it uses with kscript provider add."
+    },
     "port": {
       "question": "Which port should kscript serve use?",
       "default": 8080,
       "description": "The port kscript serve uses, with --web or --api"
     }
   },
-  "make": ["{{#if docker}}docker{{/if}}"],
+  "make": ["{{#if docker}}docker{{/if}}", "{{#if deploy}}deploy{{/if}}"],
   // Printed after the project is made, under "Next:". Lines that come out empty are left out.
   "next": [
     "kscript main{{ ext }}{{#if xml}} {{/if}}    run the script",
@@ -46,6 +51,7 @@
     "{{#if docker}}kscript run --env docker  run the site in Docker{{/if}}",
     "kscript test            run the tests in tests/",
     "kscript check           check every {{#if web}}page and {{/if}}script",
+    "{{#if deploy}}kscript deploy --plan   list what kscript deploy would do (set the DEPLOY_ variables first){{/if}}",
     "kscript ide install     add the KScript extension to VS Code (the project also recommends it)"
   ]
 }

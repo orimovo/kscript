@@ -1124,13 +1124,17 @@ The process that looks after the site does nothing else: requests never pass thr
 
 ### Health checks
 
-Every `kscript serve` answers `GET /_health` with `200` and `{"status":"ok"}` while it is up and answering requests, for a load balancer, a container's health check or an uptime monitor. It runs no script, isn't in the request log, and is never cached:
+Every `kscript serve` answers `GET /_health` with `200` and `{"status":"ok"}` while it is up and answering requests, for a load balancer, a container's health check or an uptime monitor. It runs no script, isn't in the request log, and is never cached. A [run environment](environments.md#steps-and-health-checks) names it with `->check()`, and the Docker provider and `kscript deploy` wait for it:
 
-```yaml
-# compose.yaml
-healthcheck:
-  test: ["CMD", "curl", "-f", "http://localhost:8080/_health"]
-  interval: 10s
+```kscript
+import KScript.Run
+
+/// The live shop, which kscript deploy waits for until /_health answers.
+environment production {
+  fn build(setup: Setup) => $setup
+    ->run(in: Docker(read_only), as: site, port: 8080)
+    ->check(path: '/_health')
+}
 ```
 
 Like `/_api`, addresses starting with `/_` are kscript's own, so a route can't use `/_health`.
