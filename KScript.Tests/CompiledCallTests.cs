@@ -42,6 +42,36 @@ public class CompiledCallTests
     }
 
     [Fact]
+    public void AMapLiteralMadeStraightFromEachItemReadsAsTheUsualWayMakesIt()
+    {
+        // fn(n) => { ... } of the item, plain values and "text {$n}" is made straight from each item (see FastBlocks.ItemMap).
+        Expect("""
+            $items = (1..=4)->map(fn(n) => { id: $n, name: "Item {$n}", half: $n / 2, label: 'plain', tag: "{$n * 1.5}x" })
+            echo $items->convert(to: json)
+            $first = $items[0]
+            $first.id = 99
+            $first.extra = true
+            echo $first->convert(to: json)
+            echo $items[1]->keys()
+            echo [2.5, -3, 100000000000000000000]->map(fn(n) => { at: "v{$n}", n: $n })->convert(to: json)
+            echo ['a', 'b']->map(fn(n) => { id: $n })->convert(to: json)
+            echo [1, 'b', 3]->map(fn(n) => { id: $n, s: "s{$n}" })->convert(to: json)
+            echo ['x', true, 2, 2.5]->map(fn(v) => { v: $v, a: 'plain', b: true, f: false, c: "{$v} items", d: "pre {$v}" })->convert(to: json)
+            echo [{ k: 1 }, [1, 2]]->map(fn(v) => { v: $v, c: "x{$v}" })->convert(to: json)
+            """, """
+            [{"id":1,"name":"Item 1","half":0.5,"label":"plain","tag":"1.5x"},{"id":2,"name":"Item 2","half":1,"label":"plain","tag":"3x"},{"id":3,"name":"Item 3","half":1.5,"label":"plain","tag":"4.5x"},{"id":4,"name":"Item 4","half":2,"label":"plain","tag":"6x"}]
+            {"id":99,"name":"Item 1","half":0.5,"label":"plain","tag":"1.5x","extra":true}
+            id, name, half, label, tag
+            [{"at":"v2.5","n":2.5},{"at":"v-3","n":-3},{"at":"v100000000000000000000","n":100000000000000000000}]
+            [{"id":"a"},{"id":"b"}]
+            [{"id":1,"s":"s1"},{"id":"b","s":"sb"},{"id":3,"s":"s3"}]
+            [{"v":"x","a":"plain","b":true,"f":false,"c":"x items","d":"pre x"},{"v":true,"a":"plain","b":true,"f":false,"c":"true items","d":"pre true"},{"v":2,"a":"plain","b":true,"f":false,"c":"2 items","d":"pre 2"},{"v":2.5,"a":"plain","b":true,"f":false,"c":"2.5 items","d":"pre 2.5"}]
+            [{"v":{"k":1},"c":"x{\"k\":1}"},{"v":[1,2],"c":"x1, 2"}]
+
+            """);
+    }
+
+    [Fact]
     public void TypedParametersConvertOrRefuse()
     {
         Expect("""

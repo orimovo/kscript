@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 using System.Text;
 using KScript.Runtime;
 
@@ -85,47 +84,14 @@ namespace KScript.Pages
             return new PageRenderer.RowSlots(names, at);
         }
 
-        // Short texts (most of a row: "<li>", ": ", a number, a name) are copied here, which costs a fraction of a
-        // call to copy memory in AOT code. Up to 16 characters take two copies of the same width, from the start and to
-        // the end (they overlap in the middle), so no length needs a loop.
+        // Short texts (most of a row: "<li>", ": ", a number, a name) are copied without a call (see Values.CopyChars).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Text(string text)
         {
             int count = text.Length;
             int at = length;
             if (buffer.Length - at < count) Grow(count);
-            ref byte to = ref Unsafe.As<char, byte>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(buffer), at));
-            ref byte from = ref Unsafe.As<char, byte>(ref MemoryMarshal.GetReference(text.AsSpan()));
-            int bytes = count * 2;
-            if (count >= 8)
-            {
-                if (count <= 16)
-                {
-                    Vector128<byte> head = Vector128.LoadUnsafe(ref from), tail = Vector128.LoadUnsafe(ref from, (nuint)(bytes - 16));
-                    head.StoreUnsafe(ref to);
-                    tail.StoreUnsafe(ref to, (nuint)(bytes - 16));
-                }
-                else
-                {
-                    Unsafe.CopyBlockUnaligned(ref to, ref from, (uint)bytes);
-                }
-            }
-            else if (count >= 4)
-            {
-                ulong head = Unsafe.ReadUnaligned<ulong>(ref from), tail = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref from, bytes - 8));
-                Unsafe.WriteUnaligned(ref to, head);
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, bytes - 8), tail);
-            }
-            else if (count >= 2)
-            {
-                uint head = Unsafe.ReadUnaligned<uint>(ref from), tail = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref from, bytes - 4));
-                Unsafe.WriteUnaligned(ref to, head);
-                Unsafe.WriteUnaligned(ref Unsafe.Add(ref to, bytes - 4), tail);
-            }
-            else if (count == 1)
-            {
-                Unsafe.WriteUnaligned(ref to, Unsafe.ReadUnaligned<ushort>(ref from));
-            }
+            Values.CopyChars(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(buffer), at), ref MemoryMarshal.GetReference(text.AsSpan()), count);
             length = at + count;
         }
 
