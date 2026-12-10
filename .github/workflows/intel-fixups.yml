@@ -10,7 +10,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 35
     env:
-      OUT: ${{ github.workspace }}/../fixups-artifacts
+      OUT: ${{ github.workspace }}/fixups-artifacts
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
       - uses: actions/checkout@v4
