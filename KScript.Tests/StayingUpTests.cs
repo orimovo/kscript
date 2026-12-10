@@ -68,6 +68,21 @@ public sealed class StayingUpTests
     }
 
     [Fact]
+    public void The_small_kscript_beside_kscript_full_supervises_the_site()
+    {
+        string folder = Path.Combine("opt", "kscript", "bin");
+        string full = Path.Combine(folder, "kscript-full"), small = Path.Combine(folder, "kscript");
+        Func<string, bool> both = path => path == full || path == small;
+        Assert.Equal(small, ServeSupervisor.SmallSupervisor((full, Array.Empty<string>()), both));
+        Assert.Equal(small + ".exe", ServeSupervisor.SmallSupervisor((full + ".exe", Array.Empty<string>()), path => path == small + ".exe"));
+        // No small kscript there: kscript-full supervises, as before.
+        Assert.Null(ServeSupervisor.SmallSupervisor((full, Array.Empty<string>()), path => path == full));
+        // A build run another way (dotnet KScript.dll, or a binary not named kscript-full) supervises itself.
+        Assert.Null(ServeSupervisor.SmallSupervisor(("dotnet", new[] { Path.Combine(folder, "KScript.dll") }), both));
+        Assert.Null(ServeSupervisor.SmallSupervisor((Path.Combine(folder, "KScript"), Array.Empty<string>()), _ => true));
+    }
+
+    [Fact]
     public void Serve_restart_is_read_from_kscript_json()
     {
         var config = ProjectConfig.Parse("""{ "serve": { "restart": "no" } }""", Path.Combine(Path.GetTempPath(), ProjectConfig.FileName));
