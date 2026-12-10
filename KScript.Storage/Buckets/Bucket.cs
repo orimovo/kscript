@@ -201,7 +201,7 @@ namespace KScript.Storage.Buckets
         internal static readonly (string Name, string Params, string Description, string Returns)[] Methods =
         {
             ("exists", "name?", "True if the object (or a folder of them) is there. Without a name, true if the bucket itself is there.", KType.Bool),
-            ("read", "name, default?, " + KScript.IO.FileData.ReadAs + ", header?: bool", "An object read in the format its name's extension names, as @read() reads a file (settings.json as JSON, notes.txt as text, photo.png as bytes), or default (null) when it isn't there. as: names the format, or a type the data is checked against.", KType.Any),
+            ("read", "name, default?, " + KScript.IO.FileData.ReadAs + ", header?: bool", "An object read in the format its name's extension names, decoded as @read() decodes one (settings.json as JSON, notes.txt as text, photo.png as bytes), or default (null) when it isn't there. as: names the format, or a type the data is checked against.", KType.Any),
             ("write", "name, value, " + KScript.IO.FileData.WriteAs + ", headers?: list", "Writes a value to an object as @write() writes a file: text as it is, a base64 value (an upload's .bytes) as its bytes, lists and maps in the format the extension names. The object's type comes from its extension.", KType.Null),
             ("delete", "name", "Deletes an object, or a folder and everything in it. True if something was deleted.", KType.Bool),
             ("list", "pattern?, recursive?: bool", "The names of the objects in the bucket (or folder), such as ['notes/a.txt', 'report.pdf']. pattern is a wildcard like '*.json', or a regex matched against the whole name; recursive looks inside folders too.", KType.List),
