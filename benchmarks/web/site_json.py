@@ -141,6 +141,13 @@ def main():
                       processes=processes, results=results)
     with open(args.json, 'w') as f:
         f.write(dump(data))
+    # The homepage's lede (home.bench.title and lede in site/locales) says KScript has the most requests per
+    # second and the lowest p99 on every page: say so when this run doesn't bear that out.
+    kscript = rows['kscript'][0]
+    for page, result in kscript.items():
+        others = [r[0][page] for i, r in rows.items() if i != 'kscript' and page in r[0]]
+        if any(o['rps'] >= result['rps'] or o['p99'] < result['p99'] for o in others):
+            print(f'warning: KScript is not first on {page}: reword home.bench.title and lede in site/locales', file=sys.stderr)
 
 
 if __name__ == '__main__':

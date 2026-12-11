@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Benchmarks",
-      "title": "Quick to serve, measured in the open",
-      "lede": "Requests per second for the same three pages, served by KScript, PHP and FastAPI on the same {cores}-core machine. A longer bar is more requests answered. Node.js ran in the same test, and its numbers are in the full results.",
+      "title": "Fastest on every page we tested",
+      "lede": "KScript answered more requests per second than FastAPI, PHP and Node.js on all three pages, with the lowest 99th-percentile response times, on the same {cores}-core machine. A longer bar is more requests answered. Node.js, as one process and as a cluster, is in the full results.",
       "page": {
         "hello": "A short text reply",
         "api": "A small JSON object built from the address",
