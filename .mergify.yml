@@ -41,6 +41,14 @@ queue_rules:
     # doesn't leave a green pull request sitting outside the queue until someone requeues it.
     max_checks_retries: 1
 
+# An `urgent` pull request goes ahead of the ones waiting. A batch already running finishes first, so its CI time
+# isn't thrown away. It still passes the same checks, and `merge-last` still holds it.
+priority_rules:
+  - name: urgent
+    conditions:
+      - label=urgent
+    priority: high
+
 # Leaving draft queues a pull request on its own (the shared policy), except a member of a stack: queued alone it would
 # go in without the rest. .github/workflows/stacks.yml labels a stack's members `stack` and queues the stack from its
 # top once all are ready, so it is tested once against master and lands together.
