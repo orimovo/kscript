@@ -924,6 +924,39 @@ public class HttpAppTests
     }
 
     [Fact]
+    public void EveryNewWorkerFindsTheFunctionsItsRouteFileDeclares()
+    {
+        using var site = Site(null,
+            ("routes.kscript", """
+                import KScript.Http
+
+                Routes {
+                  Middleware(use: [g])
+                  Get(path: /x, to: @f)
+                }
+
+                fn f() {
+                  return "ok"
+                }
+
+                fn g(request: map, next: fn) {
+                  return next(request)
+                }
+                """));
+        var app = App(site);
+        // A thread each, so most requests have no kept worker and make one from the shared parse.
+        for (int i = 0; i < 8; i++)
+        {
+            PageResult answer = null;
+            var thread = new Thread(() => answer = Send(app, "GET", "/x"));
+            thread.Start();
+            thread.Join();
+            Assert.Equal(200, answer.Status);
+            Assert.Equal("ok", answer.Body);
+        }
+    }
+
+    [Fact]
     public void AWarmWorkerIsMadeAgainWhenAScriptChangesOrARequestFails()
     {
         using var site = Site(null,

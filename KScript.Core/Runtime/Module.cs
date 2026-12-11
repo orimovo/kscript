@@ -281,7 +281,14 @@ namespace KScript.Runtime
         }
 
         /// <summary>The definition behind an element of this script, as resolved when it was loaded.</summary>
-        public ElementDefinition DefinitionOf(MarkupElement element) => Resolved.TryGetValue(element, out ElementDefinition d) ? d : null;
+        public ElementDefinition DefinitionOf(MarkupElement element)
+        {
+            if (Resolved.TryGetValue(element, out ElementDefinition d)) return d;
+            // A module made from a parse already checked (see ScriptCache) has resolved nothing yet, and what is
+            // hoisted is asked for before any element runs.
+            string name = element.Name.StartsWith("KScript.", StringComparison.Ordinal) ? element.Name.Substring(8) : element.Name;
+            return Elements.TryGetValue(name, out d) ? d : null;
+        }
 
         /// <summary>The line and column (1-based) of a document offset.</summary>
         public (int Line, int Column) PositionOf(int offset)
