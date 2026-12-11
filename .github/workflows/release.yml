@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Link against Debian 12's libc, the baseline used by the generated Dockerfiles. .NET 10 has no Debian 12
+          # Link against Debian 12's libc, the baseline used by the generated Dockerfiles. .NET 11 has no Debian 12
           # SDK image, so the SDK comes from setup-dotnet inside a plain Debian 12 container.
           # Each container runs on a host of the same architecture.
           - { rid: linux-x64,   os: ubuntu-latest,    ext: '', image: 'debian:bookworm-slim' }
@@ -52,7 +52,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Publish kscript (Native AOT)
         shell: bash

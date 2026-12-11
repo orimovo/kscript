@@ -4,7 +4,7 @@ KScript is open source, and contributions are welcome. This page covers building
 
 ## Building from source
 
-KScript targets .NET 10 and runs on Windows, Linux and macOS. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then:
+KScript targets .NET 11 and runs on Windows, Linux and macOS. Install the [.NET 11 SDK](https://dotnet.microsoft.com/download), then:
 
 ```sh
 dotnet build KScript.sln
@@ -72,8 +72,8 @@ After a Release build, run the editor suites from `editors/vscode`.
 ```sh
 npm ci
 npm test
-npm run smoke -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
-npm run test:vscode -- ../../KScriptApp/bin/Release/net10.0/KScript.dll
+npm run smoke -- ../../KScriptApp/bin/Release/net11.0/KScript.dll
+npm run test:vscode -- ../../KScriptApp/bin/Release/net11.0/KScript.dll
 ```
 
 `smoke` starts the server and sends JSON-RPC requests. `test:vscode` runs the extension in VS Code. On headless Linux, prefix the latter command with `xvfb-run -a`.

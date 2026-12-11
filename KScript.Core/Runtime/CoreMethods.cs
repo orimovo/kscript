@@ -741,7 +741,12 @@ namespace KScript.Runtime
             {
                 try
                 {
-                    return N(t).ToString(c.Str(0, "N0"), CultureInfo.InvariantCulture);
+                    string pattern = c.Str(0, "N0");
+                    // .NET 11 formats a double with X as an IEEE hex float (5 is 0X1.4P+2); .NET 10 refused it, and so
+                    // does KScript, so no script's output changes with the runtime.
+                    if (pattern.Length > 0 && pattern[0] is 'X' or 'x' && (pattern.Length == 1 || char.IsAsciiDigit(pattern[1])))
+                        throw new FormatException();
+                    return N(t).ToString(pattern, CultureInfo.InvariantCulture);
                 }
                 catch (FormatException)
                 {
