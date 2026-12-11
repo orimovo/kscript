@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Pruebas de rendimiento",
-      "title": "Rápido al servir, medido a la vista de todos",
-      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js se ejecutó en la misma prueba, y sus cifras están en los resultados completos.",
+      "title": "El más rápido en cada página que probamos",
+      "lede": "KScript respondió más peticiones por segundo que FastAPI, PHP y Node.js en las tres páginas, con los tiempos de respuesta más bajos en el percentil 99, en la misma máquina de {cores} núcleos. Una barra más larga es más peticiones respondidas. Node.js, como un solo proceso y en clúster, está en los resultados completos.",
       "page": {
         "hello": "Una respuesta de texto corta",
         "api": "Un pequeño objeto JSON creado a partir de la dirección",
@@ -214,7 +214,7 @@
     "results": "Todos los resultados de la ejecución",
     "server": "Servidor",
     "memory": "Memoria",
-    "table_key": "Peticiones por segundo y, al lado, la mediana y el percentil 99 del tiempo de respuesta. La memoria es la que tenían todos los procesos del servidor juntos al final de la ejecución, con el número de procesos debajo: KScript es un solo proceso, mientras que Node.js en clúster ejecuta un proceso trabajador por núcleo más el que los inicia. Un sombreado más oscuro indica una cifra mejor en su columna: más peticiones por segundo, menor tiempo en el percentil 99 o menos memoria.",
+    "table_key": "Peticiones por segundo y, al lado, la mediana y el percentil 99 del tiempo de respuesta. La memoria es la que tenían todos los procesos del servidor juntos al final de la ejecución, con el número de procesos debajo: KScript es un pequeño supervisor más el proceso del sitio que este inicia, mientras que Node.js en clúster ejecuta un proceso trabajador por núcleo más el que los inicia. Un sombreado más oscuro indica una cifra mejor en su columna: más peticiones por segundo, menor tiempo en el percentil 99 o menos memoria.",
     "how": "Cómo se ejecutó",
     "when": "Fecha",
     "machine": "Máquina",
