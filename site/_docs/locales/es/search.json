@@ -3810,6 +3810,7 @@
 "qJYsYhn1PcnKwhj-wxmF6Y":"VS Code",
 "qJliFg8nXYxaP53Q4gPu-g":"Un grafo nuevo con el nodo añadido, aún sin aristas. Con x: e y:, el nodo se coloca ahí, como lee ->position(of:). Un nodo que ya está en el grafo se queda donde está.",
 "qK07txLNDRxG6MotqpezD2":"métodos de iban",
+"qKThwRZjqFZop9EUCiBugB":"Pruebas de rendimiento de CPU",
 "qKbwaQ_grqmK7BtSYZGT_d":"@route_is()",
 "qPN-NN_um-2TkIkdz6g6CP":"El hash SHA-256 del texto, en hexadecimal.",
 "qQ5LltH-U5tSeIVDsrJCR1":"Devuelve como máximo esta cantidad de resultados (20 si no se indica, y nunca más de 1000).",

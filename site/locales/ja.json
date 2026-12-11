@@ -230,5 +230,18 @@
     },
     "processes_one": "1 プロセス",
     "processes_many": "{count} プロセス"
+  },
+  "script_benchmarks": {
+    "title": "スクリプトのベンチマーク",
+    "summary": "KScript は {total} 件の比較のうち {wins} 件で最速で、全 {total} 件で Node.js と Python を上回りました。Linux と Intel 搭載 Mac では PHP のほうが速く起動しました。",
+    "method": "起動時間を含む経過時間の中央値（ミリ秒）です。GitHub Actions の x64 ランナー上で実行環境を切り替えながら、各ワークロードを 15 回ずつ実行しました。値が小さいほど高速です。",
+    "hello_title": "101 回の起動で測定した起動時間",
+    "hello_method": "1 行の hello スクリプトを別途実行して測定した中央値です。",
+    "workload": "ワークロード",
+    "platform": "プラットフォーム",
+    "details": "実行の詳細と生データ",
+    "scripts": "ベンチマーク用スクリプト",
+    "build": "Native AOT ビルド {commit}（測定日：{date}）。",
+    "home_link": "スクリプトの結果を見る"
   }
 }
