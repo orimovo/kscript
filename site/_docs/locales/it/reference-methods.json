@@ -3030,6 +3030,7 @@
 "uNMcrzg4fyz8psgDrxXq8I":"<a href=\"#m-add\">->add</a>",
 "uOhiKQmrTFfTgVYLYXlZUy":"<a class=\"type\" href=\"../../reference/methods/job.html\">job</a>",
 "uRYHRsvuYs0fgK2dFJpfoP":"<code>-&gt;is_empty()</code> è vero quando la lista non ha elementi:",
+"uRonkqwCY8iYBCA1v6qrp4":"<code>-&gt;count()</code> restituisce quanti caratteri ha il testo. Usalo per controllare un limite di lunghezza, come un nome utente che deve avere almeno 3 caratteri. Conta il testo per come è memorizzato, quindi un'emoji conta come due e un'emoji con tonalità della pelle come quattro. Per contare i caratteri che il lettore vede, usa <a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code>:",
 "uSnoUhEX93jZzuv04U088i":"<a class=\"anchor\" href=\"#m-min\">#</a><code><span class=\"recv\">query</span>-&gt;<span class=\"name\">min</span>(<span class=\"param\">column: Self.fields</span>)</code> <span class=\"returns\">→ <span class=\"type\">Self[column]</span></span> <a class=\"badge\" href=\"../../reference/data.html\">KScript.Data</a>",
 "uV9XsSMQAanszCjC0npo8C":"<code>largest</code> <span class=\"opt\">facoltativo</span>",
 "uXM_YkwmWyMAa66MT1WEan":"<a href=\"#m-to-date\">->to_date</a>",

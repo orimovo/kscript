@@ -3296,6 +3296,7 @@
 "yXSMQXU5Y1w_w8zIzBeCfZ":"<a href=\"#m-subtract\">-&gt;subtract</a>",
 "yYQSTlsFVJaYJRELWTW5r6":"Verdadeiro para 127.x.x.x e ::1.",
 "yamwyHjfDwRNyLx2Qblrr4":"Emma",
+"ybHuDbUgPNf9pfZnKLn7yA":"<code>-&gt;count()</code> dá quantos caracteres o texto tem. Use-o para conferir um limite de tamanho, como um nome de usuário que deve ter pelo menos 3 caracteres. Ele conta o texto como ele é armazenado, então um emoji conta como dois, e um emoji com tom de pele como quatro. Para contar os caracteres que o leitor vê, use <a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code>:",
 "yeILKk2AnP9wgrYX1FUUl6":"<a href=\"#m-keys\">-&gt;keys</a>",
 "yexgO7Cq8QMkcwhqG_DtgD":"<a class=\"anchor\" href=\"#m-dispatch\">#</a><code><span class=\"recv\">chain</span>-&gt;<span class=\"name\">dispatch</span>(<span class=\"param\">delay?: duration</span>, <span class=\"param\">at?: date</span>, <span class=\"param\">queue?: string(min: 1)</span>, <span class=\"param\">connection?: string(min: 1)</span>, <span class=\"param\">after_commit?: bool</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/map.html\">map</a></span> <a class=\"badge\" href=\"../../reference/queue.html\">KScript.Queue</a>",
 "yf6PEJdIWdZvrxAiKtQnjB":"<a class=\"anchor\" href=\"#m-compare\">#</a><code><span class=\"recv\">semver</span>-&gt;<span class=\"name\">compare</span>(<span class=\"param\">other: semver</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/number.html\">number</a></span>",
