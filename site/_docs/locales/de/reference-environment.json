@@ -151,6 +151,7 @@
 "wR175Cl8NEJ9f608kSsGKj":"Wenn nicht gesetzt: Ein Funktions- oder Schleifenkörper behält die Variablen, die er deklariert, in nummerierten Slots.",
 "wuRswjbnfPU9akvUFoogmB":"Wenn nicht gesetzt: Unter Linux beantwortet <code>kscript serve</code> schnelle Anfragen in einer Event-Loop pro Kern.",
 "xnnbY_ShyMCvnj4exybMHc":"<a href=\"#env-ci\">CI</a>",
+"xwyMz0fJmSYyg6U1O762n2":"Wenn die Variable nicht gesetzt ist, können unter x64-Linux und macOS auf Intel-Macs numerische Funktionen, die einander aufrufen, und Schleifen, die Zahlen addieren, als nativer Code laufen.",
 "yaJ7_4-LvVVGO51FOUQEDh":"Auf <code>1</code> setzen, um kompilierte Rümpfe als Ketten kleiner Schritte zu behalten, statt rechenintensive als ein Stück in Maschinencode zu kompilieren, um zu prüfen, ob dieser Schritt ändert, was ein Skript tut. Mehr unter <a href=\"../guide/language.html\">Die Sprache</a>.",
 "yeO4BpvxMBO0XT1juqJpgh":"Wenn nicht gesetzt: die Sprache des Rechners.",
 "z4EbUvjwrD3N1zRbYTOlCR":"Der KScript-Checkout, aus dem die von <code>kscript make docker</code> geschriebenen Docker-Dateien bauen, für eine unveröffentlichte oder geänderte Laufzeit. Er wird von <code>docker compose</code> gelesen, nicht von kscript. Mehr unter <a href=\"../guide/projects.html\">Projekte und kscript.json</a>.",

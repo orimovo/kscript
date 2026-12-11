@@ -95,6 +95,7 @@
 "YVOr2R9UY8s8dmizR8NTjv":"Со значением <code>0</code> отключает живую перезагрузку в <code>kscript serve</code>, как <code>--no-reload</code>, чтобы открытые страницы не обновлялись при изменении файла. Подробнее в <a href=\"../guide/web.html\">Веб-страницы</a>.",
 "Ytovjs-WnaFuAl8pbymvtg":"Установите значение <code>1</code>, и <code>kscript serve</code> применит ожидающие миграции перед запуском сервера и остановится, если одна из них завершится ошибкой. <code>kscript serve --docker</code> задаёт её в контейнере, поэтому вам не нужно делать это самим. Подробнее в <a href=\"../guide/projects.html\">Projects and kscript.json</a>.",
 "YvqMyKyETK7gyOtL-KJIfW":"Если не задано: миграциями занимается <code>kscript db migrate</code>.",
+"Yz6z_OCE98CTpTgvYm1Uzf":"Если переменная не задана, в Linux x64 и macOS на Intel числовые функции, вызывающие друг друга, и циклы, суммирующие числа, могут выполняться как нативный код.",
 "ZJlV3M44xCXv2kZ1Fh3afa":"Установка и обновление",
 "Znlb9k8PjGp2zi4BrHq8kb":"Когда не задано: скрипт установки добавляет kscript в PATH.",
 "_6Du88COKPeDLVHQbXpvQ0":"Задаётся <code>kscript serve</code> для сайта, который он запускает и за которым следит: <code>1</code> в первый раз, <code>restart</code> после сбоя, когда миграции не применяются повторно. Вы её не задаёте. Подробнее в <a href=\"../guide/http.html#staying-up\">/guide/http#staying-up</a>.",

@@ -127,6 +127,7 @@
 "mDv1sjhqETK4oIVaWjdN_N":"<a href=\"#env-anthropic-auth-token\">ANTHROPIC_AUTH_TOKEN</a>",
 "mvwSfvCVcDalIg5YPqND7I":"<code>kscript test --parallel</code> が起動する各ワーカーで、そのワーカーの番号（<code>1</code>、<code>2</code>、...）に設定されます。<code>test.database</code> が <code>config</code> のとき、KScript.Data は各ワーカーに番号付きの専用データベース（<code>app_test_2</code> など）を与えるので、ワーカー同士で行を共有することはありません。テストが作るほかのものを分けておくには <code>@env('KSCRIPT_TEST_WORKER')</code> で読み取ります。自分で設定するものではありません。詳しくは <a href=\"../guide/testing.html#running-tests-in-parallel\">/guide/testing#running-tests-in-parallel</a> を参照してください。",
 "n-wlhhJ8rdN4L3btgIQ3Q6":"kscript.json の認証および SQLite のパスが、プロジェクトフォルダーではなくこのフォルダーを基準に解決されます。例えばプロジェクトフォルダーが読み取り専用の場合に使います。絶対パスで指定する必要があり、このフォルダーの外へ出るパスはエラーになります。詳しくは <a href=\"../guide/storage.html\">アプリのフォルダー: KScript.Storage</a> を参照してください。",
+"nTHAlZLyIVLefTDu-azXhW":"設定していない場合、x64 Linux と Intel Mac の macOS では、互いに呼び出し合う数値関数や数値を加算するループをネイティブコードとして実行できます。",
 "nyNsRQuQbhlPneeOuqWblK":"<a href=\"#env-kscript-serve-loops\">KSCRIPT_SERVE_LOOPS</a>",
 "odubQSaEaGf0rjeeamCJx0":"設定されていない場合: Linux では、<code>kscript serve</code> は速いリクエストをコアごとに 1 つのイベントループで処理します。",
 "pKENCNopaL_BrwjkM7sNGJ":"<code>1</code> にすると、<code>kscript --stack-trace</code> と同じように、エラーが通ってきたすべての呼び出しを内側の 8 件だけでなく表示します。<code>0</code> と <code>false</code> ではオフのままです。 詳しくは <a href=\"../guide/errors.html\">エラーコード</a> を参照してください。",
