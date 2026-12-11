@@ -373,6 +373,9 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-note { margin-top: 22px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
 .bench-note a { color: var(--mint); font-weight: 700; }
 .bench .arrow-link { margin-top: 10px; }
+.bench-script-home { margin-top: 24px; padding: 20px 24px; max-width: 80ch; }
+.bench-script-home h3 { margin-bottom: 6px; }
+.bench-script-home p { color: var(--ink-2); }
 
 /* The benchmarks page: every result, how it was run, and the fine print. */
 .bench-page h1 { font-size: clamp(38px, 5vw, 64px); margin-top: 6px; }
@@ -407,6 +410,9 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligat
 .bench-sub { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 h3 .bench-sub { display: inline; margin-left: 6px; }
 .bench-key { margin-top: 14px; color: var(--ink-3); font-size: 15px; max-width: 80ch; }
+.script-bench-wrap { margin: 16px 0 24px; }
+.script-bench-table { min-width: 460px; font-variant-numeric: tabular-nums; }
+.script-bench-table caption { text-align: left; padding: 12px 16px 0; font-weight: 800; }
 .bench-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .bench-fact { padding: 22px 24px; }
 .bench-fact h3 { font-size: 18px; }

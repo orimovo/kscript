@@ -1,0 +1,86 @@
+{
+  "measured": "2026-12-10",
+  "commit": "525f334",
+  "wins": 25,
+  "total": 27,
+  "run": "https://github.com/orimovo/kscript/actions/runs/48675086030",
+  "source": "https://github.com/orimovo/kscript/tree/f892360bf4580f8ac2ad31a205bb3c89ea16bf66/benchmarks",
+  "runtimes": [
+    {
+      "id": "kscript",
+      "name": "KScript",
+      "version": "0.68.0"
+    },
+    {
+      "id": "node",
+      "name": "Node.js",
+      "version": "24.17.0"
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "version": "3.15.2"
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "version": "8.3.37"
+    }
+  ],
+  "platforms": [
+    {
+      "name": "Linux x64",
+      "workloads": [
+        {"workload": "hello", "fastest": "php", "ms": {"kscript": 5.431, "node": 21.627, "python": 11.036, "php": 2.73}},
+        {"workload": "fib", "fastest": "kscript", "ms": {"kscript": 15.694, "node": 29.63, "python": 82.732, "php": 39.202}},
+        {"workload": "loop", "fastest": "kscript", "ms": {"kscript": 48.142, "node": 111.012, "python": 1280.507, "php": 80.205}},
+        {"workload": "strings", "fastest": "kscript", "ms": {"kscript": 17.995, "node": 65.824, "python": 27240.954, "php": 23.172}},
+        {"workload": "lists", "fastest": "kscript", "ms": {"kscript": 45.391, "node": 66.709, "python": 174.013, "php": 83.713}},
+        {"workload": "maps", "fastest": "kscript", "ms": {"kscript": 28.824, "node": 126.377, "python": 293.995, "php": 57.783}},
+        {"workload": "sieve", "fastest": "kscript", "ms": {"kscript": 86.443, "node": 100.336, "python": 471.024, "php": 92.897}},
+        {"workload": "json", "fastest": "kscript", "ms": {"kscript": 82.332, "node": 107.902, "python": 250.482, "php": 120.814}},
+        {"workload": "files", "fastest": "kscript", "ms": {"kscript": 33.761, "node": 128.906, "python": 143.718, "php": 44.733}}
+      ],
+      "hello": {
+        "kscript": 4.843,
+        "php": 2.808
+      }
+    },
+    {
+      "name": "Windows x64",
+      "workloads": [
+        {"workload": "hello", "fastest": "kscript", "ms": {"kscript": 10.542, "node": 32.987, "python": 14.57, "php": 20.886}},
+        {"workload": "fib", "fastest": "kscript", "ms": {"kscript": 36.362, "node": 39.152, "python": 62.716, "php": 103.055}},
+        {"workload": "loop", "fastest": "kscript", "ms": {"kscript": 44.328, "node": 159.655, "python": 811.144, "php": 146.873}},
+        {"workload": "strings", "fastest": "kscript", "ms": {"kscript": 19.723, "node": 75.209, "python": 11177.415, "php": 48.646}},
+        {"workload": "lists", "fastest": "kscript", "ms": {"kscript": 43.615, "node": 76.627, "python": 151.676, "php": 105.491}},
+        {"workload": "maps", "fastest": "kscript", "ms": {"kscript": 32.506, "node": 120.692, "python": 193.042, "php": 98.645}},
+        {"workload": "sieve", "fastest": "kscript", "ms": {"kscript": 75.508, "node": 92.938, "python": 363.899, "php": 186.616}},
+        {"workload": "json", "fastest": "kscript", "ms": {"kscript": 76.687, "node": 107.93, "python": 224.507, "php": 163.198}},
+        {"workload": "files", "fastest": "kscript", "ms": {"kscript": 33.969, "node": 125.645, "python": 114.191, "php": 71.315}}
+      ],
+      "hello": {
+        "kscript": 9.85,
+        "php": 20.022
+      }
+    },
+    {
+      "name": "Intel macOS",
+      "workloads": [
+        {"workload": "hello", "fastest": "php", "ms": {"kscript": 20.124, "node": 85.463, "python": 42.113, "php": 15.452}},
+        {"workload": "fib", "fastest": "kscript", "ms": {"kscript": 33.864, "node": 94.199, "python": 248.963, "php": 363.787}},
+        {"workload": "loop", "fastest": "kscript", "ms": {"kscript": 69.776, "node": 140.343, "python": 3193.435, "php": 629.89}},
+        {"workload": "strings", "fastest": "kscript", "ms": {"kscript": 28.548, "node": 136.423, "python": 5228.787, "php": 73.898}},
+        {"workload": "lists", "fastest": "kscript", "ms": {"kscript": 84.331, "node": 139.41, "python": 400.626, "php": 193.617}},
+        {"workload": "maps", "fastest": "kscript", "ms": {"kscript": 50.46, "node": 200.185, "python": 686.726, "php": 196.657}},
+        {"workload": "sieve", "fastest": "kscript", "ms": {"kscript": 116.916, "node": 164.452, "python": 1054.022, "php": 438.311}},
+        {"workload": "json", "fastest": "kscript", "ms": {"kscript": 116.125, "node": 202.845, "python": 543.253, "php": 235.436}},
+        {"workload": "files", "fastest": "kscript", "ms": {"kscript": 49.884, "node": 241.304, "python": 321.932, "php": 135.248}}
+      ],
+      "hello": {
+        "kscript": 17.052,
+        "php": 14.292
+      }
+    }
+  ]
+}

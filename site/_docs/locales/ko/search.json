@@ -1734,6 +1734,7 @@
 "OY8roT0pTv2jPjBsYCEkDL":"테스트용이에요. 브라우저가 받는 것과 같은 방식으로 이 프로젝트의 페이지를 렌더링해요. kscript serve가 응답하는 방식과 같아요. 먼저 라우트(view: 라우트 또는 컨트롤러와 그 미들웨어)를 확인하고, 그다음…",
 "OZ_E7_9Wj5GKQbdhqR84f0":"일치하는 모든 행의 숫자 열에서 값을 뺍니다(기본값은 1). 변경된 행의 수를 반환합니다.",
 "OZdnqY1eXWcLZxTcVJOYGY":"인수",
+"O_2AZkcmUjeoTLLX88HHI7":"CPU 벤치마크",
 "ObwxIVojWrh_0iM6g3g0HP":"검색을 실행해 결과를 가장 잘 맞는 순서로 돌려줘요. 모델의 검색은 테이블에서 새로 읽은 레코드를, 일반 인덱스의 검색은 문서를 돌려줘요.",
 "ObyC21BF-EgZTjW_lKgpPO":"key->csr()",
 "OcTz1zEcWKuwpyFcxD312d":"텍스트에서 old를 모두 new로 바꾼 텍스트입니다. old에는 정규 표현식을 쓸 수 있습니다. 예: ->replace(/\\s+/, ' '). new에서는 그룹을 $1 또는 ${name}으로 사용할 수 있습니다. ignore_case를 주면 일반 텍스트가 대소문자와 관계없이 일치합니다.",

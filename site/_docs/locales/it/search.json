@@ -4003,6 +4003,7 @@
 "tkJKuofekoh3gOGxPtF5bf":"@exists()",
 "tkmVUvOo-6JBR8-LQcx28s":"Vero quando il numero è dispari.",
 "tmvghSimnSeA37bcul4ZvF":"Toglie l'arco tra i due nodi. Entrambi i nodi restano. Cambia il grafo; con new, dà una copia modificata e lascia il grafo com'era.",
+"tn9QuUDLluo2bubn9pzOgY":"Benchmark della CPU",
 "tnf9rfjVnOGP2qRazwKDAm":"metodi di latex",
 "tp7TAsHiA93aHjLtxHLDCB":"File .kscript: una funzione su una riga (fn name() => corpo) che supera print_width sposta il suo corpo alla riga successiva. Disattivata: resta su una riga.",
 "tqa5mDWfa-5L_gaCkoD12P":"Scrive un valore in un file come JSON indentato, sostituendolo in modo sicuro.",

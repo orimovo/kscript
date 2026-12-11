@@ -1307,6 +1307,7 @@
 "I7utc9I8uXx4yAdG1_GwdS":"regex.pattern",
 "I8CI3o5HP3iWcXS0u4zSFx":"regex->split()",
 "I8Pe6w49Vc-0d2nfcgtWkF":"mime.subtype",
+"I8vMBnBhMukFVLv62K3dFd":"CPU ベンチマーク",
 "IB-ZM6NtP3nPTlC_ljrO73":"メソッドのシグネチャ",
 "IB1O-GjfSZdBxHRoLqWgJ2":"chain->dispatch()",
 "IBz3GkStZmLQ3rPTR1dFhN":"項目を並べ替えたリストとして返します。by: fn(item) でキーを指定し、order: desc を指定すると最大のものが先頭になります。",

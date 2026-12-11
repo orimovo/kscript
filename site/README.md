@@ -35,6 +35,9 @@ kscript check site
   the homepage; every server is on the page). To update it, run the benchmark on the
   released kscript and copy the new table, versions and settings into that file.
   `site.js` races the bars out when the section scrolls into view.
+- The script benchmark summary and tables read `_data/script-benchmarks.json`.
+  Update it from a full native x64 run of `benchmarks/run.py`. Keep the run link,
+  build commit and runtime versions with the results.
 - `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
   dresses the docs in it. Both read their colours from `_data/palette.json`.
   The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
