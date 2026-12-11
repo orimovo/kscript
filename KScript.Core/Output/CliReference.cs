@@ -509,16 +509,7 @@ namespace KScript
         /// <summary><c>kscript help &lt;command&gt;</c>: its description, usage, options and examples, as artisan's help.</summary>
         public static void PrintCommand(TextWriter output, CliCommand command)
         {
-            var o = new CliOutput(output);
-            o.Heading("Description:");
-            foreach (string line in o.Wrap(command.Summary, o.Width - 2)) o.Line("  " + line);
-            if (command.Details != null)
-            {
-                foreach (string paragraph in command.Details.Split('\n'))
-                {
-                    foreach (string line in o.Wrap(paragraph, o.Width - 2)) o.Line(("  " + line).TrimEnd());
-                }
-            }
+            var o = PrintDescription(command, output);
             o.NewLine();
             o.Heading("Usage:");
             foreach (string usage in command.Usage.Split('\n')) o.Line("  " + usage);
@@ -541,6 +532,21 @@ namespace KScript
                 o.NewLine();
                 o.Comment($"  More in the {command.Guide} guide: kscript docs {command.Guide}");
             }
+        }
+
+        private static CliOutput PrintDescription(CliCommand command, TextWriter output)
+        {
+            var o = new CliOutput(output);
+            o.Heading("Description:");
+            foreach (string line in o.Wrap(command.Summary, o.Width - 2)) o.Line("  " + line);
+            if (command.Details != null)
+            {
+                foreach (string paragraph in command.Details.Split('\n'))
+                {
+                    foreach (string line in o.Wrap(paragraph, o.Width - 2)) o.Line(("  " + line).TrimEnd());
+                }
+            }
+            return o;
         }
 
         private static string FirstSentence(string text)
