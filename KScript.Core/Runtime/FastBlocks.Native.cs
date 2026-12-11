@@ -8,7 +8,7 @@ namespace KScript.Runtime
 {
     /// <summary>
     /// The native tier: a typed function body (see FastBlocks.Numbers) that calls functions like it, fib's kind, made
-    /// into x86-64 machine code on Linux. The machine code does what the typed nodes do, with the same checks: each
+    /// into x86-64 machine code on Linux and Intel macOS. The machine code does what the typed nodes do, with the same checks: each
     /// statement counts its step, a call counts its depth, a sum past the safe whole numbers or a value a parameter
     /// doesn't take gives the call back. It only reads and writes numbers on its own stack and in a
     /// <see cref="NativeContext"/> there, so the collector can run while it does.
@@ -82,8 +82,9 @@ namespace KScript.Runtime
 
         internal static unsafe class Native
         {
-            /// <summary>Whether bodies are made into machine code here: x64 Linux, unless KSCRIPT_NO_NATIVE=1.</summary>
-            public static readonly bool On = OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64
+            /// <summary>Whether this x64 Unix process can run emitted machine code.</summary>
+            public static readonly bool On = RuntimeInformation.ProcessArchitecture == Architecture.X64
+                && (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() && RuntimeInformation.OSArchitecture == Architecture.X64)
                 && Environment.GetEnvironmentVariable(EnvironmentVariables.NoNative) != "1" && Memory.Ready;
 
             // Below this many bytes of stack left the code gives the call back; each call takes a few dozen.
@@ -1166,6 +1167,7 @@ namespace KScript.Runtime
             {
                 private static delegate* unmanaged<IntPtr, nuint, int, int, int, nint, IntPtr> mmap;
                 private static delegate* unmanaged<IntPtr, nuint, int, int> mprotect;
+                private static delegate* unmanaged<IntPtr, nuint, int> munmap;
 
                 public static readonly bool Ready = Start();
 
@@ -1173,16 +1175,18 @@ namespace KScript.Runtime
                 {
                     try
                     {
-                        if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture != Architecture.X64) return false;
                         IntPtr libc = IntPtr.Zero;
-                        foreach (string name in new[] { "libc.so.6", "libc.so", "libc" })
+                        string[] libraries = OperatingSystem.IsMacOS() ? ["/usr/lib/libSystem.B.dylib"] : ["libc.so.6", "libc.so", "libc"];
+                        foreach (string name in libraries)
                         {
                             if (NativeLibrary.TryLoad(name, out libc)) break;
                         }
-                        if (libc == IntPtr.Zero || !NativeLibrary.TryGetExport(libc, "mmap", out IntPtr map) || !NativeLibrary.TryGetExport(libc, "mprotect", out IntPtr protect))
+                        if (libc == IntPtr.Zero || !NativeLibrary.TryGetExport(libc, "mmap", out IntPtr map) || !NativeLibrary.TryGetExport(libc, "mprotect", out IntPtr protect)
+                            || !NativeLibrary.TryGetExport(libc, "munmap", out IntPtr unmap))
                             return false;
                         mmap = (delegate* unmanaged<IntPtr, nuint, int, int, int, nint, IntPtr>)map;
                         mprotect = (delegate* unmanaged<IntPtr, nuint, int, int>)protect;
+                        munmap = (delegate* unmanaged<IntPtr, nuint, int>)unmap;
                         enter = PlaceWith(Entry());
                         return enter != IntPtr.Zero;
                     }
@@ -1196,12 +1200,15 @@ namespace KScript.Runtime
 
                 private static IntPtr PlaceWith(byte[] code)
                 {
-                    const int Read = 1, Write = 2, Run = 4, Private = 2, Anonymous = 0x20;
+                    const int Read = 1, Write = 2, Run = 4, Private = 2;
+                    int anonymous = OperatingSystem.IsMacOS() ? 0x1000 : 0x20;
                     nuint size = (nuint)((code.Length + 4095) & ~4095);
-                    IntPtr at = mmap(IntPtr.Zero, size, Read | Write, Private | Anonymous, -1, 0);
+                    IntPtr at = mmap(IntPtr.Zero, size, Read | Write, Private | anonymous, -1, 0);
                     if (at == IntPtr.Zero || at == (IntPtr)(-1)) return IntPtr.Zero;
                     Marshal.Copy(code, 0, at, code.Length);
-                    return mprotect(at, size, Read | Run) == 0 ? at : IntPtr.Zero;
+                    if (mprotect(at, size, Read | Run) == 0) return at;
+                    munmap(at, size);
+                    return IntPtr.Zero;
                 }
             }
         }

@@ -25,6 +25,7 @@
 "6rrjV6K9dbfyxSz9ka_egq":"Cuando no se define: el ancho de la terminal, o 80.",
 "6y4JTNZzZd02tQAwyPipRf":"La configuración regional para las traducciones cuando el script no elige una con <code>locale(set: ...)</code> y <code>$config.i18n.locale</code> no está definida. Más información en <a href=\"../guide/language.html\">El idioma</a>.",
 "70X-ue2_IpxcpNg4R4BKfx":"<a href=\"#env-kscript-repo\">KSCRIPT_REPO</a>",
+"71hmVgEzhoCH-OxhAR2Dcv":"Si no está definida, en Linux x64 y macOS con Intel las funciones numéricas que se llaman entre sí y los bucles que suman números pueden ejecutarse como código nativo.",
 "7JXuAj5T33EDdbe7H2hD9w":"Ponla a <code>1</code> para mantener los cuerpos compilados como cadenas de pasos pequeños en lugar de compilar los más activos a código máquina en una sola pieza, y comprobar si ese paso cambia lo que hace un script. Más en <a href=\"../guide/language.html\">El lenguaje</a>.",
 "8DoxXsae__XHGzBJoYSApz":"<a href=\"../reference/environment.html\" aria-current=\"page\">Variables de entorno</a>",
 "8QVtmK_YkoyvJsCI-9szC2":"<a href=\"#env-kscript-stack-trace\">KSCRIPT_STACK_TRACE</a>",

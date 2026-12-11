@@ -125,6 +125,7 @@
 "pDc-LgpKOmkXd2P4NUTV3W":"<a href=\"#env-database-url\">DATABASE_URL</a>",
 "piHNCUxIDyLW8wBLlYWU9s":"<a href=\"#env-kscript-live-reload\">KSCRIPT_LIVE_RELOAD</a>",
 "pl6ByALPom_ZRKFKoEdeAh":"<a href=\"#env-kscript-environment-inside\">KSCRIPT_ENVIRONMENT_INSIDE</a>",
+"pxjHreonS97jBH9ER4Pq6G":"Se non è impostata, su Linux x64 e macOS con Intel le funzioni numeriche che si chiamano tra loro e i cicli che sommano numeri possono essere eseguiti come codice nativo.",
 "qHVU7JS90nB4p5-qAc_PA_":"Quando non è impostata: percorsi relativi alla cartella.",
 "qnfPo4g4UF4xvjmgE3Saiv":"<a href=\"#env-kscript-jit-handover\">KSCRIPT_JIT_HANDOVER</a>",
 "r99XS_mWb6EbAal1fg6f7u":"<a href=\"#language-models\">Modelli linguistici</a>",
