@@ -906,6 +906,7 @@
 "GGamxS-VanKgYGj34GKF4z":"<code>-&gt;test(text)</code> возвращает true, если шаблон совпадает где-либо в тексте. Используйте <code>^</code> и <code>$</code>, чтобы он совпадал со всем текстом, что обычно нужно для проверки поля формы:",
 "GH_eeCrfXFDvHeNauxKjJO":"<a href=\"#m-keys\">-&gt;keys</a>",
 "GHojuA2hsAgrpZdvzCjA1Q":"<code>-&gt;with(relations)</code> загружает связи вместе с записями запроса, по одному запросу на связь, а не по одному на запись. Назовите собственные связи связи через точку, например <code>author.books</code>:",
+"GJ2LCf32GxHN5WqCp14xIZ":"<code>-&gt;count()</code> возвращает, сколько символов в тексте. Используйте его для проверки ограничения длины, например, что имя пользователя содержит не меньше 3 символов. Он считает текст так, как тот хранится, поэтому эмодзи считается за два символа, а эмодзи с оттенком кожи — за четыре. Чтобы посчитать символы, которые видит читатель, используйте <a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code>:",
 "GJcOapTZbc_VOuidoAuPVo":"<a href=\"#m-describe-table\">-&gt;describe_table</a>",
 "GK0ktMUgtpUDuZNs0m33ck":"<a href=\"#from-kscript-ai\">Из KScript.AI</a>",
 "GKvw-7hwYEm8jzbpQLNJF9":"<a class=\"prev\" href=\"../../reference/methods/cron.html\"><span>Назад</span>методы cron</a><a class=\"next\" href=\"../../reference/methods/currency.html\"><span>Далее</span>методы currency</a>",

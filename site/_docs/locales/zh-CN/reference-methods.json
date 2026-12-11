@@ -1453,6 +1453,7 @@
 "QshuydwTuHeWJMZHi49WXq":"第二个数字：1.4.2 中的 4。",
 "Qt_NdGLUG5LfnC23W2iYrD":"<a class=\"anchor\" href=\"#m-shuffle\">#</a><code><span class=\"recv\">random_generator</span>-&gt;<span class=\"name\">shuffle</span>(<span class=\"param\">list: list</span>)</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/list.html\">列表</a></span> <a class=\"badge\" href=\"../../reference/math.html\">KScript.Math</a>",
 "QuqE_y2MPESKT6JeFZTehz":"<code>both</code> <span class=\"opt\">可选</span>",
+"QuqMtlYzhZafsys45hixjo":"<code>-&gt;count()</code> 返回文本的字符数。可以用它检查长度限制,例如用户名至少要有 3 个字符。它按文本的存储方式计数,所以一个表情符号算作两个,带肤色的表情符号算作四个。要统计读者看到的字符数,请使用 <a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code>:",
 "Qw4JsrjUrIag5kBZArKgka":"<code>-&gt;create_table(model)</code> 创建模型的表及其索引，并在创建成功时返回 true；若表已存在，则不执行任何操作并返回 false。它还会创建模型多对多关系的中间表。适用于脚本和测试；若项目的表中已有数据，则应通过 <a href=\"../../guide/data.html#migrations\">迁移</a> 修改它们：",
 "QwBmguMrJ2BuwPnIbZhBPB":"<code>-&gt;stdev()</code> 返回总体标准差：即数字与其平均值的偏离程度。结果较小表示数字彼此接近，结果较大则表示数字变化很大。用于发现波动剧烈的读数。它来自 KScript.Math：",
 "QwMpOtsHS0vmIlHtRviyJe":"<code>-&gt;with(relations)</code> 随查询的记录一起加载关联，每个关联一次查询，而不是每条记录一次。可用点号指定关联自身的关联，例如 <code>author.books</code>：",
