@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Benchmarks",
-      "title": "Rapide à servir, mesuré au grand jour",
-      "lede": "Requêtes par seconde pour les trois mêmes pages, servies par KScript, PHP et FastAPI sur la même machine à {cores} cœurs. Une barre plus longue signifie plus de requêtes traitées. Node.js a tourné dans le même test, et ses chiffres figurent dans les résultats complets.",
+      "title": "Le plus rapide sur chaque page testée",
+      "lede": "KScript a répondu à plus de requêtes par seconde que FastAPI, PHP et Node.js sur les trois pages, avec les temps de réponse au 99e centile les plus bas, sur la même machine à {cores} cœurs. Une barre plus longue signifie plus de requêtes servies. Node.js, en un seul processus et en cluster, figure dans les résultats complets.",
       "page": {
         "hello": "Une courte réponse texte",
         "api": "Un petit objet JSON construit à partir de l'adresse",
@@ -214,7 +214,7 @@
     "results": "Tous les résultats du test",
     "server": "Serveur",
     "memory": "Mémoire",
-    "table_key": "Requêtes par seconde, puis le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient ensemble tous les processus du serveur à la fin du test, avec le nombre de processus en dessous : KScript est un seul processus, tandis que Node.js en cluster lance un processus de travail par cœur, plus celui qui les démarre. Plus la teinte est foncée, meilleur est le chiffre dans sa colonne : plus de requêtes par seconde, un temps au 99e centile plus bas ou moins de mémoire.",
+    "table_key": "Requêtes par seconde, puis le temps de réponse médian et au 99e centile. La mémoire est celle qu'occupaient ensemble tous les processus du serveur à la fin du test, avec le nombre de processus en dessous : KScript est un petit superviseur plus le processus du site qu'il démarre, tandis que Node.js en cluster lance un processus de travail par cœur, plus celui qui les démarre. Plus la teinte est foncée, meilleur est le chiffre dans sa colonne : plus de requêtes par seconde, un temps au 99e centile plus bas ou moins de mémoire.",
     "how": "Comment il a été lancé",
     "when": "Date",
     "machine": "Machine",
