@@ -1,0 +1,111 @@
+name: Repowise
+
+# Coverage and test timings for Repowise (repowise.dev): the .NET tests with coverage on master, uploaded as the
+# coverage report (the repo's Tests page) and as runtime evidence (the Performance tab). It reports only: nothing
+# here gates a pull request, and a failing test still uploads.
+#
+# On master only, not on pull requests: CI runs no tests after a merge (ci.yml), and running every test again with
+# coverage on each pull request would double its Linux time. Runtime evidence is accepted from the default branch only.
+# Both uploads prove they come from this repository with GitHub's OIDC token (id-token: write): no secret. They need
+# the Repowise PR bot installed and on for the repository; until it is, the upload steps log the refusal and pass.
+on:
+  push:
+    branches: [ master ]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+# Merges land in batches: a newer push replaces a run still going.
+concurrency:
+  group: repowise-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  coverage:
+    name: Coverage and test timings
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      # The NuGet packages, from the cache ci-caches.yml keeps on master.
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build KScript.sln --configuration Release
+
+      # As CI's Test (linux) runs them, plus coverlet (coverlet.collector, in both test projects) and a TRX file per
+      # assembly for the timings. Through the solution, not the built DLLs: run on a DLL, dotnet test doesn't find
+      # coverlet's collector. A failing test doesn't stop the uploads.
+      - name: Test with coverage
+        continue-on-error: true
+        env:
+          KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
+          KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+        run: >-
+          .github/scripts/run-tests.sh KScript.sln --no-build --configuration Release
+          --logger "console;verbosity=minimal" --logger trx --collect "XPlat Code Coverage"
+          --results-directory "$RUNNER_TEMP/results" -- RunConfiguration.MaxCpuCount=0
+
+      - name: Test timings as JUnit XML
+        if: always()
+        run: |
+          shopt -s nullglob globstar
+          trx=("$RUNNER_TEMP"/results/**/*.trx)
+          if [ ${#trx[@]} -eq 0 ]; then echo "::warning::No TRX files: no test timings to upload."; exit 0; fi
+          python3 .github/scripts/trx-to-junit.py "$RUNNER_TEMP/junit.xml" "${trx[@]}"
+
+      - name: Upload coverage to Repowise
+        if: always()
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          shopt -s nullglob globstar
+          args=()
+          for f in "$RUNNER_TEMP"/results/*/coverage.cobertura.xml; do args+=(-F "report=@$f"); done
+          if [ ${#args[@]} -eq 0 ]; then echo "::warning::No coverage report found: nothing to upload."; exit 0; fi
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=repowise" | jq -r .value)
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" "${args[@]}" \
+            --form-string "repository=$GITHUB_REPOSITORY" \
+            --form-string "head_sha=$HEAD_SHA" \
+            --form-string "event=$GITHUB_EVENT_NAME" \
+            --form-string "run_url=$RUN_URL" \
+            --form-string "workspace=$GITHUB_WORKSPACE" \
+            https://api.repowise.dev/ci/coverage
+
+      - name: Upload test timings to Repowise
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ ! -f "$RUNNER_TEMP/junit.xml" ]; then echo "::warning::No JUnit XML: nothing to upload."; exit 0; fi
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=repowise" | jq -r .value)
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+            -F "evidence=@$RUNNER_TEMP/junit.xml" \
+            --form-string "repository=$GITHUB_REPOSITORY" \
+            --form-string "commit=$GITHUB_SHA" \
+            --form-string "workload=dotnet tests" \
+            --form-string "class=unit_test" \
+            --form-string "environment=linux-ci" \
+            --form-string "checkout_root=$GITHUB_WORKSPACE" \
+            https://api.repowise.dev/ci/evidence
