@@ -97,7 +97,7 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         ["te.two-headers-chunked-last"] = new(Post("Transfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n", Chunked), Expect.Either("/a")),
         ["te.gzip-then-chunked"] = new(Post("Transfer-Encoding: gzip, chunked\r\n", Chunked), Expect.Either("/a")),
         ["te.chunked-twice"] = new(Post("Transfer-Encoding: chunked, chunked\r\n", Chunked), Expect.Either("/a")),
-        ["te.empty-element-after"] = new(Post("Transfer-Encoding: chunked,\r\n", Chunked), Expect.Either("/a")),
+        ["te.empty-element-after"] = new(Post("Transfer-Encoding: chunked,\r\n", Chunked), Expect.Accept("/a")),
         ["te.empty"] = new(Post("Transfer-Encoding: \r\n", Chunked + Smuggled), Expect.RefuseAny()),
         ["te.quoted"] = new(Post("Transfer-Encoding: \"chunked\"\r\n", Chunked + Smuggled), Expect.RefuseAny()),
         ["te.vertical-tab"] = new(Post("Transfer-Encoding: chunked\v\r\n", Chunked + Smuggled), Expect.Refuse(400)),
@@ -117,7 +117,9 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         ["chunk.size-plus"] = new(Post("Transfer-Encoding: chunked\r\n", "+5\r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
         ["chunk.size-empty"] = new(Post("Transfer-Encoding: chunked\r\n", "\r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
         ["chunk.size-space-inside"] = new(Post("Transfer-Encoding: chunked\r\n", "5 5\r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
-        ["chunk.size-leading-space"] = new(Post("Transfer-Encoding: chunked\r\n", " 5\r\nhello\r\n0\r\n\r\n"), Expect.Either("/a")),
+        ["chunk.size-leading-space"] = new(Post("Transfer-Encoding: chunked\r\n", " 5\r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
+        ["chunk.size-trailing-space"] = new(Post("Transfer-Encoding: chunked\r\n", "5 \r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
+        ["chunk.size-space-before-extension"] = new(Post("Transfer-Encoding: chunked\r\n", "5 ;x\r\nhello\r\n0\r\n\r\n"), Expect.Accept("/a")),
         ["chunk.data-longer-than-size"] = new(Post("Transfer-Encoding: chunked\r\n", "5\r\nhelloXX\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
         ["chunk.data-shorter-than-size"] = new(Post("Transfer-Encoding: chunked\r\n", "3\r\nhello\r\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
         ["chunk.data-ends-in-bare-lf"] = new(Post("Transfer-Encoding: chunked\r\n", "5\r\nhello\n0\r\n\r\n" + Smuggled), Expect.Refuse(400, "/a")),
@@ -139,7 +141,7 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         // Line ends (RFC 9112 2.2): a bare CR is refused or made a space; a bare LF may end a line. Either way,
         // nothing hidden behind one is answered.
         ["line.bare-lf-throughout"] = new("GET /a HTTP/1.1\nHost: x\n\n", Expect.Either("/a")),
-        ["line.bare-lf-ending-the-request-line"] = new("GET /a HTTP/1.1\nHost: x\r\n\r\n", Expect.Either("/a")),
+        ["line.bare-lf-ending-the-request-line"] = new("GET /a HTTP/1.1\nHost: x\r\n\r\n", Expect.Refuse(400)),
         ["line.bare-lf-between-headers"] = new(Get("X-A: b\nX-C: d\r\n"), Expect.Either("/a")),
         ["line.bare-lf-hiding-a-length"] = new(Post($"X-A: b\nContent-Length: {Smuggled.Length}\r\n", Smuggled), Expect.RefuseAny()),
         ["line.bare-cr-between-headers"] = new(Get("X-A: b\rX-C: d\r\n"), Expect.Refuse(400)),
@@ -335,12 +337,7 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         ["line.bare-lf-between-headers"] = BareLf,
         ["line.bare-lf-hiding-a-length"] = BareLf,
         ["line.empty-line-before-request"] = "RFC 9112 2.2: a server SHOULD skip an empty line before the request line (Kestrel); LeanServer refuses it, which reads nothing out of step.",
-        ["te.empty-element-after"] = EmptyCoding,
-        ["te=chunked,"] = EmptyCoding,
-        ["chunk.size-leading-space"] = ChunkSizeSpace,
-        ["chunk-size=\\x205"] = ChunkSizeSpace,
-        ["chunk-size=5\\x20"] = ChunkSizeSpace,
-        ["chunk-size=5\\x09"] = ChunkSizeSpace,
+        ["chunk.size-space-before-extension"] = "RFC 9112 7.1 allows whitespace (BWS) before a chunk extension's semicolon (LeanServer); Kestrel refuses it.",
         ["chunk-size=5\\x20;x"] = "RFC 9112 7.1 allows whitespace (BWS) before a chunk extension's semicolon (LeanServer); Kestrel refuses it.",
         ["chunk.trailer-folded"] = Trailers,
         ["chunk.trailer-with-no-colon"] = Trailers,
@@ -359,12 +356,6 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         "A control byte, DEL or separator where RFC 9110 5.1, 5.5 and RFC 9112 3.2, 7.1 allow none: LeanServer refuses it; Kestrel lets it through.";
 
     private const string BareLf = "RFC 9112 2.2 lets a recipient take a bare LF as a line end (Kestrel) or not (LeanServer refuses the request).";
-
-    private const string EmptyCoding =
-        "RFC 9110 5.6.1.2 says to skip an empty list element (Kestrel); LeanServer refuses a Transfer-Encoding not exactly ending in chunked, which reads nothing out of step.";
-
-    private const string ChunkSizeSpace =
-        "LeanServer reads whitespace around a chunk size as BWS, Kestrel refuses it (RFC 9112 7.1 has none there); any reader that takes a size from the line takes 5.";
 
     private const string Trailers =
         "LeanServer drops trailer lines without reading them as fields; Kestrel reads and refuses these. Both end the body at the same empty line.";

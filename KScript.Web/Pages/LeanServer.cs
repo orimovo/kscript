@@ -720,7 +720,10 @@ namespace KScript.Pages
                 ReadOnlySpan<byte> version = line[(space + 1)..];
                 if (version.SequenceEqual("HTTP/1.1"u8)) { protocol = "HTTP/1.1"; http10 = false; }
                 else if (version.SequenceEqual("HTTP/1.0"u8)) { protocol = "HTTP/1.0"; http10 = true; }
-                else return version.StartsWith("HTTP/"u8) ? 505 : 400;
+                // 505 only for a well-formed version this server doesn't speak (HTTP/DIGIT.DIGIT, RFC 9112 2.3); anything
+                // else, such as a request line ended by a bare LF that runs on into the next line, is malformed.
+                else return version.Length == 8 && version.StartsWith("HTTP/"u8) && char.IsAsciiDigit((char)version[5])
+                            && version[6] == '.' && char.IsAsciiDigit((char)version[7]) ? 505 : 400;
                 if (!Target(target)) return 400;
                 isHead = ReferenceEquals(method, HttpMethods.Head);
 
@@ -789,8 +792,9 @@ namespace KScript.Pages
                 if (transferEncoding != null)
                 {
                     // Chunked must come last, and a request can't give both a length and chunks (request smuggling).
-                    string last = transferEncoding.Split(',')[^1].Trim();
-                    if (!last.Equals("chunked", StringComparison.OrdinalIgnoreCase) || contentLength != null) return 400;
+                    // Empty list elements are skipped (RFC 9110 5.6.1.2), so "chunked," ends in chunked.
+                    string[] codings = transferEncoding.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                    if (codings.Length == 0 || !codings[^1].Equals("chunked", StringComparison.OrdinalIgnoreCase) || contentLength != null) return 400;
                     chunkedRequest = true;
                 }
                 keepAlive = http10 ? connectionClose == false : connectionClose != true;
@@ -1121,7 +1125,8 @@ namespace KScript.Pages
                     // for another: refused, as a proxy in front might frame the body differently.
                     if (HasControl(sizeLine, allowTab: true)) throw BadChunk();
                     int semicolon = sizeLine.IndexOf((byte)';');
-                    ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
+                    // chunk-size is 1*HEXDIG with whitespace (BWS) only before an extension's semicolon (RFC 9112 7.1).
+                    ReadOnlySpan<byte> digits = semicolon < 0 ? sizeLine : sizeLine[..semicolon].TrimEnd(" \t"u8);
                     if (digits.Length == 0 || digits.Length > 15) throw BadChunk();
                     long size = 0;
                     foreach (byte b in digits)
