@@ -2,7 +2,7 @@
 # Runs the samples and a new project of each kind through kscript: run, check, fmt --check, test, the data sample's
 # migrations and seeder, and the kscript make generators. The test jobs run it on every OS after the unit tests.
 #
-#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net10.0/KScript.dll"
+#   .github/scripts/check-samples.sh "dotnet $PWD/KScriptApp/bin/Release/net11.0/KScript.dll"
 set -euo pipefail
 
 k="$1"
@@ -20,9 +20,13 @@ $k fmt --check libraries samples/scripts samples/xml samples/life-lab samples/ht
   samples/documents samples/queue-app samples/data samples/search samples/task-board samples/chat samples/types samples/programs "Example Sites/team"
 
 group "Run KScript tests"
-$k test samples/scripts samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/search samples/task-board samples/chat --compact --parallel
-# samples/programs hold time budgets: run them alone, so other workers don't slow them down.
-$k test samples/programs --compact
+# samples/scripts/tests/performance and samples/programs hold time budgets: run them alone, so other workers don't slow
+# them down. Every other test file under samples/scripts runs in parallel.
+scripts=()
+while IFS= read -r file; do scripts+=("$file"); done < <(find samples/scripts -path samples/scripts/tests/performance -prune \
+  -o -type f \( -name '*.test.kscript' -o -name '*.test.ks.xml' \) -print | sort)
+$k test "${scripts[@]}" samples/xml samples/life-lab samples/auth-app samples/queue-app samples/data samples/search samples/task-board samples/chat --compact --parallel
+$k test samples/scripts/tests/performance samples/programs --compact
 
 group "Run the data sample's migrations and seeder"
 $k db migrate --seed --project samples/data --no-ansi < /dev/null
