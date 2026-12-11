@@ -1023,6 +1023,7 @@
 "ImsEYMXMR8fsF3Q9Gr6Zgz":"<strong>要素を取り出す:</strong> <a href=\"#m-first\">first</a> · <a href=\"#m-last\">last</a> · <a href=\"#m-at\">at</a> · <a href=\"#m-find\">find</a> · <a href=\"#m-max\">max</a> · <a href=\"#m-min\">min</a> · <a href=\"#m-take\">take</a> · <a href=\"#m-skip\">skip</a> · <a href=\"#m-slice\">slice</a> · <a href=\"#m-take-while\">take_while</a> · <a href=\"#m-skip-while\">skip_while</a> · <a href=\"#m-pluck\">pluck</a>",
 "InXs6hD36HcuhxB4yBxAUU":"<a class=\"anchor\" href=\"#m-is-null\">#</a><code><span class=\"recv\">any</span>-&gt;<span class=\"name\">is_null</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../../reference/methods/bool.html\">bool</a></span>",
 "IoUTLtXGh6jWsDLpu8439b":"<a href=\"#m-cells\">-&gt;cells</a>",
+"IpZbGyLdC92lGMw0Y--NNO":"<code>-&gt;count()</code> はテキストの文字数を返します。ユーザー名が 3 文字以上必要な場合など、長さの制限を確認するのに使います。テキストの保存形式で数えるため、絵文字は 2 文字、肌の色付きの絵文字は 4 文字として数えます。読み手に見える文字数を数えるには、<a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code> を使います:",
 "IpepGCIfWrY5MNu-jNIZPB":"これらには <span class=\"f-xml\"><code>&lt;import package=\"KScript.Terminal\" /&gt;</code></span><span class=\"f-ks\"><code>import KScript.Terminal</code></span> が必要です。<a href=\"../../reference/terminal.html\">KScript.Terminal</a> を参照してください。",
 "IxCzcs_DolEFhkVGW2p4IH":"<a href=\"#m-bits\">->bits</a>",
 "IxSm8acVtziy68xti9VjQ_":"<code>-&gt;tree()</code> は、両方向のグラフのすべてのノードをつなげたまま最も安くなるエッジの集合、つまりすべての町を配線する最も安い方法を返します。エッジのコストはその数値か <code>by:</code> が示す値で、<code>largest</code> は代わりに最もコストの高いエッジを残します。",
