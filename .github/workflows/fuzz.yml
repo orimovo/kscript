@@ -1,0 +1,115 @@
+name: Fuzz
+
+# KScript's hand-rolled readers under libFuzzer, every night: the JSON reader (Values.ParseJson, with inputs padded so
+# PlainJsonReader's fast path reads them too) and LeanServer reading requests from bytes (KScript.Fuzz/FuzzTargets.cs).
+# Each target runs for MAX_SECONDS, starting from its seed corpus in KScript.Fuzz/corpus. A target fails only on a
+# crash, a hang (one input over TIMEOUT_SECONDS) or an exception other than the reader's own "invalid input" one; the
+# job then fails and uploads the input that did it as fuzz-crashes-<target> (run it again locally by passing that file
+# to libfuzzer-dotnet in place of the corpus folder: see KScript.Fuzz/Program.cs).
+#
+# How: SharpFuzz's tool instruments KScript.Core and KScript.Web (the code under test, nothing else) in the published
+# output, and libfuzzer-dotnet, built here from its source at a fixed commit, runs the published KScript.Fuzz with the
+# target's name. libFuzzer is Linux only; FuzzSmokeTests in KScript.Tests runs the same targets on every CI run without it.
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+    inputs:
+      max_seconds:
+        description: How long each target runs, in seconds
+        required: false
+        default: '600'
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  SHARPFUZZ_VERSION: '2.3.0'
+  # github.com/Metalnem/libfuzzer-dotnet at its v2025.05.02.0904 release.
+  LIBFUZZER_DOTNET_COMMIT: bd39d4e88d715ab460a929943645be2a186cde52
+  MAX_SECONDS: ${{ inputs.max_seconds || '600' }}
+  TIMEOUT_SECONDS: '10'
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ json, http ]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # The NuGet packages, from the cache ci-caches.yml keeps on master.
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      # The runner's clang has libFuzzer's runtime on most images; where it doesn't, its package is installed first.
+      - name: Build libfuzzer-dotnet
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/libfuzzer-dotnet.cc" \
+            "https://raw.githubusercontent.com/Metalnem/libfuzzer-dotnet/$LIBFUZZER_DOTNET_COMMIT/libfuzzer-dotnet.cc"
+          if ! clang -fsanitize=fuzzer "$RUNNER_TEMP/libfuzzer-dotnet.cc" -o "$RUNNER_TEMP/libfuzzer-dotnet"; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q "libclang-rt-$(clang -dumpversion | cut -d. -f1)-dev"
+            clang -fsanitize=fuzzer "$RUNNER_TEMP/libfuzzer-dotnet.cc" -o "$RUNNER_TEMP/libfuzzer-dotnet"
+          fi
+
+      - name: Build and instrument KScript.Fuzz
+        run: |
+          set -euo pipefail
+          dotnet tool install --global SharpFuzz.CommandLine --version "$SHARPFUZZ_VERSION"
+          dotnet publish KScript.Fuzz/KScript.Fuzz.csproj --configuration Release --output "$RUNNER_TEMP/fuzz"
+          for dll in KScript.Core.dll KScript.Web.dll; do
+            sharpfuzz "$RUNNER_TEMP/fuzz/$dll"
+          done
+
+      # libFuzzer adds the inputs that reach new code to the first folder, so it works on a copy of the seeds. It exits
+      # non-zero on a crash or a hang, which fails the job.
+      - name: Fuzz ${{ matrix.target }} for ${{ env.MAX_SECONDS }} seconds
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/crashes"
+          cp KScript.Fuzz/corpus/${{ matrix.target }}/* "$RUNNER_TEMP/corpus/"
+          "$RUNNER_TEMP/libfuzzer-dotnet" \
+            --target_path="$RUNNER_TEMP/fuzz/KScript.Fuzz" --target_arg=${{ matrix.target }} \
+            -max_total_time="$MAX_SECONDS" -timeout="$TIMEOUT_SECONDS" -rss_limit_mb=4096 \
+            -artifact_prefix="$RUNNER_TEMP/crashes/" -print_final_stats=1 \
+            "$RUNNER_TEMP/corpus"
+
+      - name: Upload the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fuzz-crashes-${{ matrix.target }}
+          path: ${{ runner.temp }}/crashes/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # The inputs it found, to add to KScript.Fuzz/corpus by hand when they reach code the seeds don't.
+      - name: Upload the corpus it grew
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fuzz-corpus-${{ matrix.target }}
+          path: ${{ runner.temp }}/corpus/
+          retention-days: 7
+          if-no-files-found: ignore

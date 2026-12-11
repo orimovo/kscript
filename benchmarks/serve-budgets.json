@@ -1,0 +1,17 @@
+{
+  "about": "Bytes kscript serve allocated per request (on every thread) for each page of benchmarks/web, served in production mode on one kept-alive connection. ServeBudgetTests fails CI when a request allocates over 1.25 times its bytes (plus 1 KB). Record again with: KSCRIPT_RECORD_BUDGETS=1 dotnet test KScript.Tests -c Release --filter ServeBudgetTests",
+  "routes": {
+    "text": {
+      "path": "/hello",
+      "bytes": 6061
+    },
+    "json": {
+      "path": "/api/users/42",
+      "bytes": 6629
+    },
+    "page": {
+      "path": "/page",
+      "bytes": 32149
+    }
+  }
+}

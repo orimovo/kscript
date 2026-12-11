@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Fuzz targets for KScript's hand-rolled readers, run nightly by .github/workflows/fuzz.yml under libFuzzer
+    (SharpFuzz + libfuzzer-dotnet, Linux only):
+
+      json  Values.ParseJson, short inputs as given and padded so PlainJsonReader's fast path engages.
+      http  LeanServer reading requests (head, Content-Length and chunked bodies) from bytes, with no socket.
+
+    A target fails only on a crash, a hang, or an exception other than the reader's own "invalid input" one
+    (KScriptException of type Json; BadHttpRequestException or a refusal status for HTTP).
+
+    How to run one locally on Linux: see Program.cs.
+
+    Without libFuzzer (any OS): FuzzSmokeTests in KScript.Tests feeds the seed corpus and a few thousand mutations of
+    it, from a fixed seed, through the same targets (FuzzTargets.cs, which it compiles in).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>KScript.Fuzz</RootNamespace>
+    <AssemblyName>KScript.Fuzz</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpFuzz" Version="2.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KScript.Core\KScript.Core.csproj" />
+    <ProjectReference Include="..\KScript.Web\KScript.Web.csproj" />
+  </ItemGroup>
+
+</Project>

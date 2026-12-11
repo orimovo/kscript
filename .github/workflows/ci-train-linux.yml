@@ -154,6 +154,16 @@ jobs:
           dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=normal"
           --filter "FullyQualifiedName~BuiltInBudgetTests"
 
+      # Bytes per request kscript serve allocates for benchmarks/web's pages (benchmarks/serve-budgets.json,
+      # KScript.Tests/ServeBudgetTests.cs), to 1.25x as above. A process of its own: it counts every thread's
+      # allocations, so nothing the built-ins' examples left running may share it.
+      - name: Check kscript serve's allocations per request
+        env:
+          KSCRIPT_CHECK_BUDGETS: '1'
+        run: >-
+          dotnet test KScript.Tests/bin/Release/net10.0/KScript.Tests.dll --logger "console;verbosity=normal"
+          --filter "FullyQualifiedName~ServeBudgetTests"
+
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
         if: failure()
