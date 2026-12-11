@@ -5,6 +5,9 @@ namespace KScript.Runtime
 {
     public static partial class Values
     {
+        /// <summary>The size from which the fast reader splits an array of rows between threads.</summary>
+        internal const int ParallelJsonRowsFrom = 1024 * 1024;
+
         // Large, compact ASCII documents can be read from their string without transcoding it
         // or decoding every field name. The ordinary JSON reader handles all other documents.
         private ref struct PlainJsonReader(string text)
@@ -16,13 +19,13 @@ namespace KScript.Runtime
             private List<object> smallItems;
             private ScriptMap.ListLiteral smallField;
 
-            public static bool TryRead(string text, out object result)
+            public static bool TryRead(string text, out object result, int rowsFrom = ParallelJsonRowsFrom)
             {
                 result = null;
                 if (text == null || text.Length < 4096 || text[0] is not ('[' or '{')
                     || text.Contains('\\') || text.AsSpan().ContainsAnyExceptInRange(' ', '~')) return false;
 
-                if (TryReadRows(text, out List<object> rows) is bool finished)
+                if (TryReadRows(text, rowsFrom, out List<object> rows) is bool finished)
                 {
                     result = rows;
                     return finished;
@@ -47,10 +50,10 @@ namespace KScript.Runtime
 
             // Each piece must parse as a complete sequence of top-level array items. A proposed
             // boundary inside quoted text or a nested value fails that check and the serial reader takes over.
-            private static bool? TryReadRows(string text, out List<object> rows)
+            private static bool? TryReadRows(string text, int rowsFrom, out List<object> rows)
             {
                 rows = null;
-                if (text.Length < 1024 * 1024 || text[0] != '[' || text[^1] != ']' || text[1] is not ('{' or '[')) return null;
+                if (text.Length < rowsFrom || text[0] != '[' || text[^1] != ']' || text[1] is not ('{' or '[')) return null;
                 int count = Math.Min(4, Environment.ProcessorCount);
                 if (count < 2 || Interlocked.CompareExchange(ref readingRows, 1, 0) != 0) return null;
                 try
