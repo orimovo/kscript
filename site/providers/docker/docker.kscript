@@ -393,10 +393,10 @@ type Docker extends Provider {
       -r "linux-$(dpkg --print-architecture | sed s/amd64/x64/)" \
       --self-contained -p:PublishAot=false'
     return [
-      'FROM mcr.microsoft.com/dotnet/sdk:10.0 AS kscript',
+      'FROM mcr.microsoft.com/dotnet/sdk:11.0 AS kscript',
       "RUN git clone --depth 1 --branch {$branch} https://github.com/orimovo/kscript /src",
       'WORKDIR /src',
-      "RUN {$publish}{$version_property} -o /opt/kscript/bin && ln -s KScript /opt/kscript/bin/kscript",
+      "RUN rm -f global.json && {$publish}{$version_property} -o /opt/kscript/bin && ln -s KScript /opt/kscript/bin/kscript",
       '',
     ]
   }
