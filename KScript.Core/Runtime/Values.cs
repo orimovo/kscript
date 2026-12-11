@@ -161,7 +161,8 @@ namespace KScript.Runtime
                 using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
                 return FromJson(doc.RootElement);
             }
-            catch (JsonException ex)
+            // A document holds a lone surrogate escape (such as "\ud800") until its text is asked for, which then fails.
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
             {
                 throw new KScriptException($"Not valid JSON: {ex.Message}", ErrorTypes.Json);
             }

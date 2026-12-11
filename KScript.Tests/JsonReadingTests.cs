@@ -138,4 +138,15 @@ public class JsonReadingTests
         Assert.Equal(expected.GetType(), actual?.GetType());
         Assert.Equal(expected.Message, actual.Message);
     }
+
+    [Theory]
+    [InlineData("[\"\\ud800\"]")]
+    [InlineData("{\"\\udc00\": 1}")]
+    [InlineData("[\"\\ud800\\u0041\", 1,]")]
+    public void RefusesLoneSurrogateEscapesAsJsonErrors(string text)
+    {
+        var error = Assert.Throws<KScriptException>(() => Values.ParseJson(text));
+        Assert.Equal(ErrorTypes.Json, error.Type);
+        Assert.False(Values.TryReadStrictJson(text, out _));
+    }
 }
