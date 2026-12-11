@@ -772,7 +772,8 @@ namespace KScript.Runtime
             return (ulong)n < (ulong)known.Length ? known[n] ?? KnowWhole(known, n) : null;
         }
 
-        private static string KnowWhole(string[] known, long n) => known[n] = n.ToString(CultureInfo.InvariantCulture);
+        // An unsigned integer's default decimal format is plain ASCII digits in every culture.
+        private static string KnowWhole(string[] known, long n) => known[n] = ((ulong)n).ToString();
 
         /// <summary>Rewrites a number .NET wrote with an exponent (1.5E-07, 1E+20) as plain digits (0.00000015).</summary>
         private static string Plain(string text)

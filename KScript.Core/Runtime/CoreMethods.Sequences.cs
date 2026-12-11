@@ -18,7 +18,7 @@ namespace KScript.Runtime
         private static partial Regex BlankLines { get; }
 
         private static IEnumerable<object> NumbersIn(string text) =>
-            NumberInText.Matches(text).Select(m => WholeNumbers.TryParseBig(m.Value, out object big) ? big : double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture));
+            NumberInText.Matches(text).Select(m => WholeNumbers.ParseLiteral(m.Value));
 
         private static IEnumerable<object> NumbersIn(List<object> items)
         {

@@ -114,7 +114,6 @@ namespace KScript.Runtime
             };
         }
 
-        /// <summary>Text of a whole number literal or a whole number in text, read exactly when it is past 2 to the power 53.</summary>
         /// <summary>
         /// Plain digits with an optional leading minus and at most 15 of them ('42', '-7'): the number, read with no
         /// parser. False for anything else, which the full readers take.
@@ -139,6 +138,14 @@ namespace KScript.Runtime
             return true;
         }
 
+        // A decimal integer up to 15 digits is exact in a double. Fractions and larger integers use their full readers.
+        internal static object ParseLiteral(string text)
+        {
+            if (TryParseSmall(text, out double small)) return small;
+            return TryParseBig(text, out object big) ? big : double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Text of a whole number literal or a whole number in text, read exactly when it is past 2 to the power 53.</summary>
         public static bool TryParseBig(string text, out object value)
         {
             value = null;

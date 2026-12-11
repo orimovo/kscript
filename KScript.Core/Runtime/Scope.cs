@@ -89,11 +89,20 @@ namespace KScript.Runtime
             return false;
         }
 
-        internal NumericList PeekNumbers(string name)
+        internal NumericList PeekNumbers(string name) => (PeekStored(name) as ScopeVariables.OwnedList)?.Numbers;
+
+        internal object PeekStored(string name)
         {
             for (Scope s = this; s != null; s = s.Parent)
-                if (s.vars.TryGetStored(name, out object stored)) return (stored as ScopeVariables.OwnedList)?.Numbers;
+                if (s.vars.TryGetStored(name, out object stored)) return stored;
             return null;
+        }
+
+        // Checking an unquoted argument's name must not hand out an unrelated list or string.
+        internal bool NamesType(string name)
+        {
+            object stored = PeekStored(name);
+            return (stored is FieldBinding field ? field.Value : stored) is IDeclaredType;
         }
 
         public bool Has(string name)
