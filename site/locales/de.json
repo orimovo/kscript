@@ -214,7 +214,7 @@
     "results": "Alle Ergebnisse des Laufs",
     "server": "Server",
     "memory": "Speicher",
-    "table_key": "Anfragen pro Sekunde, daneben die mittlere Antwortzeit und das 99. Perzentil. Der Speicher ist das, was alle Prozesse des Servers zusammen am Ende des Laufs belegten, darunter die Zahl der Prozesse: KScript ist ein Prozess, Node.js als Cluster startet einen Worker-Prozess pro Kern und dazu den Prozess, der sie startet. Je dunkler die Schattierung, desto besser der Wert in seiner Spalte: mehr Anfragen pro Sekunde, eine kürzere Zeit beim 99. Perzentil oder weniger Speicher.",
+    "table_key": "Anfragen pro Sekunde, daneben die mittlere Antwortzeit und das 99. Perzentil. Der Speicher ist das, was alle Prozesse des Servers zusammen am Ende des Laufs belegten, darunter die Zahl der Prozesse: KScript ist ein kleiner Supervisor und der Prozess der Website, den er startet, Node.js als Cluster startet einen Worker-Prozess pro Kern und dazu den Prozess, der sie startet. Je dunkler die Schattierung, desto besser der Wert in seiner Spalte: mehr Anfragen pro Sekunde, eine kürzere Zeit beim 99. Perzentil oder weniger Speicher.",
     "how": "So wurde er ausgeführt",
     "when": "Datum",
     "machine": "Maschine",

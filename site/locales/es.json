@@ -214,7 +214,7 @@
     "results": "Todos los resultados de la ejecución",
     "server": "Servidor",
     "memory": "Memoria",
-    "table_key": "Peticiones por segundo y, al lado, la mediana y el percentil 99 del tiempo de respuesta. La memoria es la que tenían todos los procesos del servidor juntos al final de la ejecución, con el número de procesos debajo: KScript es un solo proceso, mientras que Node.js en clúster ejecuta un proceso trabajador por núcleo más el que los inicia. Un sombreado más oscuro indica una cifra mejor en su columna: más peticiones por segundo, menor tiempo en el percentil 99 o menos memoria.",
+    "table_key": "Peticiones por segundo y, al lado, la mediana y el percentil 99 del tiempo de respuesta. La memoria es la que tenían todos los procesos del servidor juntos al final de la ejecución, con el número de procesos debajo: KScript es un pequeño supervisor más el proceso del sitio que este inicia, mientras que Node.js en clúster ejecuta un proceso trabajador por núcleo más el que los inicia. Un sombreado más oscuro indica una cifra mejor en su columna: más peticiones por segundo, menor tiempo en el percentil 99 o menos memoria.",
     "how": "Cómo se ejecutó",
     "when": "Fecha",
     "machine": "Máquina",
