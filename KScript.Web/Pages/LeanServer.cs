@@ -1030,6 +1030,17 @@ namespace KScript.Pages
                 return new BadHttpRequestException("Request body too large.", 413);
             }
 
+            /// <summary>
+            /// A chunked body that can't be read: refused, and the connection closed after, as RFC 9112 says. Where the
+            /// body ends is unknown, so reading on (to skip the rest of it) could take what follows as another request.
+            /// </summary>
+            private BadHttpRequestException BadChunk()
+            {
+                keepAlive = false;
+                refused = true;
+                return new BadHttpRequestException("Bad chunked request body.", 400);
+            }
+
             private async ValueTask<int> ReadChunkAsync(Memory<byte> destination, CancellationToken cancel)
             {
                 while (true)
@@ -1050,7 +1061,7 @@ namespace KScript.Pages
                     {
                         while (filled - consumed < 2)
                             if (await MoreAsync(cancel).ConfigureAwait(false) == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
-                        if (input[consumed] != '\r' || input[consumed + 1] != '\n') throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        if (input[consumed] != '\r' || input[consumed + 1] != '\n') throw BadChunk();
                         consumed += 2;
                         chunkCrlf = false;
                     }
@@ -1059,19 +1070,19 @@ namespace KScript.Pages
                     while ((lineEnd = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                     {
                         if (filled - consumed > 4096 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
-                            throw new BadHttpRequestException("Bad chunked request body.", 400);
+                            throw BadChunk();
                     }
                     ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
                     // A bare CR or LF (or any control character) in the line could end it for one reader and not
                     // for another: refused, as a proxy in front might frame the body differently.
-                    if (HasControl(sizeLine, allowTab: true)) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    if (HasControl(sizeLine, allowTab: true)) throw BadChunk();
                     int semicolon = sizeLine.IndexOf((byte)';');
                     ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
-                    if (digits.Length == 0 || digits.Length > 15) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    if (digits.Length == 0 || digits.Length > 15) throw BadChunk();
                     long size = 0;
                     foreach (byte b in digits)
                     {
-                        if (Hex(b) is not int digit) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        if (Hex(b) is not int digit) throw BadChunk();
                         size = size * 16 + digit;
                     }
                     consumed += lineEnd + 2;
@@ -1088,11 +1099,11 @@ namespace KScript.Pages
                         while ((end = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                         {
                             if (filled - consumed > MaxTrailerBytes || await MoreAsync(cancel).ConfigureAwait(false) == 0)
-                                throw new BadHttpRequestException("Bad chunked request body.", 400);
+                                throw BadChunk();
                         }
                         trailers += end + 2;
                         if (trailers > MaxTrailerBytes || HasControl(input.AsSpan(consumed, end), allowTab: true))
-                            throw new BadHttpRequestException("Bad chunked request body.", 400);
+                            throw BadChunk();
                         consumed += end + 2;
                         if (end == 0) break;
                     }
