@@ -1,0 +1,72 @@
+name: Windows x64 list regression repeat
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-windows-lists-*']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: CPU and desktop (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,     os: windows-2025,     target: win-x64,     ext: '.exe' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+      BASELINE: 9513b5ad6009cd988ab489048e9891eaf0407b48
+      BENCH_VERSION: 0.68.0
+      RID: ${{ matrix.rid }}
+      EXT: ${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cpu-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+
+      - name: Check pinned runtimes and publish the release entry point
+        run: |
+          test "$(node --version | tr -d '\r')" = v24.17.0
+          test "$(python --version | tr -d '\r')" = 'Python 3.15.2'
+          test "$(dotnet --version | tr -d '\r')" = 10.0.405
+          test "$BENCH_VERSION" = "$(tr -d '\r\n' < VERSION)"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$BENCH_VERSION" -o cpu-lean
+
+      - name: Publish the paired baseline on this runner
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/cpu-baseline-src" "$BASELINE"
+          cd "$RUNNER_TEMP/cpu-baseline-src"
+          test "$BENCH_VERSION" = "$(tr -d '\r\n' < VERSION)"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$BENCH_VERSION" -o "$GITHUB_WORKSPACE/cpu-baseline"
+
+      - name: Compare lists on the same host over 101 fresh launches per runtime
+        run: |
+          mkdir result
+          python benchmarks/run.py --kscript "kscript=./cpu-lean/KScriptLean$EXT" --kscript "baseline=./cpu-baseline/KScriptLean$EXT" --languages node --only lists --runs 101 --seed 26503 --resources --report result/lists.json | tee result/lists.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: win-list-recheck
+          path: result/
