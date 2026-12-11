@@ -1214,6 +1214,9 @@ namespace KScript.Runtime
             {
                 if (node is MarkupElement fn && IsFunctionDeclaration(module, fn))
                 {
+                    // Timed as the fn statement, as a type declaration is (it runs through ExecuteElement), so its
+                    // budget (benchmarks/budgets.json) still measures declaring a function.
+                    Timing.TimingFrame timing = Timing.Timings.Recorder?.EnterCall(Timing.TimingKind.Element, module.DefinitionOf(fn), Timing.TimingNames.Element);
                     try
                     {
                         string name = DeclareFunction(fn, scope, module).Name;
@@ -1227,6 +1230,10 @@ namespace KScript.Runtime
                     catch (KScriptException ex)
                     {
                         throw Located(ex, module, fn.Span.Start);
+                    }
+                    finally
+                    {
+                        timing?.Leave();
                     }
                 }
             }

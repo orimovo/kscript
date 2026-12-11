@@ -24,8 +24,12 @@ public class JsonConformanceTests(ITestOutputHelper output)
 
     private static readonly string Pad = string.Join(',', Enumerable.Repeat(PadRow, 4096 / PadRow.Length + 1));
 
-    // Long enough for the fast reader to split the rows between threads (1 MB and more).
-    private static readonly string ManyPadRows = string.Join(',', Enumerable.Repeat(PadRow, 1024 * 1024 / PadRow.Length + 1));
+    // The fast reader splits rows between threads from 1 MB; the padded cases lower that to RowsFrom, so every case is
+    // read through the split without reading a megabyte for each (which took most of ten seconds on a CI runner).
+    private const int RowsFrom = 16 * 1024;
+
+    // Long enough to be split at RowsFrom, and still far longer than the plain padding.
+    private static readonly string ManyPadRows = string.Join(',', Enumerable.Repeat(PadRow, 4 * RowsFrom / PadRow.Length + 1));
 
     private sealed record Case(string Name, char Kind, byte[] Bytes);
 
@@ -59,7 +63,7 @@ public class JsonConformanceTests(ITestOutputHelper output)
             bool fast = false;
             try
             {
-                fast = Values.TryReadPlainJson(text, out object plain);
+                fast = Values.TryReadPlainJson(text, out object plain, RowsFrom);
                 if (fast)
                 {
                     // The fast reader took it on: the ordinary reader must agree, value for value.
