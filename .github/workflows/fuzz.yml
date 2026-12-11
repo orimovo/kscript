@@ -51,7 +51,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       # The NuGet packages, from the cache ci-caches.yml keeps on master.
       - uses: actions/cache/restore@v5
