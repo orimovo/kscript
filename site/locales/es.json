@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Pruebas de rendimiento",
-      "title": "Rápido al servir, medido a la vista de todos",
-      "lede": "Peticiones por segundo para las mismas tres páginas, servidas por KScript, PHP y FastAPI en la misma máquina de {cores} núcleos. Una barra más larga significa más peticiones respondidas. Node.js se ejecutó en la misma prueba, y sus cifras están en los resultados completos.",
+      "title": "El más rápido en cada página que probamos",
+      "lede": "KScript respondió más peticiones por segundo que FastAPI, PHP y Node.js en las tres páginas, con los tiempos de respuesta más bajos en el percentil 99, en la misma máquina de {cores} núcleos. Una barra más larga es más peticiones respondidas. Node.js, como un solo proceso y en clúster, está en los resultados completos.",
       "page": {
         "hello": "Una respuesta de texto corta",
         "api": "Un pequeño objeto JSON creado a partir de la dirección",
