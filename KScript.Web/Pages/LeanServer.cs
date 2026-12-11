@@ -747,6 +747,9 @@ namespace KScript.Pages
 
             private string method, path, query, rawTarget, protocol;
 
+            // An absolute-form target's host and port (http://host:port/path), which stands for the Host header; else null.
+            private string authority;
+
             /// <summary>Reads a request line and its headers; 0, or the status to refuse it with.</summary>
             private int ParseHead(ReadOnlySpan<byte> head)
             {
@@ -766,7 +769,10 @@ namespace KScript.Pages
                 ReadOnlySpan<byte> version = line[(space + 1)..];
                 if (version.SequenceEqual("HTTP/1.1"u8)) { protocol = "HTTP/1.1"; http10 = false; }
                 else if (version.SequenceEqual("HTTP/1.0"u8)) { protocol = "HTTP/1.0"; http10 = true; }
-                else return version.StartsWith("HTTP/"u8) ? 505 : 400;
+                // 505 only for a well-formed version this server doesn't speak (HTTP/DIGIT.DIGIT, RFC 9112 2.3); anything
+                // else, such as a request line ended by a bare LF that runs on into the next line, is malformed.
+                else return version.Length == 8 && version.StartsWith("HTTP/"u8) && char.IsAsciiDigit((char)version[5])
+                            && version[6] == '.' && char.IsAsciiDigit((char)version[7]) ? 505 : 400;
                 if (!Target(target)) return 400;
                 isHead = ReferenceEquals(method, HttpMethods.Head);
 
@@ -829,14 +835,21 @@ namespace KScript.Pages
                 }
 
                 if (!http10 && !host) return 400;
+                // RFC 9112 3.2.2: with an absolute-form target, its host is the request's host and the Host header is
+                // ignored, so the site never sees a host other than the one the request was sent to.
+                if (authority != null) requestHeaders["Host"] = authority;
                 if (transferEncoding != null)
                 {
                     // Chunked must come last, and a request can't give both a length and chunks (request smuggling).
-                    string last = transferEncoding.Split(',')[^1].Trim();
-                    if (!last.Equals("chunked", StringComparison.OrdinalIgnoreCase) || contentLength != null) return 400;
+                    // Empty list elements are skipped (RFC 9110 5.6.1.2), so "chunked," ends in chunked.
+                    string[] codings = transferEncoding.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                    if (codings.Length == 0 || !codings[^1].Equals("chunked", StringComparison.OrdinalIgnoreCase) || contentLength != null) return 400;
                     chunkedRequest = true;
                 }
                 keepAlive = http10 ? connectionClose == false : connectionClose != true;
+                // RFC 9112 6.1: Transfer-Encoding on HTTP/1.0 means the framing is faulty, so the connection closes
+                // after this request even if asked to stay open (an HTTP/1.0 proxy in front would not read chunks).
+                if (http10 && chunkedRequest) keepAlive = false;
                 upgradable = upgradeWord && upgradeHeader && !http10 && !HasBody && ReferenceEquals(method, HttpMethods.Get);
                 return 0;
             }
@@ -887,8 +900,10 @@ namespace KScript.Pages
             /// </summary>
             private bool Target(ReadOnlySpan<byte> target)
             {
+                // No fragment either (RFC 9112 3.2): a client never sends one, and /public#/../admin would otherwise
+                // be read as /admin by this server but as /public by a proxy in front that drops the fragment.
                 foreach (byte b in target)
-                    if (b <= ' ' || b >= 0x7F) return false;
+                    if (b <= ' ' || b >= 0x7F || b == '#') return false;
                 rawTarget = Encoding.ASCII.GetString(target);
                 if (target.Length == 1 && target[0] == '*')
                 {
@@ -904,6 +919,10 @@ namespace KScript.Pages
                     if (scheme <= 0) return false;
                     ReadOnlySpan<byte> afterHost = target[(scheme + 3)..];
                     int slash = afterHost.IndexOfAny((byte)'/', (byte)'?');
+                    ReadOnlySpan<byte> targetHost = slash < 0 ? afterHost : afterHost[..slash];
+                    // An http URI's authority can't be empty (RFC 9110 4.2.1): http:///a names no host to stand for Host.
+                    if (targetHost.IsEmpty || !ValidHost(targetHost)) return false;
+                    authority = Encoding.ASCII.GetString(targetHost);
                     target = slash < 0 ? "/"u8 : afterHost[slash..];
                     if (target[0] == '?') return false;
                 }
@@ -922,14 +941,42 @@ namespace KScript.Pages
             /// </summary>
             internal static bool ValidHost(ReadOnlySpan<byte> host)
             {
-                foreach (byte b in host)
+                // uri-host [ ":" port ] (RFC 9112 3.2): a colon only inside a bracketed address or before the port,
+                // and the port digits alone.
+                ReadOnlySpan<byte> name = host, port = default;
+                bool bracketed = host.Length > 0 && host[0] == '[';
+                if (bracketed)
+                {
+                    int close = host.IndexOf((byte)']');
+                    if (close < 0) return false;
+                    name = host[1..close];
+                    ReadOnlySpan<byte> rest = host[(close + 1)..];
+                    if (rest.Length > 0)
+                    {
+                        if (rest[0] != ':') return false;
+                        port = rest[1..];
+                    }
+                }
+                else
+                {
+                    int colon = host.IndexOf((byte)':');
+                    if (colon >= 0)
+                    {
+                        name = host[..colon];
+                        port = host[(colon + 1)..];
+                    }
+                }
+                foreach (byte b in name)
                 {
                     bool ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
                               || b is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~' or (byte)'!' or (byte)'$' or (byte)'&'
                                   or (byte)'\'' or (byte)'(' or (byte)')' or (byte)'*' or (byte)'+' or (byte)',' or (byte)';'
-                                  or (byte)'=' or (byte)'%' or (byte)':' or (byte)'[' or (byte)']';
+                                  or (byte)'=' or (byte)'%'
+                              || bracketed && b == ':';
                     if (!ok) return false;
                 }
+                foreach (byte b in port)
+                    if (b < '0' || b > '9') return false;
                 return true;
             }
 
@@ -1016,6 +1063,7 @@ namespace KScript.Pages
                 requestHeaders.Clear();
                 http10 = expectContinue = sentContinue = chunkedRequest = false;
                 contentLength = null;
+                authority = null;
                 bodyRead = chunkLeft = 0;
                 chunkCrlf = chunksDone = bodyDone = false;
                 maxBodySize = 30_000_000;
@@ -1079,6 +1127,17 @@ namespace KScript.Pages
                 return new BadHttpRequestException("Request body too large.", 413);
             }
 
+            /// <summary>
+            /// A chunked body that can't be read: refused, and the connection closed after, as RFC 9112 says. Where the
+            /// body ends is unknown, so reading on (to skip the rest of it) could take what follows as another request.
+            /// </summary>
+            private BadHttpRequestException BadChunk()
+            {
+                keepAlive = false;
+                refused = true;
+                return new BadHttpRequestException("Bad chunked request body.", 400);
+            }
+
             private async ValueTask<int> ReadChunkAsync(Memory<byte> destination, CancellationToken cancel)
             {
                 while (true)
@@ -1099,7 +1158,7 @@ namespace KScript.Pages
                     {
                         while (filled - consumed < 2)
                             if (await MoreAsync(cancel).ConfigureAwait(false) == 0) throw new BadHttpRequestException("Unexpected end of request content.", 400);
-                        if (input[consumed] != '\r' || input[consumed + 1] != '\n') throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        if (input[consumed] != '\r' || input[consumed + 1] != '\n') throw BadChunk();
                         consumed += 2;
                         chunkCrlf = false;
                     }
@@ -1108,19 +1167,20 @@ namespace KScript.Pages
                     while ((lineEnd = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                     {
                         if (filled - consumed > 4096 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
-                            throw new BadHttpRequestException("Bad chunked request body.", 400);
+                            throw BadChunk();
                     }
                     ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
                     // A bare CR or LF (or any control character) in the line could end it for one reader and not
                     // for another: refused, as a proxy in front might frame the body differently.
-                    if (HasControl(sizeLine, allowTab: true)) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    if (HasControl(sizeLine, allowTab: true)) throw BadChunk();
                     int semicolon = sizeLine.IndexOf((byte)';');
-                    ReadOnlySpan<byte> digits = (semicolon < 0 ? sizeLine : sizeLine[..semicolon]).Trim(" \t"u8);
-                    if (digits.Length == 0 || digits.Length > 15) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                    // chunk-size is 1*HEXDIG with whitespace (BWS) only before an extension's semicolon (RFC 9112 7.1).
+                    ReadOnlySpan<byte> digits = semicolon < 0 ? sizeLine : sizeLine[..semicolon].TrimEnd(" \t"u8);
+                    if (digits.Length == 0 || digits.Length > 15) throw BadChunk();
                     long size = 0;
                     foreach (byte b in digits)
                     {
-                        if (Hex(b) is not int digit) throw new BadHttpRequestException("Bad chunked request body.", 400);
+                        if (Hex(b) is not int digit) throw BadChunk();
                         size = size * 16 + digit;
                     }
                     consumed += lineEnd + 2;
@@ -1137,11 +1197,11 @@ namespace KScript.Pages
                         while ((end = input.AsSpan(consumed, filled - consumed).IndexOf("\r\n"u8)) < 0)
                         {
                             if (filled - consumed > MaxTrailerBytes || await MoreAsync(cancel).ConfigureAwait(false) == 0)
-                                throw new BadHttpRequestException("Bad chunked request body.", 400);
+                                throw BadChunk();
                         }
                         trailers += end + 2;
                         if (trailers > MaxTrailerBytes || HasControl(input.AsSpan(consumed, end), allowTab: true))
-                            throw new BadHttpRequestException("Bad chunked request body.", 400);
+                            throw BadChunk();
                         consumed += end + 2;
                         if (end == 0) break;
                     }
