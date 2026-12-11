@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Benchmarks",
-      "title": "Schnell ausgeliefert, offen gemessen",
-      "lede": "Anfragen pro Sekunde für dieselben drei Seiten, ausgeliefert von KScript, PHP und FastAPI auf derselben Maschine mit {cores} Kernen. Ein längerer Balken bedeutet mehr beantwortete Anfragen. Node.js lief im selben Test mit; seine Zahlen stehen in den vollständigen Ergebnissen.",
+      "title": "Am schnellsten auf jeder getesteten Seite",
+      "lede": "KScript beantwortete auf allen drei Seiten mehr Anfragen pro Sekunde als FastAPI, PHP und Node.js, mit den kürzesten Antwortzeiten beim 99. Perzentil, auf derselben Maschine mit {cores} Kernen. Ein längerer Balken bedeutet mehr beantwortete Anfragen. Node.js, als ein Prozess und als Cluster, steht in den vollständigen Ergebnissen.",
       "page": {
         "hello": "Eine kurze Textantwort",
         "api": "Ein kleines JSON-Objekt, aus der Adresse gebaut",
