@@ -779,6 +779,8 @@ namespace KScript.Runtime
 
                 case MethodCallNode method:
                 {
+                    if (method.Name is "split" or "contains" && TextMethodChain.Source(method, out string transform, out string match) is VariableNode text
+                        && TextMethodChain.TryApply(this, ctx.Module, transform, match, scope.PeekStored(text.Name), 3, out object matched)) return matched;
                     if (method.Name is "join" or "count" && method.Target is VariableNode list
                         && scope.PeekStored(list.Name) is ScopeVariables.OwnedList { Texts: { } texts }
                         && RangeStrings.Call(method, out string separator, out string variable)
