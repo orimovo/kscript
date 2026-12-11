@@ -128,6 +128,46 @@ namespace KScript.Pages
 
         public IFeatureCollection Features { get; } = new FeatureCollection();
 
+        /// <summary>
+        /// Answers <paramref name="request"/> as the bytes one client sent on one plain connection before closing its
+        /// side, with no socket, and returns what the server sent back. Each read takes at most
+        /// <paramref name="readSize"/> bytes (0 for as many as fit), so a head or a chunk can arrive in pieces. For
+        /// KScript.Fuzz and the tests: an exception the connection would have swallowed (closing the connection) is
+        /// thrown instead, so a fuzzer sees it.
+        /// </summary>
+        internal static async Task<byte[]> AnswerInMemoryAsync<TContext>(IHttpApplication<TContext> application, ReadOnlyMemory<byte> request, int readSize = 0)
+            where TContext : notnull
+        {
+            var server = new LeanServer("127.0.0.1", 0);
+            var client = new MemoryClient(request, readSize);
+            var connection = new Connection<TContext>(server, null, 1, application, null, client);
+            await connection.RunAsync().ConfigureAwait(false);
+            if (client.Failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(client.Failure);
+            return client.Sent.WrittenSpan.ToArray();
+        }
+
+        /// <summary>The client of a connection answered in memory (<see cref="AnswerInMemoryAsync"/>): what it sends, and what it was sent.</summary>
+        private sealed class MemoryClient(ReadOnlyMemory<byte> request, int readSize)
+        {
+            private ReadOnlyMemory<byte> left = request;
+            public readonly ArrayBufferWriter<byte> Sent = new ArrayBufferWriter<byte>();
+            public Exception Failure;
+
+            public int Receive(Span<byte> into)
+            {
+                int count = Math.Min(left.Length, readSize > 0 ? Math.Min(readSize, into.Length) : into.Length);
+                left.Span[..count].CopyTo(into);
+                left = left[count..];
+                return count;
+            }
+
+            public int Send(ReadOnlySpan<byte> bytes)
+            {
+                Sent.Write(bytes);
+                return bytes.Length;
+            }
+        }
+
         public Task StartAsync<TContext>(IHttpApplication<TContext> application, CancellationToken cancellationToken) where TContext : notnull
         {
             bool[] ipv4Bound = new bool[2];
@@ -313,6 +353,9 @@ namespace KScript.Pages
             internal LeanLoop.Waiter Waiter;
             private readonly IHttpApplication<TContext> application;
 
+            // The client when the connection is answered in memory (AnswerInMemoryAsync), with no socket; otherwise null.
+            private readonly MemoryClient memory;
+
             // HTTPS: the certificate to answer with, then the TLS stream every read and write goes through. Null on a
             // plain connection, which calls the socket directly (the fast path).
             private readonly HttpsCertificates certificates;
@@ -375,8 +418,10 @@ namespace KScript.Pages
             // for the next request.
             private Task<int> watch;
 
-            public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application, HttpsCertificates certificates)
+            public Connection(LeanServer server, Socket socket, long id, IHttpApplication<TContext> application, HttpsCertificates certificates,
+                MemoryClient memory = null)
             {
+                this.memory = memory;
                 this.server = server;
                 this.socket = socket;
                 this.application = application;
@@ -386,10 +431,10 @@ namespace KScript.Pages
                 writer = new ResponseWriter(this);
                 responseStream = new ResponseStream(this);
                 requestBody = new RequestBody(this);
-                RemoteIpAddress = (socket.RemoteEndPoint as IPEndPoint)?.Address;
-                RemotePort = (socket.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
-                LocalIpAddress = (socket.LocalEndPoint as IPEndPoint)?.Address;
-                LocalPort = (socket.LocalEndPoint as IPEndPoint)?.Port ?? 0;
+                RemoteIpAddress = (socket?.RemoteEndPoint as IPEndPoint)?.Address;
+                RemotePort = (socket?.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
+                LocalIpAddress = (socket?.LocalEndPoint as IPEndPoint)?.Address;
+                LocalPort = (socket?.LocalEndPoint as IPEndPoint)?.Port ?? 0;
             }
 
             public TContext HostContext { get; set; }
@@ -401,7 +446,7 @@ namespace KScript.Pages
                 try { aborted?.Cancel(); } catch (ObjectDisposedException) { }
                 // Off the loop before the socket closes, so its number is never armed again once another socket has it.
                 Waiter?.Close();
-                try { socket.Dispose(); } catch { }
+                try { socket?.Dispose(); } catch { }
                 try { tls?.Dispose(); } catch { }
             }
 
@@ -418,7 +463,7 @@ namespace KScript.Pages
                     // TLS says goodbye first (close_notify), so the client knows the last response was whole.
                     try { await tls.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { }
                 }
-                try { socket.Shutdown(SocketShutdown.Send); } catch { }
+                try { socket?.Shutdown(SocketShutdown.Send); } catch { }
                 if (watch != null)
                 {
                     try { await Task.WhenAny(watch, Task.Delay(2000)).ConfigureAwait(false); } catch { }
@@ -476,9 +521,11 @@ namespace KScript.Pages
                     if (certificates == null || await HandshakeAsync().ConfigureAwait(false))
                         await LoopAsync().ConfigureAwait(false);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // A connection that failed is closed; the request that was being answered has had its answer.
+                    // A connection that failed is closed; the request that was being answered has had its answer. In
+                    // memory there is no client to fail, so the exception is a fault the caller should see.
+                    if (memory != null) memory.Failure = ex;
                 }
                 finally
                 {
@@ -595,10 +642,12 @@ namespace KScript.Pages
             }
 
             private ValueTask<int> SocketReceiveAsync(Memory<byte> into, CancellationToken cancel) =>
-                Waiter != null ? Waiter.ReceiveAsync(into, cancel) : socket.ReceiveAsync(into, SocketFlags.None, cancel);
+                memory != null ? new ValueTask<int>(memory.Receive(into.Span))
+                : Waiter != null ? Waiter.ReceiveAsync(into, cancel) : socket.ReceiveAsync(into, SocketFlags.None, cancel);
 
             private ValueTask<int> SocketSendAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel) =>
-                Waiter != null ? Waiter.SendAsync(bytes, cancel) : socket.SendAsync(bytes, SocketFlags.None, cancel);
+                memory != null ? new ValueTask<int>(memory.Send(bytes.Span))
+                : Waiter != null ? Waiter.SendAsync(bytes, cancel) : socket.SendAsync(bytes, SocketFlags.None, cancel);
 
             /// <summary>
             /// Answers the request: on this thread when it is a loop's and requests haven't been waiting lately,
