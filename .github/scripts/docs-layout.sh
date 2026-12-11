@@ -8,7 +8,7 @@
 # site/assets/docs-theme.ks.css: kscript serve hands it over once, and a plain file server then serves it, its
 # fonts and the docs, as nginx does on the server.
 #
-#   KSCRIPT="dotnet KScriptApp/bin/Release/net10.0/KScript.dll" .github/scripts/docs-layout.sh
+#   KSCRIPT="dotnet KScriptApp/bin/Release/net11.0/KScript.dll" .github/scripts/docs-layout.sh
 #
 # KSCRIPT is the command that runs kscript (default: kscript on the PATH). Needs python3, curl and docker, or set
 # DOCS_LAYOUT_NODE=node to run the check with a node that has the playwright package and its Chromium.
