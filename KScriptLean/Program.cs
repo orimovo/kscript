@@ -156,6 +156,11 @@ namespace KScript.Lean
                     // A package left out of this kscript, or a real mistake: kscript-full says which.
                     return null;
                 }
+                // A local script can import a package that the entry file never mentions.
+                // Check the resolved imports before any script runs, including imported scripts.
+                foreach (Module loaded in interpreter.LoadedModules)
+                    foreach (KScriptPackage package in loaded.Packages)
+                        if (!Packages.Contains(package.Name)) return null;
                 StrictTypes.Checker = checker;
                 return interpreter.Run(module);
             }
