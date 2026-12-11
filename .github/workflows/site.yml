@@ -64,7 +64,7 @@ jobs:
       # This checkout's kscript, as kscript on the PATH.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Build kscript
         run: .github/scripts/site-kscript.sh
 
@@ -168,7 +168,7 @@ jobs:
       # translates the docs.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Build kscript
         run: .github/scripts/site-kscript.sh
 
