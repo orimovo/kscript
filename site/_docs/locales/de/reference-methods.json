@@ -2793,6 +2793,7 @@
 "oJuIc0MaNhMbXuRfZUyqOo":"Text. Ein String, der eine Zahl enthält, kann auch Zahlen-Methoden verwenden.",
 "oMCDpOpYZLFmw4WFKp7PvH":"domain-Felder und -Methoden",
 "oNTicZKCu-E58YMik9D8RQ":"<code>order</code> <span class=\"opt\">optional</span>",
+"oNfyjgr0dLJ3u3Z9MiSz1h":"<code>-&gt;count()</code> liefert, wie viele Zeichen der Text hat. Verwende es, um eine Längenbegrenzung zu prüfen, etwa einen Benutzernamen, der mindestens 3 Zeichen haben muss. Es zählt, wie der Text gespeichert ist, daher zählt ein Emoji als zwei und ein Emoji mit Hautton als vier. Um die Zeichen zu zählen, die ein Leser sieht, verwende <a href=\"#m-chars\"><code>-&gt;chars()</code></a><code>-&gt;count()</code>:",
 "oP2x5JBh0faEuPAzmJ-x16":"<strong>Typisierte Graphen.</strong> <code>graph(of: City, edge: Road, directed)</code> wandelt jeden Knoten in <code>City</code> und den Wert jeder Kante in <code>Road</code> um, wie es eine typisierte Liste tut, und <code>directed</code> lässt die Kanten in eine Richtung gehen:",
 "oPLG3oKbd9DNChhVsjaN9C":"<a href=\"../../reference/methods/formatted_file.html\" aria-current=\"page\">formatted_file</a>",
 "oPNJPzTNDhNMEVmcHDL_cF":"<code>-&gt;is_empty()</code> ist wahr, wenn der Graph keine Knoten hat. Ein Graph, der von null aufgebaut wird, startet leer, daher ist dies die Prüfung, bevor du nach Pfaden oder Layouts fragst:",

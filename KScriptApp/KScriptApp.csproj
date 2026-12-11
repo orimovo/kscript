@@ -46,4 +46,13 @@
     <IlcArg Include="--runtimeopt:GCgen0size=2000000" />
   </ItemGroup>
 
+  <!--
+    Store initialized metadata in the image, as KScriptLean does, to avoid rebuilding it on every process launch.
+    On macOS arm64 it took a project script's start from about 18 ms to 14 ms and its peak memory from 53 MB to 28 MB,
+    for a binary 10 MB larger.
+  -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and ($(RuntimeIdentifier.StartsWith('osx-')) or '$(RuntimeIdentifier)' == 'linux-x64') and '$(IlcDehydrate)' == ''">
+    <IlcDehydrate>false</IlcDehydrate>
+  </PropertyGroup>
+
 </Project>
