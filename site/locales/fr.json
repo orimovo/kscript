@@ -241,7 +241,7 @@
     "platform": "Plateforme",
     "details": "Détails du test et résultats bruts",
     "scripts": "Scripts des benchmarks",
-    "build": "Compilation Native AOT {commit}, mesurée le {date}.",
+    "build": "Version testée {commit}, mesurée le {date}.",
     "home_link": "Voir les résultats des scripts"
   }
 }

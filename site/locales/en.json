@@ -241,7 +241,7 @@
     "platform": "Platform",
     "details": "Run details and raw results",
     "scripts": "Benchmark scripts",
-    "build": "Native AOT build {commit}, measured on {date}.",
+    "build": "Tested build {commit}, measured on {date}.",
     "home_link": "See script results"
   }
 }

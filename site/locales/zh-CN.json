@@ -241,7 +241,7 @@
     "platform": "平台",
     "details": "运行详情和原始结果",
     "scripts": "基准测试脚本",
-    "build": "Native AOT 构建版本为 {commit}，测量日期为 {date}。",
+    "build": "测试的构建版本为 {commit}，测量日期为 {date}。",
     "home_link": "查看脚本测试结果"
   }
 }

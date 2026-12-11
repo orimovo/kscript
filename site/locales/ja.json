@@ -241,7 +241,7 @@
     "platform": "プラットフォーム",
     "details": "実行の詳細と生データ",
     "scripts": "ベンチマーク用スクリプト",
-    "build": "Native AOT ビルド {commit}（測定日：{date}）。",
+    "build": "測定したビルドは {commit}、測定日は {date} です。",
     "home_link": "スクリプトの結果を見る"
   }
 }

@@ -241,7 +241,7 @@
     "platform": "플랫폼",
     "details": "실행 세부 정보 및 원시 결과",
     "scripts": "벤치마크 스크립트",
-    "build": "Native AOT 빌드 {commit}의 측정일은 {date}입니다.",
+    "build": "테스트한 빌드는 {commit}이며 측정일은 {date}입니다.",
     "home_link": "스크립트 결과 보기"
   }
 }

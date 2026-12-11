@@ -215,7 +215,7 @@
     "platform": "Piattaforma",
     "details": "Dettagli della prova e risultati grezzi",
     "scripts": "Script dei benchmark",
-    "build": "Build Native AOT {commit}, misurata il {date}.",
+    "build": "Build testata {commit}, misurata il {date}.",
     "home_link": "Vedi i risultati degli script"
   }
 }

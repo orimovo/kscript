@@ -241,7 +241,7 @@
     "platform": "Plattform",
     "details": "Details zum Testlauf und Rohdaten",
     "scripts": "Benchmark-Skripte",
-    "build": "Native AOT-Build {commit}, gemessen am {date}.",
+    "build": "Getesteter Build {commit}, gemessen am {date}.",
     "home_link": "Skriptergebnisse ansehen"
   }
 }

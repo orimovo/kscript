@@ -241,7 +241,7 @@
     "platform": "Plataforma",
     "details": "Detalles de la prueba y resultados sin procesar",
     "scripts": "Scripts de las pruebas",
-    "build": "Compilación Native AOT {commit}, medida el {date}.",
+    "build": "Compilación probada {commit}, medida el {date}.",
     "home_link": "Ver los resultados de los scripts"
   }
 }
