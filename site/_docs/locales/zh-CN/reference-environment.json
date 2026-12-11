@@ -38,6 +38,7 @@
 "Epd5wl0SEEDoCIfYRlx1M1":"<a href=\"#installing-and-updating\">安装与更新</a>",
 "EqKB66NeuCm-VbGxSj8ZpT":"未设置时：已发布的KScript源代码。",
 "FIqLuKLPc1rcpDW5kSEWjV":"设为 <code>1</code> 时，会以通用方式运行数字区间循环，不使用让数字保持未装箱状态的类型化语句，用于检查类型化循环是否改变了脚本的行为。详见<a href=\"../guide/language.html\">语言</a>。",
+"FmykEPtslnQWggiEhhMcnq":"未设置此变量时，在 x64 Linux 和 Intel Mac 的 macOS 上，相互调用的数值函数和累加数值的循环可以作为原生代码运行。",
 "FvaNeB0mvBx9Afo2BuMk8V":"<a href=\"#env-kscript-switched\">KSCRIPT_SWITCHED</a>",
 "GEv3YRSoJB_mEEukYedNH6":"<a href=\"#env-kscript-serve-migrate\">KSCRIPT_SERVE_MIGRATE</a>",
 "GRdHeP89PKlnx9C9umz57k":"应用的密钥：<code>kscript serve</code>使用它为实时页面和组件签名，<code>@signed_url()</code>、<code>@encrypt()</code>和<code>@decrypt()</code>使用由它生成的密钥。请将其设为较长的随机值，以便已打开的页面、已签名的链接和加密值在重启后仍然有效，并且负载均衡器后的每台服务器都能接受它们。更多内容见<a href=\"../guide/components.html\">组件</a>。",
