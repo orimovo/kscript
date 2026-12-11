@@ -1,0 +1,92 @@
+name: Unix x64 cold startup comparison
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-unix-cold-*']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: CLI startup (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64,   os: ubuntu-24.04,     target: linux-x64,   ext: '' }
+          - { rid: osx-x64,     os: macos-15-intel,   target: mac-x64,     ext: '' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+      BASELINE: 525f334df6acc208ce0e57b06ddb4528f65846cd
+      BENCH_VERSION: 0.68.0
+      RID: ${{ matrix.rid }}
+      EXT: ${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cpu-dotnet
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build PHP CLI from the release tarball
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | shasum -a 256 -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+
+      - name: Publish the lean builds
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(php -n -r 'echo PHP_VERSION;')" = 8.3.37
+          test "$(dotnet --version | tr -d '\r')" = 10.0.405
+          test "$BENCH_VERSION" = "$(tr -d '\r\n' < VERSION)"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$BENCH_VERSION" -o cpu-lean
+
+      - name: Publish the paired baseline on this runner
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/cpu-baseline-src" "$BASELINE"
+          cd "$RUNNER_TEMP/cpu-baseline-src"
+          test "$BENCH_VERSION" = "$(tr -d '\r\n' < VERSION)"
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$BENCH_VERSION" -o "$GITHUB_WORKSPACE/cpu-baseline"
+
+      - name: Publish a size-optimized candidate
+        run: |
+          dotnet publish KScriptLean/KScriptLean.csproj -c Release -r "$RID" -p:PublishAot=true \
+            -p:DebugType=none -p:StripSymbols=true -p:Version="$BENCH_VERSION" -p:OptimizationPreference=Size -o cpu-size
+
+      - name: Compare 151 fresh processes and check all nine outputs
+        run: |
+          mkdir result
+          wc -c cpu-lean/KScriptLean cpu-baseline/KScriptLean cpu-size/KScriptLean > result/sizes.txt
+          python3 benchmarks/run.py --kscript kscript=./cpu-lean/KScriptLean --kscript baseline=./cpu-baseline/KScriptLean \
+            --kscript smaller=./cpu-size/KScriptLean --languages php --clean-php --only hello --runs 151 --seed 715031 \
+            --resources --report result/hello.json | tee result/hello.txt
+          python3 benchmarks/run.py --kscript kscript=./cpu-lean/KScriptLean --kscript baseline=./cpu-baseline/KScriptLean \
+            --kscript smaller=./cpu-size/KScriptLean --languages php --clean-php --runs 15 --seed 715031 \
+            --resources --report result/all.json | tee result/all.txt
+          cat result/hello.txt result/sizes.txt result/all.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: cold-${{ matrix.rid }}
+          path: result/

@@ -787,6 +787,10 @@ namespace KScript.Runtime
 
         private int RunOnItsThread(Module module) => OnRunThread(() => RunHere(module));
 
+        [System.Diagnostics.CodeAnalysis.FeatureSwitchDefinition("KScript.Core.IncludeCallerThreadHandoff")]
+        private static bool IncludeCallerThreadHandoff =>
+            !AppContext.TryGetSwitch("KScript.Core.IncludeCallerThreadHandoff", out bool enabled) || enabled;
+
         /// <summary>
         /// Does <paramref name="work"/> on a script thread: one with a large stack, while this thread runs any work it hands
         /// back with <see cref="InvokeOnStartingThread"/>. Already on one, it is done here.
@@ -801,7 +805,7 @@ namespace KScript.Runtime
             System.Runtime.ExceptionServices.ExceptionDispatchInfo failure = null;
             // The thread that called Run waits for the script, running any work the script hands it with
             // InvokeOnStartingThread (desktop windows must live on the process's first thread on macOS).
-            var queue = new System.Collections.Concurrent.BlockingCollection<Action>();
+            var queue = IncludeCallerThreadHandoff ? new System.Collections.Concurrent.BlockingCollection<Action>() : null;
             var thread = new Thread(() =>
             {
                 onRunThread = true;
@@ -812,11 +816,12 @@ namespace KScript.Runtime
                 {
                     onRunThread = false;
                     startingThread = null;
-                    queue.CompleteAdding();
+                    queue?.CompleteAdding();
                 }
             }, RunStackSize);
             thread.Start();
-            foreach (Action handed in queue.GetConsumingEnumerable()) handed();
+            if (queue != null)
+                foreach (Action handed in queue.GetConsumingEnumerable()) handed();
             thread.Join();
             failure?.Throw();
             return result;
