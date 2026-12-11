@@ -96,6 +96,18 @@ Commit the file: its diff shows every budget that moved. `KSCRIPT_CHECK_BUDGETS=
 
 The language's syntax is held to `budget(...)` blocks in [`samples/scripts/tests/performance/`](../samples/scripts/tests/performance) instead (see [Performance budgets](testing.md#performance-budgets)). `BudgetSyntaxTests` fails while any kind of expression, operator or flow statement runs in none of them, so new syntax comes with a budget too.
 
+`kscript serve` has a budget per request too: [`benchmarks/serve-budgets.json`](../benchmarks/serve-budgets.json) holds the bytes it allocates for each of `benchmarks/web`'s pages, and `ServeBudgetTests` checks them to 1.25 times (plus 1 KB) in `Budgets (linux)`. Record them again on Linux:
+
+```sh
+KSCRIPT_RECORD_BUDGETS=1 dotnet test KScript.Tests -c Release --filter ServeBudgetTests
+```
+
+### Fuzzing
+
+`KScript.Fuzz` holds libFuzzer targets for the JSON reader (`json`) and the HTTP server's request reading (`http`). [`fuzz.yml`](../.github/workflows/fuzz.yml) runs each for 10 minutes every night and uploads any input that crashed as `fuzz-crashes-<target>`. To reproduce one on Linux, follow the steps in `KScript.Fuzz/Program.cs` and pass the crash file in place of the corpus folder.
+
+On any system, `FuzzSmokeTests` runs the same targets on the seed corpus in `KScript.Fuzz/corpus` plus mutations from a fixed seed. `KSCRIPT_FUZZ_MUTATIONS=200000 KSCRIPT_FUZZ_SEED=<n>` runs a longer hunt. When you fix a crash, add its input to the corpus.
+
 ### CI jobs
 
 Every push to `master` and every pull request runs [the CI workflow](../.github/workflows/ci.yml), which restores, builds and tests the solution in Release mode, runs `samples/scripts/oldest.kscript`, checks the sample scripts with `kscript check`, checks their formatting with `kscript fmt --check` and runs their KScript tests with `kscript test`, on three platforms:
