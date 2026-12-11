@@ -847,8 +847,10 @@ namespace KScript.Pages
             /// </summary>
             private bool Target(ReadOnlySpan<byte> target)
             {
+                // No fragment either (RFC 9112 3.2): a client never sends one, and /public#/../admin would otherwise
+                // be read as /admin by this server but as /public by a proxy in front that drops the fragment.
                 foreach (byte b in target)
-                    if (b <= ' ' || b >= 0x7F) return false;
+                    if (b <= ' ' || b >= 0x7F || b == '#') return false;
                 rawTarget = Encoding.ASCII.GetString(target);
                 if (target.Length == 1 && target[0] == '*')
                 {
