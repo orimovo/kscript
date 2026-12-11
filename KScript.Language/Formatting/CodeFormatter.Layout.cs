@@ -12,207 +12,304 @@ namespace KScript.Language.Formatting
     {
         #region Layout
 
+        /// <summary>What laying out a file carries from one line to the next.</summary>
+        private sealed class LayoutState
+        {
+            public LayoutState(string text, FormatOptions options)
+            {
+                Text = text;
+                Options = options;
+                S = Read(text);
+                LineColumns = new int[S.LineStarts.Count];
+                ChainBases = new int[S.LineStarts.Count];
+                StatementLines = new int[S.LineStarts.Count];
+                CarriedInBrackets = new bool[S.LineStarts.Count];
+            }
+
+            public string Text;
+            public FormatOptions Options;
+            public Scan S;
+            public StringBuilder Sb = new StringBuilder();
+            public List<(int Opener, int Line)> Stack = new List<(int, int)>();
+            public int BlankRun;
+            public bool WroteLine;
+            public bool PreviousOpened;
+            public int CommentDelta;
+            public int LastCodeLine = -1;
+            public int LastColumns;
+            /// <summary>The ``` block whose lines are being copied, moved by <see cref="BlockDelta"/> columns.</summary>
+            public StringBlock Block;
+            public int BlockColumns;
+            // The columns each line was written at, and the receiver indent a chain line (->, |>) on it or after it
+            // steps in from: a line's own indent, or for a chain line, the indent of the line its chain started on.
+            public int[] LineColumns;
+            public int[] ChainBases;
+            public int ChainBase;
+            // The line each code line's statement started on: a line carried on from the one before (after =>, an
+            // operator or a chain) belongs to the same statement as it.
+            public int[] StatementLines;
+            // Lines inside brackets that carry on the line before (key: cond\n  ? one\n  : other).
+            public bool[] CarriedInBrackets;
+            // The last line inside each bracket that carried on with an operator, by the bracket's opener.
+            public Dictionary<int, int> CarriedIn = new Dictionary<int, int>();
+            // The columns of the ? lines of the conditionals the statement has open, innermost last: a ? line right
+            // after another ? or : line starts a conditional inside it, one level in, and a : line lines up with its ?.
+            public List<int> QuestionColumns = new List<int>();
+        }
+
+        /// <summary>How one code line sits among the brackets open at its start.</summary>
+        private sealed class LineIndent
+        {
+            /// <summary>The brackets still open once the closers at the start of the line are taken off.</summary>
+            public List<(int Opener, int Line)> Effective;
+            public bool InBlock;
+            public bool Closes;
+            public int OpenerLine;
+            public bool ClosesKnown;
+            public int Indent;
+            public bool Chain;
+        }
+
         /// <summary>
         /// Re-indents every line by nesting, trims trailing spaces, collapses blank lines and ends the file with one
         /// new line. Lines inside strings and ignored regions are copied; a /* */ comment's lines move with its first.
         /// </summary>
         private static string Layout(string text, FormatOptions options)
         {
-            Scan s = Read(text);
-            StringBuilder sb = new StringBuilder();
-            List<(int Opener, int Line)> stack = new List<(int, int)>();
-            int blankRun = 0;
-            bool wroteLine = false;
-            bool previousOpened = false;
-            int commentDelta = 0;
-            int lastCodeLine = -1;
-            int lastColumns = 0;
-            StringBlock block = null; // the ``` block whose lines are being copied, moved by blockDelta columns
-            int blockDelta = 0;
-            // The columns each line was written at, and the receiver indent a chain line (->, |>) on it or after it
-            // steps in from: a line's own indent, or for a chain line, the indent of the line its chain started on.
-            int[] lineColumns = new int[s.LineStarts.Count];
-            int[] chainBases = new int[s.LineStarts.Count];
-            int chainBase = 0;
-            // The line each code line's statement started on: a line carried on from the one before (after =>, an
-            // operator or a chain) belongs to the same statement as it.
-            int[] statementLines = new int[s.LineStarts.Count];
-            // Lines inside brackets that carry on the line before (key: cond\n  ? one\n  : other).
-            bool[] carriedInBrackets = new bool[s.LineStarts.Count];
-            // The last line inside each bracket that carried on with an operator, by the bracket's opener.
-            var carriedIn = new Dictionary<int, int>();
-            // The columns of the ? lines of the conditionals the statement has open, innermost last: a ? line right
-            // after another ? or : line starts a conditional inside it, one level in, and a : line lines up with its ?.
-            var questionColumns = new List<int>();
-
-            for (int line = 0; line < s.LineStarts.Count; line++)
+            LayoutState st = new LayoutState(text, options);
+            for (int line = 0; line < st.S.LineStarts.Count; line++)
             {
-                int start = s.LineStarts[line];
-                int end = s.LineEnd(line);
-                string raw = text.Substring(start, end - start);
-                bool startsInString = start < text.Length && start > 0 && (s.States[start - 1] == State.Single || s.States[start - 1] == State.Double) && (s.States[start] == State.Single || s.States[start] == State.Double);
-                bool startsInComment = start > 0 && start < text.Length && s.States[start - 1] == State.BlockComment && s.States[start] == State.BlockComment && !IsCommentOpen(s, start);
-                bool verbatim = start < text.Length && s.Verbatim[start];
-                // After a \ that joins two lines of a string, the next line's indentation isn't part of the string.
-                bool joined = startsInString && !verbatim && s.Joined[start - 1] && options.Indent;
-                if (block != null && start >= block.End) block = null;
+                int start = st.S.LineStarts[line];
+                int end = st.S.LineEnd(line);
+                LayoutLine(st, line, start, end);
+                TrackBrackets(st, line, start, end);
+            }
+            return EndLayout(st);
+        }
 
-                // Closers at the start of the line.
-                int first = start;
-                while (first < end && (text[first] == ' ' || text[first] == '\t')) first++;
-                bool blank = first >= end;
+        private static void LayoutLine(LayoutState st, int line, int start, int end)
+        {
+            Scan s = st.S;
+            string text = st.Text;
+            FormatOptions options = st.Options;
+            string raw = text.Substring(start, end - start);
+            bool startsInString = start < text.Length && start > 0 && (s.States[start - 1] == State.Single || s.States[start - 1] == State.Double) && (s.States[start] == State.Single || s.States[start] == State.Double);
+            bool startsInComment = start > 0 && start < text.Length && s.States[start - 1] == State.BlockComment && s.States[start] == State.BlockComment && !IsCommentOpen(s, start);
+            bool verbatim = start < text.Length && s.Verbatim[start];
+            // After a \ that joins two lines of a string, the next line's indentation isn't part of the string.
+            bool joined = startsInString && !verbatim && s.Joined[start - 1] && options.Indent;
+            if (st.Block != null && start >= st.Block.End) st.Block = null;
 
-                if (joined)
+            // Closers at the start of the line.
+            int first = start;
+            while (first < end && (text[first] == ' ' || text[first] == '\t')) first++;
+            bool blank = first >= end;
+
+            if (joined) WriteJoinedLine(st, line, start, end, raw);
+            else if (verbatim || startsInString) WriteCopiedLine(st, line, start, raw, verbatim);
+            else if (blank && !startsInComment)
+            {
+                if (st.WroteLine) st.BlankRun++;
+            }
+            else WriteCodeLine(st, line, start, end, raw, first, startsInComment);
+        }
+
+        /// <summary>A line that carries on a string after a \: one level in from the line before.</summary>
+        private static void WriteJoinedLine(LayoutState st, int line, int start, int end, string raw)
+        {
+            Scan s = st.S;
+            FlushBlanks(st.Sb, ref st.BlankRun, st.Options);
+            string content = raw.TrimStart(' ', '\t');
+            bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !ClosesString(s, end - 1);
+            if (st.Options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
+            st.Sb.Append(Indent(st.LastColumns + st.Options.IndentSize, st.Options)).Append(content).Append('\n');
+            st.LineColumns[line] = st.LastColumns + st.Options.IndentSize;
+            st.ChainBases[line] = st.ChainBase;
+            st.WroteLine = true;
+            st.PreviousOpened = false;
+        }
+
+        /// <summary>A line inside a string or a verbatim region: copied, moved with its ``` block if it is in one.</summary>
+        private static void WriteCopiedLine(LayoutState st, int line, int start, string raw, bool verbatim)
+        {
+            FlushBlanks(st.Sb, ref st.BlankRun, st.Options);
+            string copied = st.Block != null && !verbatim && start > st.Block.Start ? Shift(raw, st.BlockColumns, st.Options) : raw;
+            st.Sb.Append(copied).Append('\n');
+            st.LineColumns[line] = Columns(copied, st.Options);
+            st.ChainBases[line] = st.ChainBase;
+            st.WroteLine = true;
+            st.PreviousOpened = false;
+        }
+
+        private static void WriteCodeLine(LayoutState st, int line, int start, int end, string raw, int first, bool startsInComment)
+        {
+            Scan s = st.S;
+            string text = st.Text;
+            FormatOptions options = st.Options;
+            int columns = startsInComment
+                ? Math.Max(0, Columns(raw, options) + st.CommentDelta)
+                : IndentCodeLine(st, line, start, end, raw, first);
+
+            if (st.PreviousOpened && options.CollapseBlankLines) st.BlankRun = 0;
+            if (options.CollapseBlankLines && !startsInComment && first < end && s.States[first] == State.Code && (text[first] == '}' || text[first] == ')' || text[first] == ']')) st.BlankRun = 0;
+            FlushBlanks(st.Sb, ref st.BlankRun, options);
+
+            string content = raw.Substring(first - start);
+            bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !(end - 1 >= 0 && ClosesString(s, end - 1));
+            if (options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
+            st.Sb.Append(Indent(columns, options)).Append(content).Append('\n');
+            st.LineColumns[line] = columns;
+            st.ChainBases[line] = st.ChainBase;
+            st.WroteLine = true;
+            if (!startsInComment) st.LastColumns = columns;
+            // A ``` block opened on this line moves with it: the closing fence sets the block's indentation.
+            st.Block = s.Blocks.FirstOrDefault(b => b.Start >= start && b.Start < end && b.End > end);
+            st.BlockColumns = st.Block != null ? BlockDelta(text, st.Block, columns - Columns(raw, options)) : 0;
+
+            if (!startsInComment || HasCode(s, start, end)) st.LastCodeLine = HasCode(s, start, end) ? line : st.LastCodeLine;
+            st.PreviousOpened = LastCodeChar(s, start, end) is int last && (text[last] == '{' || text[last] == '(' || text[last] == '[');
+        }
+
+        /// <summary>The column a code line (not in a comment) is written at, and what the lines after it need to know about it.</summary>
+        private static int IndentCodeLine(LayoutState st, int line, int start, int end, string raw, int first)
+        {
+            Scan s = st.S;
+            FormatOptions options = st.Options;
+            LineIndent li = MeasureIndent(st, first, end);
+            ApplyCarriedIndent(st, li, line, first);
+            ApplyTernaryIndent(st, li, first, end);
+            int columns = options.Indent ? li.Indent : Columns(raw, options);
+            var effective = li.Effective;
+            st.StatementLines[line] = li.ClosesKnown ? st.StatementLines[li.OpenerLine]
+                : st.LastCodeLine >= 0 && li.Indent > (effective.Count == 0 ? 0 : st.LineColumns[effective[effective.Count - 1].Line] + (li.InBlock ? options.IndentSize : 0))
+                    ? st.StatementLines[st.LastCodeLine] : line;
+            if (HasCode(s, start, end))
+            {
+                st.ChainBase = li.Chain ? st.ChainBase : li.ClosesKnown ? st.ChainBases[li.OpenerLine] : columns;
+            }
+            if (IsCommentOpenLine(s, first, end))
+            {
+                st.CommentDelta = columns - Columns(raw, options);
+            }
+            return columns;
+        }
+
+        /// <summary>The brackets open at the start of the line, and its indent from them before any carrying on.</summary>
+        private static LineIndent MeasureIndent(LayoutState st, int first, int end)
+        {
+            Scan s = st.S;
+            string text = st.Text;
+            List<(int Opener, int Line)> effective = new List<(int, int)>(st.Stack);
+            int p = first;
+            while (p < end && s.States[p] == State.Code && (text[p] == '}' || text[p] == ')' || text[p] == ']'))
+            {
+                if (s.Match[p] >= 0 && effective.Count > 0 && effective[effective.Count - 1].Opener == s.Match[p]) effective.RemoveAt(effective.Count - 1);
+                p++;
+                while (p < end && (text[p] == ' ' || text[p] == '\t')) p++;
+            }
+            bool inBlock = effective.Count == 0 || s.IsBlock[effective[effective.Count - 1].Opener];
+            bool closes = p > first;
+            // Inside brackets, one level past the line the innermost bracket was opened on; a line that
+            // starts by closing brackets lines up with the line that opened the first of them.
+            int openerLine = closes && s.Match[first] >= 0 ? st.Stack.FindLast(e => e.Opener == s.Match[first]).Line : -1;
+            bool closesKnown = closes && s.Match[first] >= 0 && st.Stack.Any(e => e.Opener == s.Match[first]);
+            int indent = closesKnown ? st.LineColumns[openerLine]
+                : effective.Count == 0 ? 0
+                : st.LineColumns[effective[effective.Count - 1].Line] + st.Options.IndentSize;
+            bool chain = !closes && st.LastCodeLine >= 0 && s.States[first] == State.Code && StartsWithChain(text, first);
+            return new LineIndent
+            {
+                Effective = effective, InBlock = inBlock, Closes = closes, OpenerLine = openerLine,
+                ClosesKnown = closesKnown, Indent = indent, Chain = chain,
+            };
+        }
+
+        /// <summary>A line that carries on the one before (a chain, a continuation, a body after =>, an operator) goes one level in.</summary>
+        private static void ApplyCarriedIndent(LayoutState st, LineIndent li, int line, int first)
+        {
+            Scan s = st.S;
+            string text = st.Text;
+            int lastCodeLine = st.LastCodeLine;
+            var effective = li.Effective;
+            if (li.Chain)
+            {
+                // A chained call goes one level past the line its receiver started on.
+                li.Indent = st.ChainBase + st.Options.IndentSize;
+            }
+            else if (li.InBlock && !li.Closes && lastCodeLine >= 0 && IsContinuation(s, lastCodeLine, first))
+            {
+                li.Indent += st.Options.IndentSize;
+            }
+            else if (!li.InBlock && !li.Closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
+            {
+                // Inside brackets, a callback's body broken after its => goes one level past the fn line:
+                // ->filter(\n  fn(item) =>\n    body\n).
+                li.Indent = st.LineColumns[lastCodeLine] + st.Options.IndentSize;
+            }
+            else if (!li.InBlock && !li.Closes && lastCodeLine > effective[effective.Count - 1].Line
+                && s.States[first] == State.Code && StartsWithContinuation(text, first) && !EndsWithComma(s, lastCodeLine))
+            {
+                // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
+                // level past the line it carries on, and the lines after it stay there.
+                // A line carried on after a chain that hangs off an earlier carried line lines up with
+                // that line, not one level past the chain: `and (0..9)\n  ->count() == 9\nand ...`.
+                int opener = effective[effective.Count - 1].Opener;
+                li.Indent = st.CarriedInBrackets[lastCodeLine] ? st.LineColumns[lastCodeLine]
+                    : st.CarriedIn.TryGetValue(opener, out int carried) && carried > effective[effective.Count - 1].Line
+                        && StartsWithChain(text, FirstCode(s, lastCodeLine)) ? st.LineColumns[carried]
+                    : st.LineColumns[lastCodeLine] + st.Options.IndentSize;
+                st.CarriedInBrackets[line] = true;
+                st.CarriedIn[opener] = line;
+            }
+        }
+
+        /// <summary>A ? line lines up one level in from a ? or : line before it; a : line lines up with its ?.</summary>
+        private static void ApplyTernaryIndent(LayoutState st, LineIndent li, int first, int end)
+        {
+            Scan s = st.S;
+            if (li.Closes || st.LastCodeLine < 0 || TernaryLine(s, first, end) is not char branch) return;
+            if (branch == '?')
+            {
+                if (TernaryLine(s, FirstCode(s, st.LastCodeLine), s.LineEnd(st.LastCodeLine)) != null) li.Indent = st.LineColumns[st.LastCodeLine] + st.Options.IndentSize;
+                else st.QuestionColumns.Clear();
+                st.QuestionColumns.Add(li.Indent);
+            }
+            else if (st.QuestionColumns.Count > 0)
+            {
+                li.Indent = st.QuestionColumns[st.QuestionColumns.Count - 1];
+                st.QuestionColumns.RemoveAt(st.QuestionColumns.Count - 1);
+            }
+        }
+
+        /// <summary>Brackets opened and closed on this line, for the lines after it.</summary>
+        private static void TrackBrackets(LayoutState st, int line, int start, int end)
+        {
+            Scan s = st.S;
+            string text = st.Text;
+            for (int i = start; i < end; i++)
+            {
+                if (s.States[i] != State.Code) continue;
+                char c = text[i];
+                if (c == '(' || c == '[' || c == '{')
                 {
-                    FlushBlanks(sb, ref blankRun, options);
-                    string content = raw.TrimStart(' ', '\t');
-                    bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !ClosesString(s, end - 1);
-                    if (options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
-                    sb.Append(Indent(lastColumns + options.IndentSize, options)).Append(content).Append('\n');
-                    lineColumns[line] = lastColumns + options.IndentSize;
-                    chainBases[line] = chainBase;
-                    wroteLine = true;
-                    previousOpened = false;
+                    // for x in $list->sort(by: fn(a) =>\n  body) {: the loop's block lines up with the for, not with
+                    // the line its { ended up on.
+                    st.Stack.Add((i, c == '{' && s.IsBlock[i] && OpensHeaderBlock(s, st.StatementLines[line], i) ? st.StatementLines[line] : line));
                 }
-                else if (verbatim || startsInString)
+                else if ((c == ')' || c == ']' || c == '}') && s.Match[i] >= 0)
                 {
-                    FlushBlanks(sb, ref blankRun, options);
-                    string copied = block != null && !verbatim && start > block.Start ? Shift(raw, blockDelta, options) : raw;
-                    sb.Append(copied).Append('\n');
-                    lineColumns[line] = Columns(copied, options);
-                    chainBases[line] = chainBase;
-                    wroteLine = true;
-                    previousOpened = false;
-                }
-                else if (blank && !startsInComment)
-                {
-                    if (wroteLine) blankRun++;
-                }
-                else
-                {
-                    int columns;
-                    if (startsInComment)
-                    {
-                        columns = Math.Max(0, Columns(raw, options) + commentDelta);
-                    }
-                    else
-                    {
-                        List<(int Opener, int Line)> effective = new List<(int, int)>(stack);
-                        int p = first;
-                        while (p < end && s.States[p] == State.Code && (text[p] == '}' || text[p] == ')' || text[p] == ']'))
-                        {
-                            if (s.Match[p] >= 0 && effective.Count > 0 && effective[effective.Count - 1].Opener == s.Match[p]) effective.RemoveAt(effective.Count - 1);
-                            p++;
-                            while (p < end && (text[p] == ' ' || text[p] == '\t')) p++;
-                        }
-                        bool inBlock = effective.Count == 0 || s.IsBlock[effective[effective.Count - 1].Opener];
-                        bool closes = p > first;
-                        // Inside brackets, one level past the line the innermost bracket was opened on; a line that
-                        // starts by closing brackets lines up with the line that opened the first of them.
-                        int openerLine = closes && s.Match[first] >= 0 ? stack.FindLast(e => e.Opener == s.Match[first]).Line : -1;
-                        bool closesKnown = closes && s.Match[first] >= 0 && stack.Any(e => e.Opener == s.Match[first]);
-                        int indent = closesKnown ? lineColumns[openerLine]
-                            : effective.Count == 0 ? 0
-                            : lineColumns[effective[effective.Count - 1].Line] + options.IndentSize;
-                        bool chain = !closes && lastCodeLine >= 0 && s.States[first] == State.Code && StartsWithChain(text, first);
-                        if (chain)
-                        {
-                            // A chained call goes one level past the line its receiver started on.
-                            indent = chainBase + options.IndentSize;
-                        }
-                        else if (inBlock && !closes && lastCodeLine >= 0 && IsContinuation(s, lastCodeLine, first))
-                        {
-                            indent += options.IndentSize;
-                        }
-                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
-                        {
-                            // Inside brackets, a callback's body broken after its => goes one level past the fn line:
-                            // ->filter(\n  fn(item) =>\n    body\n).
-                            indent = lineColumns[lastCodeLine] + options.IndentSize;
-                        }
-                        else if (!inBlock && !closes && lastCodeLine > effective[effective.Count - 1].Line
-                            && s.States[first] == State.Code && StartsWithContinuation(text, first) && !EndsWithComma(s, lastCodeLine))
-                        {
-                            // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
-                            // level past the line it carries on, and the lines after it stay there.
-                            // A line carried on after a chain that hangs off an earlier carried line lines up with
-                            // that line, not one level past the chain: `and (0..9)\n  ->count() == 9\nand ...`.
-                            int opener = effective[effective.Count - 1].Opener;
-                            indent = carriedInBrackets[lastCodeLine] ? lineColumns[lastCodeLine]
-                                : carriedIn.TryGetValue(opener, out int carried) && carried > effective[effective.Count - 1].Line
-                                    && StartsWithChain(text, FirstCode(s, lastCodeLine)) ? lineColumns[carried]
-                                : lineColumns[lastCodeLine] + options.IndentSize;
-                            carriedInBrackets[line] = true;
-                            carriedIn[opener] = line;
-                        }
-                        if (!closes && lastCodeLine >= 0 && TernaryLine(s, first, end) is char branch)
-                        {
-                            if (branch == '?')
-                            {
-                                if (TernaryLine(s, FirstCode(s, lastCodeLine), s.LineEnd(lastCodeLine)) != null) indent = lineColumns[lastCodeLine] + options.IndentSize;
-                                else questionColumns.Clear();
-                                questionColumns.Add(indent);
-                            }
-                            else if (questionColumns.Count > 0)
-                            {
-                                indent = questionColumns[questionColumns.Count - 1];
-                                questionColumns.RemoveAt(questionColumns.Count - 1);
-                            }
-                        }
-                        columns = options.Indent ? indent : Columns(raw, options);
-                        statementLines[line] = closesKnown ? statementLines[openerLine]
-                            : lastCodeLine >= 0 && indent > (effective.Count == 0 ? 0 : lineColumns[effective[effective.Count - 1].Line] + (inBlock ? options.IndentSize : 0))
-                                ? statementLines[lastCodeLine] : line;
-                        if (HasCode(s, start, end))
-                        {
-                            chainBase = chain ? chainBase : closesKnown ? chainBases[openerLine] : columns;
-                        }
-                        if (IsCommentOpenLine(s, first, end))
-                        {
-                            commentDelta = columns - Columns(raw, options);
-                        }
-                    }
-
-                    if (previousOpened && options.CollapseBlankLines) blankRun = 0;
-                    if (options.CollapseBlankLines && !startsInComment && first < end && s.States[first] == State.Code && (text[first] == '}' || text[first] == ')' || text[first] == ']')) blankRun = 0;
-                    FlushBlanks(sb, ref blankRun, options);
-
-                    string content = raw.Substring(first - start);
-                    bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !(end - 1 >= 0 && ClosesString(s, end - 1));
-                    if (options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
-                    sb.Append(Indent(columns, options)).Append(content).Append('\n');
-                    lineColumns[line] = columns;
-                    chainBases[line] = chainBase;
-                    wroteLine = true;
-                    if (!startsInComment) lastColumns = columns;
-                    // A ``` block opened on this line moves with it: the closing fence sets the block's indentation.
-                    block = s.Blocks.FirstOrDefault(b => b.Start >= start && b.Start < end && b.End > end);
-                    blockDelta = block != null ? BlockDelta(text, block, columns - Columns(raw, options)) : 0;
-
-                    if (!startsInComment || HasCode(s, start, end)) lastCodeLine = HasCode(s, start, end) ? line : lastCodeLine;
-                    previousOpened = LastCodeChar(s, start, end) is int last && (text[last] == '{' || text[last] == '(' || text[last] == '[');
-                }
-
-                // Brackets opened and closed on this line, for the lines after it.
-                for (int i = start; i < end; i++)
-                {
-                    if (s.States[i] != State.Code) continue;
-                    char c = text[i];
-                    if (c == '(' || c == '[' || c == '{')
-                    {
-                        // for x in $list->sort(by: fn(a) =>\n  body) {: the loop's block lines up with the for, not with
-                        // the line its { ended up on.
-                        stack.Add((i, c == '{' && s.IsBlock[i] && OpensHeaderBlock(s, statementLines[line], i) ? statementLines[line] : line));
-                    }
-                    else if ((c == ')' || c == ']' || c == '}') && s.Match[i] >= 0)
-                    {
-                        int at = stack.FindLastIndex(e => e.Opener == s.Match[i]);
-                        if (at >= 0) stack.RemoveRange(at, stack.Count - at);
-                    }
+                    int at = st.Stack.FindLastIndex(e => e.Opener == s.Match[i]);
+                    if (at >= 0) st.Stack.RemoveRange(at, st.Stack.Count - at);
                 }
             }
+        }
 
-            string result = sb.ToString();
+        /// <summary>The laid-out text, ended the way the options say.</summary>
+        private static string EndLayout(LayoutState st)
+        {
+            string text = st.Text;
+            FormatOptions options = st.Options;
+            string result = st.Sb.ToString();
             // The scan treats the text after the last '\n' as a line, so every line got a '\n': trim the end.
             int trimmed = result.Length;
             while (trimmed > 0 && (result[trimmed - 1] == '\n' || (options.TrimTrailingWhitespace && (result[trimmed - 1] == ' ' || result[trimmed - 1] == '\t')))) trimmed--;
