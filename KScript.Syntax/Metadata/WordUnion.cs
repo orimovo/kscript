@@ -56,7 +56,11 @@ namespace KScript.Metadata
 
         /// <summary>The words written as a union, with any word that names a built-in type quoted: <c>text|'json'|'markdown'</c>.</summary>
         public static string Write(IEnumerable<string> words) =>
-            string.Join("|", words.Select(w => KType.IsBuiltInName(w) || !IsWord(w) ? "'" + w + "'" : w));
+            Write(words, quoteAll: false);
+
+        // Quoting every member gives the same word union without loading the native-type catalog to choose spellings.
+        internal static string Write(IEnumerable<string> words, bool quoteAll) =>
+            string.Join("|", words.Select(w => quoteAll || KType.IsBuiltInName(w) || !IsWord(w) ? "'" + w + "'" : w));
 
         /// <summary>True for a bare word a union can hold: letters, digits, <c>_</c> and <c>-</c> (<c>author-year</c>, <c>set_null</c>).</summary>
         public static bool IsWord(string text) =>

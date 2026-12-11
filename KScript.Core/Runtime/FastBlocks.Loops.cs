@@ -1926,8 +1926,7 @@ namespace KScript.Runtime
             {
                 case LiteralNode { FenceTag: null, Kind: LiteralKind.Number } number:
                 {
-                    object n = number.Memo ??= WholeNumbers.TryParseBig(number.Value, out object big) ? big
-                        : double.Parse(number.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                    object n = number.Memo ??= WholeNumbers.ParseLiteral(number.Value);
                     if (n is not double d) throw NotFast.Instance;
                     long whole = (long)d;
                     return whole == d && Math.Abs(whole) <= WholeLimit && !(whole == 0 && double.IsNegative(d))

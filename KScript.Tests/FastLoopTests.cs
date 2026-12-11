@@ -38,6 +38,29 @@ public class FastLoopTests
         return interpreted;
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(97)]
+    [InlineData(132)]
+    [InlineData(138)]
+    [InlineData(140)]
+    [InlineData(145)]
+    [InlineData(500)]
+    public void CountingAndJoiningTextFromARangePreservesStepLimits(int maxSteps)
+    {
+        const string code = """
+            $rows = []
+            for i in 0..128 { $rows += ["{ $i }!{ $i }"] }
+            echo $rows->count()
+            $by = '|'
+            echo $rows->join($by)->count()
+            echo $rows->join()
+            """;
+        var expected = Run(code, Compilation.Scopes, maxSteps);
+        Assert.Equal(expected, Run(code, Compilation.Regions, maxSteps));
+        Assert.Equal(expected, Run(code, Compilation.Full, maxSteps));
+    }
+
     [Fact]
     public void NumberedKeysRespectMapOrderAndOrdinaryStringEquality()
     {
@@ -186,6 +209,54 @@ public class FastLoopTests
         Assert.Equal(scalar, Run(code, Compilation.Full, maxSteps));
         if (maxSteps == 5000) Assert.Equal(("17, 1100\n", (string)null), scalar);
         else Assert.StartsWith("Limit:", scalar.Error);
+    }
+
+    [Theory]
+    [InlineData(267)]
+    [InlineData(1034)]
+    [InlineData(1348)]
+    [InlineData(null)]
+    public void RepeatedTextAndShadowedLengthReadsRespectLoopBoundaries(int? maxSteps)
+    {
+        const string script = """
+            $piece = 'outside'
+            $text = ''
+            for i in 0..1300 {
+              $text += "{ $i % 251 }|"
+            }
+            $pieces = $text->split('|')
+            $total = 0
+            for piece in $pieces {
+              $total += $piece->count()
+            }
+            echo "{ $piece } { $total }"
+            """;
+        if (maxSteps == null) Assert.Equal(("outside 3295\n", (string)null), Same(script));
+        else
+        {
+            var scalar = Run(script, Compilation.Scopes, maxSteps);
+            Assert.StartsWith("Limit:", scalar.Error);
+            Assert.Equal(scalar, Run(script, Compilation.Regions, maxSteps));
+            Assert.Equal(scalar, Run(script, Compilation.Full, maxSteps));
+        }
+    }
+
+    [Fact]
+    public void ShadowedLengthReadsHonorMethodOverridesAndMixedLists()
+    {
+        var result = Same("""
+            extend string {
+              override fn count() => 21
+            }
+            $word = 'outside'
+            $words = ['a', [1, 2, 3], 'b']
+            $sum = 0
+            for word in $words {
+              $sum += $word->count()
+            }
+            echo "{ $word } { $sum }"
+            """);
+        Assert.Equal(("outside 45\n", (string)null), result);
     }
 
     [Fact]

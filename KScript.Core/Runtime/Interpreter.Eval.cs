@@ -696,7 +696,7 @@ namespace KScript.Runtime
                 case LiteralNode lit:
                     return lit.Kind switch
                     {
-                        LiteralKind.Number => lit.Memo ??= WholeNumbers.TryParseBig(lit.Value, out object big) ? big : double.Parse(lit.Value, NumberStyles.Float, CultureInfo.InvariantCulture),
+                        LiteralKind.Number => lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value),
                         LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
                         LiteralKind.Bool => lit.Value == "true",
                         LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),
@@ -779,6 +779,11 @@ namespace KScript.Runtime
 
                 case MethodCallNode method:
                 {
+                    if (method.Name is "join" or "count" && method.Target is VariableNode list
+                        && scope.PeekStored(list.Name) is ScopeVariables.OwnedList { Texts: { } texts }
+                        && RangeStrings.Call(method, out string separator, out string variable)
+                        && texts.TryCall(this, method, ctx, variable == null ? separator : scope.PeekStored(variable),
+                            1 + method.Arguments.Count, out object joined)) return joined;
                     if (NumericList.Source(method, out int receivers, out int callbacks) is VariableNode source && scope.PeekNumbers(source.Name) is NumericList numbers
                         && numbers.TryCall(this, method, ctx, receivers, receivers + callbacks, out object packedResult)) return packedResult;
                     object target = Evaluate(method.Target, scope, ctx);
@@ -1103,7 +1108,7 @@ namespace KScript.Runtime
                 negated = true;
             }
             if (node is IdentifierNode id && id.Name != "_" && !(ctx.Module != null && ctx.Module.Aliases.ContainsKey(id.Name))
-                && !(!negated && scope.TryGet(id.Name, out object value) && value is IDeclaredType)
+                && (negated || !scope.NamesType(id.Name))
                 && !(!negated && ErrorTypes.FindExact(id.Name, null) != null))
             {
                 return new BareWord(id.Name, negated, afterNamed) { IsIdentifier = !negated };

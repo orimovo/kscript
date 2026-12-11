@@ -51,6 +51,8 @@ namespace KScript.Runtime
         {
             public OwnedList(List<object> list) => storage = list;
             public OwnedList(NumericList numbers) => storage = numbers;
+            public OwnedList(RangeStrings texts) => storage = texts;
+            public RangeStrings Texts => Volatile.Read(ref storage) as RangeStrings;
 
             private object storage;
             public NumericList Numbers => Volatile.Read(ref storage) as NumericList;
@@ -62,6 +64,7 @@ namespace KScript.Runtime
                     lock (this)
                     {
                         if (storage is NumericList numbers) Volatile.Write(ref storage, numbers.Box());
+                        else if (storage is RangeStrings texts) Volatile.Write(ref storage, texts.Box());
                         return (List<object>)storage;
                     }
                 }
