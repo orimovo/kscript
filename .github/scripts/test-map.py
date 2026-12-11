@@ -28,8 +28,8 @@ import time
 import xml.etree.ElementTree as ET
 
 ASSEMBLIES = [
-    "KScript.Language.Tests/bin/Release/net10.0/KScript.Language.Tests.dll",
-    "KScript.Tests/bin/Release/net10.0/KScript.Tests.dll",
+    "KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll",
+    "KScript.Tests/bin/Release/net11.0/KScript.Tests.dll",
 ]
 
 

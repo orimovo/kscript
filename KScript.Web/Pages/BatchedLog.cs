@@ -33,6 +33,8 @@ namespace KScript.Pages
         private readonly System.Collections.Generic.List<Entry> pending = new();
         private readonly System.Collections.Generic.List<Entry> sorted = new();
         private readonly System.Collections.Generic.List<int> runs = new();
+        // Lines taken from the queues that were logged after this batch began, kept in time order for the next one.
+        private readonly System.Collections.Generic.List<Entry> carried = new();
 
         /// <summary>A queued line: written text, or a request whose line is made when the batch is written.</summary>
         private readonly record struct Entry(long At, string Text, string Time, string Method, string Path, string Query, long Took, int Status);
@@ -108,13 +110,22 @@ namespace KScript.Pages
         }
 
         /// <summary>Writes what is queued. One flush at a time; another caller returns at once.</summary>
-        public override void Flush()
+        public override void Flush() => Flush(all: false);
+
+        private void Flush(bool all)
         {
             if (Interlocked.Exchange(ref writing, 1) == 1) return;
             try
             {
+                // The queues are emptied one after another, so a line can land in one already emptied while a line
+                // logged after it lands in one not yet reached. Only lines logged before the batch began go now: a line
+                // the batch missed was queued after that, so every line logged after it is later too and waits with it.
+                long upTo = all ? long.MaxValue : System.Diagnostics.Stopwatch.GetTimestamp();
                 pending.Clear();
                 runs.Clear();
+                pending.AddRange(carried);
+                carried.Clear();
+                if (pending.Count > 0) runs.Add(pending.Count);
                 foreach (var queue in Volatile.Read(ref queued))
                 {
                     while (queue.TryDequeue(out Entry line)) pending.Add(line);
@@ -122,11 +133,15 @@ namespace KScript.Pages
                 }
                 if (pending.Count == 0) return;
                 System.Collections.Generic.List<Entry> lines = runs.Count == 1 ? pending : Merge();
+                int end = lines.Count;
+                while (end > 0 && lines[end - 1].At > upTo) end--;
+                for (int later = end; later < lines.Count; later++) carried.Add(lines[later]);
+                if (end == 0) return;
                 int next = 0;
-                while (next < lines.Count)
+                while (next < end)
                 {
                     // In pieces of about 16 KB, each one write.
-                    while (batch.Length < 16 * 1024 && next < lines.Count)
+                    while (batch.Length < 16 * 1024 && next < end)
                     {
                         Entry line = lines[next++];
                         if (line.Text != null) batch.Append(line.Text);
@@ -197,7 +212,7 @@ namespace KScript.Pages
                 writer.Join();
                 // Whatever came in last is written before the server stops.
                 Volatile.Write(ref writing, 0);
-                Flush();
+                Flush(all: true);
             }
         }
     }
