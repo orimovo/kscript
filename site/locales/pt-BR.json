@@ -160,8 +160,8 @@
     },
     "bench": {
       "kicker": "Benchmarks",
-      "title": "Rápido para servir, medido às claras",
-      "lede": "Requisições por segundo para as mesmas três páginas, servidas por KScript, PHP e FastAPI na mesma máquina de {cores} núcleos. Uma barra mais longa significa mais requisições respondidas. O Node.js rodou no mesmo teste, e os números dele estão nos resultados completos.",
+      "title": "O mais rápido em todas as páginas testadas",
+      "lede": "O KScript respondeu a mais requisições por segundo que FastAPI, PHP e Node.js nas três páginas, com os menores tempos de resposta no percentil 99, na mesma máquina de {cores} núcleos. Uma barra mais longa significa mais requisições respondidas. O Node.js, como um só processo e em cluster, está nos resultados completos.",
       "page": {
         "hello": "Uma resposta curta em texto",
         "api": "Um pequeno objeto JSON montado a partir do endereço",
@@ -214,7 +214,7 @@
     "results": "Todos os resultados da execução",
     "server": "Servidor",
     "memory": "Memória",
-    "table_key": "Requisições por segundo e, ao lado, a mediana e o percentil 99 do tempo de resposta. A memória é a que todos os processos do servidor ocupavam juntos no fim da execução, com o número de processos abaixo: o KScript é um só processo, enquanto o Node.js em cluster roda um processo worker por núcleo mais o que os inicia. Um tom mais escuro indica um número melhor na sua coluna: mais requisições por segundo, menor tempo no percentil 99 ou menos memória.",
+    "table_key": "Requisições por segundo e, ao lado, a mediana e o percentil 99 do tempo de resposta. A memória é a que todos os processos do servidor ocupavam juntos no fim da execução, com o número de processos abaixo: o KScript é um pequeno supervisor mais o processo do site que ele inicia, enquanto o Node.js em cluster roda um processo worker por núcleo mais o que os inicia. Um tom mais escuro indica um número melhor na sua coluna: mais requisições por segundo, menor tempo no percentil 99 ou menos memória.",
     "how": "Como foi executado",
     "when": "Data",
     "machine": "Máquina",
