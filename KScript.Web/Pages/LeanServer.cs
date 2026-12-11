@@ -698,6 +698,9 @@ namespace KScript.Pages
 
             private string method, path, query, rawTarget, protocol;
 
+            // An absolute-form target's host and port (http://host:port/path), which stands for the Host header; else null.
+            private string authority;
+
             /// <summary>Reads a request line and its headers; 0, or the status to refuse it with.</summary>
             private int ParseHead(ReadOnlySpan<byte> head)
             {
@@ -780,6 +783,9 @@ namespace KScript.Pages
                 }
 
                 if (!http10 && !host) return 400;
+                // RFC 9112 3.2.2: with an absolute-form target, its host is the request's host and the Host header is
+                // ignored, so the site never sees a host other than the one the request was sent to.
+                if (authority != null) requestHeaders["Host"] = authority;
                 if (transferEncoding != null)
                 {
                     // Chunked must come last, and a request can't give both a length and chunks (request smuggling).
@@ -858,6 +864,9 @@ namespace KScript.Pages
                     if (scheme <= 0) return false;
                     ReadOnlySpan<byte> afterHost = target[(scheme + 3)..];
                     int slash = afterHost.IndexOfAny((byte)'/', (byte)'?');
+                    ReadOnlySpan<byte> targetHost = slash < 0 ? afterHost : afterHost[..slash];
+                    if (!ValidHost(targetHost)) return false;
+                    authority = Encoding.ASCII.GetString(targetHost);
                     target = slash < 0 ? "/"u8 : afterHost[slash..];
                     if (target[0] == '?') return false;
                 }
@@ -998,6 +1007,7 @@ namespace KScript.Pages
                 requestHeaders.Clear();
                 http10 = expectContinue = sentContinue = chunkedRequest = false;
                 contentLength = null;
+                authority = null;
                 bodyRead = chunkLeft = 0;
                 chunkCrlf = chunksDone = bodyDone = false;
                 maxBodySize = 30_000_000;
