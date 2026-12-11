@@ -35,6 +35,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="KScript.Tests" />
     <InternalsVisibleTo Include="KScript.Language.Tests" />
+    <InternalsVisibleTo Include="KScript.Fuzz" />
   </ItemGroup>
 
   <ItemGroup>

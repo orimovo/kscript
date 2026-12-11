@@ -25,6 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The fuzz targets, for FuzzSmokeTests: KScript.Fuzz itself needs SharpFuzz and libFuzzer. -->
+    <Compile Include="..\KScript.Fuzz\FuzzTargets.cs" Link="Fuzz\FuzzTargets.cs" />
   </ItemGroup>
 
   <ItemGroup>
