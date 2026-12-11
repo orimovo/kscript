@@ -77,14 +77,15 @@ namespace KScript.Runtime
         /// The parts between each <paramref name="by"/>, as string.Split gives them, made straight into the list: a
         /// line split in a loop made an array of its parts and then a list of them.
         /// </summary>
-        internal static List<object> SplitItems(string text, string by)
+        internal static List<object> SplitItems(string value, string by, bool trim = false)
         {
+            ReadOnlySpan<char> text = trim ? value.AsSpan().Trim() : value.AsSpan();
             // As string.Split: no separator, or an empty one, leaves the text whole.
-            if (string.IsNullOrEmpty(by)) return new List<object>(1) { text };
+            if (string.IsNullOrEmpty(by)) return new List<object>(1) { text.Length == value.Length ? value : text.ToString() };
             // A long text's parts counted first, so the list is made once at its size: grown as it filled, each larger
             // array of a big list is a large object, and making one can start a collection of the whole heap.
-            var items = new List<object>(text.Length < 256 ? 4 : text.AsSpan().Count(by.AsSpan()) + 1);
-            int start = 0, at;
+            var items = new List<object>(text.Length < 256 ? 4 : text.Count(by.AsSpan()) + 1);
+            int start = 0, length;
             if (by.Length == 1 && items.Capacity >= 256)
             {
                 // Repeated words need only one string each. Keep the lookup local to this split and stop
@@ -92,9 +93,9 @@ namespace KScript.Runtime
                 var known = new (string Word, int Start, int Index)[256];
                 int matches = 0, nextCheck = 0;
                 char separator = by[0];
-                while ((at = text.IndexOf(separator, start)) >= 0)
+                while ((length = text[start..].IndexOf(separator)) >= 0)
                 {
-                    ReadOnlySpan<char> part = text.AsSpan(start, at - start);
+                    ReadOnlySpan<char> part = text.Slice(start, length);
                     int slot = string.GetHashCode(part, StringComparison.Ordinal) & (known.Length - 1);
                     var previous = known[slot];
                     string word = previous.Word;
@@ -107,41 +108,41 @@ namespace KScript.Runtime
                     else word = part.ToString();
                     known[slot] = (word, start, items.Count);
                     items.Add(word);
-                    start = at + 1;
+                    start += length + 1;
                     if (items.Count == 512 && matches < 64) break;
                 }
             }
             if (by.Length == 1)
             {
                 char separator = by[0];
-                while ((at = text.IndexOf(separator, start)) >= 0)
+                while ((length = text[start..].IndexOf(separator)) >= 0)
                 {
-                    items.Add(text.Substring(start, at - start));
-                    start = at + 1;
+                    items.Add(text.Slice(start, length).ToString());
+                    start += length + 1;
                 }
             }
             else
             {
-                while ((at = text.IndexOf(by, start, StringComparison.Ordinal)) >= 0)
+                while ((length = text[start..].IndexOf(by.AsSpan())) >= 0)
                 {
-                    items.Add(text.Substring(start, at - start));
-                    start = at + by.Length;
+                    items.Add(text.Slice(start, length).ToString());
+                    start += length + by.Length;
                 }
             }
-            items.Add(start == 0 ? text : text.Substring(start));
+            items.Add(start == 0 && text.Length == value.Length ? value : text[start..].ToString());
             return items;
         }
 
         // A matching token can begin a repeated run. Confirm the entire source span (including its
         // separator) before reusing the tokens already split. Skip ahead after an unsuccessful check
         // so nearly matching runs also take linear time.
-        private static bool CopyRepeatedParts(string text, List<object> items, int previous, int index, ref int start, ref int nextCheck)
+        private static bool CopyRepeatedParts(ReadOnlySpan<char> text, List<object> items, int previous, int index, ref int start, ref int nextCheck)
         {
             int width = start - previous;
             if (width > text.Length - start) return false;
-            ReadOnlySpan<char> earlier = text.AsSpan(previous, width);
+            ReadOnlySpan<char> earlier = text.Slice(previous, width);
             int after = start;
-            while (text.Length - after >= width && earlier.SequenceEqual(text.AsSpan(after, width))) after += width;
+            while (text.Length - after >= width && earlier.SequenceEqual(text.Slice(after, width))) after += width;
             if (after == start)
             {
                 nextCheck = start + width;
