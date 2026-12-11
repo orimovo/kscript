@@ -363,13 +363,6 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
     /// <summary>Cases where Kestrel itself answers the hidden request, so only LeanServer is held to never doing so.</summary>
     private static readonly HashSet<string> KestrelAnswersHidden = new() { "te.on-http-1.0-kept-alive" };
 
-    /// <summary>
-    /// Cases Kestrel answers differently from one .NET version to the next, so only LeanServer is held to anything:
-    /// Kestrel on .NET 10 takes a signed Content-Length (+5, -0) and, for +5, answers the request hidden after the
-    /// body; on .NET 11 it refuses them, as LeanServer does (RFC 9110 8.6: the length is 1*DIGIT).
-    /// </summary>
-    private static readonly HashSet<string> KestrelVaries = new() { "cl.plus-sign", "cl=+5", "cl=-0" };
-
     #endregion
 
     [Theory]
@@ -390,7 +383,6 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         Outcome kestrel = await servers.Send(servers.KestrelPort, raw);
         // Neither may ever answer a hidden request.
         Assert.False(lean.Paths.Contains("/smuggled"), "LeanServer answered a hidden request: " + lean);
-        if (KestrelVaries.Contains(name)) return;
         if (!KestrelAnswersHidden.Contains(name))
             Assert.False(kestrel.Paths.Contains("/smuggled"), "Kestrel answered a hidden request: " + kestrel);
         if (AllowedDifferences.ContainsKey(name))
@@ -406,7 +398,7 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
     [Fact]
     public void Every_allowed_difference_is_a_case_that_exists()
     {
-        foreach (string name in AllowedDifferences.Keys.Concat(KestrelVaries))
+        foreach (string name in AllowedDifferences.Keys)
             Assert.True(Corpus.ContainsKey(name) || Generated.ContainsKey(name), name);
     }
 
