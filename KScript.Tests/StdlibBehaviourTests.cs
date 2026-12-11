@@ -186,5 +186,7 @@ public class StdlibBehaviourTests
     [Theory]
     [InlineData("echo 5->clamp(10, 1)", "->clamp() needs min (10) to be at most max (1).")]
     [InlineData("echo 5->format('X')", "'X' isn't a number format.")]
+    [InlineData("echo 5->format('x')", "'x' isn't a number format.")]
+    [InlineData("echo 255->format('X4')", "'X4' isn't a number format.")]
     public void A_number_method_given_what_it_cannot_use_says_so_in_plain_words(string code, string expected) => Assert.Contains(expected, Fails(code));
 }
