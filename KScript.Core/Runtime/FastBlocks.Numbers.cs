@@ -85,8 +85,12 @@ namespace KScript.Runtime
 
             public double Eval(Interpreter interpreter, NumberCode body, ref NumberEnv env)
             {
-                long argument = BitConverter.DoubleToInt64Bits(env.Args[0]);
-                ref Entry e = ref entries[HashCode.Combine(argument) & (entries.Length - 1)];
+                double number = env.Args[0];
+                long argument = BitConverter.DoubleToInt64Bits(number);
+                // Whole numbers that fit in the table have distinct slots. Other keys keep their hash.
+                int index = (int)number;
+                if ((uint)index >= (uint)entries.Length || index != number) index = HashCode.Combine(argument);
+                ref Entry e = ref entries[index & (entries.Length - 1)];
                 int depth = env.Depth;
                 long before = interpreter.steps;
                 // Normal calls check the physical stack every eight levels. Run the body when its calls
