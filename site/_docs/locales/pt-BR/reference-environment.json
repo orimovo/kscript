@@ -79,6 +79,7 @@
 "TzwnwWYfIlj4lbKUoNLE2z":"Defina como <code>1</code> para executar loops sobre um intervalo de números pelo caminho geral, sem as instruções tipadas que mantêm seus números sem boxing, para verificar se o loop tipado muda o que um script faz. Mais em <a href=\"../guide/language.html\">A linguagem</a>.",
 "U-AqLJLWObEbQ7By80SIdt":"Quando não está definida: um bloco <code>budget</code> não mostra nada, a menos que falhe.",
 "U6baCm1JI4uO3LaCrB1mwa":"Quando não estiver definido: <code>orimovo/kscript</code>.",
+"Uq3pgZ3BV5xNQlSULtQiZW":"Quando a variável não está definida, no Linux x64 e no macOS com Intel, funções numéricas que chamam umas às outras e laços que somam números podem rodar como código nativo.",
 "V9gAWoxSUPVayl9eaDp4So":"Um token do GitHub que <code>kscript update</code> e <code>kscript ide install</code> enviam com suas requisições, para que não sejam limitadas como as requisições sem um, por exemplo em um runner de CI compartilhado. Mais em <a href=\"../guide/install.html\">Instalação e editores</a>.",
 "W7hQP4lojpCuCDVnvrQKEp":"Quando não está definida: as migrações ficam a cargo de <code>kscript db migrate</code>.",
 "WBFdd7xrCcOgxFWYu20zw-":"Quando não está definida: no Linux x64, funções numéricas que chamam umas às outras e laços que somam um número rodam como código nativo.",
