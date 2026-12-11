@@ -876,14 +876,42 @@ namespace KScript.Pages
             /// </summary>
             internal static bool ValidHost(ReadOnlySpan<byte> host)
             {
-                foreach (byte b in host)
+                // uri-host [ ":" port ] (RFC 9112 3.2): a colon only inside a bracketed address or before the port,
+                // and the port digits alone.
+                ReadOnlySpan<byte> name = host, port = default;
+                bool bracketed = host.Length > 0 && host[0] == '[';
+                if (bracketed)
+                {
+                    int close = host.IndexOf((byte)']');
+                    if (close < 0) return false;
+                    name = host[1..close];
+                    ReadOnlySpan<byte> rest = host[(close + 1)..];
+                    if (rest.Length > 0)
+                    {
+                        if (rest[0] != ':') return false;
+                        port = rest[1..];
+                    }
+                }
+                else
+                {
+                    int colon = host.IndexOf((byte)':');
+                    if (colon >= 0)
+                    {
+                        name = host[..colon];
+                        port = host[(colon + 1)..];
+                    }
+                }
+                foreach (byte b in name)
                 {
                     bool ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
                               || b is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~' or (byte)'!' or (byte)'$' or (byte)'&'
                                   or (byte)'\'' or (byte)'(' or (byte)')' or (byte)'*' or (byte)'+' or (byte)',' or (byte)';'
-                                  or (byte)'=' or (byte)'%' or (byte)':' or (byte)'[' or (byte)']';
+                                  or (byte)'=' or (byte)'%'
+                              || bracketed && b == ':';
                     if (!ok) return false;
                 }
+                foreach (byte b in port)
+                    if (b < '0' || b > '9') return false;
                 return true;
             }
 
