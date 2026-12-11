@@ -114,9 +114,16 @@ namespace KScript.Runtime
             }
         }
 
-        internal static bool TryReadStrictJson(string text, out object value)
+        internal static bool TryReadStrictJson(string text, out object value) =>
+            PlainJsonReader.TryRead(text, out value) || TryReadOrdinaryStrictJson(text, out value);
+
+        /// <summary>The fast reader for large plain documents on its own: false when it declines the text (see PlainJsonReader).</summary>
+        internal static bool TryReadPlainJson(string text, out object value) => PlainJsonReader.TryRead(text, out value);
+
+        /// <summary>Strict JSON through the ordinary reader alone, never the fast one, so tests can hold the two to the same answers.</summary>
+        internal static bool TryReadOrdinaryStrictJson(string text, out object value)
         {
-            if (PlainJsonReader.TryRead(text, out value)) return true;
+            value = null;
             try
             {
                 var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text ?? string.Empty));
