@@ -760,19 +760,31 @@ namespace KScript
         /// </summary>
         static KScript.Runtime.Timing.TimingRecorder StartTimings()
         {
-            DateTime? started = null;
-            try
-            {
-                started = System.Diagnostics.Process.GetCurrentProcess().StartTime;
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
-            {
-                // Some systems don't say when a process started: the timings then start now.
-            }
+            DateTime? started = ProcessStarted(() => System.Diagnostics.Process.GetCurrentProcess().StartTime);
             var recorder = new KScript.Runtime.Timing.TimingRecorder(started);
             KScript.Runtime.Timing.TimingReport.KScriptVersion = KScript.Updates.SelfUpdater.CurrentVersion;
             KScript.Runtime.Timing.Timings.Recorder = recorder;
             return recorder;
+        }
+
+        /// <summary>
+        /// When the process started, moved later by the time reading it took, or null when the system doesn't say.
+        /// Process.StartTime is local time, and the first local time loads the time zone (about 6 ms on macOS): only
+        /// --timings does that, so it isn't counted as part of starting kscript.
+        /// </summary>
+        internal static DateTime? ProcessStarted(Func<DateTime> readStart)
+        {
+            DateTime before = DateTime.UtcNow;
+            try
+            {
+                DateTime started = readStart().ToUniversalTime();
+                return started + (DateTime.UtcNow - before);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+            {
+                // Some systems don't say when a process started: the timings then start now.
+                return null;
+            }
         }
 
         /// <summary>Turns the recorder off, saves the timings file (when one was named) and prints the summary on stderr.</summary>
