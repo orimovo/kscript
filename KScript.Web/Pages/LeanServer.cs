@@ -788,6 +788,9 @@ namespace KScript.Pages
                     chunkedRequest = true;
                 }
                 keepAlive = http10 ? connectionClose == false : connectionClose != true;
+                // RFC 9112 6.1: Transfer-Encoding on HTTP/1.0 means the framing is faulty, so the connection closes
+                // after this request even if asked to stay open (an HTTP/1.0 proxy in front would not read chunks).
+                if (http10 && chunkedRequest) keepAlive = false;
                 upgradable = upgradeWord && upgradeHeader && !http10 && !HasBody && ReferenceEquals(method, HttpMethods.Get);
                 return 0;
             }
