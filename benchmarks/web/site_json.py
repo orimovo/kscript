@@ -81,7 +81,7 @@ def machine():
 
 def versions():
     return {
-        'wrk': version(r'wrk (\d[\w.]*)', output('wrk', '-v')),
+        'wrk': version(r'wrk (?:debian/)?(\d+\.\d+\.\d+)', output('wrk', '-v')),
         'node': version(r'v(\d[\w.]*)', output('node', '--version')),
         'php': version(r'PHP (\d[\w.]*)', output('php-fpm8.3', '-v')),
         'nginx': version(r'nginx/(\d[\w.]*)', output('nginx', '-v')),
