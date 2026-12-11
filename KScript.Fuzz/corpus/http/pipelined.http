@@ -1,0 +1,7 @@
+GET /a HTTP/1.1
+Host: x
+
+GET /b/../c/./d%20e HTTP/1.1
+Host: x
+Connection: close
+

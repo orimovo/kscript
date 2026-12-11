@@ -1,0 +1,6 @@
+OPTIONS * HTTP/1.1
+Host: x
+
+GET http://example.com/p?q HTTP/1.1
+Host: example.com
+
