@@ -3,14 +3,11 @@ name: Web benchmarks
 # Runs benchmarks/web/run.py against a released kscript on a GitHub-hosted Ubuntu 24.04 runner, and writes the
 # results into site/_data/benchmarks.json with benchmarks/web/site_json.py. The run's output and the updated file
 # are its artifact: copy the file into site/_data/ in a pull request and link the run there.
-# Run it by hand with a release, or by changing this file in a pull request (the newest release).
+# Run it by hand (Actions > Web benchmarks > Run workflow) with a release, or none for the newest.
 on:
   workflow_dispatch:
     inputs:
       version: { type: string, required: false, description: 'Release to measure, such as v0.68.0 (empty: the newest)' }
-  pull_request:
-    paths:
-      - '.github/workflows/web-benchmarks.yml'
 
 permissions:
   contents: read
