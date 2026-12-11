@@ -132,31 +132,7 @@ namespace KScript.Docs
 
             string path = PackageSlug(package);
             var page = new DocPage { Path = path, Title = package, Section = "Reference", Description = Catalog.Packages[package], Body = string.Empty };
-            var sb = new StringBuilder();
-            sb.Append($"<h1>{Html.H(package)}</h1><p class=\"lead\">{Html.Inline(Catalog.Packages[package])}</p>");
-            if (package == "KScript.Core")
-            {
-                sb.Append("<p>KScript.Core is the language itself. Every script and page has it, so there is nothing to import.</p>");
-            }
-            else
-            {
-                string root = elements.Select(ElementName).FirstOrDefault(n => n.StartsWith("KScript.", StringComparison.Ordinal));
-                sb.Append("<p>Import it at the top of a script:</p>");
-                sb.Append(Html.Code($"<import package=\"{package}\" />", "xml"));
-                if (root != null) sb.Append(Html.Dual($"<p>A file whose root element is <code>&lt;{Html.H(root)}&gt;</code> imports it for you.</p>",
-                    $"<p>A .kscript file names a package only in its import: write <code>{Html.H(root.Substring(8))} {{ }}</code>, never <code>{Html.H(root)} {{ }}</code>.</p>"));
-                var brings = Catalog.WithRequired(package).Skip(1).ToList();
-                if (brings.Count > 0) sb.Append($"<p>It brings {string.Join(", ", brings.Select(b => $"<a href=\"{PackageSlug(b)}\">{Html.H(b)}</a>"))} with it.</p>");
-                if (!CanRun(package) && Playground.Unavailable.TryGetValue(package, out string why))
-                    sb.Append($"<p class=\"note\">{Html.H(package)} {Html.H(why)}, so its examples can't run inside the docs. Copy one into a <code>.ks.xml</code> file and run it with <code>kscript</code>.</p>");
-            }
-
-            sb.Append("<div class=\"summary\">");
-            if (elements.Count > 0) sb.Append($"<a href=\"#elements\">{elements.Count} {Html.Dual("element" + (elements.Count == 1 ? "" : "s"), "statement" + (elements.Count == 1 ? "" : "s"))}</a>");
-            if (commands.Count > 0) sb.Append($"<a href=\"#commands\">{commands.Count} command{(commands.Count == 1 ? "" : "s")}</a>");
-            if (methods.Count > 0) sb.Append($"<a href=\"#methods\">{methods.Count} method{(methods.Count == 1 ? "" : "s")}</a>");
-            if (variables.Count > 0) sb.Append($"<a href=\"#variables\">{variables.Count} variable{(variables.Count == 1 ? "" : "s")}</a>");
-            sb.Append("</div>");
+            var sb = PackagePageIntro(package, elements, commands, methods, variables);
 
             if (elements.Count > 0)
             {
@@ -217,6 +193,37 @@ namespace KScript.Docs
             Add(page);
         }
 
+        /// <summary>The top of a package page: its title, how to import it, and the summary links to its sections.</summary>
+        private StringBuilder PackagePageIntro(string package, List<ElementInfo> elements, List<CallableInfo> commands, List<CallableInfo> methods, List<KeyValuePair<string, (string Type, string Description)>> variables)
+        {
+            var sb = new StringBuilder();
+            sb.Append($"<h1>{Html.H(package)}</h1><p class=\"lead\">{Html.Inline(Catalog.Packages[package])}</p>");
+            if (package == "KScript.Core")
+            {
+                sb.Append("<p>KScript.Core is the language itself. Every script and page has it, so there is nothing to import.</p>");
+            }
+            else
+            {
+                string root = elements.Select(ElementName).FirstOrDefault(n => n.StartsWith("KScript.", StringComparison.Ordinal));
+                sb.Append("<p>Import it at the top of a script:</p>");
+                sb.Append(Html.Code($"<import package=\"{package}\" />", "xml"));
+                if (root != null) sb.Append(Html.Dual($"<p>A file whose root element is <code>&lt;{Html.H(root)}&gt;</code> imports it for you.</p>",
+                    $"<p>A .kscript file names a package only in its import: write <code>{Html.H(root.Substring(8))} {{ }}</code>, never <code>{Html.H(root)} {{ }}</code>.</p>"));
+                var brings = Catalog.WithRequired(package).Skip(1).ToList();
+                if (brings.Count > 0) sb.Append($"<p>It brings {string.Join(", ", brings.Select(b => $"<a href=\"{PackageSlug(b)}\">{Html.H(b)}</a>"))} with it.</p>");
+                if (!CanRun(package) && Playground.Unavailable.TryGetValue(package, out string why))
+                    sb.Append($"<p class=\"note\">{Html.H(package)} {Html.H(why)}, so its examples can't run inside the docs. Copy one into a <code>.ks.xml</code> file and run it with <code>kscript</code>.</p>");
+            }
+
+            sb.Append("<div class=\"summary\">");
+            if (elements.Count > 0) sb.Append($"<a href=\"#elements\">{elements.Count} {Html.Dual("element" + (elements.Count == 1 ? "" : "s"), "statement" + (elements.Count == 1 ? "" : "s"))}</a>");
+            if (commands.Count > 0) sb.Append($"<a href=\"#commands\">{commands.Count} command{(commands.Count == 1 ? "" : "s")}</a>");
+            if (methods.Count > 0) sb.Append($"<a href=\"#methods\">{methods.Count} method{(methods.Count == 1 ? "" : "s")}</a>");
+            if (variables.Count > 0) sb.Append($"<a href=\"#variables\">{variables.Count} variable{(variables.Count == 1 ? "" : "s")}</a>");
+            sb.Append("</div>");
+            return sb;
+        }
+
         private void AddTypePage(string type)
         {
             var methods = ReferenceMethods(type).ToList();
@@ -239,6 +246,12 @@ namespace KScript.Docs
             }
             var page = new DocPage { Path = path, Title = type + " methods", NavTitle = type, Section = "Methods by type", Description = description ?? $"Methods of {type} values." };
             if (fields.Count > 0) page.Toc.Add((2, "fields", "Fields"));
+            AddTypeMethodSections(type, methods, page, path, sb);
+        }
+
+        /// <summary>A type page's own methods grouped by package, then the methods it inherits listed by receiver, then publishes the page.</summary>
+        private void AddTypeMethodSections(string type, List<CallableInfo> methods, DocPage page, string path, StringBuilder sb)
+        {
             foreach (var group in methods.Where(m => m.ReceiverType == type).GroupBy(m => m.Package).OrderBy(g => g.Key == "KScript.Core" ? 0 : 1))
             {
                 string id = "from-" + Html.Slug(group.Key);
@@ -314,26 +327,7 @@ namespace KScript.Docs
             string shown = DualName(e);
             string codeHelp = CodeStatementHelp.For(e.Name);
             sb.Append($"<section class=\"entry{deprecatedClass}\" id=\"{anchor}\"><h3 class=\"sig\"><a class=\"anchor\" href=\"#{anchor}\">#</a>{(e.Deprecated != null ? "<del>" + shown + "</del>" + DeprecatedBadge : shown)}</h3>");
-            sb.Append(DeprecationNote(e.Deprecated));
-            sb.Append(codeHelp == null ? $"<div class=\"desc\">{Describe(e.Description)}</div>"
-                : $"<div class=\"desc f-xml\">{Describe(e.Description)}</div><div class=\"desc f-ks\">{Html.Inline(codeHelp)}</div>");
-
-            var facts = new List<string>();
-            facts.Add(e.Content switch
-            {
-                ContentKind.Empty => Html.Dual("Self-closing.", "A statement on its own."),
-                ContentKind.Statements => Html.Dual("Holds statements.", "Holds statements in <code>{ }</code>."),
-                ContentKind.Template => "Holds text with <code>{ }</code> values.",
-                ContentKind.Expression => "Its text is one expression.",
-                ContentKind.AssignmentStatements => "Its text is assignments separated by <code>;</code>.",
-                _ => "Holds HTML and KScript elements.",
-            });
-            if (e.Context == ElementContext.Page) facts.Add("Pages only.");
-            else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
-            if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(TagName))}.");
-            if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(TagName))}.");
-            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(TagName))}.");
-            if (e.IsLoop) facts.Add(Html.Dual("A loop: <code>&lt;break /&gt;</code> and <code>&lt;continue /&gt;</code> work inside.", "A loop: <code>break</code> and <code>continue</code> work inside."));
+            var facts = AppendElementDescription(sb, e, codeHelp);
             if (e.AllowsExtraAttributes) facts.Add(Html.Dual($"Other attributes {e.ExtraAttributesDo}.", $"Other options {e.ExtraAttributesDo}."));
             sb.Append($"<p class=\"facts{(codeHelp == null ? string.Empty : " f-xml")}\">{string.Join(" ", facts)}</p>");
 
@@ -367,7 +361,33 @@ namespace KScript.Docs
             return sb.ToString();
         }
 
-        private static readonly Regex ElementMention = new Regex(@"<(/?)([A-Za-z][\w.-]*)((?:\s+[\w-]+(?:=""[^""]*"")?)*)\s*/?>", RegexOptions.Compiled);
+        /// <summary>An element entry's deprecation note and description, returning the facts about it that follow (content, context, placement, loop).</summary>
+        private List<string> AppendElementDescription(StringBuilder sb, ElementInfo e, string codeHelp)
+        {
+            sb.Append(DeprecationNote(e.Deprecated));
+            sb.Append(codeHelp == null ? $"<div class=\"desc\">{Describe(e.Description)}</div>"
+                : $"<div class=\"desc f-xml\">{Describe(e.Description)}</div><div class=\"desc f-ks\">{Html.Inline(codeHelp)}</div>");
+
+            var facts = new List<string>();
+            facts.Add(e.Content switch
+            {
+                ContentKind.Empty => Html.Dual("Self-closing.", "A statement on its own."),
+                ContentKind.Statements => Html.Dual("Holds statements.", "Holds statements in <code>{ }</code>."),
+                ContentKind.Template => "Holds text with <code>{ }</code> values.",
+                ContentKind.Expression => "Its text is one expression.",
+                ContentKind.AssignmentStatements => "Its text is assignments separated by <code>;</code>.",
+                _ => "Holds HTML and KScript elements.",
+            });
+            if (e.Context == ElementContext.Page) facts.Add("Pages only.");
+            else if (e.Context == ElementContext.Script) facts.Add("Scripts only.");
+            if (e.MustBeInside?.Count > 0) facts.Add($"Goes inside {string.Join(" or ", e.MustBeInside.Select(TagName))}.");
+            if (e.MustFollow?.Count > 0) facts.Add($"Follows {string.Join(" or ", e.MustFollow.Select(TagName))}.");
+            if (e.StepsOnly) facts.Add($"Holds only {string.Join(", ", ContentRules.StepsOf(e, Catalog.Elements).Select(TagName))}.");
+            if (e.IsLoop) facts.Add(Html.Dual("A loop: <code>&lt;break /&gt;</code> and <code>&lt;continue /&gt;</code> work inside.", "A loop: <code>break</code> and <code>continue</code> work inside."));
+            return facts;
+        }
+
+        private static readonly Regex ElementMention =new Regex(@"<(/?)([A-Za-z][\w.-]*)((?:\s+[\w-]+(?:=""[^""]*"")?)*)\s*/?>", RegexOptions.Compiled);
 
         /// <summary>
         /// A catalog description, in both formats when it names elements: "A branch of &lt;match&gt;" reads "A branch of
@@ -446,16 +466,7 @@ namespace KScript.Docs
             {
                 sb.Append("<div class=\"table\"><table class=\"params\"><thead><tr><th>Parameter</th><th>Takes</th></tr></thead><tbody>");
                 foreach (ParameterInfo p in parametersList)
-                {
-                    string takes = p.Values.Count > 0 ? $"one of these words: <code>{Html.H(WordUnion.Write(p.Values))}</code>"
-                        : p.IsFlag ? $"a flag: <code>{Html.H(p.Name)}</code> or <code>not {Html.H(p.Name)}</code>"
-                        : p.Type != null ? TypeLink(p.Type) : "any value";
-                    if (p.Variadic) takes += ", any number of them";
-                    string notes = p.Optional ? " <span class=\"opt\">optional</span>" : p.Variadic ? string.Empty : " <span class=\"req\">required</span>";
-                    if (!string.IsNullOrEmpty(p.Description)) takes += ". " + Describe(p.Description);
-                    string paramName = p.Deprecated != null ? $"<del><code>{Html.H(p.Name)}</code></del>{DeprecatedBadge}" : $"<code>{Html.H(p.Name)}</code>";
-                    sb.Append($"<tr{(p.Deprecated != null ? " class=\"deprecated\"" : "")}><td>{paramName}{notes}</td><td>{DeprecationNote(p.Deprecated)}{takes}</td></tr>");
-                }
+                    AppendParameterRow(sb, p);
                 sb.Append("</tbody></table></div>");
             }
             foreach (var parameter in parametersList.Where(p => p.Fields.Count > 0))
@@ -470,6 +481,19 @@ namespace KScript.Docs
             string title = method ? $"{c.ReceiverType}->{c.Name}()" : $"@{c.Name}()";
             Search.Add(new SearchEntry { Title = title, Url = path + "#" + anchor, Section = c.Package, Kind = method ? "method" : "command", Text = Shorten((c.Deprecated != null ? "Deprecated. " : "") + Html.Text(Html.Inline(c.Description))) });
             return sb.ToString();
+        }
+
+        /// <summary>One row of a callable's parameter table: its name and whether it is required, then what it takes.</summary>
+        private void AppendParameterRow(StringBuilder sb, ParameterInfo p)
+        {
+            string takes = p.Values.Count > 0 ? $"one of these words: <code>{Html.H(WordUnion.Write(p.Values))}</code>"
+                : p.IsFlag ? $"a flag: <code>{Html.H(p.Name)}</code> or <code>not {Html.H(p.Name)}</code>"
+                : p.Type != null ? TypeLink(p.Type) : "any value";
+            if (p.Variadic) takes += ", any number of them";
+            string notes = p.Optional ? " <span class=\"opt\">optional</span>" : p.Variadic ? string.Empty : " <span class=\"req\">required</span>";
+            if (!string.IsNullOrEmpty(p.Description)) takes += ". " + Describe(p.Description);
+            string paramName = p.Deprecated != null ? $"<del><code>{Html.H(p.Name)}</code></del>{DeprecatedBadge}" : $"<code>{Html.H(p.Name)}</code>";
+            sb.Append($"<tr{(p.Deprecated != null ? " class=\"deprecated\"" : "")}><td>{paramName}{notes}</td><td>{DeprecationNote(p.Deprecated)}{takes}</td></tr>");
         }
 
         private const string DeprecatedBadge = " <span class=\"badge deprecated-badge\">deprecated</span>";
