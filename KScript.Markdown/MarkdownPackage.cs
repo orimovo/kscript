@@ -146,6 +146,17 @@ namespace KScript.Markdown
 
         public override string Description => "Markdown to HTML, with front matter.";
 
+        [System.Diagnostics.CodeAnalysis.FeatureSwitchDefinition("KScript.Markdown.IncludeHighlighter")]
+        private static bool IncludeHighlighter =>
+            !AppContext.TryGetSwitch("KScript.Markdown.IncludeHighlighter", out bool enabled) || enabled;
+
+        private static object Highlight(object target, CallContext call)
+        {
+            // Keep the method registered so a missing import names the package that supplies it.
+            if (IncludeHighlighter) return Highlighting.CodeHighlighter.ToHtml((string)target, call.Str(0, "kscript"));
+            throw new KScriptException("Syntax highlighting requires the full KScript.Markdown package.", ErrorTypes.Import);
+        }
+
         protected override void Register(PackageBuilder p)
         {
             p.Command("markdown", "text, html?: bool", "Renders Markdown: $doc.html, $doc.title, $doc.meta (front matter) and $doc.text. Raw HTML in the text is shown as text and javascript: links go nowhere, so a visitor's comment can't add a script; html keeps raw HTML, for text you wrote yourself.", KType.Map,
@@ -154,7 +165,7 @@ namespace KScript.Markdown
             KScript.Runtime.Conversions.AddWriter(Name, "html", (c, value) => KScript.Runtime.Values.Unwrap(value) is KScript.Runtime.FencedFile { TypeName: KType.Markdown } doc ? MarkdownText.ToHtml(doc.ToText()) : null);
             p.Method(KType.String, "highlight", "lang?: string",
                 "The code as highlighted HTML for a <pre>, coloured with the grammars the VS Code extension uses: each token in a <span class=\"hl-kw\"> (hl-com, hl-str, hl-num, hl-kw, hl-op, hl-fn, hl-type, hl-var, hl-tag, hl-attr, hl-expr, hl-re) for a stylesheet to colour. lang is kscript (the default), ks.xml, html (a page), ks.css, text, or a language VS Code knows: css, js, ts, json, sql, sh, yaml, python...",
-                KType.String, (t, c) => KScript.Markdown.Highlighting.CodeHighlighter.ToHtml((string)t, c.Str(0, "kscript")));
+                KType.String, Highlight);
             p.Method(KType.String, "markdown_escape", "", "The text escaped so Markdown shows it as written.", KType.String, (t, c) => MarkdownText.Escape((string)t));
             RegisterExamples(p);
         }

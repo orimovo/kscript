@@ -61,7 +61,8 @@ namespace KScript.Runtime
 
         private static void RegisterElements(PackageBuilder p)
         {
-            string[] declarableTypes = Values.DeclarableTypes.ToArray();
+            // Type-name options are used for editor completion. Shapes checks declared types at runtime.
+            string[] declarableTypes = IncludeToolingMetadata ? Values.DeclarableTypes.ToArray() : Array.Empty<string>();
             p.Element(new ElementInfo("kscript", "The root of a script. Everything the script does goes inside.", ContentKind.Statements)
             {
                 Context = ElementContext.Script,
@@ -384,7 +385,7 @@ namespace KScript.Runtime
                 new A("returns", K.Text, "The declared return type."),
                 new A("signature", K.Text, "Declares a method signature without an implementation."),
                 new A("optional", K.Text, "The method may be omitted by a type implementing this signature."),
-                new A("surface", K.Enum, "For a component's render: where it draws, when its content doesn't show it.") { Type = WordUnion.Write(ComponentScript.Surfaces) },
+                new A("surface", K.Enum, "For a component's render: where it draws, when its content doesn't show it.") { Type = WordUnion.Write(ComponentScript.Surfaces, quoteAll: !IncludeToolingMetadata) },
                 new A(TypeBody.PrivateWord, K.Bool, "Inside a <type> or <model>: true keeps the method to the type's own methods. In a .kscript file, `private fn tally()`."),
                 new A("operator", K.Bool, "Inside a <type>: the function is what an operator does for the type's records, and its name is that operator: `operator +(other: Point): Point => ...` in a .kscript file."),
                 new A("override", K.Bool, "Inside <extend>: true replaces the type's built-in method of the same name. Without it, reusing a built-in method's name is an error."),

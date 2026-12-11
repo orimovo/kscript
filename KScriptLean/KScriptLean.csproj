@@ -34,6 +34,7 @@
 
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
     <RuntimeHostConfigurationOption Include="KScript.Core.IncludeToolingMetadata" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="KScript.Markdown.IncludeHighlighter" Value="false" Trim="true" />
   </ItemGroup>
 
   <ItemGroup>
