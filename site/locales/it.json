@@ -134,8 +134,8 @@
     },
     "bench": {
       "kicker": "Benchmark",
-      "title": "Veloce nel servire, misurato alla luce del sole",
-      "lede": "Richieste al secondo per le stesse tre pagine, servite da KScript, PHP e FastAPI sulla stessa macchina a {cores} core. Una barra più lunga indica più richieste servite. Node.js ha partecipato allo stesso test, e i suoi numeri sono nei risultati completi.",
+      "title": "Il più veloce su ogni pagina testata",
+      "lede": "KScript ha risposto a più richieste al secondo di FastAPI, PHP e Node.js su tutte e tre le pagine, con i tempi di risposta al 99° percentile più bassi, sulla stessa macchina a {cores} core. Una barra più lunga indica più richieste servite. Node.js, come singolo processo e in cluster, è nei risultati completi.",
       "page": {
         "hello": "Una breve risposta di testo",
         "api": "Un piccolo oggetto JSON costruito a partire dall'indirizzo",
@@ -188,7 +188,7 @@
     "results": "Tutti i risultati del test",
     "server": "Server",
     "memory": "Memoria",
-    "table_key": "Richieste al secondo, poi il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata da tutti i processi del server insieme alla fine del test, con sotto il numero di processi: KScript è un solo processo, mentre Node.js in cluster avvia un processo worker per core più quello che li avvia. Una sfumatura più scura indica un valore migliore nella sua colonna: più richieste al secondo, un tempo al 99° percentile più basso o meno memoria.",
+    "table_key": "Richieste al secondo, poi il tempo di risposta mediano e al 99° percentile. La memoria è quella occupata da tutti i processi del server insieme alla fine del test, con sotto il numero di processi: KScript è un piccolo supervisore più il processo del sito che avvia, mentre Node.js in cluster avvia un processo worker per core più quello che li avvia. Una sfumatura più scura indica un valore migliore nella sua colonna: più richieste al secondo, un tempo al 99° percentile più basso o meno memoria.",
     "how": "Come è stato eseguito",
     "when": "Data",
     "machine": "Macchina",
