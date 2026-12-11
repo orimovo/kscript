@@ -7,7 +7,7 @@
       "expect": "^closed( completed)?$",
       "match": "fail",
       "files": ["Directory.Build.targets", "global.json"],
-      "message": "dotnet/runtime#135616 (macOS arm64 Native AOT writes the wrong compact unwind bits for d8-d15) is now `{output}`. Once a .NET 10 SDK with the fix is out, bump global.json to it. The macOS AOT publish (release.yml, or CI run by hand) then warns `FixArm64CompactUnwind: nothing to correct`; when it does, delete `Directory.Build.targets`, its paragraph in docs/contributing.md (Native AOT) and the `{id}` reminder. Until that warning shows, keep them: a closed issue doesn't mean the SDK pinned here has the fix."
+      "message": "dotnet/runtime#135616 (macOS arm64 Native AOT writes the wrong compact unwind bits for d8-d15) is now `{output}`. Once a .NET 11 SDK with the fix is out, bump global.json to it. The macOS AOT publish (release.yml, or CI run by hand) then warns `FixArm64CompactUnwind: nothing to correct`; when it does, delete `Directory.Build.targets`, its paragraph in docs/contributing.md (Native AOT) and the `{id}` reminder. Until that warning shows, keep them: a closed issue doesn't mean the SDK pinned here has the fix."
     }
   ]
 }
