@@ -6,6 +6,7 @@
 </if>
 <let name="bench" value="@read('_data/benchmarks.json')" />
 <let name="measured" value="@format_date($bench.measured->to_date(), 'long')" />
+<let name="script_bench" value="@read('_data/script-benchmarks.json')" />
 
 <layout
   path="_layout.html"
@@ -101,6 +102,72 @@
         <p>{! @t('benchmarks.legal_fair', { code: $bench.code, issues: 'https://github.com/orimovo/kscript/issues' }) }</p>
         <p>{@t('benchmarks.legal_marks')}</p>
       </div>
+
+      <section aria-labelledby="script-benchmarks">
+        <h2 id="script-benchmarks">{@t('script_benchmarks.title')}</h2>
+        <p class="lede">{@t('script_benchmarks.summary', { wins: $script_bench.wins, total: $script_bench.total })}</p>
+        <p class="bench-key">{@t('script_benchmarks.method')}</p>
+        <p class="bench-key">{@t('script_benchmarks.build', { commit: $script_bench.commit, date: @format_date($script_bench.measured->to_date(), 'long') })}</p>
+        <for each="platform" in="$script_bench.platforms">
+          <div class="bench-table-wrap glass script-bench-wrap">
+            <table class="bench-table script-bench-table">
+              <caption>{$platform.name}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{@t('script_benchmarks.workload')}</th>
+                  <for each="runtime" in="$script_bench.runtimes">
+                    <th scope="col">{$runtime.name}<small class="bench-sub">{$runtime.version}</small></th>
+                  </for>
+                </tr>
+              </thead>
+              <tbody>
+                <for each="result" in="$platform.workloads">
+                  <tr>
+                    <th scope="row"><code>{$result.workload}</code></th>
+                    <for each="runtime" in="$script_bench.runtimes">
+                      <td class="{$result.fastest == $runtime.id ? 'heat-0' : ''}">
+                        <if test="$result.fastest == $runtime.id">
+                          <strong>{@format_number($result.ms[$runtime.id], 2)}</strong>
+                        </if>
+                        <else>
+                          {@format_number($result.ms[$runtime.id], 2)}
+                        </else>
+                      </td>
+                    </for>
+                  </tr>
+                </for>
+              </tbody>
+            </table>
+          </div>
+        </for>
+        <h3>{@t('script_benchmarks.hello_title')}</h3>
+        <p class="bench-key">{@t('script_benchmarks.hello_method')}</p>
+        <div class="bench-table-wrap glass script-bench-wrap">
+          <table class="bench-table script-bench-table">
+            <thead>
+              <tr>
+                <th scope="col">{@t('script_benchmarks.platform')}</th>
+                <th scope="col">KScript (ms)</th>
+                <th scope="col">PHP (ms)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <for each="platform" in="$script_bench.platforms">
+                <tr>
+                  <th scope="row">{$platform.name}</th>
+                  <td class="{$platform.hello.kscript < $platform.hello.php ? 'heat-0' : ''}">{@format_number($platform.hello.kscript, 2)}</td>
+                  <td class="{$platform.hello.php < $platform.hello.kscript ? 'heat-0' : ''}">{@format_number($platform.hello.php, 2)}</td>
+                </tr>
+              </for>
+            </tbody>
+          </table>
+        </div>
+        <p class="bench-note">
+          <a href="{$script_bench.run}">{@t('script_benchmarks.details')}</a>
+          <span aria-hidden="true"> · </span>
+          <a href="{$script_bench.source}">{@t('script_benchmarks.scripts')}</a>
+        </p>
+      </section>
     </div>
   </section>
 </layout>

@@ -1235,6 +1235,14 @@ kscript compiles each block of statements the first time it runs, so a loop or a
 
 A few environment variables exist to compare them, for example when reporting a bug that only shows up in one of them: `KSCRIPT_INTERPRET=1` turns compilation off, `KSCRIPT_NO_REGIONS=1` compiles but keeps every variable in a scope, `KSCRIPT_NO_TREES=1` keeps slots but never makes the single piece of machine code, `KSCRIPT_NO_LOOPS=1` makes it without the second copy of its loops, and `KSCRIPT_NO_TYPED_LOOPS=1` runs loops over a range without their typed statements.
 
+### CPU benchmarks
+
+Nine scripts ran on Linux x64, Windows x64 and Intel macOS. Each script ran 15 times on each platform. Comparing median wall times, including process startup, KScript build `525f334` was fastest in 25 of the 27 cases and beat both Node.js and Python in all 27.
+
+In separate 101-run comparisons, the strings script took 15.08 ms in KScript and 22.93 ms in PHP on Linux x64. On Intel macOS, recursive Fibonacci took 30.49 ms in KScript and 84.37 ms in Node.js.
+
+PHP led on the two remaining comparisons, both for printing one line. For that script, the 101-run medians on Linux x64 were 4.84 ms for KScript and 2.81 ms for PHP. On Intel macOS they were 17.05 ms and 14.29 ms respectively. See the [full benchmark results](https://kscript.orimovo.co.uk/benchmarks) and the [workflow run](https://github.com/orimovo/kscript/actions/runs/48675086030).
+
 ## Writing portable scripts
 
 - Build paths with `@join_path(base: $dir, ['reports', 'file.txt'])` (KScript.IO) rather than hard-coding `\` or `/`.

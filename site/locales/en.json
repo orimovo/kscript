@@ -230,5 +230,18 @@
     },
     "processes_one": "1 process",
     "processes_many": "{count} processes"
+  },
+  "script_benchmarks": {
+    "title": "Script benchmarks",
+    "summary": "KScript was fastest in {wins} of {total} comparisons and beat Node.js and Python in all {total}. PHP started faster on Linux and Intel macOS.",
+    "method": "Median elapsed time in milliseconds, including startup, from 15 interleaved launches per workload on GitHub Actions x64 runners. Lower is better.",
+    "hello_title": "Startup over 101 launches",
+    "hello_method": "Medians from a separate run of the one-line hello script.",
+    "workload": "Workload",
+    "platform": "Platform",
+    "details": "Run details and raw results",
+    "scripts": "Benchmark scripts",
+    "build": "Tested build {commit}, measured on {date}.",
+    "home_link": "See script results"
   }
 }

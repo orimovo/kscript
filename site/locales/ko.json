@@ -230,5 +230,18 @@
     },
     "processes_one": "프로세스 1개",
     "processes_many": "프로세스 {count}개"
+  },
+  "script_benchmarks": {
+    "title": "스크립트 벤치마크",
+    "summary": "KScript는 {total}개 비교 중 {wins}개에서 가장 빨랐으며, {total}개 모두에서 Node.js와 Python보다 빨랐습니다. Linux와 Intel Mac에서는 PHP가 더 빨리 시작했습니다.",
+    "method": "시작 시간을 포함한 경과 시간의 중앙값이며 단위는 밀리초입니다. GitHub Actions x64 러너에서 실행 환경을 번갈아 가며 각 워크로드를 15회씩 실행했습니다. 값이 낮을수록 빠릅니다.",
+    "hello_title": "101회 실행으로 측정한 시작 시간",
+    "hello_method": "한 줄짜리 hello 스크립트를 별도로 실행해 측정한 중앙값입니다.",
+    "workload": "워크로드",
+    "platform": "플랫폼",
+    "details": "실행 세부 정보 및 원시 결과",
+    "scripts": "벤치마크 스크립트",
+    "build": "테스트한 빌드는 {commit}이며 측정일은 {date}입니다.",
+    "home_link": "스크립트 결과 보기"
   }
 }

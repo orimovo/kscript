@@ -6,6 +6,7 @@
 </if>
 <let name="site" value="@read('_data/site.json')" />
 <let name="bench" value="@read('_data/benchmarks.json')" />
+<let name="script_bench" value="@read('_data/script-benchmarks.json')" />
 <let
   name="on_windows"
   value="($request.headers['user-agent'] ?? '')->contains('Windows')" />
@@ -150,6 +151,11 @@
       </div>
       <p class="bench-note">{! @t('home.bench.note', { date: @format_date($bench.measured->to_date(), 'long'), code: $bench.code }) }</p>
       <a class="arrow-link" href="{@site_path('/benchmarks')}">{@t('home.bench.link')} <span aria-hidden="true">→</span></a>
+      <article class="bench-script-home glass">
+        <h3>{@t('script_benchmarks.title')}</h3>
+        <p>{@t('script_benchmarks.summary', { wins: $script_bench.wins, total: $script_bench.total })}</p>
+        <a class="arrow-link" href="{@site_path('/benchmarks')}#script-benchmarks">{@t('script_benchmarks.home_link')} <span aria-hidden="true">→</span></a>
+      </article>
     </div>
   </section>
 
