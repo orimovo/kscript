@@ -53,7 +53,9 @@ jobs:
 
       # As CI's Test (linux) runs them, plus coverlet (coverlet.collector, in both test projects) and a TRX file per
       # assembly for the timings. Through the solution, not the built DLLs: run on a DLL, dotnet test doesn't find
-      # coverlet's collector. A failing test doesn't stop the uploads.
+      # coverlet's collector. lcov, not coverlet's default Cobertura: each assembly's report covers every KScript
+      # library, and as Cobertura the two came to about 60 MB, over Repowise's 20 MB limit (about 12 MB as lcov).
+      # A failing test doesn't stop the uploads.
       - name: Test with coverage
         continue-on-error: true
         env:
@@ -63,6 +65,7 @@ jobs:
           .github/scripts/run-tests.sh KScript.sln --no-build --configuration Release
           --logger "console;verbosity=minimal" --logger trx --collect "XPlat Code Coverage"
           --results-directory "$RUNNER_TEMP/results" -- RunConfiguration.MaxCpuCount=0
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=lcov
 
       - name: Test timings as JUnit XML
         if: always()
@@ -81,8 +84,9 @@ jobs:
         run: |
           shopt -s nullglob globstar
           args=()
-          for f in "$RUNNER_TEMP"/results/*/coverage.cobertura.xml; do args+=(-F "report=@$f"); done
+          for f in "$RUNNER_TEMP"/results/*/coverage.info; do args+=(-F "report=@$f"); done
           if [ ${#args[@]} -eq 0 ]; then echo "::warning::No coverage report found: nothing to upload."; exit 0; fi
+          du -ch "$RUNNER_TEMP"/results/*/coverage.info
           token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=repowise" | jq -r .value)
           curl -sS --fail-with-body -H "Authorization: Bearer $token" "${args[@]}" \
