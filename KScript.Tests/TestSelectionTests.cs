@@ -323,7 +323,13 @@ public sealed class TestSelectionTests : IDisposable
                 string text = Read();
                 int clear = text.IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal);
                 Assert.Equal(colour, clear >= 0);
-                if (colour) Assert.True(clear < text.IndexOf("Changed: services/billing.kscript", StringComparison.Ordinal));
+                // The edited file is on the Changed: line, perhaps beside another file whose event the watcher saw late,
+                // and that file can sort first; so find the line, then the file on it.
+                int changedAt = text.IndexOf("Changed: ", StringComparison.Ordinal);
+                Assert.True(changedAt >= 0, text);
+                string changedLine = text[changedAt..].Split('\n')[0];
+                Assert.Contains("services/billing.kscript", changedLine);
+                if (colour) Assert.True(clear < changedAt, text);
                 Assert.Equal(2, text.Split("Duration:").Length - 1);
             }
         }
