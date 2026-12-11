@@ -66,6 +66,23 @@ public class ScriptCacheTests
     }
 
     [Fact]
+    public void A_shared_parse_still_declares_functions_and_types_before_the_statements()
+    {
+        using var site = new TempSite(("main.kscript", """
+            echo @greet(Mood.happy)
+
+            enum Mood { happy, sad }
+
+            fn greet(mood: Mood) => "{ $mood }"
+            """));
+        var cache = new ScriptCache();
+        string main = Path.Combine(site.Root, "main.kscript");
+
+        // The third and later runs take the parse as already checked.
+        for (int run = 0; run < 4; run++) Assert.Equal("happy", Run(cache, main));
+    }
+
+    [Fact]
     public void The_route_table_is_built_again_when_a_script_the_routes_use_changes()
     {
         using var site = new TempSite(
