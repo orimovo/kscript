@@ -32,308 +32,35 @@ namespace KScript.Scaffolding
         public static Func<TextWriter, CliPrompt> Prompts { get; set; } = writer => new CliPrompt(new CliOutput(writer),
             interactive: ReferenceEquals(writer, Console.Out) && !Console.IsInputRedirected && !Console.IsOutputRedirected);
 
+        /// <summary>What the command line said: its words, its options and the folder it is aimed at.</summary>
+        private sealed class MakeArgs
+        {
+            public MakeArgs(string[] args) => Args = args;
+
+            public string[] Args { get; }
+            public List<string> Positional { get; } = new List<string>();
+            public HashSet<int> PositionalAt { get; } = new HashSet<int>();
+            public Dictionary<string, string> Options { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public string Root { get; set; }
+            public bool Force { get; set; }
+            public bool DryRun { get; set; }
+            public bool Help { get; set; }
+            public bool NoInteraction { get; set; }
+            /// <summary>Whether the folder was found from the project, not named with --dir.</summary>
+            public bool FromProject { get; set; }
+            public string Type => Positional.Count > 0 ? Positional[0] : null;
+
+            public bool IsType(string name) => string.Equals(Type, name, StringComparison.OrdinalIgnoreCase);
+        }
+
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            bool noInteraction = false;
-            var positional = new List<string>();
-            var positionalAt = new HashSet<int>();
-            var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            string root = null;
-            bool force = false, dryRun = false, help = false;
-
-            // kscript make project: a yes/no option (--docker) never takes the next word unless it is yes/no/true/false,
-            // so kscript make project --docker shop names the folder shop.
-            // kscript make deploy --redis is a flag the same way.
-            string first = args.FirstOrDefault(x => !x.StartsWith("-", StringComparison.Ordinal));
-            HashSet<string> flags = string.Equals(first, "project", StringComparison.OrdinalIgnoreCase) ? ProjectFlags()
-                : string.Equals(first, "deploy", StringComparison.OrdinalIgnoreCase) ? new HashSet<string>(DeployMaker.KeyValueServers, StringComparer.OrdinalIgnoreCase)
-                : new HashSet<string>();
-
-            for (int i = 0; i < args.Length; i++)
-            {
-                string a = args[i];
-                if (a == "-h" || a == "--help") { help = true; continue; }
-                if (a == "-n" || a == "--no-interaction") { noInteraction = true; continue; }
-                if (!a.StartsWith("--", StringComparison.Ordinal) || a.Length == 2)
-                {
-                    positional.Add(a);
-                    positionalAt.Add(i);
-                    continue;
-                }
-
-                if (CliFlags.Retired("make", a) is string renamed) return Fail(error, renamed);
-                string key = a.Substring(2), value = null;
-                int eq = key.IndexOf('=');
-                if (eq >= 0) { value = key.Substring(eq + 1); key = key.Substring(0, eq); }
-
-                switch (key.ToLowerInvariant())
-                {
-                    case "force": force = true; continue;
-                    case "dry-run": dryRun = true; continue;
-                    case "dir":
-                        value ??= i + 1 < args.Length ? args[++i] : null;
-                        if (string.IsNullOrEmpty(value)) return Fail(error, "--dir needs a folder, e.g. --dir \"Example Sites/team\"");
-                        root = value;
-                        continue;
-                }
-
-                // --no-desktop turns an option off, and never takes the next word as its value.
-                if (value == null && key.StartsWith("no-", StringComparison.OrdinalIgnoreCase) && key.Length > 3)
-                {
-                    options[key.Substring(3)] = "false";
-                    continue;
-                }
-
-                if (value == null)
-                {
-                    // --flag on its own (or followed by another option) is true.
-                    bool takes = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && args[i + 1] is not ("-n" or "-h")
-                        && (!flags.Contains(key) || KScript.Syntax.Text.FlagText.IsNo(args[i + 1]) || KScript.Syntax.Text.FlagText.IsYes(args[i + 1]));
-                    value = takes ? args[++i] : "true";
-                    if (flags.Contains(key) && KScript.Syntax.Text.FlagText.Read(value) is bool flag) value = flag ? "true" : "false";
-                }
-                options[key] = value;
-            }
+            MakeArgs parsed = ParseArgs(args, out string failure);
+            if (failure != null) return Fail(error, failure);
 
             try
             {
-                string type = positional.Count > 0 ? positional[0] : null;
-
-                if (string.Equals(type, "project", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (root != null && !Directory.Exists(root)) return Fail(error, $"The folder '{root}' does not exist.");
-                    if (help) { PrintProjectHelp(root ?? ".", options, output); return 0; }
-                    if (positional.Count > 2) return Fail(error, $"Unexpected '{positional[2]}'. Put names with spaces in quotes.");
-                    string folder = positional.Count > 1 ? positional[1] : null;
-                    // No options at a terminal: the setup wizard asks for them. Any option (or -n) means no questions.
-                    if (options.Count == 0 && !noInteraction)
-                    {
-                        CliPrompt prompt = Prompts(output);
-                        if (prompt.Interactive)
-                        {
-                            ProjectWizard.Answers answers = ProjectWizard.Ask(prompt, root ?? ".", folder);
-                            folder = answers.Name;
-                            foreach (var kv in answers.Options) options[kv.Key] = kv.Value;
-                        }
-                    }
-                    if (folder == null) return Fail(error, "Give the project a folder name, e.g. kscript make project my-site (or . for the current folder).");
-                    return MakeProject(root ?? ".", folder, options, force, dryRun, output);
-                }
-
-                bool fromProject = root == null;
-                root ??= ProjectRoot();
-                if (!Directory.Exists(root))
-                {
-                    return Fail(error, $"The folder '{root}' does not exist.");
-                }
-
-                if (string.Equals(type, "provider-keys", StringComparison.OrdinalIgnoreCase))
-                {
-                    const string usage = "kscript make provider-keys: prints a new signing key for http.auth.provider, a JWKS with one private EC P-256 key. Put it in the OIDC_KEYS environment variable (or the one keys_env names), never in a file in the project.";
-                    if (help || positional.Count != 1 || options.Count != 0)
-                    {
-                        if (help) { output.WriteLine(usage); return 0; }
-                        return Fail(error, usage);
-                    }
-                    output.WriteLine(KScript.Runtime.Jose.NewKeySet());
-                    return 0;
-                }
-
-                bool deploy = string.Equals(type, "deploy", StringComparison.OrdinalIgnoreCase);
-                if (deploy || string.Equals(type, "docker", StringComparison.OrdinalIgnoreCase))
-                {
-                    string kitHelp = deploy ? DeployMaker.Help : DockerMaker.Help;
-                    if (help)
-                    {
-                        output.WriteLine(kitHelp);
-                        output.WriteLine(deploy ? DeployMaker.Description : DockerMaker.Description);
-                        return 0;
-                    }
-                    string target = deploy && options.TryGetValue("to", out string to) ? to.Trim().ToLowerInvariant() : "server";
-                    // --redis or --valkey puts that server beside the project.
-                    string[] keyValues = deploy ? DeployMaker.KeyValueServers.Where(s => options.TryGetValue(s, out string on) && on == "true").ToArray() : Array.Empty<string>();
-                    int known = deploy ? (options.ContainsKey("to") ? 1 : 0) + DeployMaker.KeyValueServers.Count(options.ContainsKey) : 0;
-                    if (positional.Count != 1 || options.Count != known) return Fail(error, kitHelp);
-                    if (keyValues.Length > 1) return Fail(error, "--redis and --valkey both add the server the cache, the queue and the sessions use: give one.");
-                    if (deploy && Array.IndexOf(DeployMaker.Targets, target) < 0)
-                        return Fail(error, $"--to is where kscript deploy puts the project: one of {string.Join(", ", DeployMaker.Targets)}, not '{target}'.");
-                    var cli = new CliOutput(output);
-                    IReadOnlyList<string> reads = null;
-                    (string Root, string Text, IReadOnlyList<string> Providers) made;
-                    if (deploy)
-                    {
-                        var environment = DeployMaker.Make(root, force, dryRun, target, keyValues.FirstOrDefault());
-                        made = (environment.Root, environment.Text, environment.Providers);
-                        reads = environment.Variables;
-                    }
-                    else made = DockerMaker.Make(root, force, dryRun);
-                    cli.Info($"{(dryRun ? "Would create" : "Created")} {cli.Style.Bold(deploy ? DeployMaker.File : DockerMaker.File)}");
-                    var missing = new List<string>();
-                    if (dryRun) cli.Info("Would install the providers it uses: " + string.Join(", ", made.Providers));
-                    else missing = DockerMaker.Install(made.Root, made.Providers);
-                    foreach (string install in missing)
-                        cli.Warn($"Couldn't install a provider it uses. Run {install} once GitHub can be reached.");
-                    if (deploy) cli.Info("It reads " + string.Join(", ", reads) + " with @env(): set them where kscript deploy runs (in CI, as secrets).");
-                    NextSteps(cli, missing.Append(deploy ? DeployMaker.Run : DockerMaker.Run).ToArray());
-                    return 0;
-                }
-
-                if (options.ContainsKey("list") && positional.Count == 0)
-                {
-                    string how = (options.TryGetValue("output", out string given) ? given : "text").Trim().ToLowerInvariant();
-                    if (how != "text" && how != "json") return Fail(error, $"--output should be text or json, not '{how}'.");
-                    if (how == "json") output.WriteLine(DirectoryJson(root).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                    else PrintDirectory(root, output);
-                    return 0;
-                }
-                if (help && positional.Count == 1 && !string.Equals(type, "templates", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (string.Equals(type, "auth", StringComparison.OrdinalIgnoreCase))
-                    {
-                        output.WriteLine("kscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api] [--syntax kscript|xml] [--force] [--dry-run]");
-                        output.WriteLine("--passkeys creates passwordless registration and sign-in. The origin defaults to localhost on the project's serve port. The RP ID defaults to its hostname.");
-                    }
-                    else PrintType(Scaffolder.FindTemplate(root, type), output);
-                    return 0;
-                }
-                if (help || positional.Count == 0)
-                {
-                    PrintTemplates(root, output);
-                    return 0;
-                }
-
-                if (string.Equals(type, "templates", StringComparison.OrdinalIgnoreCase)
-                    && positional.Skip(1).Any(p => string.Equals(p, "project", StringComparison.OrdinalIgnoreCase)))
-                {
-                    var rest = positional.Skip(1).Where(p => !string.Equals(p, "project", StringComparison.OrdinalIgnoreCase)).ToList();
-                    if (rest.Count > 1 || positional.Count(p => string.Equals(p, "project", StringComparison.OrdinalIgnoreCase)) > 1 || !string.Equals(positional[1], "project", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return Fail(error, $"Copy one project template at a time: kscript make templates project [{string.Join("|", ProjectTemplate.BuiltInNames())}]");
-                    }
-                    string which = rest.Count == 1 ? rest[0] : options.ContainsKey("bare") ? "bare" : ProjectTemplate.DefaultName;
-                    return PublishProjectTemplate(fromProject ? null : root, which, options.ContainsKey("global"), force, output);
-                }
-
-                if (string.Equals(type, "templates", StringComparison.OrdinalIgnoreCase))
-                {
-                    var written = Scaffolder.PublishTemplates(root, force, positional.Skip(1));
-                    var made = new CliOutput(output);
-                    if (written.Count == 0) made.Info($"Nothing to copy: {Scaffolder.TemplatesFolder}/ already has those templates. Use --force to replace them.");
-                    foreach (var w in written) made.Info($"Created {made.Style.Bold(w)}");
-                    if (written.Count > 0) made.Comment($"  Edit them to change what kscript make creates, or add new ones (e.g. {Scaffolder.TemplatesFolder}/card.html for kscript make card …).");
-                    return 0;
-                }
-
-                if (string.Equals(type, "auth", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (positional.Count > 1) return Fail(error, $"kscript make auth takes no name (unexpected '{positional[1]}'). Options: --passkeys, --origin, --rp-id, --api, --syntax, --force, --dry-run.");
-                    AuthResult made = AuthMaker.Make(root, options, force, dryRun);
-                    var cli = new CliOutput(output);
-                    foreach (var (action, path) in made.Files)
-                    {
-                        string where = fromProject && root != "." ? Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.Combine(Path.GetFullPath(root), path)).Replace('\\', '/') : path;
-                        cli.Info($"{(dryRun ? "Would: " + action.ToLowerInvariant() : action)} {cli.Style.Bold(where)}");
-                    }
-                    NextSteps(cli, made.Next);
-                    return 0;
-                }
-
-                if (positional.Count < 2)
-                {
-                    // No name at a terminal: ask for it (and, when no options were given, for the type's options).
-                    var t = Scaffolder.FindTemplate(root, type);
-                    CliPrompt prompt = noInteraction ? null : Prompts(output);
-                    if (prompt == null || !prompt.Interactive)
-                        return Fail(error, $"Give the {t.Type} a name, e.g. kscript make {t.Type} {Scaffolder.Example(t.Type)}.\nAt a terminal, kscript make {t.Type} asks for it.");
-                    positional.Add(MakeWizard.Ask(prompt, t, options));
-                }
-                if (positional.Count > 2)
-                {
-                    return Fail(error, TooManyNames(root, positional, args.Where((_, i) => !positionalAt.Contains(i))));
-                }
-
-                // kscript make type Line,Row,Column: several names make one file each.
-                IReadOnlyList<string> names = SplitNames(positional[1], type);
-
-                if (string.Equals(Scaffolder.FindTemplate(root, type).Type, "route", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Plan every route first, so one that can't be added stops them all before any file changes.
-                    if (names.Count > 1 && !dryRun) Plan(names, name => RouteMaker.Make(new MakeRequest { Type = "route", Name = name, Root = root, Options = options, DryRun = true }), _ => Array.Empty<string>());
-                    var cli = new CliOutput(output);
-                    foreach (string name in names)
-                    {
-                        var route = RouteMaker.Make(new MakeRequest { Type = "route", Name = name, Root = root, Options = options, DryRun = dryRun });
-                        foreach (var (action, path) in route.Files)
-                        {
-                            string where = fromProject && root != "." ? Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.Combine(Path.GetFullPath(root), path)).Replace('\\', '/') : path;
-                            cli.Info($"{(dryRun ? "Would " + (action == "Created" ? "create" : "add" + action.Substring("Added".Length)) : action)} {cli.Style.Bold(where)}");
-                        }
-                        cli.NewLine();
-                        cli.Line("  " + cli.Style.Cyan(route.Route.Replace("\n", "\n  ")));
-                        cli.NewLine();
-                        cli.Comment("  " + route.Hint);
-                    }
-                    return 0;
-                }
-
-                MakeRequest RequestFor(string name, bool planOnly) =>
-                    new MakeRequest { Type = type, Name = name, Root = root, Options = options, Force = force, DryRun = dryRun || planOnly };
-
-                // Several names: plan every file first. If any of them is already there (without --force), or two names
-                // would make the same file, nothing is written and every problem is listed.
-                if (names.Count > 1 && !dryRun)
-                {
-                    Plan(names, name => Scaffolder.MakeAll(RequestFor(name, planOnly: true)), planned => ((IReadOnlyList<MakeResult>)planned).Select(r => r.FullPath));
-                }
-
-                var requests = new List<MakeRequest>();
-                foreach (string name in names)
-                {
-                    var request = RequestFor(name, planOnly: false);
-                    requests.Add(request);
-                    var results = Scaffolder.MakeAll(request);
-                    foreach (var result in results)
-                    {
-                        // In a project, files are made from its site root; show them relative to where the command was run.
-                        string shown = !fromProject || root == "." ? result.RelativePath : Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, result.FullPath).Replace('\\', '/');
-
-                        var file = new CliOutput(output);
-                        if (dryRun)
-                        {
-                            file.Info($"Would create {file.Style.Bold(shown)}{(result.Overwrote ? " (replacing it)" : "")}:");
-                            output.WriteLine();
-                            output.Write(result.Content);
-                            if (!result.Content.EndsWith('\n')) output.WriteLine();
-                        }
-                        else
-                        {
-                            file.Info($"{(result.Overwrote ? "Replaced" : "Created")} {file.Style.Bold(shown)}{(result.Template.BuiltIn ? "" : $" (from {Scaffolder.TemplatesFolder}/{Path.GetFileName(result.Template.FilePath)})")}");
-                        }
-                        // A new page that uses the default _layout.html, in a folder without one, gets one too: otherwise the page
-                        // renders without <html>/<head>, kscript check warns, and editors don't see the folder as a site.
-                        var layout = Scaffolder.MakeDefaultLayoutIfMissing(root, result, options, dryRun);
-                        if (layout != null)
-                        {
-                            file.Info(dryRun ? $"Would also create {file.Style.Bold(layout.RelativePath)}, the layout pages use by default." : $"Created {file.Style.Bold(layout.RelativePath)}, the layout pages use by default");
-                        }
-                        if (!string.IsNullOrEmpty(result.Hint)) file.Comment("  " + result.Hint);
-                    }
-                }
-                // --migration: kscript db diff writes the migration that makes the new models' tables (one for them all).
-                if (Scaffolder.WantsMigration(requests[0]))
-                {
-                    var tables = names.Select(n => KScript.Data.ModelInfo.TableName(StubNames.Pascal(n.Replace('\\', '/').Split('/').Last()))).ToList();
-                    string migration = "create_" + string.Join("_and_", tables);
-                    var diff = new List<string> { "diff", migration, "--project", root };
-                    if (options.TryGetValue(ScriptFormat.Option, out string syntax)) diff.AddRange(new[] { "--" + ScriptFormat.Option, syntax });
-                    if (dryRun)
-                    {
-                        new CliOutput(output).Info($"Would run kscript db diff {migration}, to write the migration that makes {(tables.Count == 1 ? "its table" : "their tables")}.");
-                        return 0;
-                    }
-                    return KScript.Databases.DbCommand.Run(diff.ToArray(), output, error, interactive: false);
-                }
-                return 0;
+                return Dispatch(parsed, output, error);
             }
             catch (KScript.Projects.ProjectConfigException ex)
             {
@@ -360,6 +87,366 @@ namespace KScript.Scaffolding
                 KScript.Runtime.ErrorReport.Write(error, ex);
                 return 1;
             }
+        }
+
+        /// <summary>Splits the command line into words and options. <paramref name="failure"/> is what to tell the user when it won't do.</summary>
+        private static MakeArgs ParseArgs(string[] args, out string failure)
+        {
+            failure = null;
+            var parsed = new MakeArgs(args);
+            HashSet<string> flags = FlagsFor(args);
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (a == "-h" || a == "--help") { parsed.Help = true; continue; }
+                if (a == "-n" || a == "--no-interaction") { parsed.NoInteraction = true; continue; }
+                if (!a.StartsWith("--", StringComparison.Ordinal) || a.Length == 2)
+                {
+                    parsed.Positional.Add(a);
+                    parsed.PositionalAt.Add(i);
+                    continue;
+                }
+
+                failure = ParseOption(parsed, args, ref i, flags);
+                if (failure != null) return parsed;
+            }
+            return parsed;
+        }
+
+        /// <summary>
+        /// kscript make project: a yes/no option (--docker) never takes the next word unless it is yes/no/true/false,
+        /// so kscript make project --docker shop names the folder shop.
+        /// kscript make deploy --redis is a flag the same way.
+        /// </summary>
+        private static HashSet<string> FlagsFor(string[] args)
+        {
+            string first = args.FirstOrDefault(x => !x.StartsWith("-", StringComparison.Ordinal));
+            return string.Equals(first, "project", StringComparison.OrdinalIgnoreCase) ? ProjectFlags()
+                : string.Equals(first, "deploy", StringComparison.OrdinalIgnoreCase) ? new HashSet<string>(DeployMaker.KeyValueServers, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>();
+        }
+
+        /// <summary>Reads the <c>--key</c> at <paramref name="i"/> (and its value, moving <paramref name="i"/> past it). Returns what to tell the user if it won't do.</summary>
+        private static string ParseOption(MakeArgs parsed, string[] args, ref int i, HashSet<string> flags)
+        {
+            string a = args[i];
+            if (CliFlags.Retired("make", a) is string renamed) return renamed;
+            string key = a.Substring(2), value = null;
+            int eq = key.IndexOf('=');
+            if (eq >= 0) { value = key.Substring(eq + 1); key = key.Substring(0, eq); }
+
+            switch (key.ToLowerInvariant())
+            {
+                case "force": parsed.Force = true; return null;
+                case "dry-run": parsed.DryRun = true; return null;
+                case "dir":
+                    value ??= i + 1 < args.Length ? args[++i] : null;
+                    if (string.IsNullOrEmpty(value)) return "--dir needs a folder, e.g. --dir \"Example Sites/team\"";
+                    parsed.Root = value;
+                    return null;
+            }
+
+            // --no-desktop turns an option off, and never takes the next word as its value.
+            if (value == null && key.StartsWith("no-", StringComparison.OrdinalIgnoreCase) && key.Length > 3)
+            {
+                parsed.Options[key.Substring(3)] = "false";
+                return null;
+            }
+
+            if (value == null)
+            {
+                // --flag on its own (or followed by another option) is true.
+                bool takes = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && args[i + 1] is not ("-n" or "-h")
+                    && (!flags.Contains(key) || KScript.Syntax.Text.FlagText.IsNo(args[i + 1]) || KScript.Syntax.Text.FlagText.IsYes(args[i + 1]));
+                value = takes ? args[++i] : "true";
+                if (flags.Contains(key) && KScript.Syntax.Text.FlagText.Read(value) is bool flag) value = flag ? "true" : "false";
+            }
+            parsed.Options[key] = value;
+            return null;
+        }
+
+        /// <summary>Hands the command to the first kind of make that claims it; each returns null when the command isn't its own.</summary>
+        private static int Dispatch(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            if (a.IsType("project")) return RunProject(a, output, error);
+
+            a.FromProject = a.Root == null;
+            a.Root ??= ProjectRoot();
+            if (!Directory.Exists(a.Root))
+            {
+                return Fail(error, $"The folder '{a.Root}' does not exist.");
+            }
+
+            return TryProviderKeys(a, output, error)
+                ?? TryKit(a, output, error)
+                ?? TryList(a, output, error)
+                ?? TryTypeHelp(a, output)
+                ?? TryTemplateList(a, output)
+                ?? TryPublishProjectTemplate(a, output, error)
+                ?? TryPublishTemplates(a, output)
+                ?? TryAuth(a, output, error)
+                ?? RunScaffold(a, output, error);
+        }
+
+        private static int RunProject(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            if (a.Root != null && !Directory.Exists(a.Root)) return Fail(error, $"The folder '{a.Root}' does not exist.");
+            if (a.Help) { PrintProjectHelp(a.Root ?? ".", a.Options, output); return 0; }
+            if (a.Positional.Count > 2) return Fail(error, $"Unexpected '{a.Positional[2]}'. Put names with spaces in quotes.");
+            string folder = a.Positional.Count > 1 ? a.Positional[1] : null;
+            // No options at a terminal: the setup wizard asks for them. Any option (or -n) means no questions.
+            if (a.Options.Count == 0 && !a.NoInteraction)
+            {
+                CliPrompt prompt = Prompts(output);
+                if (prompt.Interactive)
+                {
+                    ProjectWizard.Answers answers = ProjectWizard.Ask(prompt, a.Root ?? ".", folder);
+                    folder = answers.Name;
+                    foreach (var kv in answers.Options) a.Options[kv.Key] = kv.Value;
+                }
+            }
+            if (folder == null) return Fail(error, "Give the project a folder name, e.g. kscript make project my-site (or . for the current folder).");
+            return MakeProject(a.Root ?? ".", folder, a.Options, a.Force, a.DryRun, output);
+        }
+
+        private static int? TryProviderKeys(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            if (!a.IsType("provider-keys")) return null;
+            const string usage = "kscript make provider-keys: prints a new signing key for http.auth.provider, a JWKS with one private EC P-256 key. Put it in the OIDC_KEYS environment variable (or the one keys_env names), never in a file in the project.";
+            if (a.Help || a.Positional.Count != 1 || a.Options.Count != 0)
+            {
+                if (a.Help) { output.WriteLine(usage); return 0; }
+                return Fail(error, usage);
+            }
+            output.WriteLine(KScript.Runtime.Jose.NewKeySet());
+            return 0;
+        }
+
+        /// <summary>kscript make deploy and kscript make docker: one file that sets the project up to run somewhere.</summary>
+        private static int? TryKit(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            bool deploy = a.IsType("deploy");
+            if (!deploy && !a.IsType("docker")) return null;
+            var options = a.Options;
+            string kitHelp = deploy ? DeployMaker.Help : DockerMaker.Help;
+            if (a.Help)
+            {
+                output.WriteLine(kitHelp);
+                output.WriteLine(deploy ? DeployMaker.Description : DockerMaker.Description);
+                return 0;
+            }
+            string target = deploy && options.TryGetValue("to", out string to) ? to.Trim().ToLowerInvariant() : "server";
+            // --redis or --valkey puts that server beside the project.
+            string[] keyValues = deploy ? DeployMaker.KeyValueServers.Where(s => options.TryGetValue(s, out string on) && on == "true").ToArray() : Array.Empty<string>();
+            int known = deploy ? (options.ContainsKey("to") ? 1 : 0) + DeployMaker.KeyValueServers.Count(options.ContainsKey) : 0;
+            if (a.Positional.Count != 1 || options.Count != known) return Fail(error, kitHelp);
+            if (keyValues.Length > 1) return Fail(error, "--redis and --valkey both add the server the cache, the queue and the sessions use: give one.");
+            if (deploy && Array.IndexOf(DeployMaker.Targets, target) < 0)
+                return Fail(error, $"--to is where kscript deploy puts the project: one of {string.Join(", ", DeployMaker.Targets)}, not '{target}'.");
+            var cli = new CliOutput(output);
+            IReadOnlyList<string> reads = null;
+            (string Root, string Text, IReadOnlyList<string> Providers) made;
+            if (deploy)
+            {
+                var environment = DeployMaker.Make(a.Root, a.Force, a.DryRun, target, keyValues.FirstOrDefault());
+                made = (environment.Root, environment.Text, environment.Providers);
+                reads = environment.Variables;
+            }
+            else made = DockerMaker.Make(a.Root, a.Force, a.DryRun);
+            cli.Info($"{(a.DryRun ? "Would create" : "Created")} {cli.Style.Bold(deploy ? DeployMaker.File : DockerMaker.File)}");
+            var missing = new List<string>();
+            if (a.DryRun) cli.Info("Would install the providers it uses: " + string.Join(", ", made.Providers));
+            else missing = DockerMaker.Install(made.Root, made.Providers);
+            foreach (string install in missing)
+                cli.Warn($"Couldn't install a provider it uses. Run {install} once GitHub can be reached.");
+            if (deploy) cli.Info("It reads " + string.Join(", ", reads) + " with @env(): set them where kscript deploy runs (in CI, as secrets).");
+            NextSteps(cli, missing.Append(deploy ? DeployMaker.Run : DockerMaker.Run).ToArray());
+            return 0;
+        }
+
+        private static int? TryList(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            if (!a.Options.ContainsKey("list") || a.Positional.Count != 0) return null;
+            string how = (a.Options.TryGetValue("output", out string given) ? given : "text").Trim().ToLowerInvariant();
+            if (how != "text" && how != "json") return Fail(error, $"--output should be text or json, not '{how}'.");
+            if (how == "json") output.WriteLine(DirectoryJson(a.Root).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            else PrintDirectory(a.Root, output);
+            return 0;
+        }
+
+        /// <summary>kscript make type --help.</summary>
+        private static int? TryTypeHelp(MakeArgs a, TextWriter output)
+        {
+            if (!a.Help || a.Positional.Count != 1 || a.IsType("templates")) return null;
+            if (a.IsType("auth"))
+            {
+                output.WriteLine("kscript make auth [--passkeys] [--origin URL] [--rp-id DOMAIN] [--api] [--syntax kscript|xml] [--force] [--dry-run]");
+                output.WriteLine("--passkeys creates passwordless registration and sign-in. The origin defaults to localhost on the project's serve port. The RP ID defaults to its hostname.");
+            }
+            else PrintType(Scaffolder.FindTemplate(a.Root, a.Type), output);
+            return 0;
+        }
+
+        /// <summary>kscript make, or kscript make --help: the templates there are.</summary>
+        private static int? TryTemplateList(MakeArgs a, TextWriter output)
+        {
+            if (!a.Help && a.Positional.Count != 0) return null;
+            PrintTemplates(a.Root, output);
+            return 0;
+        }
+
+        private static int? TryPublishProjectTemplate(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            var positional = a.Positional;
+            if (!a.IsType("templates") || !positional.Skip(1).Any(p => string.Equals(p, "project", StringComparison.OrdinalIgnoreCase))) return null;
+            var rest = positional.Skip(1).Where(p => !string.Equals(p, "project", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (rest.Count > 1 || positional.Count(p => string.Equals(p, "project", StringComparison.OrdinalIgnoreCase)) > 1 || !string.Equals(positional[1], "project", StringComparison.OrdinalIgnoreCase))
+            {
+                return Fail(error, $"Copy one project template at a time: kscript make templates project [{string.Join("|", ProjectTemplate.BuiltInNames())}]");
+            }
+            string which = rest.Count == 1 ? rest[0] : a.Options.ContainsKey("bare") ? "bare" : ProjectTemplate.DefaultName;
+            return PublishProjectTemplate(a.FromProject ? null : a.Root, which, a.Options.ContainsKey("global"), a.Force, output);
+        }
+
+        private static int? TryPublishTemplates(MakeArgs a, TextWriter output)
+        {
+            if (!a.IsType("templates")) return null;
+            var written = Scaffolder.PublishTemplates(a.Root, a.Force, a.Positional.Skip(1));
+            var made = new CliOutput(output);
+            if (written.Count == 0) made.Info($"Nothing to copy: {Scaffolder.TemplatesFolder}/ already has those templates. Use --force to replace them.");
+            foreach (var w in written) made.Info($"Created {made.Style.Bold(w)}");
+            if (written.Count > 0) made.Comment($"  Edit them to change what kscript make creates, or add new ones (e.g. {Scaffolder.TemplatesFolder}/card.html for kscript make card …).");
+            return 0;
+        }
+
+        private static int? TryAuth(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            if (!a.IsType("auth")) return null;
+            if (a.Positional.Count > 1) return Fail(error, $"kscript make auth takes no name (unexpected '{a.Positional[1]}'). Options: --passkeys, --origin, --rp-id, --api, --syntax, --force, --dry-run.");
+            AuthResult made = AuthMaker.Make(a.Root, a.Options, a.Force, a.DryRun);
+            var cli = new CliOutput(output);
+            foreach (var (action, path) in made.Files)
+            {
+                string where = ShownPath(a, path);
+                cli.Info($"{(a.DryRun ? "Would: " + action.ToLowerInvariant() : action)} {cli.Style.Bold(where)}");
+            }
+            NextSteps(cli, made.Next);
+            return 0;
+        }
+
+        /// <summary>A path the make reported, relative to the site root, shown relative to where the command was run when it found the project itself.</summary>
+        private static string ShownPath(MakeArgs a, string path) =>
+            a.FromProject && a.Root != "." ? Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.Combine(Path.GetFullPath(a.Root), path)).Replace('\\', '/') : path;
+
+        /// <summary>kscript make type name: one file (or set of files) from a template for each name.</summary>
+        private static int RunScaffold(MakeArgs a, TextWriter output, TextWriter error)
+        {
+            var positional = a.Positional;
+            string type = a.Type;
+            if (positional.Count < 2)
+            {
+                // No name at a terminal: ask for it (and, when no options were given, for the type's options).
+                var t = Scaffolder.FindTemplate(a.Root, type);
+                CliPrompt prompt = a.NoInteraction ? null : Prompts(output);
+                if (prompt == null || !prompt.Interactive)
+                    return Fail(error, $"Give the {t.Type} a name, e.g. kscript make {t.Type} {Scaffolder.Example(t.Type)}.\nAt a terminal, kscript make {t.Type} asks for it.");
+                positional.Add(MakeWizard.Ask(prompt, t, a.Options));
+            }
+            if (positional.Count > 2)
+            {
+                return Fail(error, TooManyNames(a.Root, positional, a.Args.Where((_, i) => !a.PositionalAt.Contains(i))));
+            }
+
+            // kscript make type Line,Row,Column: several names make one file each.
+            IReadOnlyList<string> names = SplitNames(positional[1], type);
+
+            if (string.Equals(Scaffolder.FindTemplate(a.Root, type).Type, "route", StringComparison.OrdinalIgnoreCase))
+            {
+                MakeRoutes(a, names, output);
+                return 0;
+            }
+
+            // Several names: plan every file first. If any of them is already there (without --force), or two names
+            // would make the same file, nothing is written and every problem is listed.
+            if (names.Count > 1 && !a.DryRun)
+            {
+                Plan(names, name => Scaffolder.MakeAll(RequestFor(a, name, planOnly: true)), planned => ((IReadOnlyList<MakeResult>)planned).Select(r => r.FullPath));
+            }
+
+            var requests = new List<MakeRequest>();
+            foreach (string name in names)
+            {
+                var request = RequestFor(a, name, planOnly: false);
+                requests.Add(request);
+                foreach (var result in Scaffolder.MakeAll(request))
+                    ReportMade(a, result, output);
+            }
+            return Scaffolder.WantsMigration(requests[0]) ? MakeMigration(a, names, output, error) : 0;
+        }
+
+        private static MakeRequest RequestFor(MakeArgs a, string name, bool planOnly) =>
+            new MakeRequest { Type = a.Type, Name = name, Root = a.Root, Options = a.Options, Force = a.Force, DryRun = a.DryRun || planOnly };
+
+        private static void MakeRoutes(MakeArgs a, IReadOnlyList<string> names, TextWriter output)
+        {
+            MakeRequest RouteRequest(string name, bool dryRun) => new MakeRequest { Type = "route", Name = name, Root = a.Root, Options = a.Options, DryRun = dryRun };
+            // Plan every route first, so one that can't be added stops them all before any file changes.
+            if (names.Count > 1 && !a.DryRun) Plan(names, name => RouteMaker.Make(RouteRequest(name, true)), _ => Array.Empty<string>());
+            var cli = new CliOutput(output);
+            foreach (string name in names)
+            {
+                var route = RouteMaker.Make(RouteRequest(name, a.DryRun));
+                foreach (var (action, path) in route.Files)
+                {
+                    cli.Info($"{(a.DryRun ? "Would " + (action == "Created" ? "create" : "add" + action.Substring("Added".Length)) : action)} {cli.Style.Bold(ShownPath(a, path))}");
+                }
+                cli.NewLine();
+                cli.Line("  " + cli.Style.Cyan(route.Route.Replace("\n", "\n  ")));
+                cli.NewLine();
+                cli.Comment("  " + route.Hint);
+            }
+        }
+
+        private static void ReportMade(MakeArgs a, MakeResult result, TextWriter output)
+        {
+            // In a project, files are made from its site root; show them relative to where the command was run.
+            string shown = !a.FromProject || a.Root == "." ? result.RelativePath : Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, result.FullPath).Replace('\\', '/');
+
+            var file = new CliOutput(output);
+            if (a.DryRun)
+            {
+                file.Info($"Would create {file.Style.Bold(shown)}{(result.Overwrote ? " (replacing it)" : "")}:");
+                output.WriteLine();
+                output.Write(result.Content);
+                if (!result.Content.EndsWith('\n')) output.WriteLine();
+            }
+            else
+            {
+                file.Info($"{(result.Overwrote ? "Replaced" : "Created")} {file.Style.Bold(shown)}{(result.Template.BuiltIn ? "" : $" (from {Scaffolder.TemplatesFolder}/{Path.GetFileName(result.Template.FilePath)})")}");
+            }
+            // A new page that uses the default _layout.html, in a folder without one, gets one too: otherwise the page
+            // renders without <html>/<head>, kscript check warns, and editors don't see the folder as a site.
+            var layout = Scaffolder.MakeDefaultLayoutIfMissing(a.Root, result, a.Options, a.DryRun);
+            if (layout != null)
+            {
+                file.Info(a.DryRun ? $"Would also create {file.Style.Bold(layout.RelativePath)}, the layout pages use by default." : $"Created {file.Style.Bold(layout.RelativePath)}, the layout pages use by default");
+            }
+            if (!string.IsNullOrEmpty(result.Hint)) file.Comment("  " + result.Hint);
+        }
+
+        /// <summary>--migration: kscript db diff writes the migration that makes the new models' tables (one for them all).</summary>
+        private static int MakeMigration(MakeArgs a, IReadOnlyList<string> names, TextWriter output, TextWriter error)
+        {
+            var tables = names.Select(n => KScript.Data.ModelInfo.TableName(StubNames.Pascal(n.Replace('\\', '/').Split('/').Last()))).ToList();
+            string migration = "create_" + string.Join("_and_", tables);
+            var diff = new List<string> { "diff", migration, "--project", a.Root };
+            if (a.Options.TryGetValue(ScriptFormat.Option, out string syntax)) diff.AddRange(new[] { "--" + ScriptFormat.Option, syntax });
+            if (a.DryRun)
+            {
+                new CliOutput(output).Info($"Would run kscript db diff {migration}, to write the migration that makes {(tables.Count == 1 ? "its table" : "their tables")}.");
+                return 0;
+            }
+            return KScript.Databases.DbCommand.Run(diff.ToArray(), output, error, interactive: false);
         }
 
         /// <summary>
