@@ -175,7 +175,8 @@ public sealed class LeanServerConformanceTests : IClassFixture<LeanServerConform
         ["host.missing-on-http-1.0"] = new("GET /a HTTP/1.0\r\n\r\n", Expect.EitherThenClose("/a")),
         ["host.absolute-form-without-host"] = new(Line("GET http://a.example/a HTTP/1.1").Replace("Host: x\r\n", string.Empty), Expect.Refuse(400)),
         ["host.absolute-form-with-user-info"] = new("GET http://u@b.example/a HTTP/1.1\r\nHost: b.example\r\n\r\n", Expect.Refuse(400)),
-        ["host.absolute-form-bad-port"] = new("GET http://a.example:x/a HTTP/1.1\r\nHost: a.example\r\n\r\n", Expect.Refuse(400)),
+        ["host.absolute-form-empty-authority"] = new("GET http:///a HTTP/1.1\r\nHost: a.example\r\n\r\n", Expect.Refuse(400)),
+        ["host.absolute-form-bad-port"] =new("GET http://a.example:x/a HTTP/1.1\r\nHost: a.example\r\n\r\n", Expect.Refuse(400)),
         ["host.absolute-form-same-host"] = new("GET http://a.example/a HTTP/1.1\r\nHost: a.example\r\n\r\n", Expect.Accept("/a")),
         // RFC 9112 3.2.2: the target's authority is the host, never the Host header: refused, or answered as a.example.
         ["host.absolute-form-other-host"] = new("GET http://a.example/a HTTP/1.1\r\nHost: b.example\r\n\r\n", Expect.Either("/a") with { Host = "a.example" }),

@@ -867,7 +867,8 @@ namespace KScript.Pages
                     ReadOnlySpan<byte> afterHost = target[(scheme + 3)..];
                     int slash = afterHost.IndexOfAny((byte)'/', (byte)'?');
                     ReadOnlySpan<byte> targetHost = slash < 0 ? afterHost : afterHost[..slash];
-                    if (!ValidHost(targetHost)) return false;
+                    // An http URI's authority can't be empty (RFC 9110 4.2.1): http:///a names no host to stand for Host.
+                    if (targetHost.IsEmpty || !ValidHost(targetHost)) return false;
                     authority = Encoding.ASCII.GetString(targetHost);
                     target = slash < 0 ? "/"u8 : afterHost[slash..];
                     if (target[0] == '?') return false;
