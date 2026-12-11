@@ -2231,6 +2231,7 @@ namespace KScript.Runtime
                 if (lex == null) return env => interpreter.Evaluate(node, env.Scope, ctx);
                 return env => interpreter.Evaluate(node, Materialize(env, lex), ctx);
             }
+            if (node is MethodCallNode { Name: "split" or "contains" } consumer && TextChain(consumer, ctx, lex, core) is { } text) return text;
             if (node is MethodCallNode { Name: "join" or "count" } method && RangeStringsCall(method, ctx, lex, core) is { } packed) return packed;
             if (node is MethodCallNode call && NumericList.Source(call, out int receivers, out int callbacks) is VariableNode list)
             {
@@ -2255,6 +2256,16 @@ namespace KScript.Runtime
             return core;
         }
 
+        // A read-only chain can use the original string directly when both calls resolve to the core
+        // string methods. Keep evaluation, receiver ownership and traces on the usual path otherwise.
+        private Expr TextChain(MethodCallNode use, EvalContext ctx, Lex lex, Expr fallback)
+        {
+            if (TextMethodChain.Source(use, out string transform, out string argument) is not VariableNode variable) return null;
+            int[] slots = lex?.Candidates(variable.Name) ?? Array.Empty<int>();
+            return env => TextMethodChain.TryApply(it, ctx.Module, transform, argument, Stored(env, slots, variable.Name), 0, out object result)
+                ? result : fallback(env);
+        }
+
         private Expr RangeStringsCall(MethodCallNode call, EvalContext ctx, Lex lex, Expr fallback)
         {
             if (call.Target is not VariableNode list || !RangeStrings.Call(call, out string separator, out string variable)) return null;
@@ -2267,13 +2278,13 @@ namespace KScript.Runtime
                     return result;
                 return fallback(env);
             };
+        }
 
-            static object Stored(Env env, int[] slots, string name)
-            {
-                foreach (int slot in slots)
-                    if (env.Slots[slot].O != Unset) return env.Slots[slot].O;
-                return env.Scope.PeekStored(name);
-            }
+        private static object Stored(Env env, int[] slots, string name)
+        {
+            foreach (int slot in slots)
+                if (env.Slots[slot].O != Unset) return env.Slots[slot].O;
+            return env.Scope.PeekStored(name);
         }
 
         // As Interpreter.Evaluate: an error that has no place yet is put at the innermost expression it came from.
