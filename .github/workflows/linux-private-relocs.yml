@@ -1,0 +1,58 @@
+name: Linux x64 private metadata relocation experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/probe-private-relocs-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    container: debian:bookworm-slim
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+    steps:
+      - name: Install release toolchain and Python
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends clang zlib1g-dev curl ca-certificates libicu72 git python3 make gcc libc-dev binutils pkg-config
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build the same PHP comparator
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | sha256sum -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+      - name: Compile untouched candidate and measure the linked images
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p "$RUNNER_TEMP/ks-source"
+          git archive 525f334 | tar -xf - -C "$RUNNER_TEMP/ks-source"
+          cd "$RUNNER_TEMP/ks-source"
+          export KS_RESULTS="$GITHUB_WORKSPACE/relocation-results"
+          mkdir -p "$KS_RESULTS"
+          { uname -a; getconf GNU_LIBC_VERSION; getconf PAGE_SIZE; dotnet --version; } > "$KS_RESULTS/host.txt"
+          bash "$GITHUB_WORKSPACE/benchmarks/private-relocs/build.sh" linux-x64
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: linux-x64-private-relocations
+          path: relocation-results/
