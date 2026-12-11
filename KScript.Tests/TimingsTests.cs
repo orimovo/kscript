@@ -370,6 +370,22 @@ public sealed class TimingsTests : IDisposable
     }
 
     [Fact]
+    public void Reading_the_process_start_time_is_not_counted_as_starting_kscript()
+    {
+        // The read takes 300 ms, as loading the time zone does on a slow machine; the process started 250 ms before it.
+        DateTime? started = KScript.CommandLine.ProcessStarted(() =>
+        {
+            DateTime at = DateTime.Now - TimeSpan.FromMilliseconds(250);
+            Thread.Sleep(300);
+            return at;
+        });
+        TimingTotal start = new TimingRecorder(started).Totals().Single();
+        Assert.InRange(start.Total.TotalMilliseconds, 200, 500);
+
+        Assert.Null(KScript.CommandLine.ProcessStarted(() => throw new InvalidOperationException()));
+    }
+
+    [Fact]
     public void Times_read_in_the_unit_that_suits_them()
     {
         Assert.Equal("840 µs", TimingReport.Format(TimeSpan.FromMicroseconds(840)));
