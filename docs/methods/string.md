@@ -113,12 +113,13 @@ echo 'Green tea'->contains('TEA', ignore_case)   // true because ignore_case mat
 
 ## ->count()
 
-`->count()` gives how many characters the text has. Use it to check a length limit, such as a username that must be at least 3 characters. A character such as an emoji counts as two:
+`->count()` gives how many characters the text has. Use it to check a length limit, such as a username that must be at least 3 characters. It counts how the text is stored, so an emoji counts as two, and an emoji with a skin tone as four. To count the characters a reader sees, use [`->chars()`](#-chars)`->count()`:
 
 ```kscript
 echo 'tea'->count()       // 3 because t, e and a are three characters
 echo ''->count()          // 0 because empty text has no characters
 echo 'tea'->count() >= 3  // true because a three-letter name is long enough
+echo '👍🏽x'->count()       // 5 because the thumb and its skin tone are stored as four
 ```
 
 
