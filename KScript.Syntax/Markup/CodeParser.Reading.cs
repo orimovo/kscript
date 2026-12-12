@@ -43,10 +43,7 @@ namespace KScript.Syntax.Markup
                 }
                 if (c is ')' or ']' or '}')
                 {
-                    if (brackets.Count == 0 || (recoverModelList && c == ')' && brackets.Peek() == '[')) break;
-                    brackets.Pop();
-                    pos++;
-                    if (stop == Stop.Map && brackets.Count == 0) break;
+                    if (CloseExpressionBracket(c, brackets, recoverModelList, stop)) break;
                     continue;
                 }
                 if (brackets.Count == 0)
@@ -72,6 +69,15 @@ namespace KScript.Syntax.Markup
                 end--;
             }
             return (start, end);
+        }
+
+        // True when the delimiter ends the expression. Leave unmatched delimiters for the enclosing parser.
+        private bool CloseExpressionBracket(char c, Stack<char> brackets, bool recoverModelList, Stop stop)
+        {
+            if (brackets.Count == 0 || (recoverModelList && c == ')' && brackets.Peek() == '[')) return true;
+            brackets.Pop();
+            pos++;
+            return stop == Stop.Map && brackets.Count == 0;
         }
 
         private bool SkipExpressionValue(char c, int start)
@@ -254,9 +260,7 @@ namespace KScript.Syntax.Markup
         /// </summary>
         private (int ParamsStart, int ParamsEnd, int Open)? FunctionBlockAhead()
         {
-            if (pos + 2 >= text.Length || text[pos + 1] != 'n' || Lexer.IsIdentChar(text[pos + 2])) return null;
-            // Not part of a longer name, $fn, .fn, @fn or ->fn.
-            if (pos > 0 && (Lexer.IsIdentChar(text[pos - 1]) || text[pos - 1] is '$' or '.' or '@' || pos > 1 && text[pos - 2] == '-' && text[pos - 1] == '>')) return null;
+            if (!IsFunctionKeyword()) return null;
             int p = pos + 2;
             while (p < text.Length && text[p] is ' ' or '\t') p++;
             if (p >= text.Length || text[p] != '(') return null;
@@ -276,6 +280,14 @@ namespace KScript.Syntax.Markup
             while (paramsStart < paramsEnd && char.IsWhiteSpace(text[paramsStart])) paramsStart++;
             while (paramsEnd > paramsStart && char.IsWhiteSpace(text[paramsEnd - 1])) paramsEnd--;
             return (paramsStart, paramsEnd, p);
+        }
+
+        private bool IsFunctionKeyword()
+        {
+            if (pos + 2 >= text.Length || text[pos + 1] != 'n' || Lexer.IsIdentChar(text[pos + 2])) return false;
+            // Not part of a longer name, $fn, .fn, @fn or ->fn.
+            if (pos > 0 && (Lexer.IsIdentChar(text[pos - 1]) || text[pos - 1] is '$' or '.' or '@' || pos > 1 && text[pos - 2] == '-' && text[pos - 1] == '>')) return false;
+            return true;
         }
 
         /// <summary>

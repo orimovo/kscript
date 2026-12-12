@@ -175,107 +175,9 @@ namespace KScript.Syntax.Markup
                     continue;
                 }
 
-                if (fields && parent.Name == "type" && ConstructAhead())
+                if (fields)
                 {
-                    ParseConstruct(parent);
-                }
-                else if (fields && (parent.Name is "type" or "model") && NestedDeclarationAhead() is string nested)
-                {
-                    // A component keeps the types only it uses inside its own block: type Draft { }, enum Order { }.
-                    int nestedStart = pos;
-                    string nestedDoc = TakeDoc();
-                    switch (nested)
-                    {
-                        case "enum": ParseEnum(parent, nestedStart, nestedDoc); break;
-                        case "error": ParseError(parent, nestedStart, nestedDoc); break;
-                        default: ParseType(parent, nestedStart, nestedDoc, nested); break;
-                    }
-                }
-                else if (fields && (parent.Name is "type" or "model") && PrivateAhead() is int afterPrivate)
-                {
-                    // private count: int, private fn tally() { }: only the type's own code can use it.
-                    int privateStart = pos;
-                    string privateDoc = TakeDoc();
-                    int before = parent.Children.Count;
-                    pos = afterPrivate;
-                    if (Lookahead("fn ") || Lookahead("fn\t"))
-                    {
-                        pos += 2;
-                        ParseFn(parent, afterPrivate, privateDoc);
-                    }
-                    else
-                    {
-                        pendingDoc = privateDoc == null ? null : new StringBuilder(privateDoc);
-                        ParseField(parent);
-                    }
-                    if (parent.Children.Count > before && parent.Children[before] is MarkupElement member)
-                    {
-                        member.Span = TextSpan.FromBounds(privateStart, member.Span.End);
-                        AddAttribute(member, TypeBody.PrivateWord, DecodedText.Plain("yes", privateStart), new TextSpan(privateStart, TypeBody.PrivateWord.Length));
-                    }
-                }
-                else if (fields && (Lookahead("fn ") || Lookahead("fn\t")))
-                {
-                    // A method of the type: fn width(unit: Unit) => ...
-                    int fnStart = pos;
-                    string fnDoc = TakeDoc();
-                    pos += 2;
-                    ParseFn(parent, fnStart, fnDoc);
-                }
-                else if (fields && parent.Name == "type" && StartsOperator())
-                {
-                    // operator +(other: Sum): Sum => ...: what $a + $b does when $a is one of the type's records.
-                    int operatorStart = pos;
-                    string operatorDoc = TakeDoc();
-                    pos += OperatorWord.Length;
-                    ParseFn(parent, operatorStart, operatorDoc, keywordLength: OperatorWord.Length, isOperator: true);
-                    if (parent.Children.LastOrDefault() is MarkupElement { Name: "fn" } declared)
-                        AddAttribute(declared, "operator", DecodedText.Plain("yes", operatorStart), new TextSpan(operatorStart, 0));
-                }
-                else if (fields && ComponentScript.IsComponentType(parent) && Lookahead("override") && StartsOverride())
-                {
-                    ParseFn(parent, pos, TakeDoc(), isOverride: true);
-                }
-                else if (fields && FactoryFunctionAhead())
-                {
-                    ParseFactoryFunction(parent);
-                }
-                else if (fields && RetiredVariantsAhead())
-                {
-                    ParseRetiredVariants();
-                }
-                else if (fields && RuleLineAhead() is string rule)
-                {
-                    ParseRule(parent, rule);
-                    commentTarget = parent;
-                    SkipTrivia(newlines: false);
-                    if (Peek(0) == ',')
-                    {
-                        var comma = new TextSpan(pos++, 1);
-                        bool trailing = AtStatementEnd();
-                        Error(comma, DiagnosticCodes.MarkupSyntax, "Separate type rules with a newline or a semicolon.",
-                            new QuickFix(trailing ? "Remove trailing comma" : "Replace comma with semicolon",
-                                new TextChange(comma, trailing ? string.Empty : ";")));
-                        continue; // Recover at the next member even when two rules were on the same line.
-                    }
-                }
-                else if (fields && StatementInBlockAhead() is string statement)
-                {
-                    // echo 'hi' in a type's block: say what the block holds, and read the statement so the block still ends at its }.
-                    Error(new TextSpan(pos, statement.Length), DiagnosticCodes.MisplacedElement, DeclarationBlocks.StatementInside(BlockOf(parent), statement));
-                    ParseStatement(new MarkupElement { Name = parent.Name, Span = new TextSpan(pos, 0) });
-                }
-                else if (fields)
-                {
-                    // Fields may share a line, split by commas as in an enum: type Rule { name, kind, x?, y? }.
-                    ParseField(parent, Stop.Rule);
-                    commentTarget = parent;
-                    SkipTrivia(newlines: false);
-                    if (Peek(0) == ',')
-                    {
-                        pos++;
-                        continue;
-                    }
+                    if (ParseMemberAndComma(parent)) continue;
                 }
                 else
                 {
@@ -284,6 +186,117 @@ namespace KScript.Syntax.Markup
                 commentTarget = parent;
                 EndStatement();
             }
+        }
+
+        /// <summary>Reads one declaration member. A consumed comma already separates it from the next member.</summary>
+        private bool ParseMemberAndComma(MarkupElement parent)
+        {
+            if (parent.Name == "type" && ConstructAhead()) ParseConstruct(parent);
+            else if ((parent.Name is "type" or "model") && NestedDeclarationAhead() is string nested)
+                ParseNestedDeclaration(parent, nested);
+            else if ((parent.Name is "type" or "model") && PrivateAhead() is int afterPrivate)
+                ParsePrivateMember(parent, afterPrivate);
+            else if (Lookahead("fn ") || Lookahead("fn\t"))
+            {
+                // A method of the type: fn width(unit: Unit) => ...
+                int fnStart = pos;
+                string fnDoc = TakeDoc();
+                pos += 2;
+                ParseFn(parent, fnStart, fnDoc);
+            }
+            else if (parent.Name == "type" && StartsOperator()) ParseOperatorMember(parent);
+            else if (ComponentScript.IsComponentType(parent) && Lookahead("override") && StartsOverride())
+                ParseFn(parent, pos, TakeDoc(), isOverride: true);
+            else if (FactoryFunctionAhead()) ParseFactoryFunction(parent);
+            else if (RetiredVariantsAhead()) ParseRetiredVariants();
+            else return ParseFieldOrRule(parent);
+            return false;
+        }
+
+        private void ParseNestedDeclaration(MarkupElement parent, string nested)
+        {
+            // A component keeps the types only it uses inside its own block: type Draft { }, enum Order { }.
+            int nestedStart = pos;
+            string nestedDoc = TakeDoc();
+            switch (nested)
+            {
+                case "enum": ParseEnum(parent, nestedStart, nestedDoc); break;
+                case "error": ParseError(parent, nestedStart, nestedDoc); break;
+                default: ParseType(parent, nestedStart, nestedDoc, nested); break;
+            }
+        }
+
+        private void ParsePrivateMember(MarkupElement parent, int afterPrivate)
+        {
+            // private count: int, private fn tally() { }: only the type's own code can use it.
+            int privateStart = pos;
+            string privateDoc = TakeDoc();
+            int before = parent.Children.Count;
+            pos = afterPrivate;
+            if (Lookahead("fn ") || Lookahead("fn\t"))
+            {
+                pos += 2;
+                ParseFn(parent, afterPrivate, privateDoc);
+            }
+            else
+            {
+                pendingDoc = privateDoc == null ? null : new StringBuilder(privateDoc);
+                ParseField(parent);
+            }
+            if (parent.Children.Count > before && parent.Children[before] is MarkupElement member)
+            {
+                member.Span = TextSpan.FromBounds(privateStart, member.Span.End);
+                AddAttribute(member, TypeBody.PrivateWord, DecodedText.Plain("yes", privateStart), new TextSpan(privateStart, TypeBody.PrivateWord.Length));
+            }
+        }
+
+        private void ParseOperatorMember(MarkupElement parent)
+        {
+            // operator +(other: Sum): Sum => ...: what $a + $b does when $a is one of the type's records.
+            int operatorStart = pos;
+            string operatorDoc = TakeDoc();
+            pos += OperatorWord.Length;
+            ParseFn(parent, operatorStart, operatorDoc, keywordLength: OperatorWord.Length, isOperator: true);
+            if (parent.Children.LastOrDefault() is MarkupElement { Name: "fn" } declared)
+                AddAttribute(declared, "operator", DecodedText.Plain("yes", operatorStart), new TextSpan(operatorStart, 0));
+        }
+
+        private bool ParseFieldOrRule(MarkupElement parent)
+        {
+            if (RuleLineAhead() is string rule)
+            {
+                ParseRule(parent, rule);
+                commentTarget = parent;
+                SkipTrivia(newlines: false);
+                if (Peek(0) == ',')
+                {
+                    var comma = new TextSpan(pos++, 1);
+                    bool trailing = AtStatementEnd();
+                    Error(comma, DiagnosticCodes.MarkupSyntax, "Separate type rules with a newline or a semicolon.",
+                        new QuickFix(trailing ? "Remove trailing comma" : "Replace comma with semicolon",
+                            new TextChange(comma, trailing ? string.Empty : ";")));
+                    return true; // Recover at the next member even when two rules were on the same line.
+                }
+            }
+            else if (StatementInBlockAhead() is string statement)
+            {
+                // echo 'hi' in a type's block: say what the block holds, and read the statement so the block still ends at its }.
+                Error(new TextSpan(pos, statement.Length), DiagnosticCodes.MisplacedElement, DeclarationBlocks.StatementInside(BlockOf(parent), statement));
+                ParseStatement(new MarkupElement { Name = parent.Name, Span = new TextSpan(pos, 0) });
+            }
+            else
+            {
+                // Fields may share a line, split by commas as in an enum: type Rule { name, kind, x?, y? }.
+                ParseField(parent, Stop.Rule);
+                commentTarget = parent;
+                SkipTrivia(newlines: false);
+                if (Peek(0) == ',')
+                {
+                    pos++;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -630,6 +643,24 @@ namespace KScript.Syntax.Markup
             {
                 p++;
             }
+            p = SkipAssignmentIndices(p);
+            while (p < text.Length && (text[p] == ' ' || text[p] == '\t'))
+            {
+                p++;
+            }
+            if (p >= text.Length)
+            {
+                return false;
+            }
+            if (text[p] == ':' && p + 1 < text.Length && text[p + 1] != ':')
+            {
+                return TypedAssignmentAhead(p);
+            }
+            return AssignmentOperatorAhead(p);
+        }
+
+        private int SkipAssignmentIndices(int p)
+        {
             while (p < text.Length && text[p] == '[')
             {
                 int depth = 0;
@@ -641,31 +672,32 @@ namespace KScript.Syntax.Markup
                 }
                 while (p < text.Length && depth > 0 && text[p] != '\n');
             }
-            while (p < text.Length && (text[p] == ' ' || text[p] == '\t'))
+            return p;
+        }
+
+        private bool TypedAssignmentAhead(int p)
+        {
+            // name: type = value
+            int q = p + 1;
+            while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
+            int typeStart = q;
+            q = TypeEnd(q);
+            if (q < 0)
             {
-                p++;
+                // name: type(... with no closing ): parsed as an assignment, which reports the missing ).
+                return true;
             }
-            if (p >= text.Length)
+            while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
+            return q > typeStart && q < text.Length && text[q] == '=' && (q + 1 >= text.Length || (text[q + 1] != '=' && text[q + 1] != '>'));
+        }
+
+        private bool AssignmentOperatorAhead(int p)
+        {
+            var operators = KScript.Syntax.Grammar.OperatorTable.CompoundAssignments;
+            for (int i = 0; i < operators.Count; i++)
             {
-                return false;
-            }
-            if (text[p] == ':' && p + 1 < text.Length && text[p + 1] != ':')
-            {
-                // name: type = value
-                int q = p + 1;
-                while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
-                int typeStart = q;
-                q = TypeEnd(q);
-                if (q < 0)
-                {
-                    // name: type(... with no closing ): parsed as an assignment, which reports the missing ).
-                    return true;
-                }
-                while (q < text.Length && (text[q] == ' ' || text[q] == '\t')) q++;
-                return q > typeStart && q < text.Length && text[q] == '=' && (q + 1 >= text.Length || (text[q + 1] != '=' && text[q + 1] != '>'));
-            }
-            foreach (string op in KScript.Syntax.Grammar.OperatorTable.CompoundAssignments)
-            {
+                string op = operators[i];
+                if (op[0] != text[p]) continue;
                 if (string.CompareOrdinal(text, p, op, 0, op.Length) == 0)
                 {
                     return true;
@@ -870,87 +902,97 @@ namespace KScript.Syntax.Markup
                     continue;
                 }
 
-                int nameStart = pos;
                 awaiting = false;
-                bool wasFirst = first;
+                ParseAttributeArgument(e, first);
                 first = false;
-                if (wasFirst && CodeArguments.Positional(e.Name) is string positional && !StartsNamedArgument())
+            }
+        }
+
+        private void ParseAttributeArgument(MarkupElement e, bool wasFirst)
+        {
+            int nameStart = pos;
+            if (wasFirst && CodeArguments.Positional(e.Name) is string positional && !StartsNamedArgument())
+            {
+                // expect($total, equals: 3): the one argument an element takes first, without its name.
+                (int vs, int ve) = ReadExpression(Stop.Argument);
+                AddAttribute(e, positional, DecodedText.Plain(text.Substring(vs, ve - vs), vs), TextSpan.FromBounds(vs, ve), new TextSpan(vs, 0), '\0');
+                e.Attributes[e.Attributes.Count - 1].IsArgument = true;
+                return;
+            }
+            string name = ReadName();
+            if (name == "not" && NegatedFlagStart() is int flagStart)
+            {
+                // Tr(not header): a yes/no flag that is off, as ->cells(not header) writes it on a method.
+                pos = flagStart;
+                string flag = ReadName();
+                TextSpan flagSpan = new TextSpan(flagStart, flag.Length);
+                if (e.GetAttribute(flag) != null)
                 {
-                    // expect($total, equals: 3): the one argument an element takes first, without its name.
-                    (int vs, int ve) = ReadExpression(Stop.Argument);
-                    AddAttribute(e, positional, DecodedText.Plain(text.Substring(vs, ve - vs), vs), TextSpan.FromBounds(vs, ve), new TextSpan(vs, 0), '\0');
-                    e.Attributes[e.Attributes.Count - 1].IsArgument = true;
-                    continue;
+                    Error(flagSpan, DiagnosticCodes.DuplicateAttribute, $"{flag} is given twice.");
                 }
-                string name = ReadName();
-                if (name == "not" && NegatedFlagStart() is int flagStart)
+                AddAttribute(e, flag, DecodedText.Plain("no", flagStart), TextSpan.FromBounds(nameStart, flagSpan.End), flagSpan, '\0');
+                return;
+            }
+            if (wasFirst && name.Length > 0 && name == CodeArguments.Positional(e.Name))
+            {
+                int after = pos;
+                while (after < text.Length && text[after] is ' ' or '\t' or ':') after++;
+                Spelling(TextSpan.FromBounds(nameStart, after), $"{e.Name} takes the {name} first, without its name: {e.Name}($total, equals: 3).", $"Remove {name}:", string.Empty);
+            }
+            if (name.Length == 0)
+            {
+                Error(new TextSpan(pos, 1), DiagnosticCodes.InvalidAttribute, $"Expected an argument's name, such as into: name, not '{text[pos]}'.");
+                while (pos < text.Length && text[pos] != ',' && text[pos] != ')' && text[pos] != '\n')
                 {
-                    // Tr(not header): a yes/no flag that is off, as ->cells(not header) writes it on a method.
-                    pos = flagStart;
-                    string flag = ReadName();
-                    TextSpan flagSpan = new TextSpan(flagStart, flag.Length);
-                    if (e.GetAttribute(flag) != null)
-                    {
-                        Error(flagSpan, DiagnosticCodes.DuplicateAttribute, $"{flag} is given twice.");
-                    }
-                    AddAttribute(e, flag, DecodedText.Plain("no", flagStart), TextSpan.FromBounds(nameStart, flagSpan.End), flagSpan, '\0');
-                    continue;
-                }
-                if (wasFirst && name.Length > 0 && name == CodeArguments.Positional(e.Name))
-                {
-                    int after = pos;
-                    while (after < text.Length && text[after] is ' ' or '\t' or ':') after++;
-                    Spelling(TextSpan.FromBounds(nameStart, after), $"{e.Name} takes the {name} first, without its name: {e.Name}($total, equals: 3).", $"Remove {name}:", string.Empty);
-                }
-                if (name.Length == 0)
-                {
-                    Error(new TextSpan(pos, 1), DiagnosticCodes.InvalidAttribute, $"Expected an argument's name, such as into: name, not '{text[pos]}'.");
-                    while (pos < text.Length && text[pos] != ',' && text[pos] != ')' && text[pos] != '\n')
-                    {
-                        pos++;
-                    }
-                    continue;
-                }
-                TextSpan nameSpan = new TextSpan(nameStart, name.Length);
-                if (e.GetAttribute(name) != null)
-                {
-                    Error(nameSpan, DiagnosticCodes.DuplicateAttribute, $"{name} is given twice.");
-                }
-                SkipSpaces();
-                if (Peek(0) == ':' || Peek(0) == '=')
-                {
-                    if (Peek(0) == '=')
-                    {
-                        int after = pos + 1;
-                        while (after < text.Length && (text[after] == ' ' || text[after] == '\t')) after++;
-                        Spelling(TextSpan.FromBounds(nameSpan.End, after), $"Write {name}: value. An argument's name and value are joined by a colon.", "Change to :", ": ");
-                    }
                     pos++;
-                    SkipTrivia(newlines: true);
-                    if (Peek(0) == '"')
-                    {
-                        (DecodedText value, TextSpan span) = ReadString();
-                        AddAttribute(e, name, value, TextSpan.FromBounds(nameStart, span.End), nameSpan, '"');
-                        e.Attributes[e.Attributes.Count - 1].IsArgument = true;
-                    }
-                    else
-                    {
-                        bool modelList = e.Name == "model" && Peek(0) == '[' && Lexicon.ModelSettingNames.Contains(name);
-                        (int s, int end) = ReadExpression(Stop.Argument, recoverModelList: modelList);
-                        if (end == s)
-                        {
-                            // On the name, so the squiggle is seen: auto: ) has nothing after the colon to underline.
-                            Error(nameSpan, DiagnosticCodes.InvalidAttribute, $"Write a value for {name}, or remove the colon if {name} is a flag.");
-                        }
-                        AddAttribute(e, name, DecodedText.Plain(text.Substring(s, end - s), s), TextSpan.FromBounds(nameStart, end), nameSpan, '\0');
-                        e.Attributes[e.Attributes.Count - 1].IsArgument = true;
-                    }
+                }
+                return;
+            }
+            TextSpan nameSpan = new TextSpan(nameStart, name.Length);
+            if (e.GetAttribute(name) != null)
+            {
+                Error(nameSpan, DiagnosticCodes.DuplicateAttribute, $"{name} is given twice.");
+            }
+            ParseAttributeValue(e, name, nameSpan);
+        }
+
+        private void ParseAttributeValue(MarkupElement e, string name, TextSpan nameSpan)
+        {
+            int nameStart = nameSpan.Start;
+            SkipSpaces();
+            if (Peek(0) == ':' || Peek(0) == '=')
+            {
+                if (Peek(0) == '=')
+                {
+                    int after = pos + 1;
+                    while (after < text.Length && (text[after] == ' ' || text[after] == '\t')) after++;
+                    Spelling(TextSpan.FromBounds(nameSpan.End, after), $"Write {name}: value. An argument's name and value are joined by a colon.", "Change to :", ": ");
+                }
+                pos++;
+                SkipTrivia(newlines: true);
+                if (Peek(0) == '"')
+                {
+                    (DecodedText value, TextSpan span) = ReadString();
+                    AddAttribute(e, name, value, TextSpan.FromBounds(nameStart, span.End), nameSpan, '"');
+                    e.Attributes[e.Attributes.Count - 1].IsArgument = true;
                 }
                 else
                 {
-                    // A bare name is a yes/no flag that is on.
-                    AddAttribute(e, name, DecodedText.Plain("yes", nameStart), nameSpan, nameSpan, '\0');
+                    bool modelList = e.Name == "model" && Peek(0) == '[' && Lexicon.ModelSettingNames.Contains(name);
+                    (int s, int end) = ReadExpression(Stop.Argument, recoverModelList: modelList);
+                    if (end == s)
+                    {
+                        // On the name, so the squiggle is seen: auto: ) has nothing after the colon to underline.
+                        Error(nameSpan, DiagnosticCodes.InvalidAttribute, $"Write a value for {name}, or remove the colon if {name} is a flag.");
+                    }
+                    AddAttribute(e, name, DecodedText.Plain(text.Substring(s, end - s), s), TextSpan.FromBounds(nameStart, end), nameSpan, '\0');
+                    e.Attributes[e.Attributes.Count - 1].IsArgument = true;
                 }
+            }
+            else
+            {
+                // A bare name is a yes/no flag that is on.
+                AddAttribute(e, name, DecodedText.Plain("yes", nameStart), nameSpan, nameSpan, '\0');
             }
         }
 

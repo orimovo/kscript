@@ -190,30 +190,7 @@ namespace KScript.Syntax
             bool shared = colon < 0 || (bar < colon && !memberBars.Any(b => b > colon));
             if (shared)
             {
-                // add|remove: file, at|after?: date
-                int namesEnd = colon >= 0 ? colon : end;
-                string type = null;
-                int typeStart = -1;
-                if (colon >= 0)
-                {
-                    (int ts, int te) = Trim(text, colon + 1, end);
-                    type = text.Substring(ts, te - ts);
-                    typeStart = ts;
-                }
-                List<(int Start, int End)> names = Split(text, start, namesEnd, '|');
-                for (int i = 0; i < names.Count; i++)
-                {
-                    (int ns, int ne) = Trim(text, names[i].Start, names[i].End);
-                    bool marked = ne > ns && text[ne - 1] == '?';
-                    if (marked)
-                    {
-                        ne--;
-                        if (bracketed) problems?.Add(new ParameterProblem(ne, 1, "Put the ? after the brackets: (add|remove: file)?."));
-                        else if (i < names.Count - 1) problems?.Add(new ParameterProblem(ne, 1, "Put the ? once, after the last name: at|after?: date."));
-                        else optional = true;
-                    }
-                    members.Add(new ParameterEntry { Name = text.Substring(ns, ne - ns), NameStart = ns, Type = type, TypeStart = typeStart, GroupSharesType = true });
-                }
+                ReadSharedGroup(text, start, end, colon, bracketed, ref optional, members, problems);
             }
             else
             {
@@ -258,6 +235,35 @@ namespace KScript.Syntax
                 m.Start = whole;
                 m.Length = wholeLength;
                 entries.Add(m);
+            }
+        }
+
+        private static void ReadSharedGroup(string text, int start, int end, int colon, bool bracketed, ref bool optional,
+            List<ParameterEntry> members, List<ParameterProblem> problems)
+        {
+            // add|remove: file, at|after?: date
+            int namesEnd = colon >= 0 ? colon : end;
+            string type = null;
+            int typeStart = -1;
+            if (colon >= 0)
+            {
+                (int ts, int te) = Trim(text, colon + 1, end);
+                type = text.Substring(ts, te - ts);
+                typeStart = ts;
+            }
+            List<(int Start, int End)> names = Split(text, start, namesEnd, '|');
+            for (int i = 0; i < names.Count; i++)
+            {
+                (int ns, int ne) = Trim(text, names[i].Start, names[i].End);
+                bool marked = ne > ns && text[ne - 1] == '?';
+                if (marked)
+                {
+                    ne--;
+                    if (bracketed) problems?.Add(new ParameterProblem(ne, 1, "Put the ? after the brackets: (add|remove: file)?."));
+                    else if (i < names.Count - 1) problems?.Add(new ParameterProblem(ne, 1, "Put the ? once, after the last name: at|after?: date."));
+                    else optional = true;
+                }
+                members.Add(new ParameterEntry { Name = text.Substring(ns, ne - ns), NameStart = ns, Type = type, TypeStart = typeStart, GroupSharesType = true });
             }
         }
 
