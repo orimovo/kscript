@@ -11,11 +11,6 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
-# One at a time: the last run to start sees the newest state, so an older one waiting is dropped.
-concurrency:
-  group: merge-last
-  cancel-in-progress: true
-
 permissions:
   contents: read
   statuses: write
@@ -23,7 +18,23 @@ permissions:
   issues: write
 
 jobs:
+  # This workflow already handles closure. Join CI's PR-specific group only
+  # for abandoned PRs, so merging a stack creates no per-member CI runs.
+  cancel-unmerged:
+    if: github.event.action == 'closed' && !github.event.pull_request.merged
+    concurrency:
+      group: ci-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Closed without merging. Superseding any pending CI."
+
   hold:
+    # A later event supersedes the previous hold check, never another PR's cancellation.
+    concurrency:
+      group: merge-last
+      cancel-in-progress: true
     name: Hold merge-last pull requests
     runs-on: ubuntu-latest
     timeout-minutes: 5

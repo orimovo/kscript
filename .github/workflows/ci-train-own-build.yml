@@ -71,7 +71,9 @@ jobs:
         env:
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
           KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
-          KSCRIPT_TEST_SHARD_HEAD_START: ${{ matrix.samples && '0.5' || '0' }}
+          # Every runner computes the whole partition. They must all reserve
+          # the same allowance for the samples that only shard 1 runs.
+          KSCRIPT_TEST_SHARD_HEAD_START: '0.5'
           KSCRIPT_TEST_WEIGHTS: ${{ github.workspace }}/.github/test-weights-${{ matrix.system }}.json
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
