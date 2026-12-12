@@ -1,0 +1,4 @@
+// Only the final unordered pair reaches the target.
+$numbers = 0..1500
+$pair = $numbers->combinations(2)->find(fn(a, b) => $a + $b == 2997)
+echo $pair->join(' ')
