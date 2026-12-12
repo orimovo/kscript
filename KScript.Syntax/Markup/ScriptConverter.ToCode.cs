@@ -320,404 +320,485 @@ namespace KScript.Syntax.Markup
             private void WriteElement(MarkupElement e, int indent, bool chained)
             {
                 string pad = chained ? string.Empty : Pad(indent);
-                string Attr(string name) => e.GetAttributeValue(name);
-                bool Only(params string[] names) => e.Attributes.All(a => names.Contains(a.Name));
+                bool written = e.Name switch
+                {
+                    "let" or "const" => TryWriteDeclaration(e, indent, pad),
+                    "set" => TryWriteAssignment(e, indent, pad),
+                    "echo" => TryWriteEcho(e, indent, pad),
+                    "for" => TryWriteFor(e, indent, chained),
+                    "match" => TryWriteMatch(e, indent, pad),
+                    "extend" or "policy" or "listener" or "environment" => TryWriteFunctionGroup(e, indent, chained),
+                    "fn" => TryWriteFunction(e, indent, chained, pad),
+                    "enum" => TryWriteEnum(e, indent, chained),
+                    "type" or "model" or "event" => TryWriteType(e, indent, chained, pad),
+                    "error" => TryWriteError(e, indent, chained, pad),
+                    "job" => TryWriteJob(e, indent, chained, pad),
+                    "throw" => TryWriteThrow(e, indent),
+                    "call" => TryWriteCall(e, indent),
+                    "import" => TryWriteImport(e, indent),
+                    _ => TryWriteStatement(e, indent, chained),
+                };
+                if (!written) WriteGeneric(e, indent, chained);
+            }
 
+            private static bool Only(MarkupElement e, params ReadOnlySpan<string> names)
+            {
+                foreach (MarkupAttribute attribute in e.Attributes)
+                    if (!names.Contains(attribute.Name)) return false;
+                return true;
+            }
+
+            private bool TryWriteStatement(MarkupElement e, int indent, bool chained)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
                 switch (e.Name)
                 {
-                    case "let" or "const" when Only("name", "value", "const", "type", "description") && !e.ChildElements.Any():
-                        {
-                            string name = Attr("name")?.Trim();
-                            string value = Attr("value") ?? TrimLayout(TextOf(e))?.Trim();
-                            if (name == null)
-                            {
-                                WriteStatements(value, indent, declare: true);
-                                return;
-                            }
-                            bool isConst = e.Name == "const" || IsYes(Attr("const"));
-                            if (!isConst && scopes.IsInOuterScope(name))
-                            {
-                                Result.Warnings.Add($"<let name=\"{name}\"> declared a new ${name} inside a block, hiding the outer one. In .kscript, ${name} = ... changes the outer ${name} instead.");
-                            }
-                            WriteDoc(e, indent);
-                            string type = Attr("type") != null ? ": " + Attr("type").Trim() : string.Empty;
-                            sb.Append(pad).Append(isConst ? "const $" : "$").Append(name.TrimStart('$')).Append(type).Append(" = ")
-                                .Append(value != null ? Reindent(value.Trim(), Pad(indent)) : "null").Append('\n');
-                            scopes.Declare(name);
-                            return;
-                        }
-                    case "set" when Only("name", "value", "op") && !e.ChildElements.Any():
-                        {
-                            string name = Attr("name")?.Trim().TrimStart('$');
-                            string value = Attr("value") ?? TrimLayout(TextOf(e))?.Trim();
-                            if (name == null)
-                            {
-                                WriteStatements(value, indent, declare: false);
-                                return;
-                            }
-                            sb.Append(pad).Append('$').Append(name).Append(' ').Append(Attr("op")?.Trim() ?? "=").Append(' ')
-                                .Append(Reindent(value ?? "null", Pad(indent))).Append('\n');
-                            return;
-                        }
                     case "do" when e.Attributes.Count == 0 && !e.ChildElements.Any():
                         WriteStatements(TrimLayout(TextOf(e))?.Trim(), indent, declare: false);
-                        return;
-                    case "echo" when Only("value", "format", "newline") && !e.ChildElements.Any():
-                        {
-                            string options = string.Join(", ", e.Attributes.Where(a => a.Name != "value").Select(a => FormatAttribute(e, a)));
-                            sb.Append(pad).Append("echo").Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
-                            // XML lays its text out when it runs; a quoted string is printed as written, so it gets the laid-out text.
-                            string text = ElementText.Tidy(TextOf(e));
-                            if (Attr("value") is string v)
-                            {
-                                sb.Append(' ').Append(Reindent(v.Trim(), Pad(indent)));
-                            }
-                            else if (EchoedValue(text) is string value)
-                            {
-                                // <echo>{ $total * 2 }</echo> prints one value: echo $total * 2, not text that fills it in.
-                                sb.Append(' ').Append(Reindent(value, Pad(indent)));
-                            }
-                            else if (!string.IsNullOrEmpty(text))
-                            {
-                                sb.Append(' ').Append(Quote(text));
-                            }
-                            sb.Append('\n');
-                            return;
-                        }
-                    case "if" when Only("test"):
-                    case "elif" when Only("test"):
-                    case "while" when Only("test"):
+                        return true;
+                    case "if" or "elif" or "while" when Only(e, "test"):
                         WriteBlock(e.Name + " " + Attr("test")?.Trim(), e, indent, chained);
-                        return;
-                    case "guard" when Only("test"):
+                        return true;
+                    case "guard" when Only(e, "test"):
                         WriteBlock("guard " + Attr("test")?.Trim() + " else", e, indent, chained);
-                        return;
+                        return true;
                     case "else" when e.Attributes.Count == 0:
                         WriteBlock("else", e, indent, chained);
-                        return;
-                    case "for" when Only("each", "in", "at") && Attr("each") != null && Attr("in") != null:
+                        return true;
+                    case "return" when Only(e, "value") && !e.Children.Any():
+                        Line(indent, Attr("value") is string rv ? "return " + Reindent(rv.Trim(), Pad(indent)) : "return");
+                        return true;
+                    case "wait" when Only(e, "duration") && Attr("duration") is string duration && !e.Children.Any():
+                        Line(indent, "wait(duration: " + duration.Trim() + ")");
+                        return true;
+                    case "exit" when Only(e, "code") && !e.Children.Any():
+                        Line(indent, Attr("code") is string code ? "exit " + code.Trim() : "exit");
+                        return true;
+                    case "strict" or "break" or "continue" when e.Attributes.Count == 0 && !e.Children.Any():
+                        Line(indent, e.Name);
+                        return true;
+                    case "try" when e.Attributes.Count == 0:
+                        WriteTry(e, indent, chained);
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+
+            private bool TryWriteDeclaration(MarkupElement e, int indent, string pad)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!Only(e, "name", "value", "const", "type", "description") || e.ChildElements.Any()) return false;
+
+                string name = Attr("name")?.Trim();
+                string value = Attr("value") ?? TrimLayout(TextOf(e))?.Trim();
+                if (name == null)
+                {
+                    WriteStatements(value, indent, declare: true);
+                    return true;
+                }
+                bool isConst = e.Name == "const" || IsYes(Attr("const"));
+                if (!isConst && scopes.IsInOuterScope(name))
+                {
+                    Result.Warnings.Add($"<let name=\"{name}\"> declared a new ${name} inside a block, hiding the outer one. In .kscript, ${name} = ... changes the outer ${name} instead.");
+                }
+                WriteDoc(e, indent);
+                string type = Attr("type") != null ? ": " + Attr("type").Trim() : string.Empty;
+                sb.Append(pad).Append(isConst ? "const $" : "$").Append(name.TrimStart('$')).Append(type).Append(" = ")
+                    .Append(value != null ? Reindent(value.Trim(), Pad(indent)) : "null").Append('\n');
+                scopes.Declare(name);
+                return true;
+            }
+
+            private bool TryWriteAssignment(MarkupElement e, int indent, string pad)
+            {
+                if (!Only(e, "name", "value", "op") || e.ChildElements.Any()) return false;
+
+                string name = e.GetAttributeValue("name")?.Trim().TrimStart('$');
+                string value = e.GetAttributeValue("value") ?? TrimLayout(TextOf(e))?.Trim();
+                if (name == null)
+                {
+                    WriteStatements(value, indent, declare: false);
+                    return true;
+                }
+                sb.Append(pad).Append('$').Append(name).Append(' ').Append(e.GetAttributeValue("op")?.Trim() ?? "=").Append(' ')
+                    .Append(Reindent(value ?? "null", Pad(indent))).Append('\n');
+                return true;
+            }
+
+            private bool TryWriteEcho(MarkupElement e, int indent, string pad)
+            {
+                if (!Only(e, "value", "format", "newline") || e.ChildElements.Any()) return false;
+
+                string options = string.Join(", ", e.Attributes.Where(a => a.Name != "value").Select(a => FormatAttribute(e, a)));
+                sb.Append(pad).Append("echo").Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
+                // XML lays its text out when it runs; a quoted string is printed as written, so it gets the laid-out text.
+                string text = ElementText.Tidy(TextOf(e));
+                if (e.GetAttributeValue("value") is string v)
+                {
+                    sb.Append(' ').Append(Reindent(v.Trim(), Pad(indent)));
+                }
+                else if (EchoedValue(text) is string value)
+                {
+                    // <echo>{ $total * 2 }</echo> prints one value: echo $total * 2, not text that fills it in.
+                    sb.Append(' ').Append(Reindent(value, Pad(indent)));
+                }
+                else if (!string.IsNullOrEmpty(text))
+                {
+                    sb.Append(' ').Append(Quote(text));
+                }
+                sb.Append('\n');
+                return true;
+            }
+
+            private bool TryWriteFor(MarkupElement e, int indent, bool chained)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!Only(e, "each", "in", "at") || Attr("each") == null || Attr("in") == null) return false;
+
+                scopes.Push();
+                foreach (string v in Attr("each").Split(','))
+                {
+                    scopes.Declare(v);
+                }
+                scopes.Declare(Attr("at"));
+                string header = "for " + string.Join(", ", Attr("each").Split(',').Select(x => x.Trim().TrimStart('$')))
+                    + (Attr("at") != null ? " at " + Attr("at").Trim().TrimStart('$') : string.Empty) + " in " + Attr("in").Trim();
+                WriteBlock(header, e, indent, chained, pushScope: false);
+                scopes.Pop();
+                return true;
+            }
+
+            private bool TryWriteMatch(MarkupElement e, int indent, string pad)
+            {
+                if (!Only(e, "value") || !e.ChildElements.All(c => c.Name is "case" or "default")) return false;
+
+                sb.Append(pad).Append("match ").Append(e.GetAttributeValue("value")?.Trim()).Append(" {\n");
+                foreach (MarkupNode node in e.Children)
+                {
+                    if (node is MarkupComment c)
+                    {
+                        WriteComment(c, indent + 1);
+                    }
+                    else if (node is MarkupElement branch)
+                    {
+                        WriteArm(branch, indent + 1);
+                    }
+                }
+                Line(indent, "}");
+                return true;
+            }
+
+            private static bool IsFunctionLine(MarkupNode node) =>
+                node is MarkupComment or MarkupText { IsWhitespace: true } or MarkupElement { Name: "fn" };
+
+            private bool TryWriteFunctionGroup(MarkupElement e, int indent, bool chained)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                switch (e.Name)
+                {
+                    case "extend" when Only(e, "type", "description") && Attr("type") is string extended && IsName(extended.Trim())
+                        && e.Children.All(IsFunctionLine):
                         {
-                            scopes.Push();
-                            foreach (string v in Attr("each").Split(','))
-                            {
-                                scopes.Declare(v);
-                            }
-                            scopes.Declare(Attr("at"));
-                            string header = "for " + string.Join(", ", Attr("each").Split(',').Select(x => x.Trim().TrimStart('$')))
-                                + (Attr("at") != null ? " at " + Attr("at").Trim().TrimStart('$') : string.Empty) + " in " + Attr("in").Trim();
-                            WriteBlock(header, e, indent, chained, pushScope: false);
-                            scopes.Pop();
-                            return;
-                        }
-                    case "match" when Only("value") && e.ChildElements.All(c => c.Name is "case" or "default"):
-                        {
-                            sb.Append(pad).Append("match ").Append(Attr("value")?.Trim()).Append(" {\n");
-                            foreach (MarkupNode node in e.Children)
-                            {
-                                if (node is MarkupComment c)
-                                {
-                                    WriteComment(c, indent + 1);
-                                }
-                                else if (node is MarkupElement branch)
-                                {
-                                    WriteArm(branch, indent + 1);
-                                }
-                            }
-                            Line(indent, "}");
-                            return;
-                        }
-                    case "extend" when Only("type", "description") && Attr("type") is string extended && IsName(extended.Trim())
-                        && e.Children.All(n => n is MarkupComment || (n is MarkupText t && t.IsWhitespace) || n is MarkupElement { Name: "fn" }):
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
+                            if (!chained) WriteDoc(e, indent);
                             WriteBlock("extend " + extended.Trim(), e, indent, chained);
-                            return;
+                            return true;
                         }
-                    case "policy" or "listener" when Only("for", "description") && Attr("for") is string model && IsName(model.Trim())
-                        && e.Children.All(n => n is MarkupComment || (n is MarkupText t && t.IsWhitespace) || n is MarkupElement { Name: "fn" }):
+                    case "policy" or "listener" when Only(e, "for", "description") && Attr("for") is string model && IsName(model.Trim())
+                        && e.Children.All(IsFunctionLine):
                         {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
+                            if (!chained) WriteDoc(e, indent);
                             WriteBlock(e.Name + " for " + model.Trim(), e, indent, chained);
-                            return;
+                            return true;
                         }
                     case "environment" when Attr("name") is string envName && IsName(envName.Trim())
                         && (Attr("extends") == null || IsName(Attr("extends").Trim()))
-                        && e.Children.All(n => n is MarkupComment || (n is MarkupText t && t.IsWhitespace) || n is MarkupElement { Name: "fn" }):
+                        && e.Children.All(IsFunctionLine):
                         {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
+                            if (!chained) WriteDoc(e, indent);
                             string envOptions = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")).Select(a => FormatAttribute(e, a)));
                             WriteBlock("environment " + envName.Trim() + (envOptions.Length > 0 ? "(" + envOptions + ")" : string.Empty)
                                 + (Attr("extends") is string envParent ? " extends " + envParent.Trim() : string.Empty), e, indent, chained);
-                            return;
+                            return true;
                         }
-                    case "fn" when Only("name", "generics", "params", "value", "description", "override", "returns", "signature", "optional", "surface", "operator", TypeBody.PrivateWord) && Attr("name") != null
-                        && (Attr(TypeBody.PrivateWord) == null || (TypeBody.IsPrivate(e) && e.Parent?.Name is "type" or "model"))
-                        && (Attr("override") == null || (e.Parent?.Name == "extend" && IsYes(Attr("override"))))
-                        && (Attr("surface") == null || (Attr("params") == null && ComponentScript.IsRender(e) && ComponentScript.Surfaces.Contains(Attr("surface").Trim()))):
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
-                            string header = (TypeBody.IsPrivate(e) ? "private " : string.Empty) + (Attr("override") != null ? "override fn " : Attr("operator") != null ? CodeParser.OperatorWord + " " : "fn ") + Attr("name").Trim()
-                                + (Attr("optional") != null ? "?" : "") + (Attr("generics") is string generics ? "<" + generics.Trim() + ">" : string.Empty) + "(" + (Attr("surface")?.Trim() ?? Attr("params")?.Trim() ?? string.Empty) + ")";
-                            if (Attr("returns") is string returns) header += ": " + returns.Trim();
-                            if (Attr("signature") != null)
-                            {
-                                Line(indent, header + ";");
-                                return;
-                            }
-                            scopes.Push();
-                            foreach (string p in ParameterNames(Attr("params")))
-                            {
-                                scopes.Declare(p);
-                            }
-                            if (Attr("value") is string value && e.ChildElements.All(c => c.Name == "catch"))
-                            {
-                                sb.Append(pad).Append(header).Append(" => ").Append(Reindent(value.Trim(), Pad(indent))).Append('\n');
-                                WriteAttachedCatches(e, indent, expressionBody: true);
-                            }
-                            else
-                            {
-                                WriteBlock(header, e, indent, chained, pushScope: false, children: e.Children.Where(n => n is not MarkupElement { Name: "catch" }).ToList());
-                                WriteAttachedCatches(e, indent);
-                            }
-                            scopes.Pop();
-                            return;
-                        }
-                    case "enum" when Only("name", "values", "description") && Attr("name") is string enumName && IsName(enumName.Trim()) && !enumName.Contains('.') && !e.ChildElements.Any() && (Attr("values") ?? string.Empty).All(c => c != '}'):
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
-                            string values = string.Join(", ", KScript.Metadata.NameList.Names(Attr("values")));
-                            Line(indent, "enum " + enumName.Trim() + (values.Length > 0 ? " { " + values + " }" : " { }"));
-                            return;
-                        }
-                    case "type" or "model" or "event" when Attr("name") is string typeName && IsName(typeName.Trim()) && !typeName.Contains('.') && e.Children.All(IsTypeLine)
-                        && TypeRuleLines(e) is List<string> rules:
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
-                            // fields="login: string, id: int" becomes one line per field, the way .kscript writes types.
-                            List<string> fieldLines = FieldsAsLines(Attr("fields"));
-                            // The options of every declaration go in its brackets: model User(timestamps, unique: [email]).
-                            string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "with" or "extends") && !RuleAttributes.Contains(a.Name)
-                                && !(a.Name == "fields" && fieldLines != null)).Select(a => ModelOption(e, a) ?? FormatAttribute(e, a)));
-                            sb.Append(pad).Append(e.Name).Append(' ').Append(typeName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
-                            if (Attr("with") is string with)
-                            {
-                                // with="User, Auditable" is with [User, Auditable].
-                                string bases = with.Trim().TrimStart('[').TrimEnd(']');
-                                // One base needs no brackets: extends Timestamps.
-                                if (e.Name == "model") sb.Append(OneBase(bases) ? " extends " + bases.Trim() : " extends [" + bases.Trim() + "]");
-                                else sb.Append(" with [").Append(string.Join(", ", bases.Split(',').Select(b => b.Trim()).Where(b => b.Length > 0))).Append(']');
-                            }
-                            if (Attr("extends") is string contract) sb.Append(" extends ").Append(contract.Trim());
-                            if (!e.ChildElements.Any() && rules.Count == 0 && fieldLines == null && Attr("extends") == null)
-                            {
-                                sb.Append('\n');
-                                return;
-                            }
-                            // A refinement type with only short rules fits on one line: type Age with [int] { min: 0; max: 150 }.
-                            if (!e.ChildElements.Any() && fieldLines == null && !e.Children.OfType<MarkupComment>().Any() && rules.Count <= 3 && rules.Sum(r => r.Length) <= 60)
-                            {
-                                sb.Append(" { ").Append(string.Join("; ", rules)).Append(" }\n");
-                                return;
-                            }
-                            sb.Append(" {\n");
-                            foreach (string rule in rules)
-                            {
-                                Line(indent + 1, rule);
-                            }
-                            foreach (string fieldLine in fieldLines ?? new List<string>())
-                            {
-                                Line(indent + 1, fieldLine);
-                            }
-                            scopes.Push();
-                            foreach (MarkupNode node in e.Children)
-                            {
-                                if (node is MarkupComment c)
-                                {
-                                    WriteComment(c, indent + 1);
-                                }
-                                else if (node is MarkupElement child && child.Name == "field")
-                                {
-                                    WriteField(child, indent + 1);
-                                }
-                                else if (node is MarkupElement check && check.Name == "validate")
-                                {
-                                    WriteDoc(check, indent + 1);
-                                    string message = check.GetAttributeValue("message");
-                                    Line(indent + 1, "validate: " + Reindent(check.GetAttributeValue("test").Trim(), Pad(indent + 1)) + (message != null ? ", " + Quote(message) : string.Empty));
-                                }
-                                else if (node is MarkupElement normalize && normalize.Name is "normalize" or "value")
-                                {
-                                    WriteDoc(normalize, indent + 1);
-                                    Line(indent + 1, normalize.Name + ": " + Reindent(normalize.GetAttributeValue("value").Trim(), Pad(indent + 1)));
-                                }
-                                else if (node is MarkupElement { Name: "fn" } method)
-                                {
-                                    WriteElement(method, indent + 1, false);
-                                }
-                                else if (node is MarkupElement { Name: CodeParser.ConstructWord } construct)
-                                {
-                                    WriteConstruct(construct, indent + 1);
-                                }
-                                else if (node is MarkupElement nested && ComponentScript.IsNestedDeclaration(nested))
-                                {
-                                    WriteElement(nested, indent + 1, false);
-                                }
-                            }
-                            scopes.Pop();
-                            Line(indent, "}");
-                            WriteAttachedCatches(e, indent);
-                            return;
-                        }
-                    case "call" when Only("fn", "args", "into") && Attr("fn") != null && !e.Children.Any():
-                        {
-                            // <call fn="greet" args="'x'" into="r" /> is @greet('x'), or r = @greet('x').
-                            string call = "@" + Attr("fn").Trim().TrimStart('@') + "(" + (Attr("args")?.Trim() ?? string.Empty) + ")";
-                            if (Attr("into") is string to)
-                            {
-                                scopes.Declare(to);
-                                call = "$" + to.Trim().TrimStart('$') + " = " + call;
-                            }
-                            Line(indent, call);
-                            return;
-                        }
-                    case "return" when Only("value") && !e.Children.Any():
-                        Line(indent, Attr("value") is string rv ? "return " + Reindent(rv.Trim(), Pad(indent)) : "return");
-                        return;
-                    case "wait" when Only("duration") && Attr("duration") is string duration && !e.Children.Any():
-                        Line(indent, "wait(duration: " + duration.Trim() + ")");
-                        return;
-                    case "exit" when Only("code") && !e.Children.Any():
-                        Line(indent, Attr("code") is string code ? "exit " + code.Trim() : "exit");
-                        return;
-                    case "strict" when e.Attributes.Count == 0 && !e.Children.Any():
-                    case "break" when e.Attributes.Count == 0 && !e.Children.Any():
-                    case "continue" when e.Attributes.Count == 0 && !e.Children.Any():
-                        Line(indent, e.Name);
-                        return;
-                    case "throw" when Only("value") && Attr("value") != null && !e.Children.Any():
-                        Line(indent, "throw " + Reindent(Attr("value").Trim(), Pad(indent)));
-                        return;
-                    case "throw" when e.Attributes.Count == 0 && !e.Children.Any(c => !(c is MarkupText t && t.IsWhitespace)):
-                        Line(indent, "throw");
-                        return;
-                    case "error" when Attr("name") is string errorName && IsName(errorName.Trim()) && !errorName.Contains('.') && e.Children.All(IsFieldLine)
-                        && (Attr("extends") == null || IsName(Attr("extends").Trim())):
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
-                            // fields="id: int" becomes the block's lines, as a type's do.
-                            List<string> fieldLines = FieldsAsLines(Attr("fields"));
-                            string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")
-                                && !(a.Name == "fields" && fieldLines != null)).Select(a => FormatAttribute(e, a)));
-                            sb.Append(pad).Append("error ").Append(errorName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
-                            if (Attr("extends") is string extends)
-                            {
-                                sb.Append(" extends ").Append(extends.Trim());
-                            }
-                            if (!e.ChildElements.Any() && fieldLines == null)
-                            {
-                                sb.Append('\n');
-                                return;
-                            }
-                            sb.Append(" {\n");
-                            foreach (string fieldLine in fieldLines ?? new List<string>())
-                            {
-                                Line(indent + 1, fieldLine);
-                            }
-                            foreach (MarkupNode node in e.Children)
-                            {
-                                if (node is MarkupComment c)
-                                {
-                                    WriteComment(c, indent + 1);
-                                }
-                                else if (node is MarkupElement field)
-                                {
-                                    WriteField(field, indent + 1);
-                                }
-                            }
-                            Line(indent, "}");
-                            return;
-                        }
-                    case "job" when Attr("name") is string jobName && IsName(jobName.Trim()) && !jobName.Contains('.')
-                        && e.Children.All(n => IsFieldLine(n) || n is MarkupElement { Name: "fn" }):
-                        {
-                            if (!chained)
-                            {
-                                WriteDoc(e, indent);
-                            }
-                            List<string> fieldLines = FieldsAsLines(Attr("fields"));
-                            string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description") && !(a.Name == "fields" && fieldLines != null)).Select(a => FormatAttribute(e, a)));
-                            sb.Append(pad).Append("job ").Append(jobName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
-                            if (!e.ChildElements.Any() && fieldLines == null)
-                            {
-                                sb.Append('\n');
-                                return;
-                            }
-                            sb.Append(" {\n");
-                            foreach (string fieldLine in fieldLines ?? new List<string>())
-                            {
-                                Line(indent + 1, fieldLine);
-                            }
-                            scopes.Push();
-                            foreach (MarkupNode node in e.Children)
-                            {
-                                if (node is MarkupComment c)
-                                {
-                                    WriteComment(c, indent + 1);
-                                }
-                                else if (node is MarkupElement child && child.Name == "field")
-                                {
-                                    WriteField(child, indent + 1);
-                                }
-                                else if (node is MarkupElement method)
-                                {
-                                    WriteElement(method, indent + 1, false);
-                                }
-                            }
-                            scopes.Pop();
-                            Line(indent, "}");
-                            return;
-                        }
-                    case "throw" when Only("type", "message") && !e.ChildElements.Any() && (Attr("type") == null || IsName(Attr("type").Trim())):
-                        {
-                            string message = Attr("message") ?? (TextOf(e) is string thrown ? ElementText.Tidy(thrown) : null);
-                            Line(indent, "throw" + (Attr("type") != null ? " " + Attr("type").Trim() : string.Empty) + (message != null ? " " + DoubleQuote(message) : string.Empty));
-                            return;
-                        }
-                    case "try" when e.Attributes.Count == 0:
-                        WriteTry(e, indent, chained);
-                        return;
-                    case "import" when Only("package", "path", "as", "names") && !e.Children.Any():
-                        {
-                            string line = Attr("package") != null ? "import " + Attr("package").Trim()
-                                : Attr("names") != null ? "import " + Attr("names").Trim() + " from " + DoubleQuote(ConvertedImport(Attr("path")))
-                                : "import " + DoubleQuote(ConvertedImport(Attr("path") ?? string.Empty));
-                            Line(indent, line + (Attr("as") != null ? " as " + Attr("as").Trim() : string.Empty));
-                            return;
-                        }
+                    default:
+                        return false;
                 }
+            }
 
-                WriteGeneric(e, indent, chained);
+            private bool TryWriteFunction(MarkupElement e, int indent, bool chained, string pad)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!Only(e, "name", "generics", "params", "value", "description", "override", "returns",
+                    "signature", "optional", "surface", "operator", TypeBody.PrivateWord) || Attr("name") == null) return false;
+                if (Attr(TypeBody.PrivateWord) != null && (!TypeBody.IsPrivate(e) || e.Parent?.Name is not ("type" or "model"))) return false;
+                if (Attr("override") != null && (e.Parent?.Name != "extend" || !IsYes(Attr("override")))) return false;
+                if (Attr("surface") != null && (Attr("params") != null || !ComponentScript.IsRender(e)
+                    || !ComponentScript.Surfaces.Contains(Attr("surface").Trim()))) return false;
+
+                if (!chained) WriteDoc(e, indent);
+                string header = (TypeBody.IsPrivate(e) ? "private " : string.Empty) + (Attr("override") != null ? "override fn " : Attr("operator") != null ? CodeParser.OperatorWord + " " : "fn ") + Attr("name").Trim()
+                    + (Attr("optional") != null ? "?" : "") + (Attr("generics") is string generics ? "<" + generics.Trim() + ">" : string.Empty) + "(" + (Attr("surface")?.Trim() ?? Attr("params")?.Trim() ?? string.Empty) + ")";
+                if (Attr("returns") is string returns) header += ": " + returns.Trim();
+                if (Attr("signature") != null)
+                {
+                    Line(indent, header + ";");
+                    return true;
+                }
+                scopes.Push();
+                foreach (string p in ParameterNames(Attr("params")))
+                {
+                    scopes.Declare(p);
+                }
+                if (Attr("value") is string value && e.ChildElements.All(c => c.Name == "catch"))
+                {
+                    sb.Append(pad).Append(header).Append(" => ").Append(Reindent(value.Trim(), Pad(indent))).Append('\n');
+                    WriteAttachedCatches(e, indent, expressionBody: true);
+                }
+                else
+                {
+                    WriteBlock(header, e, indent, chained, pushScope: false, children: e.Children.Where(n => n is not MarkupElement { Name: "catch" }).ToList());
+                    WriteAttachedCatches(e, indent);
+                }
+                scopes.Pop();
+                return true;
+            }
+
+            private static bool TryDeclarationName(MarkupElement e, out string name)
+            {
+                name = e.GetAttributeValue("name");
+                return name != null && IsName(name.Trim()) && !name.Contains('.');
+            }
+
+            private bool TryWriteEnum(MarkupElement e, int indent, bool chained)
+            {
+                if (!Only(e, "name", "values", "description") || !TryDeclarationName(e, out string enumName)
+                    || e.ChildElements.Any() || (e.GetAttributeValue("values") ?? string.Empty).Contains('}')) return false;
+
+                if (!chained) WriteDoc(e, indent);
+                string values = string.Join(", ", KScript.Metadata.NameList.Names(e.GetAttributeValue("values")));
+                Line(indent, "enum " + enumName.Trim() + (values.Length > 0 ? " { " + values + " }" : " { }"));
+                return true;
+            }
+
+            private bool TryWriteType(MarkupElement e, int indent, bool chained, string pad)
+            {
+                if (!TryDeclarationName(e, out string typeName) || !e.Children.All(IsTypeLine)
+                    || TypeRuleLines(e) is not List<string> rules) return false;
+
+                if (!chained) WriteDoc(e, indent);
+                // fields="login: string, id: int" becomes one line per field, the way .kscript writes types.
+                List<string> fieldLines = FieldsAsLines(e.GetAttributeValue("fields"));
+                // The options of every declaration go in its brackets: model User(timestamps, unique: [email]).
+                string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "with" or "extends") && !RuleAttributes.Contains(a.Name)
+                    && !(a.Name == "fields" && fieldLines != null)).Select(a => ModelOption(e, a) ?? FormatAttribute(e, a)));
+                sb.Append(pad).Append(e.Name).Append(' ').Append(typeName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
+                WriteBases(e);
+                WriteTypeBody(e, indent, rules, fieldLines);
+                return true;
+            }
+
+            private void WriteBases(MarkupElement e)
+            {
+                if (e.GetAttributeValue("with") is string with)
+                {
+                    // with="User, Auditable" is with [User, Auditable].
+                    string bases = with.Trim().TrimStart('[').TrimEnd(']');
+                    // One base needs no brackets: extends Timestamps.
+                    if (e.Name == "model") sb.Append(OneBase(bases) ? " extends " + bases.Trim() : " extends [" + bases.Trim() + "]");
+                    else sb.Append(" with [").Append(string.Join(", ", bases.Split(',').Select(b => b.Trim()).Where(b => b.Length > 0))).Append(']');
+                }
+                if (e.GetAttributeValue("extends") is string contract) sb.Append(" extends ").Append(contract.Trim());
+            }
+
+            private void WriteTypeBody(MarkupElement e, int indent, List<string> rules, List<string> fieldLines)
+            {
+                if (!e.ChildElements.Any() && rules.Count == 0 && fieldLines == null && e.GetAttributeValue("extends") == null)
+                {
+                    sb.Append('\n');
+                    return;
+                }
+                // A refinement type with only short rules fits on one line: type Age with [int] { min: 0; max: 150 }.
+                if (!e.ChildElements.Any() && fieldLines == null && !e.Children.OfType<MarkupComment>().Any() && rules.Count <= 3 && rules.Sum(r => r.Length) <= 60)
+                {
+                    sb.Append(" { ").Append(string.Join("; ", rules)).Append(" }\n");
+                    return;
+                }
+                sb.Append(" {\n");
+                foreach (string rule in rules)
+                {
+                    Line(indent + 1, rule);
+                }
+                WriteFieldLines(fieldLines, indent + 1);
+                scopes.Push();
+                foreach (MarkupNode node in e.Children) WriteTypeMember(node, indent + 1);
+                scopes.Pop();
+                Line(indent, "}");
+                WriteAttachedCatches(e, indent);
+            }
+
+            private void WriteFieldLines(List<string> lines, int indent)
+            {
+                if (lines == null) return;
+                foreach (string line in lines) Line(indent, line);
+            }
+
+            private void WriteTypeMember(MarkupNode node, int indent)
+            {
+                if (node is MarkupComment c)
+                {
+                    WriteComment(c, indent);
+                }
+                else if (node is MarkupElement child && child.Name == "field")
+                {
+                    WriteField(child, indent);
+                }
+                else if (node is MarkupElement check && check.Name == "validate")
+                {
+                    WriteDoc(check, indent);
+                    string message = check.GetAttributeValue("message");
+                    Line(indent, "validate: " + Reindent(check.GetAttributeValue("test").Trim(), Pad(indent)) + (message != null ? ", " + Quote(message) : string.Empty));
+                }
+                else if (node is MarkupElement normalize && normalize.Name is "normalize" or "value")
+                {
+                    WriteDoc(normalize, indent);
+                    Line(indent, normalize.Name + ": " + Reindent(normalize.GetAttributeValue("value").Trim(), Pad(indent)));
+                }
+                else if (node is MarkupElement { Name: "fn" } method)
+                {
+                    WriteElement(method, indent, false);
+                }
+                else if (node is MarkupElement { Name: CodeParser.ConstructWord } construct)
+                {
+                    WriteConstruct(construct, indent);
+                }
+                else if (node is MarkupElement nested && ComponentScript.IsNestedDeclaration(nested))
+                {
+                    WriteElement(nested, indent, false);
+                }
+            }
+
+            private bool TryWriteError(MarkupElement e, int indent, bool chained, string pad)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!TryDeclarationName(e, out string errorName) || !e.Children.All(IsFieldLine)
+                    || Attr("extends") != null && !IsName(Attr("extends").Trim())) return false;
+
+                if (!chained) WriteDoc(e, indent);
+                // fields="id: int" becomes the block's lines, as a type's do.
+                List<string> fieldLines = FieldsAsLines(Attr("fields"));
+                string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description" or "extends")
+                    && !(a.Name == "fields" && fieldLines != null)).Select(a => FormatAttribute(e, a)));
+                sb.Append(pad).Append("error ").Append(errorName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
+                if (Attr("extends") is string extends)
+                {
+                    sb.Append(" extends ").Append(extends.Trim());
+                }
+                if (!e.ChildElements.Any() && fieldLines == null)
+                {
+                    sb.Append('\n');
+                    return true;
+                }
+                sb.Append(" {\n");
+                WriteFieldLines(fieldLines, indent + 1);
+                foreach (MarkupNode node in e.Children)
+                {
+                    if (node is MarkupComment c)
+                    {
+                        WriteComment(c, indent + 1);
+                    }
+                    else if (node is MarkupElement field)
+                    {
+                        WriteField(field, indent + 1);
+                    }
+                }
+                Line(indent, "}");
+                return true;
+            }
+
+            private bool TryWriteJob(MarkupElement e, int indent, bool chained, string pad)
+            {
+                if (!TryDeclarationName(e, out string jobName)
+                    || !e.Children.All(n => IsFieldLine(n) || n is MarkupElement { Name: "fn" })) return false;
+
+                if (!chained) WriteDoc(e, indent);
+                List<string> fieldLines = FieldsAsLines(e.GetAttributeValue("fields"));
+                string options = string.Join(", ", e.Attributes.Where(a => a.Name is not ("name" or "description") && !(a.Name == "fields" && fieldLines != null)).Select(a => FormatAttribute(e, a)));
+                sb.Append(pad).Append("job ").Append(jobName.Trim()).Append(options.Length > 0 ? "(" + options + ")" : string.Empty);
+                if (!e.ChildElements.Any() && fieldLines == null)
+                {
+                    sb.Append('\n');
+                    return true;
+                }
+                sb.Append(" {\n");
+                WriteFieldLines(fieldLines, indent + 1);
+                scopes.Push();
+                foreach (MarkupNode node in e.Children)
+                {
+                    if (node is MarkupComment c)
+                    {
+                        WriteComment(c, indent + 1);
+                    }
+                    else if (node is MarkupElement child && child.Name == "field")
+                    {
+                        WriteField(child, indent + 1);
+                    }
+                    else if (node is MarkupElement method)
+                    {
+                        WriteElement(method, indent + 1, false);
+                    }
+                }
+                scopes.Pop();
+                Line(indent, "}");
+                return true;
+            }
+
+            private bool TryWriteThrow(MarkupElement e, int indent)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (Only(e, "value") && Attr("value") != null && !e.Children.Any())
+                {
+                    Line(indent, "throw " + Reindent(Attr("value").Trim(), Pad(indent)));
+                    return true;
+                }
+                if (e.Attributes.Count == 0 && e.Children.All(c => c is MarkupText { IsWhitespace: true }))
+                {
+                    Line(indent, "throw");
+                    return true;
+                }
+                if (!Only(e, "type", "message") || e.ChildElements.Any() || Attr("type") != null && !IsName(Attr("type").Trim())) return false;
+
+                string message = Attr("message") ?? (TextOf(e) is string thrown ? ElementText.Tidy(thrown) : null);
+                Line(indent, "throw" + (Attr("type") != null ? " " + Attr("type").Trim() : string.Empty) + (message != null ? " " + DoubleQuote(message) : string.Empty));
+                return true;
+            }
+
+            private bool TryWriteCall(MarkupElement e, int indent)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!Only(e, "fn", "args", "into") || Attr("fn") == null || e.Children.Any()) return false;
+
+                // <call fn="greet" args="'x'" into="r" /> is @greet('x'), or r = @greet('x').
+                string call = "@" + Attr("fn").Trim().TrimStart('@') + "(" + (Attr("args")?.Trim() ?? string.Empty) + ")";
+                if (Attr("into") is string to)
+                {
+                    scopes.Declare(to);
+                    call = "$" + to.Trim().TrimStart('$') + " = " + call;
+                }
+                Line(indent, call);
+                return true;
+            }
+
+            private bool TryWriteImport(MarkupElement e, int indent)
+            {
+                string Attr(string name) => e.GetAttributeValue(name);
+                if (!Only(e, "package", "path", "as", "names") || e.Children.Any()) return false;
+
+                string line = Attr("package") != null ? "import " + Attr("package").Trim()
+                    : Attr("names") != null ? "import " + Attr("names").Trim() + " from " + DoubleQuote(ConvertedImport(Attr("path")))
+                    : "import " + DoubleQuote(ConvertedImport(Attr("path") ?? string.Empty));
+                Line(indent, line + (Attr("as") != null ? " as " + Attr("as").Trim() : string.Empty));
+                return true;
             }
 
             private static readonly string[] RuleAttributes = { "min", "max", "pattern", "one_of", "not", KScript.Metadata.TypeFactory.Rule, "parse" };
