@@ -283,7 +283,8 @@ public sealed class TestSelectionTests : IDisposable
             Edit("services/billing.kscript", "* 2", "* 2 + 0");
             await Until(() => Read().Contains("✓ bills"));
             Assert.DoesNotContain("✓ greets", Read());
-            Assert.Contains("Changed: services/billing.kscript", Read());
+            // The watcher can batch an earlier file event with the save and sort that path first.
+            Assert.Contains(Read().Split('\n'), line => line.Contains("Changed: ") && line.Contains("services/billing.kscript"));
 
             // A change no test reaches runs nothing.
             site.Write("notes.txt", "hello");
