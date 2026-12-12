@@ -166,36 +166,46 @@ namespace KScript.Runtime
                         return false;
                     }
                     if (rest.Contains('-') && given == 3 && Read(rest) is (NativeText withPre, null)) low = withPre;
-                    int cmp = Compare(version, low);
-                    double major = (double)low.Part("major"), minor = (double)low.Part("minor"), patch = (double)low.Part("patch");
-                    bool ok;
-                    switch (op)
+                    if (!MatchesRange(version, low, given, op, out problem))
                     {
-                        case "":
-                        case "=":
-                            ok = given == 3 ? cmp == 0 : (double)version.Part("major") == major && (given < 2 || (double)version.Part("minor") == minor);
-                            break;
-                        case ">": ok = cmp > 0; break;
-                        case ">=": ok = cmp >= 0; break;
-                        case "<": ok = cmp < 0; break;
-                        case "<=": ok = cmp <= 0; break;
-                        case "~":
-                            ok = cmp >= 0 && (double)version.Part("major") == major && (given < 2 || (double)version.Part("minor") == minor);
-                            break;
-                        case "^":
-                            ok = cmp >= 0 && (major > 0 ? (double)version.Part("major") == major
-                                : minor > 0 || given < 3 ? (double)version.Part("major") == 0 && (given < 2 || (double)version.Part("minor") == minor)
-                                : (double)version.Part("major") == 0 && (double)version.Part("minor") == 0 && (double)version.Part("patch") == patch);
-                            break;
-                        default:
-                            problem = $"'{op}' isn't a version comparison (use ^, ~, >, >=, <, <= or =)";
-                            return false;
+                        if (problem != null) return false;
+                        all = false;
                     }
-                    if (!ok) all = false;
                 }
                 if (all) return true;
             }
             return false;
+        }
+
+        private static bool MatchesRange(NativeText version, NativeText low, int given, string op, out string problem)
+        {
+            problem = null;
+            int cmp = Compare(version, low);
+            double major = (double)low.Part("major"), minor = (double)low.Part("minor"), patch = (double)low.Part("patch");
+            bool ok;
+            switch (op)
+            {
+                case "":
+                case "=":
+                    ok = given == 3 ? cmp == 0 : (double)version.Part("major") == major && (given < 2 || (double)version.Part("minor") == minor);
+                    break;
+                case ">": ok = cmp > 0; break;
+                case ">=": ok = cmp >= 0; break;
+                case "<": ok = cmp < 0; break;
+                case "<=": ok = cmp <= 0; break;
+                case "~":
+                    ok = cmp >= 0 && (double)version.Part("major") == major && (given < 2 || (double)version.Part("minor") == minor);
+                    break;
+                case "^":
+                    ok = cmp >= 0 && (major > 0 ? (double)version.Part("major") == major
+                        : minor > 0 || given < 3 ? (double)version.Part("major") == 0 && (given < 2 || (double)version.Part("minor") == minor)
+                        : (double)version.Part("major") == 0 && (double)version.Part("minor") == 0 && (double)version.Part("patch") == patch);
+                    break;
+                default:
+                    problem = $"'{op}' isn't a version comparison (use ^, ~, >, >=, <, <= or =)";
+                    return false;
+            }
+            return ok;
         }
     }
 }

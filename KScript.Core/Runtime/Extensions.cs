@@ -96,34 +96,39 @@ namespace KScript.Runtime
                     throw Located(run, e, code ? $"extend {type} {{ }} holds fn methods only, not {Holding(e.Name)}." : $"<extend> holds <fn> elements only, not <{e.Name}>.");
                 }
 
-                string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');
-                if (string.IsNullOrEmpty(name)) throw Located(run, e, code ? "Write the method's name: fn api_date() => ..." : "<fn> needs a name, such as <fn name=\"api_date\">.");
-                bool isOverride = Values.ParseBool(e.GetAttributeValue("override")) == true;
-                bool builtIn = HasBuiltIn(module, receiver, declared, name);
-                if (builtIn && !isOverride)
-                {
-                    throw Located(run, e, $"{Article(receiver)} already has ->{name}(). To replace it, write "
-                        + (code ? $"override fn {name}(...)" : $"<fn name=\"{name}\" override=\"true\">") + "; to add a new method, give it another name.");
-                }
-                if (isOverride && !builtIn)
-                {
-                    throw Located(run, e, $"{Article(receiver)} has no built-in ->{name}() to override. " + (code ? "Drop override" : "Drop override=\"true\"") + " to add it as a new method.");
-                }
-
-                string key = receiver + ":" + name;
-                if (module.Extensions.TryGetValue(key, out ExtensionMethod existing) && existing.Module == module && existing.Element != e)
-                {
-                    throw Located(run, e, $"->{name}() is added to {receiver} twice: at {existing.Where} and here. Keep one.");
-                }
-                ExtensionMethod other = module.ProjectExtensions?.Modules
-                    .Where(m => m != module && m.Extensions.TryGetValue(key, out ExtensionMethod x) && x.Module == m)
-                    .Select(m => m.Extensions[key]).FirstOrDefault();
-                if (other != null && module.ProjectExtensions.Modules.Contains(module))
-                {
-                    throw Located(run, e, $"Two extension files add ->{name}() to {receiver}: {other.Where} and {module.DisplayName} line {module.PositionOf(e.Span.Start).Line}. Keep one.");
-                }
-                module.Extensions[key] = new ExtensionMethod(receiver, name, e, run.Scope, module, isOverride);
+                DeclareMethod(run, module, e, code, receiver, declared);
             }
+        }
+
+        private static void DeclareMethod(ElementRun run, Module module, MarkupElement e, bool code, string receiver, RecordType declared)
+        {
+            string name = e.GetAttributeValue("name")?.Trim().TrimStart('@');
+            if (string.IsNullOrEmpty(name)) throw Located(run, e, code ? "Write the method's name: fn api_date() => ..." : "<fn> needs a name, such as <fn name=\"api_date\">.");
+            bool isOverride = Values.ParseBool(e.GetAttributeValue("override")) == true;
+            bool builtIn = HasBuiltIn(module, receiver, declared, name);
+            if (builtIn && !isOverride)
+            {
+                throw Located(run, e, $"{Article(receiver)} already has ->{name}(). To replace it, write "
+                    + (code ? $"override fn {name}(...)" : $"<fn name=\"{name}\" override=\"true\">") + "; to add a new method, give it another name.");
+            }
+            if (isOverride && !builtIn)
+            {
+                throw Located(run, e, $"{Article(receiver)} has no built-in ->{name}() to override. " + (code ? "Drop override" : "Drop override=\"true\"") + " to add it as a new method.");
+            }
+
+            string key = receiver + ":" + name;
+            if (module.Extensions.TryGetValue(key, out ExtensionMethod existing) && existing.Module == module && existing.Element != e)
+            {
+                throw Located(run, e, $"->{name}() is added to {receiver} twice: at {existing.Where} and here. Keep one.");
+            }
+            ExtensionMethod other = module.ProjectExtensions?.Modules
+                .Where(m => m != module && m.Extensions.TryGetValue(key, out ExtensionMethod x) && x.Module == m)
+                .Select(m => m.Extensions[key]).FirstOrDefault();
+            if (other != null && module.ProjectExtensions.Modules.Contains(module))
+            {
+                throw Located(run, e, $"Two extension files add ->{name}() to {receiver}: {other.Where} and {module.DisplayName} line {module.PositionOf(e.Span.Start).Line}. Keep one.");
+            }
+            module.Extensions[key] = new ExtensionMethod(receiver, name, e, run.Scope, module, isOverride);
         }
 
         private static KScriptException Located(ElementRun run, MarkupElement e, string message) =>

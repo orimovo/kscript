@@ -37,20 +37,7 @@ namespace KScript.Runtime
                     throw run.Error("extends requires a record type.", "extends", ErrorTypes.Type);
                 return DeclareRefined(run, name, with[0]);
             }
-            // A component's own types, enums, errors and models are declared first, beside it: its fields and
-            // methods name them, and the rest of the file can too. Only top-level declarations are exported.
-            List<MarkupNode> nested = run.ChildElements.Where(ComponentScript.IsNestedDeclaration).Cast<MarkupNode>().ToList();
-            if (nested.Count > 0) run.Interpreter.ExecuteNodes(nested, run.Scope, run.Module);
-            foreach (string b in with)
-            {
-                string baseName = TypeRef.Parse(b).Name;
-                if (!Values.IsDeclarable(baseName) && !run.Scope.TryGet(baseName, out _))
-                {
-                    string close = Spelling.Closest(baseName, Values.DeclarableTypes.Concat(KnownTypes(run.Scope)));
-                    throw run.Error(Wording.Of($"Unknown type '{baseName}' in with.") + (close != null ? $" Did you mean {close}?" : string.Empty)
-                        + Wording.Of($" Build on a <type> declared before this one, or on a built-in type such as string, int or email."), "with", ErrorTypes.Type);
-                }
-            }
+            DeclareNestedTypes(run, with);
 
             string rule = TypeOptions.RefinementOnly.FirstOrDefault(run.Has);
             if (rule != null)
@@ -75,6 +62,39 @@ namespace KScript.Runtime
             }
             if (run.Element.GetAttribute("parse")?.Value is DecodedText parse) type.Parse = parse;
 
+            LoadSample(run, type);
+
+            HashSet<string> seen = AddFields(run, type, rulesAndMethods: true);
+
+            // A field two bases disagree on is fine once this type declares it itself.
+            string conflict = conflicts.Keys.FirstOrDefault(f => !seen.Contains(f));
+            if (conflict != null) throw run.Error(conflicts[conflict], "with", ErrorTypes.Syntax);
+            CheckContract(run, type, name);
+            if (!allowEmpty && type.Fields.Count == 0 && type.OwnMethods.Count == 0 && type.Signatures.Count == 0 && !run.Has("extends"))
+                throw run.Error(KScript.Syntax.Markup.CodeArguments.TypeNeedsFields(name), null, ErrorTypes.Syntax);
+            return type;
+        }
+
+        private static void DeclareNestedTypes(ElementRun run, List<string> with)
+        {
+            // A component's own types, enums, errors and models are declared first, beside it: its fields and
+            // methods name them, and the rest of the file can too. Only top-level declarations are exported.
+            List<MarkupNode> nested = run.ChildElements.Where(ComponentScript.IsNestedDeclaration).Cast<MarkupNode>().ToList();
+            if (nested.Count > 0) run.Interpreter.ExecuteNodes(nested, run.Scope, run.Module);
+            foreach (string b in with)
+            {
+                string baseName = TypeRef.Parse(b).Name;
+                if (!Values.IsDeclarable(baseName) && !run.Scope.TryGet(baseName, out _))
+                {
+                    string close = Spelling.Closest(baseName, Values.DeclarableTypes.Concat(KnownTypes(run.Scope)));
+                    throw run.Error(Wording.Of($"Unknown type '{baseName}' in with.") + (close != null ? $" Did you mean {close}?" : string.Empty)
+                        + Wording.Of($" Build on a <type> declared before this one, or on a built-in type such as string, int or email."), "with", ErrorTypes.Type);
+                }
+            }
+        }
+
+        private static void LoadSample(ElementRun run, RecordType type)
+        {
             string sample = run.Raw("path");
             if (sample != null)
             {
@@ -91,12 +111,10 @@ namespace KScript.Runtime
                 }
                 SampleTypes.Fill(type, data, sample, run);
             }
+        }
 
-            HashSet<string> seen = AddFields(run, type, rulesAndMethods: true);
-
-            // A field two bases disagree on is fine once this type declares it itself.
-            string conflict = conflicts.Keys.FirstOrDefault(f => !seen.Contains(f));
-            if (conflict != null) throw run.Error(conflicts[conflict], "with", ErrorTypes.Syntax);
+        private static void CheckContract(ElementRun run, RecordType type, string name)
+        {
             if (run.Raw("extends")?.Trim() == MaskContract.Contract)
             {
                 type.IsMask = true;
@@ -122,9 +140,6 @@ namespace KScript.Runtime
                         throw run.Error($"{name} must {problem} to extend {contract}.", "extends", ErrorTypes.Type);
                 }
             }
-            if (!allowEmpty && type.Fields.Count == 0 && type.OwnMethods.Count == 0 && type.Signatures.Count == 0 && !run.Has("extends"))
-                throw run.Error(KScript.Syntax.Markup.CodeArguments.TypeNeedsFields(name), null, ErrorTypes.Syntax);
-            return type;
         }
 
         /// <summary>
@@ -328,29 +343,35 @@ namespace KScript.Runtime
                 if (b.Pattern != null && type.Pattern == null) patternOrigin = b;
                 type.Pattern ??= b.Pattern;
                 type.Parse ??= b.Parse;
-                foreach (FieldDefinition f in b.Fields)
-                {
-                    if (inheritField != null && !inheritField(b, f)) continue;
-                    FieldDefinition existing = type.Field(f.Name);
-                    if (existing == null)
-                    {
-                        type.SetField(f);
-                        origin[f.Name] = b;
-                    }
-                    else if (BaseName(existing.Type) != BaseName(f.Type) || existing.Type.ListDepth != f.Type.ListDepth)
-                    {
-                        conflicts[f.Name] = $"{type.Name} gets '{f.Name}' from {origin[f.Name].Name} ({existing.Type}) and {b.Name} ({f.Type}). Declare {f.Name} in {type.Name} to choose.";
-                    }
-                    else if (f.Type.Inline is RefinedType || f.Type.Args != null && f.Type.ListDepth == 0)
-                    {
-                        RefinedType rules = f.Type.Inline as RefinedType ?? f.Type.Refined(b.Closure, b.Module);
-                        // Both bases have the field: the second one's rules apply on top of the first's.
-                        var both = new RefinedType(rules.Name, existing.Type.WithOptional(false), rules.Rules, null, rules.Closure, rules.Module);
-                        type.SetField(existing.WithType(TypeRef.Of(both, 0, existing.Type.Optional && f.Type.Optional), existing.Optional && f.Optional));
-                    }
-                }
+                JoinFields(type, b, origin, conflicts, inheritField);
             }
             return conflicts;
+        }
+
+        private static void JoinFields(RecordType type, RecordType b, Dictionary<string, RecordType> origin,
+            Dictionary<string, string> conflicts, Func<RecordType, FieldDefinition, bool> inheritField)
+        {
+            foreach (FieldDefinition f in b.Fields)
+            {
+                if (inheritField != null && !inheritField(b, f)) continue;
+                FieldDefinition existing = type.Field(f.Name);
+                if (existing == null)
+                {
+                    type.SetField(f);
+                    origin[f.Name] = b;
+                }
+                else if (BaseName(existing.Type) != BaseName(f.Type) || existing.Type.ListDepth != f.Type.ListDepth)
+                {
+                    conflicts[f.Name] = $"{type.Name} gets '{f.Name}' from {origin[f.Name].Name} ({existing.Type}) and {b.Name} ({f.Type}). Declare {f.Name} in {type.Name} to choose.";
+                }
+                else if (f.Type.Inline is RefinedType || f.Type.Args != null && f.Type.ListDepth == 0)
+                {
+                    RefinedType rules = f.Type.Inline as RefinedType ?? f.Type.Refined(b.Closure, b.Module);
+                    // Both bases have the field: the second one's rules apply on top of the first's.
+                    var both = new RefinedType(rules.Name, existing.Type.WithOptional(false), rules.Rules, null, rules.Closure, rules.Module);
+                    type.SetField(existing.WithType(TypeRef.Of(both, 0, existing.Type.Optional && f.Type.Optional), existing.Optional && f.Optional));
+                }
+            }
         }
 
         /// <summary>The name of the type under any field rules: string for <c>string(min: 1)</c>.</summary>

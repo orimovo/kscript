@@ -69,6 +69,14 @@ namespace KScript.Runtime
                         for (int k = start; k < c; k++) wordAt[(r, k)] = drawing.Words.Count - 1;
                     }
                 }
+                ReadLinks(call, drawing, rows, wordAt);
+                if (drawing.Words.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);
+                return drawing;
+            }
+
+            private static void ReadLinks(CallContext call, Drawing drawing, List<string[]> rows, Dictionary<(int, int), int> wordAt)
+            {
+                bool IsLink(string cell) => drawing.Symbols.TryGetValue(cell, out object meaning) && Values.Unwrap(meaning) is LinkSymbol;
                 string Cell(int r, int c) => r >= 0 && r < rows.Count && c >= 0 && c < rows[r].Length ? rows[r][c] : " ";
                 var seen = new HashSet<(int, int)>();
                 for (int r = 0; r < rows.Count; r++)
@@ -87,8 +95,6 @@ namespace KScript.Runtime
                         (int a, int b) = (Math.Min(ends[0], ends[1]), Math.Max(ends[0], ends[1]));
                         if (a != b && seen.Add((a, b))) drawing.Links.Add((a, b));
                     }
-                if (drawing.Words.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);
-                return drawing;
             }
 
             private static object NodeOf(string text) =>
