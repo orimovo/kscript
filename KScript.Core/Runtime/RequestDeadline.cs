@@ -6,9 +6,9 @@ namespace KScript.Runtime
     /// waiting on, so slow requests can't pile up and hold the server's threads. It flows to the threads scripts run
     /// on, as the request does.
     /// </summary>
-    public sealed class RequestDeadline : IDisposable
+    public sealed partial class RequestDeadline : IDisposable
     {
-        private static readonly AsyncLocal<RequestDeadline> current = new AsyncLocal<RequestDeadline>();
+        private static readonly AsyncLocal<RequestDeadline> current = new AsyncLocal<RequestDeadline>(SwitchRequest);
 
         // Linked to the visitor going away, or null when nothing can tell (then the shared timer's token is the token).
         private readonly CancellationTokenSource source;
@@ -21,6 +21,7 @@ namespace KScript.Runtime
         {
             Limit = limit;
             this.aborted = aborted;
+            if (limit <= TimeSpan.Zero) return;
             timeUp = Shared.For(limit);
             if (aborted.CanBeCanceled) source = CancellationTokenSource.CreateLinkedTokenSource(aborted, timeUp);
         }
@@ -65,7 +66,7 @@ namespace KScript.Runtime
         public TimeSpan Limit { get; }
 
         /// <summary>Cancelled when the time runs out or the visitor goes away.</summary>
-        public CancellationToken Token => source?.Token ?? timeUp;
+        public CancellationToken Token => source?.Token ?? (timeUp.CanBeCanceled ? timeUp : aborted);
 
         /// <summary>
         /// True once the time has run out, unless the visitor has gone away: then nobody waits for the answer. Read
@@ -80,7 +81,13 @@ namespace KScript.Runtime
         public static RequestDeadline Start(TimeSpan? limit, CancellationToken aborted)
         {
             if (limit is not TimeSpan time || time <= TimeSpan.Zero) return null;
-            var deadline = new RequestDeadline(time, aborted);
+            return StartRequest(time, aborted, MemoryGuard.DefaultBudget);
+        }
+
+        // Even a site that explicitly disables timeouts has a request memory budget.
+        internal static RequestDeadline StartRequest(TimeSpan? limit, CancellationToken aborted, long budget)
+        {
+            var deadline = new RequestDeadline(limit ?? TimeSpan.Zero, aborted) { Budget = budget };
             current.Value = deadline;
             return deadline;
         }
@@ -96,7 +103,7 @@ namespace KScript.Runtime
 
         // Set by Dispose: the deadline is then no one's (see Current). Clearing the flowing value instead cost as much
         // as the rest of a small request's bookkeeping, and a request's async method drops it when it returns anyway.
-        private bool disposed;
+        private volatile bool disposed;
 
         public void Dispose()
         {

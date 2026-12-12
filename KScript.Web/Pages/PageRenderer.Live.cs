@@ -352,11 +352,13 @@ namespace KScript.Pages
             {
                 foreach (var entry in b.SessionNames)
                     b.Ctx.Runtime.SetSessionState(entry.Value, values[entry.Key]);
+                MemoryGuard.Before((long)html.Length * sizeof(char));
                 b.Ctx.Live.Output = html.ToString();
-                var result = new PageResult { Body = html.ToString() };
+                var result = new PageResult { Body = b.Ctx.Live.Output };
                 if (b.Proof != null) result.Headers["X-KScript-Fragment"] = "1";
                 throw new PageResponseSignal(result);
             }
+            MemoryGuard.Before(((long)b.Sb.Length + html.Length) * sizeof(char));
             b.Sb.Append(html);
         }
 
@@ -458,7 +460,7 @@ namespace KScript.Pages
         {
             var parents = state.Ctx.LiveParents;
             var occurrences = state.Ctx.LiveComponentOccurrences;
-            state.Ctx.LiveComponentOccurrences = new();
+            state.Ctx.LiveComponentOccurrences = null;
             parents.Add(id);
             try
             {
