@@ -122,6 +122,17 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Direct_scripts_can_use_imports_and_core_functions_with_option_like_arguments()
+    {
+        string script = Write("args.kscript", """
+            import KScript.IO
+            echo @file($args[0]).name
+            echo @char_of(65)
+            """);
+        Assert.Equal((0, "--debug\nA\n", ""), Kscript(script, "--debug"));
+    }
+
+    [Fact]
     public void A_kscript_with_a_JIT_compiler_runs_a_jit_script_or_server_itself()
     {
         // The tests run under the JIT, as a dotnet build of kscript does: --jit and --no-jit change nothing.

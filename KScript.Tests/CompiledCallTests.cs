@@ -883,6 +883,20 @@ public class CompiledCallTests
         SameAsInterpreted(code);
     }
 
+    [Fact]
+    public void RecursiveCallsCanReturnTextAfterRunningWithNumbers()
+    {
+        Expect("""
+            fn descend(n, value) {
+                if $n <= 0 { return $value }
+                return @descend($n - 1, $value)
+            }
+            echo @descend(40, 7)
+            echo @descend(3, 'done')
+            echo @descend(12, 4)
+            """, "7\ndone\n4\n");
+    }
+
     // A compiled function given every parameter makes its call's scope only when something could see it. Called
     // often, each of these runs with no scope until the call at 150 and after does something that looks.
     [Fact]

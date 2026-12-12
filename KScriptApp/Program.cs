@@ -688,7 +688,9 @@ namespace KScript
                 {
                     command = true;
                     if (a == "run") run = true;
-                    else if (a != "help" && a != "lsp" && a != "debug" && a != "mcp" && CliReference.Find(a) == null && !a.StartsWith("make:", StringComparison.Ordinal)) open = false;
+                    else if (a is "help" or "lsp" or "debug" or "mcp" || a.StartsWith("make:", StringComparison.Ordinal)) ownCommand = a;
+                    // Script paths start the script's own arguments without loading the help catalog.
+                    else if (KScript.Syntax.Markup.ScriptFiles.IsScript(a) || CliReference.Find(a) == null) open = false;
                     else ownCommand = a;
                 }
             }
@@ -1671,6 +1673,8 @@ namespace KScript
             if (handoverArgs != null && DebugBreaks == null && HandOver(serve: false, Path.GetDirectoryName(path)) is int handedOver) return handedOver;
 
             if (!ScriptOptions(Path.GetDirectoryName(path), out InterpreterOptions options, out ConfigOptions config)) return ExitCodes.Usage;
+
+            options.DeferCoreBindings = true;
 
             // In the debugger, the terminal's input is for its commands, so the script reads none (as in the editor).
             var host = DebugBreaks != null ? new KScriptHost(Out, Error, TextReader.Null) : KScriptHost.Console();
