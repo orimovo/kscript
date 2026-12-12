@@ -7,6 +7,37 @@ namespace KScript.Tests;
 
 public sealed class RequestMemoryTests
 {
+    [Fact]
+    public async Task Script_routes_recover_after_each_oversized_request()
+    {
+        string fixture = Path.Combine(Conventions.CliConventionTests.RepoRoot(), "KScript.Tests", "TestData", "request-memory", "routes.kscript");
+        using var root = new TempSite(("routes.kscript", File.ReadAllText(fixture)));
+        var app = new KScript.Http.HttpApp(root.Root, null) { Production = true };
+        app.Table();
+        var site = new PageSite(root.Root) { RequestBudget = 4 * 1024 * 1024 };
+        using var stop = new CancellationTokenSource();
+        var listening = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = PageServer.RunAsync(site, TestServer.FreePort(), "127.0.0.1", TextWriter.Null,
+            app.HandleAsync, stop.Token, listening.SetResult);
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri(await listening.Task.WaitAsync(TimeSpan.FromSeconds(10))) };
+            Assert.Equal("ready", await http.GetStringAsync("/ready"));
+            foreach (string path in new[] { "/repeat", "/multiply", "/list", "/repeat" })
+            {
+                using var response = await http.GetAsync(path);
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                Assert.Equal(TimeSpan.FromSeconds(1), response.Headers.RetryAfter.Delta);
+                Assert.Equal("ready", await http.GetStringAsync("/ready"));
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            await server;
+        }
+    }
+
     [Theory]
     [InlineData("echo 'xy'->repeat(1000000)")]
     [InlineData("echo 'xy' * 1000000")]
