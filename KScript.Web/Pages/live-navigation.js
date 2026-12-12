@@ -250,26 +250,10 @@ const liveNavigation = (() => {
     if (url.origin !== location.origin || !callbacks) return fallback(url, options.replace);
     const previousUrl = options.history ? current.url : new URL(location.href);
     const previousDocument = current.documentUrl;
-    if (!options.history && samePage(url, previousUrl) && url.hash !== previousUrl.hash)
-      return fallback(url, options.replace);
-
-    const detail = { url: new URL(url), previousUrl: new URL(previousUrl), history: !!options.history, replace: !!options.replace };
-    if (callbacks.canNavigate?.(detail) === false) return fallback(url, options.history || options.replace);
-    if (!document.dispatchEvent(new CustomEvent("kscript:navigating", { detail, cancelable: true }))) {
-      if (options.history) fallback(url, true);
-      return false;
-    }
-
-    const position = options.scroll === false ? [window.scrollX, window.scrollY] :
-      options.history ? scrollPositions.get(options.entry.id) : null;
-    saveScroll();
-    if (active) {
-      active.controller.abort();
-      endProgress(active);
-    }
-    const transition = { controller: new AbortController() };
-    active = transition;
-    showProgress(transition);
+    const detail = navigationDetail(url, options, previousUrl);
+    if (!detail) return false;
+    const position = scrollTarget(options);
+    const transition = startTransition();
     const signal = transition.controller.signal;
 
     try {
@@ -279,10 +263,8 @@ const liveNavigation = (() => {
         mode: "same-origin",
         signal,
       });
-      if (!response.ok || !canRead(response)) return fallback(url, options.history || options.replace);
-      const finalUrl = new URL(response.url || url.href);
-      if (!supported(finalUrl) || finalUrl.origin !== url.origin) return fallback(url, options.history || options.replace);
-      finalUrl.hash = url.hash;
+      const finalUrl = responseUrl(response, url);
+      if (!finalUrl) return fallback(url, options.history || options.replace);
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       if (active !== transition || signal.aborted) return false;
       if (!canSwap(doc)) return fallback(url, options.history || options.replace);
@@ -290,47 +272,97 @@ const liveNavigation = (() => {
       detail.url = new URL(finalUrl);
       callbacks.beforeReplace?.(detail);
       if (active !== transition) return false;
-      if (!options.history) saveScroll();
-      transition.committed = true;
-      if (!engaged) {
-        current.url = new URL(location.href);
-        history.replaceState(stateFor(current, history.state), "", current.url);
-        history.scrollRestoration = "manual";
-        engaged = true;
-      }
-      const entry = options.entry
-        ? { ...options.entry, url: finalUrl, documentUrl: finalUrl }
-        : { id: options.replace ? current.id : nextKey(), view: nextKey(), url: finalUrl, documentUrl: finalUrl };
-      if (options.history || options.replace)
-        history.replaceState(stateFor(entry, history.state), "", finalUrl);
-      else history.pushState(stateFor(entry), "", finalUrl);
-      if (!options.history) scrollPositions.delete(entry.id);
-      current = entry;
+      commitHistory(options, transition, finalUrl);
 
       const head = replaceHead(doc.head, previousDocument, finalUrl, signal);
-      const body = document.importNode(doc.body, true);
-      const bodyScripts = scripts(body);
-      replaceRootAttributes(doc.documentElement);
-      document.body.replaceWith(body);
-      if (transition.bar) body.append(transition.bar);
+      const bodyScripts = replaceBody(doc, transition);
       // Restamp relative script and asset URLs by installing the destination URL before adoption.
       await Promise.all(head.styles);
       for (const script of head.scripts.concat(bodyScripts)) {
-        if (signal.aborted || active !== transition) return false;
+        if (transitionEnded(transition)) return false;
         await activateScript(script, finalUrl, signal);
       }
-      if (signal.aborted || active !== transition) return false;
+      if (transitionEnded(transition)) return false;
       callbacks.afterReplace?.(finalUrl, detail);
       finishPosition(finalUrl, position);
       endProgress(transition);
       document.dispatchEvent(new CustomEvent("kscript:navigated", { detail }));
       return true;
     } catch {
-      if (signal.aborted || active !== transition) return false;
+      if (transitionEnded(transition)) return false;
       return fallback(url, options.history || options.replace);
     } finally {
       endProgress(transition);
     }
+  }
+
+  function navigationDetail(url, options, previousUrl) {
+    if (!options.history && samePage(url, previousUrl) && url.hash !== previousUrl.hash)
+      return fallback(url, options.replace);
+
+    const detail = { url: new URL(url), previousUrl: new URL(previousUrl), history: !!options.history, replace: !!options.replace };
+    if (callbacks.canNavigate?.(detail) === false) return fallback(url, options.history || options.replace);
+    if (!document.dispatchEvent(new CustomEvent("kscript:navigating", { detail, cancelable: true }))) {
+      if (options.history) fallback(url, true);
+      return false;
+    }
+    return detail;
+  }
+
+  function scrollTarget(options) {
+    if (options.scroll === false) return [window.scrollX, window.scrollY];
+    return options.history ? scrollPositions.get(options.entry.id) : null;
+  }
+
+  function startTransition() {
+    if (active) {
+      active.controller.abort();
+      endProgress(active);
+    }
+    const transition = { controller: new AbortController() };
+    active = transition;
+    showProgress(transition);
+    return transition;
+  }
+
+  function responseUrl(response, url) {
+    if (!response.ok || !canRead(response)) return null;
+    const finalUrl = new URL(response.url || url.href);
+    if (!supported(finalUrl) || finalUrl.origin !== url.origin) return null;
+    finalUrl.hash = url.hash;
+    return finalUrl;
+  }
+
+  function commitHistory(options, transition, finalUrl) {
+    if (!options.history) saveScroll();
+    transition.committed = true;
+    if (!engaged) {
+      current.url = new URL(location.href);
+      history.replaceState(stateFor(current, history.state), "", current.url);
+      history.scrollRestoration = "manual";
+      engaged = true;
+    }
+    const entry = options.entry
+      ? { ...options.entry, url: finalUrl, documentUrl: finalUrl }
+      : { id: options.replace ? current.id : nextKey(), view: nextKey(), url: finalUrl, documentUrl: finalUrl };
+    if (options.history || options.replace)
+      history.replaceState(stateFor(entry, history.state), "", finalUrl);
+    else history.pushState(stateFor(entry), "", finalUrl);
+    if (!options.history) scrollPositions.delete(entry.id);
+    current = entry;
+  }
+
+  function replaceBody(doc, transition) {
+    const body = document.importNode(doc.body, true);
+    const bodyScripts = scripts(body);
+    replaceRootAttributes(doc.documentElement);
+    document.body.replaceWith(body);
+    if (transition.bar) body.append(transition.bar);
+    return bodyScripts;
+  }
+
+  function transitionEnded(transition) {
+    return transition.controller.signal.aborted || active !== transition;
   }
 
   function handleClick(event) {
