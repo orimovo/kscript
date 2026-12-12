@@ -24,3 +24,15 @@ describe(name: 'Values that would fill the memory') {
     expect([1, 2] + [3], same: [1, 2, 3])
   }
 }
+
+describe(name: 'Text allocation limits') {
+  test(name: 'repeat rejects oversized output and a small repeat still works') {
+    expect('xy'->repeat(50000001), throws: Limit)
+    expect('xy'->repeat(2), same: 'xyxy')
+  }
+
+  test(name: 'multiplication rejects oversized output and a small product still works') {
+    expect('xy' * 50000001, throws: Limit)
+    expect('xy' * 2, same: 'xyxy')
+  }
+}
