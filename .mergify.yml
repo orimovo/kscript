@@ -27,12 +27,10 @@ queue_rules:
     merge_conditions:
       - check-success=Train result
     merge_method: squash
-    # The squash commit is the title and number only: branch commit messages and their trailers (Co-authored-by,
-    # session links) stay out of master's history.
-    commit_message_format:
-      title: pr-title
-      body: empty
-    batch_size: 10
+    # A custom commit_message_format forces one merge per member. GitHub then
+    # rebases the rest of the stack, invalidating their successful checks.
+    # Leave formatting to GitHub and make room for a whole native stack.
+    batch_size: 30
     batch_max_wait_time: 10 seconds
     # From the shared rule, which this one replaces: a batch whose checks fail runs them once more before anything
     # leaves the queue, so a one-off failure (a timing test on a busy runner, a runner that crashed while setting up)
