@@ -1,4 +1,4 @@
-"""Reuse only a successful Mergify Linux build of the exact tagged source tree."""
+"""Reuse only a successful Mergify build of the exact tagged source tree."""
 import hashlib
 import io
 import json
@@ -6,10 +6,11 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 
-LIMIT = 256 * 1024 * 1024
+LIMIT = 320 * 1024 * 1024
 
 
 def fetch(path):
@@ -38,7 +39,13 @@ def trusted(run, repo, tree):
     )
 
 
-def unpack(data, digest, version):
+BINARIES = {
+    "linux-x64": ("native/KScript", "lean/KScriptLean", "runtime/KScript"),
+    "win-x64": ("runtime/KScript.exe",),
+}
+
+
+def unpack(data, digest, version, rid="linux-x64"):
     if "sha256:" + hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("artifact digest mismatch")
     # Work in a private directory. A failed download or probe cannot pollute a clean build.
@@ -47,42 +54,44 @@ def unpack(data, digest, version):
         if sum(entry.file_size for entry in archive.infolist()) > LIMIT:
             raise ValueError("oversized artifact")
         for entry in archive.infolist():
-            if not re.fullmatch(r"native/[a-zA-Z0-9_+.-]+|lean/KScriptLean", entry.filename):
+            library = rid == "linux-x64" and re.fullmatch(r"native/lib[a-zA-Z0-9_+.-]+[.]so", entry.filename)
+            if not library and entry.filename not in BINARIES[rid]:
                 raise ValueError("unexpected artifact layout")
             dest = stage / entry.filename
             dest.parent.mkdir(exist_ok=True)
             with dest.open("xb") as output:
                 output.write(archive.read(entry))
-        for binary in ("native/KScript", "lean/KScriptLean"):
+        for binary in BINARIES[rid]:
             path = stage / binary
             path.chmod(0o755)
-            actual = subprocess.check_output([path, "--version"], text=True, env={}, timeout=10)
+            env = {k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP") if k in os.environ}
+            actual = subprocess.check_output([path.resolve(), "--version"], text=True, env=env, timeout=15)
             if actual.strip() != version:
                 raise ValueError("wrong binary version")
         stage.rename("candidate")
 
 
-def restore():
+def restore(rid="linux-x64"):
     version = "".join(Path("VERSION").read_text().split())
     if os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
         return False
     tree = subprocess.check_output(["git", "-c", f"safe.directory={Path.cwd()}", "rev-parse", "HEAD^{tree}"], text=True).strip()
     sdk = subprocess.check_output(["dotnet", "--version"], text=True).strip()
-    name = f"linux-x64-aot-{tree}-{sdk}-{version}"
+    name = f"{rid}-release-{tree}-{sdk}-{version}"
     for item in api(f"actions/artifacts?name={name}&per_page=5")["artifacts"]:
         if item["expired"] or item["name"] != name or item["size_in_bytes"] > LIMIT:
             continue
         run_id = item["workflow_run"]["id"]
         if trusted(api(f"actions/runs/{run_id}"), os.environ["GITHUB_REPOSITORY"], tree):
-            unpack(fetch(f"actions/artifacts/{item['id']}/zip"), item["digest"], version)
-            print(f"Using Linux x64 Native AOT from CI run {run_id}")
+            unpack(fetch(f"actions/artifacts/{item['id']}/zip"), item["digest"], version, rid)
+            print(f"Using {rid} binaries from CI run {run_id}")
             return True
     return False
 
 
 if __name__ == "__main__":
     try:
-        hit = restore()
+        hit = restore(sys.argv[1])
     except Exception as error:
         print(f"Candidate unavailable ({type(error).__name__})")
         hit = False
@@ -90,4 +99,4 @@ if __name__ == "__main__":
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print("hit=true", file=output)
     else:
-        print("Building Linux x64 Native AOT from source")
+        print("Building release binaries from source")

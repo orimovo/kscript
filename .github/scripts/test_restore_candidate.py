@@ -34,15 +34,28 @@ class CandidateTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertFalse(candidate.trusted({**self.run_info, key: value}, "org/repo", "tree"))
 
-    def archive(self, extra=None):
+    def archive(self, extra=None, binaries=("native/KScript", "lean/KScriptLean", "runtime/KScript")):
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as archive:
-            for path in ("native/KScript", "lean/KScriptLean"):
+            for path in binaries:
                 archive.writestr(path, "#!/bin/sh\necho 1.2.3\n")
             if extra:
                 archive.writestr(extra, "unexpected")
         content = data.getvalue()
         return content, "sha256:" + hashlib.sha256(content).hexdigest()
+
+    def test_windows_only_reuses_the_runtime(self):
+        data, digest = self.archive(binaries=("runtime/KScript.exe",))
+        with self.assertRaises(ValueError):
+            candidate.unpack(data, digest, "1.2.3", "linux-x64")
+        candidate.unpack(data, digest, "1.2.3", "win-x64")
+        self.assertTrue(Path("candidate/runtime/KScript.exe").exists())
+
+    def test_missing_runtime_requires_a_clean_build(self):
+        data, digest = self.archive(binaries=("native/KScript", "lean/KScriptLean"))
+        with self.assertRaises(FileNotFoundError):
+            candidate.unpack(data, digest, "1.2.3")
+        self.assertFalse(Path("candidate").exists())
 
     def test_bad_downloads_leave_clean_build_directory(self):
         data, digest = self.archive()
@@ -55,7 +68,7 @@ class CandidateTests(unittest.TestCase):
     @patch.dict(os.environ, GITHUB_REF="refs/tags/v1.2.3", GITHUB_REPOSITORY="org/repo")
     def test_lookup_and_restore(self):
         data, digest = self.archive()
-        item = dict(id=123, workflow_run={"id": 42}, name="linux-x64-aot-tree-sdk-1.2.3",
+        item = dict(id=123, workflow_run={"id": 42}, name="linux-x64-release-tree-sdk-1.2.3",
                     expired=False, size_in_bytes=len(data), digest=digest)
         responses = {"actions/artifacts?name=" + item["name"] + "&per_page=5": {"artifacts": [item]},
                      "actions/runs/42": self.run_info, "git/commits/sha": {"tree": {"sha": "tree"}}}
