@@ -85,7 +85,7 @@ echo ['tea', 'milk', 'juice']->permutations(2)->count()
 // 6 because 3 choices for first and 2 for second
 ```
 
-Combinations and permutations grow fast (10 items have 3,628,800 orderings), so past a million lists they stop with a Limit error rather than run out of memory.
+An immediate search can stop at the first match. Building the full list is limited to a million picks.
 
 ## Turning round: rotate
 

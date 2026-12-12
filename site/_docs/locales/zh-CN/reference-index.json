@@ -180,6 +180,7 @@
 "ALPvOSY-MS3WxMP3UHXAIy":"文本中第一次出现该时间文本之前的部分（若使用 last，则为最后一次出现之前的部分）；若不存在则返回整个文本……",
 "ANhbFTqYSV_j7fWC1Y7vSU":"已登录用户授权可以登录其账户的应用，按最新排序：client_id、client_name、scopes、granted_at 以及……",
 "AOO_bluLuCokxjPKZXLd6w":"无法读取的脚本：语法错误、未知元素或位置错误的元素。",
+"AQ3d4c9gWMLeKuYYSHKGS5":"sequence 的方法",
 "ATUvTdl0_AJVbxpu1rYsh6":"允许的最小值,依基础类型而定:int 和 float 为数字,date 为日期,长度类型为长度……",
 "AWXSyXegmUH1hmcHR4fRFW":"当已存储的哈希是用比 ->hash() 当前所用更弱的设置或其他算法生成时为真,因此应……",
 "AdFYyqxa6gnGJ--tnMJQ9o":"发送一封电子邮件,并以映射形式返回。to(以及 cc 和 bcc)可接受一个地址、一个带邮箱的用户,或一个列表……",
