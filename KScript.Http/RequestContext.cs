@@ -25,7 +25,7 @@ namespace KScript.Http
             public string Pending;
         }
 
-        private readonly List<Frame> frames = new List<Frame>();
+        private List<Frame> frames => field ??= new();
 
         public RequestContext(HttpApp app, ScriptMap request)
         {
@@ -52,17 +52,19 @@ namespace KScript.Http
         public Func<AuthRequest> AuthSource => authSource ??= () => Auth;
         public HttpSettings Settings => App.Settings;
         /// <summary>The routes: built by this context's run of the route files, or a warm worker's, which this request uses.</summary>
-        public RouteTable Table { get; set; } = new RouteTable();
+        public RouteTable Table { get => field ??= new RouteTable(); set; }
         public ScriptMap Request { get; }
 
         /// <summary>True for a WebSocket handshake to a Socket route: its middleware decide whether the socket opens.</summary>
         public bool Upgrading { get; init; }
 
         /// <summary>Headers for the controller's answer, set before it exists: @etag() puts the ETag here.</summary>
-        public ScriptMap ResponseHeaders { get; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
+        private ScriptMap responseHeaders;
+        internal bool HasResponseHeaders => responseHeaders?.Count > 0;
+        public ScriptMap ResponseHeaders => responseHeaders ??= new ScriptMap(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The records the route's path parameters name, once found: a typed controller parameter or @inject() finds each once.</summary>
-        public Dictionary<string, Record> Bound { get; } = new Dictionary<string, Record>(StringComparer.Ordinal);
+        public Dictionary<string, Record> Bound => field ??= new(StringComparer.Ordinal);
 
         /// <summary>
         /// The route's source for <see cref="Injection"/>: the record already found under the name, else the record

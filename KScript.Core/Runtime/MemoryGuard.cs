@@ -1,37 +1,94 @@
 namespace KScript.Runtime
 {
-    /// <summary>
-    /// Keeps one request from taking a server down by running it out of memory. Each request's interpreter looks at
-    /// how much its thread has allocated every 1,024 steps, which costs a few nanoseconds. Each time the request has
-    /// allocated another 64 MB, it looks at how full memory was at the last garbage collection: when the machine (or the
-    /// container's memory limit) is above the collector's high-load mark, 90% by default, the request still asking for
-    /// more is stopped with a Limit error, and what it held is freed, instead of the system ending the whole server.
-    /// </summary>
+    /// <summary>Limits large requests using the managed heap ceiling, including container limits.</summary>
     public static class MemoryGuard
     {
-        /// <summary>How much a request allocates between looks at the machine's memory.</summary>
-        public static long Every { get; set; } = 64L * 1024 * 1024;
+        internal const long MiB = 1024 * 1024;
+        internal static readonly long HeapLimit = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        // Total bytes allocated include short-lived values already collected, even parsing
+        // a site's routes on first use. Bound individual allocations more tightly.
+        internal static readonly long DefaultBudget = Math.Clamp(HeapLimit, 64 * MiB, 256 * MiB);
+        internal static readonly long MaxAllocation = Math.Min(HeapLimit / 4, DefaultBudget);
 
-        /// <summary>
-        /// The memory in use at the last collection and the high-load mark, in bytes. Tests replace it, to make a server
-        /// that is running out of memory without one.
-        /// </summary>
+        // Small requests don't read GC statistics. Probe more frequently in small containers.
+        public static long Every { get; set; } = Math.Clamp(HeapLimit / 128, 256 * 1024, 8 * MiB);
+
         public static Func<(long Load, long High)> Memory { get; set; } = () =>
         {
             GCMemoryInfo info = GC.GetGCMemoryInfo();
             return (info.MemoryLoadBytes, info.HighMemoryLoadThresholdBytes);
         };
 
-        /// <summary>The error for a request stopped because memory ran low, having allocated <paramref name="allocated"/> bytes.</summary>
         internal static KScriptException Stopped(long allocated) => new KScriptException(
-            $"The server was nearly out of memory, so this request was stopped while it was still asking for more (it had allocated {allocated / (1024 * 1024):N0} MB).",
+            $"The server was nearly out of memory, so this request was stopped while it was still asking for more (it had allocated {allocated / MiB:N0} MB).",
             ErrorTypes.Limit);
 
-        /// <summary>True when memory was above the high-load mark at the last collection.</summary>
+        // A page or a script can wrap or catch this error. Preserve the signal for
+        // the HTTP boundary so the worker is discarded and the reserve released.
+        internal static KScriptException Exhausted(Exception ex)
+        {
+            if (RequestDeadline.Current is { } request)
+            {
+                request.OutOfMemory = true;
+                request.MemoryExceeded = true;
+            }
+            return new KScriptException("kscript ran out of memory.", ErrorTypes.Limit, ex);
+        }
+
         internal static bool Low()
         {
             var (load, high) = Memory();
             return high > 0 && load >= high;
+        }
+
+        // A known large allocation may not run a single interpreter step before it breaks the heap.
+        internal static void Before(long bytes)
+        {
+            if (bytes >= 64 * 1024) RequestDeadline.Current?.CheckAllocation(bytes);
+        }
+    }
+
+    public sealed partial class RequestDeadline
+    {
+        // AsyncLocal switches on await, thread hops and child tasks. Charge only the intervals
+        // executing this request, never another request that used the thread while it waited.
+        [ThreadStatic] private static long segmentStart;
+        private long allocated;
+        private long nextProbe = MemoryGuard.Every;
+        internal long Budget { get; private init; }
+        internal volatile bool MemoryExceeded;
+        internal volatile bool OutOfMemory;
+        internal long Allocated => Volatile.Read(ref allocated) +
+            (current.Value == this ? GC.GetAllocatedBytesForCurrentThread() - segmentStart : 0);
+
+        private static void SwitchRequest(AsyncLocalValueChangedArgs<RequestDeadline> change)
+        {
+            long now = GC.GetAllocatedBytesForCurrentThread();
+            if (change.PreviousValue is { } previous)
+                Interlocked.Add(ref previous.allocated, now - segmentStart);
+            segmentStart = now;
+        }
+
+        internal void CheckAllocation(long pending)
+        {
+            long used = Allocated;
+            if (pending > MemoryGuard.MaxAllocation)
+            {
+                MemoryExceeded = true;
+                throw new KScriptException($"This allocation exceeds the server's single allocation limit of {MemoryGuard.MaxAllocation:N0} bytes.", ErrorTypes.Limit);
+            }
+            if (MemoryExceeded || pending > Budget - used)
+            {
+                MemoryExceeded = true;
+                throw new KScriptException($"This request exceeded its allocation budget of {Budget:N0} bytes.", ErrorTypes.Limit);
+            }
+            if (used + pending < Volatile.Read(ref nextProbe)) return;
+            Volatile.Write(ref nextProbe, used + MemoryGuard.Every);
+            if (MemoryGuard.Low() || pending > 0 && pending > MemoryGuard.HeapLimit - GC.GetTotalMemory(false))
+            {
+                MemoryExceeded = true;
+                throw MemoryGuard.Stopped(used);
+            }
         }
     }
 }
