@@ -23,7 +23,13 @@ namespace KScript.Runtime
         /// <summary>How an ignore_case argument compares text.</summary>
         private static StringComparison CaseOf(CallContext c, int i) => c.Bool(i) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-        private static List<string> IdentifierParts(string text) => IdentifierWords.Matches(text).Select(m => m.Value).ToList();
+        private static List<string> IdentifierParts(string text)
+        {
+            var parts = new List<string>();
+            foreach (var match in IdentifierWords.EnumerateMatches(text))
+                parts.Add(text.Substring(match.Index, match.Length));
+            return parts;
+        }
 
         private static string Capitalized(string word) =>
             word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word.Substring(1).ToLowerInvariant();
@@ -114,7 +120,13 @@ namespace KScript.Runtime
 
             p.Method(s, "squish", "", "The text trimmed, with each run of spaces, tabs and line breaks inside made one space.", s, (t, c) => Spaces.Replace(S(t).Trim(), " "));
             p.Method(s, "words", "", "The words in the text, as a list, without spaces or punctuation. Letters in any script count, and don't or well-known is one word.", "string[]", (t, c) =>
-                ReadableWords.Matches(S(t)).Select(m => (object)m.Value).ToList());
+            {
+                string text = S(t);
+                var words = new List<object>();
+                foreach (var match in ReadableWords.EnumerateMatches(text))
+                    words.Add(text.Substring(match.Index, match.Length));
+                return words;
+            });
             p.Method(s, "wrap", "width: number", "The text with line breaks between words so no line is longer than width (unless one word is). Works well with @terminal_width().", s, (t, c) =>
             {
                 int width = c.Int(0);
