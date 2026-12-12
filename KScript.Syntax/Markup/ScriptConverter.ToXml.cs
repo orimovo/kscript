@@ -199,6 +199,14 @@ namespace KScript.Syntax.Markup
                     tag = "const";
                     attributes.RemoveAll(a => a.Name == "const");
                 }
+                WriteDescription(e, attributes, indent);
+                string textValue = TakeElementText(e, attributes, indent);
+                WriteStartTag(e, tag, attributes, indent);
+                WriteContent(e, tag, textValue, indent);
+            }
+
+            private void WriteDescription(MarkupElement e, List<MarkupAttribute> attributes, int indent)
+            {
                 string doc = e.GetAttributeValue("description");
                 if (doc != null && (doc.Contains('\n') || doc.TrimStart().StartsWith("@", StringComparison.Ordinal) || doc.Contains("\n@")))
                 {
@@ -212,23 +220,29 @@ namespace KScript.Syntax.Markup
                     }
                     sb.Append(Pad(indent)).Append("-->\n");
                 }
+            }
 
+            private string TakeElementText(MarkupElement e, List<MarkupAttribute> attributes, int indent)
+            {
                 // A long value reads better as element text: <let name="people">[ ... ]</let>.
-                string textValue = null;
                 // echo 'hi' prints the text as written: <echo>hi</echo>, as echo "hi" does.
                 if (e.Name == "echo" && attributes.Count == 1 && attributes[0].Name == "value" && !e.Children.Any()
                     && attributes[0].ValueText.Trim() is string said && said.Length >= 2 && said[0] == '\'' && Quotes.Close(said, 0, said.Length) == said.Length - 1
                     && said[1..^1] is string plain && ScriptConverter.CanSingleQuote(plain) && plain.Length > 0 && ElementText.Tidy(plain) == plain)
                 {
                     attributes.Clear();
-                    textValue = plain;
+                    return plain;
                 }
                 if (e.Name is "let" or "set" or "const" && e.GetAttributeValue("value") is string v && v.Contains('\n') && !e.Children.Any())
                 {
                     attributes.RemoveAll(a => a.Name == "value");
-                    textValue = Reindent(v, Pad(indent + 1));
+                    return Reindent(v, Pad(indent + 1));
                 }
+                return null;
+            }
 
+            private void WriteStartTag(MarkupElement e, string tag, List<MarkupAttribute> attributes, int indent)
+            {
                 sb.Append(Pad(indent)).Append('<').Append(tag);
                 if (attributes.Count == 1 && attributes[0].Name == ShorthandCondition.AttributeFor(tag)
                     && ShorthandCondition.CanWrite(attributes[0].ValueText))
@@ -240,56 +254,84 @@ namespace KScript.Syntax.Markup
                 foreach (MarkupAttribute a in attributes)
                 {
                     sb.Append(' ').Append(a.Name);
-                    if (a.Value != null && e.Name == "import" && a.Name == "path")
+                    if (a.Value == null) continue;
+                    if (e.Name == "import" && a.Name == "path")
                     {
                         sb.Append("=\"").Append(EscapeAttribute(ImportPath(a.ValueText.Trim()))).Append('"');
                     }
-                    else if (a.Value != null && CodeArguments.TakesFunctions(ElementInfo.BareName(e.Name), Elements?.Invoke(ElementInfo.BareName(e.Name))?.GetAttribute(a.Name)))
+                    else if (CodeArguments.TakesFunctions(ElementInfo.BareName(e.Name), Elements?.Invoke(ElementInfo.BareName(e.Name))?.GetAttribute(a.Name)))
                     {
                         // spawn(fn: @send) becomes <spawn fn="send">, and tools: [@a, @b] becomes tools="a, b".
                         sb.Append("=\"").Append(EscapeAttribute(CodeArguments.FunctionNames(a.ValueText, code: false))).Append('"');
                     }
-                    else if (a.Value != null && NameList(e.Name, a.Name) && global::KScript.Metadata.NameList.IsArray(a.ValueText))
+                    else if (NameList(e.Name, a.Name) && global::KScript.Metadata.NameList.IsArray(a.ValueText))
                     {
                         // Middleware(use: [log, cors]) becomes <Middleware use="log, cors">.
                         sb.Append("=\"").Append(EscapeAttribute(string.Join(", ", global::KScript.Metadata.NameList.Names(a.ValueText)))).Append('"');
                     }
-                    else if (a.Value != null)
+                    else
                     {
                         sb.Append("=\"").Append(EscapeAttribute(Reindent(a.ValueText, Pad(indent + 1)))).Append('"');
                     }
                 }
+            }
 
-                List<MarkupNode> content = e.Children.Where(c => !(c is MarkupText t && t.IsWhitespace)).ToList();
+            private void WriteContent(MarkupElement e, string tag, string textValue, int indent)
+            {
                 if (textValue != null)
                 {
                     sb.Append('>').Append(EscapeText(textValue)).Append("</").Append(tag).Append(">\n");
                     return;
                 }
+                List<MarkupNode> content = e.Children.Where(c => !(c is MarkupText t && t.IsWhitespace)).ToList();
                 if (content.Count == 0)
                 {
                     sb.Append(" />\n");
                     return;
                 }
-                if (content.All(c => c is MarkupText) && e.Name == "echo" && e.GetAttribute("value") == null
-                    && string.Concat(content.Cast<MarkupText>().Select(t => t.Value)) is string exact && ElementText.Tidy(exact) != exact)
-                {
-                    // echo "  - item" prints its spaces, which XML text would lose: the string goes in value instead.
-                    sb.Append(" value=\"").Append(EscapeAttribute(Quote(exact))).Append("\" />\n");
-                    return;
-                }
                 if (content.All(c => c is MarkupText))
                 {
-                    sb.Append('>').Append(EscapeText(string.Concat(content.Cast<MarkupText>().Select(t => t.Value)))).Append("</").Append(tag).Append(">\n");
+                    string exact = string.Concat(content.Cast<MarkupText>().Select(t => t.Value));
+                    if (e.Name == "echo" && e.GetAttribute("value") == null && ElementText.Tidy(exact) != exact)
+                    {
+                        // echo "  - item" prints its spaces, which XML text would lose: the string goes in value instead.
+                        sb.Append(" value=\"").Append(EscapeAttribute(Quote(exact))).Append("\" />\n");
+                    }
+                    else
+                    {
+                        sb.Append('>').Append(EscapeText(exact)).Append("</").Append(tag).Append(">\n");
+                    }
                     return;
                 }
+                WriteBlock(e, tag, indent);
+            }
 
+            private void WriteBlock(MarkupElement e, string tag, int indent)
+            {
                 sb.Append(">\n");
                 bool block = e.Name != "kscript" && !e.Name.StartsWith("KScript.", StringComparison.Ordinal);
                 if (block)
                 {
                     scopes.Push();
                 }
+                DeclareBlockNames(e);
+                foreach (MarkupNode node in e.Children)
+                {
+                    if (node is MarkupText t && !t.IsWhitespace)
+                    {
+                        sb.Append(Pad(indent + 1)).Append(EscapeText(t.Value.Trim())).Append('\n');
+                    }
+                }
+                WriteChildren(e, indent + 1);
+                if (block)
+                {
+                    scopes.Pop();
+                }
+                sb.Append(Pad(indent)).Append("</").Append(tag).Append(">\n");
+            }
+
+            private void DeclareBlockNames(MarkupElement e)
+            {
                 switch (e.Name)
                 {
                     case "for":
@@ -316,19 +358,6 @@ namespace KScript.Syntax.Markup
                         }
                         break;
                 }
-                foreach (MarkupNode node in e.Children)
-                {
-                    if (node is MarkupText t && !t.IsWhitespace)
-                    {
-                        sb.Append(Pad(indent + 1)).Append(EscapeText(t.Value.Trim())).Append('\n');
-                    }
-                }
-                WriteChildren(e, indent + 1);
-                if (block)
-                {
-                    scopes.Pop();
-                }
-                sb.Append(Pad(indent)).Append("</").Append(tag).Append(">\n");
             }
 
             /// <summary>
