@@ -209,164 +209,218 @@ namespace KScript.Metadata
         /// <summary>Binds the arguments to one signature's parameters.</summary>
         public static BindingPlan Make(IReadOnlyList<BindingSlot> slots, IReadOnlyList<ArgumentShape> args, BindingOptions options = null)
         {
-            options ??= new BindingOptions();
-            var bindings = new ArgumentBinding[args.Count];
-            var problems = new List<BindingProblem>();
-            int Index(string name) => FindSlot(slots, s => !s.Variadic && s.Name == name);
-            int variadic = FindSlot(slots, s => s.Variadic);
-            int SlotAt(int position) => position < slots.Count ? position : variadic;
+            return new Binder(slots, args, options ?? new BindingOptions()).Bind();
+        }
+
+        private readonly ref struct Binder
+        {
+            private readonly IReadOnlyList<BindingSlot> slots;
+            private readonly IReadOnlyList<ArgumentShape> args;
+            private readonly BindingOptions options;
+            private readonly ArgumentBinding[] bindings;
+            private readonly List<BindingProblem> problems;
+            private readonly int variadic;
+            private readonly List<int> positional;
+            private readonly List<(int Argument, string Name, bool Flag)> named;
+            private readonly List<int> late;
+
+            public Binder(IReadOnlyList<BindingSlot> slots, IReadOnlyList<ArgumentShape> args, BindingOptions options)
+            {
+                this.slots = slots;
+                this.args = args;
+                this.options = options;
+                bindings = new ArgumentBinding[args.Count];
+                problems = new List<BindingProblem>();
+                variadic = FindSlot(slots, s => s.Variadic);
+                positional = new List<int>();
+                named = new List<(int Argument, string Name, bool Flag)>();
+                late = new List<int>();
+            }
+
+            public BindingPlan Bind()
+            {
+                BindPositional();
+                var namedRoles = NamedRoles();
+                CheckPositionalCount();
+                var filled = BindNames(namedRoles);
+                BindLate(filled);
+                for (int s = 0; s < slots.Count; s++)
+                    if (slots[s].Required && !filled.ContainsKey(s))
+                        problems.Add(new BindingProblem(BindingProblemKind.Missing, -1, s, slots[s].Name));
+
+                return new BindingPlan(bindings, problems);
+            }
+
+            private int Index(string name)
+            {
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    BindingSlot slot = slots[i];
+                    if (!slot.Variadic && slot.Name == name) return i;
+                }
+                return -1;
+            }
+
+            private int SlotAt(int position) => position < slots.Count ? position : variadic;
             // An enum's parameter takes only its values, never a literal read another way.
-            bool Infers(int argument, int slot) => !(slot >= 0 && slots[slot].IsEnum) && options.Infers?.Invoke(argument, slot) == true;
+            private bool Infers(int argument, int slot) => !(slot >= 0 && slots[slot].IsEnum) && options.Infers?.Invoke(argument, slot) == true;
 
-            var positional = new List<int>();
-            var named = new List<(int Argument, string Name, bool Flag)>();
-            var late = new List<int>();
-
-            // Values and bare words in their places: a bare word is one of its parameter's values, else a flag.
-            for (int i = 0; i < args.Count; i++)
+            private void BindPositional()
             {
-                ArgumentShape a = args[i];
-                if (a.Form == ArgumentForm.Named) continue;
-                if (a.Form == ArgumentForm.Late || a.Form == ArgumentForm.Bare && a.AfterNamed)
+                // Values and bare words in their places: a bare word is one of its parameter's values, else a flag.
+                for (int i = 0; i < args.Count; i++)
                 {
-                    late.Add(i);
-                    continue;
-                }
-                int at = positional.Count;
-                if (a.Form != ArgumentForm.Bare)
-                {
-                    bindings[i] = new ArgumentBinding(i, SlotAt(at), at, BindingRole.Value);
-                    positional.Add(i);
-                    continue;
-                }
-                int slot = SlotAt(at);
-                BindingSlot s = slot >= 0 ? slots[slot] : null;
-                string word = !a.Negated ? s?.Match(a.Word) : null;
-                if (word != null)
-                    bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Word, word);
-                else if (options.KeepBare && !a.Negated && s != null && !s.IsEnum)
-                    bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Kept);
-                else if (Index(a.Word) >= 0)
-                {
-                    named.Add((i, a.Word, true));
-                    continue;
-                }
-                else if (Infers(i, slot))
-                    bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Inferred);
-                else
-                {
-                    problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, slot, a.Word));
-                    // It is still the value given for this place, so the call isn't also told it needs one.
-                    bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Unclaimed);
-                }
-                positional.Add(i);
-            }
-
-            // Named arguments whose value is a bare word: one of the parameter's values, or a literal.
-            var namedRoles = new Dictionary<int, (BindingRole Role, string Text)>();
-            for (int i = 0; i < args.Count; i++)
-            {
-                ArgumentShape a = args[i];
-                if (a.Form != ArgumentForm.Named) continue;
-                named.Add((i, a.Name, false));
-                if (!a.IsBare)
-                {
-                    namedRoles[i] = (BindingRole.Value, null);
-                    continue;
-                }
-                int index = Index(a.Name);
-                BindingSlot s = index >= 0 ? slots[index] : null;
-                string word = !a.Negated ? s?.Match(a.Word) : null;
-                if (word == null && options.KeepBare && (index < 0 ? variadic >= 0 : !s.IsEnum))
-                    namedRoles[i] = (BindingRole.Kept, null);
-                else if (word != null)
-                    namedRoles[i] = (BindingRole.Word, word);
-                else if (Infers(i, index))
-                    namedRoles[i] = (BindingRole.Inferred, null);
-                else
-                {
-                    problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, index, a.Word));
-                    namedRoles[i] = (BindingRole.Unclaimed, null);
-                }
-            }
-
-            if (!options.Lenient && variadic < 0 && positional.Count > slots.Count)
-                problems.Add(new BindingProblem(BindingProblemKind.TooMany, -1, -1) { Count = positional.Count });
-
-            int namedOnly = FindSlot(slots, s => s.NamedOnly);
-            if (namedOnly >= 0 && positional.Count > namedOnly)
-                problems.Add(new BindingProblem(BindingProblemKind.NamedOnly, positional[namedOnly], namedOnly, slots[namedOnly].Name));
-
-            // Each name fills its parameter, once.
-            var filled = new Dictionary<int, int>();
-            for (int p = 0; p < positional.Count; p++) filled[p] = positional[p];
-            foreach ((int argument, string name, bool flag) in named)
-            {
-                int index = Index(name);
-                (BindingRole role, string text) = flag ? (BindingRole.Flag, null) : namedRoles[argument];
-                if (index < 0)
-                {
-                    if (variadic >= 0)
+                    ArgumentShape a = args[i];
+                    if (a.Form == ArgumentForm.Named) continue;
+                    if (a.Form == ArgumentForm.Late || a.Form == ArgumentForm.Bare && a.AfterNamed)
                     {
-                        bindings[argument] = new ArgumentBinding(argument, -1, -1, flag ? BindingRole.Flag : role == BindingRole.Value ? BindingRole.Rest : role, text);
+                        late.Add(i);
                         continue;
                     }
-                    problems.Add(new BindingProblem(BindingProblemKind.UnknownName, argument, -1, name));
-                    bindings[argument] = new ArgumentBinding(argument, -1, -1, role, text);
-                    continue;
-                }
-                bindings[argument] = new ArgumentBinding(argument, index, index, role, text);
-                if (slots[index].PositionalOnly && !flag)
-                    problems.Add(new BindingProblem(BindingProblemKind.PositionalOnly, argument, index, name));
-                if (filled.TryGetValue(index, out int first))
-                {
-                    problems.Add(new BindingProblem(BindingProblemKind.GivenTwice, argument, index, name)
+                    int at = positional.Count;
+                    if (a.Form != ArgumentForm.Bare)
                     {
-                        First = first, FirstInPlace = index < positional.Count, AsFlag = flag,
-                    });
-                    continue;
-                }
-                filled[index] = argument;
-            }
-
-            // Values after the named ones fill the parameters still empty, in order.
-            foreach (int i in late)
-            {
-                ArgumentShape a = args[i];
-                if (a.IsBare && Index(a.Word) is int flag && flag >= 0)
-                {
-                    bindings[i] = new ArgumentBinding(i, flag, flag, BindingRole.Flag);
-                    if (filled.TryGetValue(flag, out int first))
-                        problems.Add(new BindingProblem(BindingProblemKind.GivenTwice, i, flag, a.Word) { First = first });
+                        bindings[i] = new ArgumentBinding(i, SlotAt(at), at, BindingRole.Value);
+                        positional.Add(i);
+                        continue;
+                    }
+                    int slot = SlotAt(at);
+                    BindingSlot s = slot >= 0 ? slots[slot] : null;
+                    string word = !a.Negated ? s?.Match(a.Word) : null;
+                    if (word != null)
+                        bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Word, word);
+                    else if (options.KeepBare && !a.Negated && s != null && !s.IsEnum)
+                        bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Kept);
+                    else if (Index(a.Word) >= 0)
+                    {
+                        named.Add((i, a.Word, true));
+                        continue;
+                    }
+                    else if (Infers(i, slot))
+                        bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Inferred);
                     else
-                        filled[flag] = i;
-                    continue;
+                    {
+                        problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, slot, a.Word));
+                        // It is still the value given for this place, so the call isn't also told it needs one.
+                        bindings[i] = new ArgumentBinding(i, slot, at, BindingRole.Unclaimed);
+                    }
+                    positional.Add(i);
                 }
-                int free = 0;
-                while (filled.ContainsKey(free)) free++;
-                int slot = SlotAt(free);
-                BindingSlot target = slot >= 0 ? slots[slot] : null;
-                BindingRole role = BindingRole.Value;
-                string text = null;
-                if (a.IsBare)
-                {
-                    text = !a.Negated ? target?.Match(a.Word) : null;
-                    role = text != null ? BindingRole.Word : Infers(i, slot) ? BindingRole.Inferred : BindingRole.Unclaimed;
-                    if (role == BindingRole.Unclaimed) problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, slot, a.Word));
-                }
-                if (target?.NamedOnly == true)
-                    problems.Add(new BindingProblem(BindingProblemKind.NamedOnly, i, slot, target.Name));
-                if (target == null && !options.Lenient)
-                    problems.Add(new BindingProblem(BindingProblemKind.NoSlotLeft, i, -1));
-                bindings[i] = new ArgumentBinding(i, slot, free, role, text);
-                filled[free] = i;
             }
 
-            for (int s = 0; s < slots.Count; s++)
-                if (slots[s].Required && !filled.ContainsKey(s))
-                    problems.Add(new BindingProblem(BindingProblemKind.Missing, -1, s, slots[s].Name));
+            private Dictionary<int, (BindingRole Role, string Text)> NamedRoles()
+            {
+                // Named arguments whose value is a bare word: one of the parameter's values, or a literal.
+                var namedRoles = new Dictionary<int, (BindingRole Role, string Text)>();
+                for (int i = 0; i < args.Count; i++)
+                {
+                    ArgumentShape a = args[i];
+                    if (a.Form != ArgumentForm.Named) continue;
+                    named.Add((i, a.Name, false));
+                    if (!a.IsBare)
+                    {
+                        namedRoles[i] = (BindingRole.Value, null);
+                        continue;
+                    }
+                    int index = Index(a.Name);
+                    BindingSlot s = index >= 0 ? slots[index] : null;
+                    string word = !a.Negated ? s?.Match(a.Word) : null;
+                    if (word == null && options.KeepBare && (index < 0 ? variadic >= 0 : !s.IsEnum))
+                        namedRoles[i] = (BindingRole.Kept, null);
+                    else if (word != null)
+                        namedRoles[i] = (BindingRole.Word, word);
+                    else if (Infers(i, index))
+                        namedRoles[i] = (BindingRole.Inferred, null);
+                    else
+                    {
+                        problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, index, a.Word));
+                        namedRoles[i] = (BindingRole.Unclaimed, null);
+                    }
+                }
+                return namedRoles;
+            }
 
-            return new BindingPlan(bindings, problems);
+            private void CheckPositionalCount()
+            {
+                if (!options.Lenient && variadic < 0 && positional.Count > slots.Count)
+                    problems.Add(new BindingProblem(BindingProblemKind.TooMany, -1, -1) { Count = positional.Count });
+
+                int namedOnly = FindSlot(slots, s => s.NamedOnly);
+                if (namedOnly >= 0 && positional.Count > namedOnly)
+                    problems.Add(new BindingProblem(BindingProblemKind.NamedOnly, positional[namedOnly], namedOnly, slots[namedOnly].Name));
+            }
+
+            private Dictionary<int, int> BindNames(Dictionary<int, (BindingRole Role, string Text)> namedRoles)
+            {
+                // Each name fills its parameter, once.
+                var filled = new Dictionary<int, int>();
+                for (int p = 0; p < positional.Count; p++) filled[p] = positional[p];
+                foreach ((int argument, string name, bool flag) in named)
+                {
+                    int index = Index(name);
+                    (BindingRole role, string text) = flag ? (BindingRole.Flag, null) : namedRoles[argument];
+                    if (index < 0)
+                    {
+                        if (variadic >= 0)
+                        {
+                            bindings[argument] = new ArgumentBinding(argument, -1, -1, flag ? BindingRole.Flag : role == BindingRole.Value ? BindingRole.Rest : role, text);
+                            continue;
+                        }
+                        problems.Add(new BindingProblem(BindingProblemKind.UnknownName, argument, -1, name));
+                        bindings[argument] = new ArgumentBinding(argument, -1, -1, role, text);
+                        continue;
+                    }
+                    bindings[argument] = new ArgumentBinding(argument, index, index, role, text);
+                    if (slots[index].PositionalOnly && !flag)
+                        problems.Add(new BindingProblem(BindingProblemKind.PositionalOnly, argument, index, name));
+                    if (filled.TryGetValue(index, out int first))
+                    {
+                        problems.Add(new BindingProblem(BindingProblemKind.GivenTwice, argument, index, name)
+                        {
+                            First = first, FirstInPlace = index < positional.Count, AsFlag = flag,
+                        });
+                        continue;
+                    }
+                    filled[index] = argument;
+                }
+                return filled;
+            }
+
+            private void BindLate(Dictionary<int, int> filled)
+            {
+                // Values after the named ones fill the parameters still empty, in order.
+                foreach (int i in late)
+                {
+                    ArgumentShape a = args[i];
+                    if (a.IsBare && Index(a.Word) is int flag && flag >= 0)
+                    {
+                        bindings[i] = new ArgumentBinding(i, flag, flag, BindingRole.Flag);
+                        if (filled.TryGetValue(flag, out int first))
+                            problems.Add(new BindingProblem(BindingProblemKind.GivenTwice, i, flag, a.Word) { First = first });
+                        else
+                            filled[flag] = i;
+                        continue;
+                    }
+                    int free = 0;
+                    while (filled.ContainsKey(free)) free++;
+                    int slot = SlotAt(free);
+                    BindingSlot target = slot >= 0 ? slots[slot] : null;
+                    BindingRole role = BindingRole.Value;
+                    string text = null;
+                    if (a.IsBare)
+                    {
+                        text = !a.Negated ? target?.Match(a.Word) : null;
+                        role = text != null ? BindingRole.Word : Infers(i, slot) ? BindingRole.Inferred : BindingRole.Unclaimed;
+                        if (role == BindingRole.Unclaimed) problems.Add(new BindingProblem(BindingProblemKind.NotAValue, i, slot, a.Word));
+                    }
+                    if (target?.NamedOnly == true)
+                        problems.Add(new BindingProblem(BindingProblemKind.NamedOnly, i, slot, target.Name));
+                    if (target == null && !options.Lenient)
+                        problems.Add(new BindingProblem(BindingProblemKind.NoSlotLeft, i, -1));
+                    bindings[i] = new ArgumentBinding(i, slot, free, role, text);
+                    filled[free] = i;
+                }
+            }
         }
     }
 }

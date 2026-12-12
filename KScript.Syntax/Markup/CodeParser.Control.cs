@@ -398,17 +398,7 @@ namespace KScript.Syntax.Markup
             (int headStart, int headEnd) = ReadExpression(Stop.Arm);
             if (!Lookahead("=>"))
             {
-                if (word is "case" or "when" or "default" && armStart + word.Length < text.Length && !Lexer.IsIdentChar(text[armStart + word.Length]))
-                {
-                    pos = armStart;
-                    ParseRetiredArm(match, word, armStart);
-                    return;
-                }
-                if (pos == armStart)
-                {
-                    pos++;
-                }
-                Error(TextSpan.FromBounds(armStart, Math.Max(pos, armStart + 1)), DiagnosticCodes.MisplacedElement, $"Inside match, write arms: {ArmForms}.");
+                RecoverArm(match, word, armStart);
                 return;
             }
             int arrow = pos;
@@ -418,32 +408,7 @@ namespace KScript.Syntax.Markup
             int when = FindWord(headStart, headEnd, "when");
             TextSpan pattern = Trimmed(headStart, when < 0 ? headEnd : when);
             TextSpan guard = when < 0 ? new TextSpan(headEnd, 0) : Trimmed(when + 4, headEnd);
-            string patternText = text.Substring(pattern.Start, pattern.Length);
-            bool any = patternText == "_";
-            if (patternText == "default" && when < 0)
-            {
-                Error(pattern, DiagnosticCodes.RetiredElement, "Write _ for the arm that matches anything: _ => ...",
-                    new QuickFix(ArmFix, new TextChange(pattern, "_")));
-                any = true;
-            }
-            else if (patternText.StartsWith("case ", StringComparison.Ordinal))
-            {
-                TextSpan keyword = TextSpan.FromBounds(pattern.Start, Trimmed(pattern.Start + 4, pattern.End).Start);
-                Error(new TextSpan(pattern.Start, 4), DiagnosticCodes.RetiredElement, "Drop 'case': an arm starts with its values, as in 1, 2 => ...",
-                    new QuickFix(ArmFix, new TextChange(keyword, string.Empty)));
-                pattern = TextSpan.FromBounds(keyword.End, pattern.End);
-            }
-            else if (pattern.Length == 0 && when >= 0)
-            {
-                Error(new TextSpan(when, 4), DiagnosticCodes.MarkupSyntax, "Write the test after a pattern: _ when $n > 9 => ...",
-                    new QuickFix(ArmFix, new TextChange(new TextSpan(when, 0), "_ ")));
-                any = true;
-            }
-            else if (pattern.Length == 0)
-            {
-                Error(new TextSpan(arrow, 2), DiagnosticCodes.MissingAttribute, $"Write what this arm matches before =>: {ArmForms}.");
-                any = true;
-            }
+            bool any = CheckArmPattern(ref pattern, when, arrow);
             if (when >= 0 && guard.Length == 0)
             {
                 Error(new TextSpan(when, 4), DiagnosticCodes.MissingAttribute, "Write the test after 'when', such as _ when $n > 9 => ...");
@@ -489,6 +454,52 @@ namespace KScript.Syntax.Markup
             }
             commentTarget = match;
             EndStatement();
+        }
+
+        private void RecoverArm(MarkupElement match, string word, int armStart)
+        {
+            if (word is "case" or "when" or "default" && armStart + word.Length < text.Length && !Lexer.IsIdentChar(text[armStart + word.Length]))
+            {
+                pos = armStart;
+                ParseRetiredArm(match, word, armStart);
+                return;
+            }
+            if (pos == armStart)
+            {
+                pos++;
+            }
+            Error(TextSpan.FromBounds(armStart, Math.Max(pos, armStart + 1)), DiagnosticCodes.MisplacedElement, $"Inside match, write arms: {ArmForms}.");
+        }
+
+        private bool CheckArmPattern(ref TextSpan pattern, int when, int arrow)
+        {
+            string patternText = text.Substring(pattern.Start, pattern.Length);
+            bool any = patternText == "_";
+            if (patternText == "default" && when < 0)
+            {
+                Error(pattern, DiagnosticCodes.RetiredElement, "Write _ for the arm that matches anything: _ => ...",
+                    new QuickFix(ArmFix, new TextChange(pattern, "_")));
+                any = true;
+            }
+            else if (patternText.StartsWith("case ", StringComparison.Ordinal))
+            {
+                TextSpan keyword = TextSpan.FromBounds(pattern.Start, Trimmed(pattern.Start + 4, pattern.End).Start);
+                Error(new TextSpan(pattern.Start, 4), DiagnosticCodes.RetiredElement, "Drop 'case': an arm starts with its values, as in 1, 2 => ...",
+                    new QuickFix(ArmFix, new TextChange(keyword, string.Empty)));
+                pattern = TextSpan.FromBounds(keyword.End, pattern.End);
+            }
+            else if (pattern.Length == 0 && when >= 0)
+            {
+                Error(new TextSpan(when, 4), DiagnosticCodes.MarkupSyntax, "Write the test after a pattern: _ when $n > 9 => ...",
+                    new QuickFix(ArmFix, new TextChange(new TextSpan(when, 0), "_ ")));
+                any = true;
+            }
+            else if (pattern.Length == 0)
+            {
+                Error(new TextSpan(arrow, 2), DiagnosticCodes.MissingAttribute, $"Write what this arm matches before =>: {ArmForms}.");
+                any = true;
+            }
+            return any;
         }
 
         /// <summary>
