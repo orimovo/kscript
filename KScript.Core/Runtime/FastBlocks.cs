@@ -702,7 +702,9 @@ namespace KScript.Runtime
             }
             if (region is NotCompiled) return null;
             Interpreter interpreter = it;
-            Borrowing borrowing = Borrow(e, nodes);
+            // Loops that append stay in the region tier even under full compilation. They can
+            // borrow the script's variables under the same safeguards as other region loops.
+            Borrowing borrowing = region is RegionBlock ? Borrow(e, nodes) : null;
             // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
             return (env, _) =>
             {
@@ -769,7 +771,7 @@ namespace KScript.Runtime
 
         private Borrowing Borrow(MarkupElement e, MarkupNode[] nodes)
         {
-            if (it.Options.Compile != Compilation.Regions || it.Options.Scripts != null) return null;
+            if (it.Options.Scripts != null) return null;
             var names = new HashSet<string>(StringComparer.Ordinal);
             var assigned = new HashSet<string>(StringComparer.Ordinal);
             var appended = new HashSet<string>(StringComparer.Ordinal);
