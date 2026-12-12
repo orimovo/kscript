@@ -61,6 +61,9 @@ jobs:
       contents: read
     outputs:
       linux-shards: ${{ steps.linux.outputs.shards }}
+      linux-weights: ${{ steps.linux.outputs.linux-weights }}
+      windows-weights: ${{ steps.own.outputs.windows-weights }}
+      macos-weights: ${{ steps.own.outputs.macos-weights }}
       own-matrix: ${{ steps.own.outputs.matrix }}
       dotnet: ${{ steps.filter.outputs.dotnet }}
       full: ${{ steps.filter.outputs.full }}
@@ -147,21 +150,35 @@ jobs:
 
       # How many machines a batch's tests take on each system (.github/scripts/plan-shards.py): enough for about a
       # minute of tests each on Linux and a minute and a half on Windows and macOS, which also build (2.5 minutes).
-      # Use up to four of the five macOS runners for tests, leaving one for the native job.
+      # Leave one of five macOS runners for the native job unless a manual run skips it.
       - uses: actions/checkout@v5
         if: steps.filter.outputs.train == 'true'
         with:
           sparse-checkout: .github
 
+      # Select one snapshot for the whole run so cache eviction cannot change a single shard's partition.
+      - uses: actions/cache/restore@v5
+        if: steps.filter.outputs.train == 'true' && steps.filter.outputs.dotnet == 'true'
+        continue-on-error: true
+        with:
+          path: .ci-weights.json
+          key: ci-weights-v1-${{ github.run_id }}
+          restore-keys: ci-weights-v1-
+
       - id: linux
+        env:
+          CI_TRAIN: 'true'
         if: steps.filter.outputs.train == 'true'
         run: python3 .github/scripts/plan-shards.py linux --target 60 --max 6
 
       - id: own
+        env:
+          MACOS_MAX: ${{ github.event_name == 'workflow_dispatch' && inputs.tests_only && 5 || 4 }}
+          CI_TRAIN: 'true'
         if: steps.filter.outputs.train == 'true'
         run: |
           windows=$(python3 .github/scripts/plan-shards.py windows --target 90 --max 8 --print-matrix)
-          macos=$(python3 .github/scripts/plan-shards.py macos --target 90 --max 4 --print-matrix)
+          macos=$(python3 .github/scripts/plan-shards.py macos --target 90 --max "$MACOS_MAX" --print-matrix)
           echo "matrix=$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]) + json.loads(sys.argv[2])))' "$windows" "$macos")" >> "$GITHUB_OUTPUT"
 
   # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
@@ -510,6 +527,8 @@ jobs:
       full: ${{ needs.changes.outputs.full == 'true' }}
       tests_only: ${{ github.event_name == 'workflow_dispatch' && inputs.tests_only }}
       release: ${{ needs.changes.outputs.release == 'true' }}
+      windows-weights: ${{ needs.changes.outputs.windows-weights }}
+      macos-weights: ${{ needs.changes.outputs.macos-weights }}
       matrix: ${{ needs.changes.outputs.own-matrix || '[]' }}
 
   train-linux:
@@ -524,6 +543,7 @@ jobs:
       dotnet: ${{ needs.changes.outputs.dotnet == 'true' }}
       full: ${{ needs.changes.outputs.full == 'true' }}
       vscode: ${{ needs.changes.outputs.vscode == 'true' }}
+      weights: ${{ needs.changes.outputs.linux-weights }}
       shards: ${{ needs.changes.outputs.linux-shards || '["1/1"]' }}
 
   # The one check the "main" ruleset requires: every job above passed or was skipped as having nothing to test. A

@@ -5,6 +5,7 @@ name: CI (train, Linux build)
 on:
   workflow_call:
     inputs:
+      weights: { type: string, default: '' }
       dotnet: { type: boolean, required: true }
       full: { type: boolean, required: true }
       vscode: { type: boolean, required: true }
@@ -56,6 +57,7 @@ jobs:
         env:
           KSCRIPT_TEST_TIME_LIMIT_MS: '10000'
           KSCRIPT_TEST_TIMES_DIR: ${{ runner.temp }}/test-times
+          CI_WEIGHTS: ${{ inputs.weights }}
           KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll

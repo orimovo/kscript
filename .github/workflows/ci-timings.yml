@@ -1,0 +1,35 @@
+name: CI timings
+on:
+  pull_request:
+    paths:
+      - .github/scripts/ci_timings.py
+      - .github/scripts/test_ci_timings.py
+      - .github/scripts/plan-shards.py
+      - .github/workflows/ci-timings.yml
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  timings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/test_ci_timings.py
+      - name: Compare recent jobs and measure test classes
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ci_timings.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/master' && hashFiles('.ci-weights.json') != ''
+        with:
+          key: ci-weights-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-weights.json
