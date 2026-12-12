@@ -29,6 +29,7 @@ namespace KScript.Runtime
 
         public List<object> Box()
         {
+            MemoryGuard.Before(32L * Count);
             var result = new List<object>(Count);
             for (int i = 0; i < Count; i++) result.Add(Boxes.Of(values[i]));
             if (typedEmpty && Count == 0) ListFilters.RememberEmptyType(result, "number");
@@ -149,6 +150,7 @@ namespace KScript.Runtime
             if (interpreter.CompiledLambda(fn, ctx) is not { ParameterOnly: true } body) return false;
             bool map = call.Name == "map", keep = call.Name == "filter";
             if (map ? body.Number == null : body.Test == null) return false;
+            if (map) MemoryGuard.Before((long)Count * sizeof(double));
             var next = new NumericList(map ? Count : 0);
             next.typedEmpty = !map && (Count != 0 || typedEmpty);
             double argument = 0;

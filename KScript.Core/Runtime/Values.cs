@@ -346,7 +346,8 @@ namespace KScript.Runtime
             if (!indented && PlainJson.TryWrite(value) is string plain) return plain;
             using var stream = new MemoryStream();
             WriteJson(stream, value, indented);
-            string json = Encoding.UTF8.GetString(stream.ToArray());
+            MemoryGuard.Before(stream.Length * sizeof(char));
+            string json = Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
             // The writer ends lines the way the computer does. Line breaks inside strings are escaped, so every
             // carriage return here is layout: the text is the same on every computer without them.
             return indented ? json.Replace("\r\n", "\n") : json;
@@ -396,7 +397,9 @@ namespace KScript.Runtime
             private static string Long(object value)
             {
                 long length = Measure(value, 0);
-                if (length < 0 || length > Array.MaxLength) return null;
+                if (length < 0) return null;
+                MemoryGuard.Before(length * sizeof(char));
+                if (length > Array.MaxLength) return null;
                 try
                 {
                     return string.Create((int)length, value, static (span, v) =>
@@ -1209,6 +1212,29 @@ namespace KScript.Runtime
             return JoinOther(text, value, textFirst);
         }
 
+        // Fill one allocation by doubling the written prefix. Both * and ->repeat
+        // validate their language limit before getting here.
+        internal static string Repeat(string text, int count)
+        {
+            long length = (long)count * text.Length;
+            if (count <= 0 || text.Length == 0) return string.Empty;
+            if (count == 1) return text;
+            if (length > int.MaxValue) throw new KScriptException("The repeated text is too long.", ErrorTypes.Limit);
+            MemoryGuard.Before(length * sizeof(char));
+            if (text.Length == 1) return new string(text[0], count);
+            return string.Create((int)length, text, static (output, value) =>
+            {
+                value.AsSpan().CopyTo(output);
+                int written = value.Length;
+                while (written < output.Length)
+                {
+                    int take = Math.Min(written, output.Length - written);
+                    output[..take].CopyTo(output[written..]);
+                    written += take;
+                }
+            });
+        }
+
         /// <summary>
         /// <paramref name="first"/> then <paramref name="second"/> as one string. Short ones ("Item 57") are copied here
         /// with <see cref="CopyChars"/>: string.Concat's two general copies were three quarters of joining them.
@@ -1216,7 +1242,11 @@ namespace KScript.Runtime
         internal static string Join(string first, string second)
         {
             int a = first.Length, b = second.Length;
-            if (a > 16 || b > 16 || a == 0 || b == 0) return string.Concat(first, second);
+            if (a > 16 || b > 16 || a == 0 || b == 0)
+            {
+                if (a != 0 && b != 0) MemoryGuard.Before(((long)a + b) * sizeof(char));
+                return string.Concat(first, second);
+            }
             // A new string of nothing but '\0' isn't filled first, and is written only here, before anyone sees it.
             string joined = new string('\0', a + b);
             ref char to = ref MemoryMarshal.GetReference(joined.AsSpan());

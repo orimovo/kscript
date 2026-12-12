@@ -260,9 +260,11 @@ namespace KScript.Http
                     }
                     catch (Exception ex)
                     {
-                        // Until the files change again (see stamps, kept below), every request gets this error.
-                        loadFailure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+                        // A transient memory failure says nothing about the route files.
+                        // Retry on the next request, even when production caches file errors.
                         cached = null;
+                        loadFailure = RequestDeadline.Current?.MemoryExceeded == true || ex.GetBaseException() is OutOfMemoryException
+                            ? null : System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
                         throw;
                     }
                     finally
@@ -448,7 +450,7 @@ namespace KScript.Http
             await BigStacks.RunAsync(() => result = HandleHere(request, hint, upgrading));
             // The session (KScript.Auth) is saved once the request is answered, and its cookie sent.
             List<string> cookies = RequestHooks.Finish(request);
-            result?.Cookies.AddRange(cookies);
+            if (cookies.Count > 0) result?.Cookies.AddRange(cookies);
             return result;
         }
 
@@ -726,7 +728,7 @@ namespace KScript.Http
             }
             finally
             {
-                if (worker != null && keep)
+                if (worker != null && keep && RequestDeadline.Current?.MemoryExceeded != true)
                 {
                     worker.PageRuntime = ctx.TakePageRuntime();
                     ReturnWorker(worker);
@@ -823,7 +825,8 @@ namespace KScript.Http
                 if (index == chain.Count)
                 {
                     HttpResponse answered = HttpResponse.From(answer(request));
-                    foreach (var h in ctx.ResponseHeaders) answered.Headers.TryAdd(h.Key, h.Value);
+                    if (ctx.HasResponseHeaders)
+                        foreach (var h in ctx.ResponseHeaders) answered.Headers.TryAdd(h.Key, h.Value);
                     return answered;
                 }
 
@@ -1099,6 +1102,7 @@ namespace KScript.Http
                 BodyBytes = method == "HEAD" ? null : response.BodyBytes,
                 ContentType = response.ContentType ?? "text/plain; charset=utf-8",
             };
+            if (!response.HasHeaders) return page;
             foreach (var h in response.Headers)
             {
                 // Set-Cookie goes out once per cookie, so it joins the cookies the session adds.

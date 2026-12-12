@@ -87,6 +87,7 @@ namespace KScript.Runtime
         {
             public OwnedText(string start, string more)
             {
+                MemoryGuard.Before(((long)start.Length + more.Length) * 2 * sizeof(char));
                 Builder = new StringBuilder(start, Math.Max(16, (start.Length + more.Length) * 2));
                 Builder.Append(more);
             }
@@ -165,6 +166,7 @@ namespace KScript.Runtime
                     Enter();
                     try
                     {
+                        if (made == null) MemoryGuard.Before((long)Builder.Length * sizeof(char));
                         return made ??= Builder.ToString();
                     }
                     finally
@@ -228,6 +230,7 @@ namespace KScript.Runtime
             }
             List<object> current = stored is OwnedList shared ? shared.List : stored as List<object>;
             if (current == null || !Ownership.IsPlainList(current) || (long)current.Count + items.Count > Interpreter.MaxJoinedItems) return null;
+            MemoryGuard.Before(((long)current.Count + items.Count) * 2 * IntPtr.Size);
             var grown = new List<object>(Math.Max(4, (current.Count + items.Count) * 2));
             grown.AddRange(current);
             grown.AddRange(items);
