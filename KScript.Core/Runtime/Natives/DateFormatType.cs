@@ -106,11 +106,7 @@ namespace KScript.Runtime
             if (s.Trim().Length == 0) return (null, "it is empty: try dd-MM-yyyy");
             if (s.Length == 1)
             {
-                if (!StandardDateFormats.Contains(s[0])) return (null, $"{s} isn't a date letter or a standard format such as o");
-                return (new NativeText("date_format", s, new ScriptMap
-                {
-                    ["tokens"] = new List<object> { s }, ["has_date"] = s[0] is not ('t' or 'T'), ["has_time"] = s[0] is not ('d' or 'D' or 'm' or 'M' or 'y' or 'Y'), ["standard"] = true,
-                }), null);
+                return StandardDateFormat(s);
             }
             var tokens = new List<object>();
             bool date = false, time = false;
@@ -148,20 +144,35 @@ namespace KScript.Runtime
                     i += run;
                     continue;
                 }
-                if (char.IsAsciiLetter(c) && c is not ('T' or 'Z'))
-                {
-                    string hint = WrongDateLetters.TryGetValue(c, out string why) ? why : $"put text in quotes: '{c}'";
-                    return (null, $"{c} isn't a date letter: {hint}");
-                }
-                if (tokens.Count > 0 && tokens[^1] is string last && last.Length > 0 && !DateLetters.ContainsKey(last[0]) && last[0] is not ('\'' or '"' or '\\'))
-                    tokens[^1] = last + c;
-                else
-                    tokens.Add(c.ToString());
+                if (AppendDateSeparator(tokens, c) is string error) return (null, error);
                 i++;
             }
             if (!date && !time && !tokens.Any(t => t is string text && text.Length > 0 && DateLetters.ContainsKey(text[0])))
                 return (null, "it has no date or time letters in it: try dd-MM-yyyy");
             return (new NativeText("date_format", s, new ScriptMap { ["tokens"] = tokens, ["has_date"] = date, ["has_time"] = time, ["standard"] = false }), null);
+        }
+
+        private static string AppendDateSeparator(List<object> tokens, char c)
+        {
+            if (char.IsAsciiLetter(c) && c is not ('T' or 'Z'))
+            {
+                string hint = WrongDateLetters.TryGetValue(c, out string why) ? why : $"put text in quotes: '{c}'";
+                return $"{c} isn't a date letter: {hint}";
+            }
+            if (tokens.Count > 0 && tokens[^1] is string last && last.Length > 0 && !DateLetters.ContainsKey(last[0]) && last[0] is not ('\'' or '"' or '\\'))
+                tokens[^1] = last + c;
+            else
+                tokens.Add(c.ToString());
+            return null;
+        }
+
+        private static (object Value, string Reason) StandardDateFormat(string s)
+        {
+            if (!StandardDateFormats.Contains(s[0])) return (null, $"{s} isn't a date letter or a standard format such as o");
+            return (new NativeText("date_format", s, new ScriptMap
+            {
+                ["tokens"] = new List<object> { s }, ["has_date"] = s[0] is not ('t' or 'T'), ["has_time"] = s[0] is not ('d' or 'D' or 'm' or 'M' or 'y' or 'Y'), ["standard"] = true,
+            }), null);
         }
 
         /// <summary>The format .NET is given: a one-letter custom format needs % in front, so d is the day rather than the short date.</summary>
