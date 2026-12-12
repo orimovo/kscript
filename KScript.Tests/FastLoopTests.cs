@@ -1196,6 +1196,16 @@ public class FastLoopTests
         $numbers += ['7']
         echo "{ $numbers } / { $snapshot } / { $numbers->sum() }"
         """, "1, 2, 3, 4, 7 / 1 / 17\n", null)]
+    // Reading a list during a loop ends its exclusive ownership.
+    [InlineData("""
+        $lines: string[] = []
+        $saved = []
+        for i in 0..6 {
+          $lines += ["row { $i }"]
+          if $i == 2 => $saved = $lines
+        }
+        echo "{ $lines->count() } / { $saved } / { $lines[5] }"
+        """, "6 / row 0, row 1, row 2 / row 5\n", null)]
     // A typed list converts what += adds, and stops on an item that isn't one.
     [InlineData("""
         $numbers: int[] = []
