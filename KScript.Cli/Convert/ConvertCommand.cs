@@ -19,64 +19,13 @@ namespace KScript.Conversion
     {
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            CliArgs options = CliReference.Parse("convert", args);
-            if (options.Has("help"))
-            {
-                PrintUsage(output);
-                return 0;
-            }
-            if (CliReference.OptionProblem("convert", options) is string problem)
-            {
-                error.WriteLine(problem);
-                return ExitCodes.Usage;
-            }
+            var options = CliReference.Parse("convert", args);
+            if (ReadInputs(options, output, error, out var files) is int exitCode) return exitCode;
             string to = options.Value("syntax");
-            if (options.Has("syntax") && to is not ("xml" or "kscript"))
-            {
-                error.WriteLine("--syntax needs kscript or xml, e.g. --syntax kscript");
-                return ExitCodes.Usage;
-            }
             string outPath = options.Value("out");
-            if (options.Has("out") && outPath == "true")
-            {
-                error.WriteLine("--out needs a file name.");
-                return ExitCodes.Usage;
-            }
             bool toStdout = options.Flag("stdout") == true;
             bool force = options.Flag("force") == true;
-            List<string> inputs = options.Positional;
-
-            if (inputs.Count == 0)
-            {
-                PrintUsage(error);
-                return ExitCodes.Usage;
-            }
-
-            List<string> files = new List<string>();
-            foreach (string input in inputs)
-            {
-                if (Directory.Exists(input))
-                {
-                    files.AddRange(Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
-                        .Where(f => to == "xml" ? MarkupParser.IsCodePath(f) : to == "kscript" ? IsXmlScript(f) : MarkupParser.IsCodePath(f) || IsXmlScript(f))
-                        .OrderBy(f => f, StringComparer.Ordinal));
-                }
-                else if (File.Exists(input))
-                {
-                    files.Add(input);
-                }
-                else
-                {
-                    error.WriteLine($"There is no file or folder at '{input}'.");
-                    return ExitCodes.Usage;
-                }
-            }
-
-            if (outPath != null && files.Count != 1)
-            {
-                error.WriteLine("--out works with one file. For a folder, each file is written next to its original.");
-                return ExitCodes.Usage;
-            }
+            var inputs = options.Positional;
 
             // Every file this run converts, so imports between them can point at the new files.
             var converting = new HashSet<string>(files.Select(f => Path.GetFullPath(f)), PathComparer);
@@ -139,42 +88,114 @@ namespace KScript.Conversion
                     error.WriteLine($"{file}: {warning}");
                 }
 
-                if (toStdout)
-                {
-                    output.Write(written);
-                    continue;
-                }
-
-                if (File.Exists(target) && !force)
-                {
-                    error.WriteLine($"{target} already exists. Use --force to replace it, or --out to pick another name.");
-                    failures++;
-                    continue;
-                }
-                string folder = Path.GetDirectoryName(Path.GetFullPath(target));
-                if (!Directory.Exists(folder))
-                {
-                    error.WriteLine($"Could not write {target}: there is no folder at '{folder}'.");
-                    failures++;
-                    continue;
-                }
-                try
-                {
-                    File.WriteAllText(target, written);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    error.WriteLine($"Could not write {target}: {ex.Message}");
-                    failures++;
-                    continue;
-                }
-                output.WriteLine($"{file} -> {target}");
+                WriteConvertedFile(output, error, toStdout, force, ref failures, file, target, written);
             }
             if (!toStdout && outPath == null)
             {
                 UpdateProjectFiles(files, converting, roots, output);
             }
             return failures > 0 ? 1 : 0;
+        }
+
+        private static int? ReadInputs(CliArgs options, TextWriter output, TextWriter error, out List<string> files)
+        {
+            files = null;
+            if (options.Has("help"))
+            {
+                PrintUsage(output);
+                return 0;
+            }
+            if (CliReference.OptionProblem("convert", options) is string problem)
+            {
+                error.WriteLine(problem);
+                return ExitCodes.Usage;
+            }
+            string to = options.Value("syntax");
+            if (options.Has("syntax") && to is not ("xml" or "kscript"))
+            {
+                error.WriteLine("--syntax needs kscript or xml, e.g. --syntax kscript");
+                return ExitCodes.Usage;
+            }
+            string outPath = options.Value("out");
+            if (options.Has("out") && outPath == "true")
+            {
+                error.WriteLine("--out needs a file name.");
+                return ExitCodes.Usage;
+            }
+            List<string> inputs = options.Positional;
+
+            if (inputs.Count == 0)
+            {
+                PrintUsage(error);
+                return ExitCodes.Usage;
+            }
+
+            if (CollectInputs(error, to, inputs, out files) is int inputError) return inputError;
+
+            if (outPath != null && files.Count != 1)
+            {
+                error.WriteLine("--out works with one file. For a folder, each file is written next to its original.");
+                return ExitCodes.Usage;
+            }
+            return null;
+        }
+
+        private static void WriteConvertedFile(TextWriter output, TextWriter error, bool toStdout, bool force, ref int failures, string file, string target, string written)
+        {
+            if (toStdout)
+            {
+                output.Write(written);
+                return;
+            }
+
+            if (File.Exists(target) && !force)
+            {
+                error.WriteLine($"{target} already exists. Use --force to replace it, or --out to pick another name.");
+                failures++;
+                return;
+            }
+            string folder = Path.GetDirectoryName(Path.GetFullPath(target));
+            if (!Directory.Exists(folder))
+            {
+                error.WriteLine($"Could not write {target}: there is no folder at '{folder}'.");
+                failures++;
+                return;
+            }
+            try
+            {
+                File.WriteAllText(target, written);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine($"Could not write {target}: {ex.Message}");
+                failures++;
+                return;
+            }
+            output.WriteLine($"{file} -> {target}");
+        }
+
+        private static int? CollectInputs(TextWriter error, string to, List<string> inputs, out List<string> files)
+        {
+            files = new List<string>();
+            foreach (string input in inputs)
+            {
+                if (Directory.Exists(input))
+                {
+                    files.AddRange(Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
+                        .Where(f => to == "xml" ? MarkupParser.IsCodePath(f) : to == "kscript" ? IsXmlScript(f) : MarkupParser.IsCodePath(f) || IsXmlScript(f))
+                        .OrderBy(f => f, StringComparer.Ordinal));
+                }
+                else if (File.Exists(input))
+                {
+                    files.Add(input);
+                }
+                else
+                {
+                    error.WriteLine($"There is no file or folder at '{input}'.");
+                    return ExitCodes.Usage;
+                }
+            }
+            return null;
         }
 
         /// <summary>

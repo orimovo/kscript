@@ -25,6 +25,38 @@ namespace KScript.Updates
         {
             string action = null, version = null;
             bool available = false;
+            if (ParseVersionArguments(args, output, error, ref action, ref version, ref available) is int usage) return usage;
+
+            if (available && action != "list")
+            {
+                new CliOutput(error).Error("--available goes with list: kscript version list --available");
+                return ExitCodes.Usage;
+            }
+            bool needsVersion = action is "install" or "use" or "pin" or "remove";
+            if (needsVersion && version == null)
+            {
+                new CliOutput(error).Error($"kscript version {action} needs a version, such as: kscript version {action} {(action == "remove" ? "0.65.3" : "0.65.3 (or latest)")}");
+                return ExitCodes.Usage;
+            }
+            if (!needsVersion && version != null)
+            {
+                error.WriteLine(CliReference.Usage("version"));
+                return ExitCodes.Usage;
+            }
+            string wanted = version == null ? null : KScriptVersions.Normalize(version);
+            if (version != null && (wanted == null || (action == "remove" && !KScriptVersions.IsExact(wanted))))
+            {
+                new CliOutput(error).Error(action == "remove"
+                    ? $"'{version}' isn't one version. Name the version to remove exactly, such as 0.50.0: kscript version list shows the ones kept."
+                    : $"'{version}' isn't a KScript version. Use a release such as 0.50.0, a series such as 0.50 (its newest release), or latest.");
+                return ExitCodes.Usage;
+            }
+
+            return RunVersionAction(output, error, ref env, action, available, wanted);
+        }
+
+        private static int? ParseVersionArguments(string[] args, TextWriter output, TextWriter error, ref string action, ref string version, ref bool available)
+        {
             foreach (string arg in args)
             {
                 if (arg is "--help" or "-h")
@@ -56,31 +88,11 @@ namespace KScript.Updates
                 }
             }
 
-            if (available && action != "list")
-            {
-                new CliOutput(error).Error("--available goes with list: kscript version list --available");
-                return ExitCodes.Usage;
-            }
-            bool needsVersion = action is "install" or "use" or "pin" or "remove";
-            if (needsVersion && version == null)
-            {
-                new CliOutput(error).Error($"kscript version {action} needs a version, such as: kscript version {action} {(action == "remove" ? "0.65.3" : "0.65.3 (or latest)")}");
-                return ExitCodes.Usage;
-            }
-            if (!needsVersion && version != null)
-            {
-                error.WriteLine(CliReference.Usage("version"));
-                return ExitCodes.Usage;
-            }
-            string wanted = version == null ? null : KScriptVersions.Normalize(version);
-            if (version != null && (wanted == null || (action == "remove" && !KScriptVersions.IsExact(wanted))))
-            {
-                new CliOutput(error).Error(action == "remove"
-                    ? $"'{version}' isn't one version. Name the version to remove exactly, such as 0.50.0: kscript version list shows the ones kept."
-                    : $"'{version}' isn't a KScript version. Use a release such as 0.50.0, a series such as 0.50 (its newest release), or latest.");
-                return ExitCodes.Usage;
-            }
+            return null;
+        }
 
+        private static int RunVersionAction(TextWriter output, TextWriter error, ref UpdateEnvironment env, string action, bool available, string wanted)
+        {
             env ??= new UpdateEnvironment();
             var context = new Context(env, output, error);
             try
