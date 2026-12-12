@@ -233,7 +233,7 @@
   },
   "script_benchmarks": {
     "title": "Benchmarks de scripts",
-    "summary": "O KScript foi o mais rápido em {wins} de {total} comparações e superou o Node.js e o Python em todas as {total}. O PHP iniciou mais rápido no Linux e em Macs com processador Intel.",
+    "summary": "O KScript foi o mais rápido em {wins} de {total} comparações.",
     "method": "Mediana do tempo decorrido em milissegundos, incluindo a inicialização. Cada carga de trabalho foi executada 15 vezes em runners x64 do GitHub Actions, alternando os ambientes de execução. Quanto menor o tempo, melhor.",
     "hello_title": "Tempo de inicialização em 101 execuções",
     "hello_method": "Medianas de uma medição separada com o script hello de uma linha.",

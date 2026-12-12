@@ -32,12 +32,17 @@ kscript check site
   was run, and the fine print) read `_data/benchmarks.json`: the date, the
   machine, the load settings, how each server was set up and every result from
   one run of `benchmarks/web/run.py` (servers with `"chart": true` get bars on
-  the homepage; every server is on the page). To update it, run the benchmark on the
-  released kscript and copy the new table, versions and settings into that file.
+  the homepage; every server is on the page). Run the
+  [Web benchmarks workflow](../.github/workflows/web-benchmarks.yml) with a release
+  tag and copy the successful run's `benchmarks.json` from the `web-benchmarks` artifact.
   `site.js` races the bars out when the section scrolls into view.
 - The script benchmark summary and tables read `_data/script-benchmarks.json`.
-  Update it from a full native x64 run of `benchmarks/run.py`. Keep the run link,
-  build commit and runtime versions with the results.
+  Run [Script benchmarks](../.github/workflows/script-benchmarks.yml) on master
+  with the same release tag. It checks the release binaries and outputs across
+  Linux, Windows and Intel macOS. Copy `script-benchmarks.json` from the
+  `script-benchmarks` artifact. The three `samples-*` artifacts hold the raw timings.
+  Check both datasets against their runs and open a pull request with the JSON files.
+  The Site workflow publishes the pages after that pull request merges.
 - `assets/site.ks.css` is the glass stylesheet, and `assets/docs-theme.ks.css`
   dresses the docs in it. Both read their colours from `_data/palette.json`.
   The fonts are Nunito Sans and JetBrains Mono (SIL Open Font License).
