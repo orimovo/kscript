@@ -33,17 +33,9 @@ def run_once(cmd, timeout):
     return took, None, done.stdout.strip()
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--kscript", action="append", default=[], help="NAME=PATH of a kscript to time (default: kscript on PATH)")
-    parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--timeout", type=float, default=120)
-    parser.add_argument("--only", default="", help="comma-separated workloads: " + ", ".join(NAMES + SEQUENCES))
-    parser.add_argument("--json", default="")
-    args = parser.parse_args()
-
+def available_runners(kscript):
     runners = []
-    for item in args.kscript or ["kscript=" + (shutil.which("kscript") or "kscript")]:
+    for item in kscript or ["kscript=" + (shutil.which("kscript") or "kscript")]:
         name, _, path = item.partition("=")
         if not path:
             name, path = "kscript", name
@@ -53,6 +45,39 @@ def main():
     runners.append(("python", lambda f: [sys.executable, "-I", os.path.join("python", f + ".py")]))
     if shutil.which("php"):
         runners.append(("php", lambda f: ["php", os.path.join("php", f + ".php")]))
+    return runners
+
+
+def time_workload(name, runners, args):
+    row, answers = {}, {}
+    for runner, make in runners:
+        best, failure, answer = None, None, ""
+        for _ in range(args.runs):
+            took, failure, answer = run_once(make(name), args.timeout)
+            if took is None:
+                break
+            best = took if best is None else min(best, took)
+        row[runner] = best if failure is None else failure
+        answers[runner] = answer if failure is None else None
+        if failure:
+            print("  %s %s: %s %s" % (runner, name, failure, answer[:300]), file=sys.stderr)
+    expected = answers.get("node") or answers.get("python")
+    for runner, answer in answers.items():
+        if answer is not None and expected is not None and answer != expected:
+            print("  %s %s printed %r, expected %r" % (runner, name, answer[:80], expected[:80]), file=sys.stderr)
+    return row
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--kscript", action="append", default=[], help="NAME=PATH of a kscript to time (default: kscript on PATH)")
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--timeout", type=float, default=120)
+    parser.add_argument("--only", default="", help="comma-separated workloads: " + ", ".join(NAMES + SEQUENCES))
+    parser.add_argument("--json", default="")
+    args = parser.parse_args()
+
+    runners = available_runners(args.kscript)
 
     names = NAMES
     if args.only:
@@ -72,22 +97,7 @@ def main():
     width = max(9, max(map(len, names)))
     print(" " * width, *("%12s" % r[0] for r in runners))
     for name in names:
-        row, answers = {}, {}
-        for runner, make in runners:
-            best, failure, answer = None, None, ""
-            for _ in range(args.runs):
-                took, failure, answer = run_once(make(name), args.timeout)
-                if took is None:
-                    break
-                best = took if best is None else min(best, took)
-            row[runner] = best if failure is None else failure
-            answers[runner] = answer if failure is None else None
-            if failure:
-                print("  %s %s: %s %s" % (runner, name, failure, answer[:300]), file=sys.stderr)
-        expected = answers.get("node") or answers.get("python")
-        for runner, answer in answers.items():
-            if answer is not None and expected is not None and answer != expected:
-                print("  %s %s printed %r, expected %r" % (runner, name, answer[:80], expected[:80]), file=sys.stderr)
+        row = time_workload(name, runners, args)
         results[name] = row
         print(name.ljust(width), *("%12s" % (("%.3fs" % v) if isinstance(v, float) else v) for v in row.values()))
     if args.json:
