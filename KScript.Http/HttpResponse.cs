@@ -196,20 +196,25 @@ namespace KScript.Http
                 header.Append("; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
                 return header.ToString();
             }
-            if (Option("expires") is object expires && expires != null)
-            {
-                double seconds = Duration.Seconds(expires, "expires");
-                header.Append("; Max-Age=").Append(((long)Math.Max(0, seconds)).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-            bool httpOnly = Option("http_only") is not object h || h == null || Values.Truthy(h);
-            if (httpOnly) header.Append("; HttpOnly");
-            string sameSite = Option("same_site") is object ss && ss != null ? Values.ToStr(ss).Trim().ToLowerInvariant() : "lax";
-            if (sameSite is not ("lax" or "strict" or "none")) throw call.Error($"same_site must be lax, strict or none, not '{sameSite}'.", ErrorTypes.Argument);
-            header.Append("; SameSite=").Append(char.ToUpperInvariant(sameSite[0])).Append(sameSite, 1, sameSite.Length - 1);
-            bool https = RequestContext.Current(call.Host)?.Request?.GetValueOrDefault("scheme") is string scheme && scheme == "https";
-            bool secure = Option("secure") is object sec && sec != null ? Values.Truthy(sec) : https;
-            if (secure || sameSite == "none") header.Append("; Secure");
+            AppendCookiePolicy(call, header);
             return header.ToString();
+
+            void AppendCookiePolicy(CallContext call, System.Text.StringBuilder header)
+            {
+                if (Option("expires") is object expires && expires != null)
+                {
+                    double seconds = Duration.Seconds(expires, "expires");
+                    header.Append("; Max-Age=").Append(((long)Math.Max(0, seconds)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                bool httpOnly = Option("http_only") is not object h || h == null || Values.Truthy(h);
+                if (httpOnly) header.Append("; HttpOnly");
+                string sameSite = Option("same_site") is object ss && ss != null ? Values.ToStr(ss).Trim().ToLowerInvariant() : "lax";
+                if (sameSite is not ("lax" or "strict" or "none")) throw call.Error($"same_site must be lax, strict or none, not '{sameSite}'.", ErrorTypes.Argument);
+                header.Append("; SameSite=").Append(char.ToUpperInvariant(sameSite[0])).Append(sameSite, 1, sameSite.Length - 1);
+                bool https = RequestContext.Current(call.Host)?.Request?.GetValueOrDefault("scheme") is string scheme && scheme == "https";
+                bool secure = Option("secure") is object sec && sec != null ? Values.Truthy(sec) : https;
+                if (secure || sameSite == "none") header.Append("; Secure");
+            }
         }
 
         internal static readonly (string Name, string Type, string Description)[] Fields =

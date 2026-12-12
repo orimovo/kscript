@@ -215,6 +215,29 @@ namespace KScript.Queueing
             string name = run.VariableName("name");
             if (!char.IsUpper(name[0])) throw run.Error($"Job names start with a capital letter, like types: {char.ToUpperInvariant(name[0]) + name.Substring(1)}.", "name", ErrorTypes.Syntax);
 
+            JobOptions options = ReadJobOptions(run);
+
+            var fields = new RecordType(name, run.Raw("description"), ExtraKeys.Error, run.Scope, run.Module);
+            Shapes.AddFields(run, fields, rulesAndMethods: true);
+            foreach (FieldDefinition f in fields.Fields)
+            {
+                if (f.Type.Name == KType.Password)
+                    throw run.Error($"The field '{f.Name}' is a password, and queued jobs are saved to disk. Pass something that finds it instead, such as the user's id.", "fields", ErrorTypes.Syntax);
+            }
+            foreach (string unknown in options.UniqueBy.Where(u => fields.Field(u) == null))
+                throw run.Error($"unique_by names '{unknown}', which isn't a field of {name}.", "unique_by", ErrorTypes.Syntax);
+
+            fields.OwnMethods.TryGetValue("handle", out MarkupElement handle);
+            if (handle == null) throw run.Error($"<job name=\"{name}\"> needs a handle function that does its work: fn handle() {{ ... }}.", null, ErrorTypes.Syntax);
+            fields.OwnMethods.TryGetValue("failed", out MarkupElement failed);
+            fields.OwnMethods.TryGetValue("middleware", out MarkupElement middleware);
+            string other = fields.OwnMethods.Keys.FirstOrDefault(k => !JobFunctions.Contains(k));
+            if (other != null) throw run.Error(NotAJobFunction(other), null, ErrorTypes.Syntax);
+            return new JobType(name, run.Raw("description"), fields, options, handle, failed, run.Scope, run.Module, middleware);
+        }
+
+        private static JobOptions ReadJobOptions(ElementRun run)
+        {
             var options = new JobOptions();
             if (run.Raw("queue") is string queue) options.Queue = NonEmpty(run, "queue", Durations.Unquote(queue));
             if (run.Raw("connection") is string connection) options.Connection = NonEmpty(run, "connection", Durations.Unquote(connection));
@@ -240,24 +263,7 @@ namespace KScript.Queueing
             if (run.Raw("unique_by") is string by) options.UniqueBy = Durations.Items(by);
             if (run.Raw("retry_on") is string retryOn) options.RetryOn = ErrorNames(run, "retry_on", retryOn);
             if (run.Raw("fail_on") is string failOn) options.FailOn = ErrorNames(run, "fail_on", failOn);
-
-            var fields = new RecordType(name, run.Raw("description"), ExtraKeys.Error, run.Scope, run.Module);
-            Shapes.AddFields(run, fields, rulesAndMethods: true);
-            foreach (FieldDefinition f in fields.Fields)
-            {
-                if (f.Type.Name == KType.Password)
-                    throw run.Error($"The field '{f.Name}' is a password, and queued jobs are saved to disk. Pass something that finds it instead, such as the user's id.", "fields", ErrorTypes.Syntax);
-            }
-            foreach (string unknown in options.UniqueBy.Where(u => fields.Field(u) == null))
-                throw run.Error($"unique_by names '{unknown}', which isn't a field of {name}.", "unique_by", ErrorTypes.Syntax);
-
-            fields.OwnMethods.TryGetValue("handle", out MarkupElement handle);
-            if (handle == null) throw run.Error($"<job name=\"{name}\"> needs a handle function that does its work: fn handle() {{ ... }}.", null, ErrorTypes.Syntax);
-            fields.OwnMethods.TryGetValue("failed", out MarkupElement failed);
-            fields.OwnMethods.TryGetValue("middleware", out MarkupElement middleware);
-            string other = fields.OwnMethods.Keys.FirstOrDefault(k => !JobFunctions.Contains(k));
-            if (other != null) throw run.Error(NotAJobFunction(other), null, ErrorTypes.Syntax);
-            return new JobType(name, run.Raw("description"), fields, options, handle, failed, run.Scope, run.Module, middleware);
+            return options;
         }
 
         /// <summary>The functions a job may declare: handle does the work, failed runs when it gives up, middleware runs around each attempt.</summary>
