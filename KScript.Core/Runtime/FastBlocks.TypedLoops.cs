@@ -239,15 +239,12 @@ namespace KScript.Runtime
                 return new TextAppendStep(first, it, module, e, texts, piece, lentAt, pure);
             }
             // $key = "k{ $i }": a declaration of the block's own, as AssignOutside makes it, or a variable of the region.
-            int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
-            if (node.Operator == "=" && TypedText(node.Value, ctx, lex) is TextNode text)
-            {
-                int[] holders = lex.Candidates(node.Name);
-                // A variable the loop borrowed with a declared type goes back to its scope the usual way (see RegionAssignment).
-                int typedFact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int at) ? at : -1;
-                return holders.Length > 0 ? new TextSetStep(first, it, module, e, holders, declares, string.Intern(node.Name), text, typedFact) : null;
-            }
+            return TypedValueAssignment(e, node, ctx, lex, first);
             // As the first tier: =, and the two-letter operators that work out a number (+=, -=, *=, /=, %=).
+        }
+
+        private LoopStep TypedNumberAssignment(MarkupElement e, AssignmentNode node, EvalContext ctx, Lex lex, Statement first)
+        {
             string op = node.Operator;
             int code = op == "=" ? 0 : op.Length == 2 && op[1] == '=' ? NumberOperator(op[..1]) : 0;
             if (code == 0 && op != "=") return null;
@@ -262,6 +259,19 @@ namespace KScript.Runtime
             NumberNode value = TypedNumber(node.Value, ctx, lex, InLoop);
             int declared = module.IsCode && op == "=" && lex.Slots.TryGetValue(node.Name, out int own) ? own : -1;
             return value == null ? null : new NumberSetStep(first, it, module, e, candidates, code, value, declared, string.Intern(node.Name));
+        }
+
+        private LoopStep TypedValueAssignment(MarkupElement e, AssignmentNode node, EvalContext ctx, Lex lex, Statement first)
+        {
+            int declares = module.IsCode && node.Operator == "=" && lex.Slots.TryGetValue(node.Name, out int mine) ? mine : -1;
+            if (node.Operator == "=" && TypedText(node.Value, ctx, lex) is TextNode text)
+            {
+                int[] holders = lex.Candidates(node.Name);
+                // A variable the loop borrowed with a declared type goes back to its scope the usual way (see RegionAssignment).
+                int typedFact = lex.Region.Facts != null && lex.Region.Facts.TryGetValue(node.Name, out int at) ? at : -1;
+                return holders.Length > 0 ? new TextSetStep(first, it, module, e, holders, declares, string.Intern(node.Name), text, typedFact) : null;
+            }
+            return TypedNumberAssignment(e, node, ctx, lex, first);
         }
 
         /// <summary>As the first tier's number assignment (see RegionAssignment).</summary>
@@ -536,13 +546,37 @@ namespace KScript.Runtime
                     type = borrowed.Type;
                 }
                 int capacity = (int)Math.Min((long)list.Count + total - start, Interpreter.MaxJoinedItems);
-                int i = start;
+                var target = new AppendTarget(slot, held, owned, list, capacity, type);
                 object repeated = value.Constant;
                 // Within these bounds each range value is an exact whole number. Checking an int[] once per batch
                 // therefore covers every append, including ranges running backwards.
                 double last = first + (total - 1) * every;
                 bool wholeRange = value.Number is SlotNumber number && number.Slot == loopSlot
                     && first == (int)first && every == (int)every && last == (int)last;
+                var range = new AppendRange(loopSlot, first, every, last, start, total);
+                if (TryPackNumbers(ref env, cells, target, range, repeated, wholeRange) is int done) return done;
+                if (value.Text is FilledText filled && filled.OnlyUses(loopSlot) && first == (int)first && every == (int)every
+                    && last == (int)last && (type == null || type == "string[]" && TypeDefaults.NoneNow(module)))
+                {
+                    return FilledTurns(cells, target, range, filled);
+                }
+                list.EnsureCapacity(capacity);
+                if (repeated != null || wholeRange)
+                {
+                    return RepeatedTurns(cells, target, range, repeated, wholeRange);
+                }
+                return EvaluatedTurns(ref env, cells, target, range, lent);
+            }
+
+            private readonly record struct AppendTarget(int Slot, object Held, ScopeVariables.OwnedList Owned,
+                List<object> List, int Capacity, string Type);
+
+            private readonly record struct AppendRange(int LoopSlot, double First, double Every, double Last, int Start, int Total);
+
+            private int? TryPackNumbers(ref NumberEnv env, Cell[] cells, in AppendTarget target, in AppendRange range, object repeated, bool wholeRange)
+            {
+                var (slot, _, owned, list, capacity, type) = target;
+                var (loopSlot, first, every, _, start, total) = range;
                 // The first scalar append made a private holder. Build the remaining numeric values in a fresh
                 // buffer, so even a reference handed out before this loop can never see its writes.
                 if (owned != null && total - start >= 64 && list.Count <= 1 && (list.Count == 0 || list[0] is double)
@@ -553,66 +587,78 @@ namespace KScript.Runtime
                     cells[slot].O = new ScopeVariables.OwnedList(numbers);
                     return NumberTurns(ref env, numbers, loopSlot, first, every, start, total, wholeRange, type);
                 }
-                if (value.Text is FilledText filled && filled.OnlyUses(loopSlot) && first == (int)first && every == (int)every
-                    && last == (int)last && (type == null || type == "string[]" && TypeDefaults.NoneNow(module)))
+                return null;
+            }
+
+            private int FilledTurns(Cell[] cells, in AppendTarget target, in AppendRange range, FilledText filled)
+            {
+                var (slot, held, owned, list, capacity, type) = target;
+                var (loopSlot, first, every, last, start, total) = range;
+                int i = start;
+                ref Cell index = ref cells[loopSlot];
+                bool compact = total - start >= 64 && owned != null && list.Count <= 1 && (list.Count == 0 || list[0] is string)
+                    && !interpreter.HasSpawned && interpreter.Options.Debugger == null;
+                if (!compact) list.EnsureCapacity(capacity);
+                Span<char> buffer = stackalloc char[128];
+                index.O = Number;
+                try
                 {
-                    ref Cell index = ref cells[loopSlot];
-                    bool compact = total - start >= 64 && owned != null && list.Count <= 1 && (list.Count == 0 || list[0] is string)
-                        && !interpreter.HasSpawned && interpreter.Options.Debugger == null;
-                    if (!compact) list.EnsureCapacity(capacity);
-                    Span<char> buffer = stackalloc char[128];
-                    index.O = Number;
-                    try
+                    for (; i < total;)
                     {
-                        for (; i < total;)
-                        {
-                            int used = list.Count + (compact ? i - start : 0);
-                            int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - used);
-                            if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
-                                || type != null && !TypeDefaults.NoneNow(module)) return i;
-                            index.D = first + i * every;
-                            int count = CountTurns(interpreter, module, element, remaining);
-                            if (!compact)
-                                for (int j = 0; j < count; j++) list.Add(filled.Format((int)(first + (i + j) * every), buffer));
-                            i += count;
-                        }
-                        index.D = last;
-                        return i;
-                    }
-                    finally
-                    {
-                        // An interrupted range still publishes exactly the iterations that completed.
-                        if (compact && i > start)
-                            cells[slot].O = new ScopeVariables.OwnedList(filled.Range(list.Count == 0 ? null : (string)list[0],
-                                (int)(first + start * every), (int)every, i - start));
-                    }
-                }
-                list.EnsureCapacity(capacity);
-                if (repeated != null || wholeRange)
-                {
-                    ref Cell cell = ref cells[loopSlot];
-                    cell.O = Number;
-                    object sample = repeated ?? Boxes.Of(first);
-                    while (i < total)
-                    {
-                        int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - list.Count);
+                        int used = list.Count + (compact ? i - start : 0);
+                        int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - used);
                         if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
-                            || type != null && (!TypeDefaults.NoneNow(module) || !Scope.AlreadyItem(type, sample))) return i;
-                        cell.D = first + i * every;
+                            || type != null && !TypeDefaults.NoneNow(module)) return i;
+                        index.D = first + i * every;
                         int count = CountTurns(interpreter, module, element, remaining);
-                        int oldCount = list.Count;
-                        CollectionsMarshal.SetCount(list, oldCount + count);
-                        Span<object> added = CollectionsMarshal.AsSpan(list).Slice(oldCount, count);
-                        if (wholeRange)
-                        {
-                            for (int j = 0; j < count; j++) added[j] = Boxes.Of(first + (i + j) * every);
-                        }
-                        else added.Fill(repeated);
+                        if (!compact)
+                            for (int j = 0; j < count; j++) list.Add(filled.Format((int)(first + (i + j) * every), buffer));
                         i += count;
                     }
-                    cell.D = first + (i - 1) * every;
+                    index.D = last;
                     return i;
                 }
+                finally
+                {
+                    // An interrupted range still publishes exactly the iterations that completed.
+                    if (compact && i > start)
+                        cells[slot].O = new ScopeVariables.OwnedList(filled.Range(list.Count == 0 ? null : (string)list[0],
+                            (int)(first + start * every), (int)every, i - start));
+                }
+            }
+
+            private int RepeatedTurns(Cell[] cells, in AppendTarget target, in AppendRange range, object repeated, bool wholeRange)
+            {
+                var (_, held, owned, list, _, type) = target;
+                var (loopSlot, first, every, _, i, total) = range;
+                ref Cell cell = ref cells[loopSlot];
+                cell.O = Number;
+                object sample = repeated ?? Boxes.Of(first);
+                while (i < total)
+                {
+                    int remaining = Math.Min(total - i, Interpreter.MaxJoinedItems - list.Count);
+                    if (remaining == 0 || owned is { Shared: true } || held is WritableList w && !ReferenceEquals(w.Owner, Ownership.Variable)
+                        || type != null && (!TypeDefaults.NoneNow(module) || !Scope.AlreadyItem(type, sample))) return i;
+                    cell.D = first + i * every;
+                    int count = CountTurns(interpreter, module, element, remaining);
+                    int oldCount = list.Count;
+                    CollectionsMarshal.SetCount(list, oldCount + count);
+                    Span<object> added = CollectionsMarshal.AsSpan(list).Slice(oldCount, count);
+                    if (wholeRange)
+                    {
+                        for (int j = 0; j < count; j++) added[j] = Boxes.Of(first + (i + j) * every);
+                    }
+                    else added.Fill(repeated);
+                    i += count;
+                }
+                cell.D = first + (i - 1) * every;
+                return i;
+            }
+
+            private int EvaluatedTurns(ref NumberEnv env, Cell[] cells, in AppendTarget target, in AppendRange range, object lent)
+            {
+                var (slot, held, owned, list, _, type) = target;
+                var (loopSlot, first, every, _, i, total) = range;
                 try
                 {
                     for (; i < total; i++)
@@ -1280,6 +1326,11 @@ namespace KScript.Runtime
                     current = target.O == Number ? Boxes.Of(target.D) : target.O;
                 }
                 if (current is not double sum) return 0;
+                return AccumulateRows(rows, loopSlot, ref env, sum, owner, slot);
+            }
+
+            private int AccumulateRows(IReadOnlyList<object> rows, int loopSlot, ref NumberEnv env, double sum, Scope owner, int slot)
+            {
                 string[] known = null;
                 int at = -1, i = 0, start = 0, last = 0;
                 try
@@ -1660,6 +1711,16 @@ namespace KScript.Runtime
                 LoopStep only = body.Length == 1 ? body[0] : null;
                 // Run is sealed on a typed statement: called through the type, it is a straight call, not a virtual one.
                 TypedStep typed = only as TypedStep;
+                int i = StartRange(typed, slots, first, every, total);
+                // A loop of appends: room for them all once the first has made the list the variable's own.
+                AppendStep append = typed as AppendStep;
+                if (total < 16) append = null;
+                bool scanFlags = flagList >= 0 && every == 1 && first >= 0 && first == (int)first && first + total <= int.MaxValue;
+                return RunRange(ref env, slots, only, typed, append, scanFlags, first, every, i, total);
+            }
+
+            private int StartRange(TypedStep typed, Cell[] slots, double first, double every, int total)
+            {
                 int i = 0;
                 // A sum kept in a number, the commonest loop of all: as machine code, which hands back the turn it
                 // stopped at when the numbers can't answer.
@@ -1670,13 +1731,15 @@ namespace KScript.Runtime
                     if (i == 0) i = SumRange(set, slots, loopSlot, first, every, total);
                 }
                 else if (own.Length == 0 && typed is ItemSetStep item && total > 1) i = item.Turns(slots, loopSlot, first, every, total);
-                // A loop of appends: room for them all once the first has made the list the variable's own.
-                AppendStep append = typed as AppendStep;
-                if (total < 16) append = null;
-                bool scanFlags = flagList >= 0 && every == 1 && first >= 0 && first == (int)first && first + total <= int.MaxValue;
+                return i;
+            }
+
+            private int RunRange(ref NumberEnv env, Cell[] slots, LoopStep only, TypedStep typed, AppendStep append, bool scanFlags,
+                double first, double every, int i, int total)
+            {
                 for (; i < total; i++)
                 {
-                    if (i == 1 && mapLoop != null && total >= 32 && !interpreter.HasSpawned && interpreter.Options.Debugger == null)
+                    if (i == 1 && CanBatchMap(total))
                     {
                         i = mapLoop.Turns(interpreter, module, ref env, loopSlot, first, every, total);
                         if (i == total) break;
@@ -1710,6 +1773,11 @@ namespace KScript.Runtime
                     return Stop;
                 }
                 return Go;
+            }
+
+            private bool CanBatchMap(int total)
+            {
+                return mapLoop != null && total >= 32 && !interpreter.HasSpawned && interpreter.Options.Debugger == null;
             }
         }
 
