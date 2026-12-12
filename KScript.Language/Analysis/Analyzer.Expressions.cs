@@ -427,7 +427,7 @@ namespace KScript.Language.Analysis
             {
                 return new[] { record };
             }
-            if (receiver.Type is not (KType.List or KType.Map or KType.Number)) return null;
+            if (receiver.Type is not (KType.List or KType.Sequence or KType.Map or KType.Number)) return null;
             // The method's callback says what each parameter is given: fn(total, item), fn(value, key?), fn(i).
             Signature callback = LanguageCatalog.Default.MethodsFor(receiver.Type)
                 .Where(c => c.Name == method)
