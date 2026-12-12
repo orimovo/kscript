@@ -783,6 +783,7 @@
 "n1jRVxuyRcieORLqX0yOHf":"Cuánto falta para que caduque una clave, como duración, o null si nunca caduca o no existe.",
 "n3lELL9_BDnV-HtSfp9zSd":"Lee las filas en un orden aleatorio, distinto cada vez: Quote->in_random_order()->first() .",
 "nEtfRAziu9uuf_h0QL-q-C":"La carpeta personal del usuario.",
+"nHePJiUYnuv0G5bkna3Sgf":"método de sequence",
 "nMda_modjGu3dUsrRnffs8":"La dirección https del proveedor (solo http para localhost).",
 "nQqrFXHJzou2Z25qj_sihT":"Lee un objeto JSON UTF-8 (hasta 256 KiB) dentro del plazo de la transacción activa.",
 "nQtFClkv2zBrr6Iins1lzS":"Texto CSS de una hoja de estilos, con {$name} y { @fn() } rellenados. kscript escribe estos bloques por ti alrededor de…",

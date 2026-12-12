@@ -159,6 +159,7 @@
 "952z2HyADmvu0vJGTCgdDi":"Middleware dei job, per fn middleware(): al massimo limit job con questa chiave possono avviarsi in ogni periodo, su tutti gli…",
 "95O4OA6xv8fnFVeJI66mm_":"Apre una finestra desktop. I suoi figli diretti &lt;let&gt;, &lt;fn&gt; e &lt;import&gt; vengono eseguiti una volta e mantengono il suo stato; il resto è…",
 "9760iQ9lZS9ZsNHeHlR-hM":"Vero quando l'hash è stato creato con impostazioni più deboli (o con un altro algoritmo) rispetto a quello che -&gt;hash() usa ora, quindi dovrebbe essere…",
+"97G7GHCs98OBZoZQvRrfgW":"metodo di sequence",
 "9EyfowXcM92-lKYilAHEwN":"Legge un oggetto JSON UTF-8 (fino a 256 KiB) entro la scadenza della transazione attiva.",
 "9FUacO8Z3kXLo42iWepswa":"Un input non valido. Risponde 422 in una route di KScript.Http.",
 "9X7AoPL-Ty2MGBK56ZNqho":"La posta inviata finora, in coda o no, oppure solo la posta a un indirizzo (o utente): ciascuna come mappa di to, cc, bcc…",
