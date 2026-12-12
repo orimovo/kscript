@@ -1,25 +1,8 @@
 #!/usr/bin/env bash
-# Keeps stacked pull requests together in the merge queue (.github/workflows/stacks.yml runs this when a pull request
-# opens, changes base, gets a new commit, or is marked ready or draft).
-#
-# A stack is pull requests that build on each other: each based on the branch of the one below it, the bottom one on
-# master. Mergify treats them as one only once GitHub knows they are a stack, and only when the top one is queued:
-# queuing it queues every one below it, none goes in until all of them pass their queue conditions, and they land
-# together. Queued one by one (as leaving draft does), each goes in on its own. So, for the chain this pull request is
-# part of:
-#
-# 1. Register it as a GitHub stack, or add the new ones to the stack its lower part already is.
-# 2. Label every member `stack`. The auto-queue rule in .mergify.yml skips that label, so no member is queued alone.
-# 3. Once no member is a draft any more, queue the top one with `@mergifyio queue`, which queues the whole stack.
-# 4. Bring every member up to date with the one below it: when a lower branch gets a new commit, merge it into the
-#    branch above (a merge commit, never a rebase), bottom first, so the change climbs the whole stack. Mergify won't
-#    queue a member that lacks the newest commit of the one below (`stack-restacked`), and master moving is handled by
-#    update-open-prs.yml, so this is the only thing that keeps a stack restacked.
-#
-# A pull request on its own (its lower ones merged, or it was taken off the stack) loses the label, so leaving draft
-# queues it as usual.
-#
-# Each merge is pushed with GH_TOKEN, so the member's own PR check runs on it.
+# Register chains rooted on the default branch and keep their branches up to date.
+# The stack label lets Mergify auto-queue a member targeting another branch.
+# A lower branch's new commits are merged upwards so every member includes its
+# predecessor. GH_TOKEN makes each resulting push run that member's PR check.
 #
 # Environment: GH_REPO, PR (number), GH_TOKEN (writes pull requests, issues and stacks), DRY_RUN=1 to only print.
 set -euo pipefail
@@ -32,8 +15,8 @@ run() { if [ "${DRY_RUN:-}" = 1 ]; then say "would: $*" >&2; else "$@"; fi; }
 owner=${GH_REPO%%/*}
 default=$(gh api "repos/$GH_REPO" --jq '.default_branch')
 
-# "number<TAB>head<TAB>base<TAB>draft" of the open pull request with this number.
-pr_line() { gh api "repos/$GH_REPO/pulls/$1" --jq 'select(.state == "open") | "\(.number)\t\(.head.ref)\t\(.base.ref)\t\(.draft)"'; }
+# "number<TAB>head<TAB>base" of the open pull request with this number.
+pr_line() { gh api "repos/$GH_REPO/pulls/$1" --jq 'select(.state == "open") | "\(.number)\t\(.head.ref)\t\(.base.ref)"'; }
 # The open pull requests from this repository whose head (or base) is the given branch.
 by_head() { gh api "repos/$GH_REPO/pulls?state=open&head=$owner:$1&per_page=100" --jq '.[].number'; }
 by_base() { gh api "repos/$GH_REPO/pulls?state=open&base=$1&per_page=100" --jq '.[].number'; }
@@ -63,12 +46,9 @@ while :; do
 done
 
 numbers=()
-drafts=0
 for line in "${chain[@]}"; do
   numbers+=("$(cut -f1 <<< "$line")")
-  [ "$(cut -f4 <<< "$line")" = true ] && drafts=$((drafts + 1))
 done
-top=${numbers[-1]}
 
 has_label() { gh api "repos/$GH_REPO/issues/$1/labels" --jq '.[].name' | grep -qx "$label"; }
 
@@ -79,7 +59,7 @@ if [ "${#numbers[@]}" -lt 2 ] || [ "$bottom_base" != "$default" ]; then
 fi
 say "Stack, bottom first: ${numbers[*]/#/#}"
 
-# 1. The GitHub stack. An open stack holding the bottom one is this stack: add what it lacks on top. A member in
+# The GitHub stack. An open stack holding the bottom one is this stack: add what it lacks on top. A member in
 # another stack, or a stack whose order differs, is left for a person to sort out.
 stacks=$(gh api -H "$api_version" "repos/$GH_REPO/stacks?per_page=100" \
   --jq '.[] | select(.open) | "\(.number)\t\([.pull_requests[] | select(.state == "open") | .number] | join(" "))"')
@@ -110,8 +90,7 @@ else
   exit 0
 fi
 
-# 4 first, so the queue below asks for what is current. A member whose branch lacks the head of the one below gets
-# it merged in. A conflict is left for a person: a warning names it.
+# Merge missing commits from each lower branch into the next one.
 for ((i = 1; i < ${#chain[@]}; i++)); do
   lower=$(cut -f2 <<< "${chain[i-1]}")
   upper=$(cut -f2 <<< "${chain[i]}")
@@ -126,22 +105,7 @@ for ((i = 1; i < ${#chain[@]}; i++)); do
   fi
 done
 
-# 2. The label, so none is queued alone.
+# Mark registered stack members for native auto-queue.
 for number in "${numbers[@]}"; do
   if ! has_label "$number"; then run gh api -X POST "repos/$GH_REPO/issues/$number/labels" -f "labels[]=$label" > /dev/null; say "Labelled #$number $label."; fi
 done
-
-# 3. Queue the whole stack from its top once every member is ready. Mergify holds it until each passes its queue
-# conditions (its PR check), so this can be said as soon as the last draft is marked ready.
-if [ "$drafts" -gt 0 ]; then say "$drafts member(s) still draft: the stack is queued once all are ready."; exit 0; fi
-# Once per push: a queue asked for after the top's newest commit still holds. After a fix is pushed (the stack was
-# taken out of the queue), it is asked again.
-pushed=$(gh api "repos/$GH_REPO/pulls/$top" --jq '.head.sha' | xargs -I{} gh api "repos/$GH_REPO/commits/{}" --jq '.commit.committer.date')
-asked=$(gh api "repos/$GH_REPO/issues/$top/comments?per_page=100" \
-  --jq "[.[] | select((.body | test(\"^@mergifyio queue\\\\b\")) and .created_at > \"$pushed\")] | length")
-if [ "$asked" -gt 0 ]; then say "#$top was already queued since its last push."; exit 0; fi
-say "Queuing the stack from its top, #$top."
-run gh api -X POST "repos/$GH_REPO/issues/$top/comments" \
-  -f body="@mergifyio queue
-
-The whole stack (${numbers[*]/#/#}), from the top, so it is tested and lands together." > /dev/null

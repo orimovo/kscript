@@ -44,14 +44,50 @@ else
   exit 0
 fi
 
-head=$(gh api "repos/$GH_REPO/pulls/$PR" --jq '.head.sha')
+pull=$(gh api "repos/$GH_REPO/pulls/$PR")
+head=$(jq -r '.head.sha' <<< "$pull")
+
+# A closed batch cancels its checks. Retry once per PR head, only if the
+# cancellation is still current and this PR qualifies for automatic admission.
+retry_closed_batch() {
+  if [ -z "${left:-}" ] || [ -z "${QUEUE_TOKEN:-}" ]; then return 0; fi
+  jq -e --arg repo "$GH_REPO" '
+    .state == "open" and .draft == false and .head.repo.full_name == $repo
+    and .user.type == "User" and .mergeable != false
+    and all(.labels[]; .name != "do-not-merge" and .name != "merge-last")
+    and (.head.ref | startswith("release/") | not)
+    and (.base.ref == "master" or any(.labels[]; .name == "stack"))
+  ' <<< "$pull" >/dev/null || return 0
+
+  local checks marker prior
+  checks=$(gh api "repos/$GH_REPO/commits/$head/check-runs?per_page=100")
+  jq -e '
+    any(.check_runs[]; .app.slug == "github-actions" and .name == "PR check" and .conclusion == "success")
+    and any(.check_runs[]; .app.slug == "mergify" and .name == "Mergify Merge Queue"
+      and .status == "completed" and .output.title == "Dequeued — batch pull request closed")
+  ' <<< "$checks" >/dev/null || return 0
+
+  marker="<!-- retry-closed-batch:$head -->"
+  prior=$(gh api --paginate "repos/$GH_REPO/issues/$PR/comments?per_page=100" --jq '.[].body')
+  if [[ "$prior" == *"$marker"* ]]; then return 0; fi
+  say "Requesting one new batch for #$PR at $head."
+  if [ "${DRY_RUN:-}" != 1 ]; then
+    GH_TOKEN=$QUEUE_TOKEN gh api -X POST "repos/$GH_REPO/issues/$PR/comments" -f body="@mergifyio queue
+
+$marker" >/dev/null
+  fi
+}
 
 # The commit Mergify dequeued ("Left the queue 01:09 · `8c54d2a`"). If the pull request has moved on since, this
 # comment is about a commit nobody looks at any more.
 if [ "$event" = 'dequeued' ]; then
-  left=$(printf '%s\n' "$BODY" | grep -E 'Left the queue' | grep -oE '`[0-9a-f]{7,40}`' | tail -n 1 | tr -d '`' || true)
+  left=$(printf '%s\n' "$BODY" | grep -E 'Left the queue' | grep -oE "\`[0-9a-f]{7,40}\`" | tail -n 1 | tr -d '`' || true)
   if [ -n "$left" ] && [ "${head#"$left"}" = "$head" ]; then
     say "Mergify dequeued $left, but the pull request's head is now ${head:0:7}: nothing to mark."
+    exit 0
+  fi
+  if [ "$(jq -r '.dequeue_reason.code' <<< "$payload")" = BATCH_PULL_REQUEST_CLOSED ]; then
+    retry_closed_batch
     exit 0
   fi
 fi

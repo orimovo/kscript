@@ -6,10 +6,8 @@
 # merge_conditions that differ from queue_conditions is what makes Mergify always build that batch, so a pull request
 # is never merged on its quick gate alone, not even when it is alone in the queue and up to date.
 #
-# Stacked pull requests (each based on the branch of the one below it) go in as one: stacks.yml registers them as a
-# GitHub stack and queues the top one, which queues the rest; none goes in until all pass their PR check, and they
-# are tested against master together. Mergify needs the Exempt bypass on the org's "Merge queue" ruleset to merge a
-# GitHub stack.
+# Mergify orders registered stacks from the bottom and tests each batch against master.
+# It needs the Exempt bypass on the org's "Merge queue" ruleset to merge a GitHub stack.
 extends: mergify-config
 queue_rules:
   - name: default
@@ -49,14 +47,14 @@ priority_rules:
       - label=urgent
     priority: high
 
-# Leaving draft queues a pull request on its own (the shared policy), except a member of a stack: queued alone it would
-# go in without the rest. .github/workflows/stacks.yml labels a stack's members `stack` and queues the stack from its
-# top once all are ready, so it is tested once against master and lands together.
+# Admit each ready member independently. A stacked PR's immediate base can be
+# another feature branch. The queue rule above still requires a master root.
 merge_protections_settings:
   auto_merge_conditions:
-    - base~=^(main|master)$
+    - or:
+        - base=master
+        - label=stack
     - -draft
     - -conflict
     - head-repo-full-name~=^orimovo/
     - -author~=\[bot\]$
-    - label!=stack

@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   statuses: write
+  checks: read
   pull-requests: read
 
 jobs:
@@ -33,6 +34,8 @@ jobs:
           sparse-checkout-cone-mode: false
       - env:
           GH_TOKEN: ${{ github.token }}
+          # Only Mergify can trigger a retry. The workflow uses the default branch's script.
+          QUEUE_TOKEN: ${{ github.event.comment.user.login == 'mergify[bot]' && (secrets.PR_UPDATE_TOKEN || secrets.QUEUE_TOKEN) || '' }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.issue.number }}
           AUTHOR: ${{ github.event.comment.user.login }}
