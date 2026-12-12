@@ -34,46 +34,7 @@ namespace KScript.LanguageServer
 
             var configs = new Dictionary<string, ProjectConfig>(StringComparer.Ordinal);
             var files = new List<string>();
-            try
-            {
-                if (given.Count == 0)
-                {
-                    string project = ProjectConfig.Find(KScript.Runtime.WorkingFolder.Current);
-                    if (project == null)
-                    {
-                        output.WriteLine("Usage: kscript fmt <file-or-folder>... [--check]   (or run it in a project with a kscript.json)");
-                        return 2;
-                    }
-                    given.Add(Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.GetDirectoryName(project)));
-                }
-
-                foreach (string path in given)
-                {
-                    if (Directory.Exists(path))
-                    {
-                        files.AddRange(FilesIn(path, configs, output).ToList());
-                    }
-                    else if (File.Exists(path))
-                    {
-                        if (!IsScriptName(path) && !IsPageName(path))
-                        {
-                            output.WriteLine($"{path} is not a script or a page: scripts end in {KScript.Syntax.Markup.ScriptFiles.Code}, or {KScript.Syntax.Markup.ScriptFiles.Xml} for the XML form, and pages in .html or .md.");
-                            return 2;
-                        }
-                        files.Add(path);
-                    }
-                    else
-                    {
-                        output.WriteLine($"{path}: file not found");
-                        return 2;
-                    }
-                }
-            }
-            catch (ProjectConfigException ex)
-            {
-                KScript.Runtime.ErrorReport.Write(output, ex);
-                return 2;
-            }
+            if (CollectFiles(output, given, configs, files) is int inputError) return inputError;
 
             files = files.DistinctBy(f => Path.GetFullPath(f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
             if (files.Count == 0)
@@ -85,6 +46,40 @@ namespace KScript.LanguageServer
 
             int changed = 0, failed = 0, formatted = 0, warned = 0;
             var cli = new KScript.Output.CliOutput(output);
+            if (FormatFiles(output, check, configs, files, ref changed, ref failed, ref formatted, ref warned, cli) is int formatError) return formatError;
+
+            // fmt tidies scripts and HTML pages; kscript check also reads Markdown pages, so its count can be higher.
+            return ReportFormatting(check, changed, failed, formatted, warned, cli);
+        }
+
+        private static int ReportFormatting(bool check, int changed, int failed, int formatted, int warned, CliOutput cli)
+        {
+            string files1 = formatted == 1 ? "script or page" : "scripts and pages";
+            if (changed + failed + warned > 0) cli.NewLine();
+            if (check)
+            {
+                // Nothing could be read: the error below says so, and "all formatted" would be wrong.
+                if (formatted == 0 && failed > 0) { }
+                else if (changed == 0) cli.Success($"{formatted} {files1} checked: all formatted.");
+                else cli.Error($"{formatted} {files1} checked: {changed} need formatting. Run kscript fmt to fix {(changed == 1 ? "it" : "them")}.");
+            }
+            else
+            {
+                cli.Success($"{formatted} {files1} checked: {changed} formatted.");
+            }
+            if (failed > 0)
+            {
+                cli.Error($"{failed} file{(failed == 1 ? " has" : "s have")} errors and {(failed == 1 ? "was" : "were")} left alone; kscript check shows the details.");
+            }
+            if (warned > 0)
+            {
+                cli.Warn($"{warned} file{(warned == 1 ? " was" : "s were")} only partly formatted; the warning{(warned == 1 ? "" : "s")} above say{(warned == 1 ? "s" : "")} why.");
+            }
+            return failed > 0 || (check && changed > 0) ? 1 : 0;
+        }
+
+        private static int? FormatFiles(TextWriter output, bool check, Dictionary<string, ProjectConfig> configs, List<string> files, ref int changed, ref int failed, ref int formatted, ref int warned, CliOutput cli)
+        {
             foreach (string file in files)
             {
                 string shown = file.StartsWith("./", StringComparison.Ordinal) || file.StartsWith(".\\", StringComparison.Ordinal) ? file.Substring(2) : file;
@@ -148,29 +143,53 @@ namespace KScript.LanguageServer
                 }
             }
 
-            // fmt tidies scripts and HTML pages; kscript check also reads Markdown pages, so its count can be higher.
-            string files1 = formatted == 1 ? "script or page" : "scripts and pages";
-            if (changed + failed + warned > 0) cli.NewLine();
-            if (check)
+            return null;
+        }
+
+        private static int? CollectFiles(TextWriter output, List<string> given, Dictionary<string, ProjectConfig> configs, List<string> files)
+        {
+            try
             {
-                // Nothing could be read: the error below says so, and "all formatted" would be wrong.
-                if (formatted == 0 && failed > 0) { }
-                else if (changed == 0) cli.Success($"{formatted} {files1} checked: all formatted.");
-                else cli.Error($"{formatted} {files1} checked: {changed} need formatting. Run kscript fmt to fix {(changed == 1 ? "it" : "them")}.");
+                if (given.Count == 0)
+                {
+                    string project = ProjectConfig.Find(KScript.Runtime.WorkingFolder.Current);
+                    if (project == null)
+                    {
+                        output.WriteLine("Usage: kscript fmt <file-or-folder>... [--check]   (or run it in a project with a kscript.json)");
+                        return 2;
+                    }
+                    given.Add(Path.GetRelativePath(KScript.Runtime.WorkingFolder.Current, Path.GetDirectoryName(project)));
+                }
+
+                foreach (string path in given)
+                {
+                    if (Directory.Exists(path))
+                    {
+                        files.AddRange(FilesIn(path, configs, output).ToList());
+                    }
+                    else if (File.Exists(path))
+                    {
+                        if (!IsScriptName(path) && !IsPageName(path))
+                        {
+                            output.WriteLine($"{path} is not a script or a page: scripts end in {KScript.Syntax.Markup.ScriptFiles.Code}, or {KScript.Syntax.Markup.ScriptFiles.Xml} for the XML form, and pages in .html or .md.");
+                            return 2;
+                        }
+                        files.Add(path);
+                    }
+                    else
+                    {
+                        output.WriteLine($"{path}: file not found");
+                        return 2;
+                    }
+                }
             }
-            else
+            catch (ProjectConfigException ex)
             {
-                cli.Success($"{formatted} {files1} checked: {changed} formatted.");
+                KScript.Runtime.ErrorReport.Write(output, ex);
+                return 2;
             }
-            if (failed > 0)
-            {
-                cli.Error($"{failed} file{(failed == 1 ? " has" : "s have")} errors and {(failed == 1 ? "was" : "were")} left alone; kscript check shows the details.");
-            }
-            if (warned > 0)
-            {
-                cli.Warn($"{warned} file{(warned == 1 ? " was" : "s were")} only partly formatted; the warning{(warned == 1 ? "" : "s")} above say{(warned == 1 ? "s" : "")} why.");
-            }
-            return failed > 0 || (check && changed > 0) ? 1 : 0;
+
+            return null;
         }
 
         private static Syntax.Markup.DocumentKind MarkupKind(string file) => Syntax.Markup.MarkupParser.KindFromPath(file);

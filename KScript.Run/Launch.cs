@@ -337,16 +337,21 @@ namespace KScript.Running
                 Step("Settings", string.Join(", ", settings.Keys) + " (laid over kscript." + Name + ".json)");
             if (deploying)
             {
+                DescribeDeployment();
+                return;
+            }
+            cli.Line();
+            cli.Line($"  Run it with kscript run{(System.Environment.GetEnvironmentVariable("KSCRIPT_ENV") == Name && Built.Reason.StartsWith("asked", StringComparison.Ordinal) ? " --env " + Name : string.Empty)}.");
+
+            void DescribeDeployment()
+            {
                 Record target = Built.DeploysTo;
                 if (Environments.HasMethod(target, "plan") && Built.Call(target, "plan") is List<object> steps)
                     foreach (object deployStep in steps) Step("Deploy", Values.ToStr(deployStep));
                 else Step("Deploy", target.Type.Name);
                 cli.Line();
                 cli.Line($"  Deploy it with kscript deploy {Name}.");
-                return;
             }
-            cli.Line();
-            cli.Line($"  Run it with kscript run{(System.Environment.GetEnvironmentVariable("KSCRIPT_ENV") == Name && Built.Reason.StartsWith("asked", StringComparison.Ordinal) ? " --env " + Name : string.Empty)}.");
         }
 
         /// <summary>Sets this process up as the environment says, for a script or site run here.</summary>

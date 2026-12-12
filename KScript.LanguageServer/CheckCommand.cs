@@ -65,6 +65,144 @@ namespace KScript.LanguageServer
             var configs = new Dictionary<string, ProjectConfig>(StringComparer.Ordinal);
             var files = new List<(string File, bool Explicit)>();
 
+            if (CollectCheckFiles(output, given, configs, files) is int inputError) return inputError;
+
+            if (files.Count == 0)
+            {
+                output.WriteLine($"No KScript files found in {string.Join(", ", given)}. Scripts are .kscript or .ks.xml files; " +
+                                 ".html and .md pages are checked in folders with _layout.html, _components/, _layouts/ or kscript.json.");
+                return 2;
+            }
+
+            int errors = 0;
+            int warnings = 0;
+            int fixedCount = 0, fixedFiles = 0;
+            bool anyWarningsAsErrors = warningsAsErrors;
+            var countedConfigs = new HashSet<string>(StringComparer.Ordinal);
+            // The editor's Problems panel goes through the same checker, so the two always agree.
+            var checker = new ProjectChecker(all: all);
+            foreach (var (file, isExplicit) in files.DistinctBy(f => Path.GetFullPath(f.File)).OrderBy(f => f.File, StringComparer.Ordinal))
+            {
+                ProjectConfig config;
+                try
+                {
+                    config = ConfigFor(file, configs, output);
+                }
+                catch (ProjectConfigException ex)
+                {
+                    KScript.Runtime.ErrorReport.Write(output, ex);
+                    return 2;
+                }
+                anyWarningsAsErrors |= config?.Lint.WarningsAsErrors == true;
+                // A setting that stops every script (a package that doesn't exist) is an error of the project, counted once.
+                errors = CheckProjectWarnings(report, errors, countedConfigs, config);
+
+                string fileText = File.ReadAllText(file);
+                if (fix)
+                {
+                    // Rewrite the spellings that have one right form, then report what is left.
+                    (string fixedText, int count) = Fixer.Apply(fileText, file, isExplicit ? null : config, KScript.Syntax.Markup.CodeParser.IsArmFix);
+                    if (count > 0 && fixedText != fileText)
+                    {
+                        File.WriteAllText(file, fixedText);
+                        fileText = fixedText;
+                        fixedCount += count;
+                        fixedFiles++;
+                    }
+                }
+                // A file named on the command line is checked even if lint.exclude covers it.
+                List<Diagnostic> found;
+                KScript.Runtime.Timing.TimingFrame timing = KScript.Runtime.Timing.Timings.Enter(KScript.Runtime.Timing.TimingKind.File, Path.GetRelativePath(Directory.GetCurrentDirectory(), file));
+                try
+                {
+                    found = checker.Problems(file, fileText, config, named: isExplicit);
+                }
+                finally
+                {
+                    timing?.Leave();
+                }
+                ReportDiagnostics(output, cli, report, file, fileText, found, ref errors, ref warnings);
+            }
+
+            checker.Save();
+            int reused = checker.Reused;
+            if (report != null) report.Files = files.Count;
+            string summary = $"{files.Count} file{(files.Count == 1 ? string.Empty : "s")} checked{(reused > 0 ? $" ({reused} unchanged)" : string.Empty)}: {errors} error{(errors == 1 ? string.Empty : "s")}, {warnings} warning{(warnings == 1 ? string.Empty : "s")}.";
+            bool failed = errors > 0 || (anyWarningsAsErrors && warnings > 0);
+            if (report != null) output.WriteLine(summary);
+            else
+            {
+                if (fixedCount > 0) cli.Info($"Fixed {fixedCount} spelling{(fixedCount == 1 ? string.Empty : "s")} in {fixedFiles} file{(fixedFiles == 1 ? string.Empty : "s")}.");
+
+                if (errors + warnings > 0) cli.NewLine();
+                if (failed) cli.Error(summary);
+                else if (warnings > 0) cli.Warn(summary);
+                else cli.Success(summary);
+            }
+            return failed ? 1 : 0;
+        }
+
+        private static void ReportDiagnostics(TextWriter output, KScript.Output.CliOutput cli, JsonReport report, string file, string fileText, List<Diagnostic> found, ref int errors, ref int warnings)
+        {
+            var source = new SourceText(fileText);
+            foreach (Diagnostic d in found.OrderBy(d => d.Span.Start))
+            {
+                LinePosition pos = source.GetPosition(d.Span.Start);
+                string severity = d.Severity switch
+                {
+                    DiagnosticSeverity.Error => "error",
+                    DiagnosticSeverity.Warning => "warning",
+                    DiagnosticSeverity.Information => "info",
+                    _ => "hint",
+                };
+                string shown = file.StartsWith("./", StringComparison.Ordinal) || file.StartsWith(".\\", StringComparison.Ordinal) ? file.Substring(2) : file;
+                if (report != null)
+                {
+                    report.Problems.Add((System.Text.Json.Nodes.JsonNode)ProblemJson(shown.Replace('\\', '/'), source, d, severity));
+                }
+                else
+                {
+                    // file(line,col): severity code: message, the shape editors and CI annotations read; coloured at a terminal.
+                    string coloured = d.Severity switch
+                    {
+                        DiagnosticSeverity.Error => cli.Style.Apply(severity, "1;31"),
+                        DiagnosticSeverity.Warning => cli.Style.Apply(severity, "1;33"),
+                        _ => cli.Style.Cyan(severity),
+                    };
+                    output.WriteLine($"{cli.Style.Bold(shown)}{cli.Style.Gray($"({pos.Line + 1},{pos.Character + 1}):")} {coloured} {cli.Style.Gray(d.Code + ":")} {d.Message}");
+                }
+                if (d.Severity == DiagnosticSeverity.Error) errors++;
+                else if (d.Severity == DiagnosticSeverity.Warning) warnings++;
+            }
+        }
+
+        private static int CheckProjectWarnings(JsonReport report, int errors, HashSet<string> countedConfigs, ProjectConfig config)
+        {
+            if (config != null && config.Errors.Count > 0 && countedConfigs.Add(config.FilePath))
+            {
+                errors += config.Errors.Count;
+                foreach (string problem in config.Errors)
+                {
+                    report?.Problems.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["file"] = config.FilePath,
+                        ["line"] = 1,
+                        ["column"] = 1,
+                        ["end_line"] = 1,
+                        ["end_column"] = 1,
+                        ["severity"] = "error",
+                        ["code"] = "",
+                        ["message"] = problem,
+                        ["fixes"] = new System.Text.Json.Nodes.JsonArray(),
+                    });
+                }
+            }
+
+            return errors;
+        }
+
+        private static int? CollectCheckFiles(TextWriter output, List<string> given, Dictionary<string, ProjectConfig> configs, List<(string File, bool Explicit)> files)
+        {
             try
             {
                 if (given.Count == 0)
@@ -107,119 +245,7 @@ namespace KScript.LanguageServer
                 return 2;
             }
 
-            if (files.Count == 0)
-            {
-                output.WriteLine($"No KScript files found in {string.Join(", ", given)}. Scripts are .kscript or .ks.xml files; " +
-                                 ".html and .md pages are checked in folders with _layout.html, _components/, _layouts/ or kscript.json.");
-                return 2;
-            }
-
-            int errors = 0;
-            int warnings = 0;
-            int fixedCount = 0, fixedFiles = 0;
-            bool anyWarningsAsErrors = warningsAsErrors;
-            var countedConfigs = new HashSet<string>(StringComparer.Ordinal);
-            // The editor's Problems panel goes through the same checker, so the two always agree.
-            var checker = new ProjectChecker(all: all);
-            foreach (var (file, isExplicit) in files.DistinctBy(f => Path.GetFullPath(f.File)).OrderBy(f => f.File, StringComparer.Ordinal))
-            {
-                ProjectConfig config;
-                try
-                {
-                    config = ConfigFor(file, configs, output);
-                }
-                catch (ProjectConfigException ex)
-                {
-                    KScript.Runtime.ErrorReport.Write(output, ex);
-                    return 2;
-                }
-                anyWarningsAsErrors |= config?.Lint.WarningsAsErrors == true;
-                // A setting that stops every script (a package that doesn't exist) is an error of the project, counted once.
-                if (config != null && config.Errors.Count > 0 && countedConfigs.Add(config.FilePath))
-                {
-                    errors += config.Errors.Count;
-                    foreach (string problem in config.Errors)
-                    {
-                        report?.Problems.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
-                        {
-                            ["file"] = config.FilePath, ["line"] = 1, ["column"] = 1, ["end_line"] = 1, ["end_column"] = 1,
-                            ["severity"] = "error", ["code"] = "", ["message"] = problem, ["fixes"] = new System.Text.Json.Nodes.JsonArray(),
-                        });
-                    }
-                }
-
-                string fileText = File.ReadAllText(file);
-                if (fix)
-                {
-                    // Rewrite the spellings that have one right form, then report what is left.
-                    (string fixedText, int count) = Fixer.Apply(fileText, file, isExplicit ? null : config, KScript.Syntax.Markup.CodeParser.IsArmFix);
-                    if (count > 0 && fixedText != fileText)
-                    {
-                        File.WriteAllText(file, fixedText);
-                        fileText = fixedText;
-                        fixedCount += count;
-                        fixedFiles++;
-                    }
-                }
-                // A file named on the command line is checked even if lint.exclude covers it.
-                List<Diagnostic> found;
-                KScript.Runtime.Timing.TimingFrame timing = KScript.Runtime.Timing.Timings.Enter(KScript.Runtime.Timing.TimingKind.File, Path.GetRelativePath(Directory.GetCurrentDirectory(), file));
-                try
-                {
-                    found = checker.Problems(file, fileText, config, named: isExplicit);
-                }
-                finally
-                {
-                    timing?.Leave();
-                }
-                var source = new SourceText(fileText);
-                foreach (Diagnostic d in found.OrderBy(d => d.Span.Start))
-                {
-                    LinePosition pos = source.GetPosition(d.Span.Start);
-                    string severity = d.Severity switch
-                    {
-                        DiagnosticSeverity.Error => "error",
-                        DiagnosticSeverity.Warning => "warning",
-                        DiagnosticSeverity.Information => "info",
-                        _ => "hint",
-                    };
-                    string shown = file.StartsWith("./", StringComparison.Ordinal) || file.StartsWith(".\\", StringComparison.Ordinal) ? file.Substring(2) : file;
-                    if (report != null)
-                    {
-                        report.Problems.Add((System.Text.Json.Nodes.JsonNode)ProblemJson(shown.Replace('\\', '/'), source, d, severity));
-                    }
-                    else
-                    {
-                        // file(line,col): severity code: message, the shape editors and CI annotations read; coloured at a terminal.
-                        string coloured = d.Severity switch
-                        {
-                            DiagnosticSeverity.Error => cli.Style.Apply(severity, "1;31"),
-                            DiagnosticSeverity.Warning => cli.Style.Apply(severity, "1;33"),
-                            _ => cli.Style.Cyan(severity),
-                        };
-                        output.WriteLine($"{cli.Style.Bold(shown)}{cli.Style.Gray($"({pos.Line + 1},{pos.Character + 1}):")} {coloured} {cli.Style.Gray(d.Code + ":")} {d.Message}");
-                    }
-                    if (d.Severity == DiagnosticSeverity.Error) errors++;
-                    else if (d.Severity == DiagnosticSeverity.Warning) warnings++;
-                }
-            }
-
-            checker.Save();
-            int reused = checker.Reused;
-            if (report != null) report.Files = files.Count;
-            string summary = $"{files.Count} file{(files.Count == 1 ? string.Empty : "s")} checked{(reused > 0 ? $" ({reused} unchanged)" : string.Empty)}: {errors} error{(errors == 1 ? string.Empty : "s")}, {warnings} warning{(warnings == 1 ? string.Empty : "s")}.";
-            bool failed = errors > 0 || (anyWarningsAsErrors && warnings > 0);
-            if (report != null) output.WriteLine(summary);
-            else
-            {
-                if (fixedCount > 0) cli.Info($"Fixed {fixedCount} spelling{(fixedCount == 1 ? string.Empty : "s")} in {fixedFiles} file{(fixedFiles == 1 ? string.Empty : "s")}.");
-
-                if (errors + warnings > 0) cli.NewLine();
-                if (failed) cli.Error(summary);
-                else if (warnings > 0) cli.Warn(summary);
-                else cli.Success(summary);
-            }
-            return failed ? 1 : 0;
+            return null;
         }
 
         /// <summary>A problem as JSON: positions are 1-based, and the end is just past the last character.</summary>

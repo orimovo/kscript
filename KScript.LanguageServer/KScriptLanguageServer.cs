@@ -62,33 +62,7 @@ namespace KScript.LanguageServer
         public async Task<int> RunAsync(CancellationToken cancellation = default)
         {
             var inbox = System.Threading.Channels.Channel.CreateUnbounded<Incoming>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-            _ = Task.Run(async () =>
-            {
-                while (!cancellation.IsCancellationRequested)
-                {
-                    Incoming next;
-                    try
-                    {
-                        next = new Incoming(await connection.ReadAsync(cancellation).ConfigureAwait(false), false);
-                    }
-                    catch (System.Text.Json.JsonException)
-                    {
-                        next = new Incoming(null, true);
-                    }
-                    catch (Exception) when (cancellation.IsCancellationRequested)
-                    {
-                        break;
-                    }
-                    catch (Exception ex)
-                    {
-                        Log($"Error reading a message: {KScript.Runtime.ErrorReport.ToKScript(ex).Message}");
-                        next = new Incoming(null, false);
-                    }
-                    inbox.Writer.TryWrite(next);
-                    if (next.Message == null && !next.Invalid) break;
-                }
-                inbox.Writer.TryComplete();
-            }, CancellationToken.None);
+            StartReader(cancellation, inbox);
 
             while (!cancellation.IsCancellationRequested)
             {
@@ -177,38 +151,74 @@ namespace KScript.LanguageServer
                     continue; // A response to something we sent; we send no requests.
                 }
 
-                try
-                {
-                    JsonNode result = Handle(method, parameters, id != null, out bool handled);
-                    if (id != null)
-                    {
-                        if (handled)
-                        {
-                            connection.SendResponse(id, result);
-                        }
-                        else
-                        {
-                            connection.SendError(id, ErrorCodes.MethodNotFound, $"Unhandled method {method}.");
-                        }
-                    }
-                }
-                catch (LspException ex)
-                {
-                    if (id != null)
-                    {
-                        connection.SendError(id, ex.Code, ex.Message);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    if (id != null)
-                    {
-                        connection.SendError(id, ErrorCodes.InternalError, KScript.Runtime.ErrorReport.ToKScript(ex).Message);
-                    }
-                    Log($"Error handling {method}: {KScript.Runtime.ErrorReport.Format(ex)}");
-                }
+                DispatchMessageAsync(method, id, parameters);
             }
             return 0;
+        }
+
+        private void StartReader(CancellationToken cancellation, System.Threading.Channels.Channel<Incoming> inbox)
+        {
+            _ = Task.Run(async () =>
+            {
+                while (!cancellation.IsCancellationRequested)
+                {
+                    Incoming next;
+                    try
+                    {
+                        next = new Incoming(await connection.ReadAsync(cancellation).ConfigureAwait(false), false);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        next = new Incoming(null, true);
+                    }
+                    catch (Exception) when (cancellation.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"Error reading a message: {KScript.Runtime.ErrorReport.ToKScript(ex).Message}");
+                        next = new Incoming(null, false);
+                    }
+                    inbox.Writer.TryWrite(next);
+                    if (next.Message == null && !next.Invalid) break;
+                }
+                inbox.Writer.TryComplete();
+            }, CancellationToken.None);
+        }
+
+        private void DispatchMessageAsync(string method, JsonNode id, JsonNode parameters)
+        {
+            try
+            {
+                JsonNode result = Handle(method, parameters, id != null, out bool handled);
+                if (id != null)
+                {
+                    if (handled)
+                    {
+                        connection.SendResponse(id, result);
+                    }
+                    else
+                    {
+                        connection.SendError(id, ErrorCodes.MethodNotFound, $"Unhandled method {method}.");
+                    }
+                }
+            }
+            catch (LspException ex)
+            {
+                if (id != null)
+                {
+                    connection.SendError(id, ex.Code, ex.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (id != null)
+                {
+                    connection.SendError(id, ErrorCodes.InternalError, KScript.Runtime.ErrorReport.ToKScript(ex).Message);
+                }
+                Log($"Error handling {method}: {KScript.Runtime.ErrorReport.Format(ex)}");
+            }
         }
 
         /// <summary>
