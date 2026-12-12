@@ -62,7 +62,7 @@ internal static class ProjectLibraries
             if (installed.TryGetValue(dependency.Name, out var prior))
             {
                 if (prior == dependency) return;
-                if (!replace || !prior.Name.Equals(dependency.Name, StringComparison.Ordinal)) throw new ProjectConfigException($"{file} already records '{prior.Name}' from {prior.Source} at {prior.Commit}. Resolve the conflicting dependency before adding '{dependency.Name}'.");
+                if (!replace || !prior.Name.Equals(dependency.Name, StringComparison.Ordinal)) throw new ProjectConfigException($"{file} already records '{prior.Name}' at {prior.Commit}. Resolve the conflicting dependency before adding '{dependency.Name}'.");
             }
         }
         catch (JsonException ex)

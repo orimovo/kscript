@@ -18,22 +18,25 @@ namespace KScript.Runtime
         });
 
         /// <summary>The root key. Each use takes a key of its own from it with <see cref="For"/>.</summary>
-        public static byte[] Key => Root.Value;
+        public static byte[] Key => (byte[])Root.Value.Clone();
 
         /// <summary>A key for one purpose, such as "signed_url" or "encrypt", made from the app's secret.</summary>
-        public static byte[] For(string purpose) => HMACSHA256.HashData(Key, Encoding.UTF8.GetBytes("kscript:" + purpose));
+        public static byte[] For(string purpose) => HMACSHA256.HashData(Root.Value, Encoding.UTF8.GetBytes("kscript:" + purpose));
+
+        private static byte[] Signature(string purpose, string text) =>
+            HMACSHA256.HashData(For(purpose), Encoding.UTF8.GetBytes(text));
 
         /// <summary>The lowercase hex HMAC-SHA256 of text under a purpose's key.</summary>
         public static string Sign(string purpose, string text) =>
-            Convert.ToHexString(HMACSHA256.HashData(For(purpose), Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+            Convert.ToHexStringLower(Signature(purpose, text));
 
         /// <summary>Whether a signature made by <see cref="Sign"/> matches the text, compared in constant time.</summary>
         public static bool Verify(string purpose, string text, string signature)
         {
-            if (string.IsNullOrEmpty(signature)) return false;
-            byte[] expected = Encoding.ASCII.GetBytes(Sign(purpose, text));
-            byte[] given = Encoding.ASCII.GetBytes(signature.ToLowerInvariant());
-            return CryptographicOperations.FixedTimeEquals(expected, given);
+            if (signature?.Length != SHA256.HashSizeInBytes * 2) return false;
+            Span<byte> given = stackalloc byte[SHA256.HashSizeInBytes];
+            if (Convert.FromHexString(signature, given, out _, out _) != System.Buffers.OperationStatus.Done) return false;
+            return CryptographicOperations.FixedTimeEquals(Signature(purpose, text), given);
         }
 
         private const byte Version = 1;

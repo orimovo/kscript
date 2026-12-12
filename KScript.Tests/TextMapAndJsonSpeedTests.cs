@@ -40,6 +40,26 @@ public class TextMapAndJsonSpeedTests
     }
 
     [Fact]
+    public void IdentifierCaseKeepsAcronymsAndTrailingDigitsTogether()
+    {
+        Expect("""
+            echo 'HTMLParser42OrderID'->case(snake)
+            echo 'order_total'->case(camel)
+            echo '!!!'->case(kebab)->count()
+            """, "html_parser42_order_id\norderTotal\n0\n");
+    }
+
+    [Fact]
+    public void WordsKeepInternalPunctuationAndCombiningMarks()
+    {
+        Expect("""
+            echo ''->words()->count()
+            echo '... 👋 !'->words()->count()
+            echo "well-known, don't, c’est! 東京 á 42"->words()->join('|')
+            """, "0\n0\nwell-known|don't|c’est|東京|á|42\n");
+    }
+
+    [Fact]
     public void AppendingCollectionsPreservesTheirItemsAndAliases()
     {
         Expect("""
