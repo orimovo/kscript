@@ -15,7 +15,7 @@ namespace KScript.Pages
     public static partial class PageRenderer
     {
         /// <summary>What rendering one HTML element works out from its attributes, and carries from one attribute to the next.</summary>
-        private sealed class HtmlElementContext
+        private ref struct HtmlElementContext
         {
             public HtmlElementContext(PageElement el, Scope scope, StringBuilder sb, RenderState state)
             {
@@ -60,7 +60,7 @@ namespace KScript.Pages
             c.SwitchedClasses = el.Attr(ClassDirective.Attribute) is string classIf ? SwitchedClasses(classIf, scope, state) : null;
             foreach (var a in el.Attributes)
             {
-                if (!TryRenderDirective(c, a)) RenderPlainAttribute(c, a);
+                if (!TryRenderDirective(ref c, a)) RenderPlainAttribute(c, a);
             }
 
             if (c.HasHandler)
@@ -79,7 +79,7 @@ namespace KScript.Pages
         }
 
         /// <summary>An element's children and closing tag, with a bound textarea's text and a bound select's chosen options.</summary>
-        private static void RenderHtmlContent(HtmlElementContext c)
+        private static void RenderHtmlContent(in HtmlElementContext c)
         {
             PageElement el = c.El;
             RenderState state = c.State;
@@ -103,11 +103,11 @@ namespace KScript.Pages
         }
 
         /// <summary>Writes an attribute the page gives a meaning of its own (class-if, passkey, on-*, bind, live-*), or returns false for a plain one.</summary>
-        private static bool TryRenderDirective(HtmlElementContext c, PageAttribute a) =>
+        private static bool TryRenderDirective(ref HtmlElementContext c, PageAttribute a) =>
             TryClassAttribute(c, a)
             || TryPasskeyAttribute(c, a)
-            || TryHandlerAttribute(c, a)
-            || TryBindAttribute(c, a)
+            || TryHandlerAttribute(ref c, a)
+            || TryBindAttribute(ref c, a)
             || TryVisibilityAttribute(c, a)
             || TryUploadOrSortAttribute(c, a)
             || TryDragAttribute(c, a)
@@ -115,7 +115,7 @@ namespace KScript.Pages
             || TryLiveBehaviourAttribute(c, a)
             || TryLiveFlagAttribute(c, a);
 
-        private static bool TryClassAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryClassAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (a.Name == ClassDirective.Attribute)
             {
@@ -133,7 +133,7 @@ namespace KScript.Pages
             return false;
         }
 
-        private static bool TryPasskeyAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryPasskeyAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (a.Name == "passkey")
             {
@@ -151,7 +151,7 @@ namespace KScript.Pages
         }
 
         /// <summary>on-click and the other handlers, and how often an on-tick handler runs.</summary>
-        private static bool TryHandlerAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryHandlerAttribute(ref HtmlElementContext c, PageAttribute a)
         {
             StringBuilder sb = c.Sb;
             RenderState state = c.State;
@@ -182,7 +182,7 @@ namespace KScript.Pages
             return false;
         }
 
-        private static bool TryBindAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryBindAttribute(ref HtmlElementContext c, PageAttribute a)
         {
             if (a.Name != "bind") return false;
             PageElement el = c.El;
@@ -224,7 +224,7 @@ namespace KScript.Pages
         }
 
         /// <summary>@show and live-disable: attributes that hide or disable the tag while a condition holds.</summary>
-        private static bool TryVisibilityAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryVisibilityAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (a.Name == "show")
             {
@@ -245,7 +245,7 @@ namespace KScript.Pages
             return false;
         }
 
-        private static bool TryUploadOrSortAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryUploadOrSortAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (LiveAttributes.Retired.TryGetValue(a.Name, out string retired)) throw new PageException(retired);
             RenderState state = c.State;
@@ -272,7 +272,7 @@ namespace KScript.Pages
         }
 
         /// <summary>@drag, @drop-files and @drop-class.</summary>
-        private static bool TryDragAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryDragAttribute(in HtmlElementContext c, PageAttribute a)
         {
             RenderState state = c.State;
             if (a.Name == DragDirective.Attribute)
@@ -297,7 +297,7 @@ namespace KScript.Pages
         }
 
         /// <summary>live-stream, live-portal, live-action and live-client: each carries a value the tag must have.</summary>
-        private static bool TryLiveValueAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryLiveValueAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (a.Name is not ("live-stream" or "live-portal" or "live-action" or "live-client")) return false;
             RenderState state = c.State;
@@ -314,7 +314,7 @@ namespace KScript.Pages
         }
 
         /// <summary>@focus, @autogrow and the pending directive.</summary>
-        private static bool TryLiveBehaviourAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryLiveBehaviourAttribute(in HtmlElementContext c, PageAttribute a)
         {
             if (a.Name is not ("focus" or "autogrow" or PendingDirective.Attribute)) return false;
             if (c.State.LiveScope == null) throw new PageException($"@{a.Name} only works in a live component or a <live> block.");
@@ -332,7 +332,7 @@ namespace KScript.Pages
         }
 
         /// <summary>The live-* attributes that are written as data-ks-* flags.</summary>
-        private static bool TryLiveFlagAttribute(HtmlElementContext c, PageAttribute a)
+        private static bool TryLiveFlagAttribute(in HtmlElementContext c, PageAttribute a)
         {
             RenderState state = c.State;
             if (a.Name.StartsWith("live-use-", StringComparison.Ordinal) && state.LiveScope == null)
@@ -347,7 +347,7 @@ namespace KScript.Pages
         }
 
         /// <summary>An ordinary attribute: written as it is, a whole expression worked out, or its text interpolated.</summary>
-        private static void RenderPlainAttribute(HtmlElementContext c, PageAttribute a)
+        private static void RenderPlainAttribute(in HtmlElementContext c, PageAttribute a)
         {
             StringBuilder sb = c.Sb;
             Scope scope = c.Scope;
@@ -379,7 +379,7 @@ namespace KScript.Pages
         }
 
         /// <summary>An attribute whose value is one expression: left out when it is false or null, bare when true, else its text.</summary>
-        private static void RenderExpressionAttribute(HtmlElementContext c, PageAttribute a, string expr, bool raw, bool urlFromValue, bool style)
+        private static void RenderExpressionAttribute(in HtmlElementContext c, PageAttribute a, string expr, bool raw, bool urlFromValue, bool style)
         {
             StringBuilder sb = c.Sb;
             object v = Eval(expr, c.Scope, c.State);
