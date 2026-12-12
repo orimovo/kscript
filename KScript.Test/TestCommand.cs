@@ -72,100 +72,327 @@ namespace KScript.Testing
                 Environment.SetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.FastPasswordHashing, "1");
             // A worker of a parallel run: it takes its files and settings from the run that started it.
             if (args.Length == 1 && args[0] == TestWorkers.WorkerFlag) return TestWorkers.Serve(WorkerInput(), output, cancellation);
-            var paths = new List<string>();
-            var settings = new TestRunSettings { Cancellation = cancellation, BaseDirectory = cwd };
-            string junit = null;
-            bool runAll = false, failedOnly = false, changed = false, watch = false, compact = false;
-            string changedBase = null;
+            return new TestInvocation(output, error, color, cwd).Run(args, cancellation);
+        }
+
+        // The options persist across watch runs. Each run discovers files and collects fresh results.
+        private sealed class TestInvocation(TextWriter output, TextWriter error, bool? color, string cwd)
+        {
+            private readonly List<string> paths = new();
+            private readonly TestRunSettings settings = new();
+            private string junit;
+            private bool runAll, failedOnly, changed, watch, compact, namedFiles;
+            private string changedBase;
+            private int workerCount;
             // --parallel [workers] or --no-parallel; null leaves it to test.parallel in kscript.json.
-            bool? parallel = null;
-            int? workers = null;
+            private bool? parallel;
+            private int? workers;
 
-            for (int i = 0; i < args.Length; i++)
+            public int Run(string[] args, CancellationToken cancellation)
             {
-                string arg = args[i];
-                string Value()
+                settings.Cancellation = cancellation;
+                settings.BaseDirectory = cwd;
+                if (ParseArguments(args) is int exit) return exit;
+                if ((runAll ? 1 : 0) + (failedOnly ? 1 : 0) + (changed ? 1 : 0) > 1) return Fail(error, "Use one of --all, --failed and --changed.");
+                if (parallel == null && ParallelSetting(paths, cwd) is TestSettings fromProject && fromProject.Parallel)
                 {
-                    if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return null;
-                    return args[++i];
+                    parallel = true;
+                    workers = fromProject.Workers;
                 }
+                workerCount = parallel == true ? workers ?? TestWorkers.DefaultCount : 1;
+                namedFiles = paths.Any(p => File.Exists(Path.Combine(cwd, p)));
 
+                if (CollectTestPaths(error, cwd, paths) is int failure) return failure;
+
+                int code = RunOnce(first: true);
+                if (!watch || code == ExitCodes.Usage || code == 130) return code;
+                return Watch(paths, cwd, new CliOutput(output, color), cancellation, () => RunOnce(first: false));
+            }
+
+            private int? ParseArguments(string[] args)
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    string arg = args[i];
+                    switch (arg)
+                    {
+                        case "--filter":
+                        case "-f":
+                        case "--timeout":
+                        case "--junit":
+                            if (ReadValue(arg, args, ref i) is int failure) return failure;
+                            break;
+                        case "--all":
+                            runAll = true;
+                            break;
+                        case "--failed":
+                            failedOnly = true;
+                            break;
+                        case "--changed":
+                            changed = true;
+                            if (HasChangedBase(args, i)) changedBase = args[++i];
+                            break;
+                        case "--watch":
+                        case "-w":
+                            watch = true;
+                            break;
+                        case "--compact":
+                            compact = true;
+                            break;
+                        case "--parallel":
+                        case "-p":
+                            parallel = true;
+                            if (ReadWorkers(args, ref i) is int invalid) return invalid;
+                            break;
+                        case "--no-parallel":
+                            parallel = false;
+                            workers = null;
+                            break;
+                        case "--help":
+                        case "-h":
+                            output.WriteLine("Usage: " + Usage);
+                            output.WriteLine("Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests.");
+                            output.WriteLine("In a project, runs only the tests a change since the last run can affect. --all runs every test; --failed runs the tests that failed last time;");
+                            output.WriteLine("--changed runs the tests git's uncommitted changes (or the changes since a base, such as --changed master) can affect; --watch runs again as you save, only the tests a change can affect.");
+                            output.WriteLine("--parallel runs the files across worker processes, one per CPU core (or --parallel 4 for four); test.parallel in kscript.json turns it on by default and --no-parallel off.");
+                            return 0;
+                        default:
+                            if (arg.StartsWith("--", StringComparison.Ordinal)) return Fail(error, CliFlags.Retired("test", arg) ?? CliReference.UnknownOption("test", arg));
+                            paths.Add(arg);
+                            break;
+                    }
+                }
+                return null;
+            }
+
+            private int? ReadValue(string arg, string[] args, ref int i)
+            {
+                string value = i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                    ? null : args[++i];
                 switch (arg)
                 {
                     case "--filter":
                     case "-f":
-                        settings.Filter = Value();
+                        settings.Filter = value;
                         if (settings.Filter == null) return Fail(error, "--filter needs some text, e.g. --filter \"slugify\"");
                         break;
                     case "--timeout":
-                        string t = Value();
-                        if (t == null || !double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) || seconds < 0)
+                        if (value == null || !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) || seconds < 0)
                             return Fail(error, "--timeout needs a number of seconds, e.g. --timeout 30 (0 for no limit)");
                         settings.Timeout = seconds;
                         break;
                     case "--junit":
-                        junit = Value();
+                        junit = value;
                         if (junit == null) return Fail(error, "--junit needs a file to write, e.g. --junit test-results.xml");
                         break;
-                    case "--all":
-                        runAll = true;
-                        break;
-                    case "--failed":
-                        failedOnly = true;
-                        break;
-                    case "--changed":
-                        changed = true;
-                        // A base (master, HEAD~3) is optional: the next word is one unless it is a path or another option.
-                        if (i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal)
-                            && !File.Exists(Path.Combine(cwd, args[i + 1])) && !Directory.Exists(Path.Combine(cwd, args[i + 1])))
-                            changedBase = args[++i];
-                        break;
-                    case "--watch":
-                    case "-w":
-                        watch = true;
-                        break;
-                    case "--compact":
-                        compact = true;
-                        break;
-                    case "--parallel":
-                    case "-p":
-                        parallel = true;
-                        // The number of workers is optional: the next word is one when it is a whole number.
-                        if (i + 1 < args.Length && args[i + 1].Length > 0 && args[i + 1].All(char.IsAsciiDigit))
+                }
+                return null;
+            }
+
+            // A base (master, HEAD~3) is optional: the next word is one unless it is a path or another option.
+            private bool HasChangedBase(string[] args, int i) =>
+                i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal)
+                && !File.Exists(Path.Combine(cwd, args[i + 1])) && !Directory.Exists(Path.Combine(cwd, args[i + 1]));
+
+            private int? ReadWorkers(string[] args, ref int i)
+            {
+                // The number of workers is optional: the next word is one when it is a whole number.
+                if (i + 1 < args.Length && args[i + 1].Length > 0 && args[i + 1].All(char.IsAsciiDigit))
+                {
+                    if (!int.TryParse(args[++i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < 1)
+                        return Fail(error, "--parallel takes a number of workers of 1 or more, e.g. --parallel 4 (or nothing, for one per CPU core).");
+                    workers = n;
+                }
+                return null;
+            }
+
+            private int RunOnce(bool first)
+            {
+                var missing = new List<string>();
+                List<string> files = TestRunner.Discover(paths, missing);
+                foreach (string m in missing) new CliOutput(error).Error($"There is no file or folder at '{m}'.");
+                if (missing.Count > 0) return ExitCodes.Usage;
+                if (files.Count == 0)
+                {
+                    new CliOutput(error).Error($"No test files found in {string.Join(", ", paths)}. Test files are named like greet.test.kscript (or greet.test.ks.xml); create one with kscript make test greet.");
+                    return 1;
+                }
+
+                var cli = new CliOutput(output, color);
+                var style = cli.Style;
+                try
+                {
+                    // After the first run, watching runs what a change can affect.
+                    settings.Selection = first
+                        ? Selection(files, cwd, paths, runAll, failedOnly, changed ? changedBase ?? string.Empty : null, namedFiles || !string.IsNullOrEmpty(settings.Filter))
+                        : Selection(files, cwd, paths, false, false, null, false);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Fail(error, $"--changed needs git: {ex.Message}");
+                }
+                if (settings.Selection?.Mode != TestSelectionMode.All && settings.Selection?.FullRunReason is string reason && settings.Selection.Graph != null)
+                {
+                    output.WriteLine(style.Dim($"  Running every test: {reason}."));
+                    output.WriteLine();
+                }
+                var clock = Stopwatch.StartNew();
+                var results = new List<TestFileResult>();
+                if (!RunFiles(files, cli, results, out int ranIn)) return 130;
+                clock.Stop();
+                if (settings.Selection != null) settings.Selection.Update(results).Save(settings.Selection.ProjectRoot);
+                return ReportResults(cli, results, ranIn, clock.Elapsed);
+            }
+
+            private bool RunFiles(List<string> files, CliOutput cli, List<TestFileResult> results, out int ranIn)
+            {
+                var style = cli.Style;
+                ranIn = 1;
+                if (workerCount > 1)
+                {
+                    // Parallel: workers run the files, and each file's results are shown here as they come back, in order.
+                    var setup = new TestWorkerSetup
+                    {
+                        BaseDirectory = settings.BaseDirectory,
+                        Filter = settings.Filter,
+                        Timeout = settings.Timeout,
+                        ProjectRoot = settings.Selection?.ProjectRoot,
+                        Mode = settings.Selection?.Mode ?? TestSelectionMode.All,
+                        ChangedBase = settings.Selection?.Mode == TestSelectionMode.Changed ? changedBase ?? string.Empty : null,
+                    };
+                    try
+                    {
+                        ranIn = TestWorkers.Run(files, settings, setup, workerCount, result =>
                         {
-                            if (!int.TryParse(args[++i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < 1)
-                                return Fail(error, "--parallel takes a number of workers of 1 or more, e.g. --parallel 4 (or nothing, for one per CPU core).");
-                            workers = n;
-                        }
-                        break;
-                    case "--no-parallel":
-                        parallel = false;
-                        workers = null;
-                        break;
-                    case "--help":
-                    case "-h":
-                        output.WriteLine("Usage: " + Usage);
-                        output.WriteLine("Runs *.test.kscript and *.test.ks.xml files (or the files test.include names in kscript.json). With no paths, runs the current project's tests.");
-                        output.WriteLine("In a project, runs only the tests a change since the last run can affect. --all runs every test; --failed runs the tests that failed last time;");
-                        output.WriteLine("--changed runs the tests git's uncommitted changes (or the changes since a base, such as --changed master) can affect; --watch runs again as you save, only the tests a change can affect.");
-                        output.WriteLine("--parallel runs the files across worker processes, one per CPU core (or --parallel 4 for four); test.parallel in kscript.json turns it on by default and --no-parallel off.");
-                        return 0;
-                    default:
-                        if (arg.StartsWith("--", StringComparison.Ordinal)) return Fail(error, CliFlags.Retired("test", arg) ?? CliReference.UnknownOption("test", arg));
-                        paths.Add(arg);
-                        break;
+                            var lines = new StringWriter { NewLine = output.NewLine };
+                            foreach (TestResult r in result.Tests) PrintResult(lines, style, r, compact);
+                            Show(cli, results, result, lines);
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        error.WriteLine("Stopped.");
+                        return false;
+                    }
+                }
+                else foreach (string file in files)
+                {
+                    // A file's results are collected, then shown under a PASS or FAIL label, as Pest and artisan test do.
+                    var lines = new StringWriter { NewLine = output.NewLine };
+                    TestFileResult result;
+                    try
+                    {
+                        result = TestRunner.RunFile(file, settings, r => PrintResult(lines, style, r, compact));
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        output.Write(lines.ToString());
+                        error.WriteLine("Stopped.");
+                        return false;
+                    }
+                    Show(cli, results, result, lines);
+                }
+                return true;
+            }
+
+            private void Show(CliOutput cli, List<TestFileResult> results, TestFileResult result, StringWriter lines)
+            {
+                var style = cli.Style;
+                results.Add(result);
+                if (result.NotRun) return;
+                string display = Path.GetRelativePath(settings.BaseDirectory, result.Path).Replace('\\', '/');
+                if (display.StartsWith("..", StringComparison.Ordinal)) display = result.Path;
+
+                if (result.Error != null)
+                {
+                    lines.WriteLine($"  {style.Red("✗")} {style.Red("Could not run the file:")} {Indent(result.Error, 4).TrimStart()}");
+                    if (!string.IsNullOrEmpty(result.Output)) lines.WriteLine(style.Dim($"    Output:\n{Indent(result.Output, 6)}"));
+                }
+                else if (result.Tests.Count == 0)
+                {
+                    // With --filter, files without a match are left out of the output, as are files whose tests all stayed the same.
+                    if (!string.IsNullOrEmpty(settings.Filter) || result.Unchanged > 0) return;
+                    lines.WriteLine(style.Dim("  (no tests in this file)"));
+                }
+
+                if (result.Failed || result.Error != null) cli.Label("FAIL", CliOutput.ErrorCode, display);
+                else if (result.Tests.Count > 0 && result.Tests.All(t => t.Outcome == TestOutcome.Skipped)) cli.Label("SKIP", CliOutput.WarnCode, display);
+                else cli.Label("PASS", CliOutput.DoneCode, display);
+                output.Write(lines.ToString());
+                // --compact: a file whose tests all passed is its one PASS line.
+                if (!compact || lines.GetStringBuilder().Length > 0) output.WriteLine();
+            }
+
+            private int ReportResults(CliOutput cli, List<TestFileResult> results, int ranIn, TimeSpan elapsed)
+            {
+                var style = cli.Style;
+                int unchanged = results.Sum(r => r.Unchanged);
+
+                List<TestResult> all = results.SelectMany(r => r.Tests).ToList();
+                int passed = all.Count(t => t.Outcome == TestOutcome.Passed);
+                int failed = all.Count(t => t.Outcome == TestOutcome.Failed);
+                int skipped = all.Count(t => t.Outcome == TestOutcome.Skipped);
+                int brokenFiles = results.Count(r => r.Error != null);
+
+                var parts = new List<string>();
+                if (failed > 0) parts.Add(style.Apply($"{failed} failed", "1;31"));
+                if (passed > 0) parts.Add(style.Apply($"{passed} passed", "1;32"));
+                if (skipped > 0) parts.Add(style.Apply($"{skipped} skipped", "1;33"));
+                if (unchanged > 0) parts.Add(style.Dim(settings.Selection?.Mode switch
+                {
+                    TestSelectionMode.Failed => $"{unchanged} not run (passed last time)",
+                    TestSelectionMode.Changed => $"{unchanged} not affected by the changes",
+                    _ => $"{unchanged} unchanged since the last run",
+                }));
+                parts.Add($"{all.Count + unchanged} total");
+                output.WriteLine($"  {style.Gray("Tests:")}    {string.Join(", ", parts)}");
+                int failedFiles = results.Count(r => r.Failed);
+                int notRun = results.Count(r => r.NotRun);
+                output.WriteLine($"  {style.Gray("Files:")}    {(failedFiles > 0 ? style.Apply($"{failedFiles} failed", "1;31") + ", " : string.Empty)}{(notRun > 0 ? style.Dim($"{notRun} unchanged") + ", " : string.Empty)}{results.Count} total{(brokenFiles > 0 ? $" ({brokenFiles} could not run)" : string.Empty)}");
+                if (ranIn > 1) output.WriteLine($"  {style.Gray("Parallel:")} {ranIn} workers");
+                output.WriteLine($"  {style.Gray("Duration:")} {elapsed.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)}s");
+
+                if (junit != null && !SaveReport(cli, results, elapsed)) return 1;
+                if (all.Count == 0 && brokenFiles == 0) return NoTests(cli);
+                return failed == 0 && brokenFiles == 0 ? 0 : 1;
+            }
+
+            private bool SaveReport(CliOutput cli, List<TestFileResult> results, TimeSpan elapsed)
+            {
+                try
+                {
+                    WriteJUnit(junit, results, elapsed);
+                    cli.Info($"Wrote the JUnit report to [{junit}].");
+                    return true;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    KScript.Runtime.ErrorReport.Write(error, $"Could not write {junit}.", ex);
+                    return false;
                 }
             }
 
-            if ((runAll ? 1 : 0) + (failedOnly ? 1 : 0) + (changed ? 1 : 0) > 1) return Fail(error, "Use one of --all, --failed and --changed.");
-            if (parallel == null && ParallelSetting(paths, cwd) is TestSettings fromProject && fromProject.Parallel)
+            private int NoTests(CliOutput cli)
             {
-                parallel = true;
-                workers = fromProject.Workers;
+                if (settings.Selection?.Selective == true)
+                {
+                    output.WriteLine();
+                    cli.Info(settings.Selection.Mode switch
+                    {
+                        TestSelectionMode.Failed => "No test failed in the last run. Use --all to run every test.",
+                        TestSelectionMode.Changed when settings.Selection.ChangedFiles.Count == 0 => "git shows no changes. Use --all to run every test.",
+                        TestSelectionMode.Changed => $"No test reaches what changed ({string.Join(", ", settings.Selection.ChangedFiles.Take(3))}{(settings.Selection.ChangedFiles.Count > 3 ? ", ..." : string.Empty)}).",
+                        _ => "Nothing the tests reach changed since the last run. Use --all to run every test.",
+                    });
+                    return 0;
+                }
+                new CliOutput(error).Warn(string.IsNullOrEmpty(settings.Filter) ? "No tests found." : $"No tests match '{settings.Filter}'.");
+                return 1;
             }
-            int workerCount = parallel == true ? workers ?? TestWorkers.DefaultCount : 1;
-            bool namedFiles = paths.Any(p => File.Exists(Path.Combine(cwd, p)));
+        }
 
+        private static int? CollectTestPaths(TextWriter error, string cwd, List<string> paths)
+        {
             if (paths.Count == 0)
             {
                 ProjectConfig project = null;
@@ -193,175 +420,7 @@ namespace KScript.Testing
                 }
             }
 
-            int code = RunOnce(first: true);
-            if (!watch || code == ExitCodes.Usage || code == 130) return code;
-            return Watch(paths, cwd, new CliOutput(output, color), cancellation, () => RunOnce(first: false));
-
-            int RunOnce(bool first)
-            {
-            var missing = new List<string>();
-            List<string> files = TestRunner.Discover(paths, missing);
-            foreach (string m in missing) new CliOutput(error).Error($"There is no file or folder at '{m}'.");
-            if (missing.Count > 0) return ExitCodes.Usage;
-            if (files.Count == 0)
-            {
-                new CliOutput(error).Error($"No test files found in {string.Join(", ", paths)}. Test files are named like greet.test.kscript (or greet.test.ks.xml); create one with kscript make test greet.");
-                return 1;
-            }
-
-            var cli = new CliOutput(output, color);
-            var style = cli.Style;
-            try
-            {
-                // After the first run, watching runs what a change can affect.
-                settings.Selection = first
-                    ? Selection(files, cwd, paths, runAll, failedOnly, changed ? changedBase ?? string.Empty : null, namedFiles || !string.IsNullOrEmpty(settings.Filter))
-                    : Selection(files, cwd, paths, false, false, null, false);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Fail(error, $"--changed needs git: {ex.Message}");
-            }
-            if (settings.Selection?.Mode != TestSelectionMode.All && settings.Selection?.FullRunReason is string reason && settings.Selection.Graph != null)
-            {
-                output.WriteLine(style.Dim($"  Running every test: {reason}."));
-                output.WriteLine();
-            }
-            var clock = Stopwatch.StartNew();
-            var results = new List<TestFileResult>();
-            int ranIn = 1;
-            if (workerCount > 1)
-            {
-                // Parallel: workers run the files, and each file's results are shown here as they come back, in order.
-                var setup = new TestWorkerSetup
-                {
-                    BaseDirectory = settings.BaseDirectory,
-                    Filter = settings.Filter,
-                    Timeout = settings.Timeout,
-                    ProjectRoot = settings.Selection?.ProjectRoot,
-                    Mode = settings.Selection?.Mode ?? TestSelectionMode.All,
-                    ChangedBase = settings.Selection?.Mode == TestSelectionMode.Changed ? changedBase ?? string.Empty : null,
-                };
-                try
-                {
-                    ranIn = TestWorkers.Run(files, settings, setup, workerCount, result =>
-                    {
-                        var lines = new StringWriter { NewLine = output.NewLine };
-                        foreach (TestResult r in result.Tests) PrintResult(lines, style, r, compact);
-                        Show(result, lines);
-                    });
-                }
-                catch (OperationCanceledException)
-                {
-                    error.WriteLine("Stopped.");
-                    return 130;
-                }
-            }
-            else foreach (string file in files)
-            {
-                // A file's results are collected, then shown under a PASS or FAIL label, as Pest and artisan test do.
-                var lines = new StringWriter { NewLine = output.NewLine };
-                TestFileResult result;
-                try
-                {
-                    result = TestRunner.RunFile(file, settings, r => PrintResult(lines, style, r, compact));
-                }
-                catch (OperationCanceledException)
-                {
-                    output.Write(lines.ToString());
-                    error.WriteLine("Stopped.");
-                    return 130;
-                }
-                Show(result, lines);
-            }
-
-            void Show(TestFileResult result, StringWriter lines)
-            {
-                results.Add(result);
-                if (result.NotRun) return;
-                string display = Path.GetRelativePath(settings.BaseDirectory, result.Path).Replace('\\', '/');
-                if (display.StartsWith("..", StringComparison.Ordinal)) display = result.Path;
-
-                if (result.Error != null)
-                {
-                    lines.WriteLine($"  {style.Red("✗")} {style.Red("Could not run the file:")} {Indent(result.Error, 4).TrimStart()}");
-                    if (!string.IsNullOrEmpty(result.Output)) lines.WriteLine(style.Dim($"    Output:\n{Indent(result.Output, 6)}"));
-                }
-                else if (result.Tests.Count == 0)
-                {
-                    // With --filter, files without a match are left out of the output, as are files whose tests all stayed the same.
-                    if (!string.IsNullOrEmpty(settings.Filter) || result.Unchanged > 0) return;
-                    lines.WriteLine(style.Dim("  (no tests in this file)"));
-                }
-
-                if (result.Failed || result.Error != null) cli.Label("FAIL", CliOutput.ErrorCode, display);
-                else if (result.Tests.Count > 0 && result.Tests.All(t => t.Outcome == TestOutcome.Skipped)) cli.Label("SKIP", CliOutput.WarnCode, display);
-                else cli.Label("PASS", CliOutput.DoneCode, display);
-                output.Write(lines.ToString());
-                // --compact: a file whose tests all passed is its one PASS line.
-                if (!compact || lines.GetStringBuilder().Length > 0) output.WriteLine();
-            }
-            clock.Stop();
-            if (settings.Selection != null) settings.Selection.Update(results).Save(settings.Selection.ProjectRoot);
-            int unchanged = results.Sum(r => r.Unchanged);
-
-            List<TestResult> all = results.SelectMany(r => r.Tests).ToList();
-            int passed = all.Count(t => t.Outcome == TestOutcome.Passed);
-            int failed = all.Count(t => t.Outcome == TestOutcome.Failed);
-            int skipped = all.Count(t => t.Outcome == TestOutcome.Skipped);
-            int brokenFiles = results.Count(r => r.Error != null);
-
-            var parts = new List<string>();
-            if (failed > 0) parts.Add(style.Apply($"{failed} failed", "1;31"));
-            if (passed > 0) parts.Add(style.Apply($"{passed} passed", "1;32"));
-            if (skipped > 0) parts.Add(style.Apply($"{skipped} skipped", "1;33"));
-            if (unchanged > 0) parts.Add(style.Dim(settings.Selection?.Mode switch
-            {
-                TestSelectionMode.Failed => $"{unchanged} not run (passed last time)",
-                TestSelectionMode.Changed => $"{unchanged} not affected by the changes",
-                _ => $"{unchanged} unchanged since the last run",
-            }));
-            parts.Add($"{all.Count + unchanged} total");
-            output.WriteLine($"  {style.Gray("Tests:")}    {string.Join(", ", parts)}");
-            int failedFiles = results.Count(r => r.Failed);
-            int notRun = results.Count(r => r.NotRun);
-            output.WriteLine($"  {style.Gray("Files:")}    {(failedFiles > 0 ? style.Apply($"{failedFiles} failed", "1;31") + ", " : string.Empty)}{(notRun > 0 ? style.Dim($"{notRun} unchanged") + ", " : string.Empty)}{results.Count} total{(brokenFiles > 0 ? $" ({brokenFiles} could not run)" : string.Empty)}");
-            if (ranIn > 1) output.WriteLine($"  {style.Gray("Parallel:")} {ranIn} workers");
-            output.WriteLine($"  {style.Gray("Duration:")} {clock.Elapsed.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)}s");
-
-            if (junit != null)
-            {
-                try
-                {
-                    WriteJUnit(junit, results, clock.Elapsed);
-                    cli.Info($"Wrote the JUnit report to [{junit}].");
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    KScript.Runtime.ErrorReport.Write(error, $"Could not write {junit}.", ex);
-                    return 1;
-                }
-            }
-
-            if (all.Count == 0 && brokenFiles == 0 && settings.Selection?.Selective == true)
-            {
-                output.WriteLine();
-                cli.Info(settings.Selection.Mode switch
-                {
-                    TestSelectionMode.Failed => "No test failed in the last run. Use --all to run every test.",
-                    TestSelectionMode.Changed when settings.Selection.ChangedFiles.Count == 0 => "git shows no changes. Use --all to run every test.",
-                    TestSelectionMode.Changed => $"No test reaches what changed ({string.Join(", ", settings.Selection.ChangedFiles.Take(3))}{(settings.Selection.ChangedFiles.Count > 3 ? ", ..." : string.Empty)}).",
-                    _ => "Nothing the tests reach changed since the last run. Use --all to run every test.",
-                });
-                return 0;
-            }
-            if (all.Count == 0 && brokenFiles == 0)
-            {
-                new CliOutput(error).Warn(string.IsNullOrEmpty(settings.Filter) ? "No tests found." : $"No tests match '{settings.Filter}'.");
-                return 1;
-            }
-            return failed == 0 && brokenFiles == 0 ? 0 : 1;
-            }
+            return null;
         }
 
         /// <summary>The test settings of the project around the first path (or the current folder), for test.parallel.</summary>
