@@ -1,0 +1,10 @@
+import KScript.Http
+
+// Served with a 4 MiB request budget. The values are legal in a script,
+// but too large for this request, even if the result would be tiny.
+Routes {
+  Get(path: /ready) { return 'ready' }
+  Get(path: /repeat) { return 'xy'->repeat(2000000) }
+  Get(path: /multiply) { return 'xy' * 2000000 }
+  Get(path: /list) { return @range(1000000)->count() }
+}
