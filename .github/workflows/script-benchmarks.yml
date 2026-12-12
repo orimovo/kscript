@@ -1,0 +1,119 @@
+name: Script benchmarks
+
+# Copy script-benchmarks.json from the script-benchmarks artifact into site/_data/ in a PR.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { type: string, required: true, description: 'Published KScript release, such as v0.68.0' }
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Script benchmarks (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, os: ubuntu-24.04,   archive: tar.gz, ext: '' }
+          - { rid: win-x64,   os: windows-2025,   archive: zip,    ext: '.exe' }
+          - { rid: osx-x64,   os: macos-15-intel, archive: tar.gz, ext: '' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15.2'
+
+      - name: Build PHP CLI from the release tarball
+        if: runner.os != 'Windows'
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=php-8.3.37.tar.gz
+          curl --fail --location --retry 3 "https://www.php.net/distributions/$archive" -o "$archive" ||
+            curl --fail --location --retry 3 "https://museum.php.net/php8/$archive" -o "$archive"
+          echo "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f  $archive" | shasum -a 256 -c -
+          tar xzf "$archive"
+          cd php-8.3.37
+          ./configure --disable-all --disable-cgi --disable-phpdbg --enable-cli --without-pear
+          make -j4 sapi/cli/php
+          echo "$PWD/sapi/cli" >> "$GITHUB_PATH"
+
+      - name: Install the official Windows PHP CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $archive = "php-8.3.37-nts-Win32-vs16-x64.zip"
+          $uri = "https://downloads.php.net/~windows/releases"
+          try { Invoke-WebRequest "$uri/$archive" -OutFile $archive -ErrorAction Stop }
+          catch { Invoke-WebRequest "$uri/archives/$archive" -OutFile $archive }
+          if ((Get-FileHash $archive).Hash -ne "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6") {
+            throw "PHP archive checksum mismatch"
+          }
+          Expand-Archive $archive -DestinationPath php-cli
+          (Resolve-Path php-cli).Path >> $env:GITHUB_PATH
+
+      - name: Download and verify the released CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: kscript-${{ matrix.rid }}.${{ matrix.archive }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$ASSET" -p SHA256SUMS
+          python - <<'PYTHON'
+          import hashlib, os, pathlib, shutil
+          asset = pathlib.Path(os.environ["ASSET"])
+          with asset.open("rb") as archive:
+              checksum = hashlib.file_digest(archive, "sha256").hexdigest()
+          if f"{checksum}  {asset}" not in pathlib.Path("SHA256SUMS").read_text().splitlines():
+              raise SystemExit(f"Missing or incorrect checksum for {asset}")
+          shutil.unpack_archive(asset, "dist")
+          PYTHON
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          echo "RELEASE_COMMIT=$commit" >> "$GITHUB_ENV"
+
+      - name: Check versions and measure whole-process medians
+        run: |
+          test "$(node --version | tr -d '\r')" = v24.17.0
+          test "$(python --version | tr -d '\r')" = 'Python 3.15.2'
+          test "$(php -n -r 'echo PHP_VERSION;')" = 8.3.37
+          python benchmarks/script_site.py measure "dist/kscript${{ matrix.ext }}" "$RID.json"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: samples-${{ matrix.rid }}
+          path: ${{ matrix.rid }}.json
+          if-no-files-found: error
+
+  results:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: samples-*
+          merge-multiple: true
+          path: samples
+      - name: Check the results formatter
+        run: python3 -m unittest discover -s benchmarks -p test_script_site.py
+      - name: Generate the site data
+        run: python3 benchmarks/script_site.py combine samples script-benchmarks.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: script-benchmarks
+          path: script-benchmarks.json
+          if-no-files-found: error
