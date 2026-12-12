@@ -69,54 +69,9 @@ internal static class DeployMaker
         providers.Add(target);
         if (target == "server") providers.Add("caddy");
 
-        var deploy = new List<string>();
-        switch (target)
-        {
-            case "fly":
-                deploy.Add($"app: '{slug}'");
-                deploy.Add("region: 'lhr'");
-                deploy.Add($"token: {Env("FLY_API_TOKEN")}");
-                deploy.Add($"volume: '{slug.Replace('-', '_')}_data'");
-                break;
-            case "kubernetes":
-                deploy.Add($"kubeconfig: {Env("KUBECONFIG_TEXT")}");
-                deploy.Add($"namespace: '{slug}'");
-                deploy.Add($"host: {Env("DEPLOY_DOMAIN")}");
-                deploy.Add($"registry: {{ user: {Env("REGISTRY_USER")}, token: {Env("REGISTRY_TOKEN")} }}");
-                break;
-            case "systemd":
-                deploy.Add($"host: {Env("DEPLOY_HOST")}");
-                deploy.Add($"key: {Env("DEPLOY_SSH_KEY")}");
-                deploy.Add($"known_hosts: {Env("DEPLOY_KNOWN_HOSTS")}");
-                deploy.Add($"folder: '/srv/{slug}'");
-                break;
-            default:
-                deploy.Add($"host: {Env("DEPLOY_HOST")}");
-                deploy.Add($"key: {Env("DEPLOY_SSH_KEY")}");
-                deploy.Add($"known_hosts: {Env("DEPLOY_KNOWN_HOSTS")}");
-                deploy.Add($"folder: '/opt/{slug}'");
-                deploy.Add($"registry: {{ user: {Env("REGISTRY_USER")}, token: {Env("REGISTRY_TOKEN")} }}");
-                break;
-        }
+        List<string> deploy = DeploymentOptions();
         // Fly runs the project only: a database beside it is one of Fly's own, reached through ->config().
-        string database = null;
-        if (target != "fly" && DockerMaker.MainConnection(projectJson) is { } main && main.Driver is "postgres" or "mysql")
-        {
-            string type = main.Driver == "postgres" ? "Postgres" : "MySql";
-            database = main.Driver == "postgres" ? "PostgreSQL" : "MySQL";
-            providers.Add(main.Driver);
-            var options = new List<string>();
-            if (main.Database != null) options.Add($"database: '{main.Database}'");
-            if (main.User != null && main.User != "app") options.Add($"user: '{main.User}'");
-            options.Add($"password: {Env("DATABASE_PASSWORD")}");
-            provide.Add($"{type}({string.Join(", ", options)})");
-            if (target == "server")
-            {
-                // Backed up before each deploy and every day, keeping the newest seven, in the deploy folder's backups/.
-                providers.Add("backups");
-                provide.Add("Backups");
-            }
-        }
+        string database = ConfigureDatabase();
         // Redis or Valkey beside it: the provider points the cache, the queue and the sessions at it.
         string keyValueName = keyValue == "valkey" ? "Valkey" : keyValue == "redis" ? "Redis" : null;
         if (keyValueName != null)
@@ -132,68 +87,140 @@ internal static class DeployMaker
         // hosted service (AWS S3, R2...) from the deploy's environment, unless the config holds them itself. Fly runs
         // the project only and systemd only the machine's packages, so there a bucket on the project's own server
         // becomes a hosted one, its address from the environment too.
-        string bucketConfig = null;
-        if (DockerMaker.Storage(projectJson) is { } bucket)
-        {
-            if (bucket.SelfHosted && target is "server" or "kubernetes")
-            {
-                providers.Add("rustfs");
-                var options = new List<string>();
-                if (bucket.Bucket is not null and not "uploads") options.Add($"bucket: '{bucket.Bucket}'");
-                options.Add($"secret: {Env("S3_SECRET")}");
-                provide.Add($"RustFS({string.Join(", ", options)})");
-            }
-            else
-            {
-                var keys = new List<string>();
-                if (bucket.SelfHosted) keys.Add($"endpoint: {Env("AWS_ENDPOINT_URL_S3")}");
-                if (!bucket.HasKey)
-                {
-                    keys.Add($"key: {Env("AWS_ACCESS_KEY_ID")}");
-                }
-                if (!bucket.HasSecret)
-                {
-                    keys.Add($"secret: {Env("AWS_SECRET_ACCESS_KEY")}");
-                }
-                if (keys.Count > 0) bucketConfig = $"{{ storage: {{ s3: {{ {string.Join(", ", keys)} }} }} }}";
-            }
-        }
+        string bucketConfig = ConfigureStorage();
 
-        string provider = target switch { "fly" => "Fly", "kubernetes" => "Kubernetes", "systemd" => "Systemd", _ => "Server" };
-        string secretsHome = target switch { "fly" => "on Fly", "kubernetes" => "in the cluster", "systemd" => "on the machine", _ => "on the server" };
-        var text = new StringBuilder();
-        text.Append("import KScript.Run\n\n");
-        text.Append($"/// {title}, live {where}{(beside.Count > 0 ? ", beside " + string.Join(" and ", beside) : string.Empty)}{(target == "server" ? ", behind" : ".")}\n");
-        if (target == "server") text.Append("/// Caddy, which answers HTTPS on its domain and renews the certificate.\n");
-        text.Append(target switch
-        {
-            "fly" => "/// kscript deploy builds the image on Fly, rolls it out and waits for its\n/// health check; kscript deploy --rollback puts back the one before. Fly runs\n/// the project only: give it a database of Fly's own in ->config(). The\n/// token comes from an environment variable (in CI, the workflow's secret),\n/// so nothing secret is kept in the project.\n",
-            "kubernetes" => "/// kscript deploy builds the image, pushes it, rolls it out to the cluster\n/// and waits for its health check; kscript deploy --rollback undoes the\n/// rollout. The values come from environment variables (in CI, the\n/// workflow's secrets), so nothing secret is kept in the project.\n",
-            "systemd" => "/// kscript deploy copies the project to the machine, starts it there and\n/// waits for its health check; kscript deploy --rollback switches back to\n/// the release before. The values come from environment variables (in CI,\n/// the workflow's secrets), so nothing secret is kept in the project.\n",
-            _ => "/// kscript deploy builds the image, pushes it, starts it on the server and\n/// waits for its health check; kscript deploy --rollback puts back the one\n/// before. The values come from environment variables (in CI, the\n/// workflow's secrets), so nothing secret is kept in the project.\n",
-        });
-        if (target == "server" && database != null) text.Append($"/// {database} is backed up before each deploy and every day, and the newest\n/// seven backups are kept in the deploy folder's backups/.\n");
-        text.Append("environment production {\n");
-        text.Append("  fn build(setup: Setup) => $setup\n");
-        text.Append("    ->run(\n");
-        text.Append($"      in: {runtime},\n");
-        text.Append("      as: site,\n");
-        if (target == "server") text.Append($"      name: '{slug}-web',\n");
-        text.Append($"      port: {port.ToString(CultureInfo.InvariantCulture)},\n");
-        text.Append(target == "server" ? "      restart: unless_stopped,\n" : target == "systemd" ? "      restart: always,\n" : string.Empty);
-        text.Append("    )\n");
-        if (provide.Count > 0) text.Append($"    ->provide([{string.Join(", ", provide)}])\n");
-        if (bucketConfig != null) text.Append($"    ->config({bucketConfig})\n");
-        text.Append($"    ->env(require: [{string.Join(", ", variables.ConvertAll(v => $"'{v}'"))}])\n");
-        text.Append("    ->check(path: '/_health')\n");
-        text.Append($"    ->deploy(to: {provider}(\n");
-        foreach (string option in deploy) text.Append($"      {option},\n");
-        text.Append($"      // Made once {secretsHome}, at random: signs sessions and live blocks.\n");
-        text.Append("      secrets: ['KSCRIPT_SECRET'],\n");
-        text.Append("    ))\n");
-        text.Append("}\n");
+        StringBuilder text = WriteEnvironment();
         // The formatter wraps the long calls (a database's options, the variable list) as kscript fmt would.
         return (ScriptFormat.Tidy(File, text.ToString()), providers, variables);
+
+        string ConfigureStorage()
+        {
+            string bucketConfig = null;
+            if (DockerMaker.Storage(projectJson) is { } bucket)
+            {
+                if (bucket.SelfHosted && target is "server" or "kubernetes")
+                {
+                    providers.Add("rustfs");
+                    var options = new List<string>();
+                    if (bucket.Bucket is not null and not "uploads") options.Add($"bucket: '{bucket.Bucket}'");
+                    options.Add($"secret: {Env("S3_SECRET")}");
+                    provide.Add($"RustFS({string.Join(", ", options)})");
+                }
+                else
+                {
+                    var keys = new List<string>();
+                    if (bucket.SelfHosted) keys.Add($"endpoint: {Env("AWS_ENDPOINT_URL_S3")}");
+                    if (!bucket.HasKey)
+                    {
+                        keys.Add($"key: {Env("AWS_ACCESS_KEY_ID")}");
+                    }
+                    if (!bucket.HasSecret)
+                    {
+                        keys.Add($"secret: {Env("AWS_SECRET_ACCESS_KEY")}");
+                    }
+                    if (keys.Count > 0) bucketConfig = $"{{ storage: {{ s3: {{ {string.Join(", ", keys)} }} }} }}";
+                }
+            }
+
+            return bucketConfig;
+        }
+
+        string ConfigureDatabase()
+        {
+            string database = null;
+            if (target != "fly" && DockerMaker.MainConnection(projectJson) is { } main && main.Driver is "postgres" or "mysql")
+            {
+                string type = main.Driver == "postgres" ? "Postgres" : "MySql";
+                database = main.Driver == "postgres" ? "PostgreSQL" : "MySQL";
+                providers.Add(main.Driver);
+                var options = new List<string>();
+                if (main.Database != null) options.Add($"database: '{main.Database}'");
+                if (main.User != null && main.User != "app") options.Add($"user: '{main.User}'");
+                options.Add($"password: {Env("DATABASE_PASSWORD")}");
+                provide.Add($"{type}({string.Join(", ", options)})");
+                if (target == "server")
+                {
+                    // Backed up before each deploy and every day, keeping the newest seven, in the deploy folder's backups/.
+                    providers.Add("backups");
+                    provide.Add("Backups");
+                }
+            }
+
+            return database;
+        }
+
+        List<string> DeploymentOptions()
+        {
+            var deploy = new List<string>();
+            switch (target)
+            {
+                case "fly":
+                    deploy.Add($"app: '{slug}'");
+                    deploy.Add("region: 'lhr'");
+                    deploy.Add($"token: {Env("FLY_API_TOKEN")}");
+                    deploy.Add($"volume: '{slug.Replace('-', '_')}_data'");
+                    break;
+                case "kubernetes":
+                    deploy.Add($"kubeconfig: {Env("KUBECONFIG_TEXT")}");
+                    deploy.Add($"namespace: '{slug}'");
+                    deploy.Add($"host: {Env("DEPLOY_DOMAIN")}");
+                    deploy.Add($"registry: {{ user: {Env("REGISTRY_USER")}, token: {Env("REGISTRY_TOKEN")} }}");
+                    break;
+                case "systemd":
+                    deploy.Add($"host: {Env("DEPLOY_HOST")}");
+                    deploy.Add($"key: {Env("DEPLOY_SSH_KEY")}");
+                    deploy.Add($"known_hosts: {Env("DEPLOY_KNOWN_HOSTS")}");
+                    deploy.Add($"folder: '/srv/{slug}'");
+                    break;
+                default:
+                    deploy.Add($"host: {Env("DEPLOY_HOST")}");
+                    deploy.Add($"key: {Env("DEPLOY_SSH_KEY")}");
+                    deploy.Add($"known_hosts: {Env("DEPLOY_KNOWN_HOSTS")}");
+                    deploy.Add($"folder: '/opt/{slug}'");
+                    deploy.Add($"registry: {{ user: {Env("REGISTRY_USER")}, token: {Env("REGISTRY_TOKEN")} }}");
+                    break;
+            }
+
+            return deploy;
+        }
+
+        StringBuilder WriteEnvironment()
+        {
+            string provider = target switch { "fly" => "Fly", "kubernetes" => "Kubernetes", "systemd" => "Systemd", _ => "Server" };
+            string secretsHome = target switch { "fly" => "on Fly", "kubernetes" => "in the cluster", "systemd" => "on the machine", _ => "on the server" };
+            var text = new StringBuilder();
+            text.Append("import KScript.Run\n\n");
+            text.Append($"/// {title}, live {where}{(beside.Count > 0 ? ", beside " + string.Join(" and ", beside) : string.Empty)}{(target == "server" ? ", behind" : ".")}\n");
+            if (target == "server") text.Append("/// Caddy, which answers HTTPS on its domain and renews the certificate.\n");
+            text.Append(target switch
+            {
+                "fly" => "/// kscript deploy builds the image on Fly, rolls it out and waits for its\n/// health check; kscript deploy --rollback puts back the one before. Fly runs\n/// the project only: give it a database of Fly's own in ->config(). The\n/// token comes from an environment variable (in CI, the workflow's secret),\n/// so nothing secret is kept in the project.\n",
+                "kubernetes" => "/// kscript deploy builds the image, pushes it, rolls it out to the cluster\n/// and waits for its health check; kscript deploy --rollback undoes the\n/// rollout. The values come from environment variables (in CI, the\n/// workflow's secrets), so nothing secret is kept in the project.\n",
+                "systemd" => "/// kscript deploy copies the project to the machine, starts it there and\n/// waits for its health check; kscript deploy --rollback switches back to\n/// the release before. The values come from environment variables (in CI,\n/// the workflow's secrets), so nothing secret is kept in the project.\n",
+                _ => "/// kscript deploy builds the image, pushes it, starts it on the server and\n/// waits for its health check; kscript deploy --rollback puts back the one\n/// before. The values come from environment variables (in CI, the\n/// workflow's secrets), so nothing secret is kept in the project.\n",
+            });
+            if (target == "server" && database != null) text.Append($"/// {database} is backed up before each deploy and every day, and the newest\n/// seven backups are kept in the deploy folder's backups/.\n");
+            text.Append("environment production {\n");
+            text.Append("  fn build(setup: Setup) => $setup\n");
+            text.Append("    ->run(\n");
+            text.Append($"      in: {runtime},\n");
+            text.Append("      as: site,\n");
+            if (target == "server") text.Append($"      name: '{slug}-web',\n");
+            text.Append($"      port: {port.ToString(CultureInfo.InvariantCulture)},\n");
+            text.Append(target == "server" ? "      restart: unless_stopped,\n" : target == "systemd" ? "      restart: always,\n" : string.Empty);
+            text.Append("    )\n");
+            if (provide.Count > 0) text.Append($"    ->provide([{string.Join(", ", provide)}])\n");
+            if (bucketConfig != null) text.Append($"    ->config({bucketConfig})\n");
+            text.Append($"    ->env(require: [{string.Join(", ", variables.ConvertAll(v => $"'{v}'"))}])\n");
+            text.Append("    ->check(path: '/_health')\n");
+            text.Append($"    ->deploy(to: {provider}(\n");
+            foreach (string option in deploy) text.Append($"      {option},\n");
+            text.Append($"      // Made once {secretsHome}, at random: signs sessions and live blocks.\n");
+            text.Append("      secrets: ['KSCRIPT_SECRET'],\n");
+            text.Append("    ))\n");
+            text.Append("}\n");
+            return text;
+        }
     }
 
     /// <summary>The environment for the project in <paramref name="folder"/>; throws when it is there already and not <paramref name="force"/>.</summary>
