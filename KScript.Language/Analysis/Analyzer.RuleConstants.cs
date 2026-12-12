@@ -124,13 +124,7 @@ namespace KScript.Language.Analysis
             TextSpan written = TextSpan.FromBounds(alias == null ? span.Start - 1 : aliasStart, span.End);
             if (alias != null)
             {
-                if (result.RootScope.Lookup(alias, int.MaxValue) is not { Kind: SymbolKind.Import } import) return;
-                result.References.Add(new SymbolReference(import, new TextSpan(aliasStart, alias.Length), false, false));
-                if (import.Members.TryGetValue(name, out Symbol member) && member.Kind == SymbolKind.Constant)
-                    result.References.Add(new SymbolReference(member, span, false, false));
-                else if (member == null)
-                    Report(written, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable,
-                        RuleConstants.Unknown(rule, alias, name, Spelling.Closest(name, import.Members.Values.Where(m => m.Kind == SymbolKind.Constant && !m.IsTypeDeclaration).Select(m => m.Name))));
+                ReferenceImportedRule(rule, alias, name, span, aliasStart, written);
                 return;
             }
             // The file's own top-level statements are walked in a scope below the root, so they're found by what declares them.
@@ -150,6 +144,22 @@ namespace KScript.Language.Analysis
                     imports.Count > 0 ? $"{rule}: names ${name}, which isn't declared here." + ConstantDeclaredElsewhere(name) : RuleConstants.Unknown(rule, null, name, close), imports.Count > 0 ? imports : null);
                 return;
             }
+            CheckRuleConstant(rule, name, written, symbol);
+        }
+
+        private void ReferenceImportedRule(string rule, string alias, string name, TextSpan span, int aliasStart, TextSpan written)
+        {
+            if (result.RootScope.Lookup(alias, int.MaxValue) is not { Kind: SymbolKind.Import } import) return;
+            result.References.Add(new SymbolReference(import, new TextSpan(aliasStart, alias.Length), false, false));
+            if (import.Members.TryGetValue(name, out Symbol member) && member.Kind == SymbolKind.Constant)
+                result.References.Add(new SymbolReference(member, span, false, false));
+            else if (member == null)
+                Report(written, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedVariable,
+                    RuleConstants.Unknown(rule, alias, name, Spelling.Closest(name, import.Members.Values.Where(m => m.Kind == SymbolKind.Constant && !m.IsTypeDeclaration).Select(m => m.Name))));
+        }
+
+        private void CheckRuleConstant(string rule, string name, TextSpan written, Symbol symbol)
+        {
             if (symbol != null && !symbol.IsConst && symbol.Kind != SymbolKind.Constant)
                 Report(written, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, RuleConstants.NotConst(rule, null, name));
             else if (symbol != null && rule == "pattern" && ConstValue(null, null, name, 0) is object value && value is not (string or RegexValue))

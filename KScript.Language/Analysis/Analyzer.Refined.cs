@@ -544,31 +544,7 @@ namespace KScript.Language.Analysis
             string shown = literal is string s ? s : Convert.ToString(literal, CultureInfo.InvariantCulture);
             if (IsBuiltInTypeName(name))
             {
-                string lower = BuiltInTypeName(name);
-                if (SemanticTypeNames.Contains(lower))
-                {
-                    if (!(literal is string) && lower != "password" && !(literal is double && NativeTypeRegistry.Get(lower)?.TakesNumbers == true))
-                    {
-                        return null;
-                    }
-                    if (!SemanticTypes.TryConvert(lower, literal, out object converted, out string reason))
-                    {
-                        return lower == "password" ? $"This can't be a password: {(string.IsNullOrEmpty(reason) ? "a password is text, in quotes" : reason)}." : $"'{shown}' isn't {Article(lower)}: {reason}.";
-                    }
-                    return TypeArgumentProblem(t, lower, converted);
-                }
-                if (lower is "int" or "float" or "number" or "bool")
-                {
-                    try
-                    {
-                        return TypeArgumentProblem(t, lower, Values.ConvertTo(literal, lower, "This value"));
-                    }
-                    catch (KScriptException error)
-                    {
-                        return error.Message;
-                    }
-                }
-                return lower == "string" && literal is string ? TypeArgumentProblem(t, lower, literal) : null;
+                return BuiltInLiteralProblem(literal, t, name, shown);
             }
 
             Symbol symbol = scope?.Lookup(name, offset) ?? result.RootScope.Lookup(name, int.MaxValue);
@@ -590,28 +566,67 @@ namespace KScript.Language.Analysis
             string root = RefinedRoot(element);
             if (root == null)
             {
-                // A record read from text: its pattern must match.
-                MarkupElement withPattern = RefinementChain(element).FirstOrDefault(e => e.GetAttribute("pattern") != null);
-                if (withPattern != null && literal is string text && withPattern.GetAttribute("parse") == null
-                    && RuleValue(withPattern, "pattern") is object written
-                    && (written as RegexValue ?? (RegexValue.TryParse(Values.ToStr(written), out RegexValue parsed, out _) ? parsed : null)) is RegexValue regex
-                    && !SafeMatch(regex, text))
-                {
-                    return $"'{text}' doesn't fit {name}: it must match {(written is RegexValue named ? named.Text : Values.ToStr(written).Trim())}.";
-                }
-                if (withPattern == null && literal is double && element.Name == "type" && !RefinementChain(element).Any(e => e.GetAttribute("parse") != null))
-                {
-                    // first: Tag = 5: a record is made from its fields, never from a number.
-                    return $"{shown} isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
-                }
-                if (withPattern == null && literal is string && RecordTypeName(name) != null && RecordTakesNoText(name))
-                {
-                    // lights: Graph = 'abc': nor from text, when the type has no pattern or parse to read it with.
-                    return $"'{shown}' isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
-                }
-                return null;
+                return RecordLiteralProblem(literal, name, shown, element);
             }
 
+            return RefinedLiteralProblem(literal, name, shown, element, root);
+        }
+
+        private string BuiltInLiteralProblem(object literal, string t, string name, string shown)
+        {
+            string lower = BuiltInTypeName(name);
+            if (SemanticTypeNames.Contains(lower))
+            {
+                if (!(literal is string) && lower != "password" && !(literal is double && NativeTypeRegistry.Get(lower)?.TakesNumbers == true))
+                {
+                    return null;
+                }
+                if (!SemanticTypes.TryConvert(lower, literal, out object converted, out string reason))
+                {
+                    return lower == "password" ? $"This can't be a password: {(string.IsNullOrEmpty(reason) ? "a password is text, in quotes" : reason)}." : $"'{shown}' isn't {Article(lower)}: {reason}.";
+                }
+                return TypeArgumentProblem(t, lower, converted);
+            }
+            if (lower is "int" or "float" or "number" or "bool")
+            {
+                try
+                {
+                    return TypeArgumentProblem(t, lower, Values.ConvertTo(literal, lower, "This value"));
+                }
+                catch (KScriptException error)
+                {
+                    return error.Message;
+                }
+            }
+            return lower == "string" && literal is string ? TypeArgumentProblem(t, lower, literal) : null;
+        }
+
+        private string RecordLiteralProblem(object literal, string name, string shown, MarkupElement element)
+        {
+            // A record read from text: its pattern must match.
+            MarkupElement withPattern = RefinementChain(element).FirstOrDefault(e => e.GetAttribute("pattern") != null);
+            if (withPattern != null && literal is string text && withPattern.GetAttribute("parse") == null
+                && RuleValue(withPattern, "pattern") is object written
+                && (written as RegexValue ?? (RegexValue.TryParse(Values.ToStr(written), out RegexValue parsed, out _) ? parsed : null)) is RegexValue regex
+                && !SafeMatch(regex, text))
+            {
+                return $"'{text}' doesn't fit {name}: it must match {(written is RegexValue named ? named.Text : Values.ToStr(written).Trim())}.";
+            }
+            if (withPattern == null && literal is double && element.Name == "type" && !RefinementChain(element).Any(e => e.GetAttribute("parse") != null))
+            {
+                // first: Tag = 5: a record is made from its fields, never from a number.
+                return $"{shown} isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
+            }
+            if (withPattern == null && literal is string && RecordTypeName(name) != null && RecordTakesNoText(name))
+            {
+                // lights: Graph = 'abc': nor from text, when the type has no pattern or parse to read it with.
+                return $"'{shown}' isn't {Article(name)}: {Article(name)} is a record, made from its fields ({name}(...) or {{ ... }}).";
+            }
+            return null;
+        }
+
+        private string RefinedLiteralProblem(object literal, string name, string shown, MarkupElement element, string root)
+        {
             object value = literal;
             if (SemanticTypeNames.Contains(root))
             {
