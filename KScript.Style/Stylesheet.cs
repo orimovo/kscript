@@ -80,31 +80,7 @@ namespace KScript.Style
                 int tagEnd = source[i] == '<' && quote == '\0' && comment < 0 ? TagEnd(source, i) : -1;
                 if (tagEnd < 0)
                 {
-                    char c = source[i];
-                    if (!Wrap())
-                    {
-                        // The text of an <echo> or <let> is KScript's, not CSS.
-                    }
-                    else if (comment >= 0)
-                    {
-                        if (c == '/' && source[i - 1] == '*' && i - 1 > comment) comment = -1;
-                    }
-                    else if (quote != '\0')
-                    {
-                        if (escaped) escaped = false;
-                        else if (c == '\\') escaped = true;
-                        else if (c == quote || c == '\n') quote = '\0';
-                    }
-                    else if (c == '"' || c == '\'')
-                    {
-                        quote = c;
-                    }
-                    else if (c == '*' && i > 0 && source[i - 1] == '/')
-                    {
-                        comment = i;
-                    }
-                    text.Append(c);
-                    i++;
+                    ReadCssCharacter(source, text, open, ref quote, ref escaped, ref comment, ref i);
                     continue;
                 }
 
@@ -137,6 +113,36 @@ namespace KScript.Style
             }
             Flush(sb, text, Wrap());
             return sb.Append("</kscript>").ToString();
+
+            void ReadCssCharacter(string source, StringBuilder text, Stack<bool> open, ref char quote, ref bool escaped, ref int comment, ref int i)
+            {
+                char c = source[i];
+                if (!Wrap())
+                {
+                    // The text of an <echo> or <let> is KScript's, not CSS.
+                }
+                else if (comment >= 0)
+                {
+                    if (c == '/' && source[i - 1] == '*' && i - 1 > comment) comment = -1;
+                }
+                else if (quote != '\0')
+                {
+                    if (escaped) escaped = false;
+                    else if (c == '\\') escaped = true;
+                    else if (c == quote || c == '\n') quote = '\0';
+                }
+                else if (c == '"' || c == '\'')
+                {
+                    quote = c;
+                }
+                else if (c == '*' && i > 0 && source[i - 1] == '/')
+                {
+                    comment = i;
+                }
+                text.Append(c);
+                i++;
+                return;
+            }
         }
 
         private static int LastLineBreak(StringBuilder sb)

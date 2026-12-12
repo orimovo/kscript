@@ -218,6 +218,37 @@ namespace KScript.Documents.Text
         public static List<Inline> Format(Source source, CitationStyle style)
         {
             var parts = new List<Inline>();
+            string year = FormatCitationName(source, style, parts);
+
+            string title = source["title"];
+            string container = source["journal"] ?? source["booktitle"];
+            bool italicTitle = container == null;
+            if (title != null)
+            {
+                if (italicTitle)
+                {
+                    var em = new EmphasisInline();
+                    em.Children.Add(new TextInline(title));
+                    parts.Add(em);
+                    parts.Add(new TextInline(". "));
+                }
+                else
+                {
+                    parts.Add(new TextInline(title + ". "));
+                }
+            }
+
+            AppendPublicationDetails(source, style, parts, year, container);
+
+            AppendSourceLink(source, parts);
+            if (source["note"] != null) parts.Add(new TextInline(" " + source["note"] + "."));
+            // An entry with nothing to show is listed by its key, so the citation still leads somewhere.
+            if (parts.Count == 0) parts.Add(new TextInline(source.Key + "."));
+            return parts;
+        }
+
+        private static string FormatCitationName(Source source, CitationStyle style, List<Inline> parts)
+        {
             var authors = Authors(source);
             string names;
             if (style == CitationStyle.AuthorYear)
@@ -239,24 +270,11 @@ namespace KScript.Documents.Text
                 parts.Add(new TextInline($"({year ?? "n.d."}). "));
             }
 
-            string title = source["title"];
-            string container = source["journal"] ?? source["booktitle"];
-            bool italicTitle = container == null;
-            if (title != null)
-            {
-                if (italicTitle)
-                {
-                    var em = new EmphasisInline();
-                    em.Children.Add(new TextInline(title));
-                    parts.Add(em);
-                    parts.Add(new TextInline(". "));
-                }
-                else
-                {
-                    parts.Add(new TextInline(title + ". "));
-                }
-            }
+            return year;
+        }
 
+        private static void AppendPublicationDetails(Source source, CitationStyle style, List<Inline> parts, string year, string container)
+        {
             var details = new List<string>();
             if (container != null)
             {
@@ -279,7 +297,10 @@ namespace KScript.Documents.Text
             if (style != CitationStyle.AuthorYear && year != null) details.Add(year);
             if (details.Count > 0) parts.Add(new TextInline((container != null ? ", " : string.Empty) + string.Join(", ", details) + "."));
             else if (container != null) parts.Add(new TextInline("."));
+        }
 
+        private static void AppendSourceLink(Source source, List<Inline> parts)
+        {
             string link = source["doi"] != null ? "https://doi.org/" + source["doi"].Replace("https://doi.org/", string.Empty) : source["url"];
             if (link != null && !InlineParser.IsLinkTarget(link))
             {
@@ -292,10 +313,6 @@ namespace KScript.Documents.Text
                 l.Children.Add(new TextInline(source["doi"] != null ? "doi:" + source["doi"].Replace("https://doi.org/", string.Empty) : link));
                 parts.Add(l);
             }
-            if (source["note"] != null) parts.Add(new TextInline(" " + source["note"] + "."));
-            // An entry with nothing to show is listed by its key, so the citation still leads somewhere.
-            if (parts.Count == 0) parts.Add(new TextInline(source.Key + "."));
-            return parts;
         }
 
         private static string Join(List<string> names) => names.Count switch

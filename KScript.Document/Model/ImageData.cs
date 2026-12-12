@@ -84,26 +84,8 @@ namespace KScript.Documents
                 throw new KScriptException($"{System.IO.Path.GetFileName(Path)} has {bitDepth}-bit colour; PDF output uses 8-bit PNGs. Save it again as 8-bit.", ErrorTypes.Format);
 
             var data = new MemoryStream();
-            byte[] palette = null, paletteAlpha = null;
-            int pos = 8;
-            while (pos + 8 <= b.Length)
-            {
-                int len = BigEndian(b, pos);
-                string type = System.Text.Encoding.ASCII.GetString(b, pos + 4, 4);
-                if (type == "IDAT") data.Write(b, pos + 8, len);
-                else if (type == "PLTE") palette = b.Skip(pos + 8).Take(len).ToArray();
-                else if (type == "tRNS") paletteAlpha = b.Skip(pos + 8).Take(len).ToArray();
-                else if (type == "IEND") break;
-                pos += 12 + len;
-            }
-            data.Position = 0;
-            byte[] raw;
-            using (var z = new ZLibStream(data, CompressionMode.Decompress))
-            using (var output = new MemoryStream())
-            {
-                z.CopyTo(output);
-                raw = output.ToArray();
-            }
+            byte[] palette, paletteAlpha, raw;
+            data = InflatePng(b, data, out palette, out paletteAlpha, out raw);
 
             int channels = colourType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
             int bitsPerPixel = channels * bitDepth;
@@ -124,21 +106,21 @@ namespace KScript.Documents
                     switch (colourType)
                     {
                         case 0:
-                        {
-                            int v = Sample(pixels, row, x, bitDepth);
-                            colour[p] = (byte)(v * 255 / ((1 << bitDepth) - 1));
-                            break;
-                        }
+                            {
+                                int v = Sample(pixels, row, x, bitDepth);
+                                colour[p] = (byte)(v * 255 / ((1 << bitDepth) - 1));
+                                break;
+                            }
                         case 2:
                             Buffer.BlockCopy(pixels, row + x * 3, colour, p * 3, 3);
                             break;
                         case 3:
-                        {
-                            int index = Sample(pixels, row, x, bitDepth);
-                            if (palette != null && index * 3 + 2 < palette.Length) Buffer.BlockCopy(palette, index * 3, colour, p * 3, 3);
-                            if (alpha != null) alpha[p] = index < paletteAlpha.Length ? paletteAlpha[index] : (byte)255;
-                            break;
-                        }
+                            {
+                                int index = Sample(pixels, row, x, bitDepth);
+                                if (palette != null && index * 3 + 2 < palette.Length) Buffer.BlockCopy(palette, index * 3, colour, p * 3, 3);
+                                if (alpha != null) alpha[p] = index < paletteAlpha.Length ? paletteAlpha[index] : (byte)255;
+                                break;
+                            }
                         case 4:
                             colour[p] = pixels[row + x * 2];
                             alpha[p] = pixels[row + x * 2 + 1];
@@ -151,6 +133,32 @@ namespace KScript.Documents
                 }
             }
             return (Compress(colour), alpha == null ? null : Compress(alpha), outChannels);
+        }
+
+        private static MemoryStream InflatePng(byte[] b, MemoryStream data, out byte[] palette, out byte[] paletteAlpha, out byte[] raw)
+        {
+            palette = null;
+            paletteAlpha = null;
+            int pos = 8;
+            while (pos + 8 <= b.Length)
+            {
+                int len = BigEndian(b, pos);
+                string type = System.Text.Encoding.ASCII.GetString(b, pos + 4, 4);
+                if (type == "IDAT") data.Write(b, pos + 8, len);
+                else if (type == "PLTE") palette = b.Skip(pos + 8).Take(len).ToArray();
+                else if (type == "tRNS") paletteAlpha = b.Skip(pos + 8).Take(len).ToArray();
+                else if (type == "IEND") break;
+                pos += 12 + len;
+            }
+            data.Position = 0;
+            using (var z = new ZLibStream(data, CompressionMode.Decompress))
+            using (var output = new MemoryStream())
+            {
+                z.CopyTo(output);
+                raw = output.ToArray();
+            }
+
+            return data;
         }
 
         private static int Sample(byte[] pixels, int row, int x, int bitDepth)

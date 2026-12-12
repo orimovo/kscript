@@ -104,15 +104,13 @@ namespace KScript.Documents.Text
                     i += 2;
                     continue;
                 }
-                int end = i + 1;
-                while (end < text.Length && char.IsLetter(text[end])) end++;
-                if (end < text.Length && text[end] == '*') end++;
-                string command = text.Substring(i + 1, end - i - 1);
+                int end;
+                string command;
+                ReadCommandName(text, i, out end, out command);
                 if (command == "begin")
                 {
-                    int open = end;
-                    while (open < text.Length && text[open] is ' ' or '\t') open++;
-                    int close = open < text.Length && text[open] == '{' ? text.IndexOf('}', open) : -1;
+                    int open, close;
+                    FindEnvironmentEnd(text, end, out open, out close);
                     if (close < 0)
                     {
                         i = end;
@@ -129,6 +127,21 @@ namespace KScript.Documents.Text
                     yield return (i, end - i, UnknownMessage("\\" + command));
                 i = end;
             }
+        }
+
+        private static void ReadCommandName(string text, int i, out int end, out string command)
+        {
+            end = i + 1;
+            while (end < text.Length && char.IsLetter(text[end])) end++;
+            if (end < text.Length && text[end] == '*') end++;
+            command = text.Substring(i + 1, end - i - 1);
+        }
+
+        private static void FindEnvironmentEnd(string text, int end, out int open, out int close)
+        {
+            open = end;
+            while (open < text.Length && text[open] is ' ' or '\t') open++;
+            close = open < text.Length && text[open] == '{' ? text.IndexOf('}', open) : -1;
         }
 
         private sealed class Reader

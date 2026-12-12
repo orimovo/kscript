@@ -439,16 +439,7 @@ namespace KScript.Docs
             string anchor = method ? MethodAnchor(c) : CommandAnchor(c);
             var sb = new StringBuilder();
             sb.Append($"<section class=\"entry{(c.Deprecated != null ? " deprecated" : "")}\" id=\"{anchor}\"><h3 class=\"sig\"><a class=\"anchor\" href=\"#{anchor}\">#</a>");
-            foreach (Signature s in c.Signatures)
-            {
-                string receiver = method ? $"<span class=\"recv\">{Html.H(c.ReceiverType)}</span>" : string.Empty;
-                string parameters = string.Join(", ", s.Parameters.Select(p => p.Deprecated != null
-                    ? $"<del class=\"param\" title=\"Deprecated\">{Html.H(p.Label)}</del>"
-                    : p.Fields.Count > 0 ? $"<a class=\"param\" href=\"#{anchor}-{Html.Slug(p.Name)}\">{Html.H(p.Label)}</a>"
-                    : $"<span class=\"param\">{Html.H(p.Label)}</span>"));
-                string signature = $"<code>{receiver}{Html.H(c.Prefix)}<span class=\"name\">{Html.H(c.Name)}</span>({parameters})</code>";
-                sb.Append(c.Deprecated != null ? "<del>" + signature + "</del>" : signature);
-            }
+            AppendSignatures(c, method, anchor, sb);
             if (c.Deprecated != null) sb.Append(DeprecatedBadge);
             if (c.ReturnType != null && c.ReturnType != KType.Null) sb.Append($" <span class=\"returns\">→ {TypeLink(c.ReturnType)}</span>");
             if (method && c.Package != "KScript.Core") sb.Append($" <a class=\"badge\" href=\"{PackageSlug(c.Package)}\">{Html.H(c.Package)}</a>");
@@ -462,6 +453,31 @@ namespace KScript.Docs
             // Parameters only get a table when there is more to say than the signature shows: a type, the values
             // allowed, or a description.
             bool detailed = parametersList.Any(p => p.Type != null || p.Fields.Count > 0 || p.Values.Count > 0 || !string.IsNullOrEmpty(p.Description) || p.Deprecated != null);
+            AppendParameterDetails(c, anchor, sb, parametersList, detailed);
+            if (c.Example != null) sb.Append(Example(method ? c.ReceiverType + "->" + c.Name : "@" + c.Name, c.Example, c.Package));
+            sb.Append("</section>");
+
+            string title = method ? $"{c.ReceiverType}->{c.Name}()" : $"@{c.Name}()";
+            Search.Add(new SearchEntry { Title = title, Url = path + "#" + anchor, Section = c.Package, Kind = method ? "method" : "command", Text = Shorten((c.Deprecated != null ? "Deprecated. " : "") + Html.Text(Html.Inline(c.Description))) });
+            return sb.ToString();
+        }
+
+        private static void AppendSignatures(CallableInfo c, bool method, string anchor, StringBuilder sb)
+        {
+            foreach (Signature s in c.Signatures)
+            {
+                string receiver = method ? $"<span class=\"recv\">{Html.H(c.ReceiverType)}</span>" : string.Empty;
+                string parameters = string.Join(", ", s.Parameters.Select(p => p.Deprecated != null
+                    ? $"<del class=\"param\" title=\"Deprecated\">{Html.H(p.Label)}</del>"
+                    : p.Fields.Count > 0 ? $"<a class=\"param\" href=\"#{anchor}-{Html.Slug(p.Name)}\">{Html.H(p.Label)}</a>"
+                    : $"<span class=\"param\">{Html.H(p.Label)}</span>"));
+                string signature = $"<code>{receiver}{Html.H(c.Prefix)}<span class=\"name\">{Html.H(c.Name)}</span>({parameters})</code>";
+                sb.Append(c.Deprecated != null ? "<del>" + signature + "</del>" : signature);
+            }
+        }
+
+        private void AppendParameterDetails(CallableInfo c, string anchor, StringBuilder sb, List<ParameterInfo> parametersList, bool detailed)
+        {
             if (detailed)
             {
                 sb.Append("<div class=\"table\"><table class=\"params\"><thead><tr><th>Parameter</th><th>Takes</th></tr></thead><tbody>");
@@ -475,12 +491,6 @@ namespace KScript.Docs
             {
                 sb.Append($"<p class=\"hint\">Arguments can be named: <code>{Html.H(c.Prefix + c.Name)}({Html.H(string.Join(", ", parametersList.Skip(1).Take(2).Select(p => p.Name + ": …").Prepend("…")))})</code>.</p>");
             }
-            if (c.Example != null) sb.Append(Example(method ? c.ReceiverType + "->" + c.Name : "@" + c.Name, c.Example, c.Package));
-            sb.Append("</section>");
-
-            string title = method ? $"{c.ReceiverType}->{c.Name}()" : $"@{c.Name}()";
-            Search.Add(new SearchEntry { Title = title, Url = path + "#" + anchor, Section = c.Package, Kind = method ? "method" : "command", Text = Shorten((c.Deprecated != null ? "Deprecated. " : "") + Html.Text(Html.Inline(c.Description))) });
-            return sb.ToString();
         }
 
         /// <summary>One row of a callable's parameter table: its name and whether it is required, then what it takes.</summary>
