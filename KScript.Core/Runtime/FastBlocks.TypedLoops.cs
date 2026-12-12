@@ -560,6 +560,7 @@ namespace KScript.Runtime
                 {
                     return FilledTurns(cells, target, range, filled);
                 }
+                if (capacity > list.Capacity) MemoryGuard.Before((long)capacity * IntPtr.Size);
                 list.EnsureCapacity(capacity);
                 if (repeated != null || wholeRange)
                 {
@@ -582,6 +583,7 @@ namespace KScript.Runtime
                 if (owned != null && total - start >= 64 && list.Count <= 1 && (list.Count == 0 || list[0] is double)
                     && (repeated is double || value.PlainArithmetic))
                 {
+                    MemoryGuard.Before((long)capacity * sizeof(double));
                     var numbers = new NumericList(capacity);
                     if (list.Count == 1) numbers.Add((double)list[0]);
                     cells[slot].O = new ScopeVariables.OwnedList(numbers);
@@ -598,7 +600,11 @@ namespace KScript.Runtime
                 ref Cell index = ref cells[loopSlot];
                 bool compact = total - start >= 64 && owned != null && list.Count <= 1 && (list.Count == 0 || list[0] is string)
                     && !interpreter.HasSpawned && interpreter.Options.Debugger == null;
-                if (!compact) list.EnsureCapacity(capacity);
+                if (!compact)
+                {
+                    if (capacity > list.Capacity) MemoryGuard.Before((long)capacity * IntPtr.Size);
+                    list.EnsureCapacity(capacity);
+                }
                 Span<char> buffer = stackalloc char[128];
                 index.O = Number;
                 try
@@ -739,7 +745,12 @@ namespace KScript.Runtime
                     WritableList own when ReferenceEquals(own.Owner, Ownership.Variable) => own,
                     _ => null,
                 };
-                if (list != null) list.EnsureCapacity((int)Math.Min((long)list.Count + more, Interpreter.MaxJoinedItems));
+                if (list != null)
+                {
+                    int size = (int)Math.Min((long)list.Count + more, Interpreter.MaxJoinedItems);
+                    if (size > list.Capacity) MemoryGuard.Before((long)size * IntPtr.Size);
+                    list.EnsureCapacity(size);
+                }
             }
         }
 

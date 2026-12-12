@@ -46,6 +46,7 @@ namespace KScript.Pages
         public void FlushTo(StringBuilder sb)
         {
             if (length == 0) return;
+            MemoryGuard.Before(((long)sb.Length + length) * sizeof(char));
             sb.Append(buffer, 0, length);
             length = 0;
         }
@@ -151,7 +152,9 @@ namespace KScript.Pages
 
         private void Grow(int needed)
         {
-            var bigger = new char[Math.Max(buffer.Length * 2, length + needed)];
+            int size = Math.Max(buffer.Length * 2, checked(length + needed));
+            MemoryGuard.Before((long)size * sizeof(char));
+            var bigger = new char[size];
             Array.Copy(buffer, bigger, length);
             buffer = bigger;
         }

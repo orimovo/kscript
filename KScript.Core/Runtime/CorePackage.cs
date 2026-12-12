@@ -1143,10 +1143,14 @@ namespace KScript.Runtime
                 double end = c.Count > 1 ? c.Num(1) : c.Num(0);
                 double step = c.Num(2, end >= start ? 1 : -1);
                 if (step == 0) throw c.Error("@range() can't have a step of 0.", ErrorTypes.Argument);
-                var list = new List<object>();
+                double count = Math.Ceiling((end - start) / step);
+                if (count > 10_000_000) throw c.Error("The range is too large.", ErrorTypes.Limit);
+                int capacity = count > 0 ? (int)count : 0;
+                MemoryGuard.Before(32L * capacity);
+                var list = new List<object>(capacity);
                 for (double x = start; step > 0 ? x < end : x > end; x += step)
                 {
-                    list.Add(x);
+                    list.Add(Boxes.Of(x));
                     if (list.Count > 10_000_000) throw c.Error("The range is too large.", ErrorTypes.Limit);
                 }
                 return list;

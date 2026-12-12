@@ -84,7 +84,9 @@ namespace KScript.Runtime
             if (string.IsNullOrEmpty(by)) return new List<object>(1) { text.Length == value.Length ? value : text.ToString() };
             // A long text's parts counted first, so the list is made once at its size: grown as it filled, each larger
             // array of a big list is a large object, and making one can start a collection of the whole heap.
-            var items = new List<object>(text.Length < 256 ? 4 : text.Count(by.AsSpan()) + 1);
+            int capacity = text.Length < 256 ? 4 : text.Count(by.AsSpan()) + 1;
+            MemoryGuard.Before((long)capacity * IntPtr.Size);
+            var items = new List<object>(capacity);
             int start = 0, length;
             if (by.Length == 1 && items.Capacity >= 256)
             {
@@ -194,6 +196,7 @@ namespace KScript.Runtime
                 if (items[i] is string part) length += part.Length;
                 else texts = false;
             }
+            MemoryGuard.Before(length * sizeof(char));
             if (texts && length <= int.MaxValue)
             {
                 return string.Create((int)length, (items, separator), static (span, state) =>
@@ -213,10 +216,18 @@ namespace KScript.Runtime
                     }
                 });
             }
+            MemoryGuard.Before((long)count * IntPtr.Size);
             string[] parts = System.Buffers.ArrayPool<string>.Shared.Rent(count);
             try
             {
-                for (int i = 0; i < count; i++) parts[i] = Values.ToStr(items[i]);
+                length = (long)separator.Length * (count - 1);
+                for (int i = 0; i < count; i++)
+                {
+                    parts[i] = Values.ToStr(items[i]);
+                    length += parts[i].Length;
+                    if ((i & 1023) == 1023) MemoryGuard.Before(length * sizeof(char));
+                }
+                MemoryGuard.Before(length * sizeof(char));
                 return string.Join(separator, parts.AsSpan(0, count));
             }
             finally
@@ -355,7 +366,7 @@ namespace KScript.Runtime
         private static string Pad(string text, int width, string with, bool left)
         {
             string fill = Characters(with).FirstOrDefault() ?? " ";
-            string padding = string.Concat(Enumerable.Repeat(fill, Math.Max(0, width - text.Length)));
+            string padding = Values.Repeat(fill, Math.Max(0, width - text.Length));
             return left ? padding + text : text + padding;
         }
 
@@ -455,6 +466,7 @@ namespace KScript.Runtime
             {
                 List<object> items = L(t);
                 ICallable fn = c.Fn(0);
+                MemoryGuard.Before((long)items.Count * IntPtr.Size);
                 var mapped = new List<object>(items.Count);
                 // A plain lambda is made ready once for the whole list, rather than asked the same questions for each item.
                 Lambda.PlainRun run = fn is Lambda lambda ? lambda.StartPlainRun(c.Interpreter) : null;
@@ -912,8 +924,13 @@ namespace KScript.Runtime
             p.Method(s, "index_of", "text, ignore_case?: bool, last?: bool", "Where text first occurs, or with last, where it last occurs; -1 when it doesn't. With ignore_case, upper and lower case match.", KType.Number, (t, c) =>
                 (double)(c.Bool(2) ? S(t).LastIndexOf(c.Str(0), CaseOf(c, 1)) : S(t).IndexOf(c.Str(0), CaseOf(c, 1))));
             p.Method(s, "repeat", "count: number", "The text repeated count times.", s, (t, c) =>
-                (double)Math.Max(0, c.Int(0)) * S(t).Length > 100_000_000 ? throw c.Error($"Repeating the text {c.Int(0)} times would make it too long.", ErrorTypes.Limit)
-                : string.Concat(Enumerable.Repeat(S(t), Math.Max(0, c.Int(0)))));
+            {
+                string text = S(t);
+                int count = Math.Max(0, c.Int(0));
+                long length = (long)count * text.Length;
+                if (length > 100_000_000) throw c.Error($"Repeating the text {count} times would make it too long.", ErrorTypes.Limit);
+                return Values.Repeat(text, count);
+            });
             p.Method(s, "reverse", "", "The text backwards.", s, (t, c) => string.Concat(Characters(S(t)).AsEnumerable().Reverse()));
             p.Method(s, "first", "", "The first character.", s, (t, c) => Characters(S(t)).FirstOrDefault() ?? string.Empty);
             p.Method(s, "last", "", "The last character.", s, (t, c) => Characters(S(t)).LastOrDefault() ?? string.Empty);
