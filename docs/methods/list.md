@@ -15,7 +15,7 @@ Methods that take a function call it once for each item. The function gets the i
 
 **Find out about a list:** [count](#-count) · [count_of](#-count_of) · [is_empty](#-is_empty) · [contains](#-contains) · [index_of](#-index_of) · [any](#-any) · [all](#-all)
 
-**Take items out:** [first](#-first) · [last](#-last) · [at](#-at) · [find](#-find) · [max](#-max) · [min](#-min) · [take](#-take) · [skip](#-skip) · [slice](#-slice) · [take_while](#-take_while) · [skip_while](#-skip_while) · [pluck](#-pluck)
+**Take items out:** [first](#-first) · [last](#-last) · [at](#-at) · [find](#-find) · [max](#-max) · [min](#-min) · [eager](#-eager) · [lazy](#-lazy) · [take](#-take) · [skip](#-skip) · [slice](#-slice) · [take_while](#-take_while) · [skip_while](#-skip_while) · [pluck](#-pluck)
 
 **Keep some items:** [filter](#-filter) · [reject](#-reject) · [only](#-only) · [without](#-without) · [partition](#-partition) · [unique](#-unique) · [difference](#-difference) · [intersect](#-intersect) · [union](#-union)
 
@@ -132,7 +132,7 @@ $pair = $prices->combinations(2)->find(fn(two) => $two->sum() == 65)
 echo $pair   // [40, 25] because 15 + 40, 15 + 25 and 15 + 60 aren't 65, but 40 + 25 is
 ```
 
-The number of picks grows fast, so past a million lists it stops with a Limit error rather than run out of memory.
+An immediate search can stop at the first match. Building the full list is limited to a million picks.
 
 A function with one parameter per picked item gets them one by one, at any size: `$prices->combinations(2)->count_of(fn(cheaper, dearer) => $cheaper + $dearer > 70)` gets each pair as `cheaper` and `dearer`, and `->combinations(3)` fills `fn(first, second, third)`. It then doesn't get the index.
 
@@ -231,6 +231,15 @@ echo $same   // ['wash', 'dry', 'fold'] because ->each() gives back the list it 
 ```
 
 To run statements for each item, such as `echo`, write a `for` loop: `for task at index in $tasks { echo "{ $index + 1 }. { $task }" }`.
+
+
+## ->eager()
+
+`->eager()` forces the next list operation to run in full, even before a search. Follow it with `->lazy()` to start reading items on demand again.
+
+```kscript
+echo [3, 6, 9]->eager()->lazy()->first()   // 3 because the list starts with 3
+```
 
 
 ## ->filter()
@@ -377,6 +386,17 @@ echo $visits->last()                        // '2026-12-01' because the visits a
 ```
 
 
+## ->lazy()
+
+`->lazy()` starts a sequence that reads the list as you ask for items. Put it before a filter or a map to stop work as soon as you have enough results.
+
+```kscript
+$prices = [15, 40, 25, 60]
+$pairs = $prices->lazy()->combinations(2)
+echo $pairs->find(fn(a, b) => $a + $b == 55)   // [15, 40] because the first pair adds up to 55
+```
+
+
 ## ->map()
 
 `->map(fn(item, index?))` gives a new list with the function's answer for each item, in the same order. Use it to turn every item into something else: prices into prices with tax, records into their names, words into capitals:
@@ -470,7 +490,7 @@ echo $drinks->permutations(2)->first()    // ['tea', 'milk'] because orderings c
 echo ['tea', 'milk']->permutations()      // [['tea', 'milk'], ['milk', 'tea']]
 ```
 
-Past a million orderings it stops with a Limit error.
+An immediate search can stop at the first match. Building the full list is limited to a million picks.
 
 
 ## ->pluck()
