@@ -389,40 +389,12 @@ namespace KScript.Pages
                 throw;
             }
             CheckInputs(nodes, scope, state);
-            if (state.Companion != null || state.Loaded != null)
-            {
-                var props = new ScriptMap(state.Inputs ?? new ScriptMap(), StringComparer.Ordinal);
-                var exports = scope.Child();
-                if (state.Companion != null) state.Ctx.Runtime.ImportCompanion(state.Module, state.Companion, exports);
-                object data = exports.HasOwnFunction("load") && exports.TryGetFunction("load", out object hook, includeMethods: false) && hook is ICallable load
-                    ? state.Ctx.Runtime.Call(load, props, exports, state.Module)
-                    : null;
-                scope = exports.Child();
-                scope.Declare("props", props);
-                scope.Declare("data", data);
-                state.Loaded?.Invoke(data);
-            }
+            scope = RunCompanion(state, scope);
 
             // <import> elements at the top of the file run first, so everything in the file can use them.
             // Plain loops: this runs for every page drawn, and LINQ over the nodes cost more than drawing a small one.
             state.Imports = null;
-            PageElement explicitRoot = null;
-            foreach (PageNode node in nodes)
-            {
-                if (node is not PageElement import) continue;
-                explicitRoot ??= import;
-                if (import.Name != "import") continue;
-                (state.Imports ??= new HashSet<PageElement>(ReferenceEqualityComparer.Instance)).Add(import);
-                try
-                {
-                    state.Ctx.Runtime.Import(state.Module, import, scope, state.Ctx, state.File);
-                }
-                catch (PageException ex)
-                {
-                    ex.Location ??= $"{state.File}:{import.Line}";
-                    throw;
-                }
-            }
+            PageElement explicitRoot = RunImports(state, scope, nodes);
 
             // Room for what the file made last time: the page is then written without growing the builder. The
             // thread's spare builder is taken when there is one (a component drawn inside this page makes its own),
@@ -433,8 +405,7 @@ namespace KScript.Pages
             try
             {
                 PageText style = string.IsNullOrWhiteSpace(css) ? null : new PageText { Raw = true, Text = "<style>" + css + "</style>" };
-                if (component != null && classFields?.Count > 0 && explicitRoot?.Name == "live" &&
-                    nodes.All(n => n == explicitRoot || n is PageText t && string.IsNullOrWhiteSpace(t.Text)))
+                if (component != null && classFields?.Count > 0 && IsLiveRoot(nodes, explicitRoot))
                 {
                     if (style != null)
                     {
@@ -468,6 +439,59 @@ namespace KScript.Pages
                     spareBuilder = sb;
                 }
             }
+        }
+
+        private static bool IsLiveRoot(List<PageNode> nodes, PageElement root)
+        {
+            if (root?.Name != "live") return false;
+            foreach (PageNode node in nodes)
+            {
+                if (node == root) continue;
+                if (node is not PageText text || !string.IsNullOrWhiteSpace(text.Text)) return false;
+            }
+            return true;
+        }
+
+        private static Scope RunCompanion(RenderState state, Scope scope)
+        {
+            if (state.Companion != null || state.Loaded != null)
+            {
+                var props = new ScriptMap(state.Inputs ?? new ScriptMap(), StringComparer.Ordinal);
+                var exports = scope.Child();
+                if (state.Companion != null) state.Ctx.Runtime.ImportCompanion(state.Module, state.Companion, exports);
+                object data = exports.HasOwnFunction("load") && exports.TryGetFunction("load", out object hook, includeMethods: false) && hook is ICallable load
+                    ? state.Ctx.Runtime.Call(load, props, exports, state.Module)
+                    : null;
+                scope = exports.Child();
+                scope.Declare("props", props);
+                scope.Declare("data", data);
+                state.Loaded?.Invoke(data);
+            }
+
+            return scope;
+        }
+
+        private static PageElement RunImports(RenderState state, Scope scope, List<PageNode> nodes)
+        {
+            PageElement explicitRoot = null;
+            foreach (PageNode node in nodes)
+            {
+                if (node is not PageElement import) continue;
+                explicitRoot ??= import;
+                if (import.Name != "import") continue;
+                (state.Imports ??= new HashSet<PageElement>(ReferenceEqualityComparer.Instance)).Add(import);
+                try
+                {
+                    state.Ctx.Runtime.Import(state.Module, import, scope, state.Ctx, state.File);
+                }
+                catch (PageException ex)
+                {
+                    ex.Location ??= $"{state.File}:{import.Line}";
+                    throw;
+                }
+            }
+
+            return explicitRoot;
         }
 
         [ThreadStatic] private static StringBuilder spareBuilder;
@@ -528,20 +552,7 @@ namespace KScript.Pages
                 {
                     if (node is PageText text)
                     {
-                        string t = text.Text;
-                        if (state.SwallowNewline)
-                        {
-                            state.SwallowNewline = false;
-                            int nl = t.IndexOf('\n');
-                            if (nl >= 0 && t.Substring(0, nl).Trim().Length == 0) t = t.Substring(nl + 1);
-                        }
-                        if (text.Raw) sb.Append(t);
-                        else
-                        {
-                            if (t.IndexOf('{') < 0 && t.IndexOf('}') < 0) sb.Append(t);
-                            else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscaper);
-                            if (text.Text.Trim().Length > 0) chainMatched = null;
-                        }
+                        chainMatched = RenderTextNode(scope, sb, state, chainMatched, text);
                         continue;
                     }
 
@@ -595,6 +606,26 @@ namespace KScript.Pages
                     throw new PageException(ex.Message, ex) { Location = $"{state.File}:{node.Line}" };
                 }
             }
+        }
+
+        private static bool? RenderTextNode(Scope scope, StringBuilder sb, RenderState state, bool? chainMatched, PageText text)
+        {
+            string t = text.Text;
+            if (state.SwallowNewline)
+            {
+                state.SwallowNewline = false;
+                int nl = t.IndexOf('\n');
+                if (nl >= 0 && t.Substring(0, nl).Trim().Length == 0) t = t.Substring(nl + 1);
+            }
+            if (text.Raw) sb.Append(t);
+            else
+            {
+                if (t.IndexOf('{') < 0 && t.IndexOf('}') < 0) sb.Append(t);
+                else state.Ctx.Runtime.InterpolateInto(sb, t, scope, state.Module, state.Markdown ? PageMarkdown.Escape : Values.HtmlEscaper);
+                if (text.Text.Trim().Length > 0) chainMatched = null;
+            }
+
+            return chainMatched;
         }
 
         private static bool Test(PageElement el, Scope scope, RenderState state)
@@ -904,45 +935,7 @@ namespace KScript.Pages
                 if (!loopVariable && at == null && !state.Markdown && !state.SwallowNewline && PlanForChildren(el) is PagePlan body)
                 {
                     // A body of plain HTML and text: nothing in it can keep the scope, so one does for every item.
-                    var bodyScope = scope.Child();
-                    Interpreter interpreter = state.Ctx.Runtime.Interpreter;
-                    // A row that reads only the item's fields is filled straight from each plain map item.
-                    Row row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
-                    if (row == null)
-                    {
-                        for (int i = 0; i < plain.Count; i++)
-                        {
-                            bodyScope.Declare(name, plain[i]);
-                            RenderPlan(body, bodyScope, sb, state, name, plain[i]);
-                        }
-                        return plain.Count > 0;
-                    }
-                    // The rows go into one buffer and then into the page at once (see RowWriter).
-                    RowWriter rows = RowWriter.Take();
-                    try
-                    {
-                        for (int i = 0; i < plain.Count; i++)
-                        {
-                            if (plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
-                            {
-                                // The steps reading the row counts, as rendering its plan would.
-                                interpreter.Step(row.Steps);
-                                rows.Row(row, map);
-                                // A long loop is copied across in pieces, so the buffer stays small.
-                                if (rows.Length > RowWriter.FlushAt) rows.FlushTo(sb);
-                                continue;
-                            }
-                            rows.FlushTo(sb);
-                            bodyScope.Declare(name, plain[i]);
-                            RenderPlan(body, bodyScope, sb, state, name, plain[i]);
-                        }
-                        rows.FlushTo(sb);
-                    }
-                    finally
-                    {
-                        RowWriter.Give(rows);
-                    }
-                    return plain.Count > 0;
+                    return RenderPlainItems(scope, sb, state, plain, name, body);
                 }
                 for (int i = 0; i < plain.Count; i++)
                 {
@@ -954,18 +947,9 @@ namespace KScript.Pages
                 }
                 return plain.Count > 0;
             }
-            IEnumerable<(object item, object key)> items = source switch
-            {
-                null => Enumerable.Empty<(object, object)>(),
-                List<object> list => list.Select(x => (x, (object)null)),
-                ScriptMap map => map.Select(kv => (names.Length > 1 ? kv.Value : new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)),
-                double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)),
-                string s => s.Select(ch => ((object)ch.ToString(), (object)null)),
-                _ => throw new PageException($"<for> can't loop over {Values.Describe(source)}."),
-            };
 
             int index = 0;
-            foreach (var (item, key) in items)
+            foreach (var (item, key) in LoopItems(source, names.Length > 1))
             {
                 var iter = scope.Child();
                 if (names.Length > 1 && key != null)
@@ -983,6 +967,63 @@ namespace KScript.Pages
                 index++;
             }
             return index > 0;
+        }
+
+        private static IEnumerable<(object item, object key)> LoopItems(object source, bool unpackMap)
+        {
+            return source switch
+            {
+                null => Enumerable.Empty<(object, object)>(),
+                List<object> list => list.Select(x => (x, (object)null)),
+                ScriptMap map when unpackMap => map.Select(kv => (kv.Value, (object)kv.Key)),
+                ScriptMap map => map.Select(kv => ((object)new ScriptMap { ["key"] = kv.Key, ["value"] = kv.Value }, (object)kv.Key)),
+                double n => Enumerable.Range(0, Math.Max(0, (int)n)).Select(x => ((object)(double)x, (object)null)),
+                string s => s.Select(ch => ((object)ch.ToString(), (object)null)),
+                _ => throw new PageException($"<for> can't loop over {Values.Describe(source)}."),
+            };
+        }
+
+        private static bool RenderPlainItems(Scope scope, StringBuilder sb, RenderState state, List<object> plain, string name, PagePlan body)
+        {
+            var bodyScope = scope.Child();
+            Interpreter interpreter = state.Ctx.Runtime.Interpreter;
+            // A row that reads only the item's fields is filled straight from each plain map item.
+            Row row = interpreter.Options.Debugger == null ? body.RowFor(name, state.Ctx.Runtime, state.Module) : null;
+            if (row == null)
+            {
+                for (int i = 0; i < plain.Count; i++)
+                {
+                    bodyScope.Declare(name, plain[i]);
+                    RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                }
+                return plain.Count > 0;
+            }
+            // The rows go into one buffer and then into the page at once (see RowWriter).
+            RowWriter rows = RowWriter.Take();
+            try
+            {
+                for (int i = 0; i < plain.Count; i++)
+                {
+                    if (plain[i] is ScriptMap map && map.GetType() == typeof(ScriptMap))
+                    {
+                        // The steps reading the row counts, as rendering its plan would.
+                        interpreter.Step(row.Steps);
+                        rows.Row(row, map);
+                        // A long loop is copied across in pieces, so the buffer stays small.
+                        if (rows.Length > RowWriter.FlushAt) rows.FlushTo(sb);
+                        continue;
+                    }
+                    rows.FlushTo(sb);
+                    bodyScope.Declare(name, plain[i]);
+                    RenderPlan(body, bodyScope, sb, state, name, plain[i]);
+                }
+                rows.FlushTo(sb);
+            }
+            finally
+            {
+                RowWriter.Give(rows);
+            }
+            return plain.Count > 0;
         }
 
         private static void RenderMatch(PageElement el, Scope scope, StringBuilder sb, RenderState state)

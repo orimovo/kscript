@@ -491,26 +491,7 @@ namespace KScript.Pages
 
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = site.Root });
             builder.Logging.ClearProviders();
-            builder.WebHost.UseKestrel(o =>
-            {
-                o.AddServerHeader = false;
-                if (host == "localhost") o.ListenLocalhost(port);
-                else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port);
-                if (site.Https is ServeHttps https)
-                {
-                    // The same certificate, chain and ALPN as the lean server's, for tests that compare the two.
-                    void Tls(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions listen)
-                    {
-                        listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
-                        listen.UseHttps(new Microsoft.AspNetCore.Server.Kestrel.Https.TlsHandshakeCallbackOptions
-                        {
-                            OnConnection = _ => ValueTask.FromResult(https.Certificates.Options),
-                        });
-                    }
-                    if (host == "localhost") o.ListenLocalhost(https.Port, Tls);
-                    else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), https.Port, Tls);
-                }
-            });
+            builder.WebHost.UseKestrel(o => ConfigureListeners(site, port, host, o));
             // kscript serve's own HTTP/1.1 server answers in Kestrel's place (see LeanServer); Kestrel stays for tests
             // that compare the two.
             if (!UseKestrel) builder.Services.AddSingleton<Microsoft.AspNetCore.Hosting.Server.IServer>(new LeanServer(host, port, site.Https));
@@ -523,24 +504,43 @@ namespace KScript.Pages
 
             using var errors = ServerErrors.For(site, log);
             ServeHttps redirect = site.Https?.Redirect == true ? site.Https : null;
-            app.Run(async http =>
+            var pipeline = new RequestPipeline(site, app, handler, types, redirect, reload, errors, log, batched, requests);
+            app.Run(pipeline.DispatchAsync);
+
+            string url = host == "localhost" ? $"http://localhost:{port}" : $"http://{host}:{port}";
+            string secureUrl = site.Https == null ? null : host == "localhost" ? $"https://localhost:{site.Https.Port}" : $"https://{host}:{site.Https.Port}";
+            try
+            {
+                await app.StartAsync(stop);
+                // Only once the port is taken: a server that could not start never says it is serving.
+                LogStartup(site, onStarted, cli, url, secureUrl);
+                onStarted?.Invoke(url);
+                await app.WaitForShutdownAsync(stop);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                // Stopped (Ctrl+C) while the server was still starting: that is a normal stop, not an error.
+            }
+            await app.StopAsync();
+            return 0;
+        }
+
+        // The delegate keeps these services for the lifetime of the server, shared by all requests.
+        private sealed class RequestPipeline(PageSite site, WebApplication app, Func<HttpRequest, Task<PageResult>> handler,
+            FileExtensionContentTypeProvider types, ServeHttps redirect, BrowserReload reload, ServerErrors errors,
+            TextWriter log, BatchedLog batched, CliOutput requests)
+        {
+            public Task DispatchAsync(HttpContext http)
             {
                 // A load balancer's or a container's check that the server is up: answered before anything else.
                 if (http.Request.Path.Value == HealthPath)
-                {
-                    await AnswerHealthAsync(http.Response);
-                    return;
-                }
-                if (redirect != null && !http.Request.IsHttps
-                    && !http.Request.Path.StartsWithSegments("/.well-known/acme-challenge", StringComparison.Ordinal))
-                {
-                    // serve.https.redirect: plain HTTP only points the way to HTTPS, apart from the answers to a
-                    // certificate authority's challenges, which it asks for over plain HTTP.
-                    http.Response.StatusCode = 308;
-                    http.Response.Headers.Location = redirect.RedirectTarget(http.Request.Host.Value, http.Request.PathBase, http.Request.Path, http.Request.QueryString.Value);
-                    http.Response.ContentLength = 0;
-                    return;
-                }
+                    return AnswerHealthAsync(http.Response);
+                if (redirect != null && TryRedirect(http, redirect)) return Task.CompletedTask;
+                return ProcessRequestAsync(http);
+            }
+
+            private async Task ProcessRequestAsync(HttpContext http)
+            {
                 if (reload != null && await reload.TryHandleAsync(http, app.Lifetime.ApplicationStopping)) return;
                 var liveStream = LiveActionStream.Negotiate(http, site.ServerHeader);
                 string revision = reload?.Revision;
@@ -567,12 +567,12 @@ namespace KScript.Pages
                     var late = new PageException(deadline.Message);
                     result = TimedOut(deadline, !site.HideErrorDetails);
                     result.Failure = late;
-                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", late);
+                    LogFailure(log, http, late);
                 }
                 catch (Exception ex)
                 {
                     result = ErrorPage(ex, !site.HideErrorDetails);
-                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", ex);
+                    LogFailure(log, http, ex);
                 }
 
                 // A WebSocket the route accepted: the connection is the socket's now, without the request's time limit.
@@ -585,45 +585,14 @@ namespace KScript.Pages
                     return;
                 }
 
-                // A status or header the server can't send is the page's mistake: say so, instead of an empty 500.
-                if (liveStream?.Started != true && ResponseProblem(result) is string problem)
-                {
-                    var unsendable = new PageException(problem);
-                    result = ErrorPage(unsendable, !site.HideErrorDetails);
-                    if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", unsendable);
-                }
-
-                if (result.Failure != null)
-                {
-                    // The log providers hear about it (a webhook, Sentry, mail), away from this request.
-                    errors?.Report(result.Failure, http.Request.Method, http.Request.Path.Value, result.Status);
-                    // In production a page that failed shows the site's own _500.html, when it has one.
-                    if (site.HideErrorDetails && result.Status == 500 && liveStream?.Started != true
-                        && result.ContentType.StartsWith("text/html", StringComparison.Ordinal))
-                        result = await ServerErrorPageAsync(site, http.Request, log) ?? result;
-                }
+                result = ValidateResponse(site, log, http, liveStream, result);
+                if (ReportFailure(site, http, errors, liveStream, result))
+                    result = await ServerErrorPageAsync(site, http.Request, log) ?? result;
 
                 try
                 {
                     if (liveStream?.Started == true) await liveStream.FinishAsync(result);
-                    else
-                    {
-                        if (revision != null) BrowserReload.Inject(result, http.Request, revision);
-                        http.Response.StatusCode = result.Status;
-                        if (site.ServerHeader != null) http.Response.Headers.Server = site.ServerHeader;
-                        site.WriteHeaders(result, http.Response.Headers);
-                        foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
-                        if (result.Status != 304 && !(result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
-                        {
-                            http.Response.ContentType = result.ContentType;
-                            if (result.FilePath != null)
-                                await http.Response.SendFileAsync(result.FilePath);
-                            else if (result.BodyBytes is byte[] bytes)
-                                await http.Response.Body.WriteAsync(bytes, http.RequestAborted);
-                            else
-                                await WriteTextAsync(http.Response, result.Body);
-                        }
-                    }
+                    else await WriteResponseAsync(site, http, result, revision);
                 }
                 catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { return; }
 
@@ -631,42 +600,111 @@ namespace KScript.Pages
                 timings?.Detached(KScript.Runtime.Timing.TimingKind.Request, $"{http.Request.Method} {http.Request.Path}",
                     result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), timedFrom);
 
-                if (requests != null)
-                {
-                    long took = (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds);
-                    LogEnded(batched, requests, http.Request, took, result.Status);
-                }
-            });
+                LogRequest(http, batched, requests, started, result);
+            }
+        }
 
-            string url = host == "localhost" ? $"http://localhost:{port}" : $"http://{host}:{port}";
-            string secureUrl = site.Https == null ? null : host == "localhost" ? $"https://localhost:{site.Https.Port}" : $"https://{host}:{site.Https.Port}";
-            try
+        private static bool TryRedirect(HttpContext http, ServeHttps redirect)
+        {
+            if (http.Request.IsHttps || http.Request.Path.StartsWithSegments("/.well-known/acme-challenge", StringComparison.Ordinal))
+                return false;
+            // serve.https.redirect: plain HTTP only points the way to HTTPS, apart from the answers to a
+            // certificate authority's challenges, which it asks for over plain HTTP.
+            http.Response.StatusCode = 308;
+            http.Response.Headers.Location = redirect.RedirectTarget(http.Request.Host.Value, http.Request.PathBase, http.Request.Path, http.Request.QueryString.Value);
+            http.Response.ContentLength = 0;
+            return true;
+        }
+
+        private static void LogFailure(TextWriter log, HttpContext http, Exception ex)
+        {
+            if (log != null) KScript.Runtime.ErrorReport.Write(log, $"{http.Request.Method} {http.Request.Path} failed.", ex);
+        }
+
+        private static PageResult ValidateResponse(PageSite site, TextWriter log, HttpContext http, LiveActionStream liveStream, PageResult result)
+        {
+            // A status or header the server can't send is the page's mistake: say so, instead of an empty 500.
+            if (liveStream?.Started != true && ResponseProblem(result) is string problem)
             {
-                await app.StartAsync(stop);
-                // Only once the port is taken: a server that could not start never says it is serving.
-                if (onStarted == null && cli != null)
+                var unsendable = new PageException(problem);
+                result = ErrorPage(unsendable, !site.HideErrorDetails);
+                LogFailure(log, http, unsendable);
+            }
+            return result;
+        }
+
+        private static ValueTask WriteResponseAsync(PageSite site, HttpContext http, PageResult result, string revision)
+        {
+            if (revision != null) BrowserReload.Inject(result, http.Request, revision);
+            http.Response.StatusCode = result.Status;
+            if (site.ServerHeader != null) http.Response.Headers.Server = site.ServerHeader;
+            site.WriteHeaders(result, http.Response.Headers);
+            foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
+            if (result.Status == 304 || (result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
+                return default;
+
+            http.Response.ContentType = result.ContentType;
+            if (result.FilePath != null) return new ValueTask(http.Response.SendFileAsync(result.FilePath));
+            if (result.BodyBytes is byte[] bytes) return http.Response.Body.WriteAsync(bytes, http.RequestAborted);
+            return new ValueTask(WriteTextAsync(http.Response, result.Body));
+        }
+
+        private static void ConfigureListeners(PageSite site, int port, string host, Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions o)
+        {
+            o.AddServerHeader = false;
+            if (host == "localhost") o.ListenLocalhost(port);
+            else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), port);
+            if (site.Https is ServeHttps https)
+            {
+                // The same certificate, chain and ALPN as the lean server's, for tests that compare the two.
+                void Tls(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions listen)
                 {
-                    cli.NewLine();
-                    cli.Info(secureUrl == null ? $"Serving [{site.Root}] on [{url}]." : $"Serving [{site.Root}] on [{url}] and [{secureUrl}].");
-                    if (site.Https is ServeHttps https)
-                        cli.Comment(https.Certificates.Development
-                            ? "  HTTPS uses a development certificate for localhost: browsers warn about it until you trust it, or name your own with serve.https.cert."
-                            : https.Certificates.Waiting
-                            ? $"  HTTPS waits for a provider to write {https.Certificates.CertFile}; a stand-in certificate answers until then."
-                            : $"  HTTPS certificate: {HttpsCertificates.Describe(https.Certificates.Certificate)}{(https.Redirect ? "; plain HTTP redirects to it" : string.Empty)}.");
-                    cli.NewLine();
-                    cli.Comment("  Press Ctrl+C to stop the server");
-                    cli.NewLine();
+                    listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+                    listen.UseHttps(new Microsoft.AspNetCore.Server.Kestrel.Https.TlsHandshakeCallbackOptions
+                    {
+                        OnConnection = _ => ValueTask.FromResult(https.Certificates.Options),
+                    });
                 }
-                onStarted?.Invoke(url);
-                await app.WaitForShutdownAsync(stop);
+                if (host == "localhost") o.ListenLocalhost(https.Port, Tls);
+                else o.Listen(IPAddress.Parse(host == "*" ? "0.0.0.0" : host), https.Port, Tls);
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        }
+
+        private static bool ReportFailure(PageSite site, HttpContext http, ServerErrors errors, LiveActionStream liveStream, PageResult result)
+        {
+            if (result.Failure == null) return false;
+            // The log providers hear about it (a webhook, Sentry, mail), away from this request.
+            errors?.Report(result.Failure, http.Request.Method, http.Request.Path.Value, result.Status);
+            // In production a page that failed shows the site's own _500.html, when it has one.
+            return site.HideErrorDetails && result.Status == 500 && liveStream?.Started != true
+                && result.ContentType.StartsWith("text/html", StringComparison.Ordinal);
+        }
+
+        private static void LogRequest(HttpContext http, BatchedLog batched, CliOutput requests, DateTime started, PageResult result)
+        {
+            if (requests != null)
             {
-                // Stopped (Ctrl+C) while the server was still starting: that is a normal stop, not an error.
+                long took = (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds);
+                LogEnded(batched, requests, http.Request, took, result.Status);
             }
-            await app.StopAsync();
-            return 0;
+        }
+
+        private static void LogStartup(PageSite site, Action<string> onStarted, CliOutput cli, string url, string secureUrl)
+        {
+            if (onStarted == null && cli != null)
+            {
+                cli.NewLine();
+                cli.Info(secureUrl == null ? $"Serving [{site.Root}] on [{url}]." : $"Serving [{site.Root}] on [{url}] and [{secureUrl}].");
+                if (site.Https is ServeHttps https)
+                    cli.Comment(https.Certificates.Development
+                        ? "  HTTPS uses a development certificate for localhost: browsers warn about it until you trust it, or name your own with serve.https.cert."
+                        : https.Certificates.Waiting
+                        ? $"  HTTPS waits for a provider to write {https.Certificates.CertFile}; a stand-in certificate answers until then."
+                        : $"  HTTPS certificate: {HttpsCertificates.Describe(https.Certificates.Certificate)}{(https.Redirect ? "; plain HTTP redirects to it" : string.Empty)}.");
+                cli.NewLine();
+                cli.Comment("  Press Ctrl+C to stop the server");
+                cli.NewLine();
+            }
         }
 
         /// <summary>
@@ -833,69 +871,79 @@ namespace KScript.Pages
             switch (route.Kind)
             {
                 case PageRoute.RouteKind.Static:
-                {
-                    string full = Path.Combine(route.Folder ?? site.Root, route.File);
-                    if (!types.TryGetContentType(full, out string contentType)) contentType = "application/octet-stream";
-                    return StaticFile(request, full, contentType);
-                }
+                    {
+                        string full = Path.Combine(route.Folder ?? site.Root, route.File);
+                        if (!types.TryGetContentType(full, out string contentType)) contentType = "application/octet-stream";
+                        return StaticFile(request, full, contentType);
+                    }
 
                 case PageRoute.RouteKind.Stylesheet:
-                {
-                    try
-                    {
-                        string css = KScript.Style.Stylesheets.Compile(Path.Combine(site.Root, route.File), null, h =>
-                        {
-                            h.FileRoot = site.Root;
-                            h.FileRootName = "the site folder";
-                            h.CanWriteFiles = false;
-                        });
-                        return new PageResult { ContentType = "text/css; charset=utf-8", Body = css };
-                    }
-                    catch (KScript.Runtime.KScriptException ex)
-                    {
-                        // The browser ignores a broken stylesheet, so the error goes into it as a comment too.
-                        if (site.HideErrorDetails) throw;
-                        return new PageResult { Status = 500, ContentType = "text/css; charset=utf-8", Body = $"/* {KScript.Runtime.ErrorReport.Format(ex).Replace("*/", "* /")} */" };
-                    }
-                }
+                    return RenderStylesheet(site, route);
 
                 case PageRoute.RouteKind.Page:
-                {
-                    var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
-                    if (error != null) return error;
-                    if (route.Locale != null) built[RequestFields.Locale.Name] = route.Locale;
-                    PageResult rendered = site.RenderPage == null
-                        ? PageRenderer.RenderFile(new PageContext(site.Root, built) { StartupConfig = site.StartupConfig }, route.File, route.Params)
-                        : site.RenderPage(route, built);
-                    // A page that started a session (KScript.Auth's @csrf_field(), say) sends its cookie.
-                    rendered.Cookies.AddRange(KScript.Runtime.RequestHooks.Finish(built));
-                    return rendered;
-                }
-
-                default:
-                {
-                    string notFound = Path.Combine(site.Root, PageSite.NotFoundFile);
-                    if (File.Exists(notFound))
                     {
                         var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
                         if (error != null) return error;
-                        if (site.RenderPage == null)
-                        {
-                            var ctx = new PageContext(site.Root, built) { StartupConfig = site.StartupConfig };
-                            var page = PageRenderer.RenderFile(ctx, PageSite.NotFoundFile);
-                            page.Status = 404;
-                            return page;
-                        }
-                        PageResult rendered = site.RenderPage(new PageRoute { Kind = PageRoute.RouteKind.Page, File = PageSite.NotFoundFile }, built);
-                        // The page itself is a 404. A live block's redraw (or its "expired" answer) keeps its own status.
-                        if (!live && rendered.Status == 200) rendered.Status = 404;
+                        if (route.Locale != null) built[RequestFields.Locale.Name] = route.Locale;
+                        PageResult rendered = site.RenderPage == null
+                            ? PageRenderer.RenderFile(new PageContext(site.Root, built) { StartupConfig = site.StartupConfig }, route.File, route.Params)
+                            : site.RenderPage(route, built);
+                        // A page that started a session (KScript.Auth's @csrf_field(), say) sends its cookie.
                         rendered.Cookies.AddRange(KScript.Runtime.RequestHooks.Finish(built));
                         return rendered;
                     }
-                    return new PageResult { Status = 404, Body = $"<!doctype html><title>Not found</title><h1>Not found</h1><p>{KScript.Runtime.Values.HtmlEscape(request.Path.Value)}</p>" };
-                }
+
+                default:
+                    {
+                        string notFound = Path.Combine(site.Root, PageSite.NotFoundFile);
+                        if (File.Exists(notFound))
+                        {
+                            var (built, error) = await ReadPageRequestAsync(request, live, site.UploadLimit, site.BodyLimit);
+                            if (error != null) return error;
+                            return RenderNotFound(site, built, live);
+                        }
+                        return new PageResult { Status = 404, Body = $"<!doctype html><title>Not found</title><h1>Not found</h1><p>{KScript.Runtime.Values.HtmlEscape(request.Path.Value)}</p>" };
+                    }
             }
         }
+
+        private static PageResult RenderStylesheet(PageSite site, PageRoute route)
+        {
+            try
+            {
+                string css = KScript.Style.Stylesheets.Compile(Path.Combine(site.Root, route.File), null, h =>
+                {
+                    h.FileRoot = site.Root;
+                    h.FileRootName = "the site folder";
+                    h.CanWriteFiles = false;
+                });
+                return new PageResult { ContentType = "text/css; charset=utf-8", Body = css };
+            }
+            catch (KScript.Runtime.KScriptException ex)
+            {
+                // The browser ignores a broken stylesheet, so the error goes into it as a comment too.
+                if (site.HideErrorDetails) throw;
+                return new PageResult { Status = 500, ContentType = "text/css; charset=utf-8", Body = $"/* {KScript.Runtime.ErrorReport.Format(ex).Replace("*/", "* /")} */" };
+            }
+        }
+
+        private static PageResult RenderNotFound(PageSite site, ScriptMap built, bool live)
+        {
+            if (site.RenderPage == null)
+            {
+                var ctx = new PageContext(site.Root, built) { StartupConfig = site.StartupConfig };
+                var page = PageRenderer.RenderFile(ctx, PageSite.NotFoundFile);
+                page.Status = 404;
+                return page;
+            }
+            PageResult rendered = site.RenderPage(new PageRoute { Kind = PageRoute.RouteKind.Page, File = PageSite.NotFoundFile }, built);
+            // The page itself is a 404. A live block's redraw (or its "expired" answer) keeps its own status.
+            if (!live && rendered.Status == 200) rendered.Status = 404;
+            rendered.Cookies.AddRange(KScript.Runtime.RequestHooks.Finish(built));
+            return rendered;
+        }
+
+
 
         /// <summary>Re-renders one &lt;live&gt; block after a browser event.</summary>
         public static PageResult HandleLive(PageSite site, string json, ScriptMap request)
