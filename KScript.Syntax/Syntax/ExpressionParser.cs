@@ -666,122 +666,20 @@ namespace KScript.Syntax
 
                 if (t.Is("->") || t.Is("?->"))
                 {
-                    bool nullSafe = t.Is("?->");
-                    Token bang = Peek(1);
-                    bool negate = bang.Is("!") && bang.Span.Start == t.Span.End;
-                    Token name = Peek(negate ? 2 : 1);
-                    int nameStart = negate ? bang.Span.End : t.Span.End;
-                    if (textMode && !(name.Kind == TokenKind.Identifier && name.Span.Start == nameStart))
-                    {
-                        return node;
-                    }
-                    Advance();
-                    if (negate) Advance();
-                    if (name.Kind != TokenKind.Identifier)
-                    {
-                        Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a method name after '{t.Text}'.");
-                        // $names->‸($key, 1) while the name is being written: its arguments are still read, so the
-                        // names in them and around them stay known.
-                        if (name.Is("(") && name.Span.Start == nameStart)
-                        {
-                            ArgumentList pending = ParseArguments();
-                            node = new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, ArgumentList = pending, Span = TextSpan.FromBounds(node.Span.Start, pending.Span.End) };
-                            continue;
-                        }
-                        return new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
-                    }
-                    Advance();
-                    ArgumentList args = null;
-                    if (Peek().Is("("))
-                    {
-                        args = ParseArguments();
-                    }
-                    else
-                    {
-                        Error(name.Span, $"Expected '(' after {t.Text}{name.Text}. Methods are always called with parentheses: {t.Text}{name.Text}().");
-                    }
-                    node = new MethodCallNode
-                    {
-                        Target = node,
-                        Name = name.Text,
-                        NameSpan = name.Span,
-                        NullSafe = nullSafe,
-                        ArgumentList = args,
-                        Span = TextSpan.FromBounds(node.Span.Start, args?.Span.End ?? name.Span.End),
-                    };
-                    if (negate)
-                        node = new UnaryNode { Operator = "not", Operand = node, Span = node.Span };
+                    if (!ParseMethodSuffix(ref node, t)) return node;
                     continue;
                 }
-
-                if (t.Is(".") && Peek(1).Kind == TokenKind.Number && t.Span.Start == node.Span.End && Peek(1).Span.Start == t.Span.End
-                    && node is LiteralNode { Kind: LiteralKind.Number } or BinaryNode { Operator: "." } or IdentifierNode or MemberNode { Target: IdentifierNode })
-                {
-                    // 10.0.0.1, 1.4.2 and beta.1: words and numbers joined by dots are a value only where the type reads
-                    // text (an ip, a semver); the interpreter takes them as written there and reports them anywhere else.
-                    Token number = Peek(1);
-                    Advance();
-                    Advance();
-                    var right = new LiteralNode { Kind = LiteralKind.Number, Value = number.Text, Span = number.Span };
-                    node = new BinaryNode { Operator = ".", OperatorText = ".", OperatorSpan = t.Span, Left = node, Right = right, Span = TextSpan.FromBounds(node.Span.Start, number.Span.End) };
-                    continue;
-                }
-
-                if (t.Is(".") && inMatchArms && StartsLine(t) && node is not VariableNode { Name: ItemParameter })
-                {
-                    // In a match, .red => ... on a new line starts a new arm: it doesn't read a field of the arm above.
-                    return node;
-                }
-
                 if (t.Is(".") || t.Is("?."))
                 {
-                    Token name = Peek(1);
-                    // The name goes on the dot's line: `$row.` at a line's end doesn't read the next line's first word.
-                    bool nameOnLine = name.Span.Start == t.Span.End || !source.AsSpan(t.Span.End, Math.Max(0, Math.Min(name.Span.Start, source.Length) - t.Span.End)).Contains('\n');
-                    if (name.Kind != TokenKind.Identifier || !nameOnLine || (textMode && name.Span.Start != t.Span.End))
-                    {
-                        if (textMode)
-                        {
-                            return node;
-                        }
-                        Advance();
-                        Error(name.Span.Length > 0 && nameOnLine ? name.Span : t.Span, $"Expected a field name after '{t.Text}'.");
-                        node = new MemberNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(t.Span.End, 0), NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, t.Span.End) };
-                        // $robot.‸->blocks_to(...) while the name is being written: the chain after it still reads
-                        // from the member, so the editor keeps knowing what $robot is.
-                        if (name.Is("->") || name.Is("?->")) continue;
-                        return node;
-                    }
-                    Advance();
-                    Advance();
-                    node = new MemberNode { Target = node, Name = name.Text, NameSpan = name.Span, NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, name.Span.End) };
+                    if (!ParseMemberSuffix(ref node, t)) return node;
                     continue;
                 }
-
-                if (t.Is("[") && inMapEntries && StartsLine(t))
-                {
-                    // In a map, [$name]: on a new line is the next entry's key, not an index into the value above.
-                    return node;
-                }
-
-                if ((t.Is("[") || t.Is("(")) && inMatchArms && StartsLine(t))
-                {
-                    // In a match, an arm on a new line starts a new arm: [1, 2] => ... doesn't index the result above.
-                    return node;
-                }
-
+                if (StartsNextEntry(t)) return node;
                 if (t.Is("["))
                 {
-                    Advance();
-                    bool outerTextMode = textMode;
-                    textMode = false;
-                    ExprNode idx = ParseExpr();
-                    Token close = Expect("]", "to close the index");
-                    textMode = outerTextMode;
-                    node = new IndexNode { Target = node, Index = idx, Span = TextSpan.FromBounds(node.Span.Start, Math.Max(close.Span.End, idx.Span.End)) };
+                    node = ParseIndexSuffix(node);
                     continue;
                 }
-
                 if (t.Is("(") && !textMode && (node is IdentifierNode || node is MemberNode || node is VariableNode))
                 {
                     ArgumentList args = ParseArguments();
@@ -791,6 +689,125 @@ namespace KScript.Syntax
 
                 return node;
             }
+        }
+
+        private bool ParseMethodSuffix(ref ExprNode node, in Token t)
+        {
+            bool nullSafe = t.Is("?->");
+            Token bang = Peek(1);
+            bool negate = bang.Is("!") && bang.Span.Start == t.Span.End;
+            Token name = Peek(negate ? 2 : 1);
+            int nameStart = negate ? bang.Span.End : t.Span.End;
+            if (textMode && !(name.Kind == TokenKind.Identifier && name.Span.Start == nameStart))
+            {
+                return false;
+            }
+            Advance();
+            if (negate) Advance();
+            if (name.Kind != TokenKind.Identifier)
+            {
+                Error(name.Span.Length > 0 ? name.Span : t.Span, $"Expected a method name after '{t.Text}'.");
+                // $names->‸($key, 1) while the name is being written: its arguments are still read, so the
+                // names in them and around them stay known.
+                if (name.Is("(") && name.Span.Start == nameStart)
+                {
+                    ArgumentList pending = ParseArguments();
+                    node = new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, ArgumentList = pending, Span = TextSpan.FromBounds(node.Span.Start, pending.Span.End) };
+                    return true;
+                }
+                node = new MethodCallNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(nameStart, 0), NullSafe = nullSafe, Span = TextSpan.FromBounds(node.Span.Start, nameStart) };
+                return false;
+            }
+            Advance();
+            ArgumentList args = null;
+            if (Peek().Is("("))
+            {
+                args = ParseArguments();
+            }
+            else
+            {
+                Error(name.Span, $"Expected '(' after {t.Text}{name.Text}. Methods are always called with parentheses: {t.Text}{name.Text}().");
+            }
+            node = new MethodCallNode
+            {
+                Target = node,
+                Name = name.Text,
+                NameSpan = name.Span,
+                NullSafe = nullSafe,
+                ArgumentList = args,
+                Span = TextSpan.FromBounds(node.Span.Start, args?.Span.End ?? name.Span.End),
+            };
+            if (negate)
+                node = new UnaryNode { Operator = "not", Operand = node, Span = node.Span };
+            return true;
+        }
+
+        private bool ParseMemberSuffix(ref ExprNode node, in Token t)
+        {
+            if (t.Is(".") && Peek(1).Kind == TokenKind.Number && t.Span.Start == node.Span.End && Peek(1).Span.Start == t.Span.End
+                && node is LiteralNode { Kind: LiteralKind.Number } or BinaryNode { Operator: "." } or IdentifierNode or MemberNode { Target: IdentifierNode })
+            {
+                // 10.0.0.1, 1.4.2 and beta.1: words and numbers joined by dots are a value only where the type reads
+                // text (an ip, a semver); the interpreter takes them as written there and reports them anywhere else.
+                Token number = Peek(1);
+                Advance();
+                Advance();
+                var right = new LiteralNode { Kind = LiteralKind.Number, Value = number.Text, Span = number.Span };
+                node = new BinaryNode { Operator = ".", OperatorText = ".", OperatorSpan = t.Span, Left = node, Right = right, Span = TextSpan.FromBounds(node.Span.Start, number.Span.End) };
+                return true;
+            }
+            if (t.Is(".") && inMatchArms && StartsLine(t) && node is not VariableNode { Name: ItemParameter })
+            {
+                // In a match, .red => ... on a new line starts a new arm: it doesn't read a field of the arm above.
+                return false;
+            }
+            Token name = Peek(1);
+            // The name goes on the dot's line: `$row.` at a line's end doesn't read the next line's first word.
+            bool nameOnLine = name.Span.Start == t.Span.End || !source.AsSpan(t.Span.End, Math.Max(0, Math.Min(name.Span.Start, source.Length) - t.Span.End)).Contains('\n');
+            if (name.Kind != TokenKind.Identifier || !nameOnLine || (textMode && name.Span.Start != t.Span.End))
+            {
+                if (textMode)
+                {
+                    return false;
+                }
+                Advance();
+                Error(name.Span.Length > 0 && nameOnLine ? name.Span : t.Span, $"Expected a field name after '{t.Text}'.");
+                node = new MemberNode { Target = node, Name = string.Empty, NameSpan = new TextSpan(t.Span.End, 0), NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, t.Span.End) };
+                // $robot.‸->blocks_to(...) while the name is being written: the chain after it still reads
+                // from the member, so the editor keeps knowing what $robot is.
+                return name.Is("->") || name.Is("?->");
+            }
+            Advance();
+            Advance();
+            node = new MemberNode { Target = node, Name = name.Text, NameSpan = name.Span, NullSafe = t.Text == "?.", Span = TextSpan.FromBounds(node.Span.Start, name.Span.End) };
+            return true;
+        }
+
+        private bool StartsNextEntry(in Token t)
+        {
+            if (t.Is("[") && inMapEntries && StartsLine(t))
+            {
+                // In a map, [$name]: on a new line is the next entry's key, not an index into the value above.
+                return true;
+            }
+
+            if ((t.Is("[") || t.Is("(")) && inMatchArms && StartsLine(t))
+            {
+                // In a match, an arm on a new line starts a new arm: [1, 2] => ... doesn't index the result above.
+                return true;
+            }
+            return false;
+        }
+
+        private ExprNode ParseIndexSuffix(ExprNode node)
+        {
+            Advance();
+            bool outerTextMode = textMode;
+            textMode = false;
+            ExprNode idx = ParseExpr();
+            Token close = Expect("]", "to close the index");
+            textMode = outerTextMode;
+            return new IndexNode { Target = node, Index = idx, Span = TextSpan.FromBounds(node.Span.Start, Math.Max(close.Span.End, idx.Span.End)) };
         }
 
         private CastNode ParseCast(ExprNode value)
