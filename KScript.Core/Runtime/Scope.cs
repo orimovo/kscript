@@ -610,6 +610,7 @@ namespace KScript.Runtime
 
         private static bool AlreadyItems(string type, List<object> items)
         {
+            if (items.Count == 1) return AlreadyItem(type, items[0]);
             foreach (object item in items)
             {
                 if (!AlreadyItem(type, item)) return false;
