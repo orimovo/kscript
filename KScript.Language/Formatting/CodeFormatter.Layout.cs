@@ -31,6 +31,13 @@ namespace KScript.Language.Formatting
             public Scan S;
             public StringBuilder Sb = new StringBuilder();
             public List<(int Opener, int Line)> Stack = new List<(int, int)>();
+            public int FindOpener(int opener)
+            {
+                for (int i = Stack.Count - 1; i >= 0; i--)
+                    if (Stack[i].Opener == opener) return i;
+                return -1;
+            }
+
             public int BlankRun;
             public bool WroteLine;
             public bool PreviousOpened;
@@ -58,14 +65,14 @@ namespace KScript.Language.Formatting
         }
 
         /// <summary>How one code line sits among the brackets open at its start.</summary>
-        private sealed class LineIndent
+        private struct LineIndent
         {
-            /// <summary>The brackets still open once the closers at the start of the line are taken off.</summary>
-            public List<(int Opener, int Line)> Effective;
+            /// <summary>The innermost bracket still open after the leading closers, or (-1, -1) at top level.</summary>
+            public (int Opener, int Line) Parent;
             public bool InBlock;
             public bool Closes;
             public int OpenerLine;
-            public bool ClosesKnown;
+            public readonly bool ClosesKnown => OpenerLine >= 0;
             public int Indent;
             public bool Chain;
         }
@@ -163,11 +170,21 @@ namespace KScript.Language.Formatting
             st.WroteLine = true;
             if (!startsInComment) st.LastColumns = columns;
             // A ``` block opened on this line moves with it: the closing fence sets the block's indentation.
-            st.Block = s.Blocks.FirstOrDefault(b => b.Start >= start && b.Start < end && b.End > end);
+            st.Block = OpeningBlock(s, start, end);
             st.BlockColumns = st.Block != null ? BlockDelta(text, st.Block, columns - Columns(raw, options)) : 0;
 
-            if (!startsInComment || HasCode(s, start, end)) st.LastCodeLine = HasCode(s, start, end) ? line : st.LastCodeLine;
+            if (HasCode(s, start, end)) st.LastCodeLine = line;
             st.PreviousOpened = LastCodeChar(s, start, end) is int last && (text[last] == '{' || text[last] == '(' || text[last] == '[');
+        }
+
+        private static StringBlock OpeningBlock(Scan s, int start, int end)
+        {
+            foreach (var block in s.Blocks)
+            {
+                if (block.Start >= end) break;
+                if (block.Start >= start && block.End > end) return block;
+            }
+            return null;
         }
 
         /// <summary>The column a code line (not in a comment) is written at, and what the lines after it need to know about it.</summary>
@@ -176,12 +193,11 @@ namespace KScript.Language.Formatting
             Scan s = st.S;
             FormatOptions options = st.Options;
             LineIndent li = MeasureIndent(st, first, end);
-            ApplyCarriedIndent(st, li, line, first);
-            ApplyTernaryIndent(st, li, first, end);
+            ApplyCarriedIndent(st, ref li, line, first);
+            ApplyTernaryIndent(st, ref li, first, end);
             int columns = options.Indent ? li.Indent : Columns(raw, options);
-            var effective = li.Effective;
             st.StatementLines[line] = li.ClosesKnown ? st.StatementLines[li.OpenerLine]
-                : st.LastCodeLine >= 0 && li.Indent > (effective.Count == 0 ? 0 : st.LineColumns[effective[effective.Count - 1].Line] + (li.InBlock ? options.IndentSize : 0))
+                : st.LastCodeLine >= 0 && li.Indent > (li.Parent.Line < 0 ? 0 : st.LineColumns[li.Parent.Line] + (li.InBlock ? options.IndentSize : 0))
                     ? st.StatementLines[st.LastCodeLine] : line;
             if (HasCode(s, start, end))
             {
@@ -199,38 +215,39 @@ namespace KScript.Language.Formatting
         {
             Scan s = st.S;
             string text = st.Text;
-            List<(int Opener, int Line)> effective = new List<(int, int)>(st.Stack);
+            // Walk back over the leading closers without changing the stack that TrackBrackets will use.
+            int depth = st.Stack.Count;
             int p = first;
             while (p < end && s.States[p] == State.Code && (text[p] == '}' || text[p] == ')' || text[p] == ']'))
             {
-                if (s.Match[p] >= 0 && effective.Count > 0 && effective[effective.Count - 1].Opener == s.Match[p]) effective.RemoveAt(effective.Count - 1);
+                if (s.Match[p] >= 0 && depth > 0 && st.Stack[depth - 1].Opener == s.Match[p]) depth--;
                 p++;
                 while (p < end && (text[p] == ' ' || text[p] == '\t')) p++;
             }
-            bool inBlock = effective.Count == 0 || s.IsBlock[effective[effective.Count - 1].Opener];
+            (int Opener, int Line) parent = depth == 0 ? (-1, -1) : st.Stack[depth - 1];
+            bool inBlock = depth == 0 || s.IsBlock[parent.Opener];
             bool closes = p > first;
             // Inside brackets, one level past the line the innermost bracket was opened on; a line that
             // starts by closing brackets lines up with the line that opened the first of them.
-            int openerLine = closes && s.Match[first] >= 0 ? st.Stack.FindLast(e => e.Opener == s.Match[first]).Line : -1;
-            bool closesKnown = closes && s.Match[first] >= 0 && st.Stack.Any(e => e.Opener == s.Match[first]);
-            int indent = closesKnown ? st.LineColumns[openerLine]
-                : effective.Count == 0 ? 0
-                : st.LineColumns[effective[effective.Count - 1].Line] + st.Options.IndentSize;
+            int at = closes && s.Match[first] >= 0 ? st.FindOpener(s.Match[first]) : -1;
+            int openerLine = at >= 0 ? st.Stack[at].Line : -1;
+            int indent = openerLine >= 0 ? st.LineColumns[openerLine]
+                : depth == 0 ? 0
+                : st.LineColumns[parent.Line] + st.Options.IndentSize;
             bool chain = !closes && st.LastCodeLine >= 0 && s.States[first] == State.Code && StartsWithChain(text, first);
             return new LineIndent
             {
-                Effective = effective, InBlock = inBlock, Closes = closes, OpenerLine = openerLine,
-                ClosesKnown = closesKnown, Indent = indent, Chain = chain,
+                Parent = parent, InBlock = inBlock, Closes = closes, OpenerLine = openerLine,
+                Indent = indent, Chain = chain,
             };
         }
 
         /// <summary>A line that carries on the one before (a chain, a continuation, a body after =>, an operator) goes one level in.</summary>
-        private static void ApplyCarriedIndent(LayoutState st, LineIndent li, int line, int first)
+        private static void ApplyCarriedIndent(LayoutState st, ref LineIndent li, int line, int first)
         {
             Scan s = st.S;
             string text = st.Text;
             int lastCodeLine = st.LastCodeLine;
-            var effective = li.Effective;
             if (li.Chain)
             {
                 // A chained call goes one level past the line its receiver started on.
@@ -240,22 +257,22 @@ namespace KScript.Language.Formatting
             {
                 li.Indent += st.Options.IndentSize;
             }
-            else if (!li.InBlock && !li.Closes && lastCodeLine > effective[effective.Count - 1].Line && EndsWithArrow(s, lastCodeLine))
+            else if (!li.InBlock && !li.Closes && lastCodeLine > li.Parent.Line && EndsWithArrow(s, lastCodeLine))
             {
                 // Inside brackets, a callback's body broken after its => goes one level past the fn line:
                 // ->filter(\n  fn(item) =>\n    body\n).
                 li.Indent = st.LineColumns[lastCodeLine] + st.Options.IndentSize;
             }
-            else if (!li.InBlock && !li.Closes && lastCodeLine > effective[effective.Count - 1].Line
+            else if (!li.InBlock && !li.Closes && lastCodeLine > li.Parent.Line
                 && s.States[first] == State.Code && StartsWithContinuation(text, first) && !EndsWithComma(s, lastCodeLine))
             {
                 // Inside brackets, a line starting with an operator (a ternary's ? and : lines) goes one
                 // level past the line it carries on, and the lines after it stay there.
                 // A line carried on after a chain that hangs off an earlier carried line lines up with
                 // that line, not one level past the chain: `and (0..9)\n  ->count() == 9\nand ...`.
-                int opener = effective[effective.Count - 1].Opener;
+                int opener = li.Parent.Opener;
                 li.Indent = st.CarriedInBrackets[lastCodeLine] ? st.LineColumns[lastCodeLine]
-                    : st.CarriedIn.TryGetValue(opener, out int carried) && carried > effective[effective.Count - 1].Line
+                    : st.CarriedIn.TryGetValue(opener, out int carried) && carried > li.Parent.Line
                         && StartsWithChain(text, FirstCode(s, lastCodeLine)) ? st.LineColumns[carried]
                     : st.LineColumns[lastCodeLine] + st.Options.IndentSize;
                 st.CarriedInBrackets[line] = true;
@@ -264,7 +281,7 @@ namespace KScript.Language.Formatting
         }
 
         /// <summary>A ? line lines up one level in from a ? or : line before it; a : line lines up with its ?.</summary>
-        private static void ApplyTernaryIndent(LayoutState st, LineIndent li, int first, int end)
+        private static void ApplyTernaryIndent(LayoutState st, ref LineIndent li, int first, int end)
         {
             Scan s = st.S;
             if (li.Closes || st.LastCodeLine < 0 || TernaryLine(s, first, end) is not char branch) return;
@@ -298,7 +315,7 @@ namespace KScript.Language.Formatting
                 }
                 else if ((c == ')' || c == ']' || c == '}') && s.Match[i] >= 0)
                 {
-                    int at = st.Stack.FindLastIndex(e => e.Opener == s.Match[i]);
+                    int at = st.FindOpener(s.Match[i]);
                     if (at >= 0) st.Stack.RemoveRange(at, st.Stack.Count - at);
                 }
             }
