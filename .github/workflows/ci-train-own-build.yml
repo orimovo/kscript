@@ -5,6 +5,7 @@ name: CI (train, own builds)
 on:
   workflow_call:
     inputs:
+      tests_only: { type: boolean, default: false }
       full: { type: boolean, required: true }
       # VERSION changed: merging this train tags a release, so Linux publishes Native AOT (see native-aot).
       release: { type: boolean, required: false, default: false }
@@ -112,7 +113,7 @@ jobs:
 
   native-aot:
     name: Native AOT and kscript compile (${{ matrix.name }})
-    if: inputs.full || inputs.release
+    if: (inputs.full || inputs.release) && !inputs.tests_only
     timeout-minutes: 30
     # kscript releases are Native AOT builds. This publishes one per OS, fails on any new trim or AOT warning, and runs
     # the commands that matter with it: scripts, check/fmt/test, openapi, serve, docs, MCP, KScript.AI (against a
@@ -127,7 +128,7 @@ jobs:
     # took 9.4 minutes on a hosted Mac and 6 to 7.5 on Windows; on Linux it was 4.3 to 5.5 minutes and still the
     # last job of every batch, 1 to 1.75 minutes after the rest. Trim and AOT warnings are the same on every system,
     # so the release batch's Linux publish fails on any new one before the tag; release.yml builds and verifies every
-    # system's AOT binaries, and a run of CI by hand checks them all.
+    # system's AOT binaries. A manual train checks them all unless tests_only is selected.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -155,17 +156,17 @@ jobs:
             nuget-${{ runner.os }}-
 
       - name: Publish with PublishAot
+        id: publish
         if: github.event_name != 'pull_request' || (matrix.name == 'linux' && inputs.release)
         run: |
-          dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} \
-            -p:PublishAot=true -p:TrimmerSingleWarn=false -p:DebugType=none -p:Version=0.0.0-aot --output aot | tee aot.log
-          # On .NET 11 the publish has no trim or AOT warnings at all, so any warning fails the job.
-          grep -o "warning IL[0-9]*: [^[]*" aot.log | sort -u > warnings.txt || true
-          if [ -s warnings.txt ]; then echo "New trim or AOT warnings:"; cat warnings.txt; exit 1; fi
-          # Laid out as release.yml ships it: the lean kscript runs plain scripts and hands the rest to kscript-full,
-          # so every step below goes through the hand-over too.
-          dotnet publish KScriptLean/KScriptLean.csproj --configuration Release --runtime ${{ matrix.rid }} \
-            -p:PublishAot=true -p:DebugType=none -p:Version=0.0.0-aot --output lean > /dev/null
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            bash .github/scripts/build-candidate.sh | tee aot.log
+            echo "RUNTIME_VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
+          else
+            bash .github/scripts/publish-native.sh "${{ matrix.rid }}" 0.0.0-aot | tee aot.log
+          fi
+          if grep -E 'warning IL[0-9]+:' aot.log; then exit 1; fi
+          mv native aot
           mv "aot/KScript${{ matrix.ext }}" "aot/kscript-full${{ matrix.ext }}"
           cp "lean/KScriptLean${{ matrix.ext }}" "aot/kscript${{ matrix.ext }}"
           if [[ "${{ matrix.rid }}" == osx-* ]]; then cp lean/libSystem.*.dylib aot/; fi
@@ -179,7 +180,7 @@ jobs:
           if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
           dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained \
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$COMPRESS \
-            -p:DebugType=none -p:Version=0.0.0-aot --output runtime > /dev/null
+            -p:DebugType=none -p:Version="${RUNTIME_VERSION:-0.0.0-aot}" --output runtime > /dev/null
           ls -l runtime
           echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
           # No AOT build (a pull request, except Linux on a release batch): the runtime is kscript for the steps below.
@@ -335,6 +336,20 @@ jobs:
         run: |
           npm ci
           npm run smoke -- "$K"
+
+      - name: Save the tested Linux release binaries
+        if: >-
+          steps.publish.outputs.artifact != '' && github.base_ref == 'master' &&
+          github.event.pull_request.user.login == 'mergify[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'mergify/merge-queue/') && github.run_attempt == 1
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.publish.outputs.artifact }}
+          path: candidate/
+          retention-days: 2
+          if-no-files-found: error
 
       # One failed job fails the run, so stop the others now (.github/scripts/stop-run.sh).
       - name: Stop the run
