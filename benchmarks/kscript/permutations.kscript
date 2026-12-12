@@ -1,0 +1,4 @@
+// Only the final ordered triple reaches the target.
+$numbers = 0..105
+$triple = $numbers->permutations(3)->find(fn(a, b, c) => 3 * $a + 2 * $b + $c == 620)
+echo $triple->join(' ')
