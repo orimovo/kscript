@@ -951,15 +951,19 @@ namespace KScript.Runtime
                 {
                     Borrowed = borrowedCells, Facts = factCells, NumberBody = numbers
                 };
-                if (numericOnly) return block;
-                if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
-                if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
-                return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
+                return numericOnly ? block : AddMethodTier(block, region, nodes, parameters);
             }
             catch (Exception)
             {
                 return NotCompiled.Instance;
             }
+        }
+
+        private Block AddMethodTier(RegionBlock block, Region region, IReadOnlyList<MarkupNode> nodes, string[] parameters)
+        {
+            if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
+            if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
+            return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
         }
 
         // No imports, functions or types: those the interpreter hoists before the statements run.
