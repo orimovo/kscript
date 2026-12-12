@@ -21,27 +21,26 @@ namespace KScript.Language.Features
             int wordEnd = index;
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             // Not while the argument's own name is typed (except‸).
-            int after = wordEnd;
-            while (after < text.Length && text[after] is ' ' or '\t') after++;
-            if (after < text.Length && text[after] == ':') return null;
+            if (FollowedByColon(text, wordEnd)) return null;
 
             ArgumentNode current = args.Arguments.FirstOrDefault(a => a.Span.Start <= wordStart && index <= a.Span.End);
-            if (current?.Name != null && index <= current.NameSpan.End) return null;
+            if (InArgumentName(index, current)) return null;
             ListNode list = current?.Value is ListNode l && l.Span.Start < index && (index < l.Span.End || !text.Substring(l.Span.Start, l.Span.Length).TrimEnd().EndsWith(']')) ? l : null;
             if (current?.Value != null && list == null && current.Value is not IdentifierNode) return null;
 
             if (InferAt(analysis, region, call.Target) is not TypeShape receiver) return null;
-            string type = new TypeInference(Catalog, analysis).ReceiverType(call.Name, receiver);
-            CallableInfo method = Catalog.GetMethods(call.Name, type).FirstOrDefault(DataColumns.NamesFields);
-            if (method == null) return null;
-            ParameterInfo parameter = current?.Name != null
-                ? method.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault(p => p.Name == current.Name)
-                : DataColumns.Positional(method, args.Arguments.Count(a => a.Name == null && a.Span.End < wordStart));
+            ParameterInfo parameter = FieldArgumentParameter(analysis, args, call, wordStart, current, receiver);
+            if (parameter == null) return null;
             if (DataColumns.Use(parameter) != ColumnUse.Field) return null;
             // A list of names goes in brackets: pick([‸]).
             if (list == null && parameter.Type.Replace(" ", string.Empty) == "Self.fields[]") return null;
             if (FieldsKnown(receiver) is not TypeShape record) return null;
 
+            return ListFieldArguments(region, index, wordStart, wordEnd, list, record);
+        }
+
+        private List<CompletionItem> ListFieldArguments(ExpressionRegion region, int index, int wordStart, int wordEnd, ListNode list, TypeShape record)
+        {
             var listed = list?.Items.OfType<IdentifierNode>().Where(i => !(i.Span.Start <= index && index <= i.Span.End)).Select(i => i.Name).ToHashSet(StringComparer.Ordinal)
                 ?? new HashSet<string>(StringComparer.Ordinal);
             TextSpan replace = region.Source.ToSource(TextSpan.FromBounds(wordStart, wordEnd));
@@ -58,6 +57,31 @@ namespace KScript.Language.Features
                     ReplaceSpan = replace,
                     SortText = "000!" + (order++).ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
                 }).ToList();
+        }
+
+        private bool FollowedByColon(string text, int wordEnd)
+        {
+            int after = wordEnd;
+            while (after < text.Length && text[after] is ' ' or '\t') after++;
+            if (after < text.Length && text[after] == ':') return true;
+            return false;
+        }
+
+        private ParameterInfo FieldArgumentParameter(DocumentAnalysis analysis, ArgumentList args, MethodCallNode call, int wordStart, ArgumentNode current, TypeShape receiver)
+        {
+            string type = new TypeInference(Catalog, analysis).ReceiverType(call.Name, receiver);
+            CallableInfo method = Catalog.GetMethods(call.Name, type).FirstOrDefault(DataColumns.NamesFields);
+            if (method == null) return null;
+            ParameterInfo parameter = current?.Name != null
+                ? method.Signatures.FirstOrDefault()?.Parameters.FirstOrDefault(p => p.Name == current.Name)
+                : DataColumns.Positional(method, args.Arguments.Count(a => a.Name == null && a.Span.End < wordStart));
+            return parameter;
+        }
+
+        private bool InArgumentName(int index, ArgumentNode current)
+        {
+            if (current?.Name != null && index <= current.NameSpan.End) return true;
+            return false;
         }
 
         /// <summary>

@@ -25,15 +25,7 @@ namespace KScript.Language.Features
             // @read(.‸, as: lines) or (..‸): the start of a file path, which the slot's own values complete.
             if (wordStart == offset && RawValueStart(text, offset) is int rawStart && text.Substring(rawStart, offset - rawStart) is "." or ".."
                 && ExpectedSlotAt(analysis, rawStart) is { } fileSlot && SplitType(fileSlot.Type).Name == "file_path") return null;
-            int before = dot;
-            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
-            char previous = before > 0 ? text[before - 1] : '\n';
-            // $post.title, @f().x, [1].y, 'a'.b, 1..5: a dot after a value reads from that value. After a word and a
-            // space (echo .id, return .name, in .tags) it starts its own value.
-            if (Lexer.IsIdentChar(previous) && (before == dot || !AfterKeyword(text, before))
-                || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '$' or '@'
-                // $user?.‸ reads from the value; a ternary's ? .‸ with a space starts a value of its own.
-                || previous == '?' && before == dot) return null;
+            if (FollowsDotReceiver(text, dot)) return null;
             int wordEnd = offset;
             while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
@@ -42,6 +34,29 @@ namespace KScript.Language.Features
             if (InStringToken(analysis, dot)) return null;
             DotSlot slot = SlotOfDot(analysis, dot, wordStart == wordEnd, out DocumentAnalysis read);
             TypeShape self = read.ScopeAt(dot)?.Lookup("this", dot)?.Shape ?? analysis.ScopeAt(dot)?.Lookup("this", dot)?.Shape;
+            slot = ResolveDotOwner(dot, slot, read, self);
+            if (slot == null) return null;
+            if (CompleteDotWords(offset, text, wordStart, replace, ref slot, self, out List<CompletionItem> items)) return items;
+            if (slot.Owner == null) return items;
+            return CompleteDotOwners(analysis, text, wordEnd, replace, slot, self, items);
+        }
+
+        private bool FollowsDotReceiver(string text, int dot)
+        {
+            int before = dot;
+            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+            char previous = before > 0 ? text[before - 1] : '\n';
+            // $post.title, @f().x, [1].y, 'a'.b, 1..5: a dot after a value reads from that value. After a word and a
+            // space (echo .id, return .name, in .tags) it starts its own value.
+            if (Lexer.IsIdentChar(previous) && (before == dot || !AfterKeyword(text, before))
+                || previous is ')' or ']' or '}' or '\'' or '"' or '`' or '.' or '$' or '@'
+                // $user?.‸ reads from the value; a ternary's ? .‸ with a space starts a value of its own.
+                || previous == '?' && before == dot) return true;
+            return false;
+        }
+
+        private DotSlot ResolveDotOwner(int dot, DotSlot slot, DocumentAnalysis read, TypeShape self)
+        {
             // Nothing says yet what the dot reads (.‸ = 1, .‸[$at], an item function of no known type): in a method or
             // a loop, a name the record or the loop's item has is theirs, as it runs.
             if (slot == null || slot.Words == null && slot.Owner == null || slot.Item && slot.Others == null && IsUnknown(slot.Owner))
@@ -49,15 +64,20 @@ namespace KScript.Language.Features
                 List<TypeShape> around = OwnersAround(read, dot, self);
                 if (around.Count > 0) slot = new DotSlot(null, null, around[0], Others: around.Skip(1).ToList());
             }
-            if (slot == null) return null;
-            var items = new List<CompletionItem>();
+            return slot;
+        }
+
+        private bool CompleteDotWords(int offset, string text, int wordStart, TextSpan replace, ref DotSlot slot, TypeShape self, out List<CompletionItem> items)
+        {
+            items = new List<CompletionItem>();
             if (slot.Words != null)
             {
+                Symbol sourceEnum = slot.Enum;
                 items.AddRange(slot.Words.Select((w, n) => new CompletionItem
                 {
                     Label = w,
                     Kind = CompletionKind.Value,
-                    Detail = slot.Enum != null ? $"{slot.Enum.Name}.{w}" : null,
+                    Detail = sourceEnum != null ? $"{sourceEnum.Name}.{w}" : null,
                     ReplaceSpan = replace,
                     SortText = n.ToString("D3", System.Globalization.CultureInfo.InvariantCulture),
                 }));
@@ -65,10 +85,37 @@ namespace KScript.Language.Features
                 // is the record's own (fn current(): NoteColor => .co‸ reads .color), so its members are offered.
                 string typed = text.Substring(wordStart, offset - wordStart);
                 if (self == null || slot.Enum == null || typed.Length == 0
-                    || slot.Words.Any(w => w.StartsWith(typed, StringComparison.OrdinalIgnoreCase))) return items;
+                    || slot.Words.Any(w => w.StartsWith(typed, StringComparison.OrdinalIgnoreCase))) return true;
                 slot = new DotSlot(null, null, self);
             }
-            if (slot.Owner == null) return items;
+            return false;
+        }
+
+        private void AddBuiltInDotMethods(DocumentAnalysis analysis, TextSpan replace, List<CompletionItem> items, bool existingArguments, int rank, TypeShape owner)
+        {
+            if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
+            {
+                foreach (CompletionItem method in MethodItems(analysis, owner, replace, existingArguments))
+                {
+                    if (method.Kind != CompletionKind.Method || items.Any(i => i.Label == method.Label)) continue;
+                    items.Add(new CompletionItem
+                    {
+                        Label = method.Label,
+                        Kind = method.Kind,
+                        Detail = method.Detail,
+                        Documentation = method.Documentation,
+                        InsertText = method.InsertText,
+                        IsSnippet = method.IsSnippet,
+                        ReplaceSpan = method.ReplaceSpan,
+                        Deprecated = method.Deprecated,
+                        SortText = $"{rank}2{method.Label}",
+                    });
+                }
+            }
+        }
+
+        private List<CompletionItem> CompleteDotOwners(DocumentAnalysis analysis, string text, int wordEnd, TextSpan replace, DotSlot slot, TypeShape self, List<CompletionItem> items)
+        {
             // In a loop: the item's members first, then the outer loops' and the record's that it hasn't (what .name
             // would read). An item function where a value fits too (->index_of(.facing)) also takes the record's.
             IEnumerable<TypeShape> owners = new[] { slot.Owner }.Concat(slot.Others ?? (IEnumerable<TypeShape>)Array.Empty<TypeShape>())
@@ -93,25 +140,7 @@ namespace KScript.Language.Features
                     if (method.Name.Length == 0 || !Lexer.IsIdentStart(method.Name[0]) || items.Any(i => i.Label == method.Name)) continue;
                     items.Add(new CompletionItem { Label = method.Name, Kind = CompletionKind.Method, Detail = "method", InsertText = method.Name + "()", ReplaceSpan = replace, SortText = $"{rank}1{method.Name}" });
                 }
-                if (owner.Type != KType.Any || owner.Kind != null || owner.Declared)
-                {
-                    foreach (CompletionItem method in MethodItems(analysis, owner, replace, existingArguments))
-                    {
-                        if (method.Kind != CompletionKind.Method || items.Any(i => i.Label == method.Label)) continue;
-                        items.Add(new CompletionItem
-                        {
-                            Label = method.Label,
-                            Kind = method.Kind,
-                            Detail = method.Detail,
-                            Documentation = method.Documentation,
-                            InsertText = method.InsertText,
-                            IsSnippet = method.IsSnippet,
-                            ReplaceSpan = method.ReplaceSpan,
-                            Deprecated = method.Deprecated,
-                            SortText = $"{rank}2{method.Label}",
-                        });
-                    }
-                }
+                AddBuiltInDotMethods(analysis, replace, items, existingArguments, rank, owner);
                 rank++;
             }
             return items;

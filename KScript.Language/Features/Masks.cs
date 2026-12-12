@@ -64,6 +64,16 @@ namespace KScript.Language.Features
                 return new HoverResult($"**{name}** layout, {layer}row {cell.Row + 1}, column {cell.Column + 1}\n\n{mask.Describe(cell.Symbol)}\n\n"
                     + $"Used {Times(uses)}.", cell.Span);
             }
+            if (MaskMeaningHover(offset, mask, name) is HoverResult meaning) return meaning;
+            if (BlankLayerLine(mask, analysis.Source.Text, offset) is (int startsLayer, TextSpan line))
+            {
+                return new HoverResult($"**{name}** layout\n\nLayer {startsLayer} starts here. A blank line in the layout starts the next layer.", line);
+            }
+            return MaskFieldHover(offset, mask, name);
+        }
+
+        private static HoverResult MaskMeaningHover(int offset, MaskDeclaration mask, string name)
+        {
             if (mask.Symbols?.Values.FirstOrDefault(s => s.Meaning == MaskDeclaration.Meaning.Anything && s.ValueSpan.Start <= offset && offset <= s.ValueSpan.End) is MaskDeclaration.Symbol any)
             {
                 return new HoverResult($"```kscript-code\n{MaskContract.Any}\n```\n{MaskContract.AnyHelp}\n\nIn {name}, '{any.Character}' is any.", any.ValueSpan);
@@ -77,10 +87,11 @@ namespace KScript.Language.Features
                 return new HoverResult($"```kscript-code\n{same.Written}\n```\n{MaskContract.SameHelp}\n\nIn {name}, '{same.Character}' is same.",
                     new TextSpan(same.ValueSpan.Start, MaskContract.Same.Length));
             }
-            if (BlankLayerLine(mask, analysis.Source.Text, offset) is (int startsLayer, TextSpan line))
-            {
-                return new HoverResult($"**{name}** layout\n\nLayer {startsLayer} starts here. A blank line in the layout starts the next layer.", line);
-            }
+            return null;
+        }
+
+        private static HoverResult MaskFieldHover(int offset, MaskDeclaration mask, string name)
+        {
             if (mask.Symbols?.Values.FirstOrDefault(s => s.KeySpan.Start <= offset && offset <= s.KeySpan.End) is MaskDeclaration.Symbol symbol)
             {
                 int uses = mask.Cells.Count(c => c.Symbol == symbol.Character);
@@ -307,6 +318,13 @@ namespace KScript.Language.Features
             var listed = new HashSet<string>(list?.Value is ListNode named ? named.Items.OfType<IdentifierNode>().Where(i => !(i.Span.Start <= wordStart && wordStart <= i.Span.End)).Select(i => i.Name) : Enumerable.Empty<string>(), StringComparer.Ordinal);
             int at = list?.Span.Start ?? wordStart;
             bool shapes = node is MethodCallNode { Name: "shapes" };
+            bool maskSlot = IsMaskSlot(analysis, region, node, args, list, at, shapes);
+            if (!maskSlot) return null;
+            return CompleteMasks(analysis, offset, region, index, wordStart, list, listed, shapes);
+        }
+
+        private bool IsMaskSlot(DocumentAnalysis analysis, ExpressionRegion region, ExprNode node, ArgumentList args, ArgumentNode list, int at, bool shapes)
+        {
             bool maskSlot;
             if (shapes)
             {
@@ -320,7 +338,11 @@ namespace KScript.Language.Features
                     && OpenParameter(sig, args, at, piped) is int slot && slot < sig.ParameterTypes.Count
                     && sig.ParameterTypes[slot]?.Trim() is string type && (type == MaskContract.Contract || type == MaskContract.Contract + "[]"));
             }
-            if (!maskSlot) return null;
+            return maskSlot;
+        }
+
+        private List<CompletionItem> CompleteMasks(DocumentAnalysis analysis, int offset, ExpressionRegion region, int index, int wordStart, ArgumentNode list, HashSet<string> listed, bool shapes)
+        {
             TextSpan replace = region.Source.ToSource(TextSpan.FromBounds(wordStart, index));
             var items = MasksVisible(analysis, offset).Where(m => !listed.Contains(m.Name)).Select(m => new CompletionItem
             {

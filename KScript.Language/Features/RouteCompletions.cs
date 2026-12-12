@@ -14,13 +14,7 @@ namespace KScript.Language.Features
         {
             (ExprNode node, ArgumentList args) = InnermostCall(region, index);
             if (node is not CommandCallNode call) return null;
-            int source = region.Source.ToSource(call.NameSpan.Start);
-            Scope scope = analysis.ScopeAt(source);
-            int dot = call.Name.IndexOf('.');
-            if (Catalog.GetCommand("route") is not { Role: CallableRole.RouteUrl } route) return null;
-            if (dot < 0 ? call.Name != "route" || scope.LookupFunction("route", source, includeMethods: true) != null
-                : call.Name[(dot + 1)..] != "route" || scope.Lookup(call.Name[..dot], source)?.Package != route.Package)
-                return null;
+            if (NotRouteCommand(analysis, region, call)) return null;
 
             SignatureInfo signature = SignaturesFor(analysis, region, call, out int piped, suggestValues: false).FirstOrDefault();
             if (signature == null || piped != 0) return null;
@@ -44,6 +38,23 @@ namespace KScript.Language.Features
                 return null;
             }
 
+            return UnquotedRouteCompletions(analysis, region, index, args, text, active);
+        }
+
+        private bool NotRouteCommand(DocumentAnalysis analysis, ExpressionRegion region, CommandCallNode call)
+        {
+            int source = region.Source.ToSource(call.NameSpan.Start);
+            Scope scope = analysis.ScopeAt(source);
+            int dot = call.Name.IndexOf('.');
+            if (Catalog.GetCommand("route") is not { Role: CallableRole.RouteUrl } route) return true;
+            if (dot < 0 ? call.Name != "route" || scope.LookupFunction("route", source, includeMethods: true) != null
+                : call.Name[(dot + 1)..] != "route" || scope.Lookup(call.Name[..dot], source)?.Package != route.Package)
+                return true;
+            return false;
+        }
+
+        private List<CompletionItem> UnquotedRouteCompletions(DocumentAnalysis analysis, ExpressionRegion region, int index, ArgumentList args, string text, ArgumentNode active)
+        {
             int wordStart = WordStart(text, index);
             int before = wordStart;
             while (before > 0 && char.IsWhiteSpace(text[before - 1])) before--;

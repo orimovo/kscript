@@ -32,6 +32,11 @@ namespace KScript.Language.Features
             if ((wanted == null || wanted.Type is KType.Any or null) && parsed.ListDepth == 0 && KScript.Metadata.NativeTypes.IsNative(parsed.Name))
                 wanted = new TypeShape(parsed.Name);
             if (wanted == null || wanted.Type is KType.Any or null) return items;
+            return FittingValueItems(analysis, offset, items, sigil, type, parsed, wanted);
+        }
+
+        private List<CompletionItem> FittingValueItems(DocumentAnalysis analysis, int offset, List<CompletionItem> items, char sigil, string type, TypeRef parsed, TypeShape wanted)
+        {
             string own = parsed?.Name;
             bool isEnum = own != null && EnumValuesOf(analysis, own) != null;
             bool optional = parsed?.Optional == true;
