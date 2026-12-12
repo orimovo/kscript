@@ -17,13 +17,25 @@ describe(name: 'Lazy sequences') {
     expect($saved->lazy()->map(fn(n) => $n * 2)->take(2)->eager(), same: [4, 6])
     expect($items->eager()->lazy()->first(), same: 1)
     expect($saved, same: [2, 3, 4, 5])
-    expect($items->filter(fn(n) => $n > 1)->map(fn(n) => $n * 2)->take(2), same: [4, 6])
+    expect(
+      $items->filter(fn(n) => $n > 1)->map(fn(n) => $n * 2)->take(2),
+      same: [4, 6]
+    )
   }
 
   test(name: 'a search stops before generating a million pairs') {
     $items = (1..1500)
-    expect($items->combinations(2)->find(fn(a, b) => $a + $b == 3), same: [1, 2])
-    expect($items->lazy()->combinations(2)->find(fn(a, b) => $a + $b == 3), same: [1, 2])
-    expect([1, 2, 3]->lazy()->permutations()->take(2)->to_list(), same: [[1, 2, 3], [1, 3, 2]])
+    expect(
+      $items->combinations(2)->find(fn(a, b) => $a + $b == 3),
+      same: [1, 2]
+    )
+    expect(
+      $items->lazy()->combinations(2)->find(fn(a, b) => $a + $b == 3),
+      same: [1, 2]
+    )
+    expect(
+      [1, 2, 3]->lazy()->permutations()->take(2)->to_list(),
+      same: [[1, 2, 3], [1, 3, 2]]
+    )
   }
 }
