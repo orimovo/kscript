@@ -44,7 +44,7 @@ jobs:
   #   Linux Native AOT build (ci-train-own-build.yml), even when nothing else changed: master is checked as the
   #   release will build it, before the tag.
   #
-  # Run by hand (workflow_dispatch), it compares the branch with master. Too many files to list runs everything.
+  # Manual runs compare with master. tests_only forces all shards and skips the native and compile jobs.
   #
   # - train: a batch of the merge queue, the draft pull request Mergify opens from mergify/merge-queue/... (see
   #   .mergify.yml). A pull request's own run is a quick gate, the Linux build, the docs translations, the tests
@@ -85,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE: ${{ github.base_ref || 'master' }}
-          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || startsWith(github.head_ref, 'mergify/merge-queue/') || inputs.train != '' || inputs.tests_only }}
+          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || startsWith(github.head_ref, 'mergify/merge-queue/') || inputs.train != '' || (github.event_name == 'workflow_dispatch' && inputs.tests_only) }}
           TESTS_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.tests_only }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |

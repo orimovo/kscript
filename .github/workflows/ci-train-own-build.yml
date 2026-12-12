@@ -128,7 +128,7 @@ jobs:
     # took 9.4 minutes on a hosted Mac and 6 to 7.5 on Windows; on Linux it was 4.3 to 5.5 minutes and still the
     # last job of every batch, 1 to 1.75 minutes after the rest. Trim and AOT warnings are the same on every system,
     # so the release batch's Linux publish fails on any new one before the tag; release.yml builds and verifies every
-    # system's AOT binaries, and a run of CI by hand checks them all.
+    # system's AOT binaries. A manual train checks them all unless tests_only is selected.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -161,6 +161,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             bash .github/scripts/build-candidate.sh | tee aot.log
+            echo "RUNTIME_VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
           else
             bash .github/scripts/publish-native.sh "${{ matrix.rid }}" 0.0.0-aot | tee aot.log
           fi
@@ -179,7 +180,7 @@ jobs:
           if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
           dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained \
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$COMPRESS \
-            -p:DebugType=none -p:Version=0.0.0-aot --output runtime > /dev/null
+            -p:DebugType=none -p:Version="${RUNTIME_VERSION:-0.0.0-aot}" --output runtime > /dev/null
           ls -l runtime
           echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
           # No AOT build (a pull request, except Linux on a release batch): the runtime is kscript for the steps below.
