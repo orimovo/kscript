@@ -351,6 +351,7 @@
 "LYrBP60WXxlOg5uPtWLQGZ":"Eine Einstellung, die gesetzt sein muss: schlägt mit einer klaren Meldung fehl, wenn sie nicht gesetzt ist.",
 "LaENYkTDelMpQth_SzcSgI":"Schreibt das OpenAPI-3.1-Dokument für die Routen einer Website, aus dem Code erzeugt. kscript serve antwortet auch…",
 "LdYCYSBIoINCbXmdiwknI-":"True, wenn die JSON Web Signature, als kompakter Text oder als flache Map { protected, payload, signature }, von diesem…",
+"LjGvDA3jaGZd4mSBBEIsh-":"Methode von sequence",
 "Lje7molh6T8FwkzISUcfQK":"Erhöht die HSL-Helligkeit, wie @adjust_lightness(color, amount). Der Betrag kann ein Bruchteil (0.1) oder ein…",
 "Lp-gPmc0mNCDLBbpDnSrgw":"Listet die Umgebungen des Projekts (KScript.Run): die Datei jeder Umgebung, ob sie die Standardumgebung ist, was sie erweitert und…",
 "M0IJlyS6DH5GUuL5xmVHde":"Ein tel:-Link dafür: +447700900123 .",

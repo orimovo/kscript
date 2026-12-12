@@ -142,6 +142,7 @@
 "8oMHwWfYZmEbRtv8NzmbUW":"L'environnement dans lequel les tests s'exécutent (KSCRIPT_ENV), afin que kscript.test.json puisse donner aux tests leur propre base de données…",
 "8v4YmjBN9ZWSVO6L2kVDDQ":"Un secret. Il s'affiche comme ********, ne peut pas être comparé avec == et est haché pour être stocké.",
 "97M7cuky_uk1bb485fu4Ub":"méthode de montant",
+"99sVQH8sCzHkhgl7k-oG8W":"méthode de sequence",
 "9CXuBw4gtTrdY1vRc1qC1m":"on_failure exécute le site dans un processus à part et le relance s'il plante (par défaut en…",
 "9CbEd21Q5WaySdUWVBuVvb":"Les classes du premier élément dont le texte propre est celui-ci : classes(&#39;Buy milk&#39;).",
 "9ESKaE9Rc8C6KPV_lggMl1":"Les champs que le -&gt;order_by() d&#39;une recherche peut nommer : [year] . Nécessite le mixin Searchable de KScript.Search.",
