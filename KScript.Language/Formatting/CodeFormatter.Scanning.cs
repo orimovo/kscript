@@ -371,6 +371,11 @@ namespace KScript.Language.Formatting
                 return (fnHead.StartsWith("fn ", StringComparison.Ordinal) || fnHead.StartsWith("override fn ", StringComparison.Ordinal)
                     || fnHead.StartsWith("private fn ", StringComparison.Ordinal)) && !HasTopLevelAssignment(text, lineStart, brace);
             }
+            return OpensNamedBlock(text, brace, p, c, lineStart);
+        }
+
+        private static bool OpensNamedBlock(string text, int brace, int p, char c, int lineStart)
+        {
             if (!Lexer.IsIdentChar(c)) return false;
             int end = p + 1;
             while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '.' || text[p] == '-')) p--;

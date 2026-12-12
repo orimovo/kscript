@@ -100,7 +100,7 @@ namespace KScript.Language.Formatting
             string text = st.Text;
             FormatOptions options = st.Options;
             string raw = text.Substring(start, end - start);
-            bool startsInString = start < text.Length && start > 0 && (s.States[start - 1] == State.Single || s.States[start - 1] == State.Double) && (s.States[start] == State.Single || s.States[start] == State.Double);
+            bool startsInString = StartsInsideString(start, s, text);
             bool startsInComment = start > 0 && start < text.Length && s.States[start - 1] == State.BlockComment && s.States[start] == State.BlockComment && !IsCommentOpen(s, start);
             bool verbatim = start < text.Length && s.Verbatim[start];
             // After a \ that joins two lines of a string, the next line's indentation isn't part of the string.
@@ -119,6 +119,11 @@ namespace KScript.Language.Formatting
                 if (st.WroteLine) st.BlankRun++;
             }
             else WriteCodeLine(st, line, start, end, raw, first, startsInComment);
+        }
+
+        private static bool StartsInsideString(int start, Scan s, string text)
+        {
+            return start < text.Length && start > 0 && (s.States[start - 1] == State.Single || s.States[start - 1] == State.Double) && (s.States[start] == State.Single || s.States[start] == State.Double);
         }
 
         /// <summary>A line that carries on a string after a \: one level in from the line before.</summary>
@@ -161,10 +166,7 @@ namespace KScript.Language.Formatting
             if (options.CollapseBlankLines && !startsInComment && first < end && s.States[first] == State.Code && (text[first] == '}' || text[first] == ')' || text[first] == ']')) st.BlankRun = 0;
             FlushBlanks(st.Sb, ref st.BlankRun, options);
 
-            string content = raw.Substring(first - start);
-            bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !(end - 1 >= 0 && ClosesString(s, end - 1));
-            if (options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
-            st.Sb.Append(Indent(columns, options)).Append(content).Append('\n');
+            AppendCodeLine(st, start, end, raw, first, s, options, columns);
             st.LineColumns[line] = columns;
             st.ChainBases[line] = st.ChainBase;
             st.WroteLine = true;
@@ -175,6 +177,14 @@ namespace KScript.Language.Formatting
 
             if (HasCode(s, start, end)) st.LastCodeLine = line;
             st.PreviousOpened = LastCodeChar(s, start, end) is int last && (text[last] == '{' || text[last] == '(' || text[last] == '[');
+        }
+
+        private static void AppendCodeLine(LayoutState st, int start, int end, string raw, int first, Scan s, FormatOptions options, int columns)
+        {
+            string content = raw.Substring(first - start);
+            bool endsInString = end > start && (s.States[end - 1] == State.Single || s.States[end - 1] == State.Double) && !(end - 1 >= 0 && ClosesString(s, end - 1));
+            if (options.TrimTrailingWhitespace && !endsInString) content = content.TrimEnd();
+            st.Sb.Append(Indent(columns, options)).Append(content).Append('\n');
         }
 
         private static StringBlock OpeningBlock(Scan s, int start, int end)
