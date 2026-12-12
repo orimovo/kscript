@@ -13,7 +13,7 @@ takes about the longer of the two.
 <system> is linux, windows or macos. --classes limits the estimate to those test classes (a pull request's affected
 tests; a name without a namespace matches by its last part). Prints the shard list, as JSON, and writes `count`,
 `shards` (["1/3", "2/3", "3/3"]) and `matrix` (an include list for the system's own build-and-test jobs) to
-$GITHUB_OUTPUT when that is set. With --print-matrix it prints the matrix and writes nothing.
+$GITHUB_OUTPUT when that is set. With --print-matrix it prints the matrix. Train jobs also export the selected weights.
 """
 import argparse
 import json
@@ -57,7 +57,20 @@ def main():
     parser.add_argument("--print-matrix", action="store_true", help="print the matrix instead, and write no outputs")
     args = parser.parse_args()
     classes = None if args.classes is None else {c for c in args.classes.split(",") if c}
-    seconds = estimate(weights(args.system), classes)
+    assemblies = weights(args.system)
+    # Only full train runs consult the daily snapshot. Affected tests use the checkout.
+    if os.environ.get("CI_TRAIN") == "true" and os.environ.get("GITHUB_OUTPUT"):
+        snapshot = {"assemblies": assemblies}
+        if os.path.isfile(".ci-weights.json"):
+            with open(".ci-weights.json", encoding="utf-8") as source:
+                snapshot = json.load(source)[args.system]
+        value = json.dumps(snapshot, separators=(",", ":"))
+        # Stay below Windows' single environment variable limit.
+        if len(value) < 30000:
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                output.write(f"{args.system}-weights={value}\n")
+            assemblies = snapshot["assemblies"]
+    seconds = estimate(assemblies, classes)
     count = max(1, min(args.max, math.ceil(seconds / args.target)))
     shards = [f"{i}/{count}" for i in range(1, count + 1)]
     # Shard 1 also checks the samples, so it takes a smaller share of the tests (KSCRIPT_TEST_SHARD_HEAD_START).

@@ -5,6 +5,8 @@ name: CI (train, own builds)
 on:
   workflow_call:
     inputs:
+      windows-weights: { type: string, default: '' }
+      macos-weights: { type: string, default: '' }
       tests_only: { type: boolean, default: false }
       full: { type: boolean, required: true }
       # VERSION changed: merging this train tags a release, so Linux publishes Native AOT (see native-aot).
@@ -28,8 +30,8 @@ jobs:
   # checks the samples, so reserve that time when assigning its tests.
   #
   # How many machines each system gets comes from the test weights (.github/scripts/plan-shards.py, in ci.yml's
-  # Changes job): enough for about 90 seconds of tests each. macOS has at most 4: the account has 5 macOS runners for
-  # every repository, and Native AOT takes one.
+  # Changes job): enough for about 90 seconds of tests each. macOS has five runners, one of which runs
+  # the native job unless this is a test-only dispatch.
   #
   # Every machine builds for itself (about 2.5 minutes with setting up .NET and the NuGet cache). One build that the
   # test machines download was tried: they still set up .NET and download it (about a minute), after the build, so it
@@ -84,8 +86,9 @@ jobs:
           KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
           # Every runner computes the whole partition. They must all reserve
           # the same allowance for the samples that only shard 1 runs.
-          # macOS samples took 71 s against a 170 s share of the runtime suite.
-          KSCRIPT_TEST_SHARD_HEAD_START: ${{ matrix.system == 'macos' && '0.42' || '0.5' }}
+          # Reserve about 71 s for macOS samples (42% of 170 s on four shards, half on five).
+          KSCRIPT_TEST_SHARD_HEAD_START: ${{ matrix.system == 'macos' && !inputs.tests_only && '0.42' || '0.5' }}
+          CI_WEIGHTS: ${{ inputs[format('{0}-weights', matrix.system)] }}
           KSCRIPT_TEST_WEIGHTS: ${{ github.workspace }}/.github/test-weights-${{ matrix.system }}.json
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
