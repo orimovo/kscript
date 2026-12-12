@@ -404,6 +404,7 @@
 "O2SF6RrLgN_wfhK797UwY1":"comando em KScript.Queue",
 "O4h7MdpY9kVsD2NT_VXQrs":"Uma consulta em uma tabela sem modelo (@db('users')-&gt;where(active: 1)-&gt;get() retorna mapas), ou sem tabela o…",
 "O7qIkHNaCEJNTf3NmXwgen":"Uma rota para requisições OPTIONS a um caminho. É respondida por um controlador (to), uma view, um redirecionamento ou pelo…",
+"O92ByM3KhKug1k4pyuKghX":"método de sequence",
 "OCQ-7-dmEyOgln4Csza1Dn":"Definido pelo kscript para o runtime JIT para o qual ele repassa um comando (veja KSCRIPT_JIT ), para que o próprio runtime execute o comando…",
 "OF7LZktX9redzh9VGxIPLb":"As configurações do projeto: a seção &quot;config&quot; de kscript.json, com kscript.&lt;env&gt;.json e config.kscript aplicados…",
 "OFcLSlOlUhE1NB0kmkqJkO":"Variáveis de ambiente: $env.HOME, $env['PATH'].",

@@ -7,6 +7,7 @@ namespace KScript.Runtime
     internal sealed class NumericList(int capacity)
     {
         private double[] values = new double[capacity];
+        internal double this[int index] => values[index];
         public int Count { get; private set; }
         public int Remaining => values.Length - Count;
         private bool typedEmpty;
@@ -55,9 +56,20 @@ namespace KScript.Runtime
             return source as VariableNode;
         }
 
+        // A new variable owns the result until something asks for an ordinary list. A single
+        // reduction can consume the packed values directly, and a second read still sees a snapshot.
+        internal static bool TryStore(Interpreter interpreter, Scope scope, EvalContext ctx, ExprNode value, bool compiled, out object stored)
+        {
+            stored = null;
+            return value is MethodCallNode { Name: "map" or "filter" or "reject" } call
+                && Source(call, out int receivers, out int callbacks) is VariableNode source
+                && scope.PeekNumbers(source.Name) is NumericList numbers
+                && numbers.TryCall(interpreter, call, ctx, receivers, callbacks + (compiled ? 0 : receivers + 1), out stored, keepPacked: true);
+        }
+
         private static readonly List<object> NumberSample = new() { 0d };
 
-        internal bool TryCall(Interpreter interpreter, MethodCallNode call, EvalContext ctx, int length, int steps, out object result)
+        internal bool TryCall(Interpreter interpreter, MethodCallNode call, EvalContext ctx, int length, int steps, out object result, bool keepPacked = false)
         {
             result = null;
             // Ordinary evaluation charges a step for each receiver expression and lambda literal. A compiled
@@ -85,7 +97,7 @@ namespace KScript.Runtime
                         if (result is not NumericList receiver || !receiver.Apply(interpreter, method, ctx, out result)) return false;
                     }
                 }
-                if (result is NumericList items) result = items.Box();
+                if (result is NumericList items) result = keepPacked ? new ScopeVariables.OwnedList(items) : items.Box();
                 interpreter.steps += steps;
                 return true;
             }
