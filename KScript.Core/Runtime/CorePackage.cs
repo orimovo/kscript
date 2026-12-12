@@ -732,6 +732,10 @@ namespace KScript.Runtime
                 case List<object> list:
                     items = list.ToArray();
                     break;
+                case SequenceValue sequence:
+                    // Like a list loop, every turn can read $loop.count and $loop.last.
+                    items = sequence.Collect();
+                    break;
                 case SetValue set:
                     items = set.ToArray();
                     break;

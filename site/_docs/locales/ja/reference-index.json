@@ -325,6 +325,7 @@
 "LQkxnfGHqSXjNE68FRs6bv":"@sort-item の子要素を縦(既定)または横のどちらに並べるかを指定します。",
 "LVAdqCHb1975k1Zz0Vsupx":"other から、この日付までの日数、週数、月数、年数の整数値です。other が後の日付の場合は負の値になります。月と年は…",
 "LXOek8qElidXebtP0siNXj":"レコードと一緒にリレーションを読み込みます。レコードごとではなく、リレーションごとに 1 回のクエリです: -&gt;with(author, tags) …",
+"LamSvxKyKd9lES8fV9ftgg":"sequence のメソッド",
 "LcVvPVJNodBQFXLX7l9xdR":"dd-MM-yyyy や d MMMM yyyy、HH:mm などの日付の書式です。dd は日、MM は月、yyyy は年を表します…",
 "LeSEzEaVHznjfWRiFasCeQ":"環境変数です: $env.HOME、$env['PATH']。",
 "LjdzBmfGOqD4iSN1XcvYKi":"KScript.Document のコマンドです。",
