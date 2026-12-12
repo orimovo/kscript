@@ -12,6 +12,8 @@ on:
     paths:
       - .github/workflows/release.yml
       - .github/scripts/publish-native.sh
+      - .github/scripts/publish-runtime.sh
+      - .github/scripts/build-candidate.sh
       - .github/scripts/restore_candidate.py
       - .github/scripts/test_restore_candidate.py
       - install.sh
@@ -72,21 +74,21 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="0.0.0-dev"; fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Check for a verified Linux x64 build from the queue
+      - name: Check for verified binaries from the queue
         id: candidate
-        if: matrix.rid == 'linux-x64' && startsWith(github.ref, 'refs/tags/v')
+        if: (matrix.rid == 'linux-x64' || matrix.rid == 'win-x64') && startsWith(github.ref, 'refs/tags/v')
         continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apt-get install -y --no-install-recommends python3
-          python3 .github/scripts/restore_candidate.py
+          if [[ "$RUNNER_OS" == Linux ]]; then apt-get install -y --no-install-recommends python3; fi
+          python3 .github/scripts/restore_candidate.py "${{ matrix.rid }}"
 
       - name: Publish kscript (Native AOT)
         shell: bash
         run: |
-          if [[ "${{ steps.candidate.outputs.hit }}" == true ]]; then
+          if [[ "${{ steps.candidate.outputs.hit }}" == true && "$RUNNER_OS" == Linux ]]; then
             mv candidate/native candidate/lean .
           else
             bash .github/scripts/publish-native.sh "${{ matrix.rid }}" "$VERSION"
@@ -95,22 +97,11 @@ jobs:
       - name: Publish the program runtime (single-file)
         shell: bash
         run: |
-          # kscript compile builds programs from this single-file kscript (a .NET bundle it can take apart).
-          # No single-file compression on macOS: on macOS 26 (Apple Silicon) a compressed kscript crashes with an
-          # AccessViolationException as soon as several threads load framework code at once (kscript docs, v0.4.0).
-          # DOTNET_ReadyToRun=0 or an uncompressed bundle both avoid it.
-          COMPRESS=true
-          if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
-          dotnet publish KScriptApp/KScriptApp.csproj \
-            --configuration Release \
-            --runtime ${{ matrix.rid }} \
-            --self-contained \
-            -p:PublishSingleFile=true \
-            -p:IncludeNativeLibrariesForSelfExtract=true \
-            -p:EnableCompressionInSingleFile=$COMPRESS \
-            -p:DebugType=none \
-            -p:Version="$VERSION" \
-            --output runtime
+          if [[ "${{ steps.candidate.outputs.hit }}" == true ]]; then
+            mv candidate/runtime .
+          else
+            bash .github/scripts/publish-runtime.sh "${{ matrix.rid }}" "$VERSION"
+          fi
 
       - name: Package
         shell: bash

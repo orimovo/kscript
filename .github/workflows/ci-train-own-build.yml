@@ -46,13 +46,23 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check for a compatible Windows SDK using global.json
+        if: runner.os == 'Windows'
+        id: sdk
+        shell: bash
+        run: |
+          if dotnet --version 2>/dev/null | grep -Ex '11[.]0[.][0-9]+'; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
+
       - uses: actions/setup-dotnet@v5
+        if: steps.sdk.outputs.ready != 'true'
         with:
           dotnet-version: 11.0.x
 
       # The NuGet packages, from the cache ci-caches.yml keeps on master: a pull request's own copy would be seen by
       # no other run, so nothing is saved here.
+      # On Windows fetching the solution packages directly avoids unpacking the 1.6 GB publish cache.
       - uses: actions/cache/restore@v5
+        if: runner.os != 'Windows'
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -157,12 +167,10 @@ jobs:
             nuget-${{ runner.os }}-
 
       - name: Publish with PublishAot
-        id: publish
         if: github.event_name != 'pull_request' || (matrix.name == 'linux' && inputs.release)
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             bash .github/scripts/build-candidate.sh | tee aot.log
-            echo "RUNTIME_VERSION=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
           else
             bash .github/scripts/publish-native.sh "${{ matrix.rid }}" 0.0.0-aot | tee aot.log
           fi
@@ -175,13 +183,26 @@ jobs:
           echo "K=$PWD/aot/kscript${{ matrix.ext }}" >> "$GITHUB_ENV"
 
       - name: Publish the single-file runtime
+        id: runtime
+        env:
+          CANDIDATE: ${{ inputs.release && github.event_name == 'pull_request' && matrix.name != 'macos' }}
+          RID: ${{ matrix.rid }}
         run: |
-          # Built like release.yml: compressed, except on macOS (see the note there).
-          COMPRESS=true
-          if [[ "${{ matrix.rid }}" == osx-* ]]; then COMPRESS=false; fi
-          dotnet publish KScriptApp/KScriptApp.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained \
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$COMPRESS \
-            -p:DebugType=none -p:Version="${RUNTIME_VERSION:-0.0.0-aot}" --output runtime > /dev/null
+          version=0.0.0-aot
+          if [[ "$CANDIDATE" == true ]]; then
+            version=$(tr -d '[:space:]' < VERSION)
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+            echo "artifact=$RID-release-$(git rev-parse 'HEAD^{tree}')-$(dotnet --version)-$version" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$CANDIDATE" == true && "$RID" == linux-x64 ]]; then
+            cp -r candidate/runtime runtime
+          else
+            bash .github/scripts/publish-runtime.sh "$RID" "$version"
+            if [[ "$CANDIDATE" == true ]]; then
+              mkdir -p candidate/runtime
+              cp runtime/KScript.exe candidate/runtime/
+            fi
+          fi
           ls -l runtime
           echo "RUNTIME=$PWD/runtime/KScript${{ matrix.ext }}" >> "$GITHUB_ENV"
           # No AOT build (a pull request, except Linux on a release batch): the runtime is kscript for the steps below.
@@ -338,17 +359,18 @@ jobs:
           npm ci
           npm run smoke -- "$K"
 
-      - name: Save the tested Linux release binaries
+      - name: Save the tested release binaries
         if: >-
-          steps.publish.outputs.artifact != '' && github.base_ref == 'master' &&
+          steps.runtime.outputs.artifact != '' && github.base_ref == 'master' &&
           github.event.pull_request.user.login == 'mergify[bot]' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           startsWith(github.head_ref, 'mergify/merge-queue/') && github.run_attempt == 1
         continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.publish.outputs.artifact }}
+          name: ${{ steps.runtime.outputs.artifact }}
           path: candidate/
+          compression-level: 1
           retention-days: 2
           if-no-files-found: error
 
