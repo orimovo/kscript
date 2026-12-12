@@ -49,6 +49,11 @@ namespace KScript.Language.Analysis
             bool tail = e.Parent == holder && IsLastStatement(ChainEnd(e));
             QuickFix fix = allExit || tail ? EarlyExitFix(e, previous, earlier, allExit ? null : exit) : null;
 
+            ReportRedundantElse(e, exit, allExit, fix);
+        }
+
+        private void ReportRedundantElse(MarkupElement e, string exit, bool allExit, QuickFix fix)
+        {
             bool code = result.Markup.Syntax == SourceSyntax.Code;
             string ifName = code ? "if" : "<if>";
             string word = !code ? "<" + e.Name + ">" : e.Name == "elif" && source[e.NameSpan] == "else" ? "else if" : e.Name;

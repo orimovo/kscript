@@ -170,28 +170,7 @@ namespace KScript.Language.Analysis
             {
                 return;
             }
-            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Graph)
-            {
-                // A graph's + takes a graph or a list of nodes, and its - a list of nodes: $roads - ['Leeds'].
-                string other = TypeInference.OperandType(Infer(binary.Right, region));
-                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any) && !(op == "+" && other == KType.Graph))
-                {
-                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
-                        op == "+" ? "'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node."
-                            : "'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node.");
-                }
-                return;
-            }
-            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Set)
-            {
-                // A set's + and - take a set or a list: $colours - ['?'].
-                string other = TypeInference.OperandType(Infer(binary.Right, region));
-                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any))
-                {
-                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch, KScript.Runtime.SetValue.OperatorNeedsItems(op));
-                }
-                return;
-            }
+            if (CheckCollectionArithmetic(binary, region, op)) return;
             if (op == "+")
             {
                 CheckAddition(binary, region);
@@ -216,6 +195,33 @@ namespace KScript.Language.Analysis
                 WarnUnless(leftHolder, region.Source.ToSource(binary.Left.Span), DiagnosticCodes.TypeMismatch,
                     $"'{binary.OperatorText}' needs a number here, but {left}.");
             }
+        }
+
+        private bool CheckCollectionArithmetic(BinaryNode binary, ExpressionRegion region, string op)
+        {
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Graph)
+            {
+                // A graph's + takes a graph or a list of nodes, and its - a list of nodes: $roads - ['Leeds'].
+                string other = TypeInference.OperandType(Infer(binary.Right, region));
+                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any) && !(op == "+" && other == KType.Graph))
+                {
+                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                        op == "+" ? "'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node."
+                            : "'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node.");
+                }
+                return true;
+            }
+            if (op is "+" or "-" && Infer(binary.Left, region).Type == KType.Set)
+            {
+                // A set's + and - take a set or a list: $colours - ['?'].
+                string other = TypeInference.OperandType(Infer(binary.Right, region));
+                if (binary.Right is not ListNode && other is not (null or KType.List or KType.Set or KType.Any))
+                {
+                    Report(region.Source.ToSource(binary.Right.Span), DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch, KScript.Runtime.SetValue.OperatorNeedsItems(op));
+                }
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -356,21 +362,7 @@ namespace KScript.Language.Analysis
         /// </summary>
         private void CheckMapField(TypeShape target, MemberNode member, ExpressionRegion region)
         {
-            if (target.Type == KType.String || target.Type == KType.Number || target.Type == KType.Bool || (target.Type == KType.List && member.Name is "count" or "length"))
-            {
-                // $name.upper: a method needs -> and ( ).
-                TextSpan at = region.Source.ToSource(TextSpan.FromBounds(member.NameSpan.Start - 1, member.NameSpan.End));
-                // .length is the habit from other languages: the method is ->count().
-                string called = member.Name == "length" && target.Type is KType.String or KType.List ? "count" : member.Name;
-                bool method = catalog.GetMethods(called, target.Type).Any(m => KType.AcceptsMethod(m.ReceiverType, m.Name, target.Type));
-                string what = target.Type == KType.String ? "Text has" : target.Type == KType.List ? "A list has" : target.Type == KType.Number ? "A number has" : "A true/false value has";
-                // ->map(.trim): a short function calls its item's method as .trim(), so the fix keeps the dot.
-                string call = member.Target is VariableNode { Name: ExpressionParser.ItemParameter } ? $".{called}()" : $"->{called}()";
-                Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
-                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write {call}." : string.Empty),
-                    method && !member.NullSafe ? new[] { new QuickFix($"Change to {call}", new TextChange(at, call)) } : null);
-                return;
-            }
+            if (CheckCollectionProperty(target, member, region)) return;
             if (target.Type != KType.Map || target.Name != null || target.Closed || target.Kind != null || target.IsFrozen || member.Name.Length == 0
                 || target.Fields.Count == 0 || target.Fields.ContainsKey(member.Name) || target.Fields.Values.Any(f => f.Declaration == null))
             {
@@ -387,6 +379,26 @@ namespace KScript.Language.Analysis
             IReadOnlyList<QuickFix> fixes = new[] { new QuickFix($"Change to {close}", new TextChange(span, close)) };
             deferred.Add((() => !writtenFields.Contains(name), () => Report(span, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
                 $"This map has no field '{name}', so this reads as nothing. Did you mean {close}?", fixes)));
+        }
+
+        private bool CheckCollectionProperty(TypeShape target, MemberNode member, ExpressionRegion region)
+        {
+            if (target.Type == KType.String || target.Type == KType.Number || target.Type == KType.Bool || (target.Type == KType.List && member.Name is "count" or "length"))
+            {
+                // $name.upper: a method needs -> and ( ).
+                TextSpan at = region.Source.ToSource(TextSpan.FromBounds(member.NameSpan.Start - 1, member.NameSpan.End));
+                // .length is the habit from other languages: the method is ->count().
+                string called = member.Name == "length" && target.Type is KType.String or KType.List ? "count" : member.Name;
+                bool method = catalog.GetMethods(called, target.Type).Any(m => KType.AcceptsMethod(m.ReceiverType, m.Name, target.Type));
+                string what = target.Type == KType.String ? "Text has" : target.Type == KType.List ? "A list has" : target.Type == KType.Number ? "A number has" : "A true/false value has";
+                // ->map(.trim): a short function calls its item's method as .trim(), so the fix keeps the dot.
+                string call = member.Target is VariableNode { Name: ExpressionParser.ItemParameter } ? $".{called}()" : $"->{called}()";
+                Report(at, DiagnosticSeverity.Warning, DiagnosticCodes.UnknownField,
+                    $"{what} no fields, so .{member.Name} stops the script." + (method ? $" To call the method, write {call}." : string.Empty),
+                    method && !member.NullSafe ? new[] { new QuickFix($"Change to {call}", new TextChange(at, call)) } : null);
+                return true;
+            }
+            return false;
         }
     }
 }

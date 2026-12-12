@@ -129,28 +129,7 @@ namespace KScript.Language.Analysis
             if (routeHandler && outer.Lookup("request", e.Span.Start)?.Kind == SymbolKind.BuiltIn)
                 body.Declare(BuiltIn("request", KScript.Http.RouteRequestFields.Matched), e.Span.Start);
 
-            MarkupAttribute paramsAttr = e.GetAttribute("params");
-            if (paramsAttr?.Value != null)
-            {
-                List<Symbol> declared = new List<Symbol>();
-                List<FunctionParameter> parameters = ParseParameters(paramsAttr.Value, report: true);
-                foreach (FunctionParameter p in parameters)
-                {
-                    TypeShape inferred = InferredParameterShape(p, e.Span.Start);
-                    TypeShape shape = inferred ?? (routeHandler && p.Name == "request" && p.Type is null or KType.Map && !p.HasDefault
-                        ? MatchedRequestParameter(p.Type != null)
-                        : p.Name == "socket" && p.Type == null && !p.HasDefault && IsSocketParameterScript(e)
-                        ? new TypeShape(KType.Socket)
-                        : ParameterShape(p, e.Span.Start));
-                    Symbol symbol = NewVariable(p.Name, p.Span, e, SymbolKind.Parameter, shape);
-                    symbol.TypeFromCalls = inferred != null;
-                    symbol.ParameterType = p.Type;
-                    body.Declare(symbol, e.Span.Start);
-                    declared.Add(symbol);
-                }
-                functionParameters[e] = declared;
-                CheckParameterTypes(e, parameters, declared);
-            }
+            AnalyzeFnParameters(e, body, routeHandler);
 
             foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "params" && a.Name != "name"))
             {
@@ -176,6 +155,32 @@ namespace KScript.Language.Analysis
             WalkChildren(e.ChildElements.Where(c => c.Name == "catch"), body, markupMode);
             WalkChildren(e.Children.Where(c => c is not MarkupElement { Name: "catch" }), new Scope(body, e.ContentSpan), markupMode);
             RecordReturnShape(e);
+        }
+
+        private void AnalyzeFnParameters(MarkupElement e, Scope body, bool routeHandler)
+        {
+            MarkupAttribute paramsAttr = e.GetAttribute("params");
+            if (paramsAttr?.Value != null)
+            {
+                List<Symbol> declared = new List<Symbol>();
+                List<FunctionParameter> parameters = ParseParameters(paramsAttr.Value, report: true);
+                foreach (FunctionParameter p in parameters)
+                {
+                    TypeShape inferred = InferredParameterShape(p, e.Span.Start);
+                    TypeShape shape = inferred ?? (routeHandler && p.Name == "request" && p.Type is null or KType.Map && !p.HasDefault
+                        ? MatchedRequestParameter(p.Type != null)
+                        : p.Name == "socket" && p.Type == null && !p.HasDefault && IsSocketParameterScript(e)
+                        ? new TypeShape(KType.Socket)
+                        : ParameterShape(p, e.Span.Start));
+                    Symbol symbol = NewVariable(p.Name, p.Span, e, SymbolKind.Parameter, shape);
+                    symbol.TypeFromCalls = inferred != null;
+                    symbol.ParameterType = p.Type;
+                    body.Declare(symbol, e.Span.Start);
+                    declared.Add(symbol);
+                }
+                functionParameters[e] = declared;
+                CheckParameterTypes(e, parameters, declared);
+            }
         }
 
         private void CheckCallArguments(MarkupElement e)

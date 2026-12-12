@@ -22,25 +22,7 @@ namespace KScript.Language.Analysis
 
             if (nameAttr == null)
             {
-                if (valueAttr != null || e.GetAttribute("op") != null)
-                {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, $"<{e.Name}> needs a 'name' for its value.");
-                }
-                foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value" && a.Name != "op"))
-                {
-                    if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
-                    {
-                        AnalyzeAttribute(e, attr, ai, scope);
-                    }
-                }
-                if (!hasText)
-                {
-                    Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
-                        isLet ? new Wording("<let> needs a name and a value: <let name=\"x\" value=\"3\" /> or <let>$x = 3</let>.", "A variable needs a name and a value: $x = 3.")
-                              : new Wording("<set> needs a name and a value: <set name=\"x\" value=\"3\" /> or <set>$x = 3</set>.", "An assignment needs a name and a value: $x = 3."));
-                    return;
-                }
-                AnalyzeStatementsContent(e, scope, declare: isLet);
+                AnalyzeUnnamedAssignment(e, isLet, scope, info, valueAttr, hasText);
                 return;
             }
 
@@ -51,6 +33,55 @@ namespace KScript.Language.Analysis
                 Report(valueAttr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttribute, $"<{e.Name}> has both a value attribute and text. Use one.");
             }
 
+            ExpressionRegion region = AnalyzeAssignmentValue(e, isLet, scope, nameAttr, valueAttr, text, hasText, ref shape);
+
+            foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value"))
+            {
+                if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
+                {
+                    AnalyzeAttribute(e, attr, ai, scope);
+                }
+            }
+
+            string type = e.GetAttributeValue("type")?.Trim();
+            if (type != null)
+            {
+                shape = TypeInference.KeepItems(TypeNamed(type, e.Span.Start) ?? TypeShape.Unknown, shape);
+            }
+
+            if (nameAttr.Value == null)
+            {
+                return;
+            }
+
+            BindAssignment(e, isLet, scope, nameAttr, shape, region, type);
+        }
+
+        private void AnalyzeUnnamedAssignment(MarkupElement e, bool isLet, Scope scope, ElementInfo info, MarkupAttribute valueAttr, bool hasText)
+        {
+            if (valueAttr != null || e.GetAttribute("op") != null)
+            {
+                Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, $"<{e.Name}> needs a 'name' for its value.");
+            }
+            foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value" && a.Name != "op"))
+            {
+                if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
+                {
+                    AnalyzeAttribute(e, attr, ai, scope);
+                }
+            }
+            if (!hasText)
+            {
+                Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
+                    isLet ? new Wording("<let> needs a name and a value: <let name=\"x\" value=\"3\" /> or <let>$x = 3</let>.", "A variable needs a name and a value: $x = 3.")
+                          : new Wording("<set> needs a name and a value: <set name=\"x\" value=\"3\" /> or <set>$x = 3</set>.", "An assignment needs a name and a value: $x = 3."));
+                return;
+            }
+            AnalyzeStatementsContent(e, scope, declare: isLet);
+        }
+
+        private ExpressionRegion AnalyzeAssignmentValue(MarkupElement e, bool isLet, Scope scope, MarkupAttribute nameAttr, MarkupAttribute valueAttr, MarkupText text, bool hasText, ref TypeShape shape)
+        {
             ExpressionRegion region = null;
             string declaredType = e.GetAttributeValue("type")?.Trim();
             int literalProblems = result.Diagnostics.Count;
@@ -84,26 +115,11 @@ namespace KScript.Language.Analysis
                 // A literal already reported by the type's own check ($g: Graph = 5) isn't reported twice.
                 if (declaredType != null && nameAttr?.Value != null && result.Diagnostics.Count == literalProblems) ReportKindForType(nameAttr.Value.Value.Trim(), region.Parse.Root, shape, declaredType, region);
             }
+            return region;
+        }
 
-            foreach (MarkupAttribute attr in e.Attributes.Where(a => a.Name != "name" && a.Name != "value"))
-            {
-                if (attr.Value != null && info.GetAttribute(attr.Name) is AttributeInfo ai)
-                {
-                    AnalyzeAttribute(e, attr, ai, scope);
-                }
-            }
-
-            string type = e.GetAttributeValue("type")?.Trim();
-            if (type != null)
-            {
-                shape = TypeInference.KeepItems(TypeNamed(type, e.Span.Start) ?? TypeShape.Unknown, shape);
-            }
-
-            if (nameAttr.Value == null)
-            {
-                return;
-            }
-
+        private void BindAssignment(MarkupElement e, bool isLet, Scope scope, MarkupAttribute nameAttr, TypeShape shape, ExpressionRegion region, string type)
+        {
             if (isLet)
             {
                 bool isConst = e.Name == "const" || IsYes(e.GetAttributeValue("const"));
