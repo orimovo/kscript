@@ -236,7 +236,6 @@ namespace KScript.Runtime
                 Demotable.Add(what);
                 return Demotable.Count - 1;
             }
-
         }
 
         /// <summary>One writing-out of a nest's second copy.</summary>
@@ -760,7 +759,7 @@ namespace KScript.Runtime
             Nest nest = run.N;
             Expression failed = Expression.Return(run.Return, Expression.Constant(-1));
             // Not whole after all: the turn stays in the first copy, which has this copy written again without it.
-            Expression demoted(object what) => Expression.Return(run.Return, Expression.Constant(-2 - nest.DemoteId(what)));
+
             var code = new List<Expression> { Expression.Label(enter) };
             ParameterExpression held = nest.Local(typeof(object)), outside = nest.Local(typeof(double));
             // What takes a call first: a value held in a register across a call is put on the stack for it, and the
@@ -782,7 +781,7 @@ namespace KScript.Runtime
                 {
                     code.Add(Expression.IfThen(Expression.Not(Expression.Call(ImportNumberMethod, nest.Env, name, outside)), failed));
                     if (v.HasBox) code.Add(Expression.Assign(v.Boxed(nest), Expression.Call(BoxNumber, outside)));
-                    code.Add(TakeNumber(v, outside, nest, demoted));
+                    code.Add(TakeNumber(v, outside, nest, run));
                     continue;
                 }
                 // A list the copy sets items of is made its variable's own first (see Ownership), copied if need be.
@@ -805,6 +804,30 @@ namespace KScript.Runtime
                 code.Add(Expression.IfThen(Expression.Not(Expression.Call(ItemsFitMethod, nest.Env, Expression.Constant(list), Expression.Constant(kinds),
                     Expression.Constant(run.Module))), failed));
             }
+            LoadLoopSlots(loop, run, nest, code, held, outside, failed);
+            code.AddRange(Refreshes(nest));
+            for (FLoop l = loop; l != null; l = l.Parent)
+            {
+                if (l.While) continue;
+                int at = 1 + 4 * l.Index;
+                code.Add(Expression.Assign(l.I, Expression.Convert(StateAt(nest.State, at), typeof(int))));
+                code.Add(Expression.Assign(l.Count, Expression.Convert(StateAt(nest.State, at + 1), typeof(int))));
+                code.Add(Expression.Assign(l.From, StateAt(nest.State, at + 2)));
+                code.Add(Expression.Assign(l.By, StateAt(nest.State, at + 3)));
+                if (l.Each) code.Add(Expression.Assign(l.Items, Expression.ArrayIndex(nest.Lists, Expression.Constant(l.Index))));
+                if (l.Var.Kind != FKind.Int) continue;
+                code.Add(Expression.IfThen(Expression.Not(WholeRange(l)), DemoteOnEntry(run, nest, l.Var)));
+                code.Add(Expression.Assign(l.Whole, Expression.Add(l.WholeFrom, Expression.Multiply(Expression.Convert(l.I, typeof(long)), l.WholeBy))));
+            }
+            code.Add(Expression.Assign(nest.Fb, Expression.Convert(StateAt(nest.State, 0), typeof(long))));
+            code.Add(Expression.Assign(nest.Fc, Expression.Constant(0L)));
+            code.Add(Expression.Goto(run.Tops[loop]));
+            return Expression.Block(typeof(void), code);
+        }
+
+        private static void LoadLoopSlots(FLoop loop, FRun run, Nest nest, List<Expression> code, ParameterExpression held,
+            ParameterExpression outside, Expression failed)
+        {
             foreach (bool objects in new[] { true, false })
             {
                 foreach (FVar v in nest.Slots.Values.OrderBy(v => v.Slot))
@@ -826,7 +849,7 @@ namespace KScript.Runtime
                         case FKind.Num or FKind.Int:
                             code.Add(Expression.IfThen(Expression.Not(Expression.ReferenceEqual(held, NumberTag)), failed));
                             if (v.HasBox) code.Add(Expression.Assign(v.Boxed(nest), Expression.Call(BoxNumber, number)));
-                            code.Add(TakeNumber(v, number, nest, demoted));
+                            code.Add(TakeNumber(v, number, nest, run));
                             break;
                         case FKind.Obj:
                             code.Add(Expression.IfThen(Expression.ReferenceEqual(held, UnsetTag), failed));
@@ -840,34 +863,19 @@ namespace KScript.Runtime
                     }
                 }
             }
-            code.AddRange(Refreshes(nest));
-            for (FLoop l = loop; l != null; l = l.Parent)
-            {
-                if (l.While) continue;
-                int at = 1 + 4 * l.Index;
-                code.Add(Expression.Assign(l.I, Expression.Convert(StateAt(nest.State, at), typeof(int))));
-                code.Add(Expression.Assign(l.Count, Expression.Convert(StateAt(nest.State, at + 1), typeof(int))));
-                code.Add(Expression.Assign(l.From, StateAt(nest.State, at + 2)));
-                code.Add(Expression.Assign(l.By, StateAt(nest.State, at + 3)));
-                if (l.Each) code.Add(Expression.Assign(l.Items, Expression.ArrayIndex(nest.Lists, Expression.Constant(l.Index))));
-                if (l.Var.Kind != FKind.Int) continue;
-                code.Add(Expression.IfThen(Expression.Not(WholeRange(l)), demoted(l.Var)));
-                code.Add(Expression.Assign(l.Whole, Expression.Add(l.WholeFrom, Expression.Multiply(Expression.Convert(l.I, typeof(long)), l.WholeBy))));
-            }
-            code.Add(Expression.Assign(nest.Fb, Expression.Convert(StateAt(nest.State, 0), typeof(long))));
-            code.Add(Expression.Assign(nest.Fc, Expression.Constant(0L)));
-            code.Add(Expression.Goto(run.Tops[loop]));
-            return Expression.Block(typeof(void), code);
         }
 
+        private static Expression DemoteOnEntry(FRun run, Nest nest, object what) =>
+            Expression.Return(run.Return, Expression.Constant(-2 - nest.DemoteId(what)));
+
         // A number into the local of a variable the copy holds as one, which may take it to be whole.
-        private static Expression TakeNumber(FVar v, Expression number, Nest nest, Func<object, Expression> demoted)
+        private static Expression TakeNumber(FVar v, Expression number, Nest nest, FRun run)
         {
             if (v.Kind == FKind.Num) return Expression.Assign(v.Local(nest), number);
             ParameterExpression whole = v.Local(nest);
             return Expression.Block(typeof(void),
                 Expression.Assign(whole, Expression.Convert(number, typeof(long))),
-                Expression.IfThen(Expression.Not(IsWhole(number, whole)), demoted(v)));
+                Expression.IfThen(Expression.Not(IsWhole(number, whole)), DemoteOnEntry(run, nest, v)));
         }
 
         private const long WholeLimit = (1L << 53) - 1;
@@ -1174,31 +1182,7 @@ namespace KScript.Runtime
 
             if (target is VariableNode or IdentifierNode)
             {
-                FVar v = Resolve(node.Name, lex, run);
-                // A variable of the scope outside is set in the copy's local and written back as the copy hands back
-                // (see WriteCells): nothing the copy runs can read the scope in between.
-                if (v.Slot < 0 && declare) throw NotFast.Instance;
-                if (declare && !(lex.Slots.TryGetValue(node.Name, out int own) && own == v.Slot)) throw NotFast.Instance;
-                if (!v.Assigned)
-                {
-                    v.Assigned = true;
-                    run.N.Changed = true;
-                    Retype(v, run);
-                }
-                if (v.LoopVar && !v.Written)
-                {
-                    v.Written = true;
-                    run.N.Changed = true;
-                }
-                FVal value = v.Indexes ? Indexing(node.Value, ctx, lex, run) : FastExpr(node.Value, ctx, lex, run);
-                value = SharedVal(value, run);
-                if (op != "=")
-                {
-                    // Text joined on with +=, say: not a loop of numbers.
-                    if (v.Kind is FKind.Obj or FKind.List && value.Type is not (FType.Num or FType.Int) && !value.Elem) throw NotFast.Instance;
-                    value = Binary(binary, new FVal(v.Type, v.Local(run.N), variable: v), value, run);
-                }
-                Store(v, value, run);
+                FastVariableAssignment(node, ctx, lex, declare, run, op, binary);
                 return;
             }
 
@@ -1234,6 +1218,35 @@ namespace KScript.Runtime
                 return;
             }
             throw NotFast.Instance;
+        }
+
+        private void FastVariableAssignment(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, FRun run, string op, string binary)
+        {
+            FVar v = Resolve(node.Name, lex, run);
+            // A variable of the scope outside is set in the copy's local and written back as the copy hands back
+            // (see WriteCells): nothing the copy runs can read the scope in between.
+            if (v.Slot < 0 && declare) throw NotFast.Instance;
+            if (declare && !(lex.Slots.TryGetValue(node.Name, out int own) && own == v.Slot)) throw NotFast.Instance;
+            if (!v.Assigned)
+            {
+                v.Assigned = true;
+                run.N.Changed = true;
+                Retype(v, run);
+            }
+            if (v.LoopVar && !v.Written)
+            {
+                v.Written = true;
+                run.N.Changed = true;
+            }
+            FVal value = v.Indexes ? Indexing(node.Value, ctx, lex, run) : FastExpr(node.Value, ctx, lex, run);
+            value = SharedVal(value, run);
+            if (op != "=")
+            {
+                // Text joined on with +=, say: not a loop of numbers.
+                if (v.Kind is FKind.Obj or FKind.List && value.Type is not (FType.Num or FType.Int) && !value.Elem) throw NotFast.Instance;
+                value = Binary(binary, new FVal(v.Type, v.Local(run.N), variable: v), value, run);
+            }
+            Store(v, value, run);
         }
 
         /// <summary>A value into a variable's local, as the type the variable has; a value that doesn't fit it changes the type.</summary>
@@ -1435,44 +1448,7 @@ namespace KScript.Runtime
             }
             else if (!outermost)
             {
-                // The numbers to walk, counted as NumberRange.LoopCount counts them.
-                run.Step();
-                int mark = run.Used.Count;
-                run.Resume = run.T.ResumeAt(e);
-                var ctx = new EvalContext(module, source.Value);
-                Expression start = AsNumber(FastExpr(numbers.Start, ctx, lex, run), run), end = Held(AsNumber(FastExpr(numbers.End, ctx, lex, run), run), run);
-                Expression zero = Expression.Constant(0d), tiny = Expression.Constant(1e-12);
-                ParameterExpression span = run.Temp(typeof(double)), size = run.Temp(typeof(double)), count = run.Temp(typeof(double));
-                run.Code.Add(Expression.Assign(loop.From, start));
-                if (numbers.Step != null)
-                {
-                    run.Code.Add(Expression.Assign(loop.By, AsNumber(FastExpr(numbers.Step, ctx, lex, run), run)));
-                    run.Code.Add(Expression.IfThen(Expression.Equal(loop.By, zero), run.Fail));
-                }
-                else
-                {
-                    run.Code.Add(Expression.Assign(loop.By,
-                        Expression.Condition(Expression.GreaterThanOrEqual(end, loop.From), Expression.Constant(1d), Expression.Constant(-1d))));
-                }
-                run.Code.Add(Expression.Assign(span, Expression.Divide(Expression.Subtract(end, loop.From), loop.By)));
-                run.Code.Add(Expression.Assign(size, Expression.Call(AbsMethod, span)));
-                run.Code.Add(Expression.Assign(count, numbers.Inclusive
-                    ? Expression.Condition(Expression.LessThan(span, Expression.Multiply(Expression.Negate(size), tiny)), zero,
-                        Expression.Add(Expression.Call(FloorMethod, Expression.Add(span,
-                            Expression.Multiply(Expression.Condition(Expression.GreaterThan(size, Expression.Constant(1d)), size, Expression.Constant(1d)), tiny))),
-                            Expression.Constant(1d)))
-                    : Expression.Call(CeilingMethod, Expression.Subtract(span, Expression.Multiply(size, tiny)))));
-                // Not a number, or more than a loop can walk: the first copy's to say.
-                run.Code.Add(Expression.IfThen(Expression.Not(Expression.LessThanOrEqual(count, Expression.Constant(NumberRange.Limit))), run.Fail));
-                run.Code.Add(Expression.Assign(loop.Count, Expression.Condition(Expression.GreaterThan(count, zero), Expression.Convert(count, typeof(int)), Expression.Constant(0))));
-                if (v.Kind == FKind.Int)
-                {
-                    run.Code.Add(Expression.IfThen(Expression.Not(WholeRange(loop)), run.Demote(v)));
-                    run.Code.Add(Expression.Assign(loop.Whole, loop.WholeFrom));
-                }
-                run.Code.Add(Expression.Assign(loop.I, Expression.Constant(0)));
-                run.Branch(Expression.GreaterThanOrEqual(loop.I, loop.Count), done);
-                run.Release(mark);
+                StartNestedRange(e, source, lex, run, numbers, loop, v, done);
             }
 
             FLoop outer = run.Current;
@@ -1499,6 +1475,49 @@ namespace KScript.Runtime
             run.GoTo(top);
             run.Place(done);
             if (outermost) run.Code.Add(run.Leave(run.N.After));
+        }
+
+        private void StartNestedRange(MarkupElement e, MarkupAttribute source, Lex lex, FRun run, RangeNode numbers, FLoop loop,
+            FVar v, LabelTarget done)
+        {
+            // The numbers to walk, counted as NumberRange.LoopCount counts them.
+            run.Step();
+            int mark = run.Used.Count;
+            run.Resume = run.T.ResumeAt(e);
+            var ctx = new EvalContext(module, source.Value);
+            Expression start = AsNumber(FastExpr(numbers.Start, ctx, lex, run), run), end = Held(AsNumber(FastExpr(numbers.End, ctx, lex, run), run), run);
+            Expression zero = Expression.Constant(0d), tiny = Expression.Constant(1e-12);
+            ParameterExpression span = run.Temp(typeof(double)), size = run.Temp(typeof(double)), count = run.Temp(typeof(double));
+            run.Code.Add(Expression.Assign(loop.From, start));
+            if (numbers.Step != null)
+            {
+                run.Code.Add(Expression.Assign(loop.By, AsNumber(FastExpr(numbers.Step, ctx, lex, run), run)));
+                run.Code.Add(Expression.IfThen(Expression.Equal(loop.By, zero), run.Fail));
+            }
+            else
+            {
+                run.Code.Add(Expression.Assign(loop.By,
+                    Expression.Condition(Expression.GreaterThanOrEqual(end, loop.From), Expression.Constant(1d), Expression.Constant(-1d))));
+            }
+            run.Code.Add(Expression.Assign(span, Expression.Divide(Expression.Subtract(end, loop.From), loop.By)));
+            run.Code.Add(Expression.Assign(size, Expression.Call(AbsMethod, span)));
+            run.Code.Add(Expression.Assign(count, numbers.Inclusive
+                ? Expression.Condition(Expression.LessThan(span, Expression.Multiply(Expression.Negate(size), tiny)), zero,
+                    Expression.Add(Expression.Call(FloorMethod, Expression.Add(span,
+                        Expression.Multiply(Expression.Condition(Expression.GreaterThan(size, Expression.Constant(1d)), size, Expression.Constant(1d)), tiny))),
+                        Expression.Constant(1d)))
+                : Expression.Call(CeilingMethod, Expression.Subtract(span, Expression.Multiply(size, tiny)))));
+            // Not a number, or more than a loop can walk: the first copy's to say.
+            run.Code.Add(Expression.IfThen(Expression.Not(Expression.LessThanOrEqual(count, Expression.Constant(NumberRange.Limit))), run.Fail));
+            run.Code.Add(Expression.Assign(loop.Count, Expression.Condition(Expression.GreaterThan(count, zero), Expression.Convert(count, typeof(int)), Expression.Constant(0))));
+            if (v.Kind == FKind.Int)
+            {
+                run.Code.Add(Expression.IfThen(Expression.Not(WholeRange(loop)), run.Demote(v)));
+                run.Code.Add(Expression.Assign(loop.Whole, loop.WholeFrom));
+            }
+            run.Code.Add(Expression.Assign(loop.I, Expression.Constant(0)));
+            run.Branch(Expression.GreaterThanOrEqual(loop.I, loop.Count), done);
+            run.Release(mark);
         }
 
         #endregion
@@ -2132,7 +2151,11 @@ namespace KScript.Runtime
                 MethodInfo m = name switch { "abs" => AbsMethod, "floor" => FloorMethod, _ => CeilingMethod };
                 return new FVal(FType.Num, Expression.Call(m, n), real: v.Real);
             }
+            return BuiltInExtremum(name, values, run);
+        }
 
+        private FVal BuiltInExtremum(string name, List<FVal> values, FRun run)
+        {
             // As MinMax: the one kept so far, unless the next is below it (above it for @max) as numbers compare.
             bool min = name == "min";
             if (values.All(v => IntLike(v, run)))
@@ -2174,6 +2197,5 @@ namespace KScript.Runtime
         }
 
         #endregion
-
     }
 }
