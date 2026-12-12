@@ -3,21 +3,16 @@ name: CI
 run-name: "${{ inputs.train && format('Merge train: {0}', inputs.train) || github.event.pull_request.title || 'CI' }}"
 
 on:
-  # Pull requests only: the "main" ruleset makes a pull request be up to date with master before it merges, so its
-  # run already tested what lands on master, and nothing runs again after the merge. Run it on master by hand from
-  # the Actions tab when needed.
+  # Mergify tests the combined candidate before landing it. Closing its
+  # draft or merging individual members must not schedule another CI run.
   pull_request:
-    # closed is here only to stop work: see the concurrency note below.
-    types: [ opened, synchronize, reopened, closed ]
+    types: [ opened, synchronize, reopened ]
   workflow_dispatch:
     inputs:
       train: { type: string, required: false, description: 'Set by the merge queue: the pull requests on the train' }
 
-# One run at a time per pull request; a newer run cancels the older one, whether it is running or still queued.
-# That covers two cases:
-# - a new push to a pull request cancels the run for the push before it;
-# - merging or closing a pull request starts a run in the same group, which cancels whatever is left of that pull
-#   request's run, and its jobs are all skipped (the `if:` on each job), so nothing more runs for a closed PR.
+# New commits supersede older runs. merge-last.yml uses the same group
+# to stop unfinished work when a PR is closed without merging.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
@@ -59,7 +54,6 @@ jobs:
   #   restoring update-prs.yml's triggers brings it back.
   changes:
     name: Changes
-    if: github.event.action != 'closed'
     timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
@@ -222,17 +216,50 @@ jobs:
           path: ${{ runner.temp }}/kscript-linux-release.tar
           retention-days: 1
 
+      # A build that fails fails the run, so stop the train's Windows, macOS and AOT jobs now (.github/scripts/stop-run.sh).
+      - name: Stop the run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: ${{ github.job }}
+        run: .github/scripts/stop-run.sh
+
+  # A needs dependency waits for the entire build job, even after its artifact
+  # is uploaded. Analyze alongside the build so tests can start on upload.
+  analyze-linux:
+    name: Trim and AOT analyzers (linux)
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true' || needs.changes.outputs.vscode == 'true' || needs.changes.outputs.docs == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      # The NuGet packages, from the cache ci-caches.yml keeps on master: a pull request's own copy would be seen by
+      # no other run, so nothing is saved here.
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
       # The trim and AOT analyzers the Native AOT publish runs (IL2026, IL3050...), on every project kscript is built
       # from. A pull request doesn't publish AOT, so without this a call that needs runtime code (JsonArray.Add<T>)
       # passed its own checks and broke every merge-queue batch after it. A build, not a publish: no native compile.
-      # After the upload, so the jobs waiting for the build don't wait for this too.
       - name: Trim and AOT analyzers
         run: |
           for app in KScriptApp/KScriptApp.csproj KScriptLean/KScriptLean.csproj; do
             dotnet build "$app" --configuration Release --runtime linux-x64 -p:PublishAot=true -p:TrimmerSingleWarn=false
           done
 
-      # A build that fails fails the run, so stop the train's Windows, macOS and AOT jobs now (.github/scripts/stop-run.sh).
       - name: Stop the run
         if: failure()
         env:
@@ -501,8 +528,8 @@ jobs:
     # Two names, so that .mergify.yml can ask for the quick gate on a pull request and the full CI on its batch.
     # (Never "CI result": the retired merge train gave that status to a pull request once its train had passed.)
     name: ${{ needs.changes.outputs.train == 'true' && 'Train result' || 'PR check' }}
-    if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
+    if: always()
+    needs: [ changes, build-linux, analyze-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # actions: read, to name the step that failed (below).
     permissions:
       actions: read
@@ -536,8 +563,8 @@ jobs:
   # On a pull request it is the quick gate, on a batch the full CI. .mergify.yml asks for "PR check" and
   # "Train result" by name, so that Mergify can tell the two apart.
   ci-ok:
-    if: always() && github.event.action != 'closed'
-    needs: [ changes, build-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
+    if: always()
+    needs: [ changes, build-linux, analyze-linux, docs-translations, docs-layout, pick-tests, affected-tests, kscript-samples, train-own-build, train-linux ]
     # Reads the needs context and times this run's jobs against the
     # repo's test-time-limit property.
     permissions:
