@@ -936,6 +936,11 @@ namespace KScript.Runtime
             if (b is ISemanticText && a is string) return LooseEquals(b, a);
             if (a is List<object> || b is List<object> || a is ScriptMap || b is ScriptMap || a is ICallable || b is ICallable)
                 return StrictEquals(a, b);
+            return ValueEquality(a, b);
+        }
+
+        private static bool ValueEquality(object a, object b)
+        {
             // Two sets are equal when they hold the same items, in any order. A set never equals a list.
             if (a is SetValue || b is SetValue) return a is SetValue leftSet && leftSet.Equals(b);
             // Two graphs are equal when they hold the same nodes and the same edges with equal values.
@@ -962,6 +967,11 @@ namespace KScript.Runtime
             if (NativeTypeRegistry.TryCompare(a, b, op, out int native)) return native;
             if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa.CompareTo(wb);
             if (TryNumber(a, out double x) && TryNumber(b, out double y)) return x.CompareTo(y);
+            return CompareNonNumeric(a, b, op, allowUnordered);
+        }
+
+        private static int? CompareNonNumeric(object a, object b, string op, bool allowUnordered)
+        {
             // true < 3 is what 1 < 2 < 3 comes to: a mistake, not a comparison.
             if (allowUnordered && ((a is bool && b is double or System.Numerics.BigInteger) || (a is double or System.Numerics.BigInteger && b is bool)))
                 throw new KScriptException($"Can't compare {Describe(a)} with {Describe(b)} using '{op}'.", ErrorTypes.Type);
