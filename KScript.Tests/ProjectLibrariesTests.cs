@@ -76,6 +76,15 @@ public sealed class ProjectLibrariesTests : IDisposable
         foreach (string name in names) Assert.Equal(Dependency(name), config.Libraries[name]);
     }
 
+    [Fact]
+    public void ConflictDoesNotPrintSourceCredentials()
+    {
+        ProjectLibraries.Record(root, new("hello", "https://example.org/lib?token=test-marker", Sha));
+        var error = Assert.Throws<ProjectConfigException>(() => ProjectLibraries.Record(root, Dependency("hello")));
+        Assert.DoesNotContain("test-marker", error.Message);
+        Assert.Contains(Sha, error.Message);
+    }
+
     [Theory]
     [InlineData("HELLO", "https://github.com/acme/libs", Sha)]
     [InlineData("hello", "https://github.com/other/libs", Sha)]
