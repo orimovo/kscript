@@ -385,6 +385,12 @@ namespace KScript.Runtime
                     code.NativeMisses = MissesAllowed + 1;
                     return null;
                 }
+                return MakeBinding(function, edges, shapes, own);
+            }
+
+            private static Binding MakeBinding(UserFunction function, List<Edge> edges, Dictionary<NumberCode, Shape> shapes,
+                Dictionary<NumberCode, PlainKind[]> own)
+            {
                 foreach ((NumberCode c, Shape shape) in shapes) shape.Own = (PlainKind[])own[c].Clone();
                 // Taking every call that gives an int to give a whole one, as each either checks it or has this proved too.
                 foreach ((NumberCode c, Shape shape) in shapes) shape.ReturnsWhole = Wholes.Returns(c, shape);

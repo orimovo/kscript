@@ -75,6 +75,11 @@ namespace KScript.Runtime
                 if (set == null) return null;
                 NumberedKey pattern = (text == null ? set.Key as FilledText : text.Template)?.NumberKey(loopSlot);
                 if (pattern == null || text != null && (set.Key is not SlotText target || target.First != text.Local)) return null;
+                return CreateUpdate(text, set, pattern, loopSlot);
+            }
+
+            private static NumberedMapLoop CreateUpdate(TextSetStep text, MapSetStep set, NumberedKey pattern, int loopSlot)
+            {
                 (int op, NumberNode left, NumberNode right) = set.Value switch
                 {
                     AddNumber add => (1, add.left.Node, add.right.Node),
@@ -99,6 +104,11 @@ namespace KScript.Runtime
                 if (write != null && (map is not WritableMap owned || !ReferenceEquals(owned.Owner, Ownership.Variable)
                     || !write.CanWrite(cells) || keyStep != null && !keyStep.IsLocal(ref env))) return 1;
                 if (totalStep != null && cells[totalStep.Only].O != Number) return 1;
+                return RunEntries(interpreter, module, cells, map, loopSlot, first, step, total);
+            }
+
+            private int RunEntries(Interpreter interpreter, Module module, Cell[] cells, ScriptMap map, int loopSlot, double first, double step, int total)
+            {
                 var entries = new NumberedEntries(map, key);
                 int cursor = (int)(first + step);
                 for (int i = 1; i < total; i++, cursor += (int)step)
