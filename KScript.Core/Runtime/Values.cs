@@ -940,7 +940,7 @@ namespace KScript.Runtime
             if (a is SetValue || b is SetValue) return a is SetValue leftSet && leftSet.Equals(b);
             // Two graphs are equal when they hold the same nodes and the same edges with equal values.
             if (a is GraphValue || b is GraphValue) return a is GraphValue leftGraph && leftGraph.Equals(b);
-            if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa == wb;
+            if (WholeNumbers.TryCompare(a, b, out int order)) return order == 0;
             if ((a is double || b is double) && TryNumber(a, out double x) && TryNumber(b, out double y)) return x == y;
             // Two dates are equal when they are the same moment: their text leaves the seconds out.
             if (a is DateTime da && b is DateTime db) return da == db;
@@ -960,7 +960,7 @@ namespace KScript.Runtime
             b = Unwrap(b);
             if (a is PasswordValue || b is PasswordValue) throw PasswordValue.CompareError();
             if (NativeTypeRegistry.TryCompare(a, b, op, out int native)) return native;
-            if ((a is System.Numerics.BigInteger || b is System.Numerics.BigInteger) && WholeNumbers.TryWhole(a, out var wa) && WholeNumbers.TryWhole(b, out var wb)) return wa.CompareTo(wb);
+            if (WholeNumbers.TryCompare(a, b, out int order)) return order;
             if (TryNumber(a, out double x) && TryNumber(b, out double y)) return x.CompareTo(y);
             // true < 3 is what 1 < 2 < 3 comes to: a mistake, not a comparison.
             if (allowUnordered && ((a is bool && b is double or System.Numerics.BigInteger) || (a is double or System.Numerics.BigInteger && b is bool)))
