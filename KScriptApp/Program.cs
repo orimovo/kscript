@@ -814,24 +814,80 @@ namespace KScript
             string[] args = options.Rest;
             DebugBreaks = options.Debug ? options.Breaks ?? Array.Empty<string>() : null;
             AddProjectOutputs();
-            if (args.Length > 0 && args[0] == "lsp")
+            if (args.Length > 0 && TryRunProtocol(args) is int protocol) return protocol;
+
+            ApplyOutputOptions(options);
+            if (args.Length > 0 && TryShowHelp(args) is int shown) return shown;
+
+            // kscript on its own runs the project's entry script (app.main, main.kscript, index.kscript); without one, the help.
+            if (args.Length == 0)
             {
-                // stdout carries the protocol, so nothing else may write to it.
-                return KScript.LanguageServer.KScriptLanguageServer.RunStdioAsync(StandardInput(), StandardOutput(), EditorDocs()).GetAwaiter().GetResult();
+                if (TryRunProjectEntry() is int ran) return ran;
+                PrintUsage(Out);
+                return ExitCodes.Ok;
             }
 
-            if (args.Length > 0 && args[0] == "debug")
-            {
-                // Like lsp: stdout carries the Debug Adapter Protocol, and the script's output goes to the editor in it.
-                return KScript.Debugging.DebugAdapter.RunStdioAsync(StandardInput(), StandardOutput()).GetAwaiter().GetResult();
-            }
+            if (NamedCommands.TryGetValue(args[0], out Func<string[], int> run)) return run(args);
+            return RunOtherCommand(args);
+        }
 
-            if (args.Length > 0 && args[0] == "mcp")
-            {
-                // Like lsp: on stdio, stdout carries the protocol.
-                return RunMcp(args.Skip(1).ToArray());
-            }
+        private Dictionary<string, Func<string[], int>> namedCommands;
 
+        /// <summary>The commands that are named by their first word and take the rest of the line as their arguments.</summary>
+        private Dictionary<string, Func<string[], int>> NamedCommands => namedCommands ??= new Dictionary<string, Func<string[], int>>(StringComparer.Ordinal)
+        {
+            ["update"] = a => KScript.Updates.SelfUpdater.Run(Rest(a), Out, Error),
+            ["ide"] = a => KScript.Ide.IdeCommand.Run(Rest(a), Out, Error),
+            ["compile"] = a => KScript.Compile.CompileCommand.Run(Rest(a), Out, Error),
+            ["check"] = RunCheck,
+            ["watch"] = a => RunWatch(Rest(a)),
+            ["agents"] = a => KScript.LanguageServer.AgentsCommand.Run(a.Skip(1), Out),
+            ["fmt"] = a => KScript.LanguageServer.FormatCommand.Run(a.Skip(1), Out),
+            ["serve"] = a => Serve(Rest(a)),
+            ["docs"] = a => RunDocs(Rest(a)),
+            ["css"] = a => KScript.Style.CssCommand.Run(Rest(a), Out, Error),
+            ["routes"] = a => Routes(Rest(a)),
+            ["openapi"] = a => OpenApi(Rest(a)),
+            ["convert"] = a => KScript.Conversion.ConvertCommand.Run(Rest(a), Out, Error),
+            ["test"] = a => RunTests(Rest(a)),
+            ["worker"] = a => RunWorker(Rest(a)),
+            ["schedule"] = a => RunSchedule(Rest(a)),
+            ["db"] = a => KScript.Databases.DbCommand.Run(Rest(a), Out, Error, environment: EnvironmentName),
+            ["search"] = a => KScript.Searching.SearchCommand.Run(Rest(a), Out, Error, environment: EnvironmentName),
+            ["queue"] = a => KScript.Queueing.QueueCommand.RunQueue(Rest(a), Out, Error, environment: EnvironmentName),
+            ["repo"] = a => KScript.Cli.RepoCommand.Run(Rest(a), Out, Error),
+            ["lib"] = a => KScript.Cli.LibCommand.Run(Rest(a), Out, Error),
+            ["provider"] = a => KScript.Cli.LibCommand.RunProviders(Rest(a), Out, Error),
+            ["publish"] = a => KScript.Scaffolding.PublishCommand.Run(Rest(a), Out, Error),
+            ["make"] = a => KScript.Scaffolding.MakeCommand.Run(Rest(a), Out, Error),
+            ["shell"] = a => RunShell(Rest(a)),
+            ["-"] = a => RunInline(StdinFile, () => In.ReadToEnd(), Rest(a)),
+            ["env"] = a => ListEnvironments(Rest(a)),
+            ["deploy"] = a => Deploy(Rest(a)),
+        };
+
+        /// <summary>The arguments after the command's own name.</summary>
+        private static string[] Rest(string[] args) => args.Skip(1).ToArray();
+
+        /// <summary>lsp, debug and mcp: stdout carries a protocol, so nothing else may write to it.</summary>
+        private int? TryRunProtocol(string[] args)
+        {
+            switch (args[0])
+            {
+                case "lsp":
+                    return KScript.LanguageServer.KScriptLanguageServer.RunStdioAsync(StandardInput(), StandardOutput(), EditorDocs()).GetAwaiter().GetResult();
+                case "debug":
+                    // Like lsp: stdout carries the Debug Adapter Protocol, and the script's output goes to the editor in it.
+                    return KScript.Debugging.DebugAdapter.RunStdioAsync(StandardInput(), StandardOutput()).GetAwaiter().GetResult();
+                case "mcp":
+                    return RunMcp(args.Skip(1).ToArray());
+                default:
+                    return null;
+            }
+        }
+
+        private void ApplyOutputOptions(GlobalOptions options)
+        {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             KScript.Updates.SelfUpdater.CleanupPreviousBinary();
 
@@ -843,19 +899,23 @@ namespace KScript
                 EnvironmentName = options.Environment;
                 Environment.SetEnvironmentVariable("KSCRIPT_ENV", options.Environment);
             }
+        }
 
-            if (args.Length > 0 && args[0] == "version")
+        /// <summary>kscript --version, --help and help [command], and kscript command --help.</summary>
+        private int? TryShowHelp(string[] args)
+        {
+            if (args[0] == "version")
             {
                 return KScript.Updates.VersionCommand.Run(args.Skip(1).ToArray(), Out, Error);
             }
 
-            if (args.Length > 0 && args[0] == "--version")
+            if (args[0] == "--version")
             {
                 Out.WriteLine(KScript.Updates.SelfUpdater.CurrentVersion);
                 return 0;
             }
 
-            if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help" || args[0] == "-?" || args[0] == "/?"))
+            if (args[0] == "--help" || args[0] == "-h" || args[0] == "help" || args[0] == "-?" || args[0] == "/?")
             {
                 // kscript help serve shows one command, as artisan help does.
                 if (args.Length > 1 && !args[1].StartsWith("-", StringComparison.Ordinal))
@@ -880,183 +940,72 @@ namespace KScript
                 CliReference.PrintCommand(Out, asked);
                 return 0;
             }
+            return null;
+        }
 
-            if (args.Length > 0 && args[0] == "update")
+        /// <summary>kscript check: the paths to check, and --output, --fix, --all and --warnings-as-errors.</summary>
+        private int RunCheck(string[] args)
+        {
+            if (args.Contains("--print-config"))
             {
-                return KScript.Updates.SelfUpdater.Run(args.Skip(1).ToArray(), Out, Error);
+                // --output takes a value (text or json), which is not the path.
+                string[] rest = args.Skip(1).Where((a, i) => i == 0 || args[i] != "--output").ToArray();
+                return KScript.LanguageServer.CheckCommand.PrintConfig(rest.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)), Out);
             }
-
-            if (args.Length > 0 && args[0] == "ide")
+            string format = "text";
+            bool warningsAsErrors = false, fix = false, checkAll = false;
+            var paths = new List<string>();
+            for (int i = 1; i < args.Length; i++)
             {
-                return KScript.Ide.IdeCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args.Length > 0 && args[0] == "compile")
-            {
-                return KScript.Compile.CompileCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args.Length > 0 && args[0] == "check")
-            {
-                if (args.Contains("--print-config"))
+                string a = args[i];
+                if (CliFlags.Retired("check", a) is string renamed)
                 {
-                    // --output takes a value (text or json), which is not the path.
-                    string[] rest = args.Skip(1).Where((a, i) => i == 0 || args[i] != "--output").ToArray();
-                    return KScript.LanguageServer.CheckCommand.PrintConfig(rest.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)), Out);
+                    Error.WriteLine(renamed);
+                    return ExitCodes.Usage;
                 }
-                string format = "text";
-                bool warningsAsErrors = false, fix = false, checkAll = false;
-                var paths = new List<string>();
-                for (int i = 1; i < args.Length; i++)
+                if (a == "--warnings-as-errors") warningsAsErrors = true;
+                else if (a == "--fix") fix = true;
+                else if (a == "--all") checkAll = true;
+                else if (a == "--output" || a.StartsWith("--output=", StringComparison.Ordinal))
                 {
-                    string a = args[i];
-                    if (CliFlags.Retired("check", a) is string renamed)
+                    format = a == "--output" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(9);
+                    if (format != "text" && format != "json")
                     {
-                        Error.WriteLine(renamed);
+                        Error.WriteLine(format == null ? "--output needs text or json, e.g. --output json" : $"Unknown --output '{format}'. Use text or json.");
                         return ExitCodes.Usage;
                     }
-                    if (a == "--warnings-as-errors") warningsAsErrors = true;
-                    else if (a == "--fix") fix = true;
-                    else if (a == "--all") checkAll = true;
-                    else if (a == "--output" || a.StartsWith("--output=", StringComparison.Ordinal))
-                    {
-                        format = a == "--output" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(9);
-                        if (format != "text" && format != "json")
-                        {
-                            Error.WriteLine(format == null ? "--output needs text or json, e.g. --output json" : $"Unknown --output '{format}'. Use text or json.");
-                            return ExitCodes.Usage;
-                        }
-                    }
-                    else if (a.StartsWith("--", StringComparison.Ordinal))
-                    {
-                        Error.WriteLine(CliReference.UnknownOption("check", a));
-                        return ExitCodes.Usage;
-                    }
-                    else paths.Add(a);
                 }
-                return KScript.LanguageServer.CheckCommand.Run(paths, Out, warningsAsErrors: warningsAsErrors, json: format == "json", fix: fix, all: checkAll);
+                else if (a.StartsWith("--", StringComparison.Ordinal))
+                {
+                    Error.WriteLine(CliReference.UnknownOption("check", a));
+                    return ExitCodes.Usage;
+                }
+                else paths.Add(a);
             }
+            return KScript.LanguageServer.CheckCommand.Run(paths, Out, warningsAsErrors: warningsAsErrors, json: format == "json", fix: fix, all: checkAll);
+        }
 
-            if (args.Length > 0 && args[0] == "watch")
-            {
-                return RunWatch(args.Skip(1).ToArray());
-            }
+        /// <summary>
+        /// Runs the project's entry script, in its environment or on its own. Null when there is no entry script,
+        /// so the caller says what to do about it.
+        /// </summary>
+        private int? TryRunProjectEntry()
+        {
+            if (RunInEnvironment(WorkingFolder.Current, null, Array.Empty<string>()) is int ran) return ran;
+            if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
+            if (entry != null) return RunScript(entry, Array.Empty<string>());
+            return null;
+        }
 
-            if (args.Length > 0 && args[0] == "agents")
-            {
-                return KScript.LanguageServer.AgentsCommand.Run(args.Skip(1), Out);
-            }
-
-            if (args.Length > 0 && args[0] == "fmt")
-            {
-                return KScript.LanguageServer.FormatCommand.Run(args.Skip(1), Out);
-            }
-
-            // kscript on its own runs the project's entry script (app.main, main.kscript, index.kscript); without one, the help.
-            if (args.Length == 0)
-            {
-                if (RunInEnvironment(WorkingFolder.Current, null, Array.Empty<string>()) is int ran) return ran;
-                if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
-                if (entry != null) return RunScript(entry, Array.Empty<string>());
-                PrintUsage(Out);
-                return ExitCodes.Ok;
-            }
-
-            if (args[0] == "serve")
-            {
-                return Serve(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "docs")
-            {
-                return RunDocs(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "css")
-            {
-                return KScript.Style.CssCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "routes")
-            {
-                return Routes(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "openapi")
-            {
-                return OpenApi(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "convert")
-            {
-                return KScript.Conversion.ConvertCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "test")
-            {
-                return RunTests(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "worker")
-            {
-                return RunWorker(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "schedule")
-            {
-                return RunSchedule(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "db")
-            {
-                return KScript.Databases.DbCommand.Run(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
-            }
-
-            if (args[0] == "search")
-            {
-                return KScript.Searching.SearchCommand.Run(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
-            }
-
-            if (args[0] == "queue")
-            {
-                return KScript.Queueing.QueueCommand.RunQueue(args.Skip(1).ToArray(), Out, Error, environment: EnvironmentName);
-            }
-
-            if (args[0] == "repo")
-            {
-                return KScript.Cli.RepoCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "lib")
-            {
-                return KScript.Cli.LibCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "provider")
-            {
-                return KScript.Cli.LibCommand.RunProviders(args.Skip(1).ToArray(), Out, Error);
-            }
-
+        /// <summary>What is left once the named commands are ruled out: make:type, -r code, run, a folder, or a script.</summary>
+        private int RunOtherCommand(string[] args)
+        {
             // kscript make component Hero. The colon spelling (make:component) is gone: say what to write.
             if (args[0].StartsWith("make:", StringComparison.Ordinal))
             {
                 string type = args[0].Substring(5);
                 new KScript.Output.CliOutput(Error).Error($"'{args[0]}' is written with a space: kscript make {(type.Length == 0 ? "<type>" : type)}{(args.Length > 1 ? " " + string.Join(" ", args.Skip(1)) : string.Empty)}");
                 return ExitCodes.Usage;
-            }
-            if (args[0] == "publish")
-            {
-                return KScript.Scaffolding.PublishCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "make")
-            {
-                return KScript.Scaffolding.MakeCommand.Run(args.Skip(1).ToArray(), Out, Error);
-            }
-
-            if (args[0] == "shell")
-            {
-                return RunShell(args.Skip(1).ToArray());
             }
 
             // kscript -r 'echo 1 + 2' runs code written on the command line; kscript - runs code piped in.
@@ -1070,25 +1019,11 @@ namespace KScript
                 string code = args[1];
                 return RunInline(InlineFile, () => code, args.Skip(2).ToArray());
             }
-            if (args[0] == "-")
-            {
-                return RunInline(StdinFile, () => In.ReadToEnd(), args.Skip(1).ToArray());
-            }
 
             if (args[0].StartsWith("-", StringComparison.Ordinal))
             {
                 new KScript.Output.CliOutput(Error).Error($"Unknown option '{args[0]}'.\nRun kscript --help for usage.");
                 return ExitCodes.Usage;
-            }
-
-            if (args[0] == "env")
-            {
-                return ListEnvironments(args.Skip(1).ToArray());
-            }
-
-            if (args[0] == "deploy")
-            {
-                return Deploy(args.Skip(1).ToArray());
             }
 
             // kscript run app.kscript is kscript app.kscript. kscript run on its own runs the project's entry script.
@@ -1097,9 +1032,7 @@ namespace KScript
                 if (args.Length > 1 && args[1] == "--plan") return PlanEnvironment(args.Skip(2).ToArray());
                 if (args.Length < 2)
                 {
-                    if (RunInEnvironment(WorkingFolder.Current, null, Array.Empty<string>()) is int ran) return ran;
-                    if (!TryFindEntry(WorkingFolder.Current, folderNamed: false, out string entry, out int failed)) return failed;
-                    if (entry != null) return RunScript(entry, Array.Empty<string>());
+                    if (TryRunProjectEntry() is int ran) return ran;
                     new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(WorkingFolder.Current));
                     return ExitCodes.Usage;
                 }
@@ -1108,19 +1041,32 @@ namespace KScript
 
             // kscript run tools (or kscript .) runs the folder's entry script, with the rest as its arguments.
             string folder = Path.GetFullPath(Path.Combine(WorkingFolder.Current, args[0]));
-            if (Directory.Exists(folder))
-            {
-                // The project's own folder runs the project, the way its environment says.
-                if (File.Exists(Path.Combine(folder, ProjectConfig.FileName)) && RunInEnvironment(folder, null, args.Skip(1).ToArray()) is int ran) return ran;
-                if (!TryFindEntry(folder, folderNamed: true, out string entry, out int failed)) return failed;
-                if (entry == null)
-                {
-                    new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(folder));
-                    return ExitCodes.Usage;
-                }
-                args = new[] { entry }.Concat(args.Skip(1)).ToArray();
-            }
+            if (Directory.Exists(folder) && TryRunFolder(folder, ref args) is int inFolder) return inFolder;
 
+            return RunScriptArgument(args);
+        }
+
+        /// <summary>
+        /// A folder named on the command line: the project's own folder runs the project, the way its environment says;
+        /// otherwise its entry script stands in for the folder in <paramref name="args"/>. Null when it did that.
+        /// </summary>
+        private int? TryRunFolder(string folder, ref string[] args)
+        {
+            // The project's own folder runs the project, the way its environment says.
+            if (File.Exists(Path.Combine(folder, ProjectConfig.FileName)) && RunInEnvironment(folder, null, args.Skip(1).ToArray()) is int ran) return ran;
+            if (!TryFindEntry(folder, folderNamed: true, out string entry, out int failed)) return failed;
+            if (entry == null)
+            {
+                new KScript.Output.CliOutput(Error).Error(EntryScript.Missing(folder));
+                return ExitCodes.Usage;
+            }
+            args = new[] { entry }.Concat(args.Skip(1)).ToArray();
+            return null;
+        }
+
+        /// <summary>kscript script.kscript args: finds the script, and runs it (or its tests) once inside the project's environment.</summary>
+        private int RunScriptArgument(string[] args)
+        {
             string path = ResolveScriptPath(args[0]);
             if (path == null)
             {
