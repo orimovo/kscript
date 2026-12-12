@@ -29,28 +29,7 @@ namespace KScript.Language.Analysis
             string text = source.Text;
 
             // The declaration with the doc comment above it, and the blank line after it.
-            int start = LineStart(text, declaration.Span.Start);
-            while (start > 0)
-            {
-                int previous = LineStart(text, start - 1);
-                if (!text.AsSpan(previous, start - previous).TrimStart().StartsWith("///")) break;
-                start = previous;
-            }
-            int end = declaration.Span.End;
-            while (end < text.Length && text[end] is ' ' or '\t') end++;
-            if (end < text.Length && text[end] == '\r') end++;
-            if (end < text.Length && text[end] == '\n') end++;
-            int blank = end;
-            while (blank < text.Length && text[blank] is ' ' or '\t' or '\r') blank++;
-            if (blank < text.Length && text[blank] == '\n' && (start == 0 || IsBlankLineBefore(text, start))) end = blank + 1;
-
-            int bodyStart = start;
-            // At the end of the file, the blank lines before it go too.
-            if (end >= text.Length || text.AsSpan(end).Trim().Length == 0)
-            {
-                end = text.Length;
-                while (start > 0 && IsBlankLineBefore(text, start)) start = LineStart(text, start - 1);
-            }
+            (int start, int end, int bodyStart) = DeclarationExtent(declaration, text);
             string body = Dedent(text.Substring(bodyStart, declaration.Span.End - bodyStart), Indentation(text, bodyStart));
             string sourceDir = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
             string targetDir = Path.GetDirectoryName(Path.GetFullPath(target));
@@ -84,6 +63,33 @@ namespace KScript.Language.Analysis
             if (!sourceIsCurrent) files.Add(FileChange.Edit(Path.GetFullPath(sourcePath), edits.ToArray()));
             var changes = sourceIsCurrent ? edits.Concat(currentChanges ?? Enumerable.Empty<TextChange>()) : currentChanges ?? Enumerable.Empty<TextChange>();
             return new QuickFix(title, changes.ToArray()) { Files = files, Moves = name };
+        }
+
+        private static (int, int, int) DeclarationExtent(MarkupElement declaration, string text)
+        {
+            int start = LineStart(text, declaration.Span.Start);
+            while (start > 0)
+            {
+                int previous = LineStart(text, start - 1);
+                if (!text.AsSpan(previous, start - previous).TrimStart().StartsWith("///")) break;
+                start = previous;
+            }
+            int end = declaration.Span.End;
+            while (end < text.Length && text[end] is ' ' or '\t') end++;
+            if (end < text.Length && text[end] == '\r') end++;
+            if (end < text.Length && text[end] == '\n') end++;
+            int blank = end;
+            while (blank < text.Length && text[blank] is ' ' or '\t' or '\r') blank++;
+            if (blank < text.Length && text[blank] == '\n' && (start == 0 || IsBlankLineBefore(text, start))) end = blank + 1;
+
+            int bodyStart = start;
+            // At the end of the file, the blank lines before it go too.
+            if (end >= text.Length || text.AsSpan(end).Trim().Length == 0)
+            {
+                end = text.Length;
+                while (start > 0 && IsBlankLineBefore(text, start)) start = LineStart(text, start - 1);
+            }
+            return (start, end, bodyStart);
         }
 
         /// <summary>The edit that imports a file by its path from a code file: after the last import, or at the top.</summary>

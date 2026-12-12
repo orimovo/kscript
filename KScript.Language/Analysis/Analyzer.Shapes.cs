@@ -120,6 +120,32 @@ namespace KScript.Language.Analysis
                 return;
             }
             bool refined = shape.RefinementBase != null;
+            InheritTypeMembers(e, shape, filled, refined);
+            if (!refined && shape.Type == KType.Map)
+            {
+                FillFields(e, shape);
+                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
+                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
+                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
+                if (IsModelElement(e) && !IsModelMixin(e))
+                {
+                    FillModelFields(e, shape);
+                    result.ModelFieldsAtDeclaration[e] = shape.Fields.Values.OrderBy(f => !f.Declaration.HasValue).ToArray();
+                    FillRelations(e, shape);
+                }
+            }
+            foreach (MarkupElement signature in e.ChildElements.Where(c => c.Name == "fn" && c.GetAttribute("signature") != null))
+            {
+                var method = KScript.Runtime.MethodSignature.From(signature);
+                if (!string.IsNullOrEmpty(method.Name)) shape.Signatures.TryAdd(method.Name, method);
+            }
+            FillTypeMethods(e, shape, refined);
+            if (refined) AddPatternGroups(e, shape);
+            if (refined) AddNeighbours(e, shape);
+        }
+
+        private void InheritTypeMembers(MarkupElement e, TypeShape shape, HashSet<MarkupElement> filled, bool refined)
+        {
             foreach (string baseName in WithNames(e))
             {
                 string bare = TypeInference.WithoutTypeArguments(baseName);
@@ -156,24 +182,10 @@ namespace KScript.Language.Analysis
                     shape.Scopes[inherited.Key] = InheritedScope(inherited.Value, shape);
                 }
             }
-            if (!refined && shape.Type == KType.Map)
-            {
-                FillFields(e, shape);
-                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
-                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
-                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
-                if (IsModelElement(e) && !IsModelMixin(e))
-                {
-                    FillModelFields(e, shape);
-                    result.ModelFieldsAtDeclaration[e] = shape.Fields.Values.OrderBy(f => !f.Declaration.HasValue).ToArray();
-                    FillRelations(e, shape);
-                }
-            }
-            foreach (MarkupElement signature in e.ChildElements.Where(c => c.Name == "fn" && c.GetAttribute("signature") != null))
-            {
-                var method = KScript.Runtime.MethodSignature.From(signature);
-                if (!string.IsNullOrEmpty(method.Name)) shape.Signatures.TryAdd(method.Name, method);
-            }
+        }
+
+        private void FillTypeMethods(MarkupElement e, TypeShape shape, bool refined)
+        {
             // A type made from one other type gives its values the methods it declares without a body too (fn dest(): string[];):
             // the types its factory makes write them, so $line->dest() is there on every Line.
             foreach (MarkupElement fn in e.ChildElements.Where(c => IsKScriptElementName(c, "fn") && (refined || c.GetAttribute("signature") == null)))
@@ -213,8 +225,6 @@ namespace KScript.Language.Analysis
                 }
                 shape.Methods[CodeParser.MethodKey(fn, fnName)] = method;
             }
-            if (refined) AddPatternGroups(e, shape);
-            if (refined) AddNeighbours(e, shape);
         }
 
         /// <summary>A validate:, normalize: or value: rule of a type made from one other type.</summary>
@@ -503,6 +513,34 @@ namespace KScript.Language.Analysis
         /// <summary>The fields of a type: from its sample file, then its fields attribute, then its &lt;field&gt; elements.</summary>
         private void FillFields(MarkupElement e, TypeShape shape)
         {
+            FillDeclaredFields(e, shape);
+            foreach (MarkupElement field in TypeBody.Fields(e))
+            {
+                MarkupAttribute nameAttr = field.GetAttribute("name");
+                string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
+                if (string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+                string type = field.GetAttributeValue("type");
+                string description = FieldDocumentation(field);
+                bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
+                bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
+                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
+                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
+                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
+                {
+                    OwnState = own,
+                    PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
+                    Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
+                    MayBeNull = field.GetAttribute("default") == null && field.GetAttribute("value") == null
+                        && (nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || type?.TrimEnd().EndsWith('?') == true),
+                };
+            }
+        }
+
+        private void FillDeclaredFields(MarkupElement e, TypeShape shape)
+        {
             string sample = e.GetAttributeValue("path")?.Trim();
             if (!string.IsNullOrEmpty(sample) && result.JsonFileShape(sample) is TypeShape json)
             {
@@ -521,33 +559,15 @@ namespace KScript.Language.Analysis
                     shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional) { Required = !optional, MayBeNull = optional };
                 }
             }
+        }
 
-            foreach (MarkupElement field in TypeBody.Fields(e))
-            {
-                MarkupAttribute nameAttr = field.GetAttribute("name");
-                string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
-                if (string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
-                string type = field.GetAttributeValue("type");
-                string from = field.GetAttributeValue("from")?.Trim();
-                string description = field.GetAttributeValue("description");
-                string detail = from != null ? $"Read from {from}." : field.GetAttribute("value") != null ? "Worked out from the other fields." : null;
-                description = description != null && detail != null ? description + " " + detail : description ?? detail;
-                bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
-                bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
-                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
-                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
-                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
-                {
-                    OwnState = own,
-                    PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
-                    Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
-                    MayBeNull = field.GetAttribute("default") == null && field.GetAttribute("value") == null
-                        && (nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || type?.TrimEnd().EndsWith('?') == true),
-                };
-            }
+        private string FieldDocumentation(MarkupElement field)
+        {
+            string from = field.GetAttributeValue("from")?.Trim();
+            string description = field.GetAttributeValue("description");
+            string detail = from != null ? $"Read from {from}." : field.GetAttribute("value") != null ? "Worked out from the other fields." : null;
+            description = description != null && detail != null ? description + " " + detail : description ?? detail;
+            return description;
         }
 
         /// <summary>
@@ -918,6 +938,14 @@ namespace KScript.Language.Analysis
                 return true;
             }
             string shown = option == "path" ? "\"" + value + "\"" : value;
+            QuickFix fix = MoveOptionFix(type, field, instance, option, shown);
+            Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.WrittenAsField(option, instance.Name, shown),
+                fix != null ? new[] { fix } : null);
+            return true;
+        }
+
+        private QuickFix MoveOptionFix(MarkupElement type, MarkupElement field, TypeShape instance, string option, string shown)
+        {
             QuickFix fix = null;
             if (type.GetAttribute("name")?.Value is DecodedText typeName && !type.Attributes.Any(a => a.Name != "name" && a.Name != "description" && a.Span.Start < type.ContentSpan.Start && a.NameSpan.Length > 0))
             {
@@ -931,9 +959,7 @@ namespace KScript.Language.Analysis
                     new TextChange(new TextSpan(TrimmedSpan(typeName).End, 0), $"({option}: {shown})"),
                     new TextChange(TextSpan.FromBounds(lineStart, lineEnd), string.Empty));
             }
-            Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.WrittenAsField(option, instance.Name, shown),
-                fix != null ? new[] { fix } : null);
-            return true;
+            return fix;
         }
 
         /// <summary>Lines such as <c>extra: error</c> already reported as a type option: not checked again as fields.</summary>
