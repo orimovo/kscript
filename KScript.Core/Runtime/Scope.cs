@@ -604,6 +604,28 @@ namespace KScript.Runtime
             return false;
         }
 
+        // Appending one item from a compiled loop needs no temporary list when the variable
+        // still owns its list and the item requires no conversion. TryAppend handles other cases.
+        internal bool TryAppendItem(string name, object item, Module module)
+        {
+            for (Scope s = this; s != null; s = s.Parent)
+            {
+                if (!s.vars.ContainsKey(name)) continue;
+                lock (s.vars)
+                {
+                    if (!s.vars.TryGetStored(name, out object stored) || stored is not ScopeVariables.OwnedList { Shared: false } owned) return false;
+                    if (s.constants != null && s.constants.Contains(name)) return false;
+                    if (s.types != null && s.types.TryGetValue(name, out string type)
+                        && (!TypeDefaults.NoneNow(module) || !AlreadyItem(type, item))) return false;
+                    var list = owned.List;
+                    if (list.Count >= Interpreter.MaxJoinedItems) return false;
+                    list.Add(item);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // A declared list whose items convert one at a time, so the new ones can be converted on their own:
         // int[], string[], ... (a list of a refinement type links its items to their neighbours, so it doesn't).
         private static bool AppendsItems(string type) => type is "int[]" or "float[]" or "number[]" or "string[]" or "bool[]";

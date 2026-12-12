@@ -1715,10 +1715,12 @@ namespace KScript.Runtime
                     // As in a list literal, evaluate and share the item before looking up the assignment target.
                     object x = Ownership.Share(item(env));
                     Cell[] slots = env.Slots;
+                    bool outside = true;
                     foreach (int c in candidates)
                     {
                         object held = slots[c].O;
                         if (held == Unset) continue;
+                        outside = false;
                         if (held is not (ScopeVariables.OwnedList or List<object>)) break;
                         string type = fact >= 0 ? (slots[fact].O as Lent)?.Type : null;
                         if (type == null || TypeDefaults.NoneNow(where) && Scope.AlreadyItem(type, x))
@@ -1737,6 +1739,7 @@ namespace KScript.Runtime
                         }
                         break;
                     }
+                    if (outside && env.Scope.TryAppendItem(name, x, ctx.Module)) return;
                     Assign(env, new List<object>(1) { x });
                 };
             }
