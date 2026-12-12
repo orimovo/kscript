@@ -50,8 +50,25 @@ namespace KScript.Language.Features
             string text = analysis.Source.Text;
             if (TypeHeaderWords(analysis, declaration, offset) is List<CompletionItem> header) return header;
             MarkupAttribute attribute = declaration.GetAttribute(model ? "with" : "extends");
-            int start, end;
-            string written;
+            if (!FindInheritanceSpan(analysis, offset, declaration, text, attribute, out int start, out int end, out string written)) return null;
+
+            int wordStart = Math.Max(start, WordStart(text, offset));
+            int wordEnd = offset;
+            while (wordEnd < end && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
+            TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
+            var previous = Lexer.Tokenize(text, start, wordStart);
+            if (previous.Count != 0
+                && (!model || (!previous[^1].Is("[") && !previous[^1].Is(","))
+                    || previous.Count(t => t.Is("(")) != previous.Count(t => t.Is(")"))))
+                return null;
+
+            return ListInheritanceOptions(analysis, offset, declaration, model, text, written, wordStart, wordEnd, replace, previous);
+        }
+
+        private bool FindInheritanceSpan(DocumentAnalysis analysis, int offset, MarkupElement declaration, string text, MarkupAttribute attribute, out int start, out int end, out string written)
+        {
+            start = end = 0;
+            written = null;
             if (attribute?.Value is DecodedText value)
             {
                 start = value.SourceSpan.Start;
@@ -69,22 +86,36 @@ namespace KScript.Language.Features
                 written = string.Empty;
             }
             else
-                return null;
+                return false;
 
             if (offset < start || offset > end &&
                 (analysis.Markup.Syntax != SourceSyntax.Code || !text.AsSpan(end, offset - end).Trim().IsEmpty))
-                return null;
+                return false;
+            return true;
+        }
 
-            int wordStart = Math.Max(start, WordStart(text, offset));
-            int wordEnd = offset;
-            while (wordEnd < end && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
-            TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
-            var previous = Lexer.Tokenize(text, start, wordStart);
-            if (previous.Count != 0
-                && (!model || (!previous[^1].Is("[") && !previous[^1].Is(","))
-                    || previous.Count(t => t.Is("(")) != previous.Count(t => t.Is(")"))))
-                return null;
+        private HashSet<string> ChosenBases(bool model, string text, string written, int wordStart, int wordEnd, List<Token> previous)
+        {
+            var chosen = new HashSet<string>(StringComparer.Ordinal);
+            if (model && Data.ModelComposition.TryReadBases(written, out var bases, out _))
+                chosen.UnionWith(bases.Select(b => b.Name));
+            else if (model)
+            {
+                // An unfinished list can still have complete bases to its left.
+                int depth = 0;
+                foreach (Token token in previous)
+                {
+                    if (token.Is("(")) depth++;
+                    else if (token.Is(")")) depth--;
+                    else if (depth == 0 && token.Kind == TokenKind.Identifier) chosen.Add(token.Text);
+                }
+            }
+            chosen.Remove(text.Substring(wordStart, wordEnd - wordStart));
+            return chosen;
+        }
 
+        private List<CompletionItem> ListInheritanceOptions(DocumentAnalysis analysis, int offset, MarkupElement declaration, bool model, string text, string written, int wordStart, int wordEnd, TextSpan replace, List<Token> previous)
+        {
             IEnumerable<Symbol> available = analysis.ScopeAt(offset).VisibleAt(offset)
                 .Where(s => s.DeclaringElement != declaration && (s.SourcePath != null || s.DeclarationSpan.Start < declaration.Span.Start));
             if (declaration.Name == "error")
@@ -123,21 +154,7 @@ namespace KScript.Language.Features
                 });
             }
 
-            var chosen = new HashSet<string>(StringComparer.Ordinal);
-            if (model && Data.ModelComposition.TryReadBases(written, out var bases, out _))
-                chosen.UnionWith(bases.Select(b => b.Name));
-            else if (model)
-            {
-                // An unfinished list can still have complete bases to its left.
-                int depth = 0;
-                foreach (Token token in previous)
-                {
-                    if (token.Is("(")) depth++;
-                    else if (token.Is(")")) depth--;
-                    else if (depth == 0 && token.Kind == TokenKind.Identifier) chosen.Add(token.Text);
-                }
-            }
-            chosen.Remove(text.Substring(wordStart, wordEnd - wordStart));
+            HashSet<string> chosen = ChosenBases(model, text, written, wordStart, wordEnd, previous);
 
             foreach (Symbol symbol in available.Where(s => s.Shape.Type == KType.Type
                 && s.Shape.Instance is { Type: KType.Map, RefinementBase: null }

@@ -127,71 +127,12 @@ namespace KScript.Language.Features
 
             if (TagTyped.Match(typed) is Match tagMatch && tagMatch.Success)
             {
-                TextSpan replace = TextSpan.FromBounds(offset - tagMatch.Groups[1].Length, offset);
-                int order = 0;
-                foreach (DocTag tag in DocComment.KnownTags)
-                {
-                    order++;
-                    string meaning = tag.AliasOf ?? tag.Name;
-                    bool forFunctions = meaning == "param" || meaning == "returns" || meaning == "public";
-                    if ((!tag.Repeats && written.Contains(meaning)) || (forFunctions && fn == null && DocumentedDeclarationExists(analysis, spot))
-                        || (meaning == "param" && fn != null && undocumented.Count == 0))
-                    {
-                        continue;
-                    }
-                    items.Add(new CompletionItem
-                    {
-                        Label = "@" + tag.Name,
-                        Kind = CompletionKind.Keyword,
-                        Detail = tag.Takes.Length > 0 ? "@" + tag.Name + " " + tag.Takes : "@" + tag.Name,
-                        Documentation = tag.Description,
-                        InsertText = tag.Takes.Length > 0 ? tag.Name + " " : tag.Name,
-                        FilterText = tag.Name,
-                        // Aliases sort after the tag they stand for.
-                        SortText = (tag.AliasOf == null ? "0" : "1") + order.ToString("D2"),
-                        ReplaceSpan = replace,
-                    });
-                    if (tag.Name == "param")
-                    {
-                        // One item per parameter not described yet: @param who
-                        foreach (FunctionParameter p in undocumented)
-                        {
-                            items.Add(new CompletionItem
-                            {
-                                Label = "@param " + p.Name,
-                                Kind = CompletionKind.Parameter,
-                                Detail = p.Label,
-                                Documentation = $"Describes the parameter `{p.Name}` of {fn.Name}.",
-                                InsertText = "param " + p.Name + " ",
-                                FilterText = "param " + p.Name,
-                                SortText = "00" + fn.Parameters.IndexOf(p).ToString("D2"),
-                                ReplaceSpan = replace,
-                            });
-                        }
-                    }
-                }
-                return items;
+                return DocTagCompletions(analysis, offset, spot, items, fn, written, undocumented, tagMatch);
             }
 
             if (MentionTyped.Match(typed) is Match mentionMatch && mentionMatch.Success)
             {
-                // @see @wel‸ or "Use @wel‸ instead": the functions it can name, which become links (DocComment.Mentions).
-                TextSpan replace = TextSpan.FromBounds(offset - mentionMatch.Groups[1].Length, offset);
-                foreach (Symbol named in analysis.VisibleFunctions(offset).GroupBy(s => s.Name).Select(g => g.First()))
-                {
-                    items.Add(new CompletionItem
-                    {
-                        Label = "@" + named.Name,
-                        Kind = CompletionKind.Function,
-                        Detail = named.Signature,
-                        Documentation = named.Doc?.Summary,
-                        InsertText = named.Name,
-                        FilterText = named.Name,
-                        SortText = named.Name,
-                        ReplaceSpan = replace,
-                    });
-                }
-                return items;
+                return DocMentionCompletions(analysis, offset, items, mentionMatch);
             }
 
             if (fn != null && ParamNameTyped.Match(typed) is Match nameMatch && nameMatch.Success && DocComment.IsParamTag(nameMatch.Groups[1].Value))
@@ -211,6 +152,75 @@ namespace KScript.Language.Features
                         ReplaceSpan = replace,
                     });
                 }
+            }
+            return items;
+        }
+
+        private static List<CompletionItem> DocTagCompletions(DocumentAnalysis analysis, int offset, DocCommentSpot spot, List<CompletionItem> items, Symbol fn, HashSet<string> written, List<FunctionParameter> undocumented, Match tagMatch)
+        {
+            TextSpan replace = TextSpan.FromBounds(offset - tagMatch.Groups[1].Length, offset);
+            int order = 0;
+            foreach (DocTag tag in DocComment.KnownTags)
+            {
+                order++;
+                string meaning = tag.AliasOf ?? tag.Name;
+                bool forFunctions = meaning == "param" || meaning == "returns" || meaning == "public";
+                if ((!tag.Repeats && written.Contains(meaning)) || (forFunctions && fn == null && DocumentedDeclarationExists(analysis, spot))
+                    || (meaning == "param" && fn != null && undocumented.Count == 0))
+                {
+                    continue;
+                }
+                items.Add(new CompletionItem
+                {
+                    Label = "@" + tag.Name,
+                    Kind = CompletionKind.Keyword,
+                    Detail = tag.Takes.Length > 0 ? "@" + tag.Name + " " + tag.Takes : "@" + tag.Name,
+                    Documentation = tag.Description,
+                    InsertText = tag.Takes.Length > 0 ? tag.Name + " " : tag.Name,
+                    FilterText = tag.Name,
+                    // Aliases sort after the tag they stand for.
+                    SortText = (tag.AliasOf == null ? "0" : "1") + order.ToString("D2"),
+                    ReplaceSpan = replace,
+                });
+                if (tag.Name == "param")
+                {
+                    // One item per parameter not described yet: @param who
+                    foreach (FunctionParameter p in undocumented)
+                    {
+                        items.Add(new CompletionItem
+                        {
+                            Label = "@param " + p.Name,
+                            Kind = CompletionKind.Parameter,
+                            Detail = p.Label,
+                            Documentation = $"Describes the parameter `{p.Name}` of {fn.Name}.",
+                            InsertText = "param " + p.Name + " ",
+                            FilterText = "param " + p.Name,
+                            SortText = "00" + fn.Parameters.IndexOf(p).ToString("D2"),
+                            ReplaceSpan = replace,
+                        });
+                    }
+                }
+            }
+            return items;
+        }
+
+        private static List<CompletionItem> DocMentionCompletions(DocumentAnalysis analysis, int offset, List<CompletionItem> items, Match mentionMatch)
+        {
+            // @see @wel‸ or "Use @wel‸ instead": the functions it can name, which become links (DocComment.Mentions).
+            TextSpan replace = TextSpan.FromBounds(offset - mentionMatch.Groups[1].Length, offset);
+            foreach (Symbol named in analysis.VisibleFunctions(offset).GroupBy(s => s.Name).Select(g => g.First()))
+            {
+                items.Add(new CompletionItem
+                {
+                    Label = "@" + named.Name,
+                    Kind = CompletionKind.Function,
+                    Detail = named.Signature,
+                    Documentation = named.Doc?.Summary,
+                    InsertText = named.Name,
+                    FilterText = named.Name,
+                    SortText = named.Name,
+                    ReplaceSpan = replace,
+                });
             }
             return items;
         }

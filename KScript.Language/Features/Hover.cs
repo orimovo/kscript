@@ -16,6 +16,35 @@ namespace KScript.Language.Features
 
         public HoverResult GetHover(DocumentAnalysis analysis, int offset)
         {
+            if (AdjacentOperatorHover(analysis, offset) is HoverResult adjacent) return adjacent;
+            if (DocCommentAt(analysis, offset) is DocCommentSpot docComment)
+            {
+                // A name the comment points at (@see @welcome) hovers as the symbol it links to.
+                return DocCommentHover(analysis, offset, docComment)
+                    ?? (analysis.ReferenceAt(offset) is { InDocComment: true } mention ? new HoverResult(SymbolMarkdown(analysis, mention.Symbol), mention.Span) : null);
+            }
+            if (DeclarationHover(analysis, offset) is HoverResult declaration) return declaration;
+            Cursor cursor = Locate(analysis, offset);
+            if (cursor.InAttributeValue && ShorthandHover(cursor) is HoverResult shorthand)
+            {
+                return shorthand;
+            }
+
+            if (cursor.InElementName || cursor.InEndTagName)
+            {
+                return OpeningOrClosingTagHover(analysis, offset, cursor);
+            }
+
+            if (cursor.InAttributeName)
+            {
+                return AttributeHover(analysis, offset, cursor);
+            }
+
+            return ReferenceOrExpressionHover(analysis, offset, cursor);
+        }
+
+        private HoverResult AdjacentOperatorHover(DocumentAnalysis analysis, int offset)
+        {
             // $minutes+$hours with the pointer on +: the editor asks at the end of $minutes, but the character is the operator.
             string all = analysis.Source.Text;
             if (offset > 0 && offset < all.Length && Lexer.IsIdentChar(all[offset - 1]) && !Lexer.IsIdentChar(all[offset])
@@ -27,12 +56,11 @@ namespace KScript.Language.Features
                     return new HoverResult(SymbolMarkdown(analysis, own.Symbol), own.Span);
                 return op;
             }
-            if (DocCommentAt(analysis, offset) is DocCommentSpot docComment)
-            {
-                // A name the comment points at (@see @welcome) hovers as the symbol it links to.
-                return DocCommentHover(analysis, offset, docComment)
-                    ?? (analysis.ReferenceAt(offset) is { InDocComment: true } mention ? new HoverResult(SymbolMarkdown(analysis, mention.Symbol), mention.Span) : null);
-            }
+            return null;
+        }
+
+        private HoverResult DeclarationHover(DocumentAnalysis analysis, int offset)
+        {
             if (MaskTypeHover(analysis, offset) is HoverResult maskType)
             {
                 return maskType;
@@ -76,59 +104,58 @@ namespace KScript.Language.Features
             {
                 return new HoverResult(ErrorTypeMarkdown(errorName) + DocsLink(errorName), errorSpan);
             }
-            Cursor cursor = Locate(analysis, offset);
-            if (cursor.InAttributeValue && ShorthandHover(cursor) is HoverResult shorthand)
-            {
-                return shorthand;
-            }
+            return null;
+        }
 
-            if (cursor.InElementName || cursor.InEndTagName)
+        private HoverResult OpeningOrClosingTagHover(DocumentAnalysis analysis, int offset, Cursor cursor)
+        {
+            MarkupElement e = cursor.TagElement;
+            TextSpan span = cursor.InElementName ? e.NameSpan : e.EndNameSpan.Value;
+            ElementInfo info = Catalog.GetElement(e.Name);
+            // const x = 1 is a <let>: the hover is about the word written.
+            string written = analysis.Source.Text.Substring(span.Start, span.Length);
+            if (analysis.Markup.Syntax == SourceSyntax.Code && written != e.Name && KScript.Syntax.Grammar.Lexicon.Statement(written)?.Help is string help)
             {
-                MarkupElement e = cursor.TagElement;
-                TextSpan span = cursor.InElementName ? e.NameSpan : e.EndNameSpan.Value;
-                ElementInfo info = Catalog.GetElement(e.Name);
-                // const x = 1 is a <let>: the hover is about the word written.
-                string written = analysis.Source.Text.Substring(span.Start, span.Length);
-                if (analysis.Markup.Syntax == SourceSyntax.Code && written != e.Name && KScript.Syntax.Grammar.Lexicon.Statement(written)?.Help is string help)
-                {
-                    return new HoverResult($"**{written}**\n\n{help}{DocsLink(written)}", span);
-                }
-                if (info != null)
-                {
-                    return new HoverResult(ElementMarkdown(info, analysis.Markup.Syntax == SourceSyntax.Code) + (info.Planned ? string.Empty : DocsLink(info.Name)), span);
-                }
-                RetiredInfo retired = Catalog.GetRetiredElement(e.Name);
-                if (retired != null)
-                {
-                    return new HoverResult(retired.Renamed ? retired.Message($"**{e.Name}**") : $"**<{e.Name}>** was removed in KScript 2.\n\n{retired.Replacement}", span);
-                }
-                DocumentLink link = analysis.LinkAt(offset);
-                if (link != null)
-                {
-                    return new HoverResult($"**<{e.Name}>** component\n\n`{link.TargetPath}`", span);
-                }
-                return null;
+                return new HoverResult($"**{written}**\n\n{help}{DocsLink(written)}", span);
             }
-
-            if (cursor.InAttributeName)
+            if (info != null)
             {
-                ElementInfo info = Catalog.GetElement(cursor.TagElement.Name);
-                AttributeInfo a = info?.GetAttribute(cursor.Attribute.Name);
-                if (a == null && analysis.MarkupAt(offset).Kind != DocumentKind.Script &&
-                    !global::KScript.Pages.PageElementNames.KScript.Contains(cursor.TagElement.Name) && ComponentFile(analysis.Path, cursor.TagElement.Name) == null)
-                    a = global::KScript.Pages.LiveAttributes.Get(cursor.Attribute.Name);
-                if (a != null)
-                {
-                    return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}{HereLine(analysis, cursor.TagElement, a)}{(info != null && !info.Planned ? DocsLink(info.Name) : string.Empty)}", cursor.Attribute.NameSpan);
-                }
-                RetiredInfo retired = Catalog.GetRetiredAttribute(info, cursor.Attribute.Name);
-                if (retired != null)
-                {
-                    return new HoverResult(retired.Renamed ? retired.Message($"**{cursor.Attribute.Name}**") : $"**{cursor.Attribute.Name}** was removed in KScript 2.\n\n{retired.Replacement}", cursor.Attribute.NameSpan);
-                }
-                return null;
+                return new HoverResult(ElementMarkdown(info, analysis.Markup.Syntax == SourceSyntax.Code) + (info.Planned ? string.Empty : DocsLink(info.Name)), span);
             }
+            RetiredInfo retired = Catalog.GetRetiredElement(e.Name);
+            if (retired != null)
+            {
+                return new HoverResult(retired.Renamed ? retired.Message($"**{e.Name}**") : $"**<{e.Name}>** was removed in KScript 2.\n\n{retired.Replacement}", span);
+            }
+            DocumentLink link = analysis.LinkAt(offset);
+            if (link != null)
+            {
+                return new HoverResult($"**<{e.Name}>** component\n\n`{link.TargetPath}`", span);
+            }
+            return null;
+        }
 
+        private HoverResult AttributeHover(DocumentAnalysis analysis, int offset, Cursor cursor)
+        {
+            ElementInfo info = Catalog.GetElement(cursor.TagElement.Name);
+            AttributeInfo a = info?.GetAttribute(cursor.Attribute.Name);
+            if (a == null && analysis.MarkupAt(offset).Kind != DocumentKind.Script &&
+                !global::KScript.Pages.PageElementNames.KScript.Contains(cursor.TagElement.Name) && ComponentFile(analysis.Path, cursor.TagElement.Name) == null)
+                a = global::KScript.Pages.LiveAttributes.Get(cursor.Attribute.Name);
+            if (a != null)
+            {
+                return new HoverResult($"**{a.Name}** ({KindLabel(a)}{(a.Required ? ", required" : string.Empty)})\n\n{DeprecationLine(a.Deprecated, a.Name)}{a.Description}{OptionsLine(a)}{HereLine(analysis, cursor.TagElement, a)}{(info != null && !info.Planned ? DocsLink(info.Name) : string.Empty)}", cursor.Attribute.NameSpan);
+            }
+            RetiredInfo retired = Catalog.GetRetiredAttribute(info, cursor.Attribute.Name);
+            if (retired != null)
+            {
+                return new HoverResult(retired.Renamed ? retired.Message($"**{cursor.Attribute.Name}**") : $"**{cursor.Attribute.Name}** was removed in KScript 2.\n\n{retired.Replacement}", cursor.Attribute.NameSpan);
+            }
+            return null;
+        }
+
+        private HoverResult ReferenceOrExpressionHover(DocumentAnalysis analysis, int offset, Cursor cursor)
+        {
             SymbolReference reference = analysis.ReferenceAt(offset);
             // A field used in code ($post.title) is described by what the expression knows about it.
             if (reference?.Symbol.Kind == SymbolKind.Field && cursor.Region != null && cursor.InCode
@@ -225,23 +252,34 @@ namespace KScript.Language.Features
 
                 case MemberNode member when member.NameSpan.Contains(index):
                 {
-                    if (ConfigField(analysis, region, member) is ConfigKey setting)
-                        return new HoverResult($"```kscript-code\n{setting.Name}: {setting.Type}\n```", region.Source.ToSource(member.NameSpan));
-                    TypeShape target = InferAt(analysis, region, member.Target);
-                    if (target.Fields.TryGetValue(member.Name, out FieldInfo field))
-                    {
-                        return new HoverResult($"```kscript-code\n.{field.Name}: {field.Shape.Pretty()}\n```" + (field.Description != null ? "\n\n" + field.Description : string.Empty),
-                            region.Source.ToSource(member.NameSpan));
-                    }
-                    if ((Catalog.GetField(target.Kind, member.Name) ?? Catalog.GetField(target.Type, member.Name)) is ValueFieldInfo builtIn)
-                    {
-                        return new HoverResult($"```kscript-code\n{builtIn.Receiver}.{builtIn.Name}: {builtIn.Type ?? KType.Any}\n```\n\n{builtIn.Description}"
-                            + (ExampleBlock(builtIn.Example, analysis.Markup.Syntax == SourceSyntax.Code) is string example ? "\n\n" + example : string.Empty), region.Source.ToSource(member.NameSpan));
-                    }
+                    if (MemberHover(analysis, region, member) is HoverResult fieldHover) return fieldHover;
                     break;
                 }
             }
 
+            return TokenOrLiteralHover(analysis, region, index, node);
+        }
+
+        private HoverResult MemberHover(DocumentAnalysis analysis, ExpressionRegion region, MemberNode member)
+        {
+            if (ConfigField(analysis, region, member) is ConfigKey setting)
+                return new HoverResult($"```kscript-code\n{setting.Name}: {setting.Type}\n```", region.Source.ToSource(member.NameSpan));
+            TypeShape target = InferAt(analysis, region, member.Target);
+            if (target.Fields.TryGetValue(member.Name, out FieldInfo field))
+            {
+                return new HoverResult($"```kscript-code\n.{field.Name}: {field.Shape.Pretty()}\n```" + (field.Description != null ? "\n\n" + field.Description : string.Empty),
+                    region.Source.ToSource(member.NameSpan));
+            }
+            if ((Catalog.GetField(target.Kind, member.Name) ?? Catalog.GetField(target.Type, member.Name)) is ValueFieldInfo builtIn)
+            {
+                return new HoverResult($"```kscript-code\n{builtIn.Receiver}.{builtIn.Name}: {builtIn.Type ?? KType.Any}\n```\n\n{builtIn.Description}"
+                    + (ExampleBlock(builtIn.Example, analysis.Markup.Syntax == SourceSyntax.Code) is string example ? "\n\n" + example : string.Empty), region.Source.ToSource(member.NameSpan));
+            }
+            return null;
+        }
+
+        private HoverResult TokenOrLiteralHover(DocumentAnalysis analysis, ExpressionRegion region, int index, ExprNode node)
+        {
             // Operators and keywords, from the token under the cursor.
             foreach (TextSpan code in region.CodeSpans)
             {
@@ -724,6 +762,50 @@ namespace KScript.Language.Features
         private string WriteSymbolMarkdown(DocumentAnalysis analysis, Symbol s)
         {
             StringBuilder sb = new StringBuilder("```kscript-code\n");
+            AppendSymbolSignature(s, sb);
+            sb.Append("\n```");
+            if (s.Shape.Fields.Count > 0 && s.Kind != SymbolKind.Import && (s.Shape.Type != KType.Map || s.Shape.Name != null))
+            {
+                // Built-in values such as $request, $err or $event: their type name doesn't show the fields, so list
+                // them with their types. Hovering a field (.data) gives its description.
+                sb.Append("\n\nFields: ").Append(string.Join(", ", s.Shape.Fields.Values.Select(f => "`" + f.Name + (f.Shape.IsVague ? string.Empty : ": " + f.Shape.Display(1)) + "`")));
+            }
+            AppendSymbolDocumentation(s, analysis, sb);
+            if (s.Kind == SymbolKind.Import && s.Members.Count > 0)
+            {
+                List<string> fns = s.Members.Values.Where(m => m.Kind == SymbolKind.Function).Select(m => "`" + m.Name + "`").ToList();
+                List<string> others = s.Members.Values.Where(m => m.Kind != SymbolKind.Function).Select(m => "`" + m.Name + "`").ToList();
+                if (fns.Count > 0)
+                {
+                    sb.Append("\n\nFunctions: ").Append(string.Join(", ", fns));
+                }
+                if (others.Count > 0)
+                {
+                    sb.Append("\n\nConstants and types: ").Append(string.Join(", ", others));
+                }
+            }
+            if (MaskDeclaration.Read(analysis.TypeElement(s))?.Picture() is string picture)
+            {
+                sb.Append("\n\n").Append(picture);
+            }
+            if (ImportedFrom(s) is string from)
+            {
+                sb.Append("\n\nImported as ").Append(s.Alias.Name).Append(" from ").Append(from);
+            }
+            if (s.ExtensionOf != null)
+            {
+                sb.Append("\n\nAdded to ").Append(s.ExtensionOf).Append(" by `extend` in ")
+                  .Append(s.SourcePath != null ? System.IO.Path.GetFileName(s.SourcePath) : "this file").Append('.');
+            }
+            if (s.Kind != SymbolKind.BuiltIn && s.DeclarationSpan.Length > 0 && s.SourcePath == null)
+            {
+                sb.Append("\n\nDeclared on line ").Append(analysis.Source.GetPosition(s.DeclarationSpan.Start).Line + 1).Append('.');
+            }
+            return sb.ToString();
+        }
+
+        private void AppendSymbolSignature(Symbol s, StringBuilder sb)
+        {
             switch (s.Kind)
             {
                 case SymbolKind.Function:
@@ -773,13 +855,10 @@ namespace KScript.Language.Features
                     }
                     break;
             }
-            sb.Append("\n```");
-            if (s.Shape.Fields.Count > 0 && s.Kind != SymbolKind.Import && (s.Shape.Type != KType.Map || s.Shape.Name != null))
-            {
-                // Built-in values such as $request, $err or $event: their type name doesn't show the fields, so list
-                // them with their types. Hovering a field (.data) gives its description.
-                sb.Append("\n\nFields: ").Append(string.Join(", ", s.Shape.Fields.Values.Select(f => "`" + f.Name + (f.Shape.IsVague ? string.Empty : ": " + f.Shape.Display(1)) + "`")));
-            }
+        }
+
+        private void AppendSymbolDocumentation(Symbol s, DocumentAnalysis analysis, StringBuilder sb)
+        {
             // An aliased member with no doc comment of its own has a stand-in description naming its file, which the
             // "Imported as" line below says already.
             bool standIn = ImportedFrom(s) != null && s.Description?.StartsWith("Imported from ", StringComparison.Ordinal) == true;
@@ -803,37 +882,6 @@ namespace KScript.Language.Features
             {
                 sb.Append("\n\n").Append(paramDoc);
             }
-            if (s.Kind == SymbolKind.Import && s.Members.Count > 0)
-            {
-                List<string> fns = s.Members.Values.Where(m => m.Kind == SymbolKind.Function).Select(m => "`" + m.Name + "`").ToList();
-                List<string> others = s.Members.Values.Where(m => m.Kind != SymbolKind.Function).Select(m => "`" + m.Name + "`").ToList();
-                if (fns.Count > 0)
-                {
-                    sb.Append("\n\nFunctions: ").Append(string.Join(", ", fns));
-                }
-                if (others.Count > 0)
-                {
-                    sb.Append("\n\nConstants and types: ").Append(string.Join(", ", others));
-                }
-            }
-            if (MaskDeclaration.Read(analysis.TypeElement(s))?.Picture() is string picture)
-            {
-                sb.Append("\n\n").Append(picture);
-            }
-            if (ImportedFrom(s) is string from)
-            {
-                sb.Append("\n\nImported as ").Append(s.Alias.Name).Append(" from ").Append(from);
-            }
-            if (s.ExtensionOf != null)
-            {
-                sb.Append("\n\nAdded to ").Append(s.ExtensionOf).Append(" by `extend` in ")
-                  .Append(s.SourcePath != null ? System.IO.Path.GetFileName(s.SourcePath) : "this file").Append('.');
-            }
-            if (s.Kind != SymbolKind.BuiltIn && s.DeclarationSpan.Length > 0 && s.SourcePath == null)
-            {
-                sb.Append("\n\nDeclared on line ").Append(analysis.Source.GetPosition(s.DeclarationSpan.Start).Line + 1).Append('.');
-            }
-            return sb.ToString();
         }
 
         #endregion

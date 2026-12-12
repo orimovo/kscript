@@ -28,21 +28,60 @@ namespace KScript.Language.Features
             int lineEnd = text.IndexOf('\n', offset) is int nl and >= 0 ? nl : text.Length;
 
             // The ( the caret is inside, on the caret's line.
+            int open = FindTypeArgumentOpen(offset, text, lineStart);
+            if (open <= lineStart) return null;
+
+            // The type before it: a name, with [] for a list's (string[](max: 5)).
+            string head = TypeArgumentHead(text, lineStart, open);
+            if (head == null) return null;
+            // A built-in type's arguments, or the rules a type of the script's own made from one other type takes (Slug(max: 40)).
+            IReadOnlyList<TypeArgument> arguments = TypeArguments.For(head)
+                ?? (analysis.ScopeAt(open).Lookup(head, open)?.Shape is { Type: KType.Type, Instance.RefinementBase: not null } ? TypeArguments.RuleArguments : null);
+            if (arguments == null) return null;
+
+            int close = FindTypeArgumentClose(text, lineEnd, open);
+            string inside = text.Substring(open + 1, close - open - 1);
+            int caret = offset - open - 1;
+
+            // The part the caret is in, between commas.
+            string part = ActiveTypeArgument(inside, caret);
+            int colon = TopLevel.Split(part, ':').Count > 1 ? part.IndexOf(':') : -1;
+            string valueOf = colon >= 0 ? part.Substring(0, colon).Trim() : null;
+            string typed = part.TrimStart();
+            bool afterNot = valueOf == null && typed.StartsWith("not ", StringComparison.Ordinal);
+
+            int wordStart = WordStart(text, offset);
+            int wordEnd = offset;
+            while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
+
+            // The names written in the other parts, flags and not flags included.
+            HashSet<string> written = WrittenTypeArguments(inside, caret);
+
+            string current = valueOf ?? text.Substring(wordStart, wordEnd - wordStart);
+            TypeArgument active = arguments.FirstOrDefault(a => a.Name == current)
+                ?? (valueOf == null ? arguments.FirstOrDefault(a => !written.Contains(a.Name) && a.Name.StartsWith(current, StringComparison.Ordinal)) : null);
+            return new TypeArgumentSpot(head, open, arguments, written, valueOf, TextSpan.FromBounds(wordStart, wordEnd), afterNot, active);
+        }
+
+        private static int FindTypeArgumentOpen(int offset, string text, int lineStart)
+        {
             int open = -1, depth = 0;
             for (int i = offset - 1; i >= lineStart; i--)
             {
                 char c = text[i];
                 if (c is ')' or ']' or '}') depth++;
-                else if (c is '[' or '{') { if (depth == 0) return null; depth--; }
+                else if (c is '[' or '{') { if (depth == 0) return -1; depth--; }
                 else if (c == '(')
                 {
                     if (depth == 0) { open = i; break; }
                     depth--;
                 }
             }
-            if (open <= lineStart) return null;
+            return open;
+        }
 
-            // The type before it: a name, with [] for a list's (string[](max: 5)).
+        private static string TypeArgumentHead(string text, int lineStart, int open)
+        {
             int headEnd = open;
             while (headEnd > lineStart && text[headEnd - 1] is ' ' or '\t') headEnd--;
             int headStart = headEnd;
@@ -59,24 +98,25 @@ namespace KScript.Language.Features
                 // type Slug with [string(max: 40)]
                 || before > lineStart && text[before - 1] is '[' or ',' && text.Substring(lineStart, before - lineStart).Contains("with [", StringComparison.Ordinal);
             if (!typePlace || head.StartsWith('$')) return null;
-            // A built-in type's arguments, or the rules a type of the script's own made from one other type takes (Slug(max: 40)).
-            IReadOnlyList<TypeArgument> arguments = TypeArguments.For(head)
-                ?? (analysis.ScopeAt(open).Lookup(head, open)?.Shape is { Type: KType.Type, Instance.RefinementBase: not null } ? TypeArguments.RuleArguments : null);
-            if (arguments == null) return null;
+            return head;
+        }
 
+        private static int FindTypeArgumentClose(string text, int lineEnd, int open)
+        {
             int close = open + 1;
-            for (depth = 0; close < lineEnd; close++)
+            for (int depth = 0; close < lineEnd; close++)
             {
                 char c = text[close];
                 if (c is '(' or '[' or '{') depth++;
                 else if (c is ')' or ']' or '}') { if (depth == 0) break; depth--; }
             }
-            string inside = text.Substring(open + 1, close - open - 1);
-            int caret = offset - open - 1;
+            return close;
+        }
 
-            // The part the caret is in, between commas.
+        private static string ActiveTypeArgument(string inside, int caret)
+        {
             int partStart = 0;
-            depth = 0;
+            int depth = 0;
             for (int i = 0; i < caret; i++)
             {
                 char c = inside[i];
@@ -85,16 +125,11 @@ namespace KScript.Language.Features
                 else if (c == ',' && depth == 0) partStart = i + 1;
             }
             string part = inside.Substring(partStart, caret - partStart);
-            int colon = TopLevel.Split(part, ':').Count > 1 ? part.IndexOf(':') : -1;
-            string valueOf = colon >= 0 ? part.Substring(0, colon).Trim() : null;
-            string typed = part.TrimStart();
-            bool afterNot = valueOf == null && typed.StartsWith("not ", StringComparison.Ordinal);
+            return part;
+        }
 
-            int wordStart = WordStart(text, offset);
-            int wordEnd = offset;
-            while (wordEnd < text.Length && Lexer.IsIdentChar(text[wordEnd])) wordEnd++;
-
-            // The names written in the other parts, flags and not flags included.
+        private static HashSet<string> WrittenTypeArguments(string inside, int caret)
+        {
             var written = new HashSet<string>(StringComparer.Ordinal);
             int at = 0;
             foreach (string piece in TopLevel.Split(inside, ','))
@@ -108,11 +143,7 @@ namespace KScript.Language.Features
                 string name = (c >= 0 ? s.Substring(0, c) : s).Trim();
                 if (name.Length > 0) written.Add(name);
             }
-
-            string current = valueOf ?? text.Substring(wordStart, wordEnd - wordStart);
-            TypeArgument active = arguments.FirstOrDefault(a => a.Name == current)
-                ?? (valueOf == null ? arguments.FirstOrDefault(a => !written.Contains(a.Name) && a.Name.StartsWith(current, StringComparison.Ordinal)) : null);
-            return new TypeArgumentSpot(head, open, arguments, written, valueOf, TextSpan.FromBounds(wordStart, wordEnd), afterNot, active);
+            return written;
         }
 
         /// <summary>

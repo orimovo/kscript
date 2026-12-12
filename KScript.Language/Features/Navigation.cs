@@ -544,6 +544,11 @@ namespace KScript.Language.Features
                 return new RenameResult { Error = $"'{name}' is already used here." };
             }
 
+            return RenameReferences(analysis, offset, at, name);
+        }
+
+        private RenameResult RenameReferences(DocumentAnalysis analysis, int offset, SymbolReference at, string name)
+        {
             // A function, constant or type that other files use is renamed in all of them, or the project would stop working.
             RenameResult result = new RenameResult { NewName = name };
             foreach (SourceLocation location in ProjectReferences(analysis, offset, includeDeclaration: true, everyName: true))

@@ -214,13 +214,7 @@ namespace KScript.Language.Features
             bool job = model.Name == "job";
             if (offset > model.StartTagSpan.End)
             {
-                if (job) return null;
-                int lineStart = text.LastIndexOf('\n', offset - 1) + 1;
-                Match setting = BodySettingLine.Match(text[lineStart..offset]);
-                if (!setting.Success || !KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(setting.Groups[1].Value)
-                    || model.Children.OfType<MarkupComment>().Any(c => offset > c.Span.Start && offset <= c.Span.End))
-                    return null;
-                return ModelSettingValueCompletions(analysis, model, setting.Groups[1].Value, offset - setting.Groups[2].Length, offset);
+                return BodySettingCompletions(analysis, offset, model, text, job);
             }
             int open = nameEnd;
             while (open < offset && char.IsWhiteSpace(text[open])) open++;
@@ -236,6 +230,22 @@ namespace KScript.Language.Features
                     return ModelSettingValueCompletions(analysis, model, option.Name, start + 1, offset);
                 }
             }
+            return HeaderOptionCompletions(offset, model, text, job, open);
+        }
+
+        private List<CompletionItem> BodySettingCompletions(DocumentAnalysis analysis, int offset, MarkupElement model, string text, bool job)
+        {
+            if (job) return null;
+            int lineStart = text.LastIndexOf('\n', offset - 1) + 1;
+            Match setting = BodySettingLine.Match(text[lineStart..offset]);
+            if (!setting.Success || !KScript.Syntax.Grammar.Lexicon.ModelSettingNames.Contains(setting.Groups[1].Value)
+                || model.Children.OfType<MarkupComment>().Any(c => offset > c.Span.Start && offset <= c.Span.End))
+                return null;
+            return ModelSettingValueCompletions(analysis, model, setting.Groups[1].Value, offset - setting.Groups[2].Length, offset);
+        }
+
+        private List<CompletionItem> HeaderOptionCompletions(int offset, MarkupElement model, string text, bool job, int open)
+        {
             if (job) return null;
             int word = WordStart(text, offset);
             int before = word;
@@ -438,6 +448,35 @@ namespace KScript.Language.Features
             TextSpan replace = TextSpan.FromBounds(wordStart, wordEnd);
             AttributeInfo option = Catalog.GetElement(model.Name)?.GetAttribute(setting);
             if (model.Name == "job" && FieldNameType.Of(option) is not { IsSelf: true }) return null;
+            if (ScalarSettingCompletions(setting, start, text, wordStart, replace, option) is List<CompletionItem> scalars) return scalars;
+            if (FieldNameType.Of(option) is not { IsSelf: true } names) return new List<CompletionItem>();
+
+            int beforeWord = wordStart;
+            if (beforeWord > start && text[beforeWord - 1] is '\'' or '"') beforeWord--;
+            while (beforeWord > start && char.IsWhiteSpace(text[beforeWord - 1])) beforeWord--;
+            bool single = !names.IsList;
+            bool startList = !single && wordStart == start;
+            var position = new FieldListPosition(text, start, offset, wordStart, wordEnd, beforeWord, startList, single);
+            if (CheckFieldListPosition(position, model, setting, ref replace) is List<CompletionItem> invalid) return invalid;
+
+            // Composite indexes may reuse a column in another group. Exclude only siblings of the current item.
+            HashSet<string> listed = new(StringComparer.Ordinal);
+            if (!single && !startList)
+            {
+                if (!CollectSiblingFields(position, model, setting, names, listed)) return new List<CompletionItem>();
+            }
+            return analysis.ModelOptionFields(model, setting).Where(f => !listed.Contains(f.Name)).Select((f, i) => new CompletionItem
+            {
+                Label = f.Name, Kind = CompletionKind.Field, Detail = f.DeclaredType ?? f.Shape.Display(), Documentation = f.Description,
+                InsertText = startList ? "[" + f.Name + "]" : null,
+                ReplaceSpan = replace, SortText = i.ToString("D3"),
+            }).ToList();
+        }
+
+        private readonly record struct FieldListPosition(string Text, int Start, int Offset, int WordStart, int WordEnd, int BeforeWord, bool StartList, bool Single);
+
+        private List<CompletionItem> ScalarSettingCompletions(string setting, int start, string text, int wordStart, TextSpan replace, AttributeInfo option)
+        {
             if (option?.Kind == AttributeKind.Bool)
             {
                 return wordStart == start ? new[] { "true", "false" }.Select(v => new CompletionItem
@@ -455,62 +494,54 @@ namespace KScript.Language.Features
                     Label = w, Kind = CompletionKind.Value, Detail = setting, ReplaceSpan = replace, FilterText = w, SortText = i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture),
                 }).ToList();
             }
-            if (FieldNameType.Of(option) is not { IsSelf: true } names) return new List<CompletionItem>();
+            return null;
+        }
 
-            int beforeWord = wordStart;
-            if (beforeWord > start && text[beforeWord - 1] is '\'' or '"') beforeWord--;
-            while (beforeWord > start && char.IsWhiteSpace(text[beforeWord - 1])) beforeWord--;
-            bool single = !names.IsList;
-            bool startList = !single && wordStart == start;
-            if (startList)
+        private bool CollectSiblingFields(in FieldListPosition position, MarkupElement model, string setting, FieldNameType names, HashSet<string> listed)
+        {
+            int depth = 0;
+            for (int i = position.Start; i < position.Offset; i++)
+            {
+                if (position.Text[i] == '[') depth++;
+                else if (position.Text[i] == ']') depth--;
+            }
+            if (depth < 1 || depth > (names.Shape == FieldNameShape.Groups ? 2 : 1)) return false;
+            MarkupAttribute attr = model.GetAttribute(setting);
+            int limit = attr?.Span.End ?? position.Offset;
+            int groupStart = depth == 1 ? position.Start : position.Text.LastIndexOf('[', position.BeforeWord - 1);
+            int level = depth - 1;
+            for (int i = groupStart; i < limit;)
+            {
+                char ch = position.Text[i++];
+                if (ch == '[') level++;
+                else if (ch == ']' && --level < depth) break;
+                else if (level == depth && Lexer.IsIdentStart(ch))
+                {
+                    int first = i - 1;
+                    while (i < limit && Lexer.IsIdentChar(position.Text[i])) i++;
+                    if (first != position.WordStart || i != position.WordEnd) listed.Add(position.Text[first..i]);
+                }
+            }
+            return true;
+        }
+
+        private List<CompletionItem> CheckFieldListPosition(in FieldListPosition position, MarkupElement model, string setting, ref TextSpan replace)
+        {
+            if (position.StartList)
             {
                 // Before the opening bracket, accepting a field should create a valid list.
-                int next = wordEnd;
-                while (next < text.Length && text[next] is ' ' or '\t') next++;
-                if (text.AsSpan(next).StartsWith("[]", StringComparison.Ordinal))
-                    replace = TextSpan.FromBounds(wordStart, next + 2);
-                else if (model.GetAttribute(setting)?.Value?.SourceSpan is { Length: > 0 } value && value.Start >= offset)
+                int next = position.WordEnd;
+                while (next < position.Text.Length && position.Text[next] is ' ' or '\t') next++;
+                if (position.Text.AsSpan(next).StartsWith("[]", StringComparison.Ordinal))
+                    replace = TextSpan.FromBounds(position.WordStart, next + 2);
+                else if (model.GetAttribute(setting)?.Value?.SourceSpan is { Length: > 0 } value && value.Start >= position.Offset)
                     return new List<CompletionItem>();
-                else if (next < text.Length && text[next] is not (',' or ')' or '}' or ';' or '\r' or '\n'))
+                else if (next < position.Text.Length && position.Text[next] is not (',' or ')' or '}' or ';' or '\r' or '\n'))
                     return new List<CompletionItem>();
             }
-            else if (single ? beforeWord != start : beforeWord <= start || text[beforeWord - 1] is not ('[' or ','))
+            else if (position.Single ? position.BeforeWord != position.Start : position.BeforeWord <= position.Start || position.Text[position.BeforeWord - 1] is not ('[' or ','))
                 return new List<CompletionItem>();
-
-            // Composite indexes may reuse a column in another group. Exclude only siblings of the current item.
-            HashSet<string> listed = new(StringComparer.Ordinal);
-            if (!single && !startList)
-            {
-                int depth = 0;
-                for (int i = start; i < offset; i++)
-                {
-                    if (text[i] == '[') depth++;
-                    else if (text[i] == ']') depth--;
-                }
-                if (depth < 1 || depth > (names.Shape == FieldNameShape.Groups ? 2 : 1)) return new List<CompletionItem>();
-                MarkupAttribute attr = model.GetAttribute(setting);
-                int limit = attr?.Span.End ?? offset;
-                int groupStart = depth == 1 ? start : text.LastIndexOf('[', beforeWord - 1);
-                int level = depth - 1;
-                for (int i = groupStart; i < limit;)
-                {
-                    char ch = text[i++];
-                    if (ch == '[') level++;
-                    else if (ch == ']' && --level < depth) break;
-                    else if (level == depth && Lexer.IsIdentStart(ch))
-                    {
-                        int first = i - 1;
-                        while (i < limit && Lexer.IsIdentChar(text[i])) i++;
-                        if (first != wordStart || i != wordEnd) listed.Add(text[first..i]);
-                    }
-                }
-            }
-            return analysis.ModelOptionFields(model, setting).Where(f => !listed.Contains(f.Name)).Select((f, i) => new CompletionItem
-            {
-                Label = f.Name, Kind = CompletionKind.Field, Detail = f.DeclaredType ?? f.Shape.Display(), Documentation = f.Description,
-                InsertText = startList ? "[" + f.Name + "]" : null,
-                ReplaceSpan = replace, SortText = i.ToString("D3"),
-            }).ToList();
+            return null;
         }
 
         /// <summary>Hover for a setting or rule line in a type or model block (<c>hidden:</c>, <c>min:</c>). A rule given to a type (<c>string(min: 1)</c>) is TypeArgumentHover's.</summary>
