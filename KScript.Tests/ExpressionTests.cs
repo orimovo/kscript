@@ -32,6 +32,23 @@ public class ExpressionTests
         Assert.Equal(expected, Eval(expression));
     }
 
+    [Theory]
+    [InlineData("'-90071992547409930' > '-90071992547409931'", "true")]
+    [InlineData("'-90071992547409931' < '-90071992547409930'", "true")]
+    [InlineData("'90071992547409930' != '90071992547409931'", "true")]
+    [InlineData("9007199254740992 == '9007199254740993'", "false")]
+    [InlineData("'9007199254740993' > 9007199254740992", "true")]
+    [InlineData("9007199254740993 > '9007199254740992'", "true")]
+    [InlineData("'  +009007199254740993 ' == 9007199254740993", "true")]
+    [InlineData("'-000' == '0'", "true")]
+    [InlineData("'9007199254740993' === 9007199254740993", "false")]
+    [InlineData("'9_007_199_254_740_993' == 9007199254740993", "false")]
+    [InlineData("'1e3' == '1000.0'", "true")]
+    public void WholeNumberTextComparisons(string expression, string expected)
+    {
+        Assert.Equal(expected, Eval(expression));
+    }
+
     [Fact]
     public void A_chain_of_comparisons_works_out_each_value_once_and_stops_at_the_first_false()
     {
