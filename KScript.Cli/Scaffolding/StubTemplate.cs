@@ -71,6 +71,19 @@ namespace KScript.Scaffolding
 
         private sealed record Token(TokenKind Kind, string Text, string Block = null, int Line = 0);
 
+        private static Token OpenBlock(string inner, int line)
+        {
+            string rest = inner.Substring(1).Trim();
+            int space = rest.IndexOf(' ');
+            string block = space < 0 ? rest : rest.Substring(0, space);
+            string arg = space < 0 ? "" : rest.Substring(space + 1).Trim();
+            if (block != "if" && block != "unless" && block != "each")
+                throw new StubException($"Unknown block {{{{#{block}}}}} on line {line}. Use #if, #unless or #each.");
+            if (arg.Length == 0)
+                throw new StubException($"{{{{#{block}}}}} on line {line} needs a value name, e.g. {{{{#{block} props}}}}.");
+            return new Token(TokenKind.Open, arg, block, line);
+        }
+
         private static List<Token> Tokenize(string src)
         {
             var tokens = new List<Token>();
@@ -91,15 +104,7 @@ namespace KScript.Scaffolding
 
                 if (inner.StartsWith('#'))
                 {
-                    string rest = inner.Substring(1).Trim();
-                    int space = rest.IndexOf(' ');
-                    string block = space < 0 ? rest : rest.Substring(0, space);
-                    string arg = space < 0 ? "" : rest.Substring(space + 1).Trim();
-                    if (block != "if" && block != "unless" && block != "each")
-                        throw new StubException($"Unknown block {{{{#{block}}}}} on line {line}. Use #if, #unless or #each.");
-                    if (arg.Length == 0)
-                        throw new StubException($"{{{{#{block}}}}} on line {line} needs a value name, e.g. {{{{#{block} props}}}}.");
-                    token = new Token(TokenKind.Open, arg, block, line);
+                    token = OpenBlock(inner, line);
                 }
                 else if (inner.StartsWith('/'))
                 {

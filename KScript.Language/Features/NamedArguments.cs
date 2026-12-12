@@ -338,19 +338,8 @@ namespace KScript.Language.Features
             // A record is made from its fields by name (Link(done: true)), so its yes/no fields keep their name: form.
             bool record = RecordConstructorAt(analysis, region, wordStart);
 
-            // Where a value written here would land, in each signature: past the last parameter, or on a flag, only a
-            // name or a flag fits. A later optional parameter is more often named than filled in place, so after a
-            // comma the names and flags come first and the values follow.
-            List<SignatureInfo> known = signatures.Where(sig => sig.Details != null && sig.ParameterGroups == null).ToList();
-            List<int> slots = known.Select(sig => OpenParameter(sig, args, at, piped)).ToList();
-            if (negated || !record && known.Count > 0 && known.Count == signatures.Count
-                && slots.Select((slot, n) => slot >= known[n].Details.Count || known[n].Details[slot].Flag).All(full => full))
-            {
-                takesValue = false;
-            }
-            bool valueFits = takesValue;
-            bool namesFirst = valueFits && text[p - 1] == ',' && known.Count > 0
-                && slots.Select((slot, n) => slot < known[n].Parameters.Count && IsOptionalLabel(known[n].Parameters[slot].Label)).All(optional => optional);
+            var position = new ArgumentPosition(args, signatures, at, piped, positional, named, record, negated, replace);
+            bool namesFirst = PreferParameterNames(position, ref takesValue, text, p);
 
             var items = new List<CompletionItem>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -360,19 +349,39 @@ namespace KScript.Language.Features
                 items.AddRange(UserFieldCompletions(analysis, signatures, named, replace));
             }
 
+            AddParameterValues(position, analysis, ref acceptsModel, takesValue, items, seen);
+
+            AddCallbackSnippets(position, takesValue, items, seen);
+
+            AddParameterFlags(position, others, namesFirst, items, seen);
+
+            AddParameterNames(position, namesFirst, items, seen);
+            return items;
+        }
+
+        private readonly record struct ArgumentPosition(ArgumentList Args, List<SignatureInfo> Signatures, int At, int Piped, int Positional, HashSet<string> Named, bool Record, bool Negated, TextSpan Replace);
+
+        private void AddParameterValues(in ArgumentPosition position, DocumentAnalysis analysis, ref bool acceptsModel, bool valueFits, List<CompletionItem> items, HashSet<string> seen)
+        {
             // Bare values of the enum parameter this argument lands on: @known_folder(‸) offers downloads, home...
-            foreach (SignatureInfo signature in signatures.Where(sig => valueFits && sig.Details != null))
+            if (!valueFits) return;
+            foreach (SignatureInfo signature in position.Signatures)
             {
-                int index = PositionalParameter(signature, args, at, piped);
+                if (signature.Details == null) continue;
+                int index = PositionalParameter(signature, position.Args, position.At, position.Piped);
                 if (index >= signature.Details.Count) continue;
                 acceptsModel |= signature.ModelParameters.Contains(signature.Details[index].Name);
-                items.AddRange(ParameterValueItems(analysis, signature, index, replace).Where(item => seen.Add("=" + item.Label)));
+                items.AddRange(ParameterValueItems(analysis, signature, index, position.Replace).Where(item => seen.Add("=" + item.Label)));
             }
+        }
 
+        private void AddCallbackSnippets(in ArgumentPosition position, bool valueFits, List<CompletionItem> items, HashSet<string> seen)
+        {
             // A callback in its place (->reduce(fn(total, item), initial?)): offer the function itself, with its parameters named.
-            foreach (SignatureInfo signature in signatures.Where(_ => valueFits))
+            if (!valueFits) return;
+            foreach (SignatureInfo signature in position.Signatures)
             {
-                int index = positional;
+                int index = position.Positional;
                 if (index >= signature.Parameters.Count) continue;
                 string label = signature.Parameters[index].Label;
                 if (!label.StartsWith("fn(", StringComparison.Ordinal) || !seen.Add("fn" + label)) continue;
@@ -387,92 +396,130 @@ namespace KScript.Language.Features
                     Documentation = $"The function `{signature.Label}` calls, as `{label}`.",
                     InsertText = "fn(" + string.Join(", ", names.Select((n, i) => "${" + (i + 1) + ":" + n + "}")) + ") => $0",
                     IsSnippet = true,
-                    ReplaceSpan = replace,
+                    ReplaceSpan = position.Replace,
                     FilterText = "fn",
                     SortText = "000",
                 });
             }
+        }
 
+        private void AddParameterFlags(in ArgumentPosition position, List<ArgumentNode> others, bool namesFirst, List<CompletionItem> items, HashSet<string> seen)
+        {
             // Yes/no parameters can be written as flags: recursive, not recursive. One filled in its place isn't offered;
             // a flag written earlier (->shapes(Tree, rotated, ‸)) fills its own parameter, not the next in order.
-            foreach (SignatureInfo signature in signatures.Where(sig => sig.Details != null))
+            foreach (SignatureInfo signature in position.Signatures.Where(sig => sig.Details != null))
             {
                 var placed = new HashSet<int>();
-                PositionalParameter(signature, args, at, piped, placed);
+                PositionalParameter(signature, position.Args, position.At, position.Piped, placed);
                 for (int i = 0; i < signature.Details.Count; i++)
                 {
                     (string name, _, bool flag) = signature.Details[i];
-                    if (!flag || placed.Contains(i) || named.Contains(name) || others.Any(a => LanguageService.FlagName(a) == name) || !seen.Add("!" + name))
+                    if (!flag || placed.Contains(i) || position.Named.Contains(name) || others.Any(a => LanguageService.FlagName(a) == name) || !seen.Add("!" + name))
                     {
                         continue;
                     }
                     // One entry a flag: rotated turns it on, and after not it is the same word that turns it off.
-                    foreach (string label in new[] { name })
+                    items.Add(new CompletionItem
                     {
-                        items.Add(new CompletionItem
-                        {
-                            Label = label,
-                            Kind = CompletionKind.Keyword,
-                            Detail = "flag",
-                            Deprecated = signature.DeprecatedParameters.Contains(name),
-                            Documentation = $"Sets `{name}` to {(negated ? "false" : "true")} in `{signature.Label}`.",
-                            ReplaceSpan = replace,
-                            FilterText = label,
-                            // The flag itself first, then its not form: rotated, not rotated, then the next flag.
-                            SortText = (namesFirst ? " " : string.Empty) + "01" + name,
-                            ShowsSignature = true,
-                        });
-                    }
+                        Label = name,
+                        Kind = CompletionKind.Keyword,
+                        Detail = "flag",
+                        Deprecated = signature.DeprecatedParameters.Contains(name),
+                        Documentation = $"Sets `{name}` to {(position.Negated ? "false" : "true")} in `{signature.Label}`.",
+                        ReplaceSpan = position.Replace,
+                        FilterText = name,
+                        SortText = (namesFirst ? " " : string.Empty) + "01" + name,
+                        ShowsSignature = true,
+                    });
                 }
             }
+        }
 
-            foreach (SignatureInfo signature in signatures.Where(_ => !negated))
+        private void AddNamedArgument(TextSpan replace, bool namesFirst, List<CompletionItem> items, SignatureInfo signature, int i, string name)
+        {
+            var groups = signature.ParameterGroups;
+            int group = groups?[i] ?? -1;
+            (string label, string doc) = signature.Parameters[i];
+            List<string> members = group < 0 ? null : Enumerable.Range(0, groups.Count).Where(j => groups[j] == group).Select(j => ParameterName(signature.Parameters[j].Label)).ToList();
+            items.Add(new CompletionItem
+            {
+                Label = name + ":",
+                Kind = CompletionKind.Parameter,
+                Detail = members != null ? signature.Highlights[i] : label,
+                Deprecated = signature.DeprecatedParameters.Contains(name),
+                Documentation = (doc != null ? doc + "\n\n" : string.Empty)
+                    + (members != null ? $"One of {ParameterList.Choices(members)} pass only one. " : string.Empty)
+                    + $"Named argument of `{signature.Label}`.",
+                InsertText = name + ": ",
+                // An enum or yes/no parameter: show its values as soon as the name is in.
+                SuggestAgain = signature.ModelParameters.Contains(name) || (signature.Details != null && i < signature.Details.Count && (signature.Details[i].Values?.Count > 0 || signature.Details[i].Flag)),
+                ReplaceSpan = replace,
+                FilterText = name,
+                SortText = (namesFirst ? " " : string.Empty) + (signature.DeprecatedParameters.Contains(name) ? "09" : "00") + i.ToString("D2"),
+                ShowsSignature = true,
+            });
+        }
+
+        private bool HasNamedSibling(HashSet<string> named, SignatureInfo signature, IReadOnlyList<int> groups, int i, int group)
+        {
+            // Once one member of a group is written, the others aren't offered: the call takes one of them.
+            if (group < 0) return false;
+            for (int j = 0; j < groups.Count; j++)
+            {
+                if (j != i && groups[j] == group && named.Contains(ParameterName(signature.Parameters[j].Label))) return true;
+            }
+            return false;
+        }
+
+        private void AddParameterNames(in ArgumentPosition position, bool namesFirst, List<CompletionItem> items, HashSet<string> seen)
+        {
+            if (position.Negated) return;
+            foreach (SignatureInfo signature in position.Signatures)
             {
                 IReadOnlyList<int> groups = signature.ParameterGroups;
                 var placed = new HashSet<int>();
-                if (groups == null && signature.Details != null) PositionalParameter(signature, args, at, piped, placed);
+                if (groups == null && signature.Details != null) PositionalParameter(signature, position.Args, position.At, position.Piped, placed);
                 for (int i = 0; i < signature.Parameters.Count; i++)
                 {
-                    (string label, string doc) = signature.Parameters[i];
+                    string label = signature.Parameters[i].Label;
                     string name = ParameterName(label);
                     int group = groups?[i] ?? -1;
                     // A group's members are only ever named; outside groups, the first positional arguments fill parameters
                     // in order, and a flag (rotated) fills its own.
                     bool filled = groups == null && signature.Details != null ? placed.Contains(i)
-                        : group < 0 && (groups == null ? i : Enumerable.Range(0, i).Count(j => groups[j] < 0)) < positional;
-                    // Once one member of a group is written, the others aren't offered: the call takes one of them.
-                    bool sibling = group >= 0 && Enumerable.Range(0, groups.Count).Any(j => j != i && groups[j] == group && named.Contains(ParameterName(signature.Parameters[j].Label)));
+                        : group < 0 && (groups == null ? i : Enumerable.Range(0, i).Count(j => groups[j] < 0)) < position.Positional;
+                    bool sibling = HasNamedSibling(position.Named, signature, groups, i, group);
                     // A callback (fn(item)) is passed in its place, never by name.
-                    if (name.Length == 0 || label.StartsWith("fn(", StringComparison.Ordinal) || label.Split(':')[0].TrimEnd().EndsWith("...", StringComparison.Ordinal) || filled || sibling || named.Contains(name) || !seen.Add(name))
+                    if (name.Length == 0 || label.StartsWith("fn(", StringComparison.Ordinal) || label.Split(':')[0].TrimEnd().EndsWith("...", StringComparison.Ordinal) || filled || sibling || position.Named.Contains(name) || !seen.Add(name))
                     {
                         continue;
                     }
                     // A yes/no parameter is written as its flag (rotated, not rotated), offered above, never as rotated: true.
-                    if (!record && signature.Details != null && i < signature.Details.Count && signature.Details[i].Flag)
+                    if (!position.Record && signature.Details != null && i < signature.Details.Count && signature.Details[i].Flag)
                     {
                         continue;
                     }
-                    List<string> members = group < 0 ? null : Enumerable.Range(0, groups.Count).Where(j => groups[j] == group).Select(j => ParameterName(signature.Parameters[j].Label)).ToList();
-                    items.Add(new CompletionItem
-                    {
-                        Label = name + ":",
-                        Kind = CompletionKind.Parameter,
-                        Detail = members != null ? signature.Highlights[i] : label,
-                        Deprecated = signature.DeprecatedParameters.Contains(name),
-                        Documentation = (doc != null ? doc + "\n\n" : string.Empty)
-                            + (members != null ? $"One of {ParameterList.Choices(members)} pass only one. " : string.Empty)
-                            + $"Named argument of `{signature.Label}`.",
-                        InsertText = name + ": ",
-                        // An enum or yes/no parameter: show its values as soon as the name is in.
-                        SuggestAgain = signature.ModelParameters.Contains(name) || (signature.Details != null && i < signature.Details.Count && (signature.Details[i].Values?.Count > 0 || signature.Details[i].Flag)),
-                        ReplaceSpan = replace,
-                        FilterText = name,
-                        SortText = (namesFirst ? " " : string.Empty) + (signature.DeprecatedParameters.Contains(name) ? "09" : "00") + i.ToString("D2"),
-                        ShowsSignature = true,
-                    });
+                    AddNamedArgument(position.Replace, namesFirst, items, signature, i, name);
                 }
             }
-            return items;
+        }
+
+        private bool PreferParameterNames(in ArgumentPosition position, ref bool takesValue, string text, int p)
+        {
+            // Where a value written here would land, in each signature: past the last parameter, or on a flag, only a
+            // name or a flag fits. A later optional parameter is more often named than filled in place, so after a
+            // comma the names and flags come first and the values follow.
+            List<SignatureInfo> known = position.Signatures.Where(sig => sig.Details != null && sig.ParameterGroups == null).ToList();
+            var slots = new List<int>(known.Count);
+            foreach (var signature in known) slots.Add(OpenParameter(signature, position.Args, position.At, position.Piped));
+            if (position.Negated || !position.Record && known.Count > 0 && known.Count == position.Signatures.Count
+                && slots.Select((slot, n) => slot >= known[n].Details.Count || known[n].Details[slot].Flag).All(full => full))
+            {
+                takesValue = false;
+            }
+            bool namesFirst = takesValue && text[p - 1] == ',' && known.Count > 0
+                && slots.Select((slot, n) => slot < known[n].Parameters.Count && IsOptionalLabel(known[n].Parameters[slot].Label)).All(optional => optional);
+            return namesFirst;
         }
 
         /// <summary>
@@ -659,18 +706,34 @@ namespace KScript.Language.Features
             (ExprNode call, ArgumentList args) = InnermostCall(region, index);
             if (args == null) return null;
             ArgumentNode arg = args.Arguments.FirstOrDefault(a => a.Value != null && a.Value.Span.Start <= index && index <= a.Value.Span.End
-                && (StartsHere(a.Value) || a.Value is ListNode));
+                && (StartsHere(a.Value, index) || a.Value is ListNode));
             var signatures = SignaturesFor(analysis, region, call, out int piped, suggestValues: false);
             if (arg == null)
             {
-                // @take(‸), @take(1, ‸): no argument written here yet, so the next one in order.
-                string text = region.Source.Value;
-                int before = index;
-                while (before > 0 && text[before - 1] is ' ' or '\t') before--;
-                if (before == 0 || text[before - 1] is not ('(' or ',') || args.Arguments.Any(a => a.Span.Start <= index && index <= a.Span.End && a.Span.Length > 0)) return null;
-                var next = signatures.Select(s => s.ParameterTypes.ElementAtOrDefault(OpenParameter(s, args, index, piped))).Distinct().Take(2).ToList();
-                return next.Count == 1 && next[0] != null ? (next[0], false) : null;
+                return NextArgumentSlot(region, index, args, signatures, piped);
             }
+            return WrittenArgumentSlot(region, index, args, arg, signatures, piped);
+
+        }
+
+        private (string Type, bool NoList)? NextArgumentSlot(ExpressionRegion region, int index, ArgumentList args, List<SignatureInfo> signatures, int piped)
+        {
+            // @take(‸), @take(1, ‸): no argument written here yet, so the next one in order.
+            string text = region.Source.Value;
+            int before = index;
+            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+            if (before == 0 || text[before - 1] is not ('(' or ',') || args.Arguments.Any(a => a.Span.Start <= index && index <= a.Span.End && a.Span.Length > 0)) return null;
+            var next = signatures.Select(s => s.ParameterTypes.ElementAtOrDefault(OpenParameter(s, args, index, piped))).Distinct().Take(2).ToList();
+            return next.Count == 1 && next[0] != null ? (next[0], false) : null;
+        }
+
+        private bool StartsHere(ExprNode value, int index)
+        {
+            return value is ErrorNode or VariableNode or IdentifierNode || value.Span.Start == index;
+        }
+
+        private (string Type, bool NoList)? WrittenArgumentSlot(ExpressionRegion region, int index, ArgumentList args, ArgumentNode arg, List<SignatureInfo> signatures, int piped)
+        {
             var types = signatures.Select(s => s.ParameterTypes.ElementAtOrDefault(BoundParameterIndex(s, args, arg, piped))).Distinct().Take(2).ToList();
             if (types.Count != 1 || types[0] == null) return null;
             string type = types[0];
@@ -682,12 +745,10 @@ namespace KScript.Language.Features
                 type = parsed.Item.ToString();
                 ExprNode item = list.Items.FirstOrDefault(i => i.Span.Start <= index && index <= i.Span.End);
                 if (item == null) return (type, false);
-                if (item is not ListNode && !StartsHere(item)) return null;
+                if (item is not ListNode && !StartsHere(item, index)) return null;
                 value = item;
             }
-            return StartsHere(arg.Value) || arg.Value is ListNode ? (type, false) : null;
-
-            bool StartsHere(ExprNode value) => value is ErrorNode or VariableNode or IdentifierNode || value.Span.Start == index;
+            return StartsHere(arg.Value, index) || arg.Value is ListNode ? (type, false) : null;
         }
 
         /// <summary>Promote compatible variables, retaining the existing proximity order within each group.</summary>

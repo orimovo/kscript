@@ -215,7 +215,8 @@ namespace KScript.Runtime
             if (stored is OwnedList owned && !owned.Shared)
             {
                 if ((long)owned.List.Count + items.Count > Interpreter.MaxJoinedItems) return null;
-                owned.List.AddRange(items);
+                if (items.Count == 1 && items.GetType() == typeof(List<object>)) owned.List.Add(items[0]);
+                else owned.List.AddRange(items);
                 return owned;
             }
             // A copy the variable owns (see Ownership) takes the items in place too.

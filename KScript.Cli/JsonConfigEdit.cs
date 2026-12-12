@@ -87,33 +87,44 @@ internal static class JsonConfigEdit
             if (found)
             {
                 // Take the comma after the value, or else the one before the property (it was the last one).
-                int after = end;
-                while (after < bytes.Length && (bytes[after] == ' ' || bytes[after] == '\t')) after++;
-                bool commaBefore = false;
-                if (after < bytes.Length && bytes[after] == ',') end = after + 1;
-                else
-                {
-                    int before = start - 1;
-                    while (before > previousEnd && char.IsWhiteSpace((char)bytes[before])) before--;
-                    if (bytes[before] == ',') { start = before; commaBefore = true; }
-                }
-                // The spaces after it go too, so { "a": 1, "b": 2 } loses "a" and leaves { "b": 2 }.
-                if (!commaBefore) while (end < bytes.Length && (bytes[end] == ' ' || bytes[end] == '\t')) end++;
-                // Take the rest of the line too when the property was on a line of its own.
-                int lineStart = start;
-                while (lineStart > 0 && (bytes[lineStart - 1] == ' ' || bytes[lineStart - 1] == '\t')) lineStart--;
-                int lineEnd = end;
-                while (lineEnd < bytes.Length && (bytes[lineEnd] == ' ' || bytes[lineEnd] == '\t')) lineEnd++;
-                if ((lineStart == 0 || bytes[lineStart - 1] == '\n') && lineEnd < bytes.Length && (bytes[lineEnd] == '\n' || bytes[lineEnd] == '\r'))
-                {
-                    start = lineStart;
-                    end = lineEnd + (bytes[lineEnd] == '\r' && lineEnd + 1 < bytes.Length && bytes[lineEnd + 1] == '\n' ? 2 : 1);
-                }
-                return Encoding.UTF8.GetString(bytes, 0, start) + Encoding.UTF8.GetString(bytes, end, bytes.Length - end);
+                return RemovePropertySpan(bytes, previousEnd, start, end);
             }
             previousEnd = end;
             reader.Read();
         }
         return json;
+    }
+
+    private static string RemovePropertySpan(byte[] bytes, int previousEnd, int start, int end)
+    {
+        int after = end;
+        while (after < bytes.Length && (bytes[after] == ' ' || bytes[after] == '\t')) after++;
+        bool commaBefore = false;
+        if (after < bytes.Length && bytes[after] == ',') end = after + 1;
+        else
+        {
+            int before = start - 1;
+            while (before > previousEnd && char.IsWhiteSpace((char)bytes[before])) before--;
+            if (bytes[before] == ',') { start = before; commaBefore = true; }
+        }
+        // The spaces after it go too, so { "a": 1, "b": 2 } loses "a" and leaves { "b": 2 }.
+        if (!commaBefore) while (end < bytes.Length && (bytes[end] == ' ' || bytes[end] == '\t')) end++;
+
+        ExpandWholeLine(bytes, ref start, ref end);
+        return Encoding.UTF8.GetString(bytes, 0, start) + Encoding.UTF8.GetString(bytes, end, bytes.Length - end);
+    }
+
+    private static void ExpandWholeLine(byte[] bytes, ref int start, ref int end)
+    {
+        // Take the rest of the line too when the property was on a line of its own.
+        int lineStart = start;
+        while (lineStart > 0 && (bytes[lineStart - 1] == ' ' || bytes[lineStart - 1] == '\t')) lineStart--;
+        int lineEnd = end;
+        while (lineEnd < bytes.Length && (bytes[lineEnd] == ' ' || bytes[lineEnd] == '\t')) lineEnd++;
+        if ((lineStart == 0 || bytes[lineStart - 1] == '\n') && lineEnd < bytes.Length && (bytes[lineEnd] == '\n' || bytes[lineEnd] == '\r'))
+        {
+            start = lineStart;
+            end = lineEnd + (bytes[lineEnd] == '\r' && lineEnd + 1 < bytes.Length && bytes[lineEnd + 1] == '\n' ? 2 : 1);
+        }
     }
 }

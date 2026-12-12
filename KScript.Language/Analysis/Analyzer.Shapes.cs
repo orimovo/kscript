@@ -120,6 +120,32 @@ namespace KScript.Language.Analysis
                 return;
             }
             bool refined = shape.RefinementBase != null;
+            InheritTypeMembers(e, shape, filled, refined);
+            if (!refined && shape.Type == KType.Map)
+            {
+                FillFields(e, shape);
+                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
+                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
+                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
+                if (IsModelElement(e) && !IsModelMixin(e))
+                {
+                    FillModelFields(e, shape);
+                    result.ModelFieldsAtDeclaration[e] = shape.Fields.Values.OrderBy(f => !f.Declaration.HasValue).ToArray();
+                    FillRelations(e, shape);
+                }
+            }
+            foreach (MarkupElement signature in e.ChildElements.Where(c => c.Name == "fn" && c.GetAttribute("signature") != null))
+            {
+                var method = KScript.Runtime.MethodSignature.From(signature);
+                if (!string.IsNullOrEmpty(method.Name)) shape.Signatures.TryAdd(method.Name, method);
+            }
+            FillTypeMethods(e, shape, refined);
+            if (refined) AddPatternGroups(e, shape);
+            if (refined) AddNeighbours(e, shape);
+        }
+
+        private void InheritTypeMembers(MarkupElement e, TypeShape shape, HashSet<MarkupElement> filled, bool refined)
+        {
             foreach (string baseName in WithNames(e))
             {
                 string bare = TypeInference.WithoutTypeArguments(baseName);
@@ -156,24 +182,10 @@ namespace KScript.Language.Analysis
                     shape.Scopes[inherited.Key] = InheritedScope(inherited.Value, shape);
                 }
             }
-            if (!refined && shape.Type == KType.Map)
-            {
-                FillFields(e, shape);
-                // A mask's symbols can be left out and still given where it's used: Block(symbols: { ... }), as at run time.
-                if (MaskContract.IsMaskType(e) && !shape.Fields.ContainsKey(MaskContract.Symbols))
-                    shape.Fields[MaskContract.Symbols] = new FieldInfo(MaskContract.Symbols, new TypeShape(KType.Map), null, MaskContract.SymbolsHelp, "map", optional: true) { Generated = true };
-                if (IsModelElement(e) && !IsModelMixin(e))
-                {
-                    FillModelFields(e, shape);
-                    result.ModelFieldsAtDeclaration[e] = shape.Fields.Values.OrderBy(f => !f.Declaration.HasValue).ToArray();
-                    FillRelations(e, shape);
-                }
-            }
-            foreach (MarkupElement signature in e.ChildElements.Where(c => c.Name == "fn" && c.GetAttribute("signature") != null))
-            {
-                var method = KScript.Runtime.MethodSignature.From(signature);
-                if (!string.IsNullOrEmpty(method.Name)) shape.Signatures.TryAdd(method.Name, method);
-            }
+        }
+
+        private void FillTypeMethods(MarkupElement e, TypeShape shape, bool refined)
+        {
             // A type made from one other type gives its values the methods it declares without a body too (fn dest(): string[];):
             // the types its factory makes write them, so $line->dest() is there on every Line.
             foreach (MarkupElement fn in e.ChildElements.Where(c => IsKScriptElementName(c, "fn") && (refined || c.GetAttribute("signature") == null)))
@@ -213,8 +225,6 @@ namespace KScript.Language.Analysis
                 }
                 shape.Methods[CodeParser.MethodKey(fn, fnName)] = method;
             }
-            if (refined) AddPatternGroups(e, shape);
-            if (refined) AddNeighbours(e, shape);
         }
 
         /// <summary>A validate:, normalize: or value: rule of a type made from one other type.</summary>
@@ -503,6 +513,34 @@ namespace KScript.Language.Analysis
         /// <summary>The fields of a type: from its sample file, then its fields attribute, then its &lt;field&gt; elements.</summary>
         private void FillFields(MarkupElement e, TypeShape shape)
         {
+            FillDeclaredFields(e, shape);
+            foreach (MarkupElement field in TypeBody.Fields(e))
+            {
+                MarkupAttribute nameAttr = field.GetAttribute("name");
+                string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
+                if (string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+                string type = field.GetAttributeValue("type");
+                string description = FieldDocumentation(field);
+                bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
+                bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
+                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
+                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
+                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
+                {
+                    OwnState = own,
+                    PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
+                    Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
+                    MayBeNull = field.GetAttribute("default") == null && field.GetAttribute("value") == null
+                        && (nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || type?.TrimEnd().EndsWith('?') == true),
+                };
+            }
+        }
+
+        private void FillDeclaredFields(MarkupElement e, TypeShape shape)
+        {
             string sample = e.GetAttributeValue("path")?.Trim();
             if (!string.IsNullOrEmpty(sample) && result.JsonFileShape(sample) is TypeShape json)
             {
@@ -521,33 +559,15 @@ namespace KScript.Language.Analysis
                     shape.Fields[name] = new FieldInfo(name, TypeNamed(type, span.Start) ?? TypeShape.Unknown, span, optional ? "Optional." : null, type, optional) { Required = !optional, MayBeNull = optional };
                 }
             }
+        }
 
-            foreach (MarkupElement field in TypeBody.Fields(e))
-            {
-                MarkupAttribute nameAttr = field.GetAttribute("name");
-                string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
-                if (string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
-                string type = field.GetAttributeValue("type");
-                string from = field.GetAttributeValue("from")?.Trim();
-                string description = field.GetAttributeValue("description");
-                string detail = from != null ? $"Read from {from}." : field.GetAttribute("value") != null ? "Worked out from the other fields." : null;
-                description = description != null && detail != null ? description + " " + detail : description ?? detail;
-                bool optional = nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || field.GetAttribute("default") != null;
-                bool own = field.GetAttribute("value") == null && !TypeBody.IsInput(field);
-                TypeShape fieldShape = type != null ? TypeNamed(type, field.Span.Start) ?? TypeShape.Unknown
-                    : field.GetAttribute("default") is { Value: not null } written ? ValueShape(written.ValueText) : TypeShape.Unknown;
-                shape.Fields[name] = new FieldInfo(name, fieldShape, TrimmedSpan(nameAttr.Value), description, type, optional)
-                {
-                    OwnState = own,
-                    PrivateTo = TypeBody.IsPrivate(field) ? field.Parent?.GetAttributeValue("name")?.Trim() : null,
-                    Required = !optional && field.GetAttribute("value") == null && (type == null || !type.TrimEnd().EndsWith('?')),
-                    MayBeNull = field.GetAttribute("default") == null && field.GetAttribute("value") == null
-                        && (nameAttr.ValueText.TrimEnd().EndsWith('?') || IsYes(field.GetAttributeValue("optional")) || type?.TrimEnd().EndsWith('?') == true),
-                };
-            }
+        private string FieldDocumentation(MarkupElement field)
+        {
+            string from = field.GetAttributeValue("from")?.Trim();
+            string description = field.GetAttributeValue("description");
+            string detail = from != null ? $"Read from {from}." : field.GetAttribute("value") != null ? "Worked out from the other fields." : null;
+            description = description != null && detail != null ? description + " " + detail : description ?? detail;
+            return description;
         }
 
         /// <summary>
@@ -612,22 +632,14 @@ namespace KScript.Language.Analysis
         private static IEnumerable<(string Part, int Start)> SplitTopLevel(string text) =>
             TopLevel.Parts(text, ',').Where(p => p.Text.Trim().Length > 0);
 
-        /// <summary>Walks a &lt;type&gt;: checks its fields attribute and its children (which must be &lt;field&gt;s).</summary>
+        /// <summary>Checks a type's declarations before walking its children in the scopes that can see them.</summary>
         private void AnalyzeType(MarkupElement e, ElementInfo info, Scope scope, Scope inner, bool markupMode)
         {
             // parse="..." sees the text being read, so it is analyzed below with $value and $match.
             AnalyzeAttributes(e, info, scope, skip: "parse", skipToo: KScript.Metadata.TypeFactory.Rule, skipAlso: KScript.Metadata.TypeFactory.RetiredRule);
             CheckOptionsAreInBrackets(e);
             CheckRetiredModelOptions(e);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            MarkupAttribute fields = e.GetAttribute("fields");
-            if (fields?.Value != null)
-            {
-                foreach ((string part, int start) in SplitTopLevel(fields.Value.Value))
-                {
-                    CheckInlineField(part, start, fields.Value, seen);
-                }
-            }
+            var seen = CheckInlineTypeFields(e);
             TypeShape instance = result.DeclaredTypes.TryGetValue(e, out TypeShape declared) ? declared : null;
             if (IsKScriptElementName(e, "model"))
             {
@@ -638,6 +650,49 @@ namespace KScript.Language.Analysis
                 if (!IsModelMixin(e)) CheckDrift(e);
             }
             bool refined = instance?.RefinementBase != null;
+            CheckTypeChildren(e, instance, refined, seen);
+            CheckFieldsNamedLikeMethods(e, seen);
+            CheckTypeMembers(e, seen);
+            CheckTypeSample(e);
+            CheckWithNames(e);
+            CheckTypeOptionKinds(e, instance);
+            CheckInheritedMembers(e);
+            if (IsModelElement(e)) CheckModelHooks(e);
+            CheckMaskLayout(e);
+            CheckMethodContract(e, instance);
+
+            DeclareFieldDefaultScopes(e, inner);
+            Scope typeScope = DeclareTypeScope(e, inner, instance, refined);
+            AnalyzeTypeFactory(e, inner, instance, refined);
+            AnalyzeTypeParse(e, inner);
+            SuggestMovingNestedDeclarations(e);
+            WalkChildren(e.Children.Where(c => c is MarkupElement m && ComponentScript.IsNestedDeclaration(m)).ToList(), inner, markupMode);
+            WalkChildren(e.Children.Where(c => !(c is MarkupElement m && (ComponentScript.IsNestedDeclaration(m) || RefinementRule(m, refined)))).ToList(), typeScope, markupMode);
+            // validate:, normalize: and value: check the base type's value, $value; validate: and value: also see the value
+            // as the type ($this, so .group(1) and the type's methods work), as they run.
+            foreach (MarkupElement rule in e.ChildElements.Where(c => RefinementRule(c, refined)))
+            {
+                AnalyzeRefinementRule(e, instance, rule, typeScope, markupMode);
+            }
+            if (e.ChildElements.Any(c => c.Name == "catch")) RecordTypeFallbacks(e);
+        }
+
+        private HashSet<string> CheckInlineTypeFields(MarkupElement e)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            MarkupAttribute fields = e.GetAttribute("fields");
+            if (fields?.Value != null)
+            {
+                foreach ((string part, int start) in SplitTopLevel(fields.Value.Value))
+                {
+                    CheckInlineField(part, start, fields.Value, seen);
+                }
+            }
+            return seen;
+        }
+
+        private void CheckTypeChildren(MarkupElement e, TypeShape instance, bool refined, HashSet<string> seen)
+        {
             bool constructed = false;
             bool computedRule = false;
             foreach (MarkupElement child in e.ChildElements.SelectMany(c => c.Name == CodeParser.ConstructWord ? c.ChildElements.Where(f => f.Name == "field").Prepend(c) : new[] { c }))
@@ -662,42 +717,50 @@ namespace KScript.Language.Analysis
                     constructed = true;
                     continue;
                 }
-                // A component may keep the types only it uses beside its fields.
-                if (ComponentScript.IsNestedDeclaration(child)) continue;
-                if (ComponentScript.NestedDeclarations.Contains(child.Name) && child.Parent == e)
-                {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, ComponentScript.NestedOnlyInComponent(child));
-                    continue;
-                }
-                if (!IsKScriptElementName(child, "field"))
-                {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<type> can only hold <field>, <construct>, <validate>, <normalize>, <value>, <fn> and <catch> elements, not <{child.Name}>.");
-                    continue;
-                }
-                if (child.Parent != e && child.GetAttribute("value") != null)
-                {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
-                        $"construct lists what a caller may pass, so '{child.GetAttributeValue("name")?.Trim()}' can't be worked out with =>. Declare it below construct.");
-                    continue;
-                }
-                if (OptionWrittenAsField(e, child, instance, refined))
-                {
-                    continue;
-                }
-                if (refined)
-                {
-                    Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
-                        $"{instance.Name} refines {RefinedRoot(e)}, so it has no fields. Use with [...] with record types to add fields.");
-                    continue;
-                }
-                MarkupAttribute nameAttr = child.GetAttribute("name");
-                string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
-                if (!string.IsNullOrEmpty(name) && !seen.Add(name))
-                {
-                    Report(TrimmedSpan(nameAttr.Value), DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, $"The field '{name}' is listed twice.");
-                }
+                CheckTypeField(e, child, instance, refined, seen);
             }
-            CheckFieldsNamedLikeMethods(e, seen);
+        }
+
+        private void CheckTypeField(MarkupElement e, MarkupElement child, TypeShape instance, bool refined, HashSet<string> seen)
+        {
+            // A component may keep the types only it uses beside its fields.
+            if (ComponentScript.IsNestedDeclaration(child)) return;
+            if (ComponentScript.NestedDeclarations.Contains(child.Name) && child.Parent == e)
+            {
+                Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, ComponentScript.NestedOnlyInComponent(child));
+                return;
+            }
+            if (!IsKScriptElementName(child, "field"))
+            {
+                Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, $"<type> can only hold <field>, <construct>, <validate>, <normalize>, <value>, <fn> and <catch> elements, not <{child.Name}>.");
+                return;
+            }
+            if (child.Parent != e && child.GetAttribute("value") != null)
+            {
+                Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
+                    $"construct lists what a caller may pass, so '{child.GetAttributeValue("name")?.Trim()}' can't be worked out with =>. Declare it below construct.");
+                return;
+            }
+            if (OptionWrittenAsField(e, child, instance, refined))
+            {
+                return;
+            }
+            if (refined)
+            {
+                Report(child.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement,
+                    $"{instance.Name} refines {RefinedRoot(e)}, so it has no fields. Use with [...] with record types to add fields.");
+                return;
+            }
+            MarkupAttribute nameAttr = child.GetAttribute("name");
+            string name = nameAttr?.ValueText?.Trim().TrimEnd('?').TrimEnd();
+            if (!string.IsNullOrEmpty(name) && !seen.Add(name))
+            {
+                Report(TrimmedSpan(nameAttr.Value), DiagnosticSeverity.Error, DiagnosticCodes.DuplicateDeclaration, $"The field '{name}' is listed twice.");
+            }
+        }
+
+        private void CheckTypeMembers(MarkupElement e, HashSet<string> seen)
+        {
             bool hasMembers = seen.Count > 0 || e.GetAttribute("path") != null || e.GetAttribute("with") != null || e.GetAttribute("extends") != null
                 || (IsModelElement(e) && IsModelMixin(e))
                 || ((IsKScriptElementName(e, "type") || IsModelElement(e)) && e.ChildElements.Any(c => IsKScriptElementName(c, "fn")));
@@ -705,18 +768,19 @@ namespace KScript.Language.Analysis
             {
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute, CodeArguments.TypeNeedsFields(e.GetAttributeValue("name")?.Trim()));
             }
+        }
+
+        private void CheckTypeSample(MarkupElement e)
+        {
             string sample = e.GetAttributeValue("path")?.Trim();
             if (!string.IsNullOrEmpty(sample) && ResolvePath(sample) is string full && files.FileExists(full) && result.JsonFileShape(sample) == null)
             {
                 Report(TrimmedSpan(e.GetAttribute("path").Value), DiagnosticSeverity.Warning, DiagnosticCodes.InvalidAttributeValue, $"'{sample}' isn't a JSON file the editor can read, so the type's fields from it aren't known.");
             }
-            CheckWithNames(e);
-            CheckTypeOptionKinds(e, instance);
-            CheckInheritedMembers(e);
-            if (IsModelElement(e)) CheckModelHooks(e);
-            CheckMaskLayout(e);
-            CheckMethodContract(e, instance);
-            // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
+        }
+
+        private void DeclareFieldDefaultScopes(MarkupElement e, Scope inner)
+        {
             // A field's default is worked out before the record exists, so the fields aren't variables there. Its scope is
             // made first, so the editor finds it (not the type's) at a default.
             foreach (MarkupElement field in e.ChildElements.SelectMany(c => c.Name == CodeParser.ConstructWord ? c.ChildElements : new[] { c }))
@@ -724,27 +788,35 @@ namespace KScript.Language.Analysis
                 if (IsKScriptElementName(field, "field") && field.GetAttribute("default")?.Value is DecodedText fieldDefault)
                     fieldDefaultScopes[field] = new Scope(inner, fieldDefault.SourceSpan);
             }
+        }
+
+        private Scope DeclareTypeScope(MarkupElement e, Scope inner, TypeShape instance, bool refined)
+        {
+            // Rules and methods see the value: $value in a refinement type, the fields (and $this) in a record type.
             Scope typeScope = new Scope(inner, e.Span);
-            if (instance != null)
+            if (instance == null) return typeScope;
+            if (refined && instance.CheckedShape != null)
             {
-                if (refined && instance.CheckedShape != null)
-                {
-                    // A method sees the value as it reads, what value: gave; the rules (below) see the value they check.
-                    DeclareImplicit(typeScope, "value", ReadShape(instance), KScript.Metadata.ComputedValues.ReadValue(ReadShape(instance).Display()), e);
-                }
-                else if (refined)
-                {
-                    DeclareImplicit(typeScope, "value", instance.RefinementBase, $"The underlying {instance.RefinementBase.Display()} value.", e);
-                }
-                else
-                {
-                    foreach (FieldInfo f in instance.Fields.Values)
-                    {
-                        DeclareImplicit(typeScope, f.Name, f.Shape, f.Description ?? $"The {f.Name} field.", e, f.Declaration);
-                    }
-                    DeclareImplicit(typeScope, "this", instance, $"The {instance.Name} itself.", e);
-                }
+                // A method sees the value as it reads, what value: gave; the rules (below) see the value they check.
+                DeclareImplicit(typeScope, "value", ReadShape(instance), KScript.Metadata.ComputedValues.ReadValue(ReadShape(instance).Display()), e);
             }
+            else if (refined)
+            {
+                DeclareImplicit(typeScope, "value", instance.RefinementBase, $"The underlying {instance.RefinementBase.Display()} value.", e);
+            }
+            else
+            {
+                foreach (FieldInfo f in instance.Fields.Values)
+                {
+                    DeclareImplicit(typeScope, f.Name, f.Shape, f.Description ?? $"The {f.Name} field.", e, f.Declaration);
+                }
+                DeclareImplicit(typeScope, "this", instance, $"The {instance.Name} itself.", e);
+            }
+            return typeScope;
+        }
+
+        private void AnalyzeTypeFactory(MarkupElement e, Scope inner, TypeShape instance, bool refined)
+        {
             if (refined && e.GetAttribute(KScript.Metadata.TypeFactory.Rule) is { Value: not null } factory)
             {
                 // factory: ... reads the value as $value; factory(label) => ... as its parameter (see NormalizerInput).
@@ -753,6 +825,10 @@ namespace KScript.Language.Analysis
                 AnalyzeExpressionRegion(factory.Value, RegionKind.Expression, factoryScope, e, factory);
             }
             CheckFactory(e, instance);
+        }
+
+        private void AnalyzeTypeParse(MarkupElement e, Scope inner)
+        {
             if (e.GetAttribute("parse") is { Value: not null } parse)
             {
                 var parseScope = new Scope(inner, TrimmedSpan(parse.Value));
@@ -760,6 +836,10 @@ namespace KScript.Language.Analysis
                 DeclareImplicit(parseScope, "match", new TypeShape(KType.Map), "The pattern's match: { text, index, groups, captures }.", e);
                 AnalyzeExpressionRegion(parse.Value, RegionKind.Expression, parseScope, e, parse);
             }
+        }
+
+        private void SuggestMovingNestedDeclarations(MarkupElement e)
+        {
             // Nested declarations stand beside the component, so they don't see its fields. Each can move to its own file.
             foreach (MarkupElement nested in e.ChildElements.Where(ComponentScript.IsNestedDeclaration))
             {
@@ -768,30 +848,32 @@ namespace KScript.Language.Analysis
                 QuickFix move = DeclarationMove.Fix($"Move {name} to {ProjectRelative(target)}", result.Path, result.Source, result.Markup, nested, target, sourceIsCurrent: true);
                 if (move != null) result.Actions.Add(new CodeAction(TrimmedSpan(nested.GetAttribute("name").Value), move));
             }
-            WalkChildren(e.Children.Where(c => c is MarkupElement m && ComponentScript.IsNestedDeclaration(m)).ToList(), inner, markupMode);
-            WalkChildren(e.Children.Where(c => !(c is MarkupElement m && (ComponentScript.IsNestedDeclaration(m) || RefinementRule(m, refined)))).ToList(), typeScope, markupMode);
-            // validate:, normalize: and value: check the base type's value, $value; validate: and value: also see the value
-            // as the type ($this, so .group(1) and the type's methods work), as they run.
-            foreach (MarkupElement rule in e.ChildElements.Where(c => RefinementRule(c, refined)))
+        }
+
+        private void AnalyzeRefinementRule(MarkupElement e, TypeShape instance, MarkupElement rule, Scope typeScope, bool markupMode)
+        {
+            Scope ruleScope = new Scope(typeScope, rule.Span);
+            TypeShape checkedShape = instance.CheckedShape ?? instance.RefinementBase;
+            DeclareImplicit(ruleScope, "value", checkedShape, rule.Name == KScript.Metadata.ComputedValues.Rule || instance.CheckedShape != null
+                ? KScript.Metadata.ComputedValues.CheckedValue(checkedShape.Display()) : $"The underlying {checkedShape.Display()} value.", e);
+            // normalize: runs before the pattern has matched, so it has no value of the type yet.
+            if (rule.Name != "normalize") DeclareImplicit(ruleScope, "this", instance, $"The {instance.Name} being checked.", e);
+            WalkChildren(new List<MarkupNode> { rule }, ruleScope, markupMode);
+        }
+
+        private void RecordTypeFallbacks(MarkupElement e)
+        {
+            // A type handler can supply the result of any call to one of these methods.
+            // Infer its return expressions in their own scope after the handler has been walked.
+            var fallbacks = new List<TypeShape>();
+            foreach (ExpressionRegion region in result.Regions)
             {
-                Scope ruleScope = new Scope(typeScope, rule.Span);
-                TypeShape checkedShape = instance.CheckedShape ?? instance.RefinementBase;
-                DeclareImplicit(ruleScope, "value", checkedShape, rule.Name == KScript.Metadata.ComputedValues.Rule || instance.CheckedShape != null
-                    ? KScript.Metadata.ComputedValues.CheckedValue(checkedShape.Display()) : $"The underlying {checkedShape.Display()} value.", e);
-                // normalize: runs before the pattern has matched, so it has no value of the type yet.
-                if (rule.Name != "normalize") DeclareImplicit(ruleScope, "this", instance, $"The {instance.Name} being checked.", e);
-                WalkChildren(new List<MarkupNode> { rule }, ruleScope, markupMode);
+                if (region.Element?.Name == "return" && region.Attribute?.Name == "value" && region.Parse?.Root != null
+                    && region.Element.Ancestors().FirstOrDefault(a => a.Name is "fn" or "type" or "model") == e)
+                    fallbacks.Add(Infer(region.Parse.Root, region));
             }
-            if (e.ChildElements.Any(c => c.Name == "catch"))
-            {
-                // A type handler can supply the result of any call to one of these methods.
-                // Infer its return expressions in their own scope after the handler has been walked.
-                var fallbacks = result.Regions.Where(r => r.Element?.Name == "return" && r.Attribute?.Name == "value"
-                    && r.Parse?.Root != null && r.Element.Ancestors().FirstOrDefault(a => a.Name is "fn" or "type" or "model") == e)
-                    .Select(r => Infer(r.Parse.Root, r)).ToList();
-                if (fallbacks.Count > 0)
-                    foreach (var method in e.ChildElements.Where(c => c.Name == "fn")) RecordReturnShape(method, fallbacks);
-            }
+            if (fallbacks.Count > 0)
+                foreach (var method in e.ChildElements.Where(c => c.Name == "fn")) RecordReturnShape(method, fallbacks);
         }
 
         /// <summary>
@@ -856,6 +938,14 @@ namespace KScript.Language.Analysis
                 return true;
             }
             string shown = option == "path" ? "\"" + value + "\"" : value;
+            QuickFix fix = MoveOptionFix(type, field, instance, option, shown);
+            Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.WrittenAsField(option, instance.Name, shown),
+                fix != null ? new[] { fix } : null);
+            return true;
+        }
+
+        private QuickFix MoveOptionFix(MarkupElement type, MarkupElement field, TypeShape instance, string option, string shown)
+        {
             QuickFix fix = null;
             if (type.GetAttribute("name")?.Value is DecodedText typeName && !type.Attributes.Any(a => a.Name != "name" && a.Name != "description" && a.Span.Start < type.ContentSpan.Start && a.NameSpan.Length > 0))
             {
@@ -869,9 +959,7 @@ namespace KScript.Language.Analysis
                     new TextChange(new TextSpan(TrimmedSpan(typeName).End, 0), $"({option}: {shown})"),
                     new TextChange(TextSpan.FromBounds(lineStart, lineEnd), string.Empty));
             }
-            Report(field.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MisplacedElement, TypeOptions.WrittenAsField(option, instance.Name, shown),
-                fix != null ? new[] { fix } : null);
-            return true;
+            return fix;
         }
 
         /// <summary>Lines such as <c>extra: error</c> already reported as a type option: not checked again as fields.</summary>

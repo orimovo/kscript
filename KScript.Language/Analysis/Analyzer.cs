@@ -807,6 +807,41 @@ namespace KScript.Language.Analysis
                 scope = new Scope(scope, e.Span) { Normalizing = owner };
             }
 
+            CheckElementDeclaration(e, scope, previous, info);
+            CheckElementContext(e, scope, markupMode, previous, info);
+
+            // Elements that build their own scopes (fn, catch) must not also get an empty content scope,
+            // or Scope.Innermost would find the empty one first.
+            bool ownScopes = info.Name == "fn" || info.Name == "catch";
+            Scope inner = e.SelfClosing || !e.StartTagClosed || ownScopes ? scope : new Scope(scope,
+                info.Name is "type" or "model" && e.ChildElements.Any(c => c.Name == "catch") ? e.Span : e.ContentSpan);
+            List<Action> declareAfter = new List<Action>();
+
+            if (WalkDeclaration(e, scope, markupMode, info, inner, declareAfter)) return;
+            if (WalkControlElement(e, scope, markupMode, info, inner)) return;
+
+            AnalyzeAttributes(e, info, scope);
+
+            // Elements that store a result: <input into>, <llm into>, <collection name>, <picker into>.
+            foreach (AttributeInfo a in info.Attributes.Where(a => a.Kind == AttributeKind.DeclareVariable && info.Name != "import"))
+            {
+                MarkupAttribute attr = e.GetAttribute(a.Name);
+                if (attr?.Value != null)
+                {
+                    TypeShape shape = info.Name == "collection" ? CollectionShape(e) : info.Name == "llm" && e.GetAttribute("schema") != null ? new TypeShape(KType.Map) : new TypeShape(info.DeclaresType ?? KType.String);
+                    declareAfter.Add(() => DeclareFromAttribute(e, a.Name, scope, e.Span.End, SymbolKind.Variable, shape));
+                }
+            }
+
+            AnalyzeContent(e, info, scope, inner, markupMode);
+            foreach (Action declare in declareAfter)
+            {
+                declare();
+            }
+        }
+
+        private void CheckElementDeclaration(MarkupElement e, Scope scope, MarkupElement previous, ElementInfo info)
+        {
             CheckAttributes(e, info);
             CheckMigrationColumn(e, info);
             CheckMigrationStep(e, info);
@@ -832,6 +867,10 @@ namespace KScript.Language.Analysis
             if (info.Name == "guard" && !GuardLeaves(e))
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
                     "The guard's failure block must leave with return, throw, break, continue or exit.");
+        }
+
+        private void CheckElementContext(MarkupElement e, Scope scope, bool markupMode, MarkupElement previous, ElementInfo info)
+        {
             NoteResourceUses(e, info, scope);
             CheckElse(e, previous, markupMode);
             CheckOneLineIf(e, markupMode);
@@ -851,14 +890,10 @@ namespace KScript.Language.Analysis
                 Report(e.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.PlannedFeature,
                     $"<{e.Name}> is planned but not built yet, so it can't run.");
             }
+        }
 
-            // Elements that build their own scopes (fn, catch) must not also get an empty content scope,
-            // or Scope.Innermost would find the empty one first.
-            bool ownScopes = info.Name == "fn" || info.Name == "catch";
-            Scope inner = e.SelfClosing || !e.StartTagClosed || ownScopes ? scope : new Scope(scope,
-                info.Name is "type" or "model" && e.ChildElements.Any(c => c.Name == "catch") ? e.Span : e.ContentSpan);
-            List<Action> declareAfter = new List<Action>();
-
+        private bool WalkDeclaration(MarkupElement e, Scope scope, bool markupMode, ElementInfo info, Scope inner, List<Action> declareAfter)
+        {
             switch (info.Name)
             {
                 case "let":
@@ -866,34 +901,34 @@ namespace KScript.Language.Analysis
                 case "state":
                 case "const" when info.Role == ElementRole.Constant:
                     AnalyzeLetOrSet(e, info.Name != "set", scope, declareAfter);
-                    return;
+                    return true;
 
                 case "enum" when info.Role == ElementRole.Enum:
                     AnalyzeAttributes(e, info, scope);
                     AnalyzeEnum(e, scope);
-                    return;
+                    return true;
 
                 case "type" when info.Role == ElementRole.Type:
                 case "model" when info.Role == ElementRole.Model:
                 case "event" when info.Role == ElementRole.Event:
                     AnalyzeType(e, info, scope, inner, markupMode);
-                    return;
+                    return true;
 
                 case "error" when info.Role == ElementRole.Error:
                     AnalyzeError(e, info, scope, inner, markupMode);
-                    return;
+                    return true;
 
                 case "extend" when info.Role == ElementRole.Extend:
                     AnalyzeExtend(e, scope, inner, markupMode);
-                    return;
+                    return true;
 
                 case "job" when info.Role == ElementRole.Job:
                     AnalyzeJob(e, info, scope, inner, markupMode);
-                    return;
+                    return true;
 
                 case "field" when info.Role == ElementRole.Field:
                     AnalyzeField(e, info, scope);
-                    return;
+                    return true;
 
                 case "match":
                 {
@@ -904,57 +939,69 @@ namespace KScript.Language.Analysis
                     inner.Declare(it, e.ContentSpan.Start);
                     WalkChildren(e.Children, inner, markupMode);
                     CheckMatchStatementTypeNames(e);
-                    return;
+                    return true;
                 }
+            }
+            return false;
+        }
 
+        private void AnalyzeCatchClause(MarkupElement e, Scope scope, bool markupMode, ElementInfo info)
+        {
+            // $err is visible in the when="..." test as well as the body.
+            // In a .kscript file the catch follows the try's { } block, outside the try's own scope.
+            Scope outer = scope;
+            while (outer.Parent != null && !outer.Span.Contains(e.Span.Start))
+            {
+                outer = outer.Parent;
+            }
+            Scope catchScope = new Scope(outer, e.Span);
+            if (e.Parent != null && result.DeclaredTypes.TryGetValue(e.Parent, out TypeShape ownerType) && ownerType.RefinementBase != null)
+                DeclareImplicit(catchScope, "this", ownerType, $"The {ownerType.Name} whose method was called.", e);
+            if (e.GetAttribute("as") == null)
+            {
+                // Without as, the error is $err.
+                Symbol err = new Symbol { Name = "err", Kind = SymbolKind.BuiltIn, Shape = CaughtErrorShape(e, outer), Description = "The error this catch is handling.", DeclaringElement = e };
+                result.Symbols.Add(err);
+                catchScope.Declare(err, e.Span.Start);
+            }
+            DeclareFromAttribute(e, "as", catchScope, e.Span.Start, SymbolKind.Variable, CaughtErrorShape(e, outer));
+            AnalyzeAttributes(e, info, catchScope, skip: "as");
+            WalkChildren(e.Children, new Scope(catchScope, e.ContentSpan), markupMode);
+        }
+
+        private bool WalkControlElement(MarkupElement e, Scope scope, bool markupMode, ElementInfo info, Scope inner)
+        {
+            switch (info.Name)
+            {
                 case "do":
                     AnalyzeStatementsContent(e, scope, declare: false);
-                    return;
+                    return true;
 
                 case "test" or "before_each" or "after_each" when info.Role == ElementRole.Test && testBodies != null && inner != scope:
                     AnalyzeAttributes(e, info, scope);
                     testBodies.Add((e, inner, markupMode));
-                    return;
+                    return true;
 
                 case "expect_error" when info.Role == ElementRole.ExpectError:
                     // <expect_error as="err"> declares the caught error after the element, shaped like <catch as>.
                     AnalyzeAttributes(e, info, scope, skip: "as");
                     WalkChildren(e.Children, inner, markupMode);
                     DeclareFromAttribute(e, "as", scope, e.Span.End, SymbolKind.Variable, CaughtErrorShape(e, scope));
-                    return;
+                    return true;
 
                 case "for":
                     AnalyzeFor(e, scope, inner);
                     WalkChildren(e.Children, inner, markupMode);
-                    return;
+                    return true;
 
                 case "fn":
                     AnalyzeFn(e, scope, markupMode);
-                    return;
+                    return true;
 
                 case "catch":
                 {
-                    // $err is visible in the when="..." test as well as the body.
-                    // In a .kscript file the catch follows the try's { } block, outside the try's own scope.
-                    Scope outer = scope;
-                    while (outer.Parent != null && !outer.Span.Contains(e.Span.Start))
-                    {
-                        outer = outer.Parent;
-                    }
-                    Scope catchScope = new Scope(outer, e.Span);
-                    if (e.Parent != null && result.DeclaredTypes.TryGetValue(e.Parent, out TypeShape ownerType) && ownerType.RefinementBase != null)
-                        DeclareImplicit(catchScope, "this", ownerType, $"The {ownerType.Name} whose method was called.", e);
-                    if (e.GetAttribute("as") == null)
-                    {
-                        // Without as, the error is $err.
-                        Symbol err = new Symbol { Name = "err", Kind = SymbolKind.BuiltIn, Shape = CaughtErrorShape(e, outer), Description = "The error this catch is handling.", DeclaringElement = e };
-                        result.Symbols.Add(err);
-                        catchScope.Declare(err, e.Span.Start);
-                    }
-                    DeclareFromAttribute(e, "as", catchScope, e.Span.Start, SymbolKind.Variable, CaughtErrorShape(e, outer));
-                    AnalyzeAttributes(e, info, catchScope, skip: "as");
-                    WalkChildren(e.Children, new Scope(catchScope, e.ContentSpan), markupMode);
-                    return;
+                    AnalyzeCatchClause(e, scope, markupMode, info);
+                    return true;
                 }
 
                 case "Get" or "Post" or "Put" or "Patch" or "Delete" or "Options" or "Any" or "Route" when info.Role == ElementRole.Route && inner != scope:
@@ -962,39 +1009,21 @@ namespace KScript.Language.Analysis
                     AnalyzeAttributes(e, info, scope);
                     DeclareRequestVariables(e, inner);
                     WalkChildren(e.Children, inner, markupMode);
-                    return;
+                    return true;
 
                 case "on":
                     AnalyzeAttributes(e, info, scope);
                     inner.Declare(EventSymbol(e, null), e.ContentSpan.Start);
                     WalkChildren(e.Children, inner, markupMode);
-                    return;
+                    return true;
 
                 case "call":
                 case "spawn":
                     AnalyzeAttributes(e, info, scope);
                     CheckCallArguments(e);
-                    return;
+                    return true;
             }
-
-            AnalyzeAttributes(e, info, scope);
-
-            // Elements that store a result: <input into>, <llm into>, <collection name>, <picker into>.
-            foreach (AttributeInfo a in info.Attributes.Where(a => a.Kind == AttributeKind.DeclareVariable && info.Name != "import"))
-            {
-                MarkupAttribute attr = e.GetAttribute(a.Name);
-                if (attr?.Value != null)
-                {
-                    TypeShape shape = info.Name == "collection" ? CollectionShape(e) : info.Name == "llm" && e.GetAttribute("schema") != null ? new TypeShape(KType.Map) : new TypeShape(info.DeclaresType ?? KType.String);
-                    declareAfter.Add(() => DeclareFromAttribute(e, a.Name, scope, e.Span.End, SymbolKind.Variable, shape));
-                }
-            }
-
-            AnalyzeContent(e, info, scope, inner, markupMode);
-            foreach (Action declare in declareAfter)
-            {
-                declare();
-            }
+            return false;
         }
 
         private void AnalyzeContent(MarkupElement e, ElementInfo info, Scope scope, Scope inner, bool markupMode)
@@ -1095,86 +1124,102 @@ namespace KScript.Language.Analysis
 
             foreach (MarkupAttribute attr in e.Attributes)
             {
-                if (component != null && global::KScript.Pages.TemplateContract.IsLoadCallback(attr.Name))
-                {
-                    if (ScriptFiles.IsScript(component))
-                        Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "onLoad is available on components with companion load functions.");
-                    else
-                        CheckLoadCallback(e, attr, scope);
-                    continue;
-                }
-                if (component == null && Kind != DocumentKind.Script &&
-                    global::KScript.Pages.TemplateContract.NeedsLiveOwner(attr.Name))
-                {
-                    RequireLive(e, attr);
-                    if (attr.Name.Equals("live-action", StringComparison.OrdinalIgnoreCase) && e.GetAttribute("on-action") == null)
-                        Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
-                            "A live-action name needs an on-action handler.");
-                }
-                if (component == null && Kind != DocumentKind.Script && global::KScript.Pages.LiveAttributes.Retired.TryGetValue(attr.Name, out string retired))
-                {
-                    ReportRetired(e, attr, retired);
-                }
-                if (attr.Name == "autogrow" && Kind != DocumentKind.Script && component == null && !e.Name.Equals("textarea", StringComparison.OrdinalIgnoreCase))
-                {
-                    Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttribute, "Use @autogrow() on a textarea.");
-                }
-                if (attr.Name == "drop-files" && Kind != DocumentKind.Script && component == null && attr.Value != null &&
-                    attr.ValueText.Trim() is string uploadName && uploadName.Length > 0 && !uploadName.Contains('{') && !HasUploadInput(e, uploadName))
-                {
-                    Report(attr.Span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
-                        $"@drop-files('{uploadName}') needs a file input named {uploadName} with live-upload inside this element.");
-                }
+                if (TryComponentAttribute(e, scope, component, attr)) continue;
+                CheckLiveControl(e, component, attr);
                 if (attr.Value == null)
                 {
                     continue;
                 }
-                if (component == null && attr.Name.StartsWith("on-", StringComparison.OrdinalIgnoreCase) && Kind != DocumentKind.Script)
-                {
-                    // <button on-click="$count += 1">: statements run on the server when the event fires.
-                    // $event describes the browser event the handler runs for: its fields depend on the handler.
-                    // Scoped to the attribute, so each handler on a tag has its own $event (#205).
-                    Scope handlerScope = new Scope(scope, attr.Span);
-                    handlerScope.Declare(EventSymbol(e, attr.Name), attr.Span.Start);
-                    if (HandlerShorthands.IsShorthand(attr.ValueText))
-                    {
-                        AnalyzeShorthands(attr, e, handlerScope);
-                        continue;
-                    }
-                    AnalyzeStatements(attr.Value, e, attr, handlerScope, declare: false, requireEffect: true);
-                }
-                else if (attr.Name == ClassDirective.Attribute && Kind != DocumentKind.Script)
-                {
-                    AnalyzeClassDirective(attr, e, scope);
-                }
-                else if (attr.Name is "show" or "live-disable" && Kind != DocumentKind.Script && attr.Value != null)
-                {
-                    AnalyzeConditionDirective(attr, e, scope);
-                }
-                else if (component == null && attr.Name == "focus" && Kind != DocumentKind.Script)
-                {
-                    AnalyzeFocusDirective(attr, e, scope);
-                }
-                else if (component == null && attr.Name == PendingDirective.Attribute && Kind != DocumentKind.Script)
-                {
-                    AnalyzePendingDirective(attr, e, scope);
-                }
-                else if (component == null && attr.Name == DragDirective.Attribute && Kind != DocumentKind.Script)
-                {
-                    AnalyzeDragDirective(attr, e, scope);
-                }
-                else if (component == null && attr.Name.Equals("bind", StringComparison.OrdinalIgnoreCase) && Kind != DocumentKind.Script)
-                {
-                    CheckBinding(e, attr, scope);
-                }
-                else
-                {
-                    // Components get the value of a lone { expr } (person="{$p}"); anything else is text.
-                    AnalyzeTemplate(attr.Value, scope, e, attr, allowBare: false);
-                }
+                AnalyzePageAttribute(e, scope, component, attr);
             }
 
             WalkChildren(e.Children, inner, markupMode: true);
+        }
+
+        private bool TryComponentAttribute(MarkupElement e, Scope scope, string component, MarkupAttribute attr)
+        {
+            if (component != null && global::KScript.Pages.TemplateContract.IsLoadCallback(attr.Name))
+            {
+                if (ScriptFiles.IsScript(component))
+                    Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue, "onLoad is available on components with companion load functions.");
+                else
+                    CheckLoadCallback(e, attr, scope);
+                return true;
+            }
+            if (component == null && Kind != DocumentKind.Script &&
+                global::KScript.Pages.TemplateContract.NeedsLiveOwner(attr.Name))
+            {
+                RequireLive(e, attr);
+                if (attr.Name.Equals("live-action", StringComparison.OrdinalIgnoreCase) && e.GetAttribute("on-action") == null)
+                    Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.MissingAttribute,
+                        "A live-action name needs an on-action handler.");
+            }
+            return false;
+        }
+
+        private void CheckLiveControl(MarkupElement e, string component, MarkupAttribute attr)
+        {
+            if (component == null && Kind != DocumentKind.Script && global::KScript.Pages.LiveAttributes.Retired.TryGetValue(attr.Name, out string retired))
+            {
+                ReportRetired(e, attr, retired);
+            }
+            if (attr.Name == "autogrow" && Kind != DocumentKind.Script && component == null && !e.Name.Equals("textarea", StringComparison.OrdinalIgnoreCase))
+            {
+                Report(attr.NameSpan, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttribute, "Use @autogrow() on a textarea.");
+            }
+            if (attr.Name == "drop-files" && Kind != DocumentKind.Script && component == null && attr.Value != null &&
+                attr.ValueText.Trim() is string uploadName && uploadName.Length > 0 && !uploadName.Contains('{') && !HasUploadInput(e, uploadName))
+            {
+                Report(attr.Span, DiagnosticSeverity.Error, DiagnosticCodes.InvalidAttributeValue,
+                    $"@drop-files('{uploadName}') needs a file input named {uploadName} with live-upload inside this element.");
+            }
+        }
+
+        private void AnalyzePageAttribute(MarkupElement e, Scope scope, string component, MarkupAttribute attr)
+        {
+            if (component == null && attr.Name.StartsWith("on-", StringComparison.OrdinalIgnoreCase) && Kind != DocumentKind.Script)
+            {
+                // <button on-click="$count += 1">: statements run on the server when the event fires.
+                // $event describes the browser event the handler runs for: its fields depend on the handler.
+                // Scoped to the attribute, so each handler on a tag has its own $event (#205).
+                Scope handlerScope = new Scope(scope, attr.Span);
+                handlerScope.Declare(EventSymbol(e, attr.Name), attr.Span.Start);
+                if (HandlerShorthands.IsShorthand(attr.ValueText))
+                {
+                    AnalyzeShorthands(attr, e, handlerScope);
+                    return;
+                }
+                AnalyzeStatements(attr.Value, e, attr, handlerScope, declare: false, requireEffect: true);
+            }
+            else if (attr.Name == ClassDirective.Attribute && Kind != DocumentKind.Script)
+            {
+                AnalyzeClassDirective(attr, e, scope);
+            }
+            else if (attr.Name is "show" or "live-disable" && Kind != DocumentKind.Script && attr.Value != null)
+            {
+                AnalyzeConditionDirective(attr, e, scope);
+            }
+            else if (component == null && attr.Name == "focus" && Kind != DocumentKind.Script)
+            {
+                AnalyzeFocusDirective(attr, e, scope);
+            }
+            else if (component == null && attr.Name == PendingDirective.Attribute && Kind != DocumentKind.Script)
+            {
+                AnalyzePendingDirective(attr, e, scope);
+            }
+            else if (component == null && attr.Name == DragDirective.Attribute && Kind != DocumentKind.Script)
+            {
+                AnalyzeDragDirective(attr, e, scope);
+            }
+            else if (component == null && attr.Name.Equals("bind", StringComparison.OrdinalIgnoreCase) && Kind != DocumentKind.Script)
+            {
+                CheckBinding(e, attr, scope);
+            }
+            else
+            {
+                // Components get the value of a lone { expr } (person="{$p}"); anything else is text.
+                AnalyzeTemplate(attr.Value, scope, e, attr, allowBare: false);
+            }
         }
 
         /// <summary>True when the element holds a live-upload file input of this name.</summary>
@@ -1448,6 +1493,11 @@ namespace KScript.Language.Analysis
                 }
             }
 
+            CheckLoopControlPlacement(e, info);
+        }
+
+        private void CheckLoopControlPlacement(MarkupElement e, ElementInfo info)
+        {
             if (info.Name == "break" || info.Name == "continue")
             {
                 bool inLoop = false;

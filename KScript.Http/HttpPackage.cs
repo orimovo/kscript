@@ -64,54 +64,7 @@ namespace KScript.Http
 
         protected override void Register(PackageBuilder p)
         {
-            p.Element(new ElementInfo("Routes", "A route file: maps HTTP methods and paths to controllers, views and redirects. kscript serve loads routes.ks.xml (or routes.kscript) and api.ks.xml (under /api, with JSON errors). Its <import>, <fn> and <let> children run on every request before the route is matched.", ContentKind.Statements,
-                new A("prefix", K.Text, "A path in front of every route in the file, such as /v1.") { Type = "slash_path", Literal = true },
-                Middleware("Middleware for every route in the file, comma separated: built-ins (log, cors, auth, throttle:30) or <fn>s taking ($request, $next)."),
-                new A("name", K.Text, "Put in front of every route name, such as admin."),
-                new A("api", K.Bool, "true: errors and missing routes are answered with JSON (api.* files are API files already)."))
-            {
-                Role = ElementRole.Routing,
-                Context = ElementContext.Script,
-                Example = "<KScript.Routes>\n  <import path=\"controllers/people.ks.xml\" as=\"people\" />\n  <Middleware use=\"log\" />\n  <Get path=\"/\" view=\"home.html\" />\n  <Get path=\"/people/{id}\" to=\"people.show\" name=\"people.show\" />\n</KScript.Routes>",
-            }, RunRoutes);
-
-            foreach (var (element, method) in MethodElements)
-            {
-                string what = method == null ? "any method" : method;
-                p.Element(new ElementInfo(element, $"A route for {what} requests to a path. It is answered by a controller (to), a view, a redirect, or the statements inside it (<return value=\"...\" />).", ContentKind.Statements, RouteAttributes())
-                {
-                    Role = ElementRole.Route,
-                    Context = ElementContext.Script,
-                    MustBeInside = new[] { "Routes", "Group" },
-                    InsideAnyAncestor = true,
-                    IsFunctionBody = true,
-                    Example = "<KScript.Routes>\n  " + (method == "GET" || method == null
-                        ? $"<{element} path=\"/people/{{id}}\" to=\"people.show\" name=\"people.show\" where=\"id: int\" />"
-                        : $"<{element} path=\"/people/{{id}}\" to=\"people.{(method == "DELETE" ? "destroy" : method == "POST" ? "store" : "update")}\" middleware=\"auth\" />") + "\n</KScript.Routes>",
-                }, run => AddRoute(run, method == null ? Array.Empty<string>() : new[] { method }));
-            }
-
-            var routeAttrs = RouteAttributes().ToList();
-            routeAttrs.Insert(1, new A("methods", K.Text, "The HTTP methods: [get, post].", true) { NameList = true, Type = "(" + string.Join("|", HttpMethods) + ")[]" });
-            p.Element(new ElementInfo("Route", "A route for several HTTP methods at once.", ContentKind.Statements, routeAttrs.ToArray())
-            {
-                Role = ElementRole.Route,
-                Context = ElementContext.Script,
-                MustBeInside = new[] { "Routes", "Group" },
-                    InsideAnyAncestor = true,
-                IsFunctionBody = true,
-                Example = "<KScript.Routes>\n  <Route methods=\"get, post\" path=\"/contact\" to=\"contact.handle\" />\n</KScript.Routes>",
-            }, run =>
-            {
-                var methods = NameList.Names(run.RequiredRaw("methods"))
-                    .Select(m => m.ToUpperInvariant()).ToList();
-                foreach (string m in methods)
-                {
-                    if (!HttpMethods.Contains(m.ToLowerInvariant()))
-                        throw run.Error($"'{m}' isn't an HTTP method. Use {string.Join(", ", HttpMethods)}.", "methods", ErrorTypes.Http);
-                }
-                return AddRoute(run, methods);
-            });
+            RegisterRoutes(p);
 
             p.Element(new ElementInfo("Group", "Routes that share a path prefix, middleware or a name prefix.", ContentKind.Statements,
                 new A("prefix", K.Text, "A path in front of every route inside, such as /admin.") { Type = "slash_path", Literal = true },
@@ -121,7 +74,7 @@ namespace KScript.Http
                 Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
-                    InsideAnyAncestor = true,
+                InsideAnyAncestor = true,
                 Example = "<KScript.Routes>\n  <Group prefix=\"/admin\" middleware=\"auth\" name=\"admin.\">\n    <Get path=\"/\" to=\"admin.dashboard\" name=\"home\" />\n  </Group>\n</KScript.Routes>",
             }, run =>
             {
@@ -144,7 +97,7 @@ namespace KScript.Http
                 Role = ElementRole.Routing,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
-                    InsideAnyAncestor = true,
+                InsideAnyAncestor = true,
                 Example = "<KScript.Routes>\n  <Middleware use=\"log, cors\" />\n</KScript.Routes>",
             }, run =>
             {
@@ -165,7 +118,7 @@ namespace KScript.Http
                 Role = ElementRole.Resource,
                 Context = ElementContext.Script,
                 MustBeInside = new[] { "Routes", "Group" },
-                    InsideAnyAncestor = true,
+                InsideAnyAncestor = true,
                 Example = "<KScript.Routes>\n  <import path=\"controllers/people.ks.xml\" as=\"people\" />\n  <Resource path=\"/people\" to=\"people\" middleware=\"auth\" />\n</KScript.Routes>",
             }, AddResource);
 
@@ -258,6 +211,58 @@ namespace KScript.Http
             p.Variable("request", KType.Request,
                 "The HTTP request. Inside a matched route it also contains the client ip, parsed json, combined input and route name.",
                 (i, m) => RequestContext.Current(i.Host)?.Request).PerRequest();
+        }
+
+        private void RegisterRoutes(PackageBuilder p)
+        {
+            p.Element(new ElementInfo("Routes", "A route file: maps HTTP methods and paths to controllers, views and redirects. kscript serve loads routes.ks.xml (or routes.kscript) and api.ks.xml (under /api, with JSON errors). Its <import>, <fn> and <let> children run on every request before the route is matched.", ContentKind.Statements,
+                            new A("prefix", K.Text, "A path in front of every route in the file, such as /v1.") { Type = "slash_path", Literal = true },
+                            Middleware("Middleware for every route in the file, comma separated: built-ins (log, cors, auth, throttle:30) or <fn>s taking ($request, $next)."),
+                            new A("name", K.Text, "Put in front of every route name, such as admin."),
+                            new A("api", K.Bool, "true: errors and missing routes are answered with JSON (api.* files are API files already)."))
+            {
+                Role = ElementRole.Routing,
+                Context = ElementContext.Script,
+                Example = "<KScript.Routes>\n  <import path=\"controllers/people.ks.xml\" as=\"people\" />\n  <Middleware use=\"log\" />\n  <Get path=\"/\" view=\"home.html\" />\n  <Get path=\"/people/{id}\" to=\"people.show\" name=\"people.show\" />\n</KScript.Routes>",
+            }, RunRoutes);
+
+            foreach (var (element, method) in MethodElements)
+            {
+                string what = method == null ? "any method" : method;
+                p.Element(new ElementInfo(element, $"A route for {what} requests to a path. It is answered by a controller (to), a view, a redirect, or the statements inside it (<return value=\"...\" />).", ContentKind.Statements, RouteAttributes())
+                {
+                    Role = ElementRole.Route,
+                    Context = ElementContext.Script,
+                    MustBeInside = new[] { "Routes", "Group" },
+                    InsideAnyAncestor = true,
+                    IsFunctionBody = true,
+                    Example = "<KScript.Routes>\n  " + (method == "GET" || method == null
+                        ? $"<{element} path=\"/people/{{id}}\" to=\"people.show\" name=\"people.show\" where=\"id: int\" />"
+                        : $"<{element} path=\"/people/{{id}}\" to=\"people.{(method == "DELETE" ? "destroy" : method == "POST" ? "store" : "update")}\" middleware=\"auth\" />") + "\n</KScript.Routes>",
+                }, run => AddRoute(run, method == null ? Array.Empty<string>() : new[] { method }));
+            }
+
+            var routeAttrs = RouteAttributes().ToList();
+            routeAttrs.Insert(1, new A("methods", K.Text, "The HTTP methods: [get, post].", true) { NameList = true, Type = "(" + string.Join("|", HttpMethods) + ")[]" });
+            p.Element(new ElementInfo("Route", "A route for several HTTP methods at once.", ContentKind.Statements, routeAttrs.ToArray())
+            {
+                Role = ElementRole.Route,
+                Context = ElementContext.Script,
+                MustBeInside = new[] { "Routes", "Group" },
+                InsideAnyAncestor = true,
+                IsFunctionBody = true,
+                Example = "<KScript.Routes>\n  <Route methods=\"get, post\" path=\"/contact\" to=\"contact.handle\" />\n</KScript.Routes>",
+            }, run =>
+            {
+                var methods = NameList.Names(run.RequiredRaw("methods"))
+                    .Select(m => m.ToUpperInvariant()).ToList();
+                foreach (string m in methods)
+                {
+                    if (!HttpMethods.Contains(m.ToLowerInvariant()))
+                        throw run.Error($"'{m}' isn't an HTTP method. Use {string.Join(", ", HttpMethods)}.", "methods", ErrorTypes.Http);
+                }
+                return AddRoute(run, methods);
+            });
         }
 
         private static A[] RouteAttributes() => new[]

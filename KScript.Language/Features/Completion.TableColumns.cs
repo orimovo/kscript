@@ -74,24 +74,39 @@ namespace KScript.Language.Features
                 && ColumnNames.Unquote(cursor.TagElement.GetAttributeValue("type")) == "enum")
             {
                 // values: Note‸: the enums this file sees, alias members (colours.NoteColor), then the project's (with their import).
-                int at = value.FromSource(cursor.Offset);
-                if (at < 0 || at > value.Value.Length) return null;
-                int start = at, end = at;
-                while (start > 0 && (IsColumnChar(value.Value[start - 1]) || value.Value[start - 1] == '.')) start--;
-                while (end < value.Value.Length && IsColumnChar(value.Value[end])) end++;
-                TextSpan replace = TextSpan.FromBounds(value.ToSource(start), value.ToSource(end));
-                return EnumNameCompletions(analysis, replace);
+                return ColumnEnumNames(analysis, cursor, value);
             }
             if (cursor.Attribute.Name == "default")
             {
-                // default: one of the column's words: its values: list, the enum values: names, or the model field's enum.
-                if (ColumnNames.Unquote(cursor.TagElement.GetAttributeValue("type")) != "enum") return null;
-                List<string> words = ColumnValues.Of(cursor.TagElement, analysis.RootScope)
-                    ?? ColumnNames.ModelColumnAt(cursor.TagElement, analysis.Path, out _)?.Words?.ToList();
-                int at = value.FromSource(cursor.Offset);
-                if (words == null || at < 0 || at > value.Value.Length) return null;
-                return NameItems(analysis, value, at, info.GetAttribute("default"), words.Select(w => (w, (string)"enum value")), "enum value", rows: false);
+                return ColumnDefaultItems(analysis, cursor, value, info);
             }
+            return ModelColumnValues(analysis, cursor, value, attribute);
+        }
+
+        private List<CompletionItem> ColumnEnumNames(DocumentAnalysis analysis, Cursor cursor, DecodedText value)
+        {
+            int at = value.FromSource(cursor.Offset);
+            if (at < 0 || at > value.Value.Length) return null;
+            int start = at, end = at;
+            while (start > 0 && (IsColumnChar(value.Value[start - 1]) || value.Value[start - 1] == '.')) start--;
+            while (end < value.Value.Length && IsColumnChar(value.Value[end])) end++;
+            TextSpan replace = TextSpan.FromBounds(value.ToSource(start), value.ToSource(end));
+            return EnumNameCompletions(analysis, replace);
+        }
+
+        private List<CompletionItem> ColumnDefaultItems(DocumentAnalysis analysis, Cursor cursor, DecodedText value, ElementInfo info)
+        {
+            // default: one of the column's words: its values: list, the enum values: names, or the model field's enum.
+            if (ColumnNames.Unquote(cursor.TagElement.GetAttributeValue("type")) != "enum") return null;
+            List<string> words = ColumnValues.Of(cursor.TagElement, analysis.RootScope)
+                ?? ColumnNames.ModelColumnAt(cursor.TagElement, analysis.Path, out _)?.Words?.ToList();
+            int at = value.FromSource(cursor.Offset);
+            if (words == null || at < 0 || at > value.Value.Length) return null;
+            return NameItems(analysis, value, at, info.GetAttribute("default"), words.Select(w => (w, (string)"enum value")), "enum value", rows: false);
+        }
+
+        private List<CompletionItem> ModelColumnValues(DocumentAnalysis analysis, Cursor cursor, DecodedText value, AttributeInfo attribute)
+        {
             if (ColumnNames.ModelColumnAt(cursor.TagElement, analysis.Path, out _) is not { Words: not null } model) return null;
             int local = value.FromSource(cursor.Offset);
             if (local < 0 || local > value.Value.Length) return null;

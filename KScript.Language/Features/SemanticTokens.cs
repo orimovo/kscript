@@ -20,13 +20,23 @@ namespace KScript.Language.Features
         /// </summary>
         private static void AddTypeNameTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
         {
-            HashSet<string> declared = new HashSet<string>(analysis.Symbols.Where(s => s.EnumValues != null || s.Shape?.Type == KType.Type).Select(s => s.Name), StringComparer.Ordinal);
-            bool IsType(string name) => BuiltInTypeNames.Contains(name) || declared.Contains(name) || name is ComponentScript.Contract or ComponentScript.StyleContract or MaskContract.Contract;
-            HashSet<string> errors = analysis.Symbols.Where(s => s.Shape?.Type == KType.ErrorType).Select(s => s.Name)
-                .Concat(KScript.Runtime.ErrorTypes.BuiltIn.Keys).ToHashSet(StringComparer.Ordinal);
-            bool code = analysis.Markup.Syntax == SourceSyntax.Code;
+            var names = new TypeNameTokens(analysis, tokens);
 
             foreach (MarkupElement e in analysis.Markup.DescendantElements())
+            {
+                names.AddMemberTypes(e);
+                names.AddDeclaredTypes(e);
+            }
+        }
+
+        private sealed class TypeNameTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
+            private readonly HashSet<string> declared = new HashSet<string>(analysis.Symbols.Where(s => s.EnumValues != null || s.Shape?.Type == KType.Type).Select(s => s.Name), StringComparer.Ordinal);
+            private bool IsType(string name) => BuiltInTypeNames.Contains(name) || declared.Contains(name) || name is ComponentScript.Contract or ComponentScript.StyleContract or MaskContract.Contract;
+            private readonly HashSet<string> errors = analysis.Symbols.Where(s => s.Shape?.Type == KType.ErrorType).Select(s => s.Name)
+                .Concat(KScript.Runtime.ErrorTypes.BuiltIn.Keys).ToHashSet(StringComparer.Ordinal);
+
+            public void AddMemberTypes(MarkupElement e)
             {
                 if (e.Name == "fn" && e.GetAttribute("params")?.Value is DecodedText ps)
                 {
@@ -59,12 +69,16 @@ namespace KScript.Language.Features
                 {
                     AddTypeWords(returns, IsType, tokens);
                 }
+            }
+
+            public void AddDeclaredTypes(MarkupElement e)
+            {
                 if (e.Name is "type" or "error" or "model")
                 {
                     MarkupAttribute inheritance = e.GetAttribute(e.Name == "model" ? "with" : "extends");
                     if (inheritance?.Value is DecodedText bases)
                     {
-                        if (code && inheritance.NameSpan.Length > 0)
+                        if (analysis.Markup.Syntax == SourceSyntax.Code && inheritance.NameSpan.Length > 0)
                             tokens.Add(new SemanticToken(inheritance.NameSpan, SemanticTokenType.Keyword, SemanticTokenModifiers.None));
                         AddTypeWords(bases, e.Name == "error" ? errors.Contains : IsType, tokens);
                     }

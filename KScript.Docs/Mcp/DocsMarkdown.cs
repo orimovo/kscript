@@ -294,6 +294,20 @@ namespace KScript.Docs.Mcp
 
             var parameters = c.Signatures.SelectMany(s => s.Parameters).GroupBy(p => p.Name).Select(g => g.First()).ToList();
             // Parameters get a list when there is more to say than the signature shows, as on the site.
+            DescribeParameters(sb, parameters);
+            if (c.ReturnType != null && c.ReturnType != KType.Null)
+                sb.Append($"\nReturns {TypeReference(c.ReturnType)}.\n");
+            if (parameters.Count > 1)
+            {
+                sb.Append($"\nArguments can be named: `{c.Prefix}{c.Name}(…, {string.Join(", ", parameters.Skip(1).Take(2).Select(p => p.Name + ": …"))})`.\n");
+            }
+            if (guide == null && c.Example != null) sb.Append(Example(c.Example, format));
+            if (method && RelatedMethods(c) is string related) sb.Append('\n').Append(related);
+            return sb.ToString();
+        }
+
+        private void DescribeParameters(StringBuilder sb, List<ParameterInfo> parameters)
+        {
             if (parameters.Any(p => p.Type != null || p.Fields.Count > 0 || p.Values.Count > 0 || !string.IsNullOrEmpty(p.Description) || p.Deprecated != null))
             {
                 sb.Append("\nParameters:\n");
@@ -312,15 +326,6 @@ namespace KScript.Docs.Mcp
                 sb.Append($"\n**`{parameter.Name}` fields**\n\n");
                 WriteMapFields(sb, parameter, string.Empty);
             }
-            if (c.ReturnType != null && c.ReturnType != KType.Null)
-                sb.Append($"\nReturns {TypeReference(c.ReturnType)}.\n");
-            if (parameters.Count > 1)
-            {
-                sb.Append($"\nArguments can be named: `{c.Prefix}{c.Name}(…, {string.Join(", ", parameters.Skip(1).Take(2).Select(p => p.Name + ": …"))})`.\n");
-            }
-            if (guide == null && c.Example != null) sb.Append(Example(c.Example, format));
-            if (method && RelatedMethods(c) is string related) sb.Append('\n').Append(related);
-            return sb.ToString();
         }
 
         private static readonly Regex MethodMention = new Regex(@"->([a-z_][a-z0-9_]*)\(", RegexOptions.Compiled);

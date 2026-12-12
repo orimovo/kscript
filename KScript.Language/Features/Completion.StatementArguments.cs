@@ -32,22 +32,7 @@ namespace KScript.Language.Features
             if (p == 0 || text[p - 1] is not ('(' or ',')) return null;
 
             // The ( this argument list opened with.
-            int depth = 0, open = -1;
-            for (int i = p - 1; i >= 0; i--)
-            {
-                char ch = text[i];
-                if (ch is ')' or ']' or '}') depth++;
-                else if (ch is '(' or '[' or '{')
-                {
-                    if (depth == 0)
-                    {
-                        open = i;
-                        break;
-                    }
-                    depth--;
-                }
-                else if (ch == ';' && depth == 0) return null;
-            }
+            int open = FindStatementOpen(text, p);
             if (open < 0 || text[open] != '(') return null;
 
             // The name before it starts a statement and names an element, not a function or value in scope.
@@ -62,6 +47,36 @@ namespace KScript.Language.Features
                 || region.Scope?.Lookup(name, region.Source.ToSource(nameStart), includeMethods: true) != null) return null;
 
             // The arguments already written are left out.
+            HashSet<string> taken = WrittenStatementOptions(text, open);
+            string typed = text.Substring(start, index - start);
+            taken.Remove(typed);
+
+            return StatementOptions(offset, region, start, info, taken);
+        }
+
+        private int FindStatementOpen(string text, int p)
+        {
+            int depth = 0, open = -1;
+            for (int i = p - 1; i >= 0; i--)
+            {
+                char ch = text[i];
+                if (ch is ')' or ']' or '}') depth++;
+                else if (ch is '(' or '[' or '{')
+                {
+                    if (depth == 0)
+                    {
+                        open = i;
+                        break;
+                    }
+                    depth--;
+                }
+                else if (ch == ';' && depth == 0) return -1;
+            }
+            return open;
+        }
+
+        private HashSet<string> WrittenStatementOptions(string text, int open)
+        {
             int close = open, level = 0;
             for (; close < text.Length; close++)
             {
@@ -70,9 +85,11 @@ namespace KScript.Language.Features
             }
             string written = text.Substring(open, Math.Min(close, text.Length - 1) - open + 1);
             HashSet<string> taken = WrittenArgument.Matches(written).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-            string typed = text.Substring(start, index - start);
-            taken.Remove(typed);
+            return taken;
+        }
 
+        private List<CompletionItem> StatementOptions(int offset, ExpressionRegion region, int start, ElementInfo info, HashSet<string> taken)
+        {
             TextSpan replace = TextSpan.FromBounds(region.Source.ToSource(start), offset);
             return CodeStatementHelp.Options(info).Where(a => !taken.Contains(a.Name)).Select(a => new CompletionItem
             {

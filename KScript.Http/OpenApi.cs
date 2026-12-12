@@ -103,6 +103,41 @@ namespace KScript.Http
             UserFunction fn = route.Controller as UserFunction;
             DocComment doc = Doc(route.Element) ?? Doc(fn?.Element);
 
+            DescribeOperation(route, method, operationIds, operation, doc);
+
+            var parameters = new List<object>();
+            var responses = new SortedDictionary<string, object>(StringComparer.Ordinal);
+            bool typedInput = false;
+
+            // Path parameters: their type comes from the controller's parameter, else the where rule.
+            AddPathParameters(route, schemas, fn, doc, parameters, responses);
+
+            typedInput = AddFunctionParameters(route, method, schemas, operation, fn, doc, parameters, responses, typedInput);
+            if (parameters.Count > 0) operation["parameters"] = parameters;
+            if (typedInput) responses["422"] = ValidationResponse(route);
+
+            // Middleware: auth needs a bearer token, throttle can answer 429.
+            auth = AddMiddlewareResponses(route, method, operation, fn, responses);
+
+            // Statuses the controller can answer with: @abort(404), @response(..., status: 201).
+            int success = 200;
+            foreach (int status in StatusesIn(route, fn))
+            {
+                if (status >= 200 && status < 300)
+                {
+                    success = success == 200 ? status : success;
+                    continue;
+                }
+                responses.TryAdd(status.ToString(CultureInfo.InvariantCulture), Response(Reason(status), error: status >= 400, route));
+            }
+
+            responses[success.ToString(CultureInfo.InvariantCulture)] = SuccessResponse(route, fn, doc, schemas, success);
+            operation["responses"] = responses.ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            return operation;
+        }
+
+        private static void DescribeOperation(Route route, string method, HashSet<string> operationIds, ScriptMap operation, DocComment doc)
+        {
             string tag = Tag(route);
             if (tag != null) operation["tags"] = new List<object> { tag };
             if (doc != null && doc.Summary.Length > 0)
@@ -124,12 +159,10 @@ namespace KScript.Http
                 operation["deprecated"] = true;
                 if (doc.Deprecated.Length > 0) operation["description"] = ((operation.TryGetValue("description", out object d) ? d + "\n\n" : string.Empty) + "Deprecated: " + doc.Deprecated).Trim();
             }
+        }
 
-            var parameters = new List<object>();
-            var responses = new SortedDictionary<string, object>(StringComparer.Ordinal);
-            bool typedInput = false;
-
-            // Path parameters: their type comes from the controller's parameter, else the where rule.
+        private static void AddPathParameters(Route route, ScriptMap schemas, UserFunction fn, DocComment doc, List<object> parameters, SortedDictionary<string, object> responses)
+        {
             foreach (string name in route.Pattern.Parameters)
             {
                 Parameter p = fn?.Parameters.FirstOrDefault(x => x.Name == name);
@@ -147,7 +180,10 @@ namespace KScript.Http
                 if (bound) responses["404"] = Response($"There is no {((RecordType)Shapes.ResolveNamed(p.Type, fn.Closure, fn.Module)).Name} with the {{{name}}} in the path.", error: true, route);
                 else if (p?.Type != null || route.Pattern.Rules.ContainsKey(name)) responses["404"] = Response($"No such resource: the {{{name}}} in the path doesn't fit.", error: true, route);
             }
+        }
 
+        private static bool AddFunctionParameters(Route route, string method, ScriptMap schemas, ScriptMap operation, UserFunction fn, DocComment doc, List<object> parameters, SortedDictionary<string, object> responses, bool typedInput)
+        {
             if (fn != null)
             {
                 foreach (Parameter p in fn.Parameters.Where(p => p.Type != null))
@@ -177,11 +213,13 @@ namespace KScript.Http
                     }
                 }
             }
-            if (parameters.Count > 0) operation["parameters"] = parameters;
-            if (typedInput) responses["422"] = ValidationResponse(route);
 
-            // Middleware: auth needs a bearer token, throttle can answer 429.
-            auth = route.Middleware.Any(m => m.Function == null && m.Name == "auth");
+            return typedInput;
+        }
+
+        private static bool AddMiddlewareResponses(Route route, string method, ScriptMap operation, UserFunction fn, SortedDictionary<string, object> responses)
+        {
+            bool auth = route.Middleware.Any(m => m.Function == null && m.Name == "auth");
             if (auth)
             {
                 operation["security"] = new List<object> { new ScriptMap { ["bearerAuth"] = new List<object>() } };
@@ -191,22 +229,7 @@ namespace KScript.Http
             if (method == "GET" && (route.Middleware.Any(m => m.Function == null && m.Name == "etag") || UsesEtag(route, fn)))
                 responses["304"] = Response("Not modified: the client's copy (If-None-Match) is current.", error: false);
             if (route.Middleware.Count > 0) operation["x-middleware"] = route.Middleware.Select(m => (object)m.ToString()).ToList();
-
-            // Statuses the controller can answer with: @abort(404), @response(..., status: 201).
-            int success = 200;
-            foreach (int status in StatusesIn(route, fn))
-            {
-                if (status >= 200 && status < 300)
-                {
-                    success = success == 200 ? status : success;
-                    continue;
-                }
-                responses.TryAdd(status.ToString(CultureInfo.InvariantCulture), Response(Reason(status), error: status >= 400, route));
-            }
-
-            responses[success.ToString(CultureInfo.InvariantCulture)] = SuccessResponse(route, fn, doc, schemas, success);
-            operation["responses"] = responses.ToScriptMap(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-            return operation;
+            return auth;
         }
 
         private static DocComment Doc(MarkupElement element)

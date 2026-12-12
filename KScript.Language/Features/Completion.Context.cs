@@ -45,6 +45,20 @@ namespace KScript.Language.Features
                 return body;
             }
 
+            if (ImportCompletions(analysis, cursor, text, offset, code) is List<CompletionItem> imports) return imports;
+
+            // <KScript.R‸: the package elements, by their full name.
+            if (!code && cursor.InElementName && cursor.TagElement.Name.StartsWith("KScript.", StringComparison.Ordinal))
+            {
+                return PackageElementCompletions(cursor.TagElement.NameSpan, xml: true,
+                    snippets: !cursor.TagElement.Attributes.Any() && !cursor.TagElement.StartTagClosed);
+            }
+
+            return GapCompletions(analysis, cursor, text, offset, code);
+        }
+
+        private List<CompletionItem> ImportCompletions(DocumentAnalysis analysis, Cursor cursor, string text, int offset, bool code)
+        {
             // <import package="‸"> and import ‸ (in a .kscript file).
             if (cursor.InAttributeValue && cursor.TagElement.Name == "import" && cursor.Attribute.Name == "package")
             {
@@ -68,14 +82,11 @@ namespace KScript.Language.Features
                 // import ‸ (the parser has no package yet); a written name is the package attribute, above.
                 return PackageCompletions(analysis, TextSpan.FromBounds(lineStart + import.Groups[1].Index, offset));
             }
+            return null;
+        }
 
-            // <KScript.R‸: the package elements, by their full name.
-            if (!code && cursor.InElementName && cursor.TagElement.Name.StartsWith("KScript.", StringComparison.Ordinal))
-            {
-                return PackageElementCompletions(cursor.TagElement.NameSpan, xml: true,
-                    snippets: !cursor.TagElement.Attributes.Any() && !cursor.TagElement.StartTagClosed);
-            }
-
+        private List<CompletionItem> GapCompletions(DocumentAnalysis analysis, Cursor cursor, string text, int offset, bool code)
+        {
             if (cursor.Region != null || cursor.InAttributeValue || cursor.InEndTagName)
             {
                 return null;

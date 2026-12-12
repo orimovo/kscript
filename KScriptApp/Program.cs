@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -613,54 +613,11 @@ namespace KScript
                 string a = args[i];
                 if (open)
                 {
-                    if (a == "--stack-trace") { stackTrace = true; continue; }
-                    if (a == "--debug") { debug = true; continue; }
-                    if (a == "--timings" || a.StartsWith("--timings=", StringComparison.Ordinal))
-                    {
-                        // The file is optional: the next word is it only when it is a .json file (a script never is).
-                        string value = a != "--timings" ? a.Substring(10)
-                            : i + 1 < args.Length && args[i + 1].EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? args[++i] : null;
-                        if (value != null && KScript.Runtime.Timing.TimingReport.FormatOf(value, out string problem) == null) throw new ArgumentException(problem);
-                        timings = true;
-                        timingsFile = value;
-                        continue;
-                    }
-                    if (a == "--break" || a.StartsWith("--break=", StringComparison.Ordinal))
-                    {
-                        string value = a == "--break" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(8);
-                        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--break needs a line, e.g. --break 12, or file:line, e.g. --break lib/cart.kscript:4");
-                        breaks.Add(value);
-                        debug = true;
-                        continue;
-                    }
+                    if (TryReadDebugOptions(a, ref i)) continue;
                     if (a == "--ansi" || a == "--no-ansi") { ansi = a == "--ansi"; continue; }
                     if (a == "--jit" || a == "--no-jit") { jit = a == "--jit"; continue; }
-                    if (a == "--env" || a.StartsWith("--env=", StringComparison.Ordinal))
-                    {
-                        string value = a == "--env" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(6);
-                        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--env needs a name, e.g. --env staging");
-                        environment = value;
-                        continue;
-                    }
-                    if (!command && (a is "-r" or "--run" or "-"))
-                    {
-                        // kscript -r 'code' and kscript - (code on stdin): what follows is the code and its arguments.
-                        rest.Add(a);
-                        if (a != "-" && i + 1 < args.Length) rest.Add(args[++i]);
-                        open = false;
-                        continue;
-                    }
-                    if (!a.StartsWith("-", StringComparison.Ordinal))
-                    {
-                        if (run) open = false;
-                        else if (!command)
-                        {
-                            command = true;
-                            if (a == "run") run = true;
-                            else if (a != "help" && a != "lsp" && a != "debug" && a != "mcp" && CliReference.Find(a) == null && !a.StartsWith("make:", StringComparison.Ordinal)) open = false;
-                            else ownCommand = a;
-                        }
-                    }
+                    if (TryReadRunOptions(a, ref i)) continue;
+                    TrackCommand(ref ownCommand, ref open, ref command, ref run, a);
                 }
                 rest.Add(a);
             }
@@ -673,6 +630,70 @@ namespace KScript
             if (jit != null && ownCommand != null && ownCommand != "serve")
                 throw new ArgumentException($"--{(jit == true ? "" : "no-")}jit goes with kscript serve or a script, not kscript {ownCommand}.");
             return new GlobalOptions(rest.ToArray(), stackTrace, ansi, environment, debug, breaks, timings, timingsFile, jit);
+
+            bool TryReadRunOptions(string a, ref int i)
+            {
+                if (a == "--env" || a.StartsWith("--env=", StringComparison.Ordinal))
+                {
+                    string value = a == "--env" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(6);
+                    if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--env needs a name, e.g. --env staging");
+                    environment = value;
+                    return true;
+                }
+                if (!command && (a is "-r" or "--run" or "-"))
+                {
+                    // kscript -r 'code' and kscript - (code on stdin): what follows is the code and its arguments.
+                    rest.Add(a);
+                    if (a != "-" && i + 1 < args.Length) rest.Add(args[++i]);
+                    open = false;
+                    return true;
+                }
+
+                return false;
+            }
+
+            bool TryReadDebugOptions(string a, ref int i)
+            {
+                if (a == "--stack-trace") { stackTrace = true; return true; }
+                if (a == "--debug") { debug = true; return true; }
+                if (a == "--timings" || a.StartsWith("--timings=", StringComparison.Ordinal))
+                {
+                    // The file is optional: the next word is it only when it is a .json file (a script never is).
+                    string value = a != "--timings" ? a.Substring(10)
+                        : i + 1 < args.Length && args[i + 1].EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? args[++i] : null;
+                    if (value != null && KScript.Runtime.Timing.TimingReport.FormatOf(value, out string problem) == null) throw new ArgumentException(problem);
+                    timings = true;
+                    timingsFile = value;
+                    return true;
+                }
+                if (a == "--break" || a.StartsWith("--break=", StringComparison.Ordinal))
+                {
+                    string value = a == "--break" ? (i + 1 < args.Length ? args[++i] : null) : a.Substring(8);
+                    if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--break needs a line, e.g. --break 12, or file:line, e.g. --break lib/cart.kscript:4");
+                    breaks.Add(value);
+                    debug = true;
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
+        private static void TrackCommand(ref string ownCommand, ref bool open, ref bool command, ref bool run, string a)
+        {
+            if (!a.StartsWith("-", StringComparison.Ordinal))
+            {
+                if (run) open = false;
+                else if (!command)
+                {
+                    command = true;
+                    if (a == "run") run = true;
+                    else if (a is "help" or "lsp" or "debug" or "mcp" || a.StartsWith("make:", StringComparison.Ordinal)) ownCommand = a;
+                    // Script paths start the script's own arguments without loading the help catalog.
+                    else if (KScript.Syntax.Markup.ScriptFiles.IsScript(a) || CliReference.Find(a) == null) open = false;
+                    else ownCommand = a;
+                }
+            }
         }
 
         /// <summary>kscript openapi [folder] [--output json|yaml] [--out file]: the OpenAPI document made from a site's routes.</summary>
@@ -1652,6 +1673,8 @@ namespace KScript
             if (handoverArgs != null && DebugBreaks == null && HandOver(serve: false, Path.GetDirectoryName(path)) is int handedOver) return handedOver;
 
             if (!ScriptOptions(Path.GetDirectoryName(path), out InterpreterOptions options, out ConfigOptions config)) return ExitCodes.Usage;
+
+            options.DeferCoreBindings = true;
 
             // In the debugger, the terminal's input is for its commands, so the script reads none (as in the editor).
             var host = DebugBreaks != null ? new KScriptHost(Out, Error, TextReader.Null) : KScriptHost.Console();

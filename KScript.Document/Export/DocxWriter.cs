@@ -526,6 +526,13 @@ namespace KScript.Documents.Export
             body.Append("</w:tblBorders><w:tblLayout w:type=\"").Append(full ? "fixed" : "autofit").Append("\"/><w:tblCellMar><w:left w:w=\"100\" w:type=\"dxa\"/><w:right w:w=\"100\" w:type=\"dxa\"/></w:tblCellMar><w:tblLook w:val=\"0000\"/></w:tblPr><w:tblGrid>");
             foreach (double w in widths) body.Append("<w:gridCol w:w=\"").Append(Twips(width * w / total)).Append("\"/>");
             body.Append("</w:tblGrid>");
+            WriteTableRows(t, body, width, widths, total, thin);
+            body.Append("</w:tbl><w:p><w:pPr><w:spacing w:after=\"0\"/></w:pPr></w:p>");
+            afterHeading = false;
+        }
+
+        private void WriteTableRows(Table t, StringBuilder body, double width, double[] widths, double total, string thin)
+        {
             for (int i = 0; i < t.Rows.Count; i++)
             {
                 TableRow row = t.Rows[i];
@@ -553,8 +560,6 @@ namespace KScript.Documents.Export
                 }
                 body.Append("</w:tr>");
             }
-            body.Append("</w:tbl><w:p><w:pPr><w:spacing w:after=\"0\"/></w:pPr></w:p>");
-            afterHeading = false;
         }
 
         private void Figure(Figure f, StringBuilder body)

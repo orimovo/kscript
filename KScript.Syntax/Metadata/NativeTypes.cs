@@ -198,10 +198,21 @@ namespace KScript.Metadata
         /// number, date, ...), or null. The editor infers results and checks operators with this.
         /// </summary>
         public static NativeOperatorInfo Operator(string op, string left, string right)
+            => Operator(op, left, right, excluding: null);
+
+        internal static NativeOperatorInfo Operator(string op, string left, string right, string excluding)
         {
-            foreach (NativeTypeInfo t in All)
-                foreach (NativeOperatorInfo o in t.Operators)
+            var types = All;
+            for (int i = 0; i < types.Count; i++)
+            {
+                if (types[i].Name == excluding) continue;
+                var operators = types[i].Operators;
+                for (int j = 0; j < operators.Count; j++)
+                {
+                    NativeOperatorInfo o = operators[j];
                     if (o.Operator == op && o.Left == left && o.Right == right) return o;
+                }
+            }
             return null;
         }
 

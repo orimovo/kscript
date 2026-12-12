@@ -60,15 +60,7 @@ namespace KScript.Runtime
             if (IPAddress.IsLoopback(address)) return true;
             if (address.AddressFamily == AddressFamily.InterNetwork)
             {
-                byte[] b = address.GetAddressBytes();
-                return b[0] == 0 || b[0] == 10 || b[0] == 127
-                    || b[0] == 100 && b[1] >= 64 && b[1] <= 127
-                    || b[0] == 169 && b[1] == 254
-                    || b[0] == 172 && b[1] >= 16 && b[1] <= 31
-                    || b[0] == 192 && b[1] == 168
-                    || b[0] == 192 && b[1] == 0 && b[2] == 0
-                    || b[0] == 198 && (b[1] == 18 || b[1] == 19)
-                    || b[0] >= 224;
+                return IsPrivateIPv4(address);
             }
             if (address.AddressFamily == AddressFamily.InterNetworkV6)
             {
@@ -80,6 +72,19 @@ namespace KScript.Runtime
                     || b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && IsPrivate(new IPAddress(b[12..16]));
             }
             return true;
+        }
+
+        private static bool IsPrivateIPv4(IPAddress address)
+        {
+            byte[] b = address.GetAddressBytes();
+            return b[0] == 0 || b[0] == 10 || b[0] == 127
+                || b[0] == 100 && b[1] >= 64 && b[1] <= 127
+                || b[0] == 169 && b[1] == 254
+                || b[0] == 172 && b[1] >= 16 && b[1] <= 31
+                || b[0] == 192 && b[1] == 168
+                || b[0] == 192 && b[1] == 0 && b[2] == 0
+                || b[0] == 198 && (b[1] == 18 || b[1] == 19)
+                || b[0] >= 224;
         }
     }
 }

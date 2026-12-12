@@ -273,6 +273,27 @@ namespace KScript.Pages
         {
             var fields = new List<KeyValuePair<string, string>>();
             Match button = SubmitButton(form, label);
+            CollectFormFields(form, fields, button);
+            string method = (Attribute(form, "method") ?? "get").ToUpperInvariant() == "POST" ? "POST" : "GET";
+            string action = Decode(Attribute(form, "action"));
+            string target = string.IsNullOrEmpty(action) ? Path : action;
+            if (!target.StartsWith('/') || target.StartsWith("//", StringComparison.Ordinal))
+                throw call.Error($"{call.Display}: the form sends to {target}, which isn't a page of this site.", ErrorTypes.Argument);
+            string encoded = string.Join("&", fields.Select(f => Uri.EscapeDataString(f.Key) + "=" + Uri.EscapeDataString(f.Value ?? "")));
+            LocalResponse response;
+            if (method == "GET")
+            {
+                target = target.Split('?')[0] + (encoded.Length > 0 ? "?" + encoded : "");
+                response = Routed(call, "GET", target, null);
+            }
+            else response = Routed(call, "POST", target, encoded, new ScriptMap { ["content-type"] = "application/x-www-form-urlencoded" });
+            Path = target;
+            typed.Clear();
+            FollowRedirects(call, response ?? throw call.Error($"{call.Display}: the form sends to {target}, which has no route.", ErrorTypes.NotFound));
+        }
+
+        private void CollectFormFields(Match form, List<KeyValuePair<string, string>> fields, Match button)
+        {
             foreach (Match t in Inside(form))
             {
                 string tag = t.Groups[1].Value.ToLowerInvariant();
@@ -299,22 +320,6 @@ namespace KScript.Pages
                 if (fields.Any(f => f.Key == name) && typed.ContainsKey(name)) continue;
                 fields.Add(new(name, typed.TryGetValue(name, out string given) ? given : value));
             }
-            string method = (Attribute(form, "method") ?? "get").ToUpperInvariant() == "POST" ? "POST" : "GET";
-            string action = Decode(Attribute(form, "action"));
-            string target = string.IsNullOrEmpty(action) ? Path : action;
-            if (!target.StartsWith('/') || target.StartsWith("//", StringComparison.Ordinal))
-                throw call.Error($"{call.Display}: the form sends to {target}, which isn't a page of this site.", ErrorTypes.Argument);
-            string encoded = string.Join("&", fields.Select(f => Uri.EscapeDataString(f.Key) + "=" + Uri.EscapeDataString(f.Value ?? "")));
-            LocalResponse response;
-            if (method == "GET")
-            {
-                target = target.Split('?')[0] + (encoded.Length > 0 ? "?" + encoded : "");
-                response = Routed(call, "GET", target, null);
-            }
-            else response = Routed(call, "POST", target, encoded, new ScriptMap { ["content-type"] = "application/x-www-form-urlencoded" });
-            Path = target;
-            typed.Clear();
-            FollowRedirects(call, response ?? throw call.Error($"{call.Display}: the form sends to {target}, which has no route.", ErrorTypes.NotFound));
         }
 
         private static string Label(CallContext call) =>

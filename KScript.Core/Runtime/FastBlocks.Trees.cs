@@ -946,62 +946,7 @@ namespace KScript.Runtime
 
             if (target is VariableNode or IdentifierNode)
             {
-                string name = node.Name;
-                bool mayDeclare = declareNew && op == "=";
-                int own = lex.Slots.TryGetValue(name, out int slot) ? slot : -1;
-                // Held by the variable now as well as wherever it came from (see Ownership).
-                Val value = SharedVal(node.Value, TreeExpr(node.Value, ctx, lex, t, code), t, code);
-                if (declare)
-                {
-                    code.Add(Store(t, own, value));
-                    return;
-                }
-                LabelTarget done = Expression.Label("assigned"), outside = Expression.Label("outside");
-                Expression boxed = ColdBoxed(value);
-                Expression site = SiteOf(new Site { Node = node, Ctx = ctx, Lex = lex, Text = binary });
-                foreach (int c in lex.Candidates(name))
-                {
-                    var set = new List<Expression>();
-                    // A slot that keeps its value between turns stands in for a new variable each turn, which is only
-                    // right while the scope outside has no variable of the name: looked at again after any call out.
-                    if (t.Kept.TryGetValue(c, out ParameterExpression seen))
-                    {
-                        set.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
-                            Expression.Block(typeof(void),
-                                Expression.IfThen(Expression.Call(ScopeHasMethod, t.Parameter(name) >= 0 ? t.Scope() : t.Around(), Expression.Constant(name)),
-                                    Expression.Block(typeof(void), Unset_(t, c), Expression.Goto(outside))),
-                                Expression.Assign(seen, t.Calls))));
-                    }
-                    if (op == "=") set.Add(Store(t, c, value));
-                    else
-                    {
-                        Val current = Val.Dual(t.O[c], t.D[c]);
-                        Val combined = Arithmetic(binary, current, value,
-                            () => Expression.Call(self, CombinedAtMethod, ColdBoxed(current), boxed, site), set, t);
-                        set.Add(Store(t, c, combined));
-                    }
-                    set.Add(Expression.Goto(done));
-                    code.Add(Expression.IfThen(Expression.Not(Expression.ReferenceEqual(t.O[c], UnsetTag)), Expression.Block(typeof(void), set)));
-                }
-                code.Add(Expression.Label(outside));
-                code.Add(t.Leaving());
-                if (mayDeclare && own >= 0)
-                {
-                    var declared = new List<Expression> { Store(t, own, value) };
-                    if (t.Kept.TryGetValue(own, out ParameterExpression seen)) declared.Add(Expression.Assign(seen, t.Calls));
-                    Expression declares = Expression.Call(self, AssignOutsideOrDeclareAtMethod, t.Scope(), t.Slots, boxed, site);
-                    // Before a function's scope is made, a name other than a parameter is the closure's if anything's.
-                    if (t.Parameters != null && t.Parameter(name) < 0)
-                        declares = Expression.OrElse(Expression.AndAlso(Expression.ReferenceEqual(t.InScope, Expression.Constant(null, typeof(Scope))),
-                            Expression.Not(Expression.Call(ScopeHasMethod, t.Closure, Expression.Constant(name)))), declares);
-                    code.Add(Expression.IfThenElse(declares, Expression.Block(typeof(void), declared), t.Called()));
-                }
-                else
-                {
-                    code.Add(Expression.Call(self, AssignOutsideAtMethod, t.Scope(), t.Slots, boxed, site));
-                    code.Add(t.Called());
-                }
-                code.Add(Expression.Label(done));
+                TreeVariable(node, ctx, lex, declare, declareNew, t, code, op, binary, self);
                 return;
             }
 
@@ -1057,6 +1002,67 @@ namespace KScript.Runtime
             code.Add(Expression.Call(RunAssignMethod, Expression.Constant(assign, typeof(object)), t.Scope(), t.Slots));
             code.Add(Reload(lex, t));
             code.Add(t.Called());
+        }
+
+        private void TreeVariable(AssignmentNode node, EvalContext ctx, Lex lex, bool declare, bool declareNew, Tree t,
+            List<Expression> code, string op, string binary, Expression self)
+        {
+            string name = node.Name;
+            bool mayDeclare = declareNew && op == "=";
+            int own = lex.Slots.TryGetValue(name, out int slot) ? slot : -1;
+            // Held by the variable now as well as wherever it came from (see Ownership).
+            Val value = SharedVal(node.Value, TreeExpr(node.Value, ctx, lex, t, code), t, code);
+            if (declare)
+            {
+                code.Add(Store(t, own, value));
+                return;
+            }
+            LabelTarget done = Expression.Label("assigned"), outside = Expression.Label("outside");
+            Expression boxed = ColdBoxed(value);
+            Expression site = SiteOf(new Site { Node = node, Ctx = ctx, Lex = lex, Text = binary });
+            foreach (int c in lex.Candidates(name))
+            {
+                var set = new List<Expression>();
+                // A slot that keeps its value between turns stands in for a new variable each turn, which is only
+                // right while the scope outside has no variable of the name: looked at again after any call out.
+                if (t.Kept.TryGetValue(c, out ParameterExpression seen))
+                {
+                    set.Add(Expression.IfThen(Expression.NotEqual(seen, t.Calls),
+                        Expression.Block(typeof(void),
+                            Expression.IfThen(Expression.Call(ScopeHasMethod, t.Parameter(name) >= 0 ? t.Scope() : t.Around(), Expression.Constant(name)),
+                                Expression.Block(typeof(void), Unset_(t, c), Expression.Goto(outside))),
+                            Expression.Assign(seen, t.Calls))));
+                }
+                if (op == "=") set.Add(Store(t, c, value));
+                else
+                {
+                    Val current = Val.Dual(t.O[c], t.D[c]);
+                    Val combined = Arithmetic(binary, current, value,
+                        () => Expression.Call(self, CombinedAtMethod, ColdBoxed(current), boxed, site), set, t);
+                    set.Add(Store(t, c, combined));
+                }
+                set.Add(Expression.Goto(done));
+                code.Add(Expression.IfThen(Expression.Not(Expression.ReferenceEqual(t.O[c], UnsetTag)), Expression.Block(typeof(void), set)));
+            }
+            code.Add(Expression.Label(outside));
+            code.Add(t.Leaving());
+            if (mayDeclare && own >= 0)
+            {
+                var declared = new List<Expression> { Store(t, own, value) };
+                if (t.Kept.TryGetValue(own, out ParameterExpression seen)) declared.Add(Expression.Assign(seen, t.Calls));
+                Expression declares = Expression.Call(self, AssignOutsideOrDeclareAtMethod, t.Scope(), t.Slots, boxed, site);
+                // Before a function's scope is made, a name other than a parameter is the closure's if anything's.
+                if (t.Parameters != null && t.Parameter(name) < 0)
+                    declares = Expression.OrElse(Expression.AndAlso(Expression.ReferenceEqual(t.InScope, Expression.Constant(null, typeof(Scope))),
+                        Expression.Not(Expression.Call(ScopeHasMethod, t.Closure, Expression.Constant(name)))), declares);
+                code.Add(Expression.IfThenElse(declares, Expression.Block(typeof(void), declared), t.Called()));
+            }
+            else
+            {
+                code.Add(Expression.Call(self, AssignOutsideAtMethod, t.Scope(), t.Slots, boxed, site));
+                code.Add(t.Called());
+            }
+            code.Add(Expression.Label(done));
         }
 
         /// <summary>

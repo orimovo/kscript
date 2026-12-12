@@ -60,15 +60,9 @@ const modelForms = (function () {
     // A named submit button can be a distinct model change (e.g. status=published).
     const button = submitter?.name ? { name: submitter.name, value: submitter.value, type: submitter.type } : null;
     const action = JSON.stringify(button);
-    if (state.busy) {
-      if (state.revision !== state.busy.revision || button && action !== state.busy.action)
-        state.queued = { button: button || state.queued?.button, manual: manual || state.queued?.manual };
-      return;
-    }
-    if (state.saved === state.revision && (!button || action === state.lastAction)) return;
+    if (!canSave(state, button, action, manual)) return;
     if (button) {
-      submitter = Array.from(form.elements).find(el => el.name === button.name && el.type === button.type &&
-        el.value === button.value && !el.matches(":disabled"));
+      submitter = findSubmitter(form, button);
       if (!submitter) return;
     }
     const revision = state.revision;
@@ -88,11 +82,8 @@ const modelForms = (function () {
         body
       });
       if (response.status !== 204) {
-        if (response.status === 401 || response.status === 419) throw new Error("Sign in again to save your changes.");
-        if (response.status === 404) throw new Error("This record is no longer editable.");
-        if (response.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain"))
-          throw new Error(await response.text());
-        throw new Error("Could not save. Try again.");
+        if (hasValidationMessage(response)) throw new Error(await response.text());
+        throw new Error(saveError(response.status));
       }
       state.saved = revision;
       state.lastAction = action;
@@ -101,12 +92,41 @@ const modelForms = (function () {
       const message = error instanceof TypeError ? "Could not save. Try again." : error.message;
       status(state, state.revision === revision ? message : "Unsaved changes");
     } finally {
-      state.busy = null;
-      const queued = state.queued;
-      state.queued = null;
-      if (queued && (queued.manual || state.form.hasAttribute("data-ks-autosave")))
-        save(state, queued.button, queued.manual);
+      finishSave(state);
     }
+  }
+
+  function canSave(state, button, action, manual) {
+    if (state.busy) {
+      if (state.revision !== state.busy.revision || button && action !== state.busy.action)
+        state.queued = { button: button || state.queued?.button, manual: manual || state.queued?.manual };
+      return false;
+    }
+    if (state.saved === state.revision && (!button || action === state.lastAction)) return false;
+    return true;
+  }
+
+  function findSubmitter(form, button) {
+    return Array.from(form.elements).find(el => el.name === button.name && el.type === button.type &&
+      el.value === button.value && !el.matches(":disabled"));
+  }
+
+  function hasValidationMessage(response) {
+    return response.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain");
+  }
+
+  function saveError(status) {
+    if (status === 401 || status === 419) return "Sign in again to save your changes.";
+    if (status === 404) return "This record is no longer editable.";
+    return "Could not save. Try again.";
+  }
+
+  function finishSave(state) {
+    state.busy = null;
+    const queued = state.queued;
+    state.queued = null;
+    if (queued && (queued.manual || state.form.hasAttribute("data-ks-autosave")))
+      save(state, queued.button, queued.manual);
   }
 
   function handle(event, block) {
@@ -168,31 +188,45 @@ const modelForms = (function () {
         if (old.getAttribute("data-ks-autosave") !== next.getAttribute("data-ks-autosave")) schedule(state);
         status(state, state.message);
       }
-      const editable = new Set();
-      for (const control of old.elements) {
-        if (!control.name || control.type === "hidden" || control.type === "file") continue;
-        const replacement = Array.from(next.elements).find(el => el.name === control.name && el.type === control.type &&
-          (!["checkbox", "radio"].includes(el.type) || el.value === control.value));
-        if (!replacement || replacement.matches(":disabled")) continue;
-        if (control === active) focus = replacement;
-        if (!replacement.readOnly) editable.add(control.name);
-        const edit = state?.changes.get(control.name);
-        if (!edit || replacement.readOnly) continue;
-        if (edit.revision <= (checkpoint?.get(state) ?? -1)) {
-          state.changes.delete(control.name);
-          continue;
-        }
-        if (control.type === "checkbox" || control.type === "radio") replacement.checked = control.checked;
-        else if (control.type === "select-multiple") {
-          const selected = new Set(Array.from(control.selectedOptions, option => option.value));
-          for (const option of replacement.options) option.selected = selected.has(option.value);
-        } else replacement.value = control.value;
-      }
-      if (state) {
-        for (const name of state.changes.keys()) if (!editable.has(name)) state.changes.delete(name);
-      }
+      focus = restoreControls(old, next, state, checkpoint, active) || focus;
     }
     return focus;
+  }
+
+  function restoreControls(old, next, state, checkpoint, active) {
+    let focus = null;
+    const editable = new Set();
+    for (const control of old.elements) {
+      if (!control.name || control.type === "hidden" || control.type === "file") continue;
+      const replacement = matchingControl(next, control);
+      if (!replacement || replacement.matches(":disabled")) continue;
+      if (control === active) focus = replacement;
+      if (!replacement.readOnly) editable.add(control.name);
+      const edit = state?.changes.get(control.name);
+      if (!edit || replacement.readOnly) continue;
+      if (edit.revision <= (checkpoint?.get(state) ?? -1)) {
+        state.changes.delete(control.name);
+        continue;
+      }
+      copyValue(control, replacement);
+    }
+    if (state) {
+      for (const name of state.changes.keys()) if (!editable.has(name)) state.changes.delete(name);
+    }
+    return focus;
+  }
+
+  function matchingControl(next, control) {
+    return Array.from(next.elements).find(el => el.name === control.name && el.type === control.type &&
+      (!["checkbox", "radio"].includes(el.type) || el.value === control.value));
+  }
+
+  function copyValue(control, replacement) {
+    if (control.type === "checkbox" || control.type === "radio") replacement.checked = control.checked;
+    else if (control.type === "select-multiple") {
+      const selected = new Set(Array.from(control.selectedOptions, option => option.value));
+      for (const option of replacement.options) option.selected = selected.has(option.value);
+    } else replacement.value = control.value;
   }
 
   function keepExpiredDraft(block) {

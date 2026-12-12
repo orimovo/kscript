@@ -663,7 +663,7 @@ namespace KScript.Runtime
         {
             if (names == null || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return Get(nodes, scratch: true);
             if (!functions.TryGetValue(nodes, out Block function))
-                function = functions.GetValue(nodes, list => CompileRegion(list, names));
+                function = functions.GetValue(nodes, list => CompileFunctionRegion(list, names));
             return function is NotCompiled ? Get(nodes, scratch: true) : function;
         }
 
@@ -702,7 +702,9 @@ namespace KScript.Runtime
             }
             if (region is NotCompiled) return null;
             Interpreter interpreter = it;
-            Borrowing borrowing = Borrow(e, nodes);
+            // Loops that append stay in the region tier even under full compilation. They can
+            // borrow the script's variables under the same safeguards as other region loops.
+            Borrowing borrowing = region is RegionBlock ? Borrow(e, nodes) : null;
             // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
             return (env, _) =>
             {
@@ -769,7 +771,7 @@ namespace KScript.Runtime
 
         private Borrowing Borrow(MarkupElement e, MarkupNode[] nodes)
         {
-            if (it.Options.Compile != Compilation.Regions || it.Options.Scripts != null) return null;
+            if (it.Options.Scripts != null) return null;
             var names = new HashSet<string>(StringComparer.Ordinal);
             var assigned = new HashSet<string>(StringComparer.Ordinal);
             var appended = new HashSet<string>(StringComparer.Ordinal);
@@ -871,16 +873,53 @@ namespace KScript.Runtime
             return true;
         }
 
+        private NumberCode TryNumberBody(IReadOnlyList<MarkupNode> nodes, Lex root, int count)
+        {
+            try
+            {
+                return NumberBody(nodes, root, count);
+            }
+            catch (Exception)
+            {
+                // Failure to specialize still leaves the ordinary statements available.
+                return null;
+            }
+        }
+
+        private Block CompileFunctionRegion(IReadOnlyList<MarkupNode> nodes, string[] names)
+        {
+            // Numeric calls pass their arguments in the region's slots. Try that representation
+            // before building a method that would need an object array and a scope per call.
+            if (it.Options.Compile == Compilation.Full && nodes.OfType<MarkupElement>().All(e => e.Name is "if" or "elif" or "else" or "return")
+                && CompileRegion(nodes, names, numericOnly: true) is RegionBlock numeric)
+                return numeric;
+            return CompileRegion(nodes, names);
+        }
+
+        private static (int[] Cells, int[] Facts) BorrowedSlots(Lex root, string[] borrowed)
+        {
+            if (borrowed == null) return (null, null);
+            Region region = root.Region;
+            // Reserve slots for the script variables the loop borrows and their type facts.
+            int[] cells = borrowed.Select(root.Declare).ToArray();
+            region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
+            int[] facts = borrowed.Select(_ => region.Count++).ToArray();
+            region.Facts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < borrowed.Length; i++) region.Facts[borrowed[i]] = facts[i];
+            return (cells, facts);
+        }
+
         private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
 
-        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters, string[] borrowed = null)
+        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters, string[] borrowed = null, bool numericOnly = false)
         {
             if (!Plain(nodes)) return NotCompiled.Instance;
             var region = new Region();
             var root = new Lex(region, null);
-            // Without the method tier, a function's parameters are the region's first slots, so a call needs no scope.
-            bool slotted = parameters != null && it.Options.Compile == Compilation.Regions
+            // A slotted function's parameters are the region's first slots.
+            bool slotted = parameters != null && (numericOnly || it.Options.Compile == Compilation.Regions)
                 && parameters.Distinct(StringComparer.Ordinal).Count() == parameters.Length;
+            if (numericOnly && !slotted) return NotCompiled.Instance;
             if (slotted)
             {
                 foreach (string parameter in parameters)
@@ -892,50 +931,39 @@ namespace KScript.Runtime
             try
             {
                 if (!Declare(nodes, root)) return NotCompiled.Instance;
-                // Slots of the region's own for the script's variables it borrows (see Borrowing). One a block of the
-                // loop declares too is found there first, and left unset it is passed over, as a name no block holds.
-                int[] borrowedCells = borrowed?.Select(root.Declare).ToArray();
-                int[] factCells = null;
-                if (borrowed != null)
-                {
-                    region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
-                    factCells = borrowed.Select(_ => region.Count++).ToArray();
-                    region.Facts = new Dictionary<string, int>(StringComparer.Ordinal);
-                    for (int i = 0; i < borrowed.Length; i++) region.Facts[borrowed[i]] = factCells[i];
-                }
+                var (borrowedCells, factCells) = BorrowedSlots(root, borrowed);
                 if (slotted)
                 {
                     // A parameter the body sets again would part from the scope made for it, so such a body keeps scopes.
-                    if (parameters.Any(p => region.Assigned[p] != 1)) return CompileRegion(nodes, null);
+                    if (parameters.Any(p => region.Assigned[p] != 1)) return numericOnly ? NotCompiled.Instance : CompileRegion(nodes, null);
                     region.Parameters = parameters;
                     region.OwnCell = region.Count++;
                 }
+                NumberCode numbers = slotted ? TryNumberBody(nodes, root, parameters.Length) : null;
+                if (numericOnly && numbers == null) return NotCompiled.Instance;
                 var statements = new List<Statement>();
                 foreach (MarkupNode node in nodes)
                 {
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
                 if (region.Refused || borrowed != null && region.Opaque) return NotCompiled.Instance;
-                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells, Facts = factCells };
-                if (region.Parameters != null)
+                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters)
                 {
-                    try
-                    {
-                        block.NumberBody = NumberBody(nodes, root, region.Parameters.Length);
-                    }
-                    catch (Exception)
-                    {
-                        block.NumberBody = null;
-                    }
-                }
-                if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
-                if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
-                return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
+                    Borrowed = borrowedCells, Facts = factCells, NumberBody = numbers
+                };
+                return numericOnly ? block : AddMethodTier(block, region, nodes, parameters);
             }
             catch (Exception)
             {
                 return NotCompiled.Instance;
             }
+        }
+
+        private Block AddMethodTier(RegionBlock block, Region region, IReadOnlyList<MarkupNode> nodes, string[] parameters)
+        {
+            if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
+            if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
+            return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
         }
 
         // No imports, functions or types: those the interpreter hoists before the statements run.
@@ -1452,58 +1480,69 @@ namespace KScript.Runtime
             {
                 return env =>
                 {
-                    Scope scope = env.Scope;
-                    bool d = declare || (mayDeclare && !scope.Has(name));
-                    object v = d && stored == null && op == "=" && NumericList.TryStore(interpreter, scope, ctx, node.Value, true, out object packed)
-                        ? packed : value(env);
-                    if (d)
-                    {
-                        try
-                        {
-                            scope.Declare(name, v);
-                        }
-                        catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
-                        {
-                            ex.Offset = ctx.ToSource(Interpreter.PointAt(target, null, ctx.Origin?.Value));
-                            ex.OffsetModule = ctx.Module;
-                            throw;
-                        }
-                        return;
-                    }
-                    if (op == "=")
-                    {
-                        if (!scope.TryAssignPlain(name, v)) interpreter.AssignValue(node, v, scope, ctx, false);
-                        return;
-                    }
-                    if (op == "+=" && scope.TryAppend(name, v, interpreter, ctx.Module)) return;
-                    if (scope.TryGet(name, out object current))
-                    {
-                        object combined = binary != null && current is double x && v is double y
-                            && Interpreter.PlainNumbers(binary, x, y) is object plain ? plain : interpreter.Combine(current, op, v, node, ctx);
-                        if (scope.TryAssignPlain(name, combined)) return;
-                    }
-                    interpreter.AssignValue(node, v, scope, ctx, false);
+                    AssignVariable(env, interpreter, node, ctx, declare, mayDeclare, stored, value, target, name, op, binary);
                 };
             }
 
             ExprNode root = Root(target);
             if (target is IndexNode or MemberNode && root is VariableNode or IdentifierNode && !(root is IdentifierNode { Name: "this", Span.Length: 0 }))
             {
-                Expr container = WritableThrough(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
-                Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
-                // A variable of the region is never const.
-                bool local = lex != null && lex.Candidates(name).Length > 0 && lex.Region.Borrowed?.Contains(name) != true;
-                // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
-                string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
-                Num keyNumber = target is IndexNode numbered ? CompileNumber(numbered.Index, lex) : null;
-                int fact = lex?.Region.Facts != null && lex.Region.Facts.TryGetValue(name, out int at) ? at : -1;
-                if (keyNumber != null || fact >= 0)
-                    return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex, keyNumber, fact);
-                return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex);
+                return IndexedAssignment(node, target, name, value, ctx, lex);
             }
 
             if (lex != null) lex.Region.Refused = true;
             return env => interpreter.AssignValue(node, value(env), env.Scope, ctx, declare);
+        }
+
+        private static void AssignVariable(Env env, Interpreter interpreter, AssignmentNode node, EvalContext ctx, bool declare,
+            bool mayDeclare, Expr stored, Expr value, ExprNode target, string name, string op, string binary)
+        {
+            Scope scope = env.Scope;
+            bool d = declare || (mayDeclare && !scope.Has(name));
+            object v = d && stored == null && op == "=" && NumericList.TryStore(interpreter, scope, ctx, node.Value, true, out object packed)
+                ? packed : value(env);
+            if (d)
+            {
+                try
+                {
+                    scope.Declare(name, v);
+                }
+                catch (KScriptException ex) when (ex.Offset == null && !ex.HasLocation)
+                {
+                    ex.Offset = ctx.ToSource(Interpreter.PointAt(target, null, ctx.Origin?.Value));
+                    ex.OffsetModule = ctx.Module;
+                    throw;
+                }
+                return;
+            }
+            if (op == "=")
+            {
+                if (!scope.TryAssignPlain(name, v)) interpreter.AssignValue(node, v, scope, ctx, false);
+                return;
+            }
+            if (op == "+=" && scope.TryAppend(name, v, interpreter, ctx.Module)) return;
+            if (scope.TryGet(name, out object current))
+            {
+                object combined = binary != null && current is double x && v is double y
+                    && Interpreter.PlainNumbers(binary, x, y) is object plain ? plain : interpreter.Combine(current, op, v, node, ctx);
+                if (scope.TryAssignPlain(name, combined)) return;
+            }
+            interpreter.AssignValue(node, v, scope, ctx, false);
+        }
+
+        private Action<Env> IndexedAssignment(AssignmentNode node, ExprNode target, string name, Expr value, EvalContext ctx, Lex lex)
+        {
+            Expr container = WritableThrough(Interpreter.AssignedThrough(target is IndexNode i ? i.Target : ((MemberNode)target).Target), ctx, lex);
+            Expr key = target is IndexNode index ? Compile(index.Index, ctx, lex) : null;
+            // A variable of the region is never const.
+            bool local = lex != null && lex.Candidates(name).Length > 0 && lex.Region.Borrowed?.Contains(name) != true;
+            // $scores[0] = ... on a list declared int[]: a variable of the region has no declared type.
+            string typedItems = !local && target is IndexNode { Target: VariableNode or IdentifierNode } ? name : null;
+            Num keyNumber = target is IndexNode numbered ? CompileNumber(numbered.Index, lex) : null;
+            int fact = lex?.Region.Facts != null && lex.Region.Facts.TryGetValue(name, out int at) ? at : -1;
+            if (keyNumber != null || fact >= 0)
+                return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex, keyNumber, fact);
+            return env => AssignThrough(env, value(env), node, target, container, key, local, typedItems, ctx, lex);
         }
 
         /// <summary>
@@ -1656,36 +1695,7 @@ namespace KScript.Runtime
                 Action<Env> slow = RegionAssignment(node, ctx, lex, value, false, mayDeclare, binary, numbers: false);
                 return env =>
                 {
-                    Cell[] slots = env.Slots;
-                    foreach (int c in candidates)
-                    {
-                        object held = slots[c].O;
-                        if (held == Unset) continue;
-                        if (number(env, out double by))
-                        {
-                            // The mark is written only when it isn't there already: every write of a reference
-                            // pays for the collector's barrier.
-                            if (code == 0)
-                            {
-                                if (held != Number) slots[c].O = Number;
-                                slots[c].D = by;
-                                return;
-                            }
-                            double x;
-                            if (held == Number) x = slots[c].D;
-                            else if (held is double d) x = d;
-                            else break;
-                            double result;
-                            if (code == 1 ? Math.Abs(result = x + by) < WholeNumbers.SafeLimit : NumberOp(code, x, by, out result))
-                            {
-                                if (held != Number) slots[c].O = Number;
-                                slots[c].D = result;
-                                return;
-                            }
-                        }
-                        break;
-                    }
-                    slow(env);
+                    AssignRegionNumber(env, candidates, number, code, slow);
                 };
             }
 
@@ -1721,17 +1731,24 @@ namespace KScript.Runtime
             if (op == "+=" && node.Value is ListNode { Items.Count: 1 } single && single.Items[0] is not IdentifierNode
                 && !single.DescendantsAndSelf().Any(n => n is UnaryNode { Operator: "..." }))
             {
-                Expr item = Compile(single.Items[0], ctx, lex);
-                Module where = module;
+                return AppendItem(Compile(single.Items[0], ctx, lex), module);
+            }
+
+            return env => Assign(env, value(env));
+
+            Action<Env> AppendItem(Expr item, Module where)
+            {
                 return env =>
                 {
                     // As in a list literal, evaluate and share the item before looking up the assignment target.
                     object x = Ownership.Share(item(env));
                     Cell[] slots = env.Slots;
+                    bool outside = true;
                     foreach (int c in candidates)
                     {
                         object held = slots[c].O;
                         if (held == Unset) continue;
+                        outside = false;
                         if (held is not (ScopeVariables.OwnedList or List<object>)) break;
                         string type = fact >= 0 ? (slots[fact].O as Lent)?.Type : null;
                         if (type == null || TypeDefaults.NoneNow(where) && Scope.AlreadyItem(type, x))
@@ -1750,11 +1767,44 @@ namespace KScript.Runtime
                         }
                         break;
                     }
+                    if (outside && env.Scope.TryAppendItem(name, x, ctx.Module)) return;
                     Assign(env, new List<object>(1) { x });
                 };
             }
+        }
 
-            return env => Assign(env, value(env));
+        private static void AssignRegionNumber(Env env, int[] candidates, Num number, int code, Action<Env> slow)
+        {
+            Cell[] slots = env.Slots;
+            foreach (int c in candidates)
+            {
+                object held = slots[c].O;
+                if (held == Unset) continue;
+                if (number(env, out double by))
+                {
+                    // The mark is written only when it isn't there already: every write of a reference
+                    // pays for the collector's barrier.
+                    if (code == 0)
+                    {
+                        if (held != Number) slots[c].O = Number;
+                        slots[c].D = by;
+                        return;
+                    }
+                    double x;
+                    if (held == Number) x = slots[c].D;
+                    else if (held is double d) x = d;
+                    else break;
+                    double result;
+                    if (code == 1 ? Math.Abs(result = x + by) < WholeNumbers.SafeLimit : NumberOp(code, x, by, out result))
+                    {
+                        if (held != Number) slots[c].O = Number;
+                        slots[c].D = result;
+                        return;
+                    }
+                }
+                break;
+            }
+            slow(env);
         }
 
         /// <summary>x op= v once x's current value is known: plain numbers here, anything else as the interpreter does.</summary>
@@ -1862,17 +1912,7 @@ namespace KScript.Runtime
             string op = e.GetAttribute("op")?.ValueText?.Trim();
             if (op != null && op.Contains('{')) return null;
             bool hasValue = e.GetAttribute("value") != null;
-            Expr value;
-            if (hasValue)
-            {
-                Expr attribute = Attribute(e, "value", lex);
-                value = env => Ownership.Share(attribute(env));
-            }
-            else
-            {
-                DecodedText content = it.ContentOf(module, e);
-                value = content == null || content.Value.Trim().Length == 0 ? _ => null : Text(content, lex);
-            }
+            Expr value = AssignedValue(e, lex, hasValue);
             bool update = op != null && op != "=";
             string binary = update && op.Length == 2 && op[1] == '=' && op[0] != '?' ? op.Substring(0, 1) : null;
             Interpreter interpreter = it;
@@ -1894,43 +1934,67 @@ namespace KScript.Runtime
                     if (held == Unset) continue;
                     if (update)
                     {
-                        v = binary != null && held is double hx && v is double hy && Interpreter.PlainNumbers(binary, hx, hy) is object p
-                            ? p : interpreter.Combine(held, op, v);
+                        v = CombineAssignment(held, v, binary, op, interpreter);
                     }
                     env.Slots[c].O = v;
                     return null;
                 }
-                Scope scope = env.Scope;
-                if (update)
-                {
-                    if (!scope.TryGet(name, out object current))
-                        throw Run(e, Materialize(env, lex), chain).Error($"${name} is not defined, so op=\"{op}\" can't update it.", "name", ErrorTypes.Name);
-                    v = binary != null && current is double x && v is double y && Interpreter.PlainNumbers(binary, x, y) is object plain
-                        ? plain : interpreter.Combine(current, op, v);
-                }
-                if (!declare && scope.TryAssignPlain(name, v)) return null;
-                if (!declare)
-                {
-                    try
-                    {
-                        v = interpreter.KeepDeclaredType(name, v, scope, module);
-                    }
-                    catch (KScriptException ex) when (hasValue && !update)
-                    {
-                        throw Run(e, scope, chain).At(ex, "value");
-                    }
-                }
+                return AssignInScope(env, chain, e, lex, name, v, declare, update, binary, op, hasValue, interpreter);
+            };
+        }
+
+        private bool? AssignInScope(Env env, bool? chain, MarkupElement e, Lex lex, string name, object v, bool declare, bool update,
+            string binary, string op, bool hasValue, Interpreter interpreter)
+        {
+            Scope scope = env.Scope;
+            if (update)
+            {
+                if (!scope.TryGet(name, out object current))
+                    throw Run(e, Materialize(env, lex), chain).Error($"${name} is not defined, so op=\"{op}\" can't update it.", "name", ErrorTypes.Name);
+                v = CombineAssignment(current, v, binary, op, interpreter);
+            }
+            if (!declare && scope.TryAssignPlain(name, v)) return null;
+            if (!declare)
+            {
                 try
                 {
-                    if (declare) scope.Declare(name, v, false, null);
-                    else (lex == null ? scope : Materialize(env, lex)).Assign(name, v);
+                    v = interpreter.KeepDeclaredType(name, v, scope, module);
                 }
-                catch (KScriptException ex)
+                catch (KScriptException ex) when (hasValue && !update)
                 {
-                    throw Run(e, scope, chain).At(ex, "name");
+                    throw Run(e, scope, chain).At(ex, "value");
                 }
-                return null;
-            };
+            }
+            try
+            {
+                if (declare) scope.Declare(name, v, false, null);
+                else (lex == null ? scope : Materialize(env, lex)).Assign(name, v);
+            }
+            catch (KScriptException ex)
+            {
+                throw Run(e, scope, chain).At(ex, "name");
+            }
+            return null;
+        }
+
+        private Expr AssignedValue(MarkupElement e, Lex lex, bool hasValue)
+        {
+            if (hasValue)
+            {
+                Expr attribute = Attribute(e, "value", lex);
+                return env => Ownership.Share(attribute(env));
+            }
+            else
+            {
+                DecodedText content = it.ContentOf(module, e);
+                return content == null || content.Value.Trim().Length == 0 ? _ => null : Text(content, lex);
+            }
+        }
+
+        private static object CombineAssignment(object current, object v, string binary, string op, Interpreter interpreter)
+        {
+            return binary != null && current is double x && v is double y && Interpreter.PlainNumbers(binary, x, y) is object plain
+                ? plain : interpreter.Combine(current, op, v);
         }
 
         private Statement If(MarkupElement e, Lex lex)
@@ -2034,24 +2098,15 @@ namespace KScript.Runtime
 
             Lex inner = lex.Child(e) ?? throw new InvalidOperationException("A loop the region didn't see.");
             Statement[] statements = e.Children.OfType<MarkupElement>().Select(child => CompileStatement(child, inner)).ToArray();
-            int[] own = inner.Own;
-            string[] names = e.GetAttribute("each").ValueText.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
-            int first = names.Length > 0 ? inner.Slots[names[0]] : -1;
-            int second = names.Length > 1 ? inner.Slots[names[1]] : -1;
-            string at = e.GetAttribute("at")?.ValueText?.Trim().TrimStart('$');
-            int atSlot = !string.IsNullOrEmpty(at) && inner.Slots.TryGetValue(at, out int a) ? a : -1;
-            int loopSlot = inner.Slots.TryGetValue("loop", out int l) ? l : -1;
-            int itemSlot = inner.Slots.TryGetValue(DotMembers.LoopItemVariable, out int li) ? li : -1;
-            int[] outerItems = lex.Candidates(DotMembers.LoopItemVariable);
+            var binding = SlotsForLoop(e, lex, inner);
             Interpreter interpreter = it;
-            FieldTotalStep sum = null;
-            if (!firstTierOnly && commandSource && statements.Length == 1 && first >= 0 && second < 0 && atSlot < 0 && loopSlot < 0 && itemSlot < 0 && own.All(x => x == first))
-                sum = LoopSteps(e, inner) is [FieldTotalStep total] ? total : null;
+            FieldTotalStep sum = !firstTierOnly && commandSource && statements.Length == 1
+                ? LoopTotal(e, inner, binding) : null;
             Statement firstTier = (env, chain) =>
             {
                 IReadOnlyList<object> items;
                 object[] keys = null;
-                int count = names.Length;
+                int count = binding.Count;
                 object walked = naming != null ? source(env) : null;
                 if (Ownership.IsPlainList(walked))
                 {
@@ -2074,80 +2129,109 @@ namespace KScript.Runtime
                     (items, keys, count) = CorePackage.ForItems(run, naming != null ? () => walked : () => source(env));
                 }
                 Cell[] slots = env.Slots;
-                if (items is NumberRange numbers && count == 1 && atSlot < 0 && itemSlot < 0 && loopSlot < 0)
-                {
-                    // Counting: each number goes straight into its cell, with no box made for it.
-                    double start = numbers.Start, step = numbers.Step;
-                    int total = numbers.Count;
-                    for (int i = 0; i < total; i++)
-                    {
-                        Reset(slots, own);
-                        if (slots[first].O != Number) slots[first].O = Number;
-                        slots[first].D = start + i * step;
-                        ControlSignal signal;
-                        try
-                        {
-                            signal = RunStatements(statements, env);
-                        }
-                        catch (BreakSignal) { break; }
-                        catch (ContinueSignal) { continue; }
-                        if (signal == null) continue;
-                        if (signal is BreakSignal) break;
-                        if (signal is ContinueSignal) continue;
-                        Interpreter.Pending = signal;
-                        break;
-                    }
-                    return total > 0;
-                }
-                var numbersEnv = new NumberEnv { Slots = slots, Scope = env.Scope };
-                int startAt = sum?.AddRows(items, first, ref numbersEnv) ?? 0;
-                for (int i = startAt; i < items.Count; i++)
-                {
-                    Reset(slots, own);
-                    if (count == 2)
-                    {
-                        slots[first].O = keys != null ? keys[i] : Boxes.Of((double)i);
-                        slots[second].O = items[i];
-                    }
-                    else
-                    {
-                        slots[first].O = items[i];
-                    }
-                    if (atSlot >= 0) slots[atSlot].O = Boxes.Of((double)i);
-                    if (itemSlot >= 0)
-                    {
-                        object outer = outerItems.Select(c => slots[c].Value).FirstOrDefault(o => o != Unset);
-                        if (outer == null) env.Scope.TryGet(DotMembers.LoopItemVariable, out outer);
-                        slots[itemSlot].O = new DotMembers.LoopItem(items[i], outer as DotMembers.LoopItem);
-                    }
-                    if (loopSlot >= 0)
-                    {
-                        slots[loopSlot].O = new ScriptMap
-                        {
-                            ["index"] = (double)i,
-                            ["first"] = i == 0,
-                            ["last"] = i == items.Count - 1,
-                            ["count"] = (double)items.Count,
-                        };
-                    }
-                    ControlSignal signal;
-                    try
-                    {
-                        signal = RunStatements(statements, env);
-                    }
-                    catch (BreakSignal) { break; }
-                    catch (ContinueSignal) { continue; }
-                    if (signal is BreakSignal) break;
-                    if (signal is ContinueSignal) continue;
-                    if (signal != null)
-                    {
-                        Interpreter.Pending = signal;
-                        break;
-                    }
-                }
-                return items.Count > 0;
+                if (items is NumberRange numbers && count == 1 && !binding.HasAuxiliarySlots)
+                    return RunNumberRange(env, numbers, slots, binding.Own, binding.First, statements);
+                return RunLoopItems(env, items, keys, count, binding, sum, statements);
             };
             // A loop over a range of numbers, typed (see FastBlocks.TypedLoops).
+            TypedStep typed = TryTypedLoop(e, def, lex, firstTier);
+            if (typed is TypedForStep counted) return (env, chain) => counted.RunStatement(env, firstTier, chain);
+            if (typed is TypedForEachStep walked) return (env, chain) => walked.RunStatement(env, firstTier, chain);
+            return firstTier;
+        }
+
+        private static bool RunNumberRange(Env env, NumberRange numbers, Cell[] slots, int[] own, int first, Statement[] statements)
+        {
+            // Counting: each number goes straight into its cell, with no box made for it.
+            double start = numbers.Start, step = numbers.Step;
+            int total = numbers.Count;
+            for (int i = 0; i < total; i++)
+            {
+                Reset(slots, own);
+                if (slots[first].O != Number) slots[first].O = Number;
+                slots[first].D = start + i * step;
+                ControlSignal signal;
+                try
+                {
+                    signal = RunStatements(statements, env);
+                }
+                catch (BreakSignal) { break; }
+                catch (ContinueSignal) { continue; }
+                if (signal == null) continue;
+                if (signal is BreakSignal) break;
+                if (signal is ContinueSignal) continue;
+                Interpreter.Pending = signal;
+                break;
+            }
+            return total > 0;
+        }
+
+        private static object OuterLoopItem(Cell[] slots, int[] candidates)
+        {
+            foreach (int slot in candidates)
+            {
+                object value = slots[slot].Value;
+                if (value != Unset) return value;
+            }
+            return null;
+        }
+
+        private static bool RunLoopItems(Env env, IReadOnlyList<object> items, object[] keys, int count, LoopSlots binding,
+            FieldTotalStep sum, Statement[] statements)
+        {
+            Cell[] slots = env.Slots;
+            var (own, _, first, second, atSlot, loopSlot, itemSlot, outerItems) = binding;
+            var numbersEnv = new NumberEnv { Slots = slots, Scope = env.Scope };
+            int startAt = sum?.AddRows(items, first, ref numbersEnv) ?? 0;
+            for (int i = startAt; i < items.Count; i++)
+            {
+                Reset(slots, own);
+                if (count == 2)
+                {
+                    slots[first].O = keys != null ? keys[i] : Boxes.Of((double)i);
+                    slots[second].O = items[i];
+                }
+                else
+                {
+                    slots[first].O = items[i];
+                }
+                if (atSlot >= 0) slots[atSlot].O = Boxes.Of((double)i);
+                if (itemSlot >= 0)
+                {
+                    object outer = OuterLoopItem(slots, outerItems);
+                    if (outer == null) env.Scope.TryGet(DotMembers.LoopItemVariable, out outer);
+                    slots[itemSlot].O = new DotMembers.LoopItem(items[i], outer as DotMembers.LoopItem);
+                }
+                if (loopSlot >= 0)
+                {
+                    slots[loopSlot].O = new ScriptMap
+                    {
+                        ["index"] = (double)i,
+                        ["first"] = i == 0,
+                        ["last"] = i == items.Count - 1,
+                        ["count"] = (double)items.Count,
+                    };
+                }
+                ControlSignal signal;
+                try
+                {
+                    signal = RunStatements(statements, env);
+                }
+                catch (BreakSignal) { break; }
+                catch (ContinueSignal) { continue; }
+                if (signal is BreakSignal) break;
+                if (signal is ContinueSignal) continue;
+                if (signal != null)
+                {
+                    Interpreter.Pending = signal;
+                    break;
+                }
+            }
+            return items.Count > 0;
+        }
+
+        private TypedStep TryTypedLoop(MarkupElement e, ElementDefinition def, Lex lex, Statement firstTier)
+        {
             TypedStep typed = null;
             if (!firstTierOnly)
             {
@@ -2160,9 +2244,34 @@ namespace KScript.Runtime
                     typed = null;
                 }
             }
-            if (typed is TypedForStep counted) return (env, chain) => counted.RunStatement(env, firstTier, chain);
-            if (typed is TypedForEachStep walked) return (env, chain) => walked.RunStatement(env, firstTier, chain);
-            return firstTier;
+            return typed;
+        }
+
+        private static LoopSlots SlotsForLoop(MarkupElement e, Lex lex, Lex inner)
+        {
+            int[] own = inner.Own;
+            string[] names = e.GetAttribute("each").ValueText.Split(',').Select(n => n.Trim().TrimStart('$')).Where(n => n.Length > 0).ToArray();
+            int first = names.Length > 0 ? inner.Slots[names[0]] : -1;
+            int second = names.Length > 1 ? inner.Slots[names[1]] : -1;
+            string at = e.GetAttribute("at")?.ValueText?.Trim().TrimStart('$');
+            int atSlot = !string.IsNullOrEmpty(at) && inner.Slots.TryGetValue(at, out int a) ? a : -1;
+            int loopSlot = inner.Slots.TryGetValue("loop", out int l) ? l : -1;
+            int itemSlot = inner.Slots.TryGetValue(DotMembers.LoopItemVariable, out int li) ? li : -1;
+            int[] outerItems = lex.Candidates(DotMembers.LoopItemVariable);
+            return new LoopSlots(own, names.Length, first, second, atSlot, loopSlot, itemSlot, outerItems);
+        }
+
+        private readonly record struct LoopSlots(int[] Own, int Count, int First, int Second,
+            int At, int Loop, int Item, int[] OuterItems)
+        {
+            public bool HasAuxiliarySlots => At >= 0 || Item >= 0 || Loop >= 0;
+        }
+
+        private FieldTotalStep LoopTotal(MarkupElement e, Lex inner, LoopSlots binding)
+        {
+            if (binding.First < 0 || binding.Second >= 0 || binding.HasAuxiliarySlots) return null;
+            foreach (int slot in binding.Own) if (slot != binding.First) return null;
+            return LoopSteps(e, inner) is [FieldTotalStep total] ? total : null;
         }
 
         /// <summary>What a loop walks. For a range (<c>0..$n</c>) its numbers are made as the loop reaches them.</summary>
@@ -2212,9 +2321,7 @@ namespace KScript.Runtime
         /// <summary>An expression, compiled where its meaning is plain, else evaluated by the interpreter.</summary>
         private Expr Compile(ExprNode node, EvalContext ctx, Lex lex, bool iterate = false, string pickConsumer = null)
         {
-            // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
-            if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
-                && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
+            CheckLambdaCapture(node, lex);
             Expr core;
             try
             {
@@ -2245,22 +2352,35 @@ namespace KScript.Runtime
                 int[] slots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
                 return env =>
                 {
-                    NumericList numbers = null;
-                    bool local = false;
-                    foreach (int slot in slots)
-                    {
-                        object held = env.Slots[slot].O;
-                        if (held == Unset) continue;
-                        local = true;
-                        numbers = (held as ScopeVariables.OwnedList)?.Numbers;
-                        break;
-                    }
-                    if (!local) numbers = env.Scope.PeekNumbers(list.Name);
-                    return numbers != null && numbers.TryCall(it, call, ctx, receivers, callbacks, out object result) ? result : core(env);
+                    return RunNumericList(env, slots, list, call, ctx, receivers, callbacks, core);
                 };
             }
             // Each compiled node puts its own errors in place (see Place), around the work that can fail.
             return core;
+        }
+
+        private object RunNumericList(Env env, int[] slots, VariableNode list, MethodCallNode call, EvalContext ctx, int receivers,
+            int callbacks, Expr core)
+        {
+            NumericList numbers = null;
+            bool local = false;
+            foreach (int slot in slots)
+            {
+                object held = env.Slots[slot].O;
+                if (held == Unset) continue;
+                local = true;
+                numbers = (held as ScopeVariables.OwnedList)?.Numbers;
+                break;
+            }
+            if (!local) numbers = env.Scope.PeekNumbers(list.Name);
+            return numbers != null && numbers.TryCall(it, call, ctx, receivers, callbacks, out object result) ? result : core(env);
+        }
+
+        private void CheckLambdaCapture(ExprNode node, Lex lex)
+        {
+            // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
+            if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
+                && !lex.Region.SafeLambdas.Contains(node)) lex.Region.Refused = true;
         }
 
         // A read-only chain can use the original string directly when both calls resolve to the core
@@ -2666,6 +2786,9 @@ namespace KScript.Runtime
             return env => ReadIndex(target(env), key(env), index, ctx, env);
         }
 
+        private Expr WritableReceiver(MethodCallNode method, EvalContext ctx, Lex lex) =>
+            Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
+
         private Expr CompileMethodCall(MethodCallNode method, EvalContext ctx, Lex lex, string pickConsumer)
         {
             Interpreter interpreter = it;
@@ -2678,7 +2801,7 @@ namespace KScript.Runtime
             string name = method.Name;
             Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
             // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
-            Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
+            Expr writable = WritableReceiver(method, ctx, lex);
             if (args == null)
             {
                 bool nullSafe = method.NullSafe;
@@ -2723,14 +2846,10 @@ namespace KScript.Runtime
                     // come before it (see Interpreter.PlainMethod).
                     if (found_ is MethodSite known && known.Fits(t, ctx.Module))
                         return interpreter.InvokeFound(known.Method, t, a, CallerScope(env, lex), ctx);
-                    if (interpreter.PlainMethod(t, name, ctx.Module) is MethodDefinition plain)
+                    if (FindMethodSite(interpreter, t, name, ctx.Module) is MethodSite site)
                     {
-                        // Whether text that reads as a number finds another method than other text does: only
-                        // then does the site have to tell them apart, which costs a try at reading each one.
-                        bool numberText = t is string s && Values.TryNumber(s, out _);
-                        bool apart = t is string && !ReferenceEquals(interpreter.PlainMethod(numberText ? "x" : "0", name, ctx.Module), plain);
-                        found_ = new MethodSite(t, ctx.Module, plain, numberText, apart);
-                        return interpreter.InvokeFound(plain, t, a, CallerScope(env, lex), ctx);
+                        found_ = site;
+                        return interpreter.InvokeFound(site.Method, t, a, CallerScope(env, lex), ctx);
                     }
                     return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
                 }
@@ -2739,6 +2858,15 @@ namespace KScript.Runtime
                     throw Place(ex, method, ctx);
                 }
             };
+        }
+
+        private static MethodSite FindMethodSite(Interpreter interpreter, object target, string name, Module module)
+        {
+            if (interpreter.PlainMethod(target, name, module) is not MethodDefinition plain) return null;
+            // Only distinguish numeric text when it resolves to a different method from other text.
+            bool numberText = target is string s && Values.TryNumber(s, out _);
+            bool apart = target is string && !ReferenceEquals(interpreter.PlainMethod(numberText ? "x" : "0", name, module), plain);
+            return new MethodSite(target, module, plain, numberText, apart);
         }
 
         private Expr CompileCommandCall(CommandCallNode command, EvalContext ctx, Lex lex, bool iterate)
@@ -2970,7 +3098,7 @@ namespace KScript.Runtime
             Module module = ctx.Module;
             int basis = module.Methods.Count;
             Expr receiver = Compile(method.Target, ctx, lex);
-            Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
+            Expr writable = WritableReceiver(method, ctx, lex);
             return env =>
             {
                 object target = receiver(env);
@@ -3091,17 +3219,22 @@ namespace KScript.Runtime
                 return env => whole(env, out double r) ? Boxes.Of(r) : boxed(env);
             if (op is "<" or "<=" or ">" or ">=" or "==" or "!=" && CompileNumber(bin.Left, lex) is Num nl && CompileNumber(bin.Right, lex) is Num nr)
             {
-                return op switch
-                {
-                    "<" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) < 0) : boxed(env),
-                    "<=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) <= 0) : boxed(env),
-                    ">" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) > 0) : boxed(env),
-                    ">=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) >= 0) : boxed(env),
-                    "==" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x == y) : boxed(env),
-                    _ => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x != y) : boxed(env),
-                };
+                return NumberComparison(op, nl, nr, boxed);
             }
             return boxed;
+        }
+
+        private static Expr NumberComparison(string op, Num nl, Num nr, Expr boxed)
+        {
+            return op switch
+            {
+                "<" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) < 0) : boxed(env),
+                "<=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) <= 0) : boxed(env),
+                ">" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) > 0) : boxed(env),
+                ">=" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x.CompareTo(y) >= 0) : boxed(env),
+                "==" => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x == y) : boxed(env),
+                _ => env => nl(env, out double x) && nr(env, out double y) ? Boxes.Of(x != y) : boxed(env),
+            };
         }
 
         /// <summary>A number worked out from a region's slots without boxing: false when it isn't a plain number.</summary>

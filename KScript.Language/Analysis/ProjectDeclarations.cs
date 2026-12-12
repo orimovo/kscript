@@ -50,16 +50,10 @@ namespace KScript.Language.Analysis
                     foreach (string path in files.ListFiles(current, "*").Where(ScriptFiles.IsScript).OrderBy(p => p, StringComparer.Ordinal))
                     {
                         if (!seen.Add(path)) continue;
-                        string text = name == null ? files.ReadText(path) : files.ReadToScan(path);
+                        string text = ReadDeclarationText(files, path, name);
                         if (text == null) continue;
                         if (name != null)
                         {
-                            // The scan records whether the name is in the file at all, as the check cache tests it again.
-                            // Where it is, whether the file declares it depends on the whole text, so that is recorded too.
-                            bool mentioned = text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
-                            files.Scanned(path, name, mentioned);
-                            if (!mentioned) continue;
-                            files.Used(path, text);
                             if (Declaration.Matches(text).Any(m => m.Groups[2].Value == name)) yield return (name, path);
                             continue;
                         }
@@ -79,26 +73,38 @@ namespace KScript.Language.Analysis
                 {
                     if (ScriptFiles.IsTest(path) || !seen.Add(path)) continue;
                     if (++count > MaxFiles) yield break;
-                    string text = name == null ? files.ReadText(path) : files.ReadToScan(path);
+                    string text = ReadDeclarationText(files, path, name);
                     if (text == null) continue;
-                    if (name != null)
-                    {
-                        bool mentioned = text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
-                        files.Scanned(path, name, mentioned);
-                        if (!mentioned) continue;
-                        files.Used(path, text);
-                    }
                     foreach (Match m in TopLevel.Matches(text))
                     {
                         if (name == null || m.Groups[2].Value == name) yield return (m.Groups[2].Value, path);
                     }
                 }
-                if (depth >= 8) continue;
-                foreach (string child in files.ListDirectories(dir).OrderBy(c => c, StringComparer.Ordinal))
-                {
-                    string folder = System.IO.Path.GetFileName(child);
-                    if (!folder.StartsWith('.') && !Skipped.Contains(folder)) others.Enqueue((child, depth + 1));
-                }
+                EnqueueProjectChildren(files, others, dir, depth);
+            }
+        }
+
+        private static string ReadDeclarationText(IFileSystem files, string path, string name)
+        {
+            if (name == null) return files.ReadText(path);
+            string text = files.ReadToScan(path);
+            if (text == null) return null;
+
+            // A negative scan depends only on whether the name occurs. A hit depends on the whole declaration.
+            bool mentioned = text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
+            files.Scanned(path, name, mentioned);
+            if (!mentioned) return null;
+            files.Used(path, text);
+            return text;
+        }
+
+        private static void EnqueueProjectChildren(IFileSystem files, Queue<(string Dir, int Depth)> others, string dir, int depth)
+        {
+            if (depth >= 8) return;
+            foreach (string child in files.ListDirectories(dir).OrderBy(c => c, StringComparer.Ordinal))
+            {
+                string folder = System.IO.Path.GetFileName(child);
+                if (!folder.StartsWith('.') && !Skipped.Contains(folder)) others.Enqueue((child, depth + 1));
             }
         }
     }

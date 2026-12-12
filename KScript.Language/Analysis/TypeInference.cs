@@ -87,17 +87,7 @@ namespace KScript.Language.Analysis
             {
                 // @read('people.json') is JSON, @read('notes.txt') text and @read('todo.txt', as: lines) a list.
                 if (format == "json" && c.Arguments.Count > 0 && c.Arguments[0].Value is LiteralNode { Kind: LiteralKind.String } file) json = result.JsonFileShape(file.Value);
-                TypeShape read = format switch
-                {
-                    "text" => new TypeShape(KType.String),
-                    "lines" => new TypeShape(KType.List) { Element = new TypeShape(KType.String) },
-                    "csv" => MappedShape(command, c.Arguments, 0, null, region) is TypeShape row
-                        ? (row.Type == KType.List ? row : new TypeShape(KType.List) { Element = row })
-                        : new TypeShape(KType.List),
-                    "env" => new TypeShape(KType.Map),
-                    "bytes" => new TypeShape("base64"),
-                    _ => null,
-                };
+                TypeShape read = InferReadShape(c, region, command, format);
                 if (read != null) return read;
             }
             if (MappedShape(command, c.Arguments, 0, json, region) is TypeShape mapped)
@@ -109,6 +99,11 @@ namespace KScript.Language.Analysis
             {
                 return json;
             }
+            return InferCommandResult(c, region, command);
+        }
+
+        private TypeShape InferCommandResult(CommandCallNode c, ExpressionRegion region, CallableInfo command)
+        {
             if (command.Name == KScript.Runtime.Injection.Command && c.Arguments.FirstOrDefault(a => a.Name == null || a.Name == "model")?.Value is ExprNode injected
                 && Infer(injected, region) is { Kind: KType.Model, Instance: TypeShape record })
             {
@@ -147,9 +142,23 @@ namespace KScript.Language.Analysis
             return shape;
         }
 
+        private TypeShape InferReadShape(CommandCallNode c, ExpressionRegion region, CallableInfo command, string format)
+        {
+            return format switch
+            {
+                "text" => new TypeShape(KType.String),
+                "lines" => new TypeShape(KType.List) { Element = new TypeShape(KType.String) },
+                "csv" => MappedShape(command, c.Arguments, 0, null, region) is TypeShape row
+                    ? (row.Type == KType.List ? row : new TypeShape(KType.List) { Element = row })
+                    : new TypeShape(KType.List),
+                "env" => new TypeShape(KType.Map),
+                "bytes" => new TypeShape("base64"),
+                _ => null,
+            };
+        }
+
         private static TextSpan VariableNameSpan(VariableNode v, ExpressionRegion region) => region.Source.ToSource(v.NameSpan);
 
-        /// <summary>The shape of an expression's value, as far as it can be told from the source.</summary>
         /// <summary>
         /// What a function gives back: its expression's type, or for a block function (<c>fn(n) { ... }</c>) the type of
         /// the first of its own <c>return</c> values the editor can tell.
@@ -173,93 +182,29 @@ namespace KScript.Language.Analysis
             return TypeShape.Unknown;
         }
 
+        /// <summary>The shape of an expression's value, as far as it can be told from the source.</summary>
         public TypeShape Infer(ExprNode node, ExpressionRegion region)
         {
             if (node is IdentifierNode or BinaryNode && result.MoneyLiterals.ContainsKey(region.Source.ToSource(node.Span)))
                 return new TypeShape("money");
             switch (node)
             {
-                case CastNode { TypeName: KType.Set } toSet:
-                {
-                    // $line->chars() as set: a set of what the list held.
-                    TypeShape items = Infer(toSet.Value, region);
-                    return new TypeShape(KType.Set) { Element = items.Type is KType.List or KType.Set ? items.Element : null };
-                }
-
                 case CastNode cast:
-                    return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
-
+                    return InferCast(cast, region);
                 case LiteralNode lit:
-                    return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind))
-                    {
-                        // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
-                        NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
-                        Element = lit.Kind == LiteralKind.String && lit.Template == null && StringBlock.ValueType(lit.FenceTag) == KType.Csv ? CsvRow(lit.Value) : null,
-                    };
-
+                    return InferLiteral(lit);
                 case ListNode list:
-                {
-                    TypeShape shape = new TypeShape(KType.List);
-                    if (list.Items.Count > 0)
-                    {
-                        TypeShape first = Infer(list.Items[0], region);
-                        IEnumerable<TypeShape> rest = list.Items.Skip(1).Select(item => Infer(item, region));
-                        List<TypeShape> others = rest.ToList();
-                        if (first.RefinementBase != null)
-                        {
-                            shape.Element = Analyzer.Unify(others.Prepend(first).ToList());
-                        }
-                        else if (first.Name != null && others.All(item => item.Name == first.Name && item.Type == first.Type))
-                        {
-                            // [Zebra(...), $other_zebra]: records of one type keep it, with its methods.
-                            shape.Element = first;
-                        }
-                        else if (first.Type == KType.Map)
-                        {
-                            TypeShape merged = new TypeShape(KType.Map);
-                            foreach (TypeShape item in others.Prepend(first))
-                            {
-                                foreach (KeyValuePair<string, FieldInfo> f in item.Fields)
-                                {
-                                    merged.Fields.TryAdd(f.Key, f.Value);
-                                }
-                            }
-                            shape.Element = merged;
-                        }
-                        else
-                        {
-                            shape.Element = others.All(item => item.Type == first.Type) ? first : TypeShape.Unknown;
-                        }
-                    }
-                    return shape;
-                }
-
+                    return InferList(list, region);
                 case MapNode map:
-                {
-                    TypeShape shape = new TypeShape(KType.Map);
-                    // A computed key ({ [$name]: 1 }) isn't known until the map is made, so only written keys are fields.
-                    foreach (MapEntryNode entry in map.Entries.Where(entry => entry.KeyExpr == null))
-                    {
-                        shape.Fields.TryAdd(entry.Key, new FieldInfo(entry.Key, Infer(entry.Value, region), region.Source.ToSource(entry.KeySpan)));
-                    }
-                    return shape;
-                }
-
+                    return InferMap(map, region);
                 case RangeNode range:
                     // $monday..$friday step 1d: a native type declares ranges of its values, or of dates by its steps.
                     return NativeRange(range, region) is NativeOperatorInfo nativeRange
                         ? ShapeOfTypeName(nativeRange.Result)
                         : new TypeShape(KType.List) { Element = new TypeShape(KType.Number) };
 
-                case LambdaNode { DotName: not null } dot when result.DotShapes.TryGetValue(dot, out TypeShape dotShape):
-                    // .red for NoteColor is that enum's value; .title in a method is the record's field.
-                    return dotShape ?? Infer(ExpressionParser.DotMethodCalls(dot.Body), region);
-
-                case LambdaNode { DotName: not null }:
-                    return TypeShape.Unknown;
-
                 case LambdaNode lambda:
-                    return new TypeShape(KType.Fn) { Arity = lambda.Parameters.Count };
+                    return InferLambda(lambda, region);
 
                 case VariableNode v:
                 {
@@ -267,213 +212,54 @@ namespace KScript.Language.Analysis
                     return result.RootScope.Innermost(span.Start).Lookup(v.Name, span.Start)?.Shape ?? TypeShape.Unknown;
                 }
 
-                case CallNode call when call.Callee is IdentifierNode errorName && ErrorTypeNamed(errorName, region) is TypeShape errorType:
-                    // NotFound(id: 42) makes an error of that type.
-                    return errorType.Instance ?? BuiltInErrorValue(errorName.Name, call, region);
-
-                case CallNode call when call.Callee is IdentifierNode jobName && JobTypeNamed(jobName, region) is TypeShape jobType:
-                    // SendWelcome(user_id: 7) makes a job.
-                    return jobType.Instance ?? new TypeShape(KType.Job) { Name = jobName.Name };
-
-                case IdentifierNode id when ErrorTypeNamed(id, region) is TypeShape errorType:
-                    return errorType;
-
-                case CallNode call when call.Callee is IdentifierNode typeName && TypeSymbolNamed(typeName, region) is Symbol made:
-                {
-                    // Repo($data) makes a record (a list of them from a list); Size('small') and Age(7) check a value.
-                    if (made.EnumValues != null) return new TypeShape(KType.String);
-                    TypeShape instance = made.Shape.Instance;
-                    if (instance == null) return TypeShape.Unknown;
-                    ArgumentNode first = call.Arguments.FirstOrDefault(a => a.Name == null);
-                    return first != null && Infer(first.Value, region).Type == KType.List && instance.Type == KType.Map && instance.RefinementBase == null
-                        ? new TypeShape(KType.List) { Element = instance } : instance;
-                }
-
-                case IdentifierNode id when TypeSymbolNamed(id, region) is Symbol named:
-                    // A declared type is named bare: Repo->check($data), User->find(1), Size.small.
-                    return named.Shape;
-
-                case IdentifierNode id when result.PatternLiteralTypes.TryGetValue(region.Source.ToSource(id.Span.Start), out Symbol literalType):
-                    return literalType.Shape.Instance;
-
+                case CallNode call:
+                    return InferCall(call, region);
+                case IdentifierNode id:
+                    return InferIdentifier(id, region);
                 case BinaryNode or MemberNode when result.PatternLiteralWords.TryGetValue(region.Source.ToSource(node.Span), out Symbol wordType):
                     // my-post, 1.4.2: words a pattern type reads.
                     return wordType.Shape.Instance;
 
-                case MemberNode { Target: IdentifierNode owner } enumValue
-                    when region.Source.ToSource(owner.Span.Start) is int ownerAt
-                    && result.RootScope.Innermost(ownerAt).Lookup(owner.Name, ownerAt) is { EnumValues: List<string> values } enumSymbol
-                    && values.Contains(enumValue.Name, StringComparer.Ordinal):
-                    // NoteColor.pink is one of NoteColor's values.
-                    return EnumMember(enumSymbol);
-
                 case MemberNode member:
-                {
-                    TypeShape target = Infer(member.Target, region);
-                    if (target.Fields.TryGetValue(member.Name, out FieldInfo f)) return f.Shape;
-                    // A field the value's type has: $response.status, $date.year.
-                    return (catalog.GetField(target.Kind, member.Name) ?? catalog.GetField(target.Type, member.Name)) is ValueFieldInfo builtIn && builtIn.Type is not (null or KType.Any)
-                        ? new TypeShape(builtIn.Type) { Declared = true }
-                        : TypeShape.Unknown;
-                }
-
+                    return InferMember(member, region);
                 case IndexNode index:
-                {
-                    TypeShape target = Infer(index.Target, region);
-                    if (target.Type == KType.List)
-                    {
-                        return target.Element ?? TypeShape.Unknown;
-                    }
-                    if (target.Type == KType.Map && index.Index is LiteralNode key && target.Fields.TryGetValue(key.Value, out FieldInfo f))
-                    {
-                        return f.Shape;
-                    }
-                    // $lines[$name] in a map whose values are all of one kind (from ->group_by()): one of those values.
-                    if (target.Type == KType.Map && target.Fields.Count == 0 && target.Element != null)
-                    {
-                        return target.Element;
-                    }
-                    return TypeShape.Unknown;
-                }
-
+                    return InferIndex(index, region);
                 case CommandCallNode c:
                     return InferCommand(c, region, reference: c.ArgumentList == null);
 
-                case MethodCallNode m:
-                {
-                    TypeShape receiver = Infer(m.Target, region);
-                    // ->map(fn(p) => $p.name) keeps the container and replaces its item type.
-                    if (receiver.Type is KType.List or KType.Sequence && m.Name == "map" && m.Arguments.Count == 1 && m.Arguments[0].Value is LambdaNode lambda)
-                    {
-                        TypeShape item = LambdaResult(lambda, region);
-                        return new TypeShape(receiver.Type) { Element = item.Type == KType.Any ? null : item };
-                    }
-                    // ->flat_map(fn(p) => $p->skip(1)) spreads each result list: a list of its items.
-                    if (receiver.Type == KType.List && m.Name == "flat_map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode spread)
-                    {
-                        TypeShape each = LambdaResult(spread, region);
-                        TypeShape item = each.Type == KType.List ? each.Element : each;
-                        return item == null || item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
-                    }
-                    // A map's ->map(fn(value) => ...) keeps its keys; each value is whatever the function returns.
-                    if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && m.Name == "map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode mapValues)
-                    {
-                        TypeShape value = LambdaResult(mapValues, region);
-                        return value.Type == KType.Any ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = value };
-                    }
-                    return InferMethod(m.Name, receiver, m.Arguments, region);
-                }
-
+                case MethodCallNode method:
+                    return InferMethodCall(method, region);
                 case PipeNode pipe:
-                {
-                    TypeShape left = Infer(pipe.Left, region);
-                    switch (pipe.Right)
-                    {
-                        case CallNode call when call.Callee is IdentifierNode id:
-                            if (FunctionNamed(id.Name, region.Source.ToSource(id.Span.Start)) is Symbol piped)
-                            {
-                                return piped.ReturnShape;
-                            }
-                            return InferMethod(id.Name, left, call.Arguments, region);
-                        case CommandCallNode command:
-                            return InferCommand(command, region, reference: false);
-                        default:
-                            return TypeShape.Unknown;
-                    }
-                }
-
+                    return InferPipe(pipe, region);
                 case UnaryNode unary:
-                    if (unary.Operator == "-" && result.DeclaredMethod(Infer(unary.Operand, region), CodeParser.NegateKey) is Symbol negate
-                        && negate.DeclaringElement?.GetAttribute("operator") != null)
-                    {
-                        return negate.ReturnShape; // operator -(): Point
-                    }
-                    if (unary.Operator == "-" && NativeNegation(Infer(unary.Operand, region)) is NativeOperatorInfo negation)
-                    {
-                        return ShapeOfTypeName(negation.Result); // -1h is a duration
-                    }
-                    return unary.Operator == "not" ? new TypeShape(KType.Bool) : new TypeShape(KType.Number);
-
+                    return InferUnary(unary, region);
                 case ChainNode:
                     return new TypeShape(KType.Bool);
-
                 case BinaryNode binary:
-                    switch (binary.Operator)
-                    {
-                        case "==": case "!=": case "===": case "!==": case "<": case "<=": case ">": case ">=":
-                        case "and": case "or":
-                            return new TypeShape(KType.Bool);
-                        case "??":
-                        {
-                            TypeShape l = Infer(binary.Left, region);
-                            return l.Type == KType.Any || l.Type == KType.Null ? Infer(binary.Right, region) : l;
-                        }
-                    }
-                    {
-                        // Each side once: a long chain of + would otherwise be inferred again and again.
-                        TypeShape l = Infer(binary.Left, region);
-                        TypeShape r = Infer(binary.Right, region);
-                        // operator +(other: Point): Point in a type: $a + $b gives what the left record's operator returns.
-                        if (result.DeclaredMethod(l, binary.Operator) is Symbol own && own.DeclaringElement?.GetAttribute("operator") != null)
-                        {
-                            return own.ReturnShape;
-                        }
-                        if (NativeBinary(binary.Operator, l, r) is NativeOperatorInfo native)
-                        {
-                            // 1h + 30m is a duration, @now() + 1h a date, 1h / 15m a number: as the native type declares.
-                            return ShapeOfTypeName(native.Result);
-                        }
-                        switch (binary.Operator)
-                        {
-                            case "in":
-                                return new TypeShape(KType.Bool);
-                            case "+" or "-" when l.Type == KType.Graph:
-                                // $roads + $ferries and $map - ['Leeds'] are graphs of the left side's kind.
-                                return l;
-                            case "+" or "-" when l.Type == KType.Set:
-                                // $mine + $yours and $colours - ['?'] are sets of the left side's items.
-                                return l.Declared ? new TypeShape(KType.Set) { Element = l.Element } : l;
-                            case "+":
-                                if (l.Type == KType.String || r.Type == KType.String)
-                                {
-                                    return new TypeShape(KType.String);
-                                }
-                                if (l.Type == KType.List)
-                                {
-                                    return l;
-                                }
-                                return l.Type == KType.Number && r.Type == KType.Number ? new TypeShape(KType.Number) : TypeShape.Unknown;
-                            case "-" when l.Type == KType.Date && r.Type == KType.Date:
-                                // $finish - $start is the time between them (Interpreter: a duration).
-                                return ShapeOfTypeName("duration");
-                            case "*" when l.Type == KType.String:
-                                // 'ab' * 3 repeats the text.
-                                return new TypeShape(KType.String);
-                            default:
-                                // dd-MM-yyyy is unquoted text, not a sum: a bare word in the arithmetic leaves the type unknown.
-                                return NativeTypes.IsNative(OperandType(l)) || NativeTypes.IsNative(OperandType(r)) || IsBareWord(binary.Left, region) || IsBareWord(binary.Right, region)
-                                    ? TypeShape.Unknown : new TypeShape(KType.Number);
-                        }
-                    }
+                    return InferBinary(binary, region);
+                default:
+                    return InferBranchResult(node, region);
+            }
+        }
 
+        private TypeShape InferLambda(LambdaNode lambda, ExpressionRegion region)
+        {
+            if (lambda.DotName == null) return new TypeShape(KType.Fn) { Arity = lambda.Parameters.Count };
+            // .red for NoteColor is that enum's value; .title in a method is the record's field.
+            if (!result.DotShapes.TryGetValue(lambda, out TypeShape dotShape)) return TypeShape.Unknown;
+            return dotShape ?? Infer(ExpressionParser.DotMethodCalls(lambda.Body), region);
+        }
+
+        private TypeShape InferBranchResult(ExprNode node, ExpressionRegion region)
+        {
+            switch (node)
+            {
                 case MatchNode match:
-                    return Analyzer.Unify(match.Arms.Select(a => Infer(a.Result, region)));
-
+                    return InferMatch(match, region);
                 case TryEachNode tryEach:
-                    // What the first item that fits gives back: a value of a type it names (a function's result isn't known here).
-                    return Analyzer.Unify(tryEach.Items.Select(item => Infer(item, region) is { Type: KType.Type, Instance: not null } made ? made.Instance : TypeShape.Unknown)
-                        .Concat(tryEach.Fallback != null ? new[] { Infer(tryEach.Fallback, region) } : Array.Empty<TypeShape>()));
-
+                    return InferTryEach(tryEach, region);
                 case ConditionalNode cond:
-                {
-                    // A side that throws never gives a value: $ok ? $value : throw "..." is $value's type.
-                    if (cond.WhenFalse is ThrowNode) return Infer(cond.WhenTrue, region);
-                    if (cond.WhenTrue is ThrowNode) return Infer(cond.WhenFalse, region);
-                    TypeShape a = Infer(cond.WhenTrue, region);
-                    TypeShape b = Infer(cond.WhenFalse, region);
-                    return a.Type == b.Type ? a : TypeShape.Unknown;
-                }
-
+                    return InferConditional(cond, region);
                 case FunctionBlockNode armBlock:
                     return BlockResult(armBlock, region);
 
@@ -483,6 +269,270 @@ namespace KScript.Language.Analysis
                 default:
                     return TypeShape.Unknown;
             }
+        }
+
+        private TypeShape InferCast(CastNode cast, ExpressionRegion region)
+        {
+            if (cast.TypeName != KType.Set)
+                return TypeNamed(cast.TypeName, region.Source.ToSource(cast.TypeSpan.Start)) ?? TypeShape.Unknown;
+
+            // $line->chars() as set: a set of what the list held.
+            TypeShape items = Infer(cast.Value, region);
+            return new TypeShape(KType.Set) { Element = items.Type is KType.List or KType.Set ? items.Element : null };
+        }
+
+        private static TypeShape InferLiteral(LiteralNode lit)
+        {
+            return new TypeShape(lit.Kind == LiteralKind.String ? StringBlock.ValueType(lit.FenceTag) : LiteralKinds.TypeName(lit.Kind))
+            {
+                // 'abc' is known not to be a number, so it has no ->round(): '42' does, as at run time.
+                NotNumber = lit.Kind == LiteralKind.String && lit.FenceTag == null && lit.Template == null && !KScript.Syntax.Text.NumberText.IsNumber(lit.Value),
+                Element = lit.Kind == LiteralKind.String && lit.Template == null && StringBlock.ValueType(lit.FenceTag) == KType.Csv ? CsvRow(lit.Value) : null,
+            };
+        }
+
+        private TypeShape InferList(ListNode list, ExpressionRegion region)
+        {
+            var shape = new TypeShape(KType.List);
+            if (list.Items.Count == 0) return shape;
+
+            var items = new List<TypeShape>(list.Items.Count);
+            foreach (ExprNode item in list.Items) items.Add(Infer(item, region));
+
+            TypeShape first = items[0];
+            if (first.RefinementBase != null)
+            {
+                shape.Element = Analyzer.Unify(items);
+            }
+            else if (first.Name != null && items.All(item => item.Name == first.Name && item.Type == first.Type))
+            {
+                // Records of one type keep their methods.
+                shape.Element = first;
+            }
+            else if (first.Type == KType.Map)
+            {
+                var merged = new TypeShape(KType.Map);
+                foreach (TypeShape item in items)
+                    foreach (KeyValuePair<string, FieldInfo> field in item.Fields)
+                        merged.Fields.TryAdd(field.Key, field.Value);
+                shape.Element = merged;
+            }
+            else
+            {
+                shape.Element = items.All(item => item.Type == first.Type) ? first : TypeShape.Unknown;
+            }
+            return shape;
+        }
+
+        private TypeShape InferMap(MapNode map, ExpressionRegion region)
+        {
+            TypeShape shape = new TypeShape(KType.Map);
+            // A computed key ({ [$name]: 1 }) isn't known until the map is made, so only written keys are fields.
+            foreach (MapEntryNode entry in map.Entries.Where(entry => entry.KeyExpr == null))
+            {
+                shape.Fields.TryAdd(entry.Key, new FieldInfo(entry.Key, Infer(entry.Value, region), region.Source.ToSource(entry.KeySpan)));
+            }
+            return shape;
+        }
+
+        private TypeShape InferCall(CallNode call, ExpressionRegion region)
+        {
+            if (call.Callee is not IdentifierNode name) return TypeShape.Unknown;
+            if (ErrorTypeNamed(name, region) is TypeShape errorType)
+                return errorType.Instance ?? BuiltInErrorValue(name.Name, call, region);
+            if (JobTypeNamed(name, region) is TypeShape jobType)
+                return jobType.Instance ?? new TypeShape(KType.Job) { Name = name.Name };
+            if (TypeSymbolNamed(name, region) is not Symbol made) return TypeShape.Unknown;
+
+            // Repo($data) makes a record (a list of them from a list); Size('small') and Age(7) check a value.
+            if (made.EnumValues != null) return new TypeShape(KType.String);
+            TypeShape instance = made.Shape.Instance;
+            if (instance == null) return TypeShape.Unknown;
+            ArgumentNode first = call.Arguments.FirstOrDefault(a => a.Name == null);
+            return first != null && Infer(first.Value, region).Type == KType.List && instance.Type == KType.Map && instance.RefinementBase == null
+                ? new TypeShape(KType.List) { Element = instance } : instance;
+        }
+
+        private TypeShape InferIdentifier(IdentifierNode id, ExpressionRegion region)
+        {
+            if (ErrorTypeNamed(id, region) is TypeShape errorType) return errorType;
+            if (TypeSymbolNamed(id, region) is Symbol named) return named.Shape;
+            return result.PatternLiteralTypes.TryGetValue(region.Source.ToSource(id.Span.Start), out Symbol literalType)
+                ? literalType.Shape.Instance : TypeShape.Unknown;
+        }
+
+        private TypeShape InferMember(MemberNode member, ExpressionRegion region)
+        {
+            if (member.Target is IdentifierNode owner)
+            {
+                int ownerAt = region.Source.ToSource(owner.Span.Start);
+                if (result.RootScope.Innermost(ownerAt).Lookup(owner.Name, ownerAt) is { EnumValues: List<string> values } enumSymbol
+                    && values.Contains(member.Name, StringComparer.Ordinal))
+                    return EnumMember(enumSymbol);
+            }
+
+            TypeShape target = Infer(member.Target, region);
+            if (target.Fields.TryGetValue(member.Name, out FieldInfo f)) return f.Shape;
+            // A field the value's type has: $response.status, $date.year.
+            return (catalog.GetField(target.Kind, member.Name) ?? catalog.GetField(target.Type, member.Name)) is ValueFieldInfo builtIn && builtIn.Type is not (null or KType.Any)
+                ? new TypeShape(builtIn.Type) { Declared = true }
+                : TypeShape.Unknown;
+        }
+
+        private TypeShape InferIndex(IndexNode index, ExpressionRegion region)
+        {
+            TypeShape target = Infer(index.Target, region);
+            if (target.Type == KType.List)
+            {
+                return target.Element ?? TypeShape.Unknown;
+            }
+            if (target.Type == KType.Map && index.Index is LiteralNode key && target.Fields.TryGetValue(key.Value, out FieldInfo f))
+            {
+                return f.Shape;
+            }
+            // $lines[$name] in a map whose values are all of one kind (from ->group_by()): one of those values.
+            if (target.Type == KType.Map && target.Fields.Count == 0 && target.Element != null)
+            {
+                return target.Element;
+            }
+            return TypeShape.Unknown;
+        }
+
+        private TypeShape InferMethodCall(MethodCallNode m, ExpressionRegion region)
+        {
+            TypeShape receiver = Infer(m.Target, region);
+            // ->map(fn(p) => $p.name) keeps the container and replaces its item type.
+            if (receiver.Type is KType.List or KType.Sequence && m.Name == "map" && m.Arguments.Count == 1 && m.Arguments[0].Value is LambdaNode lambda)
+            {
+                TypeShape item = LambdaResult(lambda, region);
+                return new TypeShape(receiver.Type) { Element = item.Type == KType.Any ? null : item };
+            }
+            // ->flat_map(fn(p) => $p->skip(1)) spreads each result list: a list of its items.
+            if (receiver.Type == KType.List && m.Name == "flat_map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode spread)
+            {
+                TypeShape each = LambdaResult(spread, region);
+                TypeShape item = each.Type == KType.List ? each.Element : each;
+                return item == null || item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
+            }
+            // A map's ->map(fn(value) => ...) keeps its keys; each value is whatever the function returns.
+            if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && m.Name == "map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode mapValues)
+            {
+                TypeShape value = LambdaResult(mapValues, region);
+                return value.Type == KType.Any ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = value };
+            }
+            return InferMethod(m.Name, receiver, m.Arguments, region);
+        }
+
+        private TypeShape InferPipe(PipeNode pipe, ExpressionRegion region)
+        {
+            TypeShape left = Infer(pipe.Left, region);
+            switch (pipe.Right)
+            {
+                case CallNode call when call.Callee is IdentifierNode id:
+                    if (FunctionNamed(id.Name, region.Source.ToSource(id.Span.Start)) is Symbol piped)
+                    {
+                        return piped.ReturnShape;
+                    }
+                    return InferMethod(id.Name, left, call.Arguments, region);
+                case CommandCallNode command:
+                    return InferCommand(command, region, reference: false);
+                default:
+                    return TypeShape.Unknown;
+            }
+        }
+
+        private TypeShape InferUnary(UnaryNode unary, ExpressionRegion region)
+        {
+            if (unary.Operator == "-" && result.DeclaredMethod(Infer(unary.Operand, region), CodeParser.NegateKey) is Symbol negate
+                && negate.DeclaringElement?.GetAttribute("operator") != null)
+            {
+                return negate.ReturnShape; // operator -(): Point
+            }
+            if (unary.Operator == "-" && NativeNegation(Infer(unary.Operand, region)) is NativeOperatorInfo negation)
+            {
+                return ShapeOfTypeName(negation.Result); // -1h is a duration
+            }
+            return unary.Operator == "not" ? new TypeShape(KType.Bool) : new TypeShape(KType.Number);
+        }
+
+        private TypeShape InferBinary(BinaryNode binary, ExpressionRegion region)
+        {
+            if (binary.Operator is "==" or "!=" or "===" or "!==" or "<" or "<=" or ">" or ">=" or "and" or "or")
+                return new TypeShape(KType.Bool);
+
+            // Each side once, even in a long chain of additions.
+            TypeShape left = Infer(binary.Left, region);
+            if (binary.Operator == "??")
+                return left.Type == KType.Any || left.Type == KType.Null ? Infer(binary.Right, region) : left;
+            TypeShape right = Infer(binary.Right, region);
+            // operator +(other: Point): Point in a type: $a + $b gives what the left record's operator returns.
+            if (result.DeclaredMethod(left, binary.Operator) is Symbol own && own.DeclaringElement?.GetAttribute("operator") != null)
+            {
+                return own.ReturnShape;
+            }
+            if (NativeBinary(binary.Operator, left, right) is NativeOperatorInfo native)
+            {
+                // 1h + 30m is a duration, @now() + 1h a date, 1h / 15m a number: as the native type declares.
+                return ShapeOfTypeName(native.Result);
+            }
+            return InferBuiltInBinary(binary, left, right, region);
+        }
+
+        private TypeShape InferBuiltInBinary(BinaryNode binary, TypeShape l, TypeShape r, ExpressionRegion region)
+        {
+            switch (binary.Operator)
+            {
+                case "in":
+                    return new TypeShape(KType.Bool);
+                case "+" or "-" when l.Type == KType.Graph:
+                    // $roads + $ferries and $map - ['Leeds'] are graphs of the left side's kind.
+                    return l;
+                case "+" or "-" when l.Type == KType.Set:
+                    // $mine + $yours and $colours - ['?'] are sets of the left side's items.
+                    return l.Declared ? new TypeShape(KType.Set) { Element = l.Element } : l;
+                case "+":
+                    if (l.Type == KType.String || r.Type == KType.String)
+                    {
+                        return new TypeShape(KType.String);
+                    }
+                    if (l.Type == KType.List)
+                    {
+                        return l;
+                    }
+                    return l.Type == KType.Number && r.Type == KType.Number ? new TypeShape(KType.Number) : TypeShape.Unknown;
+                case "-" when l.Type == KType.Date && r.Type == KType.Date:
+                    // $finish - $start is the time between them (Interpreter: a duration).
+                    return ShapeOfTypeName("duration");
+                case "*" when l.Type == KType.String:
+                    // 'ab' * 3 repeats the text.
+                    return new TypeShape(KType.String);
+                default:
+                    // dd-MM-yyyy is unquoted text, not a sum: a bare word in the arithmetic leaves the type unknown.
+                    return NativeTypes.IsNative(OperandType(l)) || NativeTypes.IsNative(OperandType(r)) || IsBareWord(binary.Left, region) || IsBareWord(binary.Right, region)
+                        ? TypeShape.Unknown : new TypeShape(KType.Number);
+            }
+        }
+
+        private TypeShape InferMatch(MatchNode match, ExpressionRegion region)
+        {
+            return Analyzer.Unify(match.Arms.Select(a => Infer(a.Result, region)));
+        }
+
+        private TypeShape InferTryEach(TryEachNode tryEach, ExpressionRegion region)
+        {
+            // What the first item that fits gives back: a value of a type it names (a function's result isn't known here).
+            return Analyzer.Unify(tryEach.Items.Select(item => Infer(item, region) is { Type: KType.Type, Instance: not null } made ? made.Instance : TypeShape.Unknown)
+                .Concat(tryEach.Fallback != null ? new[] { Infer(tryEach.Fallback, region) } : Array.Empty<TypeShape>()));
+        }
+
+        private TypeShape InferConditional(ConditionalNode cond, ExpressionRegion region)
+        {
+            // A side that throws never gives a value: $ok ? $value : throw "..." is $value's type.
+            if (cond.WhenFalse is ThrowNode) return Infer(cond.WhenTrue, region);
+            if (cond.WhenTrue is ThrowNode) return Infer(cond.WhenFalse, region);
+            TypeShape a = Infer(cond.WhenTrue, region);
+            TypeShape b = Infer(cond.WhenFalse, region);
+            return a.Type == b.Type ? a : TypeShape.Unknown;
         }
 
         /// <summary>
@@ -919,6 +969,20 @@ namespace KScript.Language.Analysis
             ExprNode maskArgument = args.FirstOrDefault(a => a.Name == "mask")?.Value
                 ?? (args.Count > 0 && args[0].Name == null && args[0].Value is not IdentifierNode { Name: "square" or "rectangle" or "line" or "circle" or "rotated" } ? args[0].Value : null);
             List<MaskDeclaration> masks = MasksNamed(maskArgument, region);
+            TypeShape spot = ShapePoint(receiver, maskArgument, masks);
+            var match = new TypeShape(KType.Map);
+            // Its kinds, once every mask is known: each mask's name and each built-in shape written.
+            bool masksKnown = maskArgument == null || (maskArgument is ListNode all ? all.Items.Count : maskArgument is IdentifierNode ? 1 : -1) == masks.Count;
+            List<string> kinds = masks.Select(m => m.Type.GetAttributeValue("name")?.Trim())
+                .Concat(args.Where(a => a.Name == null).Select(a => a.Value).OfType<IdentifierNode>().Select(i => i.Name).Where(n => n is "square" or "rectangle" or "line" or "circle"))
+                .Where(n => n != null).Distinct().ToList();
+            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String) { ValueChoices = masksKnown && kinds.Count > 0 ? kinds : null }, null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
+            match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
+            return new TypeShape(KType.List) { Element = match };
+        }
+
+        private TypeShape ShapePoint(TypeShape receiver, ExprNode maskArgument, List<MaskDeclaration> masks)
+        {
             TypeShape cell = receiver.Type == KType.String ? new TypeShape(KType.String) : receiver.Element;
             int depth = 1;
             while (cell?.Type == KType.List && depth < 3)
@@ -944,15 +1008,7 @@ namespace KScript.Language.Analysis
                 spot.Fields["value"] = new FieldInfo("value", cell ?? TypeShape.Unknown, null);
                 if (maskArgument != null) spot.Fields["symbol"] = new FieldInfo("symbol", new TypeShape(KType.String), null, "The character of the mask's layout drawn over this cell.");
             }
-            var match = new TypeShape(KType.Map);
-            // Its kinds, once every mask is known: each mask's name and each built-in shape written.
-            bool masksKnown = maskArgument == null || (maskArgument is ListNode all ? all.Items.Count : maskArgument is IdentifierNode ? 1 : -1) == masks.Count;
-            List<string> kinds = masks.Select(m => m.Type.GetAttributeValue("name")?.Trim())
-                .Concat(args.Where(a => a.Name == null).Select(a => a.Value).OfType<IdentifierNode>().Select(i => i.Name).Where(n => n is "square" or "rectangle" or "line" or "circle"))
-                .Where(n => n != null).Distinct().ToList();
-            match.Fields["kind"] = new FieldInfo("kind", new TypeShape(KType.String) { ValueChoices = masksKnown && kinds.Count > 0 ? kinds : null }, null, "Which shape it is: square, rectangle, line or circle, or the mask's type name.");
-            match.Fields["points"] = new FieldInfo("points", new TypeShape(KType.List) { Element = spot ?? TypeShape.Unknown }, null, "Its points in reading order.");
-            return new TypeShape(KType.List) { Element = match };
+            return spot;
         }
 
         /// <summary>The masks a ->shapes() argument names (Tree, or [Block, Ell]) that are declared where the editor can read them.</summary>
@@ -1011,78 +1067,86 @@ namespace KScript.Language.Analysis
             }
             if (receiver.Type == KType.List)
             {
-                if (name == "pluck" && args.Count == 1) return PluckedShape(receiver.Element, args[0].Value);
-                if (name == "only" && args.Count == 1)
-                {
-                    string elementType = args[0].Value switch
-                    {
-                        IdentifierNode id => id.Name,
-                        LiteralNode { Kind: LiteralKind.String } text => text.Value,
-                        _ => null,
-                    };
-                    if (KScript.Runtime.ListFilters.IsTypeName(elementType))
-                    {
-                        TypeShape element = TypeNamed(elementType, region.Source.ToSource(args[0].Value.Span.Start)) ?? new TypeShape(elementType);
-                        return new TypeShape(KType.List) { Element = receiver.Element?.Type == element.Type ? receiver.Element : element };
-                    }
-                }
-                // ->cells() on a list of lists: every row or column has the rows' shape, one row or column is a row, and
-                // a row and a column together are one cell. $grid->cells(row: 0, column: 2) is a string.
-                if (name == "cells")
-                {
-                    bool row = args.Any(a => a.Name == "row"), column = args.Any(a => a.Name == "column");
-                    TypeShape grid = receiver.RefinementBase ?? receiver;
-                    if (row && column) return grid.Element?.Element ?? TypeShape.Unknown;
-                    if (row || column) return grid.Element ?? new TypeShape(KType.List);
-                    return grid;
-                }
-                if (SameShapeListMethods.Contains(name))
-                {
-                    return receiver.RefinementBase ?? receiver;
-                }
-                if (ListOfListMethods.Contains(name))
-                {
-                    return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver, Picks = name is "combinations" or "permutations" ? PickSize(args) : 0 };
-                }
-                // ->group_by(fn) is a map from fn's result to lists of the items: its values are lists like the receiver.
-                if (name == "group_by")
-                {
-                    return new TypeShape(KType.Map) { Element = ItemsOf(receiver) };
-                }
-                // ->to_map(fn) keys each item by fn's result: its values are the items.
-                if (name == "to_map")
-                {
-                    return receiver.Element == null ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = receiver.Element };
-                }
-                // ->partition(fn) is [matching, remaining]: two lists like the receiver.
-                if (name == "partition")
-                {
-                    return new TypeShape(KType.List) { Element = ItemsOf(receiver) };
-                }
-                // $grid->positions_of('#') is a list of points: { row, column }.
-                if (name == "positions_of")
-                {
-                    var point = new TypeShape(KType.Map);
-                    point.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
-                    point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
-                    return new TypeShape(KType.List) { Element = point };
-                }
-                if (ItemListMethods.Contains(name))
-                {
-                    return receiver.Element ?? TypeShape.Unknown;
-                }
+                if (InferListOperation(name, receiver, args, region) is TypeShape listResultShape) return listResultShape;
             }
 
-            // A map whose values are all of one kind (->group_by()'s lists): ->values() lists them, ->get() gives one,
-            // and the methods that keep a map's values (->filter(), ->sort(), ->set()) keep its kind.
-            // A map's keys are text, whatever its values are.
-            if (receiver.Type == KType.Map && name == "keys") return new TypeShape(KType.List) { Element = new TypeShape(KType.String) };
-            if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && receiver.Element is TypeShape mapValue)
+            if (InferContainerOperation(name, receiver) is TypeShape containerResult) return containerResult;
+            return InferCatalogMethod(name, receiver, args, region);
+        }
+
+        private TypeShape InferListProjection(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            if (name == "pluck" && args.Count == 1) return PluckedShape(receiver.Element, args[0].Value);
+            if (name == "only" && args.Count == 1)
             {
-                if (name == "values") return new TypeShape(KType.List) { Element = mapValue };
-                if (name == "get") return mapValue;
-                if (SameShapeMapMethods.Contains(name)) return receiver;
+                string elementType = args[0].Value switch
+                {
+                    IdentifierNode id => id.Name,
+                    LiteralNode { Kind: LiteralKind.String } text => text.Value,
+                    _ => null,
+                };
+                if (KScript.Runtime.ListFilters.IsTypeName(elementType))
+                {
+                    TypeShape element = TypeNamed(elementType, region.Source.ToSource(args[0].Value.Span.Start)) ?? new TypeShape(elementType);
+                    return new TypeShape(KType.List) { Element = receiver.Element?.Type == element.Type ? receiver.Element : element };
+                }
             }
+            // ->cells() on a list of lists: every row or column has the rows' shape, one row or column is a row, and
+            // a row and a column together are one cell. $grid->cells(row: 0, column: 2) is a string.
+            if (name == "cells")
+            {
+                bool row = args.Any(a => a.Name == "row"), column = args.Any(a => a.Name == "column");
+                TypeShape grid = receiver.RefinementBase ?? receiver;
+                if (row && column) return grid.Element?.Element ?? TypeShape.Unknown;
+                if (row || column) return grid.Element ?? new TypeShape(KType.List);
+                return grid;
+            }
+            return null;
+        }
+
+        private TypeShape InferListOperation(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
+            if (InferListProjection(name, receiver, args, region) is TypeShape projection) return projection;
+            if (SameShapeListMethods.Contains(name))
+            {
+                return receiver.RefinementBase ?? receiver;
+            }
+            if (ListOfListMethods.Contains(name))
+            {
+                return new TypeShape(KType.List) { Element = receiver.RefinementBase ?? receiver, Picks = name is "combinations" or "permutations" ? PickSize(args) : 0 };
+            }
+            // ->group_by(fn) is a map from fn's result to lists of the items: its values are lists like the receiver.
+            if (name == "group_by")
+            {
+                return new TypeShape(KType.Map) { Element = ItemsOf(receiver) };
+            }
+            // ->to_map(fn) keys each item by fn's result: its values are the items.
+            if (name == "to_map")
+            {
+                return receiver.Element == null ? new TypeShape(KType.Map) : new TypeShape(KType.Map) { Element = receiver.Element };
+            }
+            // ->partition(fn) is [matching, remaining]: two lists like the receiver.
+            if (name == "partition")
+            {
+                return new TypeShape(KType.List) { Element = ItemsOf(receiver) };
+            }
+            // $grid->positions_of('#') is a list of points: { row, column }.
+            if (name == "positions_of")
+            {
+                var point = new TypeShape(KType.Map);
+                point.Fields["row"] = new FieldInfo("row", new TypeShape(KType.Number), null);
+                point.Fields["column"] = new FieldInfo("column", new TypeShape(KType.Number), null);
+                return new TypeShape(KType.List) { Element = point };
+            }
+            if (ItemListMethods.Contains(name))
+            {
+                return receiver.Element ?? TypeShape.Unknown;
+            }
+            return null;
+        }
+
+        private TypeShape InferGraphMethod(string name, TypeShape receiver)
+        {
             if (receiver.Type == KType.Graph && catalog.GetMethods(name, KType.Graph, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Graph) is CallableInfo graphMethod)
             {
                 // A graph's methods keep its nodes' shape: ->add() and ->only() give the same kind of graph, and
@@ -1095,6 +1159,22 @@ namespace KScript.Language.Analysis
                 if (name == "edges") return new TypeShape(KType.List) { Element = GraphEdgeShape(receiver) };
                 if (name == "groups") return new TypeShape(KType.List) { Element = new TypeShape(KType.List) { Element = receiver.Element } };
             }
+            return null;
+        }
+
+        private TypeShape InferContainerOperation(string name, TypeShape receiver)
+        {
+            // A map whose values are all of one kind (->group_by()'s lists): ->values() lists them, ->get() gives one,
+            // and the methods that keep a map's values (->filter(), ->sort(), ->set()) keep its kind.
+            // A map's keys are text, whatever its values are.
+            if (receiver.Type == KType.Map && name == "keys") return new TypeShape(KType.List) { Element = new TypeShape(KType.String) };
+            if (receiver.Type == KType.Map && receiver.Fields.Count == 0 && receiver.Element is TypeShape mapValue)
+            {
+                if (name == "values") return new TypeShape(KType.List) { Element = mapValue };
+                if (name == "get") return mapValue;
+                if (SameShapeMapMethods.Contains(name)) return receiver;
+            }
+            if (InferGraphMethod(name, receiver) is TypeShape graphResult) return graphResult;
             if (receiver.Type == KType.Set && catalog.GetMethods(name, KType.Set, receiver.Facts).FirstOrDefault(m => m.ReceiverType == KType.Set) is CallableInfo setMethod)
             {
                 // A set's methods keep its items' shape: ->filter() and ->add() give the same kind of set, ->sort() a
@@ -1103,6 +1183,11 @@ namespace KScript.Language.Analysis
                 if (setMethod.ReturnType == KType.List) return new TypeShape(KType.List) { Element = receiver.Element };
                 if (setMethod.ReturnType == KType.Any && name is "find" or "max" or "min") return receiver.Element ?? TypeShape.Unknown;
             }
+            return null;
+        }
+
+        private TypeShape InferCatalogMethod(string name, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
             string type = ReceiverType(name, receiver);
             List<CallableInfo> methods = catalog.GetMethods(name, type, receiver.Facts).Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             if (receiver == TypeShape.ExplicitAny)
@@ -1143,7 +1228,7 @@ namespace KScript.Language.Analysis
             return method != null ? MethodResult(method, receiver, args) : TypeShape.Unknown;
         }
 
-    
+
         /// <summary>A type without its [] parts: Repo for Repo[][].</summary>
         internal static string ItemBase(string type)
         {

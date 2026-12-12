@@ -9,6 +9,9 @@ namespace KScript.Syntax.Markup
     {
         #region Reading
 
+        /// <summary>The bracket <see cref="ReadExpression"/> keeps for the <c>{</c> that holds a match expression's arms.</summary>
+        private const char MatchArms = 'm';
+
         /// <summary>
         /// Reads an expression as raw text, keeping brackets and strings balanced. A new line ends it unless a bracket
         /// is open, the line ends with an operator, or the next line starts with one (such as |>).
@@ -16,9 +19,6 @@ namespace KScript.Syntax.Markup
         /// <param name="arrowEnds">An if's condition: a statement starting after the whole condition ends it
         /// (<c>if $done return</c>, see <see cref="OneLineStatementStartsHere"/>), and so does a <c>=&gt;</c> outside
         /// brackets, the retired spelling, unless it belongs to <c>fn(x) =&gt;</c> or <c>catch =&gt;</c>.</param>
-        /// <summary>The bracket <see cref="ReadExpression"/> keeps for the <c>{</c> that holds a match expression's arms.</summary>
-        private const char MatchArms = 'm';
-
         private (int Start, int End) ReadExpression(Stop stop, bool plainRuleList = false, bool recoverModelList = false, string beforeWord = null, bool arrowEnds = false)
         {
             SkipSpaces();
@@ -27,148 +27,33 @@ namespace KScript.Syntax.Markup
             while (pos < text.Length)
             {
                 char c = text[pos];
-                if (c == '\'' || c == '"')
+                if (c == '/')
                 {
-                    SkipQuoted(c);
+                    var slash = ReadExpressionSlash(start, brackets.Count == 0);
+                    if (slash == Slash.Boundary) break;
+                    if (slash == Slash.Consumed) continue;
+                }
+                else if (SkipExpressionValue(c, start)) continue;
+
+                if (c is '(' or '[' or '{')
+                {
+                    if (c == '{' && brackets.Count == 0 && stop == Stop.Header) break;
+                    OpenExpressionBracket(c, start, brackets);
                     continue;
                 }
-                if (c == 'f' && FunctionBlockAhead() is (int paramsStart, int paramsEnd, int open))
+                if (c is ')' or ']' or '}')
                 {
-                    // fn(n) { statements }: the block is read as statements, and the expression goes on after its }.
-                    ParseFunctionBlock(paramsStart, paramsEnd, open);
+                    if (CloseExpressionBracket(c, brackets, recoverModelList, stop)) break;
                     continue;
-                }
-                if (c == '`' && StringBlock.Read(text, pos) is StringBlock block)
-                {
-                    // A ``` block: its lines are its own; the expression lexer reads it as a string.
-                    pos = block.End;
-                    continue;
-                }
-                if (c == '/' && Peek(1) == '/' && brackets.Count == 0 && !Lexer.AfterUrlScheme(text, pos))
-                {
-                    // A comment ends the statement, unless the next line of code carries it on (->, |>, ...):
-                    // then it is a note between the steps of a chain, and the expression lexer skips it.
-                    int eol = text.IndexOf('\n', pos);
-                    if (pos > start && eol >= 0 && ContinuesBefore(eol + 1))
-                    {
-                        pos = eol;
-                        continue;
-                    }
-                    break;
-                }
-                if (c is '.' or '~' && RegexCanStart(start) && Lexer.FilePathEnd(text, pos, text.Length) is int fileEnd && fileEnd > 0)
-                {
-                    // A file path literal (./data/{ $day }.txt): its braces are its own, and its // is never a comment.
-                    pos = fileEnd;
-                    continue;
-                }
-                if (c == '/' && RegexCanStart(start) && Lexer.SlashPathLiteralEnd(text, pos, text.Length) is int pathEnd && pathEnd > 0)
-                {
-                    // A slash path literal (/people/{id}): its braces are its own, and /team, ... isn't a regex.
-                    pos = pathEnd;
-                    continue;
-                }
-                if (c == '/' && Peek(1) != '/' && Peek(1) != '*' && RegexCanStart(start) && SkipRegex())
-                {
-                    // A regex literal: its brackets and quotes are its own.
-                    continue;
-                }
-                if (c == '/' && Peek(1) == '*')
-                {
-                    // At the end of a statement it is a comment of its own (kept after the statement); inside an
-                    // expression, or after an operator that continues on the next line (x = 1 + /* tax */), it stays
-                    // there, and the expression lexer skips it. A new line inside doesn't end it.
-                    if (brackets.Count == 0 && TrailingCommentAt(pos) && !ContinuesAfter(start, pos))
-                    {
-                        break;
-                    }
-                    int close = text.IndexOf("*/", pos + 2, StringComparison.Ordinal);
-                    pos = close < 0 ? text.Length : close + 2;
-                    continue;
-                }
-                if (c == '/' && Peek(1) == '/' && !Lexer.AfterUrlScheme(text, pos))
-                {
-                    // Inside brackets: a comment to the end of the line, skipped by the expression lexer too.
-                    while (pos < text.Length && text[pos] != '\n')
-                    {
-                        pos++;
-                    }
-                    continue;
-                }
-                if (c == '(' || c == '[' || c == '{')
-                {
-                    if (c == '{' && brackets.Count == 0 && stop == Stop.Header)
-                    {
-                        break;
-                    }
-                    if (c == '{' && brackets.Count > 0 && brackets.Peek() == MatchArms && BlockFunctions.OpensArmBody(text, pos))
-                    {
-                        // _ => { statements }: a match arm's block is read as statements, as a fn block is.
-                        ParseFunctionBlock(pos, pos, pos);
-                        continue;
-                    }
-                    brackets.Push(c == '{' && BlockFunctions.OpensMatchArms(text, start, pos) ? MatchArms : c);
-                    pos++;
-                    continue;
-                }
-                if (c == ')' || c == ']' || c == '}')
-                {
-                    if (brackets.Count == 0 || (recoverModelList && c == ')' && brackets.Peek() == '['))
-                    {
-                        break;
-                    }
-                    brackets.Pop();
-                    pos++;
-                    if (stop == Stop.Map && brackets.Count == 0) break;
-                    continue;
-                }
-                // In an unfinished model list, leave the next named option for the header parser.
-                // Without this boundary, a missing ] can absorb a custom key and the whole model body.
-                if (c == ',' && recoverModelList && brackets.TryPeek(out char opener) && opener == '[' && NamedOptionAfterComma())
-                {
-                    break;
                 }
                 if (brackets.Count == 0)
                 {
-                    if (beforeWord != null && pos > start && char.IsWhiteSpace(text[pos - 1]) && c == beforeWord[0] && PeekName() == beforeWord
-                        && (beforeWord != "catch" || !ExpressionParser.StartsArrowCatch(text, pos))) break;
-                    if (c == ';' && stop is Stop.Line or Stop.Rule or Stop.Header or Stop.Arm)
-                    {
-                        break;
-                    }
-                    if (c == '=' && Peek(1) == '>' && (stop == Stop.Arm || arrowEnds && !ArrowBelongsToExpression(start)))
-                    {
-                        break;
-                    }
-                    if (arrowEnds && OneLineStatementStartsHere(start))
-                    {
-                        // if $tie == null break: the condition is whole and a statement starts after it.
-                        break;
-                    }
-                    if (c == ',' && stop == Stop.Line && inArm)
-                    {
-                        // 1 => echo 'one', 2 => echo 'two': a comma ends an arm's statement.
-                        break;
-                    }
-                    if (c == ',' && (stop == Stop.Argument || stop == Stop.Rule && (!plainRuleList || !RuleValueFollowsComma())))
-                    {
-                        break;
-                    }
-                    if (c == '\n' || c == '\r')
-                    {
-                        if (stop is Stop.Line or Stop.Rule && pos > start && ContinuesAfter(start, pos) && !ContinuesBefore(pos) && StatementStartsAfter(pos))
-                        {
-                            // k = 5 + and then a new statement: the value was left unfinished. Stop here, so the
-                            // problem is reported on this line and not on the correct line after it.
-                            break;
-                        }
-                        if (stop is Stop.Argument or Stop.Group || ContinuesAfter(start, pos) || ContinuesBefore(pos))
-                        {
-                            pos++;
-                            continue;
-                        }
-                        break;
-                    }
+                    if (EndsExpression(c, start, stop, plainRuleList, beforeWord, arrowEnds)) break;
+                }
+                else if (c == ',' && recoverModelList && brackets.Peek() == '[' && NamedOptionAfterComma())
+                {
+                    // Leave the next named option for the header parser when a model list is missing its ].
+                    break;
                 }
                 pos++;
             }
@@ -184,6 +69,127 @@ namespace KScript.Syntax.Markup
                 end--;
             }
             return (start, end);
+        }
+
+        // True when the delimiter ends the expression. Leave unmatched delimiters for the enclosing parser.
+        private bool CloseExpressionBracket(char c, Stack<char> brackets, bool recoverModelList, Stop stop)
+        {
+            if (brackets.Count == 0 || (recoverModelList && c == ')' && brackets.Peek() == '[')) return true;
+            brackets.Pop();
+            pos++;
+            return stop == Stop.Map && brackets.Count == 0;
+        }
+
+        private bool SkipExpressionValue(char c, int start)
+        {
+            if (c == '\'' || c == '"')
+            {
+                SkipQuoted(c);
+                return true;
+            }
+            if (c == 'f' && FunctionBlockAhead() is (int paramsStart, int paramsEnd, int open))
+            {
+                // fn(n) { statements }: the block is read as statements, and the expression goes on after its }.
+                ParseFunctionBlock(paramsStart, paramsEnd, open);
+                return true;
+            }
+            if (c == '`' && StringBlock.Read(text, pos) is StringBlock block)
+            {
+                // A ``` block: its lines are its own; the expression lexer reads it as a string.
+                pos = block.End;
+                return true;
+            }
+            if (c is '.' or '~' && RegexCanStart(start) && Lexer.FilePathEnd(text, pos, text.Length) is int fileEnd && fileEnd > 0)
+            {
+                // A file path literal (./data/{ $day }.txt): its braces are its own, and its // is never a comment.
+                pos = fileEnd;
+                return true;
+            }
+            return false;
+        }
+
+        private enum Slash { Operator, Consumed, Boundary }
+
+        private Slash ReadExpressionSlash(int start, bool topLevel)
+        {
+            if (topLevel && Peek(1) == '/' && !Lexer.AfterUrlScheme(text, pos))
+            {
+                // A line comment ends the statement unless the next line carries on the chain.
+                int eol = text.IndexOf('\n', pos);
+                if (pos <= start || eol < 0 || !ContinuesBefore(eol + 1)) return Slash.Boundary;
+                pos = eol;
+                return Slash.Consumed;
+            }
+            if (SkipPathOrRegex(start)) return Slash.Consumed;
+            if (Peek(1) == '*')
+            {
+                // A trailing comment belongs to the statement unless an operator precedes it.
+                if (topLevel && TrailingCommentAt(pos) && !ContinuesAfter(start, pos)) return Slash.Boundary;
+                int close = text.IndexOf("*/", pos + 2, StringComparison.Ordinal);
+                pos = close < 0 ? text.Length : close + 2;
+                return Slash.Consumed;
+            }
+            if (Peek(1) == '/' && !Lexer.AfterUrlScheme(text, pos))
+            {
+                // Inside brackets the lexer also skips the comment to the end of the line.
+                while (pos < text.Length && text[pos] != '\n') pos++;
+                return Slash.Consumed;
+            }
+            return Slash.Operator;
+        }
+
+        private bool SkipPathOrRegex(int start)
+        {
+            if (RegexCanStart(start) && Lexer.SlashPathLiteralEnd(text, pos, text.Length) is int pathEnd && pathEnd > 0)
+            {
+                // A slash path literal (/people/{id}): its braces are its own, and /team, ... isn't a regex.
+                pos = pathEnd;
+                return true;
+            }
+            // A regex literal: its brackets and quotes are its own.
+            return Peek(1) != '/' && Peek(1) != '*' && RegexCanStart(start) && SkipRegex();
+        }
+
+        private void OpenExpressionBracket(char c, int start, Stack<char> brackets)
+        {
+            if (c == '{' && brackets.Count > 0 && brackets.Peek() == MatchArms && BlockFunctions.OpensArmBody(text, pos))
+            {
+                // _ => { statements }: a match arm's block is read as statements, as a fn block is.
+                ParseFunctionBlock(pos, pos, pos);
+                return;
+            }
+            brackets.Push(c == '{' && BlockFunctions.OpensMatchArms(text, start, pos) ? MatchArms : c);
+            pos++;
+        }
+
+        private bool EndsExpression(char c, int start, Stop stop, bool plainRuleList, string beforeWord, bool arrowEnds)
+        {
+            if (beforeWord != null && pos > start && char.IsWhiteSpace(text[pos - 1]) && c == beforeWord[0] && PeekName() == beforeWord
+                && (beforeWord != "catch" || !ExpressionParser.StartsArrowCatch(text, pos))) return true;
+            if (c == ';' && stop is Stop.Line or Stop.Rule or Stop.Header or Stop.Arm) return true;
+            if (c == '=' && Peek(1) == '>' && (stop == Stop.Arm || arrowEnds && !ArrowBelongsToExpression(start))) return true;
+            // if $tie == null break: the condition is whole and a statement starts after it.
+            if (arrowEnds && OneLineStatementStartsHere(start)) return true;
+            if (c == ',') return CommaEndsExpression(stop, plainRuleList);
+            if (c is '\n' or '\r') return NewlineEndsExpression(start, stop);
+            return false;
+        }
+
+        private bool CommaEndsExpression(Stop stop, bool plainRuleList)
+        {
+            // 1 => echo 'one', 2 => echo 'two': a comma ends an arm's statement.
+            if (stop == Stop.Line && inArm) return true;
+            return stop == Stop.Argument || stop == Stop.Rule && (!plainRuleList || !RuleValueFollowsComma());
+        }
+
+        private bool NewlineEndsExpression(int start, Stop stop)
+        {
+            if (stop is Stop.Line or Stop.Rule && pos > start && ContinuesAfter(start, pos) && !ContinuesBefore(pos) && StatementStartsAfter(pos))
+            {
+                // k = 5 + and then a new statement: report the unfinished value on this line.
+                return true;
+            }
+            return !(stop is Stop.Argument or Stop.Group || ContinuesAfter(start, pos) || ContinuesBefore(pos));
         }
 
         /// <summary>
@@ -254,9 +260,7 @@ namespace KScript.Syntax.Markup
         /// </summary>
         private (int ParamsStart, int ParamsEnd, int Open)? FunctionBlockAhead()
         {
-            if (pos + 2 >= text.Length || text[pos + 1] != 'n' || Lexer.IsIdentChar(text[pos + 2])) return null;
-            // Not part of a longer name, $fn, .fn, @fn or ->fn.
-            if (pos > 0 && (Lexer.IsIdentChar(text[pos - 1]) || text[pos - 1] is '$' or '.' or '@' || pos > 1 && text[pos - 2] == '-' && text[pos - 1] == '>')) return null;
+            if (!IsFunctionKeyword()) return null;
             int p = pos + 2;
             while (p < text.Length && text[p] is ' ' or '\t') p++;
             if (p >= text.Length || text[p] != '(') return null;
@@ -276,6 +280,14 @@ namespace KScript.Syntax.Markup
             while (paramsStart < paramsEnd && char.IsWhiteSpace(text[paramsStart])) paramsStart++;
             while (paramsEnd > paramsStart && char.IsWhiteSpace(text[paramsEnd - 1])) paramsEnd--;
             return (paramsStart, paramsEnd, p);
+        }
+
+        private bool IsFunctionKeyword()
+        {
+            if (pos + 2 >= text.Length || text[pos + 1] != 'n' || Lexer.IsIdentChar(text[pos + 2])) return false;
+            // Not part of a longer name, $fn, .fn, @fn or ->fn.
+            if (pos > 0 && (Lexer.IsIdentChar(text[pos - 1]) || text[pos - 1] is '$' or '.' or '@' || pos > 1 && text[pos - 2] == '-' && text[pos - 1] == '>')) return false;
+            return true;
         }
 
         /// <summary>

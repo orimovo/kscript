@@ -449,6 +449,12 @@ namespace KScript.Language.Analysis
                 return true;
             }
 
+            CheckDeclaredErrorFields(call, id, region, symbol, callSpan);
+            return true;
+        }
+
+        private void CheckDeclaredErrorFields(CallNode call, IdentifierNode id, ExpressionRegion region, Symbol symbol, TextSpan callSpan)
+        {
             DeclaredError error = declaredErrors.TryGetValue(id.Name, out DeclaredError d) && d.Symbol == symbol ? d : null;
             List<string> fields = symbol.Shape.Instance.Fields.Keys.Where(f => !BaseErrorFields.Contains(f)).ToList();
             foreach (ArgumentNode arg in call.Arguments.Where(a => a.Name != null && a.Name != "message" && a.Name != "cause"))
@@ -472,7 +478,6 @@ namespace KScript.Language.Analysis
                         $"{id.Name}() needs {string.Join(" and ", missing)}: {id.Name}({string.Join(", ", missing.Select(m => m + ": ..."))}).");
                 }
             }
-            return true;
         }
 
         /// <summary>A bare error type name in an expression (<c>$err->is(NotFound)</c>) is the type, not a word.</summary>

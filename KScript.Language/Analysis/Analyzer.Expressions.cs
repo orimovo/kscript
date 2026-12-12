@@ -550,55 +550,8 @@ namespace KScript.Language.Analysis
             argumentTexts.UnionWith(args.Select(a => a.Value).OfType<LiteralNode>());
             foreach (ArgumentNode arg in args)
             {
-                if (arg.Value is BinaryNode && CheckMoneyLiteral(arg.Value, region, scope)) continue;
-                if (BareWord(arg) is (_, false, IdentifierNode typeNode) && (ReferenceDeclaredType(typeNode, region, scope) || ReferenceBareErrorType(typeNode, region, scope)))
-                {
-                    continue;
-                }
-                if (BareWord(arg) is var (word, _, node) && scope.Lookup(word, region.Source.ToSource(node.Span.Start))?.Kind != SymbolKind.Import)
-                {
-                    pendingBare.Add(arg);
-                    continue;
-                }
-                if (arg.Value is BinaryNode && KScript.Runtime.Interpreter.IsRawWord(arg.Value, "word", null, null)
-                    && arg.Value.DescendantsAndSelf().OfType<IdentifierNode>().All(i => scope.Lookup(i.Name, region.Source.ToSource(i.Span.Start)) == null))
-                {
-                    // dd-MM-yyyy, light-blue, 1.4.2: words for a parameter whose type reads text, or else names to report.
-                    pendingRaw.Add(arg);
-                    continue;
-                }
-                if (arg.Value is MemberNode { DottedName: not null } field && !(MoneyLiterals.AmountReceiverName(field) is string receiver
-                    && IsUnboundLiteralWord(receiver, scope, region.Source.ToSource(field.Span.Start))))
-                {
-                    // posts.tags: names for a method that reads them (->with), otherwise checked as an expression.
-                    pendingBare.Add(arg);
-                    continue;
-                }
-                if (IsUnknownReference(arg.Value, scope, region))
-                {
-                    pendingHandles.Add(arg);
-                    continue;
-                }
-                if (arg.Value is ListNode list && list.Items.Any(i => i is IdentifierNode))
-                {
-                    // [large, small]: bare words mean something only if the parameter is a list of an enum.
-                    var bare = new List<IdentifierNode>();
-                    foreach (ExprNode item in list.Items)
-                    {
-                        if (item is IdentifierNode id && id.Name != "_" && scope.Lookup(id.Name, region.Source.ToSource(id.Span.Start)) is not { Kind: SymbolKind.Import }
-                            && !ReferenceDeclaredType(id, region, scope))
-                        {
-                            bare.Add(id);
-                            continue;
-                        }
-                        AnalyzeExpr(item, region, scope, ExprContext.Value);
-                    }
-                    if (bare.Count > 0)
-                    {
-                        pendingBareItems[arg] = bare;
-                    }
-                    continue;
-                }
+                if (TryBareArgument(region, scope, arg)) continue;
+                if (TryListArgument(region, scope, arg)) continue;
                 if (lambdaParameters == null && arg.Value is LambdaNode { DotName: not null } dot)
                 {
                     // @paint(color: .red): what .red is waits for the call to say what the parameter is.
@@ -640,6 +593,65 @@ namespace KScript.Language.Analysis
                 if (lambdaParameters != null) ReportPipedItemName(arg.Value, region, scope);
                 AnalyzeExpr(arg.Value, region, scope, ExprContext.Argument);
             }
+        }
+
+        private bool TryBareArgument(ExpressionRegion region, Scope scope, ArgumentNode arg)
+        {
+            if (arg.Value is BinaryNode && CheckMoneyLiteral(arg.Value, region, scope)) return true;
+            if (BareWord(arg) is (_, false, IdentifierNode typeNode) && (ReferenceDeclaredType(typeNode, region, scope) || ReferenceBareErrorType(typeNode, region, scope)))
+            {
+                return true;
+            }
+            if (BareWord(arg) is var (word, _, node) && scope.Lookup(word, region.Source.ToSource(node.Span.Start))?.Kind != SymbolKind.Import)
+            {
+                pendingBare.Add(arg);
+                return true;
+            }
+            if (arg.Value is BinaryNode && KScript.Runtime.Interpreter.IsRawWord(arg.Value, "word", null, null)
+                && arg.Value.DescendantsAndSelf().OfType<IdentifierNode>().All(i => scope.Lookup(i.Name, region.Source.ToSource(i.Span.Start)) == null))
+            {
+                // dd-MM-yyyy, light-blue, 1.4.2: words for a parameter whose type reads text, or else names to report.
+                pendingRaw.Add(arg);
+                return true;
+            }
+            if (arg.Value is MemberNode { DottedName: not null } field && !(MoneyLiterals.AmountReceiverName(field) is string receiver
+                && IsUnboundLiteralWord(receiver, scope, region.Source.ToSource(field.Span.Start))))
+            {
+                // posts.tags: names for a method that reads them (->with), otherwise checked as an expression.
+                pendingBare.Add(arg);
+                return true;
+            }
+            if (IsUnknownReference(arg.Value, scope, region))
+            {
+                pendingHandles.Add(arg);
+                return true;
+            }
+            return false;
+        }
+
+        private bool TryListArgument(ExpressionRegion region, Scope scope, ArgumentNode arg)
+        {
+            if (arg.Value is ListNode list && list.Items.Any(i => i is IdentifierNode))
+            {
+                // [large, small]: bare words mean something only if the parameter is a list of an enum.
+                var bare = new List<IdentifierNode>();
+                foreach (ExprNode item in list.Items)
+                {
+                    if (item is IdentifierNode id && id.Name != "_" && scope.Lookup(id.Name, region.Source.ToSource(id.Span.Start)) is not { Kind: SymbolKind.Import }
+                        && !ReferenceDeclaredType(id, region, scope))
+                    {
+                        bare.Add(id);
+                        continue;
+                    }
+                    AnalyzeExpr(item, region, scope, ExprContext.Value);
+                }
+                if (bare.Count > 0)
+                {
+                    pendingBareItems[arg] = bare;
+                }
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -968,109 +980,13 @@ namespace KScript.Language.Analysis
             {
                 case IdentifierNode id:
                 {
-                    TextSpan span = region.Source.ToSource(id.Span);
-                    // same(/[a-z]/) in a mask's symbols.
-                    if (id.Name == MaskContract.Same && maskAnySpans.Contains(span)) return;
-                    Symbol fn = scope.Lookup(id.Name, span.Start, includeMethods: true);
-                    if (piped)
-                    {
-                        if (fn != null && fn.Kind == SymbolKind.Function)
-                        {
-                            result.References.Add(new SymbolReference(fn, span, false, false));
-                            ReportIfDeprecated(fn, span);
-                            if (!CheckNamedArguments($"@{fn.Name}()", call.Arguments, 1, SlotsOf(fn, scope), region, region.Source.ToSource(call.Span)))
-                            {
-                                CheckFunctionArgumentCount(fn, call.Arguments.Count + 1, region.Source.ToSource(call.Span));
-                            }
-                            NoteCallArguments(fn, call.Arguments, left ?? TypeShape.Unknown, region);
-                            return;
-                        }
-                        if (AnalyzeTypeCall(call, id, region, scope, piped: true))
-                        {
-                            return;
-                        }
-                        CheckMethod(id.Name, span, left ?? TypeShape.Unknown, call.Arguments.Count, pipe: true, call.Arguments, region);
-                        return;
-                    }
-
-                    if (AnalyzeErrorCall(call, id, region, scope) || AnalyzeJobCall(call, id, region, scope) || AnalyzeTypeCall(call, id, region, scope, piped: false))
-                    {
-                        return;
-                    }
-                    if (fn != null && fn.Kind == SymbolKind.Function)
-                    {
-                        result.References.Add(new SymbolReference(fn, span, false, false));
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"Call functions with @: @{id.Name}(...).",
-                            new[] { new QuickFix($"Change to @{id.Name}", new TextChange(new TextSpan(span.Start, 0), "@")) });
-                    }
-                    else if (id.Name == SemanticTypes.Uuid)
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
-                            "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.");
-                    }
-                    else if (!char.IsUpper(id.Name[0]) && catalog.GetCommand(id.Name) != null)
-                    {
-                        // A capitalised name is a type being called (User($data)), never a command spelt without @.
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"Commands start with @: @{id.Name}(...).",
-                            new[] { new QuickFix($"Change to @{id.Name}", new TextChange(new TextSpan(span.Start, 0), "@")) });
-                    }
-                    else if (catalog.GetMethods(id.Name).Any())
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
-                            $"{id.Name}() is a method: call it on a value ($x->{id.Name}()) or pipe into it ($x |> {id.Name}()).");
-                    }
-                    else if (char.IsUpper(id.Name[0]) && result.Markup.RootElements.SelectMany(Descendants).Any(e => e.Name == "environment") && NestedElsewhere(id.Name) is not { Length: > 0 })
-                    {
-                        // An environment names providers (Docker(mount), Postgres): one the project doesn't have is one to install.
-                        // Its arguments are that provider's, so a flag (mount) isn't reported as a stray word as well.
-                        string folder = StubNameOf(id.Name);
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
-                            $"This project has no provider called {id.Name}. Install it with kscript provider add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
-                        foreach (ArgumentNode argument in call.Arguments) pendingBare.Remove(argument);
-                    }
-                    else
-                    {
-                        Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.",
-                            NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name, span) : null));
-                    }
+                    AnalyzeNamedCall(call, region, scope, piped, left, id);
                     return;
                 }
 
                 case MemberNode member when member.Target is IdentifierNode alias:
                 {
-                    TextSpan aliasSpan = region.Source.ToSource(alias.Span);
-                    Symbol import = scope.Lookup(alias.Name, aliasSpan.Start);
-                    if (import?.Kind == SymbolKind.Import)
-                    {
-                        result.References.Add(new SymbolReference(import, aliasSpan, false, false));
-                        if (import.Package != null && catalog.GetCommand(member.Name) is CallableInfo command && command.Package == import.Package)
-                        {
-                            usedPackages.Add(import.Package);
-                            int pipedIn = piped ? 1 : 0;
-                            AnalyzeBuiltInCommand(command, alias.Name + "." + member.Name, call.Arguments, call.Arguments.Count + pipedIn,
-                                pipedIn, pipedValue, region, scope, region.Source.ToSource(member.NameSpan), region.Source.ToSource(call.Span));
-                            return;
-                        }
-                        if (ReferenceMember(import, member.Name, region.Source.ToSource(member.NameSpan)) is Symbol fn && fn.Kind == SymbolKind.Function)
-                        {
-                            ReportIfDeprecated(fn, region.Source.ToSource(member.NameSpan));
-                            // $title |> str.slugify(): the piped value is the first argument.
-                            int pipedIn = piped ? 1 : 0;
-                            if (!CheckNamedArguments($"{alias.Name}.{fn.Name}()", call.Arguments, pipedIn, SlotsOf(fn, scope), region, region.Source.ToSource(call.Span)))
-                            {
-                                CheckFunctionArgumentCount(fn, call.Arguments.Count + pipedIn, region.Source.ToSource(call.Span));
-                            }
-                            return;
-                        }
-                        if (import.Shape.Fields.Count > 0 && !import.Shape.Fields.ContainsKey(member.Name))
-                        {
-                            TextSpan memberSpan = region.Source.ToSource(member.NameSpan);
-                            Report(memberSpan, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction, $"The import '{alias.Name}' has no function '{member.Name}'.",
-                                SuggestFix(memberSpan, member.Name, import.Shape.Fields.Keys, n => n));
-                        }
-                        return;
-                    }
-                    AnalyzeExpr(member, region, scope, ExprContext.Value);
+                    AnalyzeQualifiedCall(call, region, scope, pipedValue, piped, member, alias);
                     return;
                 }
 
@@ -1080,6 +996,117 @@ namespace KScript.Language.Analysis
                     CheckCallable(call, region);
                     return;
             }
+        }
+
+        private void AnalyzePipedCall(CallNode call, ExpressionRegion region, Scope scope, TypeShape left, IdentifierNode id, TextSpan span, Symbol fn)
+        {
+            if (fn != null && fn.Kind == SymbolKind.Function)
+            {
+                result.References.Add(new SymbolReference(fn, span, false, false));
+                ReportIfDeprecated(fn, span);
+                if (!CheckNamedArguments($"@{fn.Name}()", call.Arguments, 1, SlotsOf(fn, scope), region, region.Source.ToSource(call.Span)))
+                {
+                    CheckFunctionArgumentCount(fn, call.Arguments.Count + 1, region.Source.ToSource(call.Span));
+                }
+                NoteCallArguments(fn, call.Arguments, left ?? TypeShape.Unknown, region);
+                return;
+            }
+            if (AnalyzeTypeCall(call, id, region, scope, piped: true))
+            {
+                return;
+            }
+            CheckMethod(id.Name, span, left ?? TypeShape.Unknown, call.Arguments.Count, pipe: true, call.Arguments, region);
+        }
+
+        private void AnalyzeNamedCall(CallNode call, ExpressionRegion region, Scope scope, bool piped, TypeShape left, IdentifierNode id)
+        {
+            TextSpan span = region.Source.ToSource(id.Span);
+            // same(/[a-z]/) in a mask's symbols.
+            if (id.Name == MaskContract.Same && maskAnySpans.Contains(span)) return;
+            Symbol fn = scope.Lookup(id.Name, span.Start, includeMethods: true);
+            if (piped)
+            {
+                AnalyzePipedCall(call, region, scope, left, id, span, fn);
+                return;
+            }
+
+            if (AnalyzeErrorCall(call, id, region, scope) || AnalyzeJobCall(call, id, region, scope) || AnalyzeTypeCall(call, id, region, scope, piped: false))
+            {
+                return;
+            }
+            if (fn != null && fn.Kind == SymbolKind.Function)
+            {
+                result.References.Add(new SymbolReference(fn, span, false, false));
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"Call functions with @: @{id.Name}(...).",
+                    new[] { new QuickFix($"Change to @{id.Name}", new TextChange(new TextSpan(span.Start, 0), "@")) });
+            }
+            else if (id.Name == SemanticTypes.Uuid)
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
+                    "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.");
+            }
+            else if (!char.IsUpper(id.Name[0]) && catalog.GetCommand(id.Name) != null)
+            {
+                // A capitalised name is a type being called (User($data)), never a command spelt without @.
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, $"Commands start with @: @{id.Name}(...).",
+                    new[] { new QuickFix($"Change to @{id.Name}", new TextChange(new TextSpan(span.Start, 0), "@")) });
+            }
+            else if (catalog.GetMethods(id.Name).Any())
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
+                    $"{id.Name}() is a method: call it on a value ($x->{id.Name}()) or pipe into it ($x |> {id.Name}()).");
+            }
+            else if (char.IsUpper(id.Name[0]) && result.Markup.RootElements.SelectMany(Descendants).Any(e => e.Name == "environment") && NestedElsewhere(id.Name) is not { Length: > 0 })
+            {
+                // An environment names providers (Docker(mount), Postgres): one the project doesn't have is one to install.
+                // Its arguments are that provider's, so a flag (mount) isn't reported as a stray word as well.
+                string folder = StubNameOf(id.Name);
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand,
+                    $"This project has no provider called {id.Name}. Install it with kscript provider add {folder}, or declare type {id.Name} extends Provider in providers/{folder}/{folder}.kscript.");
+                foreach (ArgumentNode argument in call.Arguments) pendingBare.Remove(argument);
+            }
+            else
+            {
+                Report(span, DiagnosticSeverity.Error, DiagnosticCodes.UnknownCommand, NestedElsewhere(id.Name) is { Length: > 0 } nested ? $"No type named {id.Name} is declared or imported here.{nested}" : $"Unknown function '{id.Name}'. Declare it with {FnHint(id.Name)}.",
+                    NestedElsewhereFix(id.Name) ?? (char.IsUpper(id.Name[0]) ? ImportTypeFixes(id.Name, span) : null));
+            }
+        }
+
+        private void AnalyzeQualifiedCall(CallNode call, ExpressionRegion region, Scope scope, ExprNode pipedValue, bool piped, MemberNode member, IdentifierNode alias)
+        {
+            TextSpan aliasSpan = region.Source.ToSource(alias.Span);
+            Symbol import = scope.Lookup(alias.Name, aliasSpan.Start);
+            if (import?.Kind == SymbolKind.Import)
+            {
+                result.References.Add(new SymbolReference(import, aliasSpan, false, false));
+                if (import.Package != null && catalog.GetCommand(member.Name) is CallableInfo command && command.Package == import.Package)
+                {
+                    usedPackages.Add(import.Package);
+                    int pipedIn = piped ? 1 : 0;
+                    AnalyzeBuiltInCommand(command, alias.Name + "." + member.Name, call.Arguments, call.Arguments.Count + pipedIn,
+                        pipedIn, pipedValue, region, scope, region.Source.ToSource(member.NameSpan), region.Source.ToSource(call.Span));
+                    return;
+                }
+                if (ReferenceMember(import, member.Name, region.Source.ToSource(member.NameSpan)) is Symbol fn && fn.Kind == SymbolKind.Function)
+                {
+                    ReportIfDeprecated(fn, region.Source.ToSource(member.NameSpan));
+                    // $title |> str.slugify(): the piped value is the first argument.
+                    int pipedIn = piped ? 1 : 0;
+                    if (!CheckNamedArguments($"{alias.Name}.{fn.Name}()", call.Arguments, pipedIn, SlotsOf(fn, scope), region, region.Source.ToSource(call.Span)))
+                    {
+                        CheckFunctionArgumentCount(fn, call.Arguments.Count + pipedIn, region.Source.ToSource(call.Span));
+                    }
+                    return;
+                }
+                if (import.Shape.Fields.Count > 0 && !import.Shape.Fields.ContainsKey(member.Name))
+                {
+                    TextSpan memberSpan = region.Source.ToSource(member.NameSpan);
+                    Report(memberSpan, DiagnosticSeverity.Error, DiagnosticCodes.UndefinedFunction, $"The import '{alias.Name}' has no function '{member.Name}'.",
+                        SuggestFix(memberSpan, member.Name, import.Shape.Fields.Keys, n => n));
+                }
+                return;
+            }
+            AnalyzeExpr(member, region, scope, ExprContext.Value);
         }
 
         private void AnalyzePipeTarget(PipeNode pipe, ExpressionRegion region, Scope scope)
@@ -1228,89 +1255,25 @@ namespace KScript.Language.Analysis
                 return;
             }
 
-            string arrow = pipe ? "|> " : "->";
-            Symbol own = result.DeclaredMethod(receiver, name);
-            if (own != null && own.SourcePath != null)
+            var call = new MethodCall(name, nameSpan, pipe, count, args, region);
+            if (result.DeclaredMethod(receiver, name) is Symbol own)
             {
-                result.References.Add(new SymbolReference(own, nameSpan, false, false));
-            }
-            if (own != null && own.SourcePath != null && count >= 0 && args != null)
-            {
-                int needed = own.Parameters.Count(p => !p.HasDefault);
-                if (args.Any(a => a.Name != null) || (count >= needed && count <= own.Parameters.Count))
-                {
-                    return;
-                }
-                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                    $"{arrow}{name}() takes {(needed == own.Parameters.Count ? needed.ToString(CultureInfo.InvariantCulture) : $"{needed} to {own.Parameters.Count}")} argument{(own.Parameters.Count == 1 ? string.Empty : "s")}, but {count} {(count == 1 ? "was" : "were")} given.");
-                return;
-            }
-            if (own != null && own.SourcePath != null)
-            {
-                return;
-            }
-            if (own != null)
-            {
-                // A method the record's <type> declares with <fn>, or a model's scope (which uses the fn it was made from).
-                result.References.Add(new SymbolReference(scopeDeclarations.GetValueOrDefault(own) ?? own, nameSpan, false, false));
-                if (args != null && region != null) CheckPatternGroup(own, args, region, nameSpan);
-                if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(own, result.RootScope), region, nameSpan))
-                {
-                    return;
-                }
-                int required = own.Parameters.Count(p => !p.HasDefault);
-                if (count >= 0 && (count < required || count > own.Parameters.Count))
-                {
-                    Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                        $"{arrow}{name}() takes {(required == own.Parameters.Count ? required.ToString(CultureInfo.InvariantCulture) : $"{required} to {own.Parameters.Count}")} argument{(own.Parameters.Count == 1 ? string.Empty : "s")}, but {count} {(count == 1 ? "was" : "were")} given.");
-                }
+                CheckDeclaredMethod(own, call);
                 return;
             }
 
             string type = (types ??= new TypeInference(catalog, result)).ReceiverType(name, receiver);
             List<CallableInfo> candidates = catalog.GetMethods(name, type, receiver.Facts).ToList();
-            // A method several types have, on a value of no known type: which one runs isn't known yet.
             bool loose = UnknownOwner(name, receiver, candidates, nameSpan);
-            if (loose && candidates.Count == 0)
-            {
-                return;
-            }
-            // A value of no known type may also be a record of a type that only an imported script's imports declare,
-            // reaching here through that script's functions, even when a built-in has a field of that name (Payment's
-            // ->month() isn't a date's .month). It counts as a call of each, so kscript check doesn't call it unused.
-            if (!pipe && candidates.Count == 0 && receiver.Type == KType.Any && !receiver.Declared && ReachableTypeMembers().TryGetValue(name, out var owners))
-            {
-                foreach ((string path, string owner) in owners)
-                {
-                    result.ExternalUses.Add((path, name));
-                    if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
-                }
-                return;
-            }
-            if (!loose && !pipe && (candidates.Count == 0 || (receiver.Type != KType.Any && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any))) && FieldOrRetired(name, nameSpan, receiver))
-            {
-                return;
-            }
-            // A record or query of a model this file can't see (declared in another file): its relations and scopes aren't known here.
-            // A value of no known type may be such a record too, once KScript.Data is imported: $user->posts() in fn(user).
-            if (candidates.Count == 0 && (receiver.Type is KType.Record or KType.Query && receiver.Instance == null && receiver.Name == null
-                || receiver.Type == KType.Any && !receiver.Declared && importedPackages.Contains("KScript.Data")))
-            {
-                return;
-            }
             if (candidates.Count == 0)
             {
-                IEnumerable<string> names = catalog.MethodsFor(receiver.Type).Concat(receiver.Kind != null ? catalog.MethodsFor(receiver.Kind) : Enumerable.Empty<CallableInfo>()).Select(m => m.Name).Concat(receiver.Methods.Keys)
-                    .Concat(pipe ? result.VisibleFunctions(nameSpan.Start).Select(s => s.Name) : Enumerable.Empty<string>());
-                string suggestion = Spelling.Closest(name, names);
-                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
-                    $"Unknown method {arrow}{name}()." + (suggestion != null ? $" Did you mean {arrow}{suggestion}()?" : string.Empty),
-                    suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(nameSpan, suggestion)) } : null);
+                if (!loose) CheckMissingMethod(receiver, call);
                 return;
             }
+            if (!loose && !pipe && receiver.Type != KType.Any
+                && !candidates.Any(m => m.ReceiverType == receiver.Type || m.ReceiverType == KType.Any)
+                && FieldOrRetired(name, nameSpan, receiver)) return;
 
-            // A declared type is held to: an int parameter has no string methods.
-            // Text with a meaning of its own (an email, a uuid) keeps only the string methods that make sense for it.
             List<CallableInfo> applicable = candidates.Where(m => KType.AcceptsMethod(m.ReceiverType, m.Name, type, receiver.Facts)).ToList();
             usedPackages.UnionWith(applicable.Select(m => m.Package).Where(p => p != null));
             if (IsSemanticText(receiver.Type) && candidates.FirstOrDefault(m => m.ReceiverType == KType.String) is CallableInfo text)
@@ -1319,7 +1282,85 @@ namespace KScript.Language.Analysis
                 candidates.Remove(text);
                 candidates.Insert(0, text);
             }
-            if (applicable.Count == 0 && IsTypeRecord(receiver))
+            if (applicable.Count == 0)
+            {
+                ReportMethodMismatch(receiver, type, candidates, call);
+                return;
+            }
+            CheckMethodFields(applicable, receiver, args, region);
+            CheckMethodArguments(applicable, receiver, call, loose);
+        }
+
+        private readonly record struct MethodCall(string Name, TextSpan Span, bool Pipe, int Count, IReadOnlyList<ArgumentNode> Arguments, ExpressionRegion Region)
+        {
+            public string Arrow => Pipe ? "|> " : "->";
+        }
+
+        private void CheckDeclaredMethod(Symbol own, in MethodCall call)
+        {
+            var (name, nameSpan, _, count, args, region) = call;
+            string arrow = call.Arrow;
+            if (own.SourcePath != null)
+            {
+                result.References.Add(new SymbolReference(own, nameSpan, false, false));
+                if (count < 0 || args == null) return;
+            }
+            else
+            {
+                // A method the record's <type> declares with <fn>, or a model's scope (which uses the fn it was made from).
+                result.References.Add(new SymbolReference(scopeDeclarations.GetValueOrDefault(own) ?? own, nameSpan, false, false));
+                if (args != null && region != null) CheckPatternGroup(own, args, region, nameSpan);
+                if (count >= 0 && args != null && CheckNamedArguments($"{arrow}{name}()", args, 0, SlotsOf(own, result.RootScope), region, nameSpan)) return;
+            }
+            int required = own.Parameters.Count(p => !p.HasDefault);
+            if (own.SourcePath != null && args.Any(a => a.Name != null)) return;
+            if (count >= 0 && (count < required || count > own.Parameters.Count))
+            {
+                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                    $"{arrow}{name}() takes {(required == own.Parameters.Count ? required.ToString(CultureInfo.InvariantCulture) : $"{required} to {own.Parameters.Count}")} argument{(own.Parameters.Count == 1 ? string.Empty : "s")}, but {count} {(count == 1 ? "was" : "were")} given.");
+            }
+        }
+
+        private void CheckMissingMethod(TypeShape receiver, in MethodCall call)
+        {
+            var (name, nameSpan, pipe, _, _, _) = call;
+            string arrow = call.Arrow;
+            // A value of no known type may also be a record of a type that only an imported script's imports declare,
+            // reaching here through that script's functions, even when a built-in has a field of that name (Payment's
+            // ->month() isn't a date's .month). It counts as a call of each, so kscript check doesn't call it unused.
+            if (!pipe && receiver.Type == KType.Any && !receiver.Declared && ReachableTypeMembers().TryGetValue(name, out var owners))
+            {
+                foreach ((string path, string owner) in owners)
+                {
+                    result.ExternalUses.Add((path, name));
+                    if (owner != null) result.ExternalUses.Add((path, owner + "->" + name));
+                }
+                return;
+            }
+            if (!pipe && FieldOrRetired(name, nameSpan, receiver)) return;
+
+            // A record or query of a model this file can't see (declared in another file): its relations and scopes aren't known here.
+            // A value of no known type may be such a record too, once KScript.Data is imported: $user->posts() in fn(user).
+            if (receiver.Type is KType.Record or KType.Query && receiver.Instance == null && receiver.Name == null
+                || receiver.Type == KType.Any && !receiver.Declared && importedPackages.Contains("KScript.Data"))
+            {
+                return;
+            }
+
+            IEnumerable<string> names = catalog.MethodsFor(receiver.Type).Concat(receiver.Kind != null ? catalog.MethodsFor(receiver.Kind) : Enumerable.Empty<CallableInfo>()).Select(m => m.Name).Concat(receiver.Methods.Keys)
+                .Concat(pipe ? result.VisibleFunctions(nameSpan.Start).Select(s => s.Name) : Enumerable.Empty<string>());
+            string suggestion = Spelling.Closest(name, names);
+            Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
+                $"Unknown method {arrow}{name}()." + (suggestion != null ? $" Did you mean {arrow}{suggestion}()?" : string.Empty),
+                suggestion != null ? new[] { new QuickFix($"Change to {suggestion}", new TextChange(nameSpan, suggestion)) } : null);
+        }
+
+        private void ReportMethodMismatch(TypeShape receiver, string type, List<CallableInfo> candidates, in MethodCall call)
+        {
+            string name = call.Name;
+            TextSpan nameSpan = call.Span;
+            string arrow = call.Arrow;
+            if (IsTypeRecord(receiver))
             {
                 // A record of a type this file can see ($sum of type Sum) has only its own fns and what every value has:
                 // the run fails with "A Sum has no method ->add()", so say that, not that ->add() works on dates.
@@ -1330,41 +1371,38 @@ namespace KScript.Language.Analysis
                     mine != null ? new[] { new QuickFix($"Change to {mine}", new TextChange(nameSpan, mine)) } : null);
                 return;
             }
-            if (applicable.Count == 0 && receiver.Declared)
+            if (receiver.Declared)
             {
                 Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is declared as {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
                 return;
             }
-            if (applicable.Count == 0 && receiver.Type is not (KType.String or KType.Number or KType.Any or KType.Map or KType.Record)
+            if (receiver.Type is not (KType.String or KType.Number or KType.Any or KType.Map or KType.Record)
                 && !IsSemanticText(receiver.Type) && !IsFenceType(type))
             {
                 // A date, list or bool is never another type at run time, so a method of another type fails when it
                 // runs. When the type has a method that starts the same way, that is what was meant: @now()->is(x) is ->is_null() or ->is_same().
-                List<string> ownMethods = catalog.MethodsFor(receiver.Type).Select(m => m.Name).Concat(receiver.Methods.Keys).ToList();
-                string meant = ownMethods.FirstOrDefault(m => m.StartsWith(name + "_", StringComparison.Ordinal));
-                if (meant != null)
+                string prefix = name + "_";
+                foreach (string meant in catalog.MethodsFor(receiver.Type).Select(m => m.Name).Concat(receiver.Methods.Keys))
                 {
+                    if (!meant.StartsWith(prefix, StringComparison.Ordinal)) continue;
                     string what = Article(type);
                     Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.UnknownMethod,
                         $"{char.ToUpperInvariant(what[0])}{what[1..]} has no {arrow}{name}(). Did you mean {arrow}{meant}()?",
                         new[] { new QuickFix($"Change to {meant}", new TextChange(nameSpan, meant)) });
+                    return;
                 }
-                else
-                {
-                    Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                        $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
-                }
-                return;
-            }
-            if (applicable.Count == 0)
-            {
-                // A fence's type is certain (only a fence makes one), so a method it hasn't got always fails when it runs.
-                Report(nameSpan, IsFenceType(type) ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
                     $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
                 return;
             }
+            // A fence's type is certain (only a fence makes one), so a method it hasn't got always fails when it runs.
+            Report(nameSpan, IsFenceType(type) ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, DiagnosticCodes.TypeMismatch,
+                $"{arrow}{name}() works on {Plural(candidates[0].ReceiverType)}, but this value is {Article(type)}." + ToStringHint(candidates[0], type, arrow, name));
+        }
 
+        private void CheckMethodFields(List<CallableInfo> applicable, TypeShape receiver, IReadOnlyList<ArgumentNode> args, ExpressionRegion region)
+        {
             if (applicable.Any(m => m.KeepsBareWords) && args != null)
             {
                 KeepBareWords(args);
@@ -1377,6 +1415,12 @@ namespace KScript.Language.Analysis
             {
                 CheckUserFields(users, args, region);
             }
+        }
+
+        private void CheckMethodArguments(List<CallableInfo> applicable, TypeShape receiver, in MethodCall call, bool loose)
+        {
+            var (name, nameSpan, _, count, args, region) = call;
+            string arrow = call.Arrow;
             // A declared type's method of the same name needs no package.
             if (!(loose && TypeMethodsNamed(name).Count > 0) && ChecksImports && !applicable.Any(m => m.Package == null || importedPackages.Contains(m.Package)))
             {
@@ -1400,11 +1444,13 @@ namespace KScript.Language.Analysis
             {
                 looseOwner = false;
             }
-            if (!loose && count >= 0 && !applicable.Any(m => count >= m.MinArgs && count <= m.MaxArgs))
+            if (loose || count < 0) return;
+            foreach (CallableInfo method in applicable)
             {
-                Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
-                    $"{arrow}{name}() doesn't take {count} argument{(count == 1 ? string.Empty : "s")}. Use {string.Join(" or ", applicable.SelectMany(m => m.Labels).Distinct())}.");
+                if (count >= method.MinArgs && count <= method.MaxArgs) return;
             }
+            Report(nameSpan, DiagnosticSeverity.Error, DiagnosticCodes.ArgumentCount,
+                $"{arrow}{name}() doesn't take {count} argument{(count == 1 ? string.Empty : "s")}. Use {string.Join(" or ", applicable.SelectMany(m => m.Labels).Distinct())}.");
         }
 
         /// <summary>
@@ -1496,6 +1542,12 @@ namespace KScript.Language.Analysis
             if (member.Name.Length > 0 && target.Fields.TryGetValue(member.Name, out FieldInfo used))
                 ReferenceField(used, region.Source.ToSource(member.NameSpan));
             CheckMapField(target, member, region);
+            if (CheckKnownFieldSet(member, region, target)) return;
+            CheckNativeFieldAccess(member, region, target);
+        }
+
+        private bool CheckKnownFieldSet(MemberNode member, ExpressionRegion region, TypeShape target)
+        {
             if ((target.Type == KType.Request || target.Type == KType.Error) && member.Name.Length > 0 && !target.Fields.ContainsKey(member.Name))
             {
                 TextSpan span = region.Source.ToSource(member.NameSpan);
@@ -1504,7 +1556,7 @@ namespace KScript.Language.Analysis
                     $"{(target.Type == KType.Request ? "$request" : "An error")} has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" It has: {string.Join(", ", target.Fields.Keys)}.",
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
-                return;
+                return true;
             }
             // fn(road) => $road.closd, in a graph(edge: Road): an edge has .from, .to, .value, .weight and the record's fields.
             if (target.Type == KType.GraphEdge && target.Edge is { Name: not null, Fields.Count: > 0 } && member.Name.Length > 0
@@ -1516,8 +1568,13 @@ namespace KScript.Language.Analysis
                     $"An edge of this graph has no field '{member.Name}'." + (close != null ? $" Did you mean {close}?" : string.Empty)
                         + $" Its fields are: {string.Join(", ", target.Fields.Keys)}.",
                     SuggestFix(span, member.Name, target.Fields.Keys, n => n));
-                return;
+                return true;
             }
+            return false;
+        }
+
+        private void CheckNativeFieldAccess(MemberNode member, ExpressionRegion region, TypeShape target)
+        {
             // $path.extention, $when.hour on a duration: a native type's fields are all it has.
             if (member.Name.Length > 0 && !target.Fields.ContainsKey(member.Name) && KScript.Metadata.NativeTypes.Get(target.Type) is { } native
                 && catalog.FieldsOf(target.Type) is var nativeFields && !(nativeFields?.ContainsKey(member.Name) ?? false)

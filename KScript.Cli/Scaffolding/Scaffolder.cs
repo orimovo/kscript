@@ -132,11 +132,7 @@ namespace KScript.Scaffolding
             string root = Path.GetFullPath(string.IsNullOrEmpty(request.Root) ? "." : request.Root);
             var template = FindTemplate(root, request.Type);
 
-            string rawName = (request.Name ?? "").Trim().Replace('\\', '/').Trim('/');
-            if (rawName.Length == 0)
-                throw new StubException($"Give the {template.Type} a name, e.g. kscript make {template.Type} {Example(template.Type)}.");
-            if (rawName.Split('/').Any(s => s == ".." || s == "." || s.Length == 0) || Path.IsPathRooted(rawName) || rawName.Contains(':'))
-                throw new StubException($"'{request.Name}' is not a valid name. Use letters, digits, - and _, with / for folders (e.g. blog/first-post).");
+            string rawName = NormalizeName(request, template);
 
             var projectConfig = ProjectConfig.FindAndLoad(root);
             var values = Values(template, rawName, request.Options, projectConfig);
@@ -173,22 +169,10 @@ namespace KScript.Scaffolding
                 root = project.Directory;
             }
 
-            string to = request.To != null ? request.To : header.TryGetValue("to", out var t)
-                ? StubTemplate.Render(t, values).Trim()
-                : values["dir"] + values["kebab"] + Path.GetExtension(template.FileName);
-            to = System.Text.RegularExpressions.Regex.Replace(to.Replace('\\', '/').TrimStart('/'), @"(^|/)(\./)+", "$1");
+            string to, content;
+            RenderContent(request, root, template, values, header, body, out to, out content);
 
-            // {{ up }} leads from the new file's folder back to the project's: ../ for controllers/people.kscript.
-            values["up"] = string.Concat(Enumerable.Repeat("../", to.Count(ch => ch == '/')));
-            string content = StubTemplate.Render(body, values);
-            // A template whose sections end with a blank line leaves one at the end; files end with one newline.
-            if (content.EndsWith("\n\n", StringComparison.Ordinal)) content = content.TrimEnd('\n') + "\n";
-            (to, content) = ScriptFormat.Apply(template.FileName, to, content, values[ScriptFormat.Option], global::KScript.Language.Formatting.FormatOptions.From(KScript.Projects.ProjectConfig.FindAndLoad(root)));
-
-            string full = Path.GetFullPath(Path.Combine(root, to));
-            string rootWithSlash = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-            if (!full.StartsWith(rootWithSlash, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
-                throw new StubException($"The {template.Type} template would write outside the project folder ({to}).");
+            string full = ResolveDestination(root, template, to);
 
             bool exists = File.Exists(full);
             if (exists && !request.Force && !request.Rendering)
@@ -203,6 +187,40 @@ namespace KScript.Scaffolding
             }
 
             return new MakeResult { RelativePath = to, FullPath = full, Content = content, Hint = hint, Template = template, Overwrote = exists };
+        }
+
+        private static string NormalizeName(MakeRequest request, StubInfo template)
+        {
+            string rawName = (request.Name ?? "").Trim().Replace('\\', '/').Trim('/');
+            if (rawName.Length == 0)
+                throw new StubException($"Give the {template.Type} a name, e.g. kscript make {template.Type} {Example(template.Type)}.");
+            if (rawName.Split('/').Any(s => s == ".." || s == "." || s.Length == 0) || Path.IsPathRooted(rawName) || rawName.Contains(':'))
+                throw new StubException($"'{request.Name}' is not a valid name. Use letters, digits, - and _, with / for folders (e.g. blog/first-post).");
+            return rawName;
+        }
+
+        private static void RenderContent(MakeRequest request, string root, StubInfo template, Dictionary<string, string> values, Dictionary<string, string> header, string body, out string to, out string content)
+        {
+            to = request.To != null ? request.To : header.TryGetValue("to", out var t)
+                            ? StubTemplate.Render(t, values).Trim()
+                            : values["dir"] + values["kebab"] + Path.GetExtension(template.FileName);
+            to = System.Text.RegularExpressions.Regex.Replace(to.Replace('\\', '/').TrimStart('/'), @"(^|/)(\./)+", "$1");
+
+            // {{ up }} leads from the new file's folder back to the project's: ../ for controllers/people.kscript.
+            values["up"] = string.Concat(Enumerable.Repeat("../", to.Count(ch => ch == '/')));
+            content = StubTemplate.Render(body, values);
+            // A template whose sections end with a blank line leaves one at the end; files end with one newline.
+            if (content.EndsWith("\n\n", StringComparison.Ordinal)) content = content.TrimEnd('\n') + "\n";
+            (to, content) = ScriptFormat.Apply(template.FileName, to, content, values[ScriptFormat.Option], global::KScript.Language.Formatting.FormatOptions.From(KScript.Projects.ProjectConfig.FindAndLoad(root)));
+        }
+
+        private static string ResolveDestination(string root, StubInfo template, string to)
+        {
+            string full = Path.GetFullPath(Path.Combine(root, to));
+            string rootWithSlash = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(rootWithSlash, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+                throw new StubException($"The {template.Type} template would write outside the project folder ({to}).");
+            return full;
         }
 
         /// <summary>
@@ -285,42 +303,18 @@ namespace KScript.Scaffolding
             return files;
         }
 
+        private static bool Identifier(string name) => !string.IsNullOrEmpty(name) && Syntax.Lexer.IsIdentStart(name[0]) && name.All(Syntax.Lexer.IsIdentChar);
+        private static bool Set(string value) => StubTemplate.IsSet(value);
+        private static string[] Names(string value) => (value ?? "").Trim().TrimStart('[').TrimEnd(']')
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
         private static void PrepareComponent(string root, ProjectConfig project, MakeRequest request, Dictionary<string, string> values)
         {
-            static bool Identifier(string name) => !string.IsNullOrEmpty(name) && Syntax.Lexer.IsIdentStart(name[0]) && name.All(Syntax.Lexer.IsIdentChar);
-            static bool Set(string value) => StubTemplate.IsSet(value);
-            static string[] Names(string value) => (value ?? "").Trim().TrimStart('[').TrimEnd(']')
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
             string model = values.GetValueOrDefault("model");
             string update = values.GetValueOrDefault("model_update");
             string fields = values.GetValueOrDefault("fields");
             string delay = values.GetValueOrDefault("autosave");
-            if (Set(model) && (!Identifier(model) || model == "true"))
-                throw new StubException("--model needs the name of an existing model, such as Note.");
-            if (Set(update) && (!Identifier(update) || update == "true"))
-                throw new StubException("--model-update needs a binding name, such as edit_note.");
-            if (Set(delay) && (!Set(update) || (!string.Equals(delay, "true", StringComparison.OrdinalIgnoreCase)
-                && (!Runtime.Duration.TrySeconds(delay, out double seconds) || seconds < 0 || seconds * 1000 > int.MaxValue))))
-                throw new StubException("Use --autosave with --model-update. Give a delay such as 500ms, or use the flag by itself.");
-
-            if (Set(update))
-            {
-                var binding = FindModelBinding(root, project, update);
-                if (binding != null)
-                {
-                    string boundModel = binding.GetAttributeValue("model")?.Trim();
-                    if (Set(model) && !string.Equals(model, boundModel, StringComparison.OrdinalIgnoreCase))
-                        throw new StubException($"ModelUpdate '{update}' uses {boundModel}. Use --model {boundModel} or omit --model.");
-                    model = boundModel;
-                    string boundFields = binding.GetAttributeValue("fields");
-                    if (!Set(fields)) fields = boundFields;
-                    else if (Names(fields).Except(Names(boundFields), StringComparer.Ordinal).FirstOrDefault() is string invalidField)
-                        throw new StubException($"ModelUpdate '{update}' does not allow editing '{invalidField}'. Choose one of {string.Join(", ", Names(boundFields))}.");
-                }
-                if (!Set(fields) || fields == "true" || Names(fields).Length == 0)
-                    throw new StubException($"Provide --fields title,body or declare the fields on the '{update}' ModelUpdate route.");
-            }
+            ValidateModelUpdate(root, project, ref model, update, ref fields, delay);
             string[] selectedFields = Set(fields) ? Names(fields) : Array.Empty<string>();
             if (fields == "true" || selectedFields.Any(field => !Identifier(field)) || (selectedFields.Length > 0 && !Set(model) && !Set(update)))
                 throw new StubException("Use --fields title,body with --model or --model-update.");
@@ -331,39 +325,11 @@ namespace KScript.Scaffolding
 
             // --for draws the component in a window, a document or the terminal: a statement there, kept in a
             // components folder beside the windows, the documents or the scripts.
-            string surface = values.GetValueOrDefault("for");
-            string inject = values.GetValueOrDefault("inject");
-            if (Set(surface))
-            {
-                surface = surface.Trim().ToLowerInvariant();
-                values["for"] = surface;
-                if (Set(update) || Set(delay) || Set(values.GetValueOrDefault("live")))
-                    throw new StubException("--live, --model-update and --autosave are for pages. Leave them out with --for " + surface + ".");
-                if (Set(inject))
-                    throw new StubException($"In {ComponentScript.SurfacePhrase(surface)} there is no route to take a record from, so the caller passes it. Leave out --inject.");
-                values["surface_phrase"] = ComponentScript.SurfacePhrase(surface);
-            }
-            string folder = surface switch
-            {
-                ComponentScript.Window => values.GetValueOrDefault("paths.windows") ?? ".",
-                ComponentScript.Document => values.GetValueOrDefault("paths.documents") ?? "documents",
-                ComponentScript.Terminal => values.GetValueOrDefault("paths.scripts") ?? "scripts",
-                _ => null,
-            };
-            values["component_dir"] = folder == null ? values["paths.components"] : folder.TrimEnd('/', '\\') + "/components";
-            if (Set(inject) && !Set(model) && !Set(update))
-                throw new StubException("--inject takes the route's record, so it needs --model, e.g. --model Post --inject.");
-            if (Set(inject) && inject != "true" && !Identifier(inject))
-                throw new StubException("--inject takes an ability such as read or update, e.g. --inject update.");
+            string inject = SetComponentSurface(values, model, update, delay);
 
-            var props = Names(values.GetValueOrDefault("props"));
-            if (props.Any(prop => prop == "true" || !Identifier(StubNames.Var(prop)))
-                || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length)
-                throw new StubException("Use distinct inputs with --props, e.g. title,sub-title.");
-            values["props"] = string.Join(",", props);
-            var inputs = props.Select(prop => StubNames.Var(prop) + ": string").ToList();
-            values["construct"] = string.Join(", ", inputs);
-            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …"));
+            string[] props;
+            List<string> inputs;
+            SetComponentInputs(values, out props, out inputs);
 
             if (!Set(model) && request.PlannedModel == null)
             {
@@ -375,6 +341,11 @@ namespace KScript.Scaffolding
                 return;
             }
 
+            BindComponentModel(root, project, request, values, model, inject, props, inputs);
+        }
+
+        private static void BindComponentModel(string root, ProjectConfig project, MakeRequest request, Dictionary<string, string> values, string model, string inject, string[] props, List<string> inputs)
+        {
             string modelsDir = Path.Combine(root, values["paths.models"]);
             var planned = request.PlannedModel;
             IEnumerable<string> candidates = project?.ModelFiles() ?? Enumerable.Empty<string>();
@@ -408,6 +379,76 @@ namespace KScript.Scaffolding
             string componentDir = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(root,
                 request.To ?? Path.Combine(values["component_dir"], values["kebab"] + ".kscript"))))!;
             values["model_path"] = Path.GetRelativePath(componentDir, file).Replace('\\', '/').Replace("\"", "\\\"");
+        }
+
+        private static void SetComponentInputs(Dictionary<string, string> values, out string[] props, out List<string> inputs)
+        {
+            props = Names(values.GetValueOrDefault("props"));
+            if (props.Any(prop => prop == "true" || !Identifier(StubNames.Var(prop)))
+                            || props.Select(StubNames.Var).Distinct(StringComparer.Ordinal).Count() != props.Length)
+                throw new StubException("Use distinct inputs with --props, e.g. title,sub-title.");
+            values["props"] = string.Join(",", props);
+            inputs = props.Select(prop => StubNames.Var(prop) + ": string").ToList();
+            values["construct"] = string.Join(", ", inputs);
+            values["call_inputs"] = string.Join(", ", props.Select(prop => StubNames.Var(prop) + ": …"));
+        }
+
+        private static string SetComponentSurface(Dictionary<string, string> values, string model, string update, string delay)
+        {
+            string surface = values.GetValueOrDefault("for");
+            string inject = values.GetValueOrDefault("inject");
+            if (Set(surface))
+            {
+                surface = surface.Trim().ToLowerInvariant();
+                values["for"] = surface;
+                if (Set(update) || Set(delay) || Set(values.GetValueOrDefault("live")))
+                    throw new StubException("--live, --model-update and --autosave are for pages. Leave them out with --for " + surface + ".");
+                if (Set(inject))
+                    throw new StubException($"In {ComponentScript.SurfacePhrase(surface)} there is no route to take a record from, so the caller passes it. Leave out --inject.");
+                values["surface_phrase"] = ComponentScript.SurfacePhrase(surface);
+            }
+            string folder = surface switch
+            {
+                ComponentScript.Window => values.GetValueOrDefault("paths.windows") ?? ".",
+                ComponentScript.Document => values.GetValueOrDefault("paths.documents") ?? "documents",
+                ComponentScript.Terminal => values.GetValueOrDefault("paths.scripts") ?? "scripts",
+                _ => null,
+            };
+            values["component_dir"] = folder == null ? values["paths.components"] : folder.TrimEnd('/', '\\') + "/components";
+            if (Set(inject) && !Set(model) && !Set(update))
+                throw new StubException("--inject takes the route's record, so it needs --model, e.g. --model Post --inject.");
+            if (Set(inject) && inject != "true" && !Identifier(inject))
+                throw new StubException("--inject takes an ability such as read or update, e.g. --inject update.");
+            return inject;
+        }
+
+        private static void ValidateModelUpdate(string root, ProjectConfig project, ref string model, string update, ref string fields, string delay)
+        {
+            if (Set(model) && (!Identifier(model) || model == "true"))
+                throw new StubException("--model needs the name of an existing model, such as Note.");
+            if (Set(update) && (!Identifier(update) || update == "true"))
+                throw new StubException("--model-update needs a binding name, such as edit_note.");
+            if (Set(delay) && (!Set(update) || (!string.Equals(delay, "true", StringComparison.OrdinalIgnoreCase)
+                && (!Runtime.Duration.TrySeconds(delay, out double seconds) || seconds < 0 || seconds * 1000 > int.MaxValue))))
+                throw new StubException("Use --autosave with --model-update. Give a delay such as 500ms, or use the flag by itself.");
+
+            if (Set(update))
+            {
+                var binding = FindModelBinding(root, project, update);
+                if (binding != null)
+                {
+                    string boundModel = binding.GetAttributeValue("model")?.Trim();
+                    if (Set(model) && !string.Equals(model, boundModel, StringComparison.OrdinalIgnoreCase))
+                        throw new StubException($"ModelUpdate '{update}' uses {boundModel}. Use --model {boundModel} or omit --model.");
+                    model = boundModel;
+                    string boundFields = binding.GetAttributeValue("fields");
+                    if (!Set(fields)) fields = boundFields;
+                    else if (Names(fields).Except(Names(boundFields), StringComparer.Ordinal).FirstOrDefault() is string invalidField)
+                        throw new StubException($"ModelUpdate '{update}' does not allow editing '{invalidField}'. Choose one of {string.Join(", ", Names(boundFields))}.");
+                }
+                if (!Set(fields) || fields == "true" || Names(fields).Length == 0)
+                    throw new StubException($"Provide --fields title,body or declare the fields on the '{update}' ModelUpdate route.");
+            }
         }
 
         private static MarkupDocument ReadScript(string source, string path) =>

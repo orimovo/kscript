@@ -285,36 +285,34 @@ namespace KScript.Syntax.Markup
             int open = source.LastIndexOf('(', Math.Max(0, attr.Span.Start - 1));
             int close = open < 0 ? -1 : TopLevel.MatchingClose(source, open, withinLine: false);
             if (open < 0 || close < attr.Span.End) return new OldSpelling(attr.Span, DiagnosticCodes.OneSpelling, message, null);
-            TextSpan remove;
-            string between = source.Substring(open + 1, close - open - 1);
-            if (between.Trim() == source.Substring(attr.Span.Start, attr.Span.Length).Trim())
-            {
-                remove = TextSpan.FromBounds(open, close + 1);
-            }
-            else
-            {
-                int end = attr.Span.End;
-                while (end < close && source[end] is ' ' or '\t') end++;
-                if (end < close && source[end] == ',')
-                {
-                    end++;
-                    while (end < close && source[end] is ' ' or '\t') end++;
-                    remove = TextSpan.FromBounds(attr.Span.Start, end);
-                }
-                else
-                {
-                    int start = attr.Span.Start;
-                    while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
-                    if (start > open + 1 && source[start - 1] == ',') start--;
-                    while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
-                    remove = TextSpan.FromBounds(start, attr.Span.End);
-                }
-            }
+            TextSpan remove = FieldsRemovalSpan(attr, source, open, close);
             // A declaration with no block ends with its head: the block goes after it (and after extends, if any).
             int headEnd = e.Span.End;
             while (headEnd > close + 1 && char.IsWhiteSpace(source[headEnd - 1])) headEnd--;
             return new OldSpelling(attr.Span, DiagnosticCodes.OneSpelling, message, "Move the fields into the block",
                 new TextChange(remove, string.Empty), new TextChange(new TextSpan(headEnd, 0), " " + block));
+        }
+
+        private static TextSpan FieldsRemovalSpan(MarkupAttribute attr, string source, int open, int close)
+        {
+            string between = source.Substring(open + 1, close - open - 1);
+            if (between.Trim() == source.Substring(attr.Span.Start, attr.Span.Length).Trim())
+            {
+                return TextSpan.FromBounds(open, close + 1);
+            }
+            int end = attr.Span.End;
+            while (end < close && source[end] is ' ' or '\t') end++;
+            if (end < close && source[end] == ',')
+            {
+                end++;
+                while (end < close && source[end] is ' ' or '\t') end++;
+                return TextSpan.FromBounds(attr.Span.Start, end);
+            }
+            int start = attr.Span.Start;
+            while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
+            if (start > open + 1 && source[start - 1] == ',') start--;
+            while (start > open + 1 && source[start - 1] is ' ' or '\t') start--;
+            return TextSpan.FromBounds(start, attr.Span.End);
         }
 
         /// <summary>KS6006: a list of names written as one string, <c>use: "log, cors"</c>, is an array: <c>use: [log, cors]</c>.</summary>

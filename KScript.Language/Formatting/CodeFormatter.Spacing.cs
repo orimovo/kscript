@@ -22,13 +22,21 @@ namespace KScript.Language.Formatting
             Scan s = Read(text);
             Edits edits = new Edits();
             HashSet<int> annotationColons = new HashSet<int>();
+            SpaceDeclarations(s, edits, annotationColons);
+            SpaceStatements(s, edits, annotationColons);
+            return edits.Apply(text);
+        }
+
+        private static void SpaceDeclarations(Scan s, Edits edits, HashSet<int> annotationColons)
+        {
+            string text = s.Text;
             foreach (MarkupElement declaration in CodeParser.Parse(text).DescendantElements())
             {
                 if (declaration.Name is "model" or "type" or "error" or "job" or "event" or "fn"
                     && declaration.GetAttribute("name") is MarkupAttribute name)
                 {
                     int nameEnd = declaration.GetAttribute("optional")?.Span.End ?? name.Span.End;
-                    JoinOptions(nameEnd, declaration.StartTagSpan.End);
+                    JoinOptions(s, edits, nameEnd, declaration.StartTagSpan.End);
                 }
 
                 MarkupAttribute annotation = declaration.Name switch
@@ -37,127 +45,111 @@ namespace KScript.Language.Formatting
                     "fn" => declaration.GetAttribute("returns"),
                     _ => null,
                 };
-                if (declaration.GetAttribute("params")?.Value is DecodedText parameters) SpaceUnions(parameters.SourceSpan, groups: true);
+                if (declaration.GetAttribute("params")?.Value is DecodedText parameters) SpaceUnions(s, edits, parameters.SourceSpan, groups: true);
                 if (annotation?.Value is not DecodedText value) continue;
                 TextSpan span = value.SourceSpan;
-                SpaceAfterAnnotationColon(span.Start);
-                SpaceUnions(span, groups: false);
+                SpaceAfterAnnotationColon(s, edits, annotationColons, span.Start);
+                SpaceUnions(s, edits, span, groups: false);
                 for (int end = span.Start; end < span.End; end++)
                 {
                     if (!Lexer.IsIdentChar(text[end]) && text[end] != ']') continue;
-                    int open = JoinOptions(end + 1, span.End);
+                    int open = JoinOptions(s, edits, end + 1, span.End);
                     if (open >= 0 && s.Match[open] > open) end = s.Match[open];
                 }
             }
+        }
 
-            // A field's, a variable's or a return's type is written one space after its colon: y: int, $count: int = 0,
-            // fn total(): int. Wherever the field sits in its block, so `y:int` on a type's second line is spaced too.
-            void SpaceAfterAnnotationColon(int typeStart)
+        // A field's, a variable's or a return's type is written one space after its colon: y: int, $count: int = 0,
+        // fn total(): int. Wherever the field sits in its block, so `y:int` on a type's second line is spaced too.
+        private static void SpaceAfterAnnotationColon(Scan s, Edits edits, HashSet<int> annotationColons, int typeStart)
+        {
+            string text = s.Text;
+            int colon = typeStart - 1;
+            while (colon >= 0 && text[colon] is ' ' or '\t') colon--;
+            if (colon < 0 || text[colon] != ':' || Peek(text, colon - 1) == ':' || !Editable(s, colon)) return;
+            if (!annotationColons.Add(colon)) return;
+            if (typeStart - colon - 1 != 1 || text[colon + 1] != ' ') edits.Replace(colon + 1, typeStart - colon - 1, " ");
+        }
+
+        private static int JoinOptions(Scan s, Edits edits, int nameEnd, int limit)
+        {
+            string text = s.Text;
+            int open = nameEnd;
+            while (Peek(text, open) is ' ' or '\t') open++;
+            if (open >= limit || text[open] != '(' || !Editable(s, open)) return -1;
+            if (open > nameEnd) edits.Replace(nameEnd, open - nameEnd, string.Empty);
+            return open;
+        }
+
+        // A union's | is written tight (int|uuid), and so is the | between a group's names (id|slug: int).
+        // In a parameter list, a | after a member's type and before the next member's name: separates the
+        // members of a one-of group, with a space either side: (as: draft|live | template: Template).
+        private static void SpaceUnions(Scan s, Edits edits, TextSpan span, bool groups)
+        {
+            string text = s.Text;
+            bool typed = false, inDefault = false;
+            for (int i = span.Start; i < span.End && i < text.Length; i++)
             {
-                int colon = typeStart - 1;
-                while (colon >= 0 && text[colon] is ' ' or '\t') colon--;
-                if (colon < 0 || text[colon] != ':' || Peek(text, colon - 1) == ':' || !Editable(s, colon)) return;
-                if (!annotationColons.Add(colon)) return;
-                if (typeStart - colon - 1 != 1 || text[colon + 1] != ' ') edits.Replace(colon + 1, typeStart - colon - 1, " ");
+                if (!Editable(s, i)) continue;
+                char c = text[i];
+                if (UpdateUnionContext(text, ref typed, ref inDefault, i, c)) continue;
+                if (c != '|' || inDefault || Peek(text, i + 1) is '>' or '|' || Peek(text, i - 1) == '|') continue;
+                bool member = groups && typed && StartsMember(text, i + 1);
+                if (member) typed = false;
+                SpaceUnionBar(text, edits, span, i, member ? " " : string.Empty);
             }
+        }
 
-            int JoinOptions(int nameEnd, int limit)
-            {
-                int open = nameEnd;
-                while (Peek(text, open) is ' ' or '\t') open++;
-                if (open >= limit || text[open] != '(' || !Editable(s, open)) return -1;
-                if (open > nameEnd) edits.Replace(nameEnd, open - nameEnd, string.Empty);
-                return open;
-            }
+        private static bool UpdateUnionContext(string text, ref bool typed, ref bool inDefault, int i, char c)
+        {
+            if (c is ',' or '(') { typed = false; inDefault = false; return true; }
+            if (c == ')') { inDefault = false; return true; }
+            if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':') { typed = true; return true; }
+            if (c == '=' && Peek(text, i + 1) is not ('>' or '=') && Peek(text, i - 1) is not ('!' or '<' or '>' or '=')) { inDefault = true; return true; }
+            return false;
+        }
 
-            // A union's | is written tight (int|uuid), and so is the | between a group's names (id|slug: int).
-            // In a parameter list, a | after a member's type and before the next member's name: separates the
-            // members of a one-of group, with a space either side: (as: draft|live | template: Template).
-            void SpaceUnions(TextSpan span, bool groups)
-            {
-                bool typed = false, inDefault = false;
-                for (int i = span.Start; i < span.End && i < text.Length; i++)
-                {
-                    if (!Editable(s, i)) continue;
-                    char c = text[i];
-                    if (c is ',' or '(') { typed = false; inDefault = false; continue; }
-                    if (c == ')') { inDefault = false; continue; }
-                    if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':') { typed = true; continue; }
-                    if (c == '=' && Peek(text, i + 1) is not ('>' or '=') && Peek(text, i - 1) is not ('!' or '<' or '>' or '=')) { inDefault = true; continue; }
-                    if (c != '|' || inDefault || Peek(text, i + 1) is '>' or '|' || Peek(text, i - 1) == '|') continue;
-                    bool member = groups && typed && StartsMember(i + 1);
-                    if (member) typed = false;
-                    string side = member ? " " : string.Empty;
-                    int before = i;
-                    while (before > span.Start && text[before - 1] is ' ' or '\t') before--;
-                    if (before > 0 && text[before - 1] != '\n' && text.AsSpan(before, i - before).ToString() != side) edits.Replace(before, i - before, side);
-                    int after = i + 1;
-                    while (after < span.End && text[after] is ' ' or '\t') after++;
-                    if (after < text.Length && text[after] is not ('\n' or '\r') && text.AsSpan(i + 1, after - i - 1).ToString() != side) edits.Replace(i + 1, after - i - 1, side);
-                }
-            }
+        private static void SpaceUnionBar(string text, Edits edits, TextSpan span, int i, string side)
+        {
+            int before = i;
+            while (before > span.Start && text[before - 1] is ' ' or '\t') before--;
+            if (before > 0 && text[before - 1] != '\n' && !text.AsSpan(before, i - before).SequenceEqual(side)) edits.Replace(before, i - before, side);
+            int after = i + 1;
+            while (after < span.End && text[after] is ' ' or '\t') after++;
+            if (after < text.Length && text[after] is not ('\n' or '\r') && !text.AsSpan(i + 1, after - i - 1).SequenceEqual(side)) edits.Replace(i + 1, after - i - 1, side);
+        }
 
-            // The text after a | is a member's name and its colon, template: or to?:, as ParameterList reads it.
-            bool StartsMember(int at)
-            {
-                int k = SkipSpaces(text, at);
-                if (!Lexer.IsIdentStart(Peek(text, k))) return false;
-                while (Lexer.IsIdentChar(Peek(text, k))) k++;
-                k = SkipSpaces(text, k);
-                if (Peek(text, k) == '?') k++;
-                k = SkipSpaces(text, k);
-                return Peek(text, k) == ':' && Peek(text, k + 1) != ':';
-            }
+        // The text after a | is a member's name and its colon, template: or to?:, as ParameterList reads it.
+        private static bool StartsMember(string text, int at)
+        {
+            int k = SkipSpaces(text, at);
+            if (!Lexer.IsIdentStart(Peek(text, k))) return false;
+            while (Lexer.IsIdentChar(Peek(text, k))) k++;
+            k = SkipSpaces(text, k);
+            if (Peek(text, k) == '?') k++;
+            k = SkipSpaces(text, k);
+            return Peek(text, k) == ':' && Peek(text, k + 1) != ':';
+        }
 
+        private static void SpaceStatements(Scan s, Edits edits, HashSet<int> annotationColons)
+        {
+            string text = s.Text;
             int statementStart = 0;
             bool assignedInStatement = false;
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];
-                if (s.States[i] == State.LineComment && (i == 0 || s.States[i - 1] != State.LineComment) && !s.Verbatim[i])
-                {
-                    char before = Peek(text, i - 1);
-                    if (before != '\0' && before != ' ' && before != '\t' && before != '\n') edits.Insert(i, " ");
-                }
-                if (!Editable(s, i))
-                {
-                    continue;
-                }
-                if (c == '\n' && !s.InExpression[i] && !EndsWithContinuation(s, i) && !StartsWithContinuation(text, i + 1))
+                if (s.States[i] == State.LineComment) SpaceTrailingComment(s, edits, i);
+                if (!Editable(s, i)) continue;
+                if (SpaceStatementBoundary(s, edits, i))
                 {
                     statementStart = i + 1;
                     assignedInStatement = false;
                     continue;
                 }
-                if (c == '{' && s.IsBlock[i])
+                if (c == '=' && Peek(text, i + 1) == '>' && Peek(text, i - 1) is not ('=' or '>' or '<' or '!'))
                 {
-                    statementStart = i + 1;
-                    assignedInStatement = false;
-                    char before = Peek(text, i - 1);
-                    if (before != ' ' && before != '\t' && before != '\n') edits.Insert(i, " ");
-                    continue;
-                }
-                if (c == '}' && s.IsBlock[i])
-                {
-                    statementStart = i + 1;
-                    assignedInStatement = false;
-                    if (Lexer.IsIdentStart(Peek(text, i + 1))) edits.Insert(i + 1, " ");
-                    continue;
-                }
-                if (c == '(' && i > 0 && text[i - 1] is ' ' or '\t' && FnKeywordBefore(text, i) is int fnEnd)
-                {
-                    // A lambda's parameters sit straight after fn: fn(item) => ..., never fn (item).
-                    edits.Replace(fnEnd, i - fnEnd, string.Empty);
-                    continue;
-                }
-                if (c == '=' && Peek(text, i + 1) == '>' && Peek(text, i - 1) != '=' && Peek(text, i - 1) != '>' && Peek(text, i - 1) != '<' && Peek(text, i - 1) != '!')
-                {
-                    // fn f(x) => expr, lambdas and match arms: one space either side of =>.
-                    char before = Peek(text, i - 1);
-                    if (before != ' ' && before != '\t' && before != '\n' && before != '\0') edits.Insert(i, " ");
-                    char after = Peek(text, i + 2);
-                    // (A block's { straight after => gets its space from the block rule above.)
-                    if (after != ' ' && after != '\t' && after != '\n' && after != '\0' && !(after == '{' && s.IsBlock[i + 2])) edits.Insert(i + 2, " ");
+                    SpaceArrow(s, edits, i);
                     if (s.ArmArrow[i])
                     {
                         // The arm's statement starts here: 1 => total += 1.
@@ -167,52 +159,114 @@ namespace KScript.Language.Formatting
                     i++;
                     continue;
                 }
-                if (c == '{' && !s.IsBlock[i] && s.Match[i] > i)
-                {
-                    if (s.ThrowPayload[i] && i > 0 && !char.IsWhiteSpace(text[i - 1])) edits.Insert(i, " ");
-                    // Map literals: { a: 1 } with a space inside the braces, when they open and close on one line.
-                    int close = s.Match[i];
-                    char next = Peek(text, i + 1);
-                    if (close != i + 1 && text.IndexOf('\n', i, close - i) < 0 && Editable(s, close))
-                    {
-                        if (next != ' ' && next != '\t') edits.Insert(i + 1, " ");
-                        char last = Peek(text, close - 1);
-                        if (last != ' ' && last != '\t') edits.Insert(close, " ");
-                    }
-                    continue;
-                }
-                if (c == ',')
-                {
-                    int prev = i - 1;
-                    while (prev >= 0 && (text[prev] == ' ' || text[prev] == '\t')) prev--;
-                    if (prev < i - 1 && prev >= 0 && text[prev] != '\n' && text[prev] != ',' && text[prev] != '(' && text[prev] != '[') edits.Replace(prev + 1, i - prev - 1, string.Empty);
-                    char next = Peek(text, i + 1);
-                    if (next != ' ' && next != '\t' && next != '\n' && next != '\r' && next != ')' && next != ']' && next != '}' && next != ',' && next != '\0') edits.Insert(i + 1, " ");
-                    continue;
-                }
-                if (c == ':' && annotationColons.Contains(i)) continue;
-                if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':' && AfterKey(s, i))
-                {
-                    char next = Peek(text, i + 1);
-                    if (next != ' ' && next != '\t' && next != '\n' && next != '\r' && next != '\0' && next != '/') edits.Insert(i + 1, " ");
-                    continue;
-                }
+                if (SpacePunctuation(s, edits, annotationColons, i)) continue;
                 if (IsAssignment(text, i, out int length))
                 {
-                    bool statementLevel = !s.InExpression[i] && !assignedInStatement && LooksLikeTarget(s, statementStart, i);
-                    bool named = s.InExpression[i] && length == 1 && AfterKey(s, i);
-                    if (statementLevel || named)
-                    {
-                        char before = Peek(text, i - 1);
-                        if (before != ' ' && before != '\t') edits.Insert(i, " ");
-                        char after = Peek(text, i + length);
-                        if (after != ' ' && after != '\t' && after != '\n' && after != '\0') edits.Insert(i + length, " ");
-                    }
+                    SpaceAssignment(s, edits, i, length, statementStart, assignedInStatement);
                     if (!s.InExpression[i]) assignedInStatement = true;
                     i += length - 1;
                 }
             }
-            return edits.Apply(text);
+        }
+
+        private static void SpaceTrailingComment(Scan s, Edits edits, int i)
+        {
+            if ((i > 0 && s.States[i - 1] == State.LineComment) || s.Verbatim[i]) return;
+            if (Peek(s.Text, i - 1) is not ('\0' or ' ' or '\t' or '\n')) edits.Insert(i, " ");
+        }
+
+        // A newline outside an expression or a block brace starts a fresh assignment context.
+        private static bool SpaceStatementBoundary(Scan s, Edits edits, int i)
+        {
+            string text = s.Text;
+            char c = text[i];
+            if (c == '\n') return !s.InExpression[i] && !EndsWithContinuation(s, i) && !StartsWithContinuation(text, i + 1);
+            if (!s.IsBlock[i]) return false;
+            if (c == '{')
+            {
+                if (Peek(text, i - 1) is not (' ' or '\t' or '\n')) edits.Insert(i, " ");
+            }
+            else if (c == '}')
+            {
+                if (Lexer.IsIdentStart(Peek(text, i + 1))) edits.Insert(i + 1, " ");
+            }
+            else return false;
+            return true;
+        }
+
+        private static void SpaceArrow(Scan s, Edits edits, int i)
+        {
+            string text = s.Text;
+            // fn f(x) => expr, lambdas and match arms: one space either side of =>.
+            char before = Peek(text, i - 1);
+            if (before != ' ' && before != '\t' && before != '\n' && before != '\0') edits.Insert(i, " ");
+            char after = Peek(text, i + 2);
+            // (A block's { straight after => gets its space from the block rule above.)
+            if (after != ' ' && after != '\t' && after != '\n' && after != '\0' && !(after == '{' && s.IsBlock[i + 2])) edits.Insert(i + 2, " ");
+        }
+
+        private static bool SpacePunctuation(Scan s, Edits edits, HashSet<int> annotationColons, int i)
+        {
+            string text = s.Text;
+            switch (text[i])
+            {
+                case '(' when i > 0 && text[i - 1] is ' ' or '\t' && FnKeywordBefore(text, i) is int fnEnd:
+                    // A lambda's parameters sit straight after fn: fn(item) => ..., never fn (item).
+                    edits.Replace(fnEnd, i - fnEnd, string.Empty);
+                    return true;
+                case '{' when !s.IsBlock[i] && s.Match[i] > i:
+                    SpaceMap(s, edits, i);
+                    return true;
+                case ',':
+                    SpaceComma(text, edits, i);
+                    return true;
+                case ':' when annotationColons.Contains(i):
+                    return true;
+                case ':' when Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':' && AfterKey(s, i):
+                    if (Peek(text, i + 1) is not (' ' or '\t' or '\n' or '\r' or '\0' or '/')) edits.Insert(i + 1, " ");
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static void SpaceMap(Scan s, Edits edits, int i)
+        {
+            string text = s.Text;
+            if (s.ThrowPayload[i] && i > 0 && !char.IsWhiteSpace(text[i - 1])) edits.Insert(i, " ");
+            // Map literals: { a: 1 } with a space inside the braces, when they open and close on one line.
+            int close = s.Match[i];
+            char next = Peek(text, i + 1);
+            if (close != i + 1 && text.IndexOf('\n', i, close - i) < 0 && Editable(s, close))
+            {
+                if (next != ' ' && next != '\t') edits.Insert(i + 1, " ");
+                char last = Peek(text, close - 1);
+                if (last != ' ' && last != '\t') edits.Insert(close, " ");
+            }
+        }
+
+        private static void SpaceComma(string text, Edits edits, int i)
+        {
+            int prev = i - 1;
+            while (prev >= 0 && text[prev] is ' ' or '\t') prev--;
+            if (prev < i - 1 && prev >= 0 && text[prev] is not ('\n' or ',' or '(' or '['))
+                edits.Replace(prev + 1, i - prev - 1, string.Empty);
+            if (Peek(text, i + 1) is not (' ' or '\t' or '\n' or '\r' or ')' or ']' or '}' or ',' or '\0'))
+                edits.Insert(i + 1, " ");
+        }
+
+        private static void SpaceAssignment(Scan s, Edits edits, int i, int length, int statementStart, bool assignedInStatement)
+        {
+            string text = s.Text;
+            bool statementLevel = !s.InExpression[i] && !assignedInStatement && LooksLikeTarget(s, statementStart, i);
+            bool named = s.InExpression[i] && length == 1 && AfterKey(s, i);
+            if (statementLevel || named)
+            {
+                char before = Peek(text, i - 1);
+                if (before != ' ' && before != '\t') edits.Insert(i, " ");
+                char after = Peek(text, i + length);
+                if (after != ' ' && after != '\t' && after != '\n' && after != '\0') edits.Insert(i + length, " ");
+            }
         }
 
         /// <summary>
@@ -308,12 +362,11 @@ namespace KScript.Language.Formatting
             while (p >= 0 && (text[p] == ' ' || text[p] == '\t')) p--;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] is '\'' or '"' && ClosesString(s, p)) return true;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == ']' && ComputedKeyBefore(text, p)) return true;
-            if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
-            if (text[p] == '?') p--;
-            int end = p;
-            while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '-')) p--;
-            if (p == end) return false;
-            if (p >= 0 && (text[p] == '$' || text[p] == '@' || text[p] == '.')) return false;
+            return AfterIdentifierKey(at, s, text, p);
+        }
+
+        private static bool FollowsMapDelimiter(int at, Scan s, string text, int p)
+        {
             while (p >= 0 && text[p] is ' ' or '\t') p--;
             // A new line separates braced map entries, so there needn't be a comma before this key.
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == '\n') return true;
@@ -324,6 +377,17 @@ namespace KScript.Language.Formatting
             if (c == '(' || c == ',') return s.InExpression[at];
             if (c == '{') return true;
             return false;
+        }
+
+        private static bool AfterIdentifierKey(int at, Scan s, string text, int p)
+        {
+            if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
+            if (text[p] == '?') p--;
+            int end = p;
+            while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '-')) p--;
+            if (p == end) return false;
+            if (p >= 0 && (text[p] == '$' || text[p] == '@' || text[p] == '.')) return false;
+            return FollowsMapDelimiter(at, s, text, p);
         }
 
         #endregion

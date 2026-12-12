@@ -464,6 +464,40 @@ namespace KScript.Data
             var type = (RecordType)Shapes.Declare(run, bases.Select(b => b.Name).ToList(),
                 (parent, field) => DefinitionOf(parent) is not ModelInfo parentModel || parentModel.DeclaredFields.Contains(field.Name),
                 allowEmpty: mixin || bases.Count > 0);
+            Dictionary<string, IReadOnlyDictionary<string, object>> relationArgs = CollectRelations(run, type);
+
+            var model = new ModelInfo(type)
+            {
+                Table = mixin ? null : TableOf(run.Raw("table"), type.Name),
+                Connection = run.Raw("connection")?.Trim(),
+                Key = KeyOf(options.GetValueOrDefault("key")),
+                Timestamps = Flag(run, "timestamps", options),
+                SoftDeletes = Flag(run, "soft_deletes", options),
+                AutoCreate = !mixin && Flag(run, "auto_create"),
+                Options = options,
+            };
+            model.DeclaredFields.UnionWith(type.Fields.Select(f => f.Name));
+            // Ownable (from KScript.Auth's own script, or the project's copy of it) and the models built on it are owned.
+            InheritModelOptions(run, parents, mixin, type, relationArgs, model);
+            type.Tag = mixin ? new Mixin(model) : model;
+            if (mixin) return type;
+            if (!IsName(model.Table)) throw run.Error($"'{model.Table}' can't be a table name: use letters, digits and _.", "table", ErrorTypes.Syntax);
+
+            ReadModelOptions(run, options, type, model);
+
+            // The key comes first. Without one, a model has id: an int the database numbers.
+            ValidateFields(run, options, type, model);
+            type.Kind = "model";
+            type.RecordKind = "record";
+            model.Interpreter = run.Interpreter;
+            Declared.GetOrCreateValue(run.Interpreter)[type.Name] = model;
+            type.Hidden = model.Hidden.Count > 0 ? model.Hidden : null;
+            tables[model.Table] = model;
+            return type;
+        }
+
+        private static Dictionary<string, IReadOnlyDictionary<string, object>> CollectRelations(ElementRun run, RecordType type)
+        {
             var relationArgs = new Dictionary<string, IReadOnlyDictionary<string, object>>(StringComparer.Ordinal);
 
             // A relation's options are written as its type's arguments (posts: Post[](by: author)). They aren't rules
@@ -478,20 +512,13 @@ namespace KScript.Data
                 relationArgs[f.Name] = f.Type.Args;
             }
 
-            var model = new ModelInfo(type)
-            {
-                Table = mixin ? null : TableOf(run.Raw("table"), type.Name),
-                Connection = run.Raw("connection")?.Trim(),
-                Key = KeyOf(options.GetValueOrDefault("key")),
-                Timestamps = Flag(run, "timestamps", options),
-                SoftDeletes = Flag(run, "soft_deletes", options),
-                AutoCreate = !mixin && Flag(run, "auto_create"),
-                Options = options,
-            };
-            model.DeclaredFields.UnionWith(type.Fields.Select(f => f.Name));
-            // Ownable (from KScript.Auth's own script, or the project's copy of it) and the models built on it are owned.
+            return relationArgs;
+        }
+
+        private static void InheritModelOptions(ElementRun run, List<(ModelInfo Model, ModelComposition.Base Entry)> parents, bool mixin, RecordType type, Dictionary<string, IReadOnlyDictionary<string, object>> relationArgs, ModelInfo model)
+        {
             model.IsOwned = mixin && OwnerMixins.TryGetValue(type.Name, out string ownerPackage) && run.Module.PackageOrigin?.Package == ownerPackage
-                || parents.Any(p => p.Model?.IsOwned == true);
+                            || parents.Any(p => p.Model?.IsOwned == true);
             if (mixin && MarkMixins.TryGetValue(type.Name, out var marking) && run.Module.PackageOrigin?.Package == marking.Package) model.Marks.Add(marking.Mark);
             foreach (var parent in parents) if (parent.Model != null) model.Marks.UnionWith(parent.Model.Marks);
             foreach (var entry in type.Bases.Select(DefinitionOf).Where(b => b != null))
@@ -501,10 +528,10 @@ namespace KScript.Data
                         relationArgs.TryAdd(relation.Key, relation.Value);
             }
             foreach (var entry in relationArgs) model.RelationArgs[entry.Key] = entry.Value;
-            type.Tag = mixin ? new Mixin(model) : model;
-            if (mixin) return type;
-            if (!IsName(model.Table)) throw run.Error($"'{model.Table}' can't be a table name: use letters, digits and _.", "table", ErrorTypes.Syntax);
+        }
 
+        private static void ReadModelOptions(ElementRun run, Dictionary<string, string> options, RecordType type, ModelInfo model)
+        {
             foreach (List<string> group in Groups(run, "unique", options)) model.Unique.Add(group);
             foreach (List<string> group in Groups(run, "index", options)) model.Index.Add(group);
             foreach (string f in Names(run, "hidden", options)) model.Hidden.Add(f);
@@ -514,8 +541,10 @@ namespace KScript.Data
             model.Sortable.AddRange(Names(run, "sortable", options).Distinct());
             if (!model.Marks.Contains(SearchMark) && SearchOptions.FirstOrDefault(options.ContainsKey) is string searchOption)
                 throw run.Error(SearchNeedsMixin(searchOption, type.Name), searchOption, ErrorTypes.Syntax);
+        }
 
-            // The key comes first. Without one, a model has id: an int the database numbers.
+        private static void ValidateFields(ElementRun run, Dictionary<string, string> options, RecordType type, ModelInfo model)
+        {
             if (type.Field(model.Key) == null)
             {
                 if (options.ContainsKey("key")) throw run.Error($"{type.Name} has no field '{model.Key}' to be its key.", "key", ErrorTypes.Syntax);
@@ -543,13 +572,6 @@ namespace KScript.Data
                 if (type.OwnMethods.TryGetValue(hook, out MarkupElement fn) && fn.GetAttributeValue("params") is string p && p.Trim().Length > 0)
                     throw new KScriptException(ModelHooks.TakesNothing(hook), ErrorTypes.Syntax) { Offset = fn.NameSpan.Start };
             }
-            type.Kind = "model";
-            type.RecordKind = "record";
-            model.Interpreter = run.Interpreter;
-            Declared.GetOrCreateValue(run.Interpreter)[type.Name] = model;
-            type.Hidden = model.Hidden.Count > 0 ? model.Hidden : null;
-            tables[model.Table] = model;
-            return type;
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ModelInfo> tables = new System.Collections.Concurrent.ConcurrentDictionary<string, ModelInfo>(StringComparer.Ordinal);

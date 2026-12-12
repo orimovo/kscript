@@ -81,6 +81,11 @@ namespace KScript.Language.Analysis
                         new[] { new QuickFix($"Remove {extra.Name}:", new TextChange(ArgumentWithComma(args, extra, region), string.Empty)) });
                 }
             }
+            CheckShapeGrid(receiver, region, args, builtIn);
+        }
+
+        private void CheckShapeGrid(TypeShape receiver, ExpressionRegion region, IReadOnlyList<ArgumentNode> args, bool builtIn)
+        {
             if (!builtIn || (receiver.Type == KType.List && receiver.Element?.Type != KType.List) || args.Any(a => a.Name == "of")) return;
             ArgumentNode shape = args.First(a => a.Name == null && a.Value is IdentifierNode { Name: "square" or "rectangle" or "line" or "circle" });
             string word = ((IdentifierNode)shape.Value).Name;

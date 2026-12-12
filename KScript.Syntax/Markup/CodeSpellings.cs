@@ -65,42 +65,52 @@ namespace KScript.Syntax.Markup
                 }
                 else if (t.IsWord("fn") && i + 1 < tokens.Count && tokens[i + 1].Is("("))
                 {
-                    // fn($a, $b) => ...: the parameters, up to the ) that => follows.
-                    int p = i + 2;
-                    var sigils = new List<TextChange>();
-                    while (p < tokens.Count && tokens[p].Kind is TokenKind.Variable or TokenKind.Identifier)
-                    {
-                        if (tokens[p].Kind == TokenKind.Variable)
-                        {
-                            sigils.Add(new TextChange(new TextSpan(tokens[p].Span.Start, 1), string.Empty));
-                        }
-                        p++;
-                        if (p < tokens.Count && tokens[p].Is(","))
-                        {
-                            p++;
-                        }
-                    }
-                    if (p + 1 < tokens.Count && tokens[p].Is(")") && tokens[p + 1].Is("=>"))
-                    {
-                        changes.AddRange(sigils);
-                    }
+                    CollectParameterSigils(tokens, i, changes);
                 }
                 else if (t.Kind == TokenKind.String && depth < 4 && t.Span.Length >= 2 && code[t.Span.Start] == '"' && code[t.Span.End - 1] == '"'
                     && TemplateParser.ParseQuoted(code, t.Span.Start + 1, t.Span.End - 1) is Template template)
                 {
-                    // "Total: { $n gt 3 ? 'many' : 'few' }": the code inside the braces.
-                    foreach (TemplateSegment segment in template.Expressions)
-                    {
-                        if (segment.Kind != TemplateSegmentKind.Reference)
-                        {
-                            Collect(code, segment.Span.Start, segment.Span.End, changes, depth + 1);
-                        }
-                        else if (segment.Expression.Success && !RawCommandArgument(tokens, i))
-                        {
-                            changes.Add(new TextChange(new TextSpan(segment.Span.Start, 0), "{ "));
-                            changes.Add(new TextChange(new TextSpan(segment.Span.End, 0), " }"));
-                        }
-                    }
+                    CollectTemplateChanges(code, tokens, i, template, changes, depth);
+                }
+            }
+        }
+
+        private static void CollectParameterSigils(List<Token> tokens, int i, List<TextChange> changes)
+        {
+            // fn($a, $b) => ...: the parameters, up to the ) that => follows.
+            int p = i + 2;
+            var sigils = new List<TextChange>();
+            while (p < tokens.Count && tokens[p].Kind is TokenKind.Variable or TokenKind.Identifier)
+            {
+                if (tokens[p].Kind == TokenKind.Variable)
+                {
+                    sigils.Add(new TextChange(new TextSpan(tokens[p].Span.Start, 1), string.Empty));
+                }
+                p++;
+                if (p < tokens.Count && tokens[p].Is(","))
+                {
+                    p++;
+                }
+            }
+            if (p + 1 < tokens.Count && tokens[p].Is(")") && tokens[p + 1].Is("=>"))
+            {
+                changes.AddRange(sigils);
+            }
+        }
+
+        private static void CollectTemplateChanges(string code, List<Token> tokens, int i, Template template, List<TextChange> changes, int depth)
+        {
+            // "Total: { $n gt 3 ? 'many' : 'few' }": the code inside the braces.
+            foreach (TemplateSegment segment in template.Expressions)
+            {
+                if (segment.Kind != TemplateSegmentKind.Reference)
+                {
+                    Collect(code, segment.Span.Start, segment.Span.End, changes, depth + 1);
+                }
+                else if (segment.Expression.Success && !RawCommandArgument(tokens, i))
+                {
+                    changes.Add(new TextChange(new TextSpan(segment.Span.Start, 0), "{ "));
+                    changes.Add(new TextChange(new TextSpan(segment.Span.End, 0), " }"));
                 }
             }
         }

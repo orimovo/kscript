@@ -237,25 +237,22 @@ namespace KScript.Cli
         private static async Task<LibraryDependency> Add(HttpClient client, Source source, bool bareName, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output)
         {
             var candidates = source.Interpretations().ToArray();
-            foreach (var candidate in candidates)
-            {
-                if (!project.Libraries.TryGetValue(candidate.Name, out var dependency)) continue;
-                var pinned = Source.FromDependency(dependency);
-                if (bareName || pinned.Url == candidate.Url || source.Named && pinned.IsRoot && pinned.Repository == source.Repository
-                    || await RootReferencesPin(client, candidate, pinned, dependency.Commit))
-                {
-                    if (!bareName && source.Named && pinned.IsRoot) pinned = pinned with { RootPackageName = candidate.Name };
-                    // Already in kscript.json: add installs what it records. Another version is kscript lib update's job.
-                    if (version != null && (dependency.Version == null || !version.Matches(SemanticVersion.Parse(dependency.Version))))
-                        throw new IOException($"kscript.json already has {dependency.Name} at {dependency.Version ?? dependency.Commit}. Run kscript lib update {dependency.Name}@{version.Text} to change it.");
-                    return await Install(client, pinned, dependency.Commit, libraryFolder, project.SiteRoot,
-                        output, pinned.Url, requireCommit: true, dependency.Version);
-                }
-            }
+            if (await CheckLibraryCandidates(client, source, bareName, version, project, libraryFolder, output, candidates) is LibraryDependency pinned) return pinned;
             if (source.Named && !LibraryRepositories.Contains(project.Directory, source.Repository))
                 throw new ProjectConfigException($"Library repository {source.Repository} is not registered for this project. Run kscript repo add {source.Repository} first.");
 
             if (candidates.All(c => project.Libraries.ContainsKey(c.Name))) throw Conflict(source.Name);
+            if (TryInstallCandidate(source, bareName, version, project, libraryFolder, output, candidates) is LibraryDependency installed) return installed;
+            if (bareName)
+            {
+                var published = await FindPublisherLibrary(client, source.Name, project.Directory);
+                return await InstallRelease(client, published.Source, published.Commit, version, libraryFolder, project.SiteRoot, output, published.Source.Url, requireCommit: true);
+            }
+            return await Download(client, source, version, project, libraryFolder, output);
+        }
+
+        private static LibraryDependency TryInstallCandidate(Source source, bool bareName, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output, Source[] candidates)
+        {
             foreach (var possibilities in candidates.GroupBy(c => c.Name))
             {
                 if (project.Libraries.ContainsKey(possibilities.Key)) continue;
@@ -271,12 +268,29 @@ namespace KScript.Cli
                     throw new IOException($"{destination} holds {existing.Name} {existing.Version ?? "at " + existing.Commit}, not {version.Text}. Move it before installing another version.");
                 if (existing != null) return existing;
             }
-            if (bareName)
+
+            return null;
+        }
+
+        private static async Task<LibraryDependency> CheckLibraryCandidates(HttpClient client, Source source, bool bareName, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output, Source[] candidates)
+        {
+            foreach (var candidate in candidates)
             {
-                var published = await FindPublisherLibrary(client, source.Name, project.Directory);
-                return await InstallRelease(client, published.Source, published.Commit, version, libraryFolder, project.SiteRoot, output, published.Source.Url, requireCommit: true);
+                if (!project.Libraries.TryGetValue(candidate.Name, out var dependency)) continue;
+                var pinned = Source.FromDependency(dependency);
+                if (bareName || pinned.Url == candidate.Url || source.Named && pinned.IsRoot && pinned.Repository == source.Repository
+                    || await RootReferencesPin(client, candidate, pinned, dependency.Commit))
+                {
+                    if (!bareName && source.Named && pinned.IsRoot) pinned = pinned with { RootPackageName = candidate.Name };
+                    // Already in kscript.json: add installs what it records. Another version is kscript lib update's job.
+                    if (version != null && (dependency.Version == null || !version.Matches(SemanticVersion.Parse(dependency.Version))))
+                        throw new IOException($"kscript.json already has {dependency.Name} at {dependency.Version ?? dependency.Commit}. Run kscript lib update {dependency.Name}@{version.Text} to change it.");
+                    return await Install(client, pinned, dependency.Commit, libraryFolder, project.SiteRoot,
+                        output, pinned.Url, requireCommit: true, dependency.Version);
+                }
             }
-            return await Download(client, source, version, project, libraryFolder, output);
+
+            return null;
         }
 
         private static async Task<LibraryDependency> Download(HttpClient client, Source source, VersionRequest version, ProjectConfig project, Folders libraryFolder, TextWriter output)

@@ -361,35 +361,12 @@ namespace KScript.Runtime
                 }
                 if (step.Action.Name == HandlerShorthands.Cycle)
                 {
-                    object current = Evaluate(step.Value.Value, scope, ctx);
-                    List<object> values = step.Companion != null
-                        ? Evaluate(step.Companion.Value, scope, ctx) as List<object> ?? throw Fail(step.Companion.Value, ctx, "through: takes a list of the values to go through: through: ['list', 'grid'].", ErrorTypes.Type)
-                        : EnumValuesOf(step.Value.Value, scope) is IReadOnlyList<string> names ? names.Cast<object>().ToList()
-                        : throw Fail(step.Value.Value, ctx, $"cycle: goes through an enum's values, and {text.Value.Substring(step.Value.Value.Span.Start, step.Value.Value.Span.Length)} is {Values.Describe(current)}. Give the values with through: [...].", ErrorTypes.Type);
-                    if (values.Count == 0) throw Fail(step.Companion.Value, ctx, "through: needs at least one value.", ErrorTypes.Value);
-                    int at = values.FindIndex(v => Values.LooseEquals(v, current));
-                    Assign(step.Value.Value, values[(at + 1) % values.Count], scope, ctx);
+                    CycleField(step, text, scope, ctx);
                     continue;
                 }
                 if (step.Action.Name == HandlerShorthands.Call)
                 {
-                    object[] args = step.Companion == null ? Array.Empty<object>()
-                        : Evaluate(step.Companion.Value, scope, ctx) is List<object> list ? list.ToArray() : new[] { Evaluate(step.Companion.Value, scope, ctx) };
-                    if (step.Value.Value is VariableNode called)
-                    {
-                        if (!CallHandlerValue(called, text, scope, module, args))
-                        {
-                            throw Fail(called, ctx, $"call: needs a function or one of the component's methods, and ${called.Name} is not defined.", ErrorTypes.Name);
-                        }
-                    }
-                    else if (Evaluate(step.Value.Value, scope, ctx) is ICallable function)
-                    {
-                        Call(function, args, null, scope, module);
-                    }
-                    else
-                    {
-                        throw Fail(step.Value.Value, ctx, "call: needs a function or one of the component's methods.", ErrorTypes.Type);
-                    }
+                    CallShorthand(step, text, scope, module, ctx);
                     continue;
                 }
                 if (step.Action.FieldType is string type)
@@ -418,6 +395,39 @@ namespace KScript.Runtime
                 }
                 (string statement, int[] map) = HandlerShorthands.Statement(step, text.Value).Value;
                 ExecuteStatements(new DecodedText(statement, map.Select(text.ToSource).ToArray()), scope, module, declare: false);
+            }
+        }
+
+        private void CycleField(HandlerShorthands.Step step, DecodedText text, Scope scope, EvalContext ctx)
+        {
+            object current = Evaluate(step.Value.Value, scope, ctx);
+            List<object> values = step.Companion != null
+                ? Evaluate(step.Companion.Value, scope, ctx) as List<object> ?? throw Fail(step.Companion.Value, ctx, "through: takes a list of the values to go through: through: ['list', 'grid'].", ErrorTypes.Type)
+                : EnumValuesOf(step.Value.Value, scope) is IReadOnlyList<string> names ? names.Cast<object>().ToList()
+                : throw Fail(step.Value.Value, ctx, $"cycle: goes through an enum's values, and {text.Value.Substring(step.Value.Value.Span.Start, step.Value.Value.Span.Length)} is {Values.Describe(current)}. Give the values with through: [...].", ErrorTypes.Type);
+            if (values.Count == 0) throw Fail(step.Companion.Value, ctx, "through: needs at least one value.", ErrorTypes.Value);
+            int at = values.FindIndex(v => Values.LooseEquals(v, current));
+            Assign(step.Value.Value, values[(at + 1) % values.Count], scope, ctx);
+        }
+
+        private void CallShorthand(HandlerShorthands.Step step, DecodedText text, Scope scope, Module module, EvalContext ctx)
+        {
+            object[] args = step.Companion == null ? Array.Empty<object>()
+                : Evaluate(step.Companion.Value, scope, ctx) is List<object> list ? list.ToArray() : new[] { Evaluate(step.Companion.Value, scope, ctx) };
+            if (step.Value.Value is VariableNode called)
+            {
+                if (!CallHandlerValue(called, text, scope, module, args))
+                {
+                    throw Fail(called, ctx, $"call: needs a function or one of the component's methods, and ${called.Name} is not defined.", ErrorTypes.Name);
+                }
+            }
+            else if (Evaluate(step.Value.Value, scope, ctx) is ICallable function)
+            {
+                Call(function, args, null, scope, module);
+            }
+            else
+            {
+                throw Fail(step.Value.Value, ctx, "call: needs a function or one of the component's methods.", ErrorTypes.Type);
             }
         }
 
@@ -696,128 +706,31 @@ namespace KScript.Runtime
                     return new FencedFile(fence.FenceTag, fence.Value);
 
                 case LiteralNode lit:
-                    return lit.Kind switch
-                    {
-                        LiteralKind.Number => lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value),
-                        LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
-                        LiteralKind.Bool => lit.Value == "true",
-                        LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),
-                        _ => null,
-                    };
+                    return EvaluateLiteral(lit, scope, ctx);
 
                 case VariableNode v:
-                    if (scope.TryGet(v.Name, out object value))
-                    {
-                        // $Repo for the declared type Repo: a type is named bare. (t = Repo; $t is a variable, read with $.)
-                        if (value is IDeclaredType declared && declared.Name == v.Name && v.Span.Length > 1 && ctx.Module?.IsCode == true)
-                            throw Fail(node, ctx, KScript.Syntax.Markup.OldSpellings.TypeIsBare(v.Name), ErrorTypes.Syntax);
-                        return value;
-                    }
-                    if (ctx.Module != null && ctx.Module.Variables.TryGetValue(v.Name, out VariableDefinition packageVariable)) return PackageVariable(packageVariable, ctx.Module);
-                    throw Fail(node, ctx, UndefinedMessage(v.Name, scope), ErrorTypes.Name);
+                    return EvaluateVariable(v, scope, ctx);
 
                 case IdentifierNode id:
-                    if (ctx.Module != null && ctx.Module.Aliases.TryGetValue(id.Name, out ImportNamespace ns)) return ns;
-                    // A declared type (type, model, enum, error, job) is named bare: as: Repo, User->find(1), Size.small.
-                    if (scope.TryGet(id.Name, out object declaredType) && declaredType is IDeclaredType)
-                    {
-                        Dependencies.DependencyTrace.Reached(declaredType);
-                        return declaredType;
-                    }
-                    // So is an error type: catch NotFound, $err->is(NotFound).
-                    if (ErrorTypes.FindExact(id.Name, scope) is ErrorType errorType)
-                    {
-                        Dependencies.DependencyTrace.Reached(errorType);
-                        return errorType;
-                    }
-                    if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
-                    // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
-                    if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
-                    if (id.Name == KScript.Syntax.Markup.MaskContract.Link) return LinkSymbol.Instance;
-                    // { x: same }: cells that all hold one value.
-                    if (id.Name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
-                    throw Fail(node, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
+                    return EvaluateIdentifier(id, scope, ctx);
 
                 case ListNode list:
-                {
-                    List<object> items = list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
-                    Ownership.ShareItems(items);
-                    return items;
-                }
+                    return EvaluateList(list, scope, ctx);
 
                 case MapNode map:
-                {
-                    var dict = new ScriptMap(map.Entries.Count);
-                    foreach (MapEntryNode entry in map.Entries)
-                    {
-                        dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
-                    }
-                    return dict;
-                }
+                    return EvaluateMap(map, scope, ctx);
 
                 case MemberNode member:
-                {
-                    object target = Evaluate(member.Target, scope, ctx);
-                    if (target == null)
-                    {
-                        if (member.NullSafe) return null;
-                        throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
-                    }
-                    GuardPrivate(target, member.Name, method: false, scope, member, ctx);
-                    if (target is RefinedValue placed && Neighbours.IsName(member.Name)) GuardNeighbour(placed, member, scope, ctx);
-                    // Size.huge: an enum has only its words, as the check says.
-                    if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
-                        throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
-                    return GetMember(target, member.Name, member, ctx);
-                }
+                    return EvaluateMember(member, scope, ctx);
 
                 case IndexNode index:
-                {
-                    object target = Evaluate(index.Target, scope, ctx);
-                    object key = Evaluate(index.Index, scope, ctx);
-                    if (key is string field) GuardPrivate(target, field, method: false, scope, index, ctx);
-                    return GetIndex(target, key, index, ctx);
-                }
+                    return EvaluateIndex(index, scope, ctx);
 
                 case MethodCallNode method:
-                {
-                    if (method.Name is "split" or "contains" && TextMethodChain.Source(method, out string transform, out string match) is VariableNode text
-                        && TextMethodChain.TryApply(this, ctx.Module, transform, match, scope.PeekStored(text.Name), 3, out object matched)) return matched;
-                    if (method.Name is "join" or "count" && method.Target is VariableNode list
-                        && scope.PeekStored(list.Name) is ScopeVariables.OwnedList { Texts: { } texts }
-                        && RangeStrings.Call(method, out string separator, out string variable)
-                        && texts.TryCall(this, method, ctx, variable == null ? separator : scope.PeekStored(variable),
-                            1 + method.Arguments.Count, out object joined)) return joined;
-                    if (NumericPipeline.Source(method) is VariableNode input &&
-                        NumericPipeline.TryApply(this, ctx, method, scope.PeekStored(input.Name), false, out object fused)) return fused;
-                    if (NumericList.Source(method, out int receivers, out int callbacks) is VariableNode source && scope.PeekNumbers(source.Name) is NumericList numbers
-                        && numbers.TryCall(this, method, ctx, receivers, receivers + callbacks, out object packedResult)) return packedResult;
-                    object target = Evaluate(method.Target, scope, ctx, PickConsumer(method));
-                    if (pickConsumer != null) target = PickSource(target, method.Name, pickConsumer, ctx.Module);
-                    // $user?->name(): null for a null user, without reading the arguments.
-                    if (target == null && method.NullSafe) return null;
-                    // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
-                    if (IsPlace(method.Target) && Ownership.ChangesReceiver(Values.Unwrap(target), method.Name))
-                        target = WritableThrough(AssignedThrough(method.Target), scope, ctx);
-                    (List<object> args, ScriptMap named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
-                    return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
-                }
+                    return EvaluateMethodCall(method, scope, ctx, pickConsumer);
 
                 case CommandCallNode command:
-                {
-                    if (command.ArgumentList == null)
-                    {
-                        // @greet without parentheses is the function itself: $people->map(@greet).
-                        object found = ResolveCallable(command.Name, scope, ctx, command);
-                        return found is CommandDefinition cmd ? new NativeFunction(cmd.Name, call => InvokeCommand(cmd, call)) : found;
-                    }
-                    (List<object> args, ScriptMap named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
-                    object target = ResolveCallable(command.Name, scope, ctx, command);
-                    // A function given only values in their places skips the context the call would make (see CallPlain).
-                    if (named is not { Count: > 0 } && target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args))
-                        return CallPlain(fn, args.ToArray());
-                    return CallResolved(target, command.Name, args, named, scope, ctx, command, new CallSite(command, command.Arguments, ctx));
-                }
+                    return EvaluateCommandCall(command, scope, ctx);
 
                 case CallNode call:
                     return EvaluateCall(call, NotPiped, scope, ctx);
@@ -826,56 +739,23 @@ namespace KScript.Runtime
                     return EvaluatePipe(pipe, scope, ctx);
 
                 case CastNode cast:
-                {
-                    CastSite site = castSites.GetValue(cast, static node => new CastSite(node));
-                    TypeRef type = site.Target ?? TypeRef.Parse(cast.TypeName)
-                        ?? throw Fail(cast, ctx, $"'{cast.TypeName}' isn't a valid cast type.", ErrorTypes.Type);
-                    object input = cast.Value is IdentifierNode word && CanBeLiteral(word.Name, scope, ctx.Module)
-                        && Shapes.RawTextKind(type, scope, ctx.Module) != null
-                        ? word.Name : Evaluate(cast.Value, scope, ctx);
-                    // Validate the target even when a null or an empty list has no values to convert.
-                    if (!Values.IsDeclarable(type.Name))
-                    {
-                        object target = Shapes.Resolve(type, scope, ctx.Module);
-                        if (type.IsSimple && type.Args == null && target is RefinedType refined && refined.StaticStringRoot != null
-                            && input is string text && text.Length <= MaxCachedTextLength)
-                        {
-                            return ConvertRepeatedText(site, refined, text);
-                        }
-                    }
-                    if (type.Args != null) type.Refined(scope, ctx.Module);
-                    return Shapes.Convert(this, input, type, "The value", scope, ctx.Module);
-                }
+                    return EvaluateCast(cast, scope, ctx);
 
                 case UnaryNode unary:
-                {
-                    object operand = Values.Unwrap(Evaluate(unary.Operand, scope, ctx));
-                    switch (unary.Operator)
-                    {
-                        case "not": return !Values.Truthy(operand);
-                        case "-" when TryNegateRecord(operand, unary, ctx, out object turned): return turned;
-                        case "-" when NativeTypeRegistry.TryNegate(operand, out object negated): return negated;
-                        case "-" when operand is System.Numerics.BigInteger big: return WholeNumbers.Settle(-big);
-                        case "-": return -Values.ToNumber(operand, $"'-'{Where(unary, ctx)}");
-                        default: return Values.ToNumber(operand, $"'+'{Where(unary, ctx)}");
-                    }
-                }
+                    return EvaluateUnary(unary, scope, ctx);
 
                 case BinaryNode binary:
                     return EvaluateBinary(binary, scope, ctx);
+            }
+            return EvaluateControlFlow(node, scope, ctx);
+        }
 
+        private object EvaluateControlFlow(ExprNode node, Scope scope, EvalContext ctx)
+        {
+            switch (node)
+            {
                 case ChainNode chain:
-                {
-                    // 0 <= $score < 100: each value once, stopping at the first comparison that is false.
-                    object left = Evaluate(chain.Operands[0], scope, ctx);
-                    for (int i = 0; i < chain.Links.Count; i++)
-                    {
-                        object right = Evaluate(chain.Operands[i + 1], scope, ctx);
-                        if (!Values.Truthy(Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx))) return false;
-                        left = right;
-                    }
-                    return true;
-                }
+                    return EvaluateChain(chain, scope, ctx);
 
                 case ConditionalNode conditional:
                     return Values.Truthy(Evaluate(conditional.Condition, scope, ctx))
@@ -883,19 +763,7 @@ namespace KScript.Runtime
                         : Evaluate(conditional.WhenFalse, scope, ctx);
 
                 case CatchExpressionNode attempt:
-                    try
-                    {
-                        return Evaluate(attempt.Protected, scope, ctx);
-                    }
-                    catch (KScriptException error) when (attempt.ErrorType == null || ErrorTypes.Matches(error, attempt.ErrorType))
-                    {
-                        Scope handler = scope.Child();
-                        handler.Declare(attempt.Binding, error.ToValue());
-                        object fallback;
-                        using (ErrorTypes.Handle(error)) fallback = Evaluate(attempt.Fallback, handler, ctx);
-                        if (Values.Unwrap(fallback) == null) throw;
-                        return fallback;
-                    }
+                    return EvaluateCatchExpression(attempt, scope, ctx);
 
                 case LambdaNode { DotName: not null } dot:
                     // .name outside a call's arguments: the record's member in a type's method, else the word.
@@ -911,24 +779,7 @@ namespace KScript.Runtime
                     return EvaluateTryEach(tryEach, scope, ctx);
 
                 case MatchNode match:
-                {
-                    object subject = Evaluate(match.Subject, scope, ctx);
-                    // As in a match statement, $it is the value being matched.
-                    Scope arms = scope.Child();
-                    arms.Declare("it", subject);
-                    // match .kind { .number => ... }: the arms' words are the enum's, whatever fields the record has.
-                    EnumType slot = match.Arms.Any(a => a.Patterns.Any(p => p is LambdaNode { IsBareDot: true }))
-                        ? DotMembers.EnumOf(this, match.Subject, scope, ctx) : null;
-                    foreach (MatchArmNode arm in match.Arms)
-                    {
-                        if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => DotMembers.IsWordOf(p, slot, out string word) ? Values.LooseEquals(word, subject) : Matches(subject, p, arms, ctx)))
-                            && (arm.Guard == null || Values.Truthy(Evaluate(arm.Guard, arms, ctx))))
-                        {
-                            return Evaluate(arm.Result, arms, ctx);
-                        }
-                    }
-                    return null;
-                }
+                    return EvaluateMatch(match, scope, ctx);
 
                 case FunctionBlockNode block:
                     // _ => { statements }: a match arm's block, whose return gives the arm's value.
@@ -944,6 +795,222 @@ namespace KScript.Runtime
                     throw Fail(node, ctx, "This expression has a syntax error.", ErrorTypes.Syntax);
             }
             throw Fail(node, ctx, "kscript can't work out this expression.", ErrorReport.InternalType);
+        }
+
+        private object EvaluateLiteral(LiteralNode lit, Scope scope, EvalContext ctx)
+        {
+            return lit.Kind switch
+            {
+                LiteralKind.Number => lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value),
+                LiteralKind.String => lit.Template == null ? lit.Value : FillIn(lit.Template, scope, ctx),
+                LiteralKind.Bool => lit.Value == "true",
+                LiteralKind.Regex or LiteralKind.Email or LiteralKind.Uuid or LiteralKind.Url or LiteralKind.SlashPath or LiteralKind.FilePath or LiteralKind.Duration => TypedLiteral(lit, scope, ctx),
+                _ => null,
+            };
+        }
+
+        private object EvaluateVariable(VariableNode v, Scope scope, EvalContext ctx)
+        {
+            if (scope.TryGet(v.Name, out object value))
+            {
+                // $Repo for the declared type Repo: a type is named bare. (t = Repo; $t is a variable, read with $.)
+                if (value is IDeclaredType declared && declared.Name == v.Name && v.Span.Length > 1 && ctx.Module?.IsCode == true)
+                    throw Fail(v, ctx, KScript.Syntax.Markup.OldSpellings.TypeIsBare(v.Name), ErrorTypes.Syntax);
+                return value;
+            }
+            if (ctx.Module != null && ctx.Module.Variables.TryGetValue(v.Name, out VariableDefinition packageVariable)) return PackageVariable(packageVariable, ctx.Module);
+            throw Fail(v, ctx, UndefinedMessage(v.Name, scope), ErrorTypes.Name);
+        }
+
+        private object EvaluateIdentifier(IdentifierNode id, Scope scope, EvalContext ctx)
+        {
+            if (ctx.Module != null && ctx.Module.Aliases.TryGetValue(id.Name, out ImportNamespace ns)) return ns;
+            // A declared type (type, model, enum, error, job) is named bare: as: Repo, User->find(1), Size.small.
+            if (scope.TryGet(id.Name, out object declaredType) && declaredType is IDeclaredType)
+            {
+                Dependencies.DependencyTrace.Reached(declaredType);
+                return declaredType;
+            }
+            // So is an error type: catch NotFound, $err->is(NotFound).
+            if (ErrorTypes.FindExact(id.Name, scope) is ErrorType errorType)
+            {
+                Dependencies.DependencyTrace.Reached(errorType);
+                return errorType;
+            }
+            if (InferredLiteral(id.Name, scope, ctx.Module) is PatternLiteral literal) return literal.Convert(this);
+            // A mask's symbols: { '.': any } for a cell that isn't part of the shape.
+            if (id.Name == KScript.Syntax.Markup.MaskContract.Any) return AnySymbol.Instance;
+            if (id.Name == KScript.Syntax.Markup.MaskContract.Link) return LinkSymbol.Instance;
+            // { x: same }: cells that all hold one value.
+            if (id.Name == KScript.Syntax.Markup.MaskContract.Same) return SameSymbol.Plain;
+            throw Fail(id, ctx, $"Unknown name '{id.Name}'. Variables start with $ (${id.Name}) and commands with @ (@{id.Name}(...)).", ErrorTypes.Name);
+        }
+
+        private object EvaluateList(ListNode list, Scope scope, EvalContext ctx)
+        {
+            List<object> items = list.Items.Select(i => Evaluate(i, scope, ctx)).ToList();
+            Ownership.ShareItems(items);
+            return items;
+        }
+
+        private object EvaluateMap(MapNode map, Scope scope, EvalContext ctx)
+        {
+            var dict = new ScriptMap(map.Entries.Count);
+            foreach (MapEntryNode entry in map.Entries)
+            {
+                dict[entry.KeyExpr == null ? entry.Key : ComputedKey(entry, Evaluate(entry.KeyExpr, scope, ctx), ctx)] = Ownership.Share(Evaluate(entry.Value, scope, ctx));
+            }
+            return dict;
+        }
+
+        private object EvaluateMember(MemberNode member, Scope scope, EvalContext ctx)
+        {
+            object target = Evaluate(member.Target, scope, ctx);
+            if (target == null)
+            {
+                if (member.NullSafe) return null;
+                throw Fail(member, ctx, NullFieldMessage(member.Name, SourceOf(member.Target, ctx)), ErrorTypes.Null);
+            }
+            GuardPrivate(target, member.Name, method: false, scope, member, ctx);
+            if (target is RefinedValue placed && Neighbours.IsName(member.Name)) GuardNeighbour(placed, member, scope, ctx);
+            // Size.huge: an enum has only its words, as the check says.
+            if (target is EnumType words && !words.ContainsKey(member.Name) && member.Name.Length > 0)
+                throw Fail(member, ctx, EnumType.NoMember(words.Name, member.Name, words.Keys.ToList()), ErrorTypes.Name);
+            return GetMember(target, member.Name, member, ctx);
+        }
+
+        private object EvaluateIndex(IndexNode index, Scope scope, EvalContext ctx)
+        {
+            object target = Evaluate(index.Target, scope, ctx);
+            object key = Evaluate(index.Index, scope, ctx);
+            if (key is string field) GuardPrivate(target, field, method: false, scope, index, ctx);
+            return GetIndex(target, key, index, ctx);
+        }
+
+        private object EvaluateMethodCall(MethodCallNode method, Scope scope, EvalContext ctx, string pickConsumer)
+        {
+            if (method.Name is "split" or "contains" && TextMethodChain.Source(method, out string transform, out string match) is VariableNode text
+                && TextMethodChain.TryApply(this, ctx.Module, transform, match, scope.PeekStored(text.Name), 3, out object matched)) return matched;
+            if (method.Name is "join" or "count" && method.Target is VariableNode list
+                && scope.PeekStored(list.Name) is ScopeVariables.OwnedList { Texts: { } texts }
+                && RangeStrings.Call(method, out string separator, out string variable)
+                && texts.TryCall(this, method, ctx, variable == null ? separator : scope.PeekStored(variable),
+                    1 + method.Arguments.Count, out object joined)) return joined;
+            if (NumericPipeline.Source(method) is VariableNode input &&
+                NumericPipeline.TryApply(this, ctx, method, scope.PeekStored(input.Name), false, out object fused)) return fused;
+            if (NumericList.Source(method, out int receivers, out int callbacks) is VariableNode source && scope.PeekNumbers(source.Name) is NumericList numbers
+                && numbers.TryCall(this, method, ctx, receivers, receivers + callbacks, out object packedResult)) return packedResult;
+            object target = Evaluate(method.Target, scope, ctx, PickConsumer(method));
+            if (pickConsumer != null) target = PickSource(target, method.Name, pickConsumer, ctx.Module);
+            // $user?->name(): null for a null user, without reading the arguments.
+            if (target == null && method.NullSafe) return null;
+            // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
+            if (IsPlace(method.Target) && Ownership.ChangesReceiver(Values.Unwrap(target), method.Name))
+                target = WritableThrough(AssignedThrough(method.Target), scope, ctx);
+            (List<object> args, ScriptMap named) = EvaluateArguments(method.Arguments, scope, ctx, method.Name);
+            return InvokeMethod(target, method.Name, args, named, scope, ctx, method);
+        }
+
+        private object EvaluateCommandCall(CommandCallNode command, Scope scope, EvalContext ctx)
+        {
+            if (command.ArgumentList == null)
+            {
+                // @greet without parentheses is the function itself: $people->map(@greet).
+                object found = ResolveCallable(command.Name, scope, ctx, command);
+                return found is CommandDefinition cmd ? new NativeFunction(cmd.Name, call => InvokeCommand(cmd, call)) : found;
+            }
+            (List<object> args, ScriptMap named) = EvaluateArguments(command.Arguments, scope, ctx, command.Name);
+            object target = ResolveCallable(command.Name, scope, ctx, command);
+            // A function given only values in their places skips the context the call would make (see CallPlain).
+            if (named is not { Count: > 0 } && target is UserFunction fn && Options.Debugger == null && fn.TakesPlain(args))
+                return CallPlain(fn, args.ToArray());
+            return CallResolved(target, command.Name, args, named, scope, ctx, command, new CallSite(command, command.Arguments, ctx));
+        }
+
+        private object EvaluateCast(CastNode cast, Scope scope, EvalContext ctx)
+        {
+            CastSite site = castSites.GetValue(cast, static node => new CastSite(node));
+            TypeRef type = site.Target ?? TypeRef.Parse(cast.TypeName)
+                ?? throw Fail(cast, ctx, $"'{cast.TypeName}' isn't a valid cast type.", ErrorTypes.Type);
+            object input = cast.Value is IdentifierNode word && CanBeLiteral(word.Name, scope, ctx.Module)
+                && Shapes.RawTextKind(type, scope, ctx.Module) != null
+                ? word.Name : Evaluate(cast.Value, scope, ctx);
+            // Validate the target even when a null or an empty list has no values to convert.
+            if (!Values.IsDeclarable(type.Name))
+            {
+                object target = Shapes.Resolve(type, scope, ctx.Module);
+                if (type.IsSimple && type.Args == null && target is RefinedType refined && refined.StaticStringRoot != null
+                    && input is string text && text.Length <= MaxCachedTextLength)
+                {
+                    return ConvertRepeatedText(site, refined, text);
+                }
+            }
+            if (type.Args != null) type.Refined(scope, ctx.Module);
+            return Shapes.Convert(this, input, type, "The value", scope, ctx.Module);
+        }
+
+        private object EvaluateUnary(UnaryNode unary, Scope scope, EvalContext ctx)
+        {
+            object operand = Values.Unwrap(Evaluate(unary.Operand, scope, ctx));
+            switch (unary.Operator)
+            {
+                case "not": return !Values.Truthy(operand);
+                case "-" when TryNegateRecord(operand, unary, ctx, out object turned): return turned;
+                case "-" when NativeTypeRegistry.TryNegate(operand, out object negated): return negated;
+                case "-" when operand is System.Numerics.BigInteger big: return WholeNumbers.Settle(-big);
+                case "-": return -Values.ToNumber(operand, $"'-'{Where(unary, ctx)}");
+                default: return Values.ToNumber(operand, $"'+'{Where(unary, ctx)}");
+            }
+        }
+
+        private object EvaluateChain(ChainNode chain, Scope scope, EvalContext ctx)
+        {
+            // 0 <= $score < 100: each value once, stopping at the first comparison that is false.
+            object left = Evaluate(chain.Operands[0], scope, ctx);
+            for (int i = 0; i < chain.Links.Count; i++)
+            {
+                object right = Evaluate(chain.Operands[i + 1], scope, ctx);
+                if (!Values.Truthy(Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx))) return false;
+                left = right;
+            }
+            return true;
+        }
+
+        private object EvaluateCatchExpression(CatchExpressionNode attempt, Scope scope, EvalContext ctx)
+        {
+            try
+            {
+                return Evaluate(attempt.Protected, scope, ctx);
+            }
+            catch (KScriptException error) when (attempt.ErrorType == null || ErrorTypes.Matches(error, attempt.ErrorType))
+            {
+                Scope handler = scope.Child();
+                handler.Declare(attempt.Binding, error.ToValue());
+                object fallback;
+                using (ErrorTypes.Handle(error)) fallback = Evaluate(attempt.Fallback, handler, ctx);
+                if (Values.Unwrap(fallback) == null) throw;
+                return fallback;
+            }
+        }
+
+        private object EvaluateMatch(MatchNode match, Scope scope, EvalContext ctx)
+        {
+            object subject = Evaluate(match.Subject, scope, ctx);
+            // As in a match statement, $it is the value being matched.
+            Scope arms = scope.Child();
+            arms.Declare("it", subject);
+            // match .kind { .number => ... }: the arms' words are the enum's, whatever fields the record has.
+            EnumType slot = match.Arms.Any(a => a.Patterns.Any(p => p is LambdaNode { IsBareDot: true }))
+                ? DotMembers.EnumOf(this, match.Subject, scope, ctx) : null;
+            foreach (MatchArmNode arm in match.Arms)
+            {
+                if ((arm.Patterns.Count == 0 || arm.Patterns.Any(p => DotMembers.IsWordOf(p, slot, out string word) ? Values.LooseEquals(word, subject) : Matches(subject, p, arms, ctx)))
+                    && (arm.Guard == null || Values.Truthy(Evaluate(arm.Guard, arms, ctx))))
+                {
+                    return Evaluate(arm.Result, arms, ctx);
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -1108,6 +1175,11 @@ namespace KScript.Runtime
             // Size.large is an enum member. Unresolved paths such as posts.tags remain names for ->with().
             if (node is MemberNode member && member.DottedName is string path)
                 return IsEnumMember(member, scope, ctx.Module) ? null : new BareWord(path, false, afterNamed);
+            return IdentifierWord(node, scope, ctx, afterNamed);
+        }
+
+        private static BareWord IdentifierWord(ExprNode node, Scope scope, EvalContext ctx, bool afterNamed)
+        {
             bool negated = false;
             if (node is UnaryNode { Operator: "not", Operand: IdentifierNode inner })
             {
@@ -1356,6 +1428,11 @@ namespace KScript.Runtime
                 }
                 if (NativeTypeRegistry.BinaryProblem(op, a, b) is string problem) throw Fail(node, ctx, problem, ErrorTypes.Type);
             }
+            return ApplyBinary(op, a, b, node, ctx);
+        }
+
+        private object ApplyBinary(string op, object a, object b, ExprNode node, EvalContext ctx)
+        {
             switch (op)
             {
                 case "==": return Values.LooseEquals(a, b);
@@ -1367,99 +1444,99 @@ namespace KScript.Runtime
                 case ">": return Values.CompareRelation(a, b, ">") > 0;
                 case ">=": return Values.CompareRelation(a, b, ">=") >= 0;
                 case "in":
-                    return b switch
-                    {
-                        List<object> list => list.Any(x => Values.LooseEquals(x, a)),
-                        SetValue set => set.Contains(a),
-                        GraphValue graph => graph.Contains(a),
-                        ScriptMap map => map.ContainsKey(Values.ToStr(a)),
-                        string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
-                        null => false,
-                        _ => throw Fail(node, ctx, $"'in' needs a list, set, graph, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
-                    };
-                case "+":
-                    if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
-                    if (a is double x && b is double y) return x + y;
-                    if (a is List<object> la && b is List<object> lb)
-                    {
-                        if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{Where(node, ctx)}.", ErrorTypes.Limit);
-                        return la.Concat(lb).ToList();
-                    }
-                    // $mine + $yours: every item of both sets, each once. The right side may be a list.
-                    if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
-                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
-                    // $roads + $ferries: every node and edge of both. A list on the right adds its items as nodes.
-                    if (a is GraphValue joined)
-                    {
-                        if (b is GraphValue more)
-                            return more.Directed == joined.Directed ? joined.Merge(more)
-                                : throw Fail(node, ctx, $"A one-way graph and a two-way graph can't be joined with '+'. Make them the same kind first: $graph as graph(directed){Where(node, ctx)}.", ErrorTypes.Type);
-                        return b is List<object> or SetValue ? joined.AddAll(SetValue.ItemsOf(b))
-                            : throw Fail(node, ctx, $"'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
-                    }
-                    if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{Where(node, ctx)}.", ErrorTypes.Type);
-                    if (a is ScriptMap ma && b is ScriptMap mb)
-                    {
-                        var merged = new ScriptMap(ma);
-                        foreach (var kv in mb) merged[kv.Key] = kv.Value;
-                        return merged;
-                    }
-                    if (a is string || b is string)
-                    {
-                        string left = Values.ToStr(a), right = Values.ToStr(b);
-                        // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
-                        if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{Where(node, ctx)}.", ErrorTypes.Limit);
-                        return left + right;
-                    }
-                    // A duration moved the date already (the duration type's operators); nothing else does.
-                    if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
-                    return WholeNumbers.Apply("+", a, b, $"'+'{Where(node, ctx)}");
-                case "-":
-                    // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
-                    if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
-                    if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
-                    // $colours - ['?']: the items that aren't on the right. The right side may be a list.
-                    // $map - ['Leeds']: the graph without those nodes and their edges.
-                    if (a is GraphValue smaller) return b is List<object> or SetValue ? smaller.RemoveAll(SetValue.ItemsOf(b))
-                        : throw Fail(node, ctx, $"'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
-                    if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
-                        : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
-                    return WholeNumbers.Apply("-", a, b, $"'-'{Where(node, ctx)}");
-                case "*":
-                    if (a is string rs && b is double times)
-                    {
-                        if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
-                        return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
-                    }
-                    return WholeNumbers.Apply("*", a, b, $"'*'{Where(node, ctx)}");
+                    return InCollection(a, b, node, ctx);
+                case "+": return AddValues(a, b, node, ctx);
+                case "-": return SubtractValues(a, b, node, ctx);
+                case "*": return MultiplyValues(a, b, node, ctx);
                 case "/":
-                {
-                    double divisor = Values.ToNumber(b, $"'/'{Where(node, ctx)}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
-                    return WholeNumbers.Apply("/", a, b, $"'/'{Where(node, ctx)}");
-                }
                 case "%":
-                {
-                    double divisor = Values.ToNumber(b, $"'%'{Where(node, ctx)}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
-                    return WholeNumbers.Apply("%", a, b, $"'%'{Where(node, ctx)}");
-                }
                 case "%%":
-                {
-                    double divisor = Values.ToNumber(b, $"'%%'{Where(node, ctx)}");
-                    if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
-                    return WholeNumbers.Apply("%%", a, b, $"'%%'{Where(node, ctx)}");
-                }
                 case "~/":
-                {
-                    double divisor = Values.ToNumber(b, $"'~/'{Where(node, ctx)}");
+                    double divisor = Values.ToNumber(b, $"'{op}'{Where(node, ctx)}");
                     if (divisor == 0) throw DivisionByZero(node, ctx, Where(node, ctx));
-                    return WholeNumbers.Apply("~/", a, b, $"'~/'{Where(node, ctx)}");
-                }
+                    return WholeNumbers.Apply(op, a, b, $"'{op}'{Where(node, ctx)}");
                 case "**":
                     return WholeNumbers.Apply("**", a, b, $"'**'{Where(node, ctx)}");
             }
             throw Fail(node, ctx, $"Unknown operator '{op}'.", ErrorTypes.Syntax);
+        }
+
+        private object InCollection(object a, object b, ExprNode node, EvalContext ctx)
+        {
+            return b switch
+            {
+                List<object> list => list.Any(x => Values.LooseEquals(x, a)),
+                SetValue set => set.Contains(a),
+                GraphValue graph => graph.Contains(a),
+                ScriptMap map => map.ContainsKey(Values.ToStr(a)),
+                string s => s.Contains(Values.ToStr(a), StringComparison.Ordinal),
+                null => false,
+                _ => throw Fail(node, ctx, $"'in' needs a list, set, graph, map or text on the right, but got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type),
+            };
+        }
+
+        private object AddValues(object a, object b, ExprNode node, EvalContext ctx)
+        {
+            if (WholeNumbers.TryExact("+", a, b, out object exactSum)) return exactSum;
+            if (a is double x && b is double y) return x + y;
+            if (a is List<object> la && b is List<object> lb)
+            {
+                if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{Where(node, ctx)}.", ErrorTypes.Limit);
+                return la.Concat(lb).ToList();
+            }
+            // $mine + $yours: every item of both sets, each once. The right side may be a list.
+            if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
+                : throw Fail(node, ctx, SetValue.OperatorNeedsItems("+") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+            // $roads + $ferries: every node and edge of both. A list on the right adds its items as nodes.
+            if (a is GraphValue joined)
+            {
+                if (b is GraphValue more)
+                    return more.Directed == joined.Directed ? joined.Merge(more)
+                        : throw Fail(node, ctx, $"A one-way graph and a two-way graph can't be joined with '+'. Make them the same kind first: $graph as graph(directed){Where(node, ctx)}.", ErrorTypes.Type);
+                return b is List<object> or SetValue ? joined.AddAll(SetValue.ItemsOf(b))
+                    : throw Fail(node, ctx, $"'+' joins a graph with another graph, or adds a list of nodes. To add one node, write $graph->add(node) or $graph += node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+            }
+            if (b is SetValue && a is List<object>) throw Fail(node, ctx, $"A list can't add a set with '+'. Make the left side a set first: ($list as set) + $set{Where(node, ctx)}.", ErrorTypes.Type);
+            if (a is ScriptMap ma && b is ScriptMap mb)
+            {
+                var merged = new ScriptMap(ma);
+                foreach (var kv in mb) merged[kv.Key] = kv.Value;
+                return merged;
+            }
+            if (a is string || b is string)
+            {
+                string left = Values.ToStr(a), right = Values.ToStr(b);
+                // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
+                if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{Where(node, ctx)}.", ErrorTypes.Limit);
+                return left + right;
+            }
+            // A duration moved the date already (the duration type's operators); nothing else does.
+            if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+            return WholeNumbers.Apply("+", a, b, $"'+'{Where(node, ctx)}");
+        }
+
+        private object SubtractValues(object a, object b, ExprNode node, EvalContext ctx)
+        {
+            // $finish - $start: the time between two dates, as a duration (dates without an offset use local time).
+            if (a is DateTime finish && b is DateTime start) return DurationType.Of(CorePackage.Elapsed(start, finish).TotalSeconds);
+            if (a is DateTime) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
+            // $colours - ['?']: the items that aren't on the right. The right side may be a list.
+            // $map - ['Leeds']: the graph without those nodes and their edges.
+            if (a is GraphValue smaller) return b is List<object> or SetValue ? smaller.RemoveAll(SetValue.ItemsOf(b))
+                : throw Fail(node, ctx, $"'-' takes a list of nodes away from a graph. To take one, write $graph->remove(node) or $graph -= node. Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+            if (a is SetValue difference) return SetValue.ItemsOf(b) is IEnumerable<object> removed ? difference.RemoveAll(removed)
+                : throw Fail(node, ctx, SetValue.OperatorNeedsItems("-") + $" Got {Values.Describe(b)}{Where(node, ctx)}.", ErrorTypes.Type);
+            return WholeNumbers.Apply("-", a, b, $"'-'{Where(node, ctx)}");
+        }
+
+        private object MultiplyValues(object a, object b, ExprNode node, EvalContext ctx)
+        {
+            if (a is string rs && b is double times)
+            {
+                if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
+                return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
+            }
+            return WholeNumbers.Apply("*", a, b, $"'*'{Where(node, ctx)}");
         }
 
         // Two plain numbers, the commonest case by far: the answer the general path below gives, without its lookups.
@@ -2036,32 +2113,7 @@ namespace KScript.Runtime
                     }
                     if (!piped && id.Name == SemanticTypes.Uuid)
                         throw Fail(call, ctx, "Use 'value as uuid' to validate text as a UUID. Use @uuid() to generate a UUID.", ErrorTypes.Argument);
-                    object receiver = pipedValue;
-                    if (piped && pipedValue is RefinedValue refined)
-                    {
-                        if (refined.Type.TryFindMethod(id.Name, out RefinedType owner, out MarkupElement declaration))
-                            return Call(BindRefinedMethod(refined, owner, declaration), args.Skip(1).ToList(), named, scope, ctx.Module);
-                        pipedValue = refined.Value;
-                    }
-                    if (piped && Extensions.TryFind(pipedValue, id.Name, ctx.Module, out ExtensionMethod extension))
-                    {
-                        return Extensions.Call(this, extension, pipedValue, args.Skip(1).ToList(), named, scope, ctx.Module);
-                    }
-                    if (piped && TryFindMethod(pipedValue, id.Name, ctx.Module, out MethodDefinition method))
-                    {
-                        return InvokeMethodDefinition(method, receiver, args.Skip(1).ToList(), named, scope, ctx);
-                    }
-                    if (piped && pipedValue is IKObject obj
-                        && obj.TryCallMethod(ArgumentBinder.Plain(new CallContext(this, id.Name, args.Skip(1).ToList(), named, scope, ctx.Module, isMethod: true)), id.Name, out object objResult))
-                    {
-                        return objResult;
-                    }
-                    if (ctx.Module != null && ctx.Module.Commands.TryGetValue(id.Name, out CommandDefinition command))
-                    {
-                        return InvokeCommand(command, new CallContext(this, command.Name, args, named, scope, ctx.Module) { Site = piped ? null : new CallSite(call, call.Arguments, ctx) });
-                    }
-                    if (piped) return InvokeMethod(pipedValue, id.Name, args.Skip(1).ToList(), named, scope, ctx, call);
-                    return CallCommand(id.Name, args, named, scope, ctx, call.Callee, new CallSite(call, call.Arguments, ctx));
+                    return CallByName(id, call, pipedValue, piped, args, named, scope, ctx);
                 }
 
                 case MemberNode member when member.Target is IdentifierNode alias && ctx.Module != null && ctx.Module.Aliases.ContainsKey(alias.Name):
@@ -2070,6 +2122,37 @@ namespace KScript.Runtime
 
             object callee = Evaluate(call.Callee, scope, ctx);
             return CallResolved(callee, SourceOf(call.Callee, ctx), args, named, scope, ctx, call.Callee);
+        }
+
+        private object CallByName(IdentifierNode id, CallNode call, object pipedValue, bool piped, List<object> args, ScriptMap named,
+            Scope scope, EvalContext ctx)
+        {
+            object receiver = pipedValue;
+            if (piped && pipedValue is RefinedValue refined)
+            {
+                if (refined.Type.TryFindMethod(id.Name, out RefinedType owner, out MarkupElement declaration))
+                    return Call(BindRefinedMethod(refined, owner, declaration), args.Skip(1).ToList(), named, scope, ctx.Module);
+                pipedValue = refined.Value;
+            }
+            if (piped && Extensions.TryFind(pipedValue, id.Name, ctx.Module, out ExtensionMethod extension))
+            {
+                return Extensions.Call(this, extension, pipedValue, args.Skip(1).ToList(), named, scope, ctx.Module);
+            }
+            if (piped && TryFindMethod(pipedValue, id.Name, ctx.Module, out MethodDefinition method))
+            {
+                return InvokeMethodDefinition(method, receiver, args.Skip(1).ToList(), named, scope, ctx);
+            }
+            if (piped && pipedValue is IKObject obj
+                && obj.TryCallMethod(ArgumentBinder.Plain(new CallContext(this, id.Name, args.Skip(1).ToList(), named, scope, ctx.Module, isMethod: true)), id.Name, out object objResult))
+            {
+                return objResult;
+            }
+            if (ctx.Module != null && ctx.Module.Commands.TryGetValue(id.Name, out CommandDefinition command))
+            {
+                return InvokeCommand(command, new CallContext(this, command.Name, args, named, scope, ctx.Module) { Site = piped ? null : new CallSite(call, call.Arguments, ctx) });
+            }
+            if (piped) return InvokeMethod(pipedValue, id.Name, args.Skip(1).ToList(), named, scope, ctx, call);
+            return CallCommand(id.Name, args, named, scope, ctx, call.Callee, new CallSite(call, call.Arguments, ctx));
         }
 
         private static readonly object NotPiped = new object();
@@ -2256,6 +2339,11 @@ namespace KScript.Runtime
             CoreMethodsFound found = module.CoreMethods;
             if (found == null || found.Basis != Volatile.Read(ref module.MethodLookupBasis) || found.Basis != module.Methods.Count)
                 found = FindCoreMethods(module);
+            return InvokeCoreMethod(target, code, arg, found);
+        }
+
+        private static object InvokeCoreMethod(object target, int code, object arg, CoreMethodsFound found)
+        {
             Type type = target.GetType();
             if (type == typeof(List<object>) || type == typeof(WritableList))
             {
@@ -2432,7 +2520,12 @@ namespace KScript.Runtime
             {
                 return added;
             }
+            return InvokeRegisteredMethod(receiver, target, name, args, named, scope, ctx, node);
+        }
 
+        private object InvokeRegisteredMethod(object receiver, object target, string name, List<object> args, ScriptMap named,
+            Scope scope, EvalContext ctx, ExprNode node)
+        {
             // A package's methods for its own objects come first, so their arguments are bound by name (and flags) like commands'.
             bool defined = TryFindMethod(target, name, ctx.Module, out MethodDefinition method);
             // A renamed method says so before its arguments are looked at: User->avg(age) is told about ->average(), not about age.
@@ -2453,7 +2546,11 @@ namespace KScript.Runtime
             {
                 return InvokeMethodDefinition(method, receiver, args, named, scope, ctx);
             }
+            return MissingMethod(target, name, ctx, node);
+        }
 
+        private object MissingMethod(object target, string name, EvalContext ctx, ExprNode node)
+        {
             if (TryFindField(target, name, ctx.Module, out _))
                 throw Fail(node, ctx, $"{name} is a field of {Values.Describe(target)}, not a method. Read it with a dot and no brackets: .{name}", ErrorTypes.Name);
 

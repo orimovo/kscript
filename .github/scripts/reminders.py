@@ -37,6 +37,34 @@ def load():
         return json.load(f)
 
 
+def check_pattern(r, where, found):
+    pattern = None
+    if not isinstance(r.get('expect'), str):
+        found.append(f'{where}: "expect" must be a regular expression.')
+    else:
+        try:
+            pattern = re.compile(r['expect'])
+        except re.error as e:
+            found.append(f'{where}: "expect" is not a regular expression: {e}.')
+    if r.get('match') not in ('pass', 'fail'):
+        found.append(f'{where}: "match" must be "pass" or "fail".')
+    if isinstance(r.get('message'), str) and pattern is not None:
+        try:
+            fill(r['message'], r.get('id', ''), '', None, pattern)
+        except (KeyError, IndexError, ValueError) as e:
+            found.append(f'{where}: "message" has a placeholder the check can\'t fill: {e}.')
+
+
+def check_paths(r, where, files, found):
+    paths = r.get('files')
+    if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p for p in paths):
+        found.append(f'{where}: "files" must be a list of paths or globs.')
+    else:
+        for p in paths:
+            if not any(fnmatch.fnmatchcase(f, p) for f in files):
+                found.append(f'{where}: no file in the repository matches "{p}".')
+
+
 def problems(data, files):
     """Everything wrong with the file, as sentences."""
     found = []
@@ -64,28 +92,8 @@ def problems(data, files):
             found.append(f'{where}: unknown keys {", ".join(sorted(extra))}.')
         if not isinstance(r.get('check'), str) or not r['check'].strip():
             found.append(f'{where}: "check" must be a shell command.')
-        pattern = None
-        if not isinstance(r.get('expect'), str):
-            found.append(f'{where}: "expect" must be a regular expression.')
-        else:
-            try:
-                pattern = re.compile(r['expect'])
-            except re.error as e:
-                found.append(f'{where}: "expect" is not a regular expression: {e}.')
-        if r.get('match') not in ('pass', 'fail'):
-            found.append(f'{where}: "match" must be "pass" or "fail".')
-        if isinstance(r.get('message'), str) and pattern is not None:
-            try:
-                fill(r['message'], r.get('id', ''), '', None, pattern)
-            except (KeyError, IndexError, ValueError) as e:
-                found.append(f'{where}: "message" has a placeholder the check can\'t fill: {e}.')
-        paths = r.get('files')
-        if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p for p in paths):
-            found.append(f'{where}: "files" must be a list of paths or globs.')
-        else:
-            for p in paths:
-                if not any(fnmatch.fnmatchcase(f, p) for f in files):
-                    found.append(f'{where}: no file in the repository matches "{p}".')
+        check_pattern(r, where, found)
+        check_paths(r, where, files, found)
         if not isinstance(r.get('message'), str) or not r['message'].strip():
             found.append(f'{where}: "message" must say what to do.')
     return found

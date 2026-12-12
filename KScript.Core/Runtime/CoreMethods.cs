@@ -420,6 +420,16 @@ namespace KScript.Runtime
 
         private static void RegisterListMethods(PackageBuilder p)
         {
+            RegisterListAccess(p);
+            RegisterListTransforms(p);
+            RegisterListQueries(p);
+            RegisterListAggregates(p);
+            RegisterListSlices(p);
+            RegisterListUpdates(p);
+        }
+
+        private static void RegisterListAccess(PackageBuilder p)
+        {
             string l = KType.List;
             p.Method(l, "count", "", "The number of items.", KType.Number, ListCount);
             p.Method(l, "count_of", "match", "Counts items for which a function is true, or items equal to a value using ==.", KType.Number, (t, c) =>
@@ -434,6 +444,11 @@ namespace KScript.Runtime
                 if (i < 0) i += list.Count;
                 return i >= 0 && i < list.Count ? list[i] : null;
             });
+        }
+
+        private static void RegisterListTransforms(PackageBuilder p)
+        {
+            string l = KType.List;
             p.Method(l, "filter", "fn(item, index?)", "The items for which fn(item, index) is true.", l, (t, c) => Kept(L(t), c, keep: true));
             p.Method(l, "reject", "fn(item, index?)", "The items for which fn is false.", l, (t, c) => Kept(L(t), c, keep: false));
             p.Method(l, "map", "fn(item, index?)", "A new list with fn(item, index) applied to each item.", l, (t, c) =>
@@ -471,6 +486,11 @@ namespace KScript.Runtime
                 }
                 return new List<object> { matching, remaining };
             });
+        }
+
+        private static void RegisterListQueries(PackageBuilder p)
+        {
+            string l = KType.List;
             p.Method(l, "pluck", "key: Self.fields|Self.fields[]", "One field from each item, or a map of the selected fields for each item when given a list of keys.", l, Pluck).Info.KeepsBareWords = true;
             p.Method(l, "find", "fn(item, index?), last?: bool", "The first item for which fn(item, index) is true, or with last, the last one; null when none is.", KType.Any, (t, c) =>
             {
@@ -486,6 +506,11 @@ namespace KScript.Runtime
                 for (int i = 0; i < list.Count; i++) Apply(c, c.Fn(0), list[i], i);
                 return list;
             }).Info.IgnoresCallbackResult = true;
+        }
+
+        private static void RegisterListAggregates(PackageBuilder p)
+        {
+            string l = KType.List;
             p.Method(l, "reduce", "fn(total, item), initial?", "Combines the items into one value: fn(total, item) gives the next total from the last one and the next item, starting from initial: [1, 2, 3]->reduce(fn(total, n) => $total + $n, 10) is 16. Without initial, the first item is the first total, as ->scan() does; an empty list then gives null.", KType.Any, (t, c) =>
             {
                 bool started = c.Has(1);
@@ -517,6 +542,11 @@ namespace KScript.Runtime
                 }
                 return groups;
             });
+        }
+
+        private static void RegisterListSlices(PackageBuilder p)
+        {
+            string l = KType.List;
             p.Method(l, "reverse", "", "A reversed copy.", l, (t, c) => { var copy = L(t).ToList(); copy.Reverse(); return copy; });
             p.Method(l, "join", "separator?", "The items joined into text (', ' by default).", KType.String, (t, c) => Joined(L(t), c.Str(0, ", ")))
                 .Quick = (t, count, separator, _) => t is List<object> items && (count == 0 || count == 1 && separator is string)
@@ -547,6 +577,11 @@ namespace KScript.Runtime
                     return true;
                 });
             });
+        }
+
+        private static void RegisterListUpdates(PackageBuilder p)
+        {
+            string l = KType.List;
             p.Method(l, "push", "items...", "A new list with items added to the end.", l, (t, c) => L(t).Concat(c.Args).ToList());
             p.Method(l, "prepend", "items...", "A new list with items added to the start.", l, (t, c) => c.Args.Concat(L(t)).ToList());
             p.Method(l, "insert", "index: number, item", "A new list with item inserted at index.", l, (t, c) =>
@@ -801,6 +836,17 @@ namespace KScript.Runtime
 
         private static void RegisterStringMethods(PackageBuilder p)
         {
+            RegisterStringTests(p);
+            RegisterStringReplacements(p);
+            RegisterStringParts(p);
+            RegisterStringFormatting(p);
+            RegisterRecordMembers(p);
+            RegisterStringConversions(p);
+            RegisterStringEncodings(p);
+        }
+
+        private static void RegisterStringTests(PackageBuilder p)
+        {
             string s = KType.String;
             p.Method(s, "upper", "", "The text in upper case.", s, (t, c) => S(t).ToUpperInvariant())
                 .Quick = (t, count, _, _) => count == 0 && t is string text ? text.ToUpperInvariant() : Interpreter.NotCore;
@@ -824,6 +870,11 @@ namespace KScript.Runtime
                 .Quick = (t, count, part, _) => count == 1 && t is string text && part is string match ? text.StartsWith(match, StringComparison.Ordinal) : Interpreter.NotCore;
             p.Method(s, "ends_with", "text, ignore_case?: bool", "True when the text ends with this text. With ignore_case: true, upper and lower case match.", KType.Bool, (t, c) => S(t).EndsWith(c.Str(0), CaseOf(c, 1)))
                 .Quick = (t, count, part, _) => count == 1 && t is string text && part is string match ? text.EndsWith(match, StringComparison.Ordinal) : Interpreter.NotCore;
+        }
+
+        private static void RegisterStringReplacements(PackageBuilder p)
+        {
+            string s = KType.String;
             p.Method(s, "strip", "prefix?: string, suffix?: string", "The text without one exact prefix, suffix or both, where present: 'v1.2'->strip(prefix: 'v'), 'a.txt'->strip(suffix: '.txt').", s, (t, c) =>
             {
                 if (!c.Has(0) && !c.Has(1)) throw c.Error($"{c.Display} needs what to take off: prefix:, suffix: or both, such as ->strip(prefix: 'v').", ErrorTypes.Argument);
@@ -845,6 +896,11 @@ namespace KScript.Runtime
                 : c.Str(0).Length == 0 ? S(t) : S(t).Replace(c.Str(0), c.Str(1), CaseOf(c, 2)))
                 .Quick = (t, count, old, replacement) => count == 2 && t is string text && old is string from && replacement is string to
                     ? (from.Length == 0 ? text : text.Replace(from, to, StringComparison.Ordinal)) : Interpreter.NotCore;
+        }
+
+        private static void RegisterStringParts(PackageBuilder p)
+        {
+            string s = KType.String;
             p.Method(s, "split", "separator?", "The parts between each separator (or between spaces), as a list. The separator can be a regex: ->split(/\\s*,\\s*/).", "string[]", (t, c) =>
                 (Values.Unwrap(c.Arg(0)) is RegexValue rx ? RegexValue.Run(rx, r => r.Split(S(t)))
                 : c.Has(0) ? null : S(t).Split((char[])null, StringSplitOptions.RemoveEmptyEntries))?.ToItems() ?? SplitItems(S(t), c.Str(0)))
@@ -861,6 +917,11 @@ namespace KScript.Runtime
             p.Method(s, "reverse", "", "The text backwards.", s, (t, c) => string.Concat(Characters(S(t)).AsEnumerable().Reverse()));
             p.Method(s, "first", "", "The first character.", s, (t, c) => Characters(S(t)).FirstOrDefault() ?? string.Empty);
             p.Method(s, "last", "", "The last character.", s, (t, c) => Characters(S(t)).LastOrDefault() ?? string.Empty);
+        }
+
+        private static void RegisterStringFormatting(PackageBuilder p)
+        {
+            string s = KType.String;
             p.Method(s, "slice", "start: number, end?: number", "Part of the text; negative positions count from the end.", s, (t, c) =>
             {
                 int start = Whole(S(t), Clamp(c.Int(0), S(t).Length));
@@ -878,12 +939,21 @@ namespace KScript.Runtime
             p.Method(s, "escape", "", "The text HTML-escaped.", s, (t, c) => Values.HtmlEscape(S(t)));
             p.Method(s, "url_encode", "", "The text escaped for a URL.", s, (t, c) => Uri.EscapeDataString(S(t)));
             p.Method(s, "url_decode", "", "URL-escaped text decoded.", s, (t, c) => Uri.UnescapeDataString(S(t)));
+        }
+
+        private static void RegisterRecordMembers(PackageBuilder p)
+        {
             foreach (var f in RecordType.ValueFields)
                 p.Field(KType.Type, f.Name, f.Type, f.Description, (t, _) => ((IKObject)t).TryGetMember(f.Name, out object v)
                     ? v : throw new KScriptException($"{((IKObject)t).ToText()} is made from another type, so it has no .{f.Name}. It has ->check() and .name.", ErrorTypes.Name));
             foreach (var m in RecordType.Methods)
                 p.Method(KType.Type, m.Name, m.Params, m.Description, m.Returns, (t, c) => ((IKObject)t).TryCallMethod(c, m.Name, out object r)
                     ? r : throw c.Error($"{((IKObject)t).ToText()} is made from another type, so it has no ->{m.Name}(). It has ->check() and .name.", ErrorTypes.Name));
+        }
+
+        private static void RegisterStringConversions(PackageBuilder p)
+        {
+            string s = KType.String;
             p.Method(s, "to_number", "default?", "The text as a number, or default when it isn't one.", KType.Number, (t, c) =>
                 WholeNumbers.TryParseBig(S(t).Trim(), out object big) ? big : Values.TryNumber(S(t), out double d) ? d : c.Has(0) ? c.Arg(0) : throw c.Error($"'{S(t)}' is not a number. Pass a default: ->to_number(0).", ErrorTypes.Type))
                 .Quick = (t, count, _, _) => count == 0 && t is string text && WholeNumbers.TryParseSmall(text, out double small) ? small : Interpreter.NotCore;
@@ -903,6 +973,11 @@ namespace KScript.Runtime
                 }
                 return Values.TryDate(S(t), out DateTime dt) ? dt : throw c.Error($"'{S(t)}' is not a date.", ErrorTypes.Format);
             });
+        }
+
+        private static void RegisterStringEncodings(PackageBuilder p)
+        {
+            string s = KType.String;
             p.Method(s, "to_base64", "url?: bool", "The text encoded as base64. With url: true, it is URL-safe base64 without padding.", "base64", (t, c) =>
             {
                 string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(S(t)));

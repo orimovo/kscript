@@ -35,6 +35,42 @@ const turn = async () => {
   nextStart = Date.now() + wait + spacing;
   await sleep(wait);
 };
+// Playwright serializes this function and runs it in the page.
+function inspectLayout() {
+  const out = [];
+  const box = element => element.getBoundingClientRect();
+  const nav = document.querySelector('.layout > nav');
+  const main = document.querySelector('.layout > main');
+  const article = main?.querySelector('article');
+  if (!nav || !main || !article) return ['the page has no sidebar, main column or article'];
+  if (box(main).left < box(nav).right - 1) out.push('the main column overlaps the sidebar');
+  // Everything after the article belongs inside it: a stray </div> moves it out to the edge.
+  const layout = document.querySelector('.layout');
+  for (const element of document.body.querySelectorAll('p, pre, table, h2, h3')) {
+    if (!layout.contains(element) && !element.closest('header, footer')) {
+      out.push(`"${element.textContent.trim().slice(0, 60)}" is outside the page's layout`);
+      break;
+    }
+  }
+  const column = box(article);
+  for (const child of article.children) {
+    const b = box(child);
+    if (b.width === 0) continue;
+    if (b.left < column.left - 1 || b.right > column.right + 1) {
+      out.push(`"${child.textContent.trim().slice(0, 60)}" runs past the page's column`);
+      break;
+    }
+  }
+  // A table wider than the page scrolls sideways and clips its first column out of view.
+  for (const table of article.querySelectorAll('.table')) {
+    if (table.scrollWidth > table.clientWidth + 1) {
+      out.push(`the table under "${table.previousElementSibling?.textContent.trim().slice(0, 50) ?? ''}" is ${table.scrollWidth - table.clientWidth}px too wide for the page`);
+    }
+  }
+  if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('the page scrolls sideways');
+  return out;
+}
+
 const check = async (context, width) => {
   const page = await context.newPage();
   let limited = false;
@@ -55,40 +91,7 @@ const check = async (context, width) => {
       problems.push(`${path}: answered ${limited ? 429 : response?.status()}`);
       continue;
     }
-    const found = await page.evaluate(() => {
-      const out = [];
-      const box = element => element.getBoundingClientRect();
-      const nav = document.querySelector('.layout > nav');
-      const main = document.querySelector('.layout > main');
-      const article = main?.querySelector('article');
-      if (!nav || !main || !article) return ['the page has no sidebar, main column or article'];
-      if (box(main).left < box(nav).right - 1) out.push('the main column overlaps the sidebar');
-      // Everything after the article belongs inside it: a stray </div> moves it out to the edge.
-      const layout = document.querySelector('.layout');
-      for (const element of document.body.querySelectorAll('p, pre, table, h2, h3')) {
-        if (!layout.contains(element) && !element.closest('header, footer')) {
-          out.push(`"${element.textContent.trim().slice(0, 60)}" is outside the page's layout`);
-          break;
-        }
-      }
-      const column = box(article);
-      for (const child of article.children) {
-        const b = box(child);
-        if (b.width === 0) continue;
-        if (b.left < column.left - 1 || b.right > column.right + 1) {
-          out.push(`"${child.textContent.trim().slice(0, 60)}" runs past the page's column`);
-          break;
-        }
-      }
-      // A table wider than the page scrolls sideways and clips its first column out of view.
-      for (const table of article.querySelectorAll('.table')) {
-        if (table.scrollWidth > table.clientWidth + 1) {
-          out.push(`the table under "${table.previousElementSibling?.textContent.trim().slice(0, 50) ?? ''}" is ${table.scrollWidth - table.clientWidth}px too wide for the page`);
-        }
-      }
-      if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('the page scrolls sideways');
-      return out;
-    });
+    const found = await page.evaluate(inspectLayout);
     for (const problem of found) problems.push(`${path} at ${width}px: ${problem}`);
   }
   await page.close();

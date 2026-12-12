@@ -39,58 +39,51 @@ public readonly record struct LiveAttributeDirective(string Name, TextSpan NameS
         }
 
         if (kind is LiveDirectiveArgument.Statements or LiveDirectiveArgument.OptionalExpression)
-        {
-            // KScript's lexer keeps parentheses in strings, interpolations, paths and regexes inside their token.
-            var lexer = new Lexer(text, argument);
-            int depth = 1, recovery = text.Length;
-            for (Token token = lexer.Next(); token.Kind != TokenKind.EndOfInput; token = lexer.Next())
-            {
-                int at = token.Span.Start;
-                if (token.Is("<") && text.AsSpan(at).StartsWith("</", StringComparison.Ordinal)) { recovery = Math.Min(at, recovery); break; }
-                if (token.Is(">") && recovery == text.Length) recovery = at;
-                if (token.Is("(")) depth++;
-                if (token.Is(")") && --depth == 0)
-                {
-                    if (at == pos && kind == LiveDirectiveArgument.OptionalExpression)
-                    {
-                        directive = new(name, nameSpan, null, '\0', token.Span.End, null); // @focus(): a flag
-                        return true;
-                    }
-                    directive = new(name, nameSpan, TextSpan.FromBounds(argument, at), '\0', token.Span.End,
-                        at == pos ? EmptyMessage(name) : null);
-                    return true;
-                }
-            }
-            directive = new(name, nameSpan, TextSpan.FromBounds(argument, recovery), '\0', recovery, $"@{(name == ClassDirective.Attribute ? "class" : name)} is missing its closing ')'.");
-            return true;
-        }
+            ReadCode(text, argument, pos, name, nameSpan, kind, out directive);
+        else
+            ReadText(text, pos, name, nameSpan, kind, out directive);
+        return true;
+    }
 
+    private static void ReadCode(string text, int argument, int pos, string name, TextSpan nameSpan, LiveDirectiveArgument kind, out LiveAttributeDirective directive)
+    {
+        // KScript's lexer keeps parentheses in strings, interpolations, paths and regexes inside their token.
+        var lexer = new Lexer(text, argument);
+        int depth = 1, recovery = text.Length;
+        for (Token token = lexer.Next(); token.Kind != TokenKind.EndOfInput; token = lexer.Next())
+        {
+            int at = token.Span.Start;
+            if (token.Is("<") && text.AsSpan(at).StartsWith("</", StringComparison.Ordinal)) { recovery = Math.Min(at, recovery); break; }
+            if (token.Is(">") && recovery == text.Length) recovery = at;
+            if (token.Is("(")) depth++;
+            if (token.Is(")") && --depth == 0)
+            {
+                if (at == pos && kind == LiveDirectiveArgument.OptionalExpression)
+                {
+                    directive = new(name, nameSpan, null, '\0', token.Span.End, null); // @focus(): a flag
+                    return;
+                }
+                directive = new(name, nameSpan, TextSpan.FromBounds(argument, at), '\0', token.Span.End,
+                    at == pos ? EmptyMessage(name) : null);
+                return;
+            }
+        }
+        directive = new(name, nameSpan, TextSpan.FromBounds(argument, recovery), '\0', recovery, $"@{(name == ClassDirective.Attribute ? "class" : name)} is missing its closing ')'.");
+    }
+
+    private static void ReadText(string text, int pos, string name, TextSpan nameSpan, LiveDirectiveArgument kind, out LiveAttributeDirective directive)
+    {
         if (pos < text.Length && text[pos] == ')')
         {
             directive = new(name, nameSpan, kind == LiveDirectiveArgument.Text ? new TextSpan(pos, 0) : null, '\0', pos + 1,
                 kind == LiveDirectiveArgument.Text ? $"@{name} needs a quoted value." : null);
-            return true;
+            return;
         }
 
         if (pos < text.Length && text[pos] is '\'' or '"')
         {
-            char quote = text[pos++];
-            int from = pos;
-            int quoteEnd = text.IndexOf(quote, from);
-            int close = quoteEnd < 0 ? text.Length : SkipSpace(text, quoteEnd + 1);
-            if (close < text.Length && text[close] == ')')
-            {
-                string error = kind == LiveDirectiveArgument.Flag ? $"@{name} takes no arguments."
-                    : name == "live-action" && text.AsSpan(from, quoteEnd - from).Trim().IsEmpty ? "@live-action needs a nonempty action name." : null;
-                directive = new(name, nameSpan, TextSpan.FromBounds(from, quoteEnd), quote, close + 1, error);
-                return true;
-            }
-            int end = quoteEnd < 0 ? text.Length : quoteEnd;
-            while (pos < end && text[pos] is not ('<' or '>' or '\r' or '\n')) pos++;
-            bool missingQuote = pos != quoteEnd;
-            directive = new(name, nameSpan, TextSpan.FromBounds(from, pos), quote, missingQuote ? pos : pos + 1,
-                missingQuote ? $"@{name} is missing its closing {quote}." : $"@{name} is missing its closing ')'.");
-            return true;
+            ReadQuotedText(text, pos, name, nameSpan, kind, out directive);
+            return;
         }
 
         int invalid = pos;
@@ -100,7 +93,26 @@ public readonly record struct LiveAttributeDirective(string Name, TextSpan NameS
         directive = new(name, nameSpan, unquoted, '\0', pos, kind == LiveDirectiveArgument.Flag
             ? $"@{name} takes no arguments." : name == "live-action" ? "Expected a quoted action name, e.g. @live-action('save')."
             : $"@{name} needs a quoted value.");
-        return true;
+    }
+
+    private static void ReadQuotedText(string text, int pos, string name, TextSpan nameSpan, LiveDirectiveArgument kind, out LiveAttributeDirective directive)
+    {
+        char quote = text[pos++];
+        int from = pos;
+        int quoteEnd = text.IndexOf(quote, from);
+        int close = quoteEnd < 0 ? text.Length : SkipSpace(text, quoteEnd + 1);
+        if (close < text.Length && text[close] == ')')
+        {
+            string error = kind == LiveDirectiveArgument.Flag ? $"@{name} takes no arguments."
+                : name == "live-action" && text.AsSpan(from, quoteEnd - from).Trim().IsEmpty ? "@live-action needs a nonempty action name." : null;
+            directive = new(name, nameSpan, TextSpan.FromBounds(from, quoteEnd), quote, close + 1, error);
+            return;
+        }
+        int end = quoteEnd < 0 ? text.Length : quoteEnd;
+        while (pos < end && text[pos] is not ('<' or '>' or '\r' or '\n')) pos++;
+        bool missingQuote = pos != quoteEnd;
+        directive = new(name, nameSpan, TextSpan.FromBounds(from, pos), quote, missingQuote ? pos : pos + 1,
+            missingQuote ? $"@{name} is missing its closing {quote}." : $"@{name} is missing its closing ')'.");
     }
 
     private static int SkipSpace(string text, int pos)
