@@ -2477,430 +2477,473 @@ namespace KScript.Runtime
 
         private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex, bool iterate, string pickConsumer)
         {
-            Interpreter interpreter = it;
             if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return null;
             switch (node)
             {
                 case LiteralNode { FenceTag: not null }:
                     return null;
-
                 case LiteralNode lit:
-                    switch (lit.Kind)
-                    {
-                        case LiteralKind.Number:
-                        {
-                            object n = lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value);
-                            return _ => n;
-                        }
-                        case LiteralKind.String when lit.Template == null:
-                        {
-                            string s = lit.Value;
-                            return _ => s;
-                        }
-                        case LiteralKind.String:
-                            return FillIn(lit.Template, ctx, lex);
-                        case LiteralKind.Bool:
-                        {
-                            object b = Boxes.Of(lit.Value == "true");
-                            return _ => b;
-                        }
-                        case LiteralKind.Null:
-                            return _ => null;
-                    }
-                    return null;
-
+                    return CompileLiteral(lit, ctx, lex);
                 case VariableNode v:
                     return Variable(v, ctx, lex);
-
                 case ListNode list when list.Items.All(i => i is not IdentifierNode):
-                {
-                    Expr[] items = list.Items.Select(i => Compile(i, ctx, lex)).ToArray();
-                    return env =>
-                    {
-                        var result = new List<object>(items.Length);
-                        // Each item is held by the list now as well (see Ownership).
-                        foreach (Expr item in items) result.Add(Ownership.Share(item(env)));
-                        return result;
-                    };
-                }
-
+                    return CompileListLiteral(list, ctx, lex);
                 case MapNode map:
-                {
-                    // Interned, so reading a field by a name written in the code finds it by reference.
-                    string[] keys = map.Entries.Select(entry => entry.Key == null ? null : string.Intern(entry.Key)).ToArray();
-                    Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
-                    if (map.Entries.Any(entry => entry.KeyExpr != null))
-                    {
-                        // { [$name]: 1 }: a computed key is worked out before its value, in the order written.
-                        MapEntryNode[] entries = map.Entries.ToArray();
-                        Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
-                        return env =>
-                        {
-                            var dict = new ScriptMap();
-                            for (int i = 0; i < keys.Length; i++)
-                            {
-                                string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
-                                dict[key] = Ownership.Share(values[i](env));
-                            }
-                            return dict;
-                        };
-                    }
-                    if (keys.Length > 0 && keys.Distinct(StringComparer.Ordinal).Count() == keys.Length)
-                    {
-                        // A small list of constant scalars can be kept as a template for this field. The map
-                        // materializes its own mutable list on first read, or writes the template directly as JSON.
-                        bool listLiterals = false;
-                        for (int i = 0; i < values.Length; i++)
-                        {
-                            if (LiteralListField(map.Entries[i].Value, ctx, lex, values[i]) is not { } literal) continue;
-                            values[i] = _ => literal;
-                            listLiterals = true;
-                        }
-                        // Every map this literal makes has the same names, so they share one array of them.
-                        return env =>
-                        {
-                            var made = new object[keys.Length];
-                            for (int i = 0; i < made.Length; i++) made[i] = Ownership.Share(values[i](env));
-                            return ScriptMap.WithSharedNames(keys, made, listLiterals);
-                        };
-                    }
-                    return env =>
-                    {
-                        // Sized for its keys: growing from empty was a third of making a small map.
-                        var dict = new ScriptMap(keys.Length);
-                        for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
-                        return dict;
-                    };
-                }
-
+                    return CompileMapLiteral(map, ctx, lex);
                 case LambdaNode { DotName: not null } dot when DotField(dot) is (string field, ExprNode at):
-                {
-                    // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
-                    // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
-                    // with every slot copied into it, which made each read cost as much as a dozen statements.
-                    Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
-                    Expr key = at == null ? null : Compile(at, ctx, lex);
-                    return env =>
-                    {
-                        object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
-                        if (owner is ScriptMap map && map.TryGetValue(field, out object value))
-                        {
-                            if (key == null) return value;
-                            object k = key(env);
-                            if (value is List<object> list && k is double d && d == Math.Floor(d))
-                            {
-                                int i = d < 0 ? (int)d + list.Count : (int)d;
-                                if (i >= 0 && i < list.Count) return list[i];
-                            }
-                        }
-                        return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
-                    };
-                }
-
+                    return CompileDotField(dot, field, at, ctx, lex);
                 case MemberNode member:
-                {
-                    Expr target = Compile(member.Target, ctx, lex);
-                    // Interned like a map literal's names, so the field is found by reference.
-                    string name = member.Name == null ? null : string.Intern(member.Name);
-                    return env =>
-                    {
-                        object t = target(env);
-                        if (Ownership.IsPlainMap(t))
-                            return ((ScriptMap)t).TryGetValue(name, out object found) ? found : null;
-                        return MemberSlow(t, env, member, ctx);
-                    };
-                }
-
+                    return CompileMember(member, ctx, lex);
                 case IndexNode index:
-                {
-                    if (SplitField(index, ctx, lex) is Expr field) return field;
-                    // $list[$i] reads an item, so the list stays its variable's own (see Peek).
-                    Expr target = index.Target is VariableNode held ? Peek(held, ctx, lex) : Compile(index.Target, ctx, lex);
-                    Expr key = Compile(index.Index, ctx, lex);
-                    // A list's item at a number worked out unboxed: $sieve[$i].
-                    if (CompileNumber(index.Index, lex) is Num at)
-                    {
-                        return env =>
-                        {
-                            object t = target(env);
-                            if (t is List<object> list && at(env, out double d))
-                            {
-                                int i = (int)d;
-                                if (i == d)
-                                {
-                                    if (i < 0) i += list.Count;
-                                    return i >= 0 && i < list.Count ? list[i] : null;
-                                }
-                            }
-                            return ReadIndex(t, key(env), index, ctx, env);
-                        };
-                    }
-                    return env => ReadIndex(target(env), key(env), index, ctx, env);
-                }
-
+                    return CompileIndex(index, ctx, lex);
                 case MethodCallNode method:
-                {
-                    Expr target = Compile(method.Target, ctx, lex, pickConsumer: Interpreter.PickConsumer(method));
-                    if (pickConsumer != null)
-                    {
-                        Expr source = target;
-                        target = env => Interpreter.PickSource(source(env), method.Name, pickConsumer, ctx.Module);
-                    }
-                    string name = method.Name;
-                    Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
-                    // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
-                    Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
-                    if (args == null)
-                    {
-                        bool nullSafe = method.NullSafe;
-                        return env =>
-                        {
-                            object t = target(env);
-                            if (t == null && nullSafe) return null;
-                            if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
-                            try
-                            {
-                                Scope scope = Materialize(env, lex);
-                                (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
-                                return interpreter.InvokeMethod(t, name, a, named, scope, ctx, method);
-                            }
-                            catch (Exception ex) when (NeedsPlace(ex, method, ctx))
-                            {
-                                throw Place(ex, method, ctx);
-                            }
-                        };
-                    }
-                    int core = Interpreter.CoreMethodCode(name, args.Length);
-                    MethodSite found_ = null;
-                    // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
-                    Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
-                    bool safe = method.NullSafe;
-                    return env =>
-                    {
-                        object t = (peek ?? target)(env);
-                        // $user?->name(): null for a null user, without reading the arguments.
-                        if (t == null && safe) return null;
-                        var a = new List<object>(args.Length);
-                        foreach (Expr arg in args) a.Add(arg(env));
-                        // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
-                        if (core != 0 && interpreter.CoreMethod(t, core, a.Count > 0 ? a[0] : null, ctx.Module) is var found && found != Interpreter.NotCore)
-                            return found;
-                        // Any other method may keep the value, so the variable hands it out.
-                        if (peek != null) t = target(env);
-                        if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
-                        try
-                        {
-                            // The method this place found last time, while the value is of the same kind and nothing could
-                            // come before it (see Interpreter.PlainMethod).
-                            if (found_ is MethodSite known && known.Fits(t, ctx.Module))
-                                return interpreter.InvokeFound(known.Method, t, a, CallerScope(env, lex), ctx);
-                            if (interpreter.PlainMethod(t, name, ctx.Module) is MethodDefinition plain)
-                            {
-                                // Whether text that reads as a number finds another method than other text does: only
-                                // then does the site have to tell them apart, which costs a try at reading each one.
-                                bool numberText = t is string s && Values.TryNumber(s, out _);
-                                bool apart = t is string && !ReferenceEquals(interpreter.PlainMethod(numberText ? "x" : "0", name, ctx.Module), plain);
-                                found_ = new MethodSite(t, ctx.Module, plain, numberText, apart);
-                                return interpreter.InvokeFound(plain, t, a, CallerScope(env, lex), ctx);
-                            }
-                            return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
-                        }
-                        catch (Exception ex) when (NeedsPlace(ex, method, ctx))
-                        {
-                            throw Place(ex, method, ctx);
-                        }
-                    };
-                }
-
+                    return CompileMethodCall(method, ctx, lex, pickConsumer);
                 case CommandCallNode { ArgumentList: not null } command:
+                    return CompileCommandCall(command, ctx, lex, iterate);
+                case UnaryNode unary:
+                    return CompileUnary(unary, ctx, lex);
+                case BinaryNode binary:
+                    return Binary(binary, ctx, lex);
+                case ChainNode chain:
+                    return CompileChain(chain, ctx, lex);
+                case ConditionalNode conditional:
+                    return CompileConditional(conditional, ctx, lex);
+            }
+            return null;
+        }
+
+        private Expr CompileLiteral(LiteralNode lit, EvalContext ctx, Lex lex)
+        {
+            switch (lit.Kind)
+            {
+                case LiteralKind.Number:
                 {
-                    string name = command.Name;
-                    Expr[] args = PlainArguments(command.Arguments, name, ctx, lex);
-                    var site = new CallSite(command, command.Arguments, ctx) { IsLoopSource = iterate };
-                    // @f(...) where f is one of the region's variables (a function kept in it) is found by name.
-                    bool local = lex != null && lex.Region.Names.Contains(name);
-                    if (args == null || local)
+                    object n = lit.Memo ??= WholeNumbers.ParseLiteral(lit.Value);
+                    return _ => n;
+                }
+                case LiteralKind.String when lit.Template == null:
+                {
+                    string s = lit.Value;
+                    return _ => s;
+                }
+                case LiteralKind.String:
+                    return FillIn(lit.Template, ctx, lex);
+                case LiteralKind.Bool:
+                {
+                    object b = Boxes.Of(lit.Value == "true");
+                    return _ => b;
+                }
+                case LiteralKind.Null:
+                    return _ => null;
+            }
+            return null;
+        }
+
+        private Expr CompileListLiteral(ListNode list, EvalContext ctx, Lex lex)
+        {
+            Expr[] items = list.Items.Select(i => Compile(i, ctx, lex)).ToArray();
+            return env =>
+            {
+                var result = new List<object>(items.Length);
+                // Each item is held by the list now as well (see Ownership).
+                foreach (Expr item in items) result.Add(Ownership.Share(item(env)));
+                return result;
+            };
+        }
+
+        private Expr CompileMapLiteral(MapNode map, EvalContext ctx, Lex lex)
+        {
+            // Interned, so reading a field by a name written in the code finds it by reference.
+            string[] keys = map.Entries.Select(entry => entry.Key == null ? null : string.Intern(entry.Key)).ToArray();
+            Expr[] values = map.Entries.Select(entry => Compile(entry.Value, ctx, lex)).ToArray();
+            if (map.Entries.Any(entry => entry.KeyExpr != null))
+            {
+                // { [$name]: 1 }: a computed key is worked out before its value, in the order written.
+                MapEntryNode[] entries = map.Entries.ToArray();
+                Expr[] computed = entries.Select(entry => entry.KeyExpr == null ? null : Compile(entry.KeyExpr, ctx, lex)).ToArray();
+                return env =>
+                {
+                    var dict = new ScriptMap();
+                    for (int i = 0; i < keys.Length; i++)
                     {
-                        return env =>
+                        string key = computed[i] == null ? keys[i] : it.ComputedKey(entries[i], computed[i](env), ctx);
+                        dict[key] = Ownership.Share(values[i](env));
+                    }
+                    return dict;
+                };
+            }
+            if (keys.Length > 0 && keys.Distinct(StringComparer.Ordinal).Count() == keys.Length)
+            {
+                // A small list of constant scalars can be kept as a template for this field. The map
+                // materializes its own mutable list on first read, or writes the template directly as JSON.
+                bool listLiterals = false;
+                for (int i = 0; i < values.Length; i++)
+                {
+                    if (LiteralListField(map.Entries[i].Value, ctx, lex, values[i]) is not { } literal) continue;
+                    values[i] = _ => literal;
+                    listLiterals = true;
+                }
+                // Every map this literal makes has the same names, so they share one array of them.
+                return env =>
+                {
+                    var made = new object[keys.Length];
+                    for (int i = 0; i < made.Length; i++) made[i] = Ownership.Share(values[i](env));
+                    return ScriptMap.WithSharedNames(keys, made, listLiterals);
+                };
+            }
+            return env =>
+            {
+                // Sized for its keys: growing from empty was a third of making a small map.
+                var dict = new ScriptMap(keys.Length);
+                for (int i = 0; i < keys.Length; i++) dict[keys[i]] = Ownership.Share(values[i](env));
+                return dict;
+            };
+        }
+
+        private Expr CompileDotField(LambdaNode dot, string field, ExprNode at, EvalContext ctx, Lex lex)
+        {
+            Interpreter interpreter = it;
+            // .squares or .squares[$at] in a method or a loop: whose field it is comes from the loop items and
+            // the record, read from the slots here. The interpreter's way (DotMembers.Resolve) needs a scope
+            // with every slot copied into it, which made each read cost as much as a dozen statements.
+            Expr loop = Lookup(DotMembers.LoopItemVariable, lex), self = Lookup("this", lex);
+            Expr key = at == null ? null : Compile(at, ctx, lex);
+            return env =>
+            {
+                object owner = DotMembers.OwnerOf(interpreter, loop(env) as DotMembers.LoopItem, self(env), field);
+                if (owner is ScriptMap map && map.TryGetValue(field, out object value))
+                {
+                    if (key == null) return value;
+                    object k = key(env);
+                    if (value is List<object> list && k is double d && d == Math.Floor(d))
+                    {
+                        int i = d < 0 ? (int)d + list.Count : (int)d;
+                        if (i >= 0 && i < list.Count) return list[i];
+                    }
+                }
+                return interpreter.Evaluate(dot, lex == null ? env.Scope : Materialize(env, lex), ctx);
+            };
+        }
+
+        private Expr CompileMember(MemberNode member, EvalContext ctx, Lex lex)
+        {
+            Expr target = Compile(member.Target, ctx, lex);
+            // Interned like a map literal's names, so the field is found by reference.
+            string name = member.Name == null ? null : string.Intern(member.Name);
+            return env =>
+            {
+                object t = target(env);
+                if (Ownership.IsPlainMap(t))
+                    return ((ScriptMap)t).TryGetValue(name, out object found) ? found : null;
+                return MemberSlow(t, env, member, ctx);
+            };
+        }
+
+        private Expr CompileIndex(IndexNode index, EvalContext ctx, Lex lex)
+        {
+            if (SplitField(index, ctx, lex) is Expr field) return field;
+            // $list[$i] reads an item, so the list stays its variable's own (see Peek).
+            Expr target = index.Target is VariableNode held ? Peek(held, ctx, lex) : Compile(index.Target, ctx, lex);
+            Expr key = Compile(index.Index, ctx, lex);
+            // A list's item at a number worked out unboxed: $sieve[$i].
+            if (CompileNumber(index.Index, lex) is Num at)
+            {
+                return env =>
+                {
+                    object t = target(env);
+                    if (t is List<object> list && at(env, out double d))
+                    {
+                        int i = (int)d;
+                        if (i == d)
+                        {
+                            if (i < 0) i += list.Count;
+                            return i >= 0 && i < list.Count ? list[i] : null;
+                        }
+                    }
+                    return ReadIndex(t, key(env), index, ctx, env);
+                };
+            }
+            return env => ReadIndex(target(env), key(env), index, ctx, env);
+        }
+
+        private Expr CompileMethodCall(MethodCallNode method, EvalContext ctx, Lex lex, string pickConsumer)
+        {
+            Interpreter interpreter = it;
+            Expr target = Compile(method.Target, ctx, lex, pickConsumer: Interpreter.PickConsumer(method));
+            if (pickConsumer != null)
+            {
+                Expr source = target;
+                target = env => Interpreter.PickSource(source(env), method.Name, pickConsumer, ctx.Module);
+            }
+            string name = method.Name;
+            Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
+            // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
+            Expr writable = Interpreter.IsPlace(method.Target) ? WritableThrough(Interpreter.AssignedThrough(method.Target), ctx, lex) : null;
+            if (args == null)
+            {
+                bool nullSafe = method.NullSafe;
+                return env =>
+                {
+                    object t = target(env);
+                    if (t == null && nullSafe) return null;
+                    if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
+                    try
+                    {
+                        Scope scope = Materialize(env, lex);
+                        (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(method.Arguments, scope, ctx, name);
+                        return interpreter.InvokeMethod(t, name, a, named, scope, ctx, method);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, method, ctx))
+                    {
+                        throw Place(ex, method, ctx);
+                    }
+                };
+            }
+            int core = Interpreter.CoreMethodCode(name, args.Length);
+            MethodSite found_ = null;
+            // ->count() and the like read a list without keeping it, so it stays its variable's own (see Peek).
+            Expr peek = core != 0 && method.Target is VariableNode held ? Peek(held, ctx, lex) : null;
+            bool safe = method.NullSafe;
+            return env =>
+            {
+                object t = (peek ?? target)(env);
+                // $user?->name(): null for a null user, without reading the arguments.
+                if (t == null && safe) return null;
+                var a = new List<object>(args.Length);
+                foreach (Expr arg in args) a.Add(arg(env));
+                // ->count(), ->has(key), ->to_string() of a plain value, without binding (see CoreMethod).
+                if (core != 0 && interpreter.CoreMethod(t, core, a.Count > 0 ? a[0] : null, ctx.Module) is var found && found != Interpreter.NotCore)
+                    return found;
+                // Any other method may keep the value, so the variable hands it out.
+                if (peek != null) t = target(env);
+                if (writable != null && Ownership.ChangesReceiver(Values.Unwrap(t), name)) t = writable(env);
+                try
+                {
+                    // The method this place found last time, while the value is of the same kind and nothing could
+                    // come before it (see Interpreter.PlainMethod).
+                    if (found_ is MethodSite known && known.Fits(t, ctx.Module))
+                        return interpreter.InvokeFound(known.Method, t, a, CallerScope(env, lex), ctx);
+                    if (interpreter.PlainMethod(t, name, ctx.Module) is MethodDefinition plain)
+                    {
+                        // Whether text that reads as a number finds another method than other text does: only
+                        // then does the site have to tell them apart, which costs a try at reading each one.
+                        bool numberText = t is string s && Values.TryNumber(s, out _);
+                        bool apart = t is string && !ReferenceEquals(interpreter.PlainMethod(numberText ? "x" : "0", name, ctx.Module), plain);
+                        found_ = new MethodSite(t, ctx.Module, plain, numberText, apart);
+                        return interpreter.InvokeFound(plain, t, a, CallerScope(env, lex), ctx);
+                    }
+                    return interpreter.InvokeMethod(t, name, a, null, CallerScope(env, lex), ctx, method);
+                }
+                catch (Exception ex) when (NeedsPlace(ex, method, ctx))
+                {
+                    throw Place(ex, method, ctx);
+                }
+            };
+        }
+
+        private Expr CompileCommandCall(CommandCallNode command, EvalContext ctx, Lex lex, bool iterate)
+        {
+            Interpreter interpreter = it;
+            string name = command.Name;
+            Expr[] args = PlainArguments(command.Arguments, name, ctx, lex);
+            var site = new CallSite(command, command.Arguments, ctx) { IsLoopSource = iterate };
+            // @f(...) where f is one of the region's variables (a function kept in it) is found by name.
+            bool local = lex != null && lex.Region.Names.Contains(name);
+            if (args == null || local)
+            {
+                return env =>
+                {
+                    try
+                    {
+                        Scope scope = Materialize(env, lex);
+                        (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(command.Arguments, scope, ctx, name);
+                        return interpreter.CallCommand(name, a, named, scope, ctx, command, site);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, command, ctx))
+                    {
+                        throw Place(ex, command, ctx);
+                    }
+                };
+            }
+            // As the method tier's CallCommand: the script function an undotted name found last time, while it still would.
+            CallCache cache = name.Contains('.') ? null : new CallCache();
+            // Each argument as a number with no box, where it is one (see CompileNumber).
+            Num[] numbers = command.Arguments.Select(a => CompileNumber(a.Value, lex)).ToArray();
+            return env =>
+            {
+                object[] a;
+                int done = 0;
+                // The function this site called last, while it still is the one the name finds: straight into
+                // its body, the values checked into its frame as CallPlain would check them.
+                if (cache?.Seen is { } quick && interpreter.Options.Debugger == null && env.Scope.SeenFunction(name, quick) is UserFunction direct)
+                {
+                    UserFunction.DirectCall way = DirectCallFor(cache, direct, interpreter, args.Length);
+                    if (way != null && direct.StillDirect(way))
+                    {
+                        Cell[] frame = FrameFor(way.Slots, args.Length);
+                        done = FillDirectFrame(env, frame, way.Kinds, args, numbers);
+                        if (done == args.Length)
                         {
                             try
                             {
-                                Scope scope = Materialize(env, lex);
-                                (List<object> a, ScriptMap named) = interpreter.EvaluateArguments(command.Arguments, scope, ctx, name);
-                                return interpreter.CallCommand(name, a, named, scope, ctx, command, site);
+                                return RunDirectCall(interpreter, way, frame, args.Length);
                             }
                             catch (Exception ex) when (NeedsPlace(ex, command, ctx))
                             {
                                 throw Place(ex, command, ctx);
                             }
-                        };
+                        }
+                        // A value the parameter doesn't take as it is: the usual way, which converts it or says why
+                        // not, with the values worked out so far (the one that stopped included).
+                        a = new object[args.Length];
+                        for (int i = 0; i <= done; i++) a[i] = frame[i].Value;
+                        done++;
                     }
-                    // As the method tier's CallCommand: the script function an undotted name found last time, while it still would.
-                    CallCache cache = name.Contains('.') ? null : new CallCache();
-                    // Each argument as a number with no box, where it is one (see CompileNumber).
-                    Num[] numbers = command.Arguments.Select(a => CompileNumber(a.Value, lex)).ToArray();
-                    return env =>
-                    {
-                        object[] a;
-                        int done = 0;
-                        // The function this site called last, while it still is the one the name finds: straight into
-                        // its body, the values checked into its frame as CallPlain would check them.
-                        if (cache?.Seen is { } quick && interpreter.Options.Debugger == null && env.Scope.SeenFunction(name, quick) is UserFunction direct)
-                        {
-                            UserFunction.DirectCall way = cache.Direct;
-                            // Tried on the first calls, then now and then: a function's first call works out what its
-                            // parameters' types mean, and the body is compiled when it first runs.
-                            if (!ReferenceEquals(cache.DirectFor, direct) || way == null && (cache.DirectMisses < 4 || (cache.DirectMisses & 1023) == 0))
-                            {
-                                way = direct.Direct(interpreter, args.Length);
-                                if (way == null) cache.DirectMisses++;
-                                else cache.DirectMisses = 0;
-                                cache.DirectFor = direct;
-                                cache.Direct = way;
-                            }
-                            else if (way == null) cache.DirectMisses++;
-                            if (way != null && direct.StillDirect(way))
-                            {
-                                Cell[] frame = FrameFor(way.Slots, args.Length);
-                                PlainKind[] kinds = way.Kinds;
-                                for (; done < args.Length; done++)
-                                {
-                                    PlainKind kind = kinds[done];
-                                    if (numbers[done] is Num n && kind is PlainKind.Number or PlainKind.Int or PlainKind.Any && n(env, out double x))
-                                    {
-                                        frame[done].O = Number;
-                                        frame[done].D = x;
-                                        if (kind == PlainKind.Int && !(Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x))) break;
-                                        continue;
-                                    }
-                                    object v = args[done](env);
-                                    frame[done].O = v;
-                                    if (v is BareWord or BareList or LatePositional or DotMember || !kind.Holds(v)) break;
-                                }
-                                if (done == args.Length)
-                                {
-                                    try
-                                    {
-                                        // A body that only works out a number: run with numbers only, unless it gives the call back.
-                                        if (way.Compiled.Block is RegionBlock { NumberBody: { } numberBody } numberRegion && args.Length <= MaxNumberArguments)
-                                        {
-                                            Span<double> values = stackalloc double[args.Length];
-                                            bool plain = true;
-                                            for (int i = 0; i < args.Length && plain; i++)
-                                            {
-                                                plain = frame[i].O == Number;
-                                                values[i] = frame[i].D;
-                                            }
-                                            if (plain)
-                                            {
-                                                if (interpreter.CallNumber(way, numberBody, values, out double result)) return Boxes.Of(result);
-                                                numberRegion.Missed();
-                                            }
-                                        }
-                                        return interpreter.CallDirect(way, frame);
-                                    }
-                                    catch (Exception ex) when (NeedsPlace(ex, command, ctx))
-                                    {
-                                        throw Place(ex, command, ctx);
-                                    }
-                                }
-                                // A value the parameter doesn't take as it is: the usual way, which converts it or says why
-                                // not, with the values worked out so far (the one that stopped included).
-                                a = new object[args.Length];
-                                for (int i = 0; i <= done; i++) a[i] = frame[i].Value;
-                                done++;
-                            }
-                            else a = new object[args.Length];
-                        }
-                        else a = new object[args.Length];
-                        for (int i = done; i < a.Length; i++) a[i] = args[i](env);
-                        try
-                        {
-                            Scope scope = env.Scope;
-                            object target;
-                            if (cache == null) target = interpreter.ResolveCallable(name, scope, ctx, command);
-                            else if (cache.Seen is { } seen && scope.SeenFunction(name, seen) is UserFunction known) target = known;
-                            else
-                            {
-                                target = interpreter.ResolveUndotted(name, scope, ctx, command);
-                                if (target is UserFunction && scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
-                            }
-                            // A script function doesn't look at the caller's scope; anything else is given the call's own.
-                            if (target is not UserFunction) scope = CallerScope(env, lex);
-                            return interpreter.CallResolvedPlain(target, name, a, scope, ctx, command, site);
-                        }
-                        catch (Exception ex) when (NeedsPlace(ex, command, ctx))
-                        {
-                            throw Place(ex, command, ctx);
-                        }
-                    };
+                    else a = new object[args.Length];
                 }
-
-                case UnaryNode unary:
+                else a = new object[args.Length];
+                for (int i = done; i < a.Length; i++) a[i] = args[i](env);
+                try
                 {
-                    Expr operand = Compile(unary.Operand, ctx, lex);
-                    switch (unary.Operator)
+                    Scope scope = env.Scope;
+                    object target;
+                    if (cache == null) target = interpreter.ResolveCallable(name, scope, ctx, command);
+                    else if (cache.Seen is { } seen && scope.SeenFunction(name, seen) is UserFunction known) target = known;
+                    else
                     {
-                        case "not":
-                            return env => Boxes.Of(!Values.Truthy(Values.Unwrap(operand(env))));
-                        case "-":
-                            return env =>
-                            {
-                                object o = Values.Unwrap(operand(env));
-                                if (o is double d && d != 0) return Boxes.Of(-d);
-                                try
-                                {
-                                    if (it.TryNegateRecord(o, unary, ctx, out object turned)) return turned;
-                                    if (NativeTypeRegistry.TryNegate(o, out object negated)) return negated;
-                                    if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
-                                    return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");
-                                }
-                                catch (Exception ex) when (NeedsPlace(ex, unary, ctx))
-                                {
-                                    throw Place(ex, unary, ctx);
-                                }
-                            };
+                        target = interpreter.ResolveUndotted(name, scope, ctx, command);
+                        if (target is UserFunction && scope.SeeFunction(name) is { } found && ReferenceEquals(found.Function, target)) cache.Seen = found;
                     }
-                    return null;
+                    // A script function doesn't look at the caller's scope; anything else is given the call's own.
+                    if (target is not UserFunction) scope = CallerScope(env, lex);
+                    return interpreter.CallResolvedPlain(target, name, a, scope, ctx, command, site);
                 }
-
-                case BinaryNode binary:
-                    return Binary(binary, ctx, lex);
-
-                case ChainNode chain:
+                catch (Exception ex) when (NeedsPlace(ex, command, ctx))
                 {
-                    Expr[] operands = chain.Operands.Select(o => Compile(o, ctx, lex)).ToArray();
-                    return env =>
-                    {
-                        object left = operands[0](env);
-                        for (int i = 0; i < chain.Links.Count; i++)
-                        {
-                            object right = operands[i + 1](env);
-                            object holds;
-                            try
-                            {
-                                holds = interpreter.Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx);
-                            }
-                            catch (Exception ex) when (NeedsPlace(ex, chain, ctx))
-                            {
-                                throw Place(ex, chain, ctx);
-                            }
-                            if (!Values.Truthy(holds)) return Boxes.False;
-                            left = right;
-                        }
-                        return Boxes.True;
-                    };
+                    throw Place(ex, command, ctx);
                 }
+            };
+        }
 
-                case ConditionalNode conditional:
+        private static UserFunction.DirectCall DirectCallFor(CallCache cache, UserFunction direct, Interpreter interpreter, int count)
+        {
+            UserFunction.DirectCall way = cache.Direct;
+            // Tried on the first calls, then now and then: a function's first call works out what its
+            // parameters' types mean, and the body is compiled when it first runs.
+            if (!ReferenceEquals(cache.DirectFor, direct) || way == null && (cache.DirectMisses < 4 || (cache.DirectMisses & 1023) == 0))
+            {
+                way = direct.Direct(interpreter, count);
+                if (way == null) cache.DirectMisses++;
+                else cache.DirectMisses = 0;
+                cache.DirectFor = direct;
+                cache.Direct = way;
+            }
+            else if (way == null) cache.DirectMisses++;
+            return way;
+        }
+
+        // Return the first argument that needs conversion. Its value is already in the frame.
+        private static int FillDirectFrame(Env env, Cell[] frame, PlainKind[] kinds, Expr[] args, Num[] numbers)
+        {
+            int done = 0;
+            for (; done < args.Length; done++)
+            {
+                PlainKind kind = kinds[done];
+                if (numbers[done] is Num n && kind is PlainKind.Number or PlainKind.Int or PlainKind.Any && n(env, out double x))
                 {
-                    Expr test = Compile(conditional.Condition, ctx, lex);
-                    Expr yes = Compile(conditional.WhenTrue, ctx, lex);
-                    Expr no = Compile(conditional.WhenFalse, ctx, lex);
-                    return env => Values.Truthy(test(env)) ? yes(env) : no(env);
+                    frame[done].O = Number;
+                    frame[done].D = x;
+                    if (kind == PlainKind.Int && !(Math.Abs(x) < 4503599627370496.0 ? (double)(long)x == x : !double.IsNaN(x))) break;
+                    continue;
+                }
+                object v = args[done](env);
+                frame[done].O = v;
+                if (v is BareWord or BareList or LatePositional or DotMember || !kind.Holds(v)) break;
+            }
+            return done;
+        }
+
+        private static object RunDirectCall(Interpreter interpreter, UserFunction.DirectCall way, Cell[] frame, int count)
+        {
+            // A body that only works out a number: run with numbers only, unless it gives the call back.
+            if (way.Compiled.Block is RegionBlock { NumberBody: { } numberBody } numberRegion && count <= MaxNumberArguments)
+            {
+                Span<double> values = stackalloc double[count];
+                bool plain = true;
+                for (int i = 0; i < count && plain; i++)
+                {
+                    plain = frame[i].O == Number;
+                    values[i] = frame[i].D;
+                }
+                if (plain)
+                {
+                    if (interpreter.CallNumber(way, numberBody, values, out double result)) return Boxes.Of(result);
+                    numberRegion.Missed();
                 }
             }
+            return interpreter.CallDirect(way, frame);
+        }
+
+        private Expr CompileUnary(UnaryNode unary, EvalContext ctx, Lex lex)
+        {
+            Expr operand = Compile(unary.Operand, ctx, lex);
+            switch (unary.Operator)
+            {
+                case "not":
+                    return env => Boxes.Of(!Values.Truthy(Values.Unwrap(operand(env))));
+                case "-":
+                    return env =>
+                    {
+                        object o = Values.Unwrap(operand(env));
+                        if (o is double d && d != 0) return Boxes.Of(-d);
+                        try
+                        {
+                            if (it.TryNegateRecord(o, unary, ctx, out object turned)) return turned;
+                            if (NativeTypeRegistry.TryNegate(o, out object negated)) return negated;
+                            if (o is System.Numerics.BigInteger big) return WholeNumbers.Settle(-big);
+                            return -Values.ToNumber(o, $"'-'{Interpreter.Where(unary, ctx)}");
+                        }
+                        catch (Exception ex) when (NeedsPlace(ex, unary, ctx))
+                        {
+                            throw Place(ex, unary, ctx);
+                        }
+                    };
+            }
             return null;
+        }
+
+        private Expr CompileChain(ChainNode chain, EvalContext ctx, Lex lex)
+        {
+            Interpreter interpreter = it;
+            Expr[] operands = chain.Operands.Select(o => Compile(o, ctx, lex)).ToArray();
+            return env =>
+            {
+                object left = operands[0](env);
+                for (int i = 0; i < chain.Links.Count; i++)
+                {
+                    object right = operands[i + 1](env);
+                    object holds;
+                    try
+                    {
+                        holds = interpreter.Binary(chain.Links[i].Operator, left, right, chain.Links[i], ctx);
+                    }
+                    catch (Exception ex) when (NeedsPlace(ex, chain, ctx))
+                    {
+                        throw Place(ex, chain, ctx);
+                    }
+                    if (!Values.Truthy(holds)) return Boxes.False;
+                    left = right;
+                }
+                return Boxes.True;
+            };
+        }
+
+        private Expr CompileConditional(ConditionalNode conditional, EvalContext ctx, Lex lex)
+        {
+            Expr test = Compile(conditional.Condition, ctx, lex);
+            Expr yes = Compile(conditional.WhenTrue, ctx, lex);
+            Expr no = Compile(conditional.WhenFalse, ctx, lex);
+            return env => Values.Truthy(test(env)) ? yes(env) : no(env);
         }
 
         private bool SplitAt(IndexNode index, EvalContext ctx, out MethodCallNode method, out string by, out int field)
