@@ -76,8 +76,7 @@ namespace KScript.Runtime
             {
                 foreach (NativeOperatorInfo op in info.Operators)
                 {
-                    NativeOperatorInfo clash = NativeTypes.All.Where(t => t.Name != type.Name).SelectMany(t => t.Operators)
-                        .FirstOrDefault(o => o.Operator == op.Operator && o.Left == op.Left && o.Right == op.Right);
+                    NativeOperatorInfo clash = NativeTypes.Operator(op.Operator, op.Left, op.Right, excluding: type.Name);
                     if (clash != null)
                         throw new ConventionException($"Native type {type.Name} declares {op.Display}, which {clash.DeclaredBy} already declares: each operator has one meaning.");
                 }
