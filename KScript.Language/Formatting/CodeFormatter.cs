@@ -229,6 +229,14 @@ namespace KScript.Language.Formatting
                     : "{\n" + string.Concat(written.Select(w => indent + unit + w + "\n")) + indent + "}";
                 if (text.Substring(open, close + 1 - open) != laidOut) edits.Add((open, close + 1, laidOut));
             }
+            RemoveFieldCommas(text, parsed, edits, oneLine);
+            foreach (var edit in edits.OrderByDescending(e => e.Start))
+                text = text.Substring(0, edit.Start) + edit.With + text.Substring(edit.End);
+            return text;
+        }
+
+        private static void RemoveFieldCommas(string text, MarkupDocument parsed, List<(int Start, int End, string With)> edits, HashSet<int> oneLine)
+        {
             foreach (MarkupElement e in parsed.DescendantElements().Where(e => e.Name is "type" or "model" or "event" or "error"))
             {
                 List<MarkupElement> members = e.ChildElements.ToList();
@@ -251,9 +259,6 @@ namespace KScript.Language.Formatting
                     edits.Add((end, sameLine ? next : comma + 1, sameLine ? "\n" : string.Empty));
                 }
             }
-            foreach (var edit in edits.OrderByDescending(e => e.Start))
-                text = text.Substring(0, edit.Start) + edit.With + text.Substring(edit.End);
-            return text;
         }
 
         /// <summary>Component return fences are page fragments. Format them after checking the surrounding script.</summary>
