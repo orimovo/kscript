@@ -18,6 +18,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ["hello", "fib", "loop", "strings", "lists", "maps", "sieve", "json", "files"]
+SEQUENCES = ["early", "pipeline", "combinations", "permutations"]
 
 
 def run_once(cmd, timeout):
@@ -37,7 +38,7 @@ def main():
     parser.add_argument("--kscript", action="append", default=[], help="NAME=PATH of a kscript to time (default: kscript on PATH)")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--timeout", type=float, default=120)
-    parser.add_argument("--only", default="")
+    parser.add_argument("--only", default="", help="comma-separated workloads: " + ", ".join(NAMES + SEQUENCES))
     parser.add_argument("--json", default="")
     args = parser.parse_args()
 
@@ -53,7 +54,13 @@ def main():
     if shutil.which("php"):
         runners.append(("php", lambda f: ["php", os.path.join("php", f + ".php")]))
 
-    names = [n for n in NAMES if not args.only or n in args.only.split(",")]
+    names = NAMES
+    if args.only:
+        selected = {n.strip() for n in args.only.split(",")}
+        unknown = selected.difference(NAMES + SEQUENCES)
+        if unknown:
+            parser.error("unknown benchmark: " + ", ".join(sorted(unknown)))
+        names = [n for n in NAMES + SEQUENCES if n in selected]
     if shutil.which("go"):
         # Go is built first, so its times are the program's alone, as they would be for a Go program you ship.
         built = tempfile.mkdtemp(prefix="kscript-bench-go-")
@@ -62,7 +69,8 @@ def main():
             subprocess.run(["go", "build", "-o", os.path.join(built, name), os.path.join("go", name + ".go")], check=True, cwd=HERE)
         runners.append(("go", lambda f: [os.path.join(built, f)]))
     results = {}
-    print("%-9s" % "", *("%12s" % r[0] for r in runners))
+    width = max(9, max(map(len, names)))
+    print(" " * width, *("%12s" % r[0] for r in runners))
     for name in names:
         row, answers = {}, {}
         for runner, make in runners:
@@ -81,7 +89,7 @@ def main():
             if answer is not None and expected is not None and answer != expected:
                 print("  %s %s printed %r, expected %r" % (runner, name, answer[:80], expected[:80]), file=sys.stderr)
         results[name] = row
-        print("%-9s" % name, *("%12s" % (("%.3fs" % v) if isinstance(v, float) else v) for v in row.values()))
+        print(name.ljust(width), *("%12s" % (("%.3fs" % v) if isinstance(v, float) else v) for v in row.values()))
     if args.json:
         with open(args.json, "w") as out:
             json.dump(results, out, indent=2)
