@@ -132,12 +132,7 @@ namespace KScript.Data
             bool list = field.Type.ListDepth == 1;
             string where = $"{owner.Name}.{field.Name}";
 
-            if (scope != null && !target.IsScope(scope))
-            {
-                string close = Spelling.Closest(scope, target.Type.OwnMethods.Keys);
-                throw new KScriptException($"{where} uses the scope '{scope}', but {target.Name} has no scope by that name." + (close != null ? $" Did you mean {close}?" : string.Empty)
-                    + $" A scope is a fn whose first parameter is query: fn {scope}(query) => $query->where(...).", ErrorTypes.Type);
-            }
+            ValidateScope(target, where, scope);
             if (onDelete != null && onDelete is not ("cascade" or "restrict" or "set null"))
                 throw new KScriptException($"{where}: on_delete is cascade, restrict or set_null, not '{Option("on_delete")}'.", ErrorTypes.Type);
 
@@ -176,6 +171,40 @@ namespace KScript.Data
                 throw new KScriptException($"{where} is a list of {target.Name}, and {target.Name} has {backs.Count} fields that are a {owner.Name} ({Values.OrList(backs.Select(b => b.Name).ToList())}). "
                     + $"Say which one links them: {field.Name}: {target.Name}[](by: {backs[0].Name}).", ErrorTypes.Type);
 
+            if (ResolveRelationKeys(owner, field, target, scope, onDelete, backs, required, kind) is Relation relation) return relation;
+
+            // Nothing on the other side is one of these, so a pivot table links them.
+            string ownerColumn = ModelInfo.Snake(owner.Name) + "_" + owner.Key;
+            string targetColumn = (owner == target ? ModelInfo.Singular(field.Name) : ModelInfo.Snake(target.Name)) + "_" + target.Key;
+            string table = pivot ?? (owner == target
+                ? ModelInfo.Snake(owner.Name) + "_" + field.Name
+                : string.Join("_", new[] { ModelInfo.Snake(owner.Name), ModelInfo.Snake(target.Name) }.OrderBy(n => n, StringComparer.Ordinal)));
+            if (!ModelInfo.IsName(table)) throw new KScriptException($"{where}: '{table}' can't be a table name: use letters, digits and _.", ErrorTypes.Type);
+            return new Relation
+            {
+                Name = field.Name,
+                Owner = owner,
+                Target = target,
+                Kind = RelationKind.ManyToMany,
+                Pivot = table,
+                PivotOwner = ownerColumn,
+                PivotTarget = targetColumn,
+                Scope = scope,
+            };
+        }
+
+        private static void ValidateScope(ModelInfo target, string where, string scope)
+        {
+            if (scope != null && !target.IsScope(scope))
+            {
+                string close = Spelling.Closest(scope, target.Type.OwnMethods.Keys);
+                throw new KScriptException($"{where} uses the scope '{scope}', but {target.Name} has no scope by that name." + (close != null ? $" Did you mean {close}?" : string.Empty)
+                    + $" A scope is a fn whose first parameter is query: fn {scope}(query) => $query->where(...).", ErrorTypes.Type);
+            }
+        }
+
+        private static Relation ResolveRelationKeys(ModelInfo owner, FieldDefinition field, ModelInfo target, string scope, string onDelete, List<FieldDefinition> backs, bool required, RelationKind kind)
+        {
             switch (kind)
             {
                 case RelationKind.HasOne:
@@ -196,24 +225,7 @@ namespace KScript.Data
                     return new Relation { Name = field.Name, Owner = owner, Target = target, Kind = RelationKind.HasMany, ForeignKey = ForeignKeyName(backs[0].Name, owner), Scope = scope };
             }
 
-            // Nothing on the other side is one of these, so a pivot table links them.
-            string ownerColumn = ModelInfo.Snake(owner.Name) + "_" + owner.Key;
-            string targetColumn = (owner == target ? ModelInfo.Singular(field.Name) : ModelInfo.Snake(target.Name)) + "_" + target.Key;
-            string table = pivot ?? (owner == target
-                ? ModelInfo.Snake(owner.Name) + "_" + field.Name
-                : string.Join("_", new[] { ModelInfo.Snake(owner.Name), ModelInfo.Snake(target.Name) }.OrderBy(n => n, StringComparer.Ordinal)));
-            if (!ModelInfo.IsName(table)) throw new KScriptException($"{where}: '{table}' can't be a table name: use letters, digits and _.", ErrorTypes.Type);
-            return new Relation
-            {
-                Name = field.Name,
-                Owner = owner,
-                Target = target,
-                Kind = RelationKind.ManyToMany,
-                Pivot = table,
-                PivotOwner = ownerColumn,
-                PivotTarget = targetColumn,
-                Scope = scope,
-            };
+            return null;
         }
 
         /// <summary>The column of a belongs-to field: the field and the other model's key, author_id.</summary>
