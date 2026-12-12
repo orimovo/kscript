@@ -59,6 +59,13 @@ namespace KScript.Runtime
                 found.AddRange(MaskMatches(call, items, masks, rotated, repeated, blank));
                 if (kinds.Count == 0) return found;
             }
+            FindPointShapes(call, items, kinds, rotated, masks, blank, found);
+            return found;
+        }
+
+        private static void FindPointShapes(CallContext call, List<object> items, List<string> kinds, bool rotated, object masks,
+            Blank blank, List<object> found)
+        {
             // ShapeKinds has the most exact first, so a square is a square, not also a rectangle.
             if (!kinds.Contains("line")) NoArgument(call, string.Join(" or ", kinds), (7, "size"));
             if (!kinds.Contains("circle")) NoArgument(call, string.Join(" or ", kinds), (8, "radius"), (9, "distance"));
@@ -69,94 +76,105 @@ namespace KScript.Runtime
             foreach (Spot spot in spots) at.TryAdd((spot.Row, spot.Column), spot);
             var ordered = at.Values.OrderBy(s => s.Row).ThenBy(s => s.Column).ToList();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-
-            string shape = null;
-            void Keep(IEnumerable<(long Row, long Column)> corners)
+            foreach (string shape in kinds)
             {
-                var sorted = corners.Distinct().OrderBy(p => p.Row).ThenBy(p => p.Column).ToList();
-                if (seen.Add(string.Join(";", sorted))) found.Add(Match(shape, sorted.Select(p => at[p].Item)));
+                switch (shape)
+                {
+                    case "square":
+                    case "rectangle":
+                        FindRectangles(shape, ordered, rotated, at, seen, found);
+                        break;
+                    case "line":
+                        FindLines(call, ordered, rotated, at, seen, found);
+                        break;
+                    case "circle":
+                        FindCircles(call, ordered, at, seen, found);
+                        break;
+                }
             }
-            bool Has((long, long) place) => at.ContainsKey(place);
+        }
 
-            foreach (string kind in kinds)
+        private static void KeepShape(string shape, Dictionary<(long, long), Spot> at, HashSet<string> seen, List<object> found,
+            IEnumerable<(long Row, long Column)> corners)
+        {
+            var sorted = corners.Distinct().OrderBy(p => p.Row).ThenBy(p => p.Column).ToList();
+            if (!seen.Add(string.Join(";", sorted))) return;
+            var points = new List<object>(sorted.Count);
+            foreach (var point in sorted) points.Add(at[point].Item);
+            found.Add(Match(shape, points));
+        }
+
+        private static void FindRectangles(string shape, List<Spot> ordered, bool rotated, Dictionary<(long, long), Spot> at,
+            HashSet<string> seen, List<object> found)
+        {
+            for (int a = 0; a < ordered.Count; a++)
             {
-            shape = kind;
-            switch (shape)
-            {
-                case "square":
-                case "rectangle":
-                    for (int a = 0; a < ordered.Count; a++)
+                for (int b = a + 1; b < ordered.Count; b++)
+                {
+                    (long r1, long c1) = (ordered[a].Row, ordered[a].Column);
+                    (long r2, long c2) = (ordered[b].Row, ordered[b].Column);
+                    long dr = r2 - r1, dc = c2 - c1;
+                    if (!rotated && dr != 0 && dc != 0) continue;
+                    if (shape == "square")
                     {
-                        for (int b = a + 1; b < ordered.Count; b++)
+                        // a to b is one side; a quarter turn of it either way leads to the other two corners.
+                        foreach (int turn in new[] { 1, -1 })
                         {
-                            (long r1, long c1) = (ordered[a].Row, ordered[a].Column);
-                            (long r2, long c2) = (ordered[b].Row, ordered[b].Column);
-                            long dr = r2 - r1, dc = c2 - c1;
-                            if (!rotated && dr != 0 && dc != 0) continue;
-                            if (shape == "square")
-                            {
-                                // a to b is one side; a quarter turn of it either way leads to the other two corners.
-                                foreach (int turn in new[] { 1, -1 })
-                                {
-                                    (long, long) third = (r2 - turn * dc, c2 + turn * dr), fourth = (r1 - turn * dc, c1 + turn * dr);
-                                    if (Has(third) && Has(fourth)) Keep(new[] { (r1, c1), (r2, c2), third, fourth });
-                                }
-                                continue;
-                            }
-                            // a to b is one side; any point the same way from a as from b, at a right angle, makes a rectangle.
-                            foreach (Spot other in ordered)
-                            {
-                                long er = other.Row - r1, ec = other.Column - c1;
-                                if ((er == 0 && ec == 0) || er * dr + ec * dc != 0) continue;
-                                if (Has((r2 + er, c2 + ec))) Keep(new[] { (r1, c1), (r2, c2), (other.Row, other.Column), (r2 + er, c2 + ec) });
-                            }
+                            (long, long) third = (r2 - turn * dc, c2 + turn * dr), fourth = (r1 - turn * dc, c1 + turn * dr);
+                            if (at.ContainsKey(third) && at.ContainsKey(fourth)) KeepShape(shape, at, seen, found, new[] { (r1, c1), (r2, c2), third, fourth });
                         }
+                        continue;
                     }
-                    break;
-
-                case "line":
-                {
-                    int size = WholeArgument(call, 7, "size", "->shapes(line) needs size:, how many points in a row make a line: ->shapes(line, size: 4).", 2);
-                    var steps = new List<(long, long)> { (0, 1), (1, 0) };
-                    if (rotated) steps.AddRange(new (long, long)[] { (1, 1), (1, -1) });
-                    foreach (Spot start in ordered)
-                        foreach ((long dr, long dc) in steps)
-                        {
-                            var line = Enumerable.Range(0, size).Select(i => (start.Row + i * dr, start.Column + i * dc)).ToList();
-                            if (line.All(Has)) Keep(line);
-                        }
-                    break;
-                }
-
-                case "circle":
-                {
-                    int radius = WholeArgument(call, 8, "radius", "->shapes(circle) needs radius:, how far the ring is from its centre: ->shapes(circle, radius: 3).", 1);
-                    string distance = call.Has(9, "distance") ? Values.ToStr(call.Arg(9, "distance")) : "straight";
-                    var ring = new List<(long, long)>();
-                    for (long dr = -radius; dr <= radius; dr++)
-                        for (long dc = -radius; dc <= radius; dc++)
-                        {
-                            bool on = distance switch
-                            {
-                                "steps" => Math.Abs(dr) + Math.Abs(dc) == radius,
-                                "moves" => Math.Max(Math.Abs(dr), Math.Abs(dc)) == radius,
-                                _ => dr * dr + dc * dc == (long)radius * radius,
-                            };
-                            if (on) ring.Add((dr, dc));
-                        }
-                    if (ordered.Count == 0) break;
-                    long top = ordered.Min(s => s.Row), bottom = ordered.Max(s => s.Row), left = ordered.Min(s => s.Column), right = ordered.Max(s => s.Column);
-                    for (long row = top + radius; row <= bottom - radius; row++)
-                        for (long column = left + radius; column <= right - radius; column++)
-                        {
-                            var points = ring.Select(o => (row + o.Item1, column + o.Item2)).ToList();
-                            if (points.All(Has)) Keep(points);
-                        }
-                    break;
+                    // a to b is one side; any point the same way from a as from b, at a right angle, makes a rectangle.
+                    foreach (Spot other in ordered)
+                    {
+                        long er = other.Row - r1, ec = other.Column - c1;
+                        if ((er == 0 && ec == 0) || er * dr + ec * dc != 0) continue;
+                        if (at.ContainsKey((r2 + er, c2 + ec))) KeepShape(shape, at, seen, found, new[] { (r1, c1), (r2, c2), (other.Row, other.Column), (r2 + er, c2 + ec) });
+                    }
                 }
             }
-            }
-            return found;
+        }
+
+        private static void FindLines(CallContext call, List<Spot> ordered, bool rotated, Dictionary<(long, long), Spot> at,
+            HashSet<string> seen, List<object> found)
+        {
+            int size = WholeArgument(call, 7, "size", "->shapes(line) needs size:, how many points in a row make a line: ->shapes(line, size: 4).", 2);
+            var steps = new List<(long, long)> { (0, 1), (1, 0) };
+            if (rotated) steps.AddRange(new (long, long)[] { (1, 1), (1, -1) });
+            foreach (Spot start in ordered)
+                foreach ((long dr, long dc) in steps)
+                {
+                    var line = Enumerable.Range(0, size).Select(i => (start.Row + i * dr, start.Column + i * dc)).ToList();
+                    if (line.All(at.ContainsKey)) KeepShape("line", at, seen, found, line);
+                }
+        }
+
+        private static void FindCircles(CallContext call, List<Spot> ordered, Dictionary<(long, long), Spot> at, HashSet<string> seen,
+            List<object> found)
+        {
+            int radius = WholeArgument(call, 8, "radius", "->shapes(circle) needs radius:, how far the ring is from its centre: ->shapes(circle, radius: 3).", 1);
+            string distance = call.Has(9, "distance") ? Values.ToStr(call.Arg(9, "distance")) : "straight";
+            var ring = new List<(long, long)>();
+            for (long dr = -radius; dr <= radius; dr++)
+                for (long dc = -radius; dc <= radius; dc++)
+                {
+                    bool on = distance switch
+                    {
+                        "steps" => Math.Abs(dr) + Math.Abs(dc) == radius,
+                        "moves" => Math.Max(Math.Abs(dr), Math.Abs(dc)) == radius,
+                        _ => dr * dr + dc * dc == (long)radius * radius,
+                    };
+                    if (on) ring.Add((dr, dc));
+                }
+            if (ordered.Count == 0) return;
+            long top = ordered.Min(s => s.Row), bottom = ordered.Max(s => s.Row), left = ordered.Min(s => s.Column), right = ordered.Max(s => s.Column);
+            for (long row = top + radius; row <= bottom - radius; row++)
+                for (long column = left + radius; column <= right - radius; column++)
+                {
+                    var points = ring.Select(o => (row + o.Item1, column + o.Item2)).ToList();
+                    if (points.All(at.ContainsKey)) KeepShape("circle", at, seen, found, points);
+                }
         }
 
         /// <summary>The shapes ->shapes() knows, most exact first: a square is also a rectangle, and is given as a square.</summary>
@@ -167,7 +185,7 @@ namespace KScript.Runtime
 
         /// <summary>One match: what kind of shape it is, and its points in reading order.</summary>
         private static ScriptMap Match(string kind, IEnumerable<object> points) =>
-            new ScriptMap(StringComparer.Ordinal) { ["kind"] = kind, ["points"] = points.ToList() };
+            new ScriptMap(StringComparer.Ordinal) { ["kind"] = kind, ["points"] = points as List<object> ?? points.ToList() };
 
         /// <summary>One cell of a mask: where it sits (layer, row, column) and the character drawn there.</summary>
         private readonly record struct MaskCell(int Layer, int Row, int Column, string Symbol);
@@ -199,6 +217,36 @@ namespace KScript.Runtime
             if (mask is RecordType type) mask = type.Construct(call.Interpreter, Array.Empty<object>(), new ScriptMap());
             if (mask is not ScriptMap fields || !fields.TryGetValue(MaskContract.Layout, out object layoutValue))
                 throw call.Error(MaskContract.NotAMask(Values.Describe(given)), ErrorTypes.Argument);
+            var symbols = ReadMaskSymbols(call, fields, kind);
+            if (Values.Unwrap(layoutValue) is RegexValue regexLayout)
+            {
+                if (symbols.Count > 0) throw call.Error($"{kind}: {MaskContract.RegexLayoutNoSymbols}", ErrorTypes.Argument);
+                return RegexMaskMatches(call, input, kind, regexLayout, rotated, repeated, blank, seen);
+            }
+            if (Values.Unwrap(layoutValue) is not string) throw call.Error($"{kind}: {MaskContract.LayoutIsText}", ErrorTypes.Argument);
+            List<List<string[]>> layers = KScript.Syntax.Text.MaskLayout.Layers(Values.ToStr(layoutValue));
+            if (layers.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);
+
+            // Every character of the layout; the shape is those whose symbol isn't any.
+            var drawn = new List<MaskCell>();
+            for (int l = 0; l < layers.Count; l++)
+                for (int r = 0; r < layers[l].Count; r++)
+                    for (int c = 0; c < layers[l][r].Length; c++)
+                        drawn.Add(new MaskCell(l, r, c, layers[l][r][c]));
+            var shape = new List<MaskCell>();
+            foreach (MaskCell cell in drawn)
+                if (!IsAny(symbols.TryGetValue(cell.Symbol, out object meaning) ? meaning : cell.Symbol)) shape.Add(cell);
+            if (shape.Count == 0) throw call.Error(MaskContract.AllAny(kind), ErrorTypes.Argument);
+            if (layers.Count > 1 && input.Dimensions < 3) throw call.Error(MaskContract.TooManyDimensions(kind, layers.Count, input.Dimensions), ErrorTypes.Argument);
+
+            var turns = MaskTurns(call, input, kind, layers, shape, drawn, rotated);
+
+            if (repeated) return RepeatedMasks(call, input, kind, symbols, blank, seen, turns);
+            return FindMaskPlacements(call, input, kind, symbols, blank, seen, turns);
+        }
+
+        private static ScriptMap ReadMaskSymbols(CallContext call, ScriptMap fields, string kind)
+        {
             var symbols = new ScriptMap(StringComparer.Ordinal);
             if (fields.TryGetValue(MaskContract.Symbols, out object symbolsValue) && Values.Unwrap(symbolsValue) is not null)
             {
@@ -213,27 +261,12 @@ namespace KScript.Runtime
                     symbols[entry.Key] = entry.Value;
                 }
             }
-            if (Values.Unwrap(layoutValue) is RegexValue regexLayout)
-            {
-                if (symbols.Count > 0) throw call.Error($"{kind}: {MaskContract.RegexLayoutNoSymbols}", ErrorTypes.Argument);
-                return RegexMaskMatches(call, input, kind, regexLayout, rotated, repeated, blank, seen);
-            }
-            if (Values.Unwrap(layoutValue) is not string) throw call.Error($"{kind}: {MaskContract.LayoutIsText}", ErrorTypes.Argument);
-            List<List<string[]>> layers = KScript.Syntax.Text.MaskLayout.Layers(Values.ToStr(layoutValue));
-            if (layers.Count == 0) throw call.Error(MaskContract.EmptyLayout, ErrorTypes.Argument);
+            return symbols;
+        }
 
-            object MeaningOf(string symbol) => symbols.TryGetValue(symbol, out object meaning) ? meaning : symbol;
-
-            // Every character of the layout; the shape is those whose symbol isn't any.
-            var drawn = new List<MaskCell>();
-            for (int l = 0; l < layers.Count; l++)
-                for (int r = 0; r < layers[l].Count; r++)
-                    for (int c = 0; c < layers[l][r].Length; c++)
-                        drawn.Add(new MaskCell(l, r, c, layers[l][r][c]));
-            List<MaskCell> shape = drawn.Where(c => !IsAny(MeaningOf(c.Symbol))).ToList();
-            if (shape.Count == 0) throw call.Error(MaskContract.AllAny(kind), ErrorTypes.Argument);
-            if (layers.Count > 1 && input.Dimensions < 3) throw call.Error(MaskContract.TooManyDimensions(kind, layers.Count, input.Dimensions), ErrorTypes.Argument);
-
+        private static List<(List<MaskCell> Shape, List<MaskCell> Whole)> MaskTurns(CallContext call, Cells input, string kind,
+            List<List<string[]>> layers, List<MaskCell> shape, List<MaskCell> drawn, bool rotated)
+        {
             // Each way the mask turns: its shape, and (for repeated) the whole drawing, any cells included.
             var turns = new List<(List<MaskCell> Shape, List<MaskCell> Whole)>();
             var seenTurns = new HashSet<string>(StringComparer.Ordinal);
@@ -244,18 +277,15 @@ namespace KScript.Runtime
             }
             if (input.Dimensions == 1 && turns.All(t => t.Whole.Any(c => c.Row > 0)))
                 throw call.Error(MaskContract.TooManyDimensions(kind, layers.Count, 1, rows: layers.Max(l => l.Count)), ErrorTypes.Argument);
+            return turns;
+        }
 
-            bool Fits(string symbol, object value) => blank.Is(value) || SymbolMatches(call, MeaningOf(symbol), value);
-
+        private static List<object> FindMaskPlacements(CallContext call, Cells input, string kind, ScriptMap symbols, Blank blank,
+            HashSet<string> seen, List<(List<MaskCell> Shape, List<MaskCell> Whole)> turns)
+        {
             var found = new List<object>();
-            if (repeated)
-            {
-                foreach ((_, List<MaskCell> whole) in turns)
-                    if (Stamped(call, input, kind, whole, MeaningOf, Fits, blank) is ScriptMap match
-                        && seen.Add("repeated:" + string.Join(";", whole.Select(c => $"{c.Layer},{c.Row},{c.Column},{c.Symbol}"))))
-                        found.Add(match);
-                return found;
-            }
+            object MeaningOf(string symbol) => symbols.TryGetValue(symbol, out object meaning) ? meaning : symbol;
+            bool Fits(string symbol, object value) => blank.Is(value) || SymbolMatches(call, MeaningOf(symbol), value);
 
             foreach ((List<MaskCell> turn, _) in turns)
             {
@@ -282,6 +312,20 @@ namespace KScript.Runtime
                             found.Add(Match(kind, ordered.Select(x => Point(input, x.At, blank.Is(x.Value) && same.TryGetValue(x.At.Symbol, out object known) ? known : x.Value))));
                         }
             }
+            return found;
+        }
+
+        private static List<object> RepeatedMasks(CallContext call, Cells input, string kind, ScriptMap symbols, Blank blank,
+            HashSet<string> seen, List<(List<MaskCell> Shape, List<MaskCell> Whole)> turns)
+        {
+            object MeaningOf(string symbol) => symbols.TryGetValue(symbol, out object meaning) ? meaning : symbol;
+            bool Fits(string symbol, object value) => blank.Is(value) || SymbolMatches(call, MeaningOf(symbol), value);
+
+            var found = new List<object>();
+            foreach ((_, List<MaskCell> whole) in turns)
+                if (Stamped(call, input, kind, whole, MeaningOf, Fits, blank) is ScriptMap match
+                    && seen.Add("repeated:" + string.Join(";", whole.Select(c => $"{c.Layer},{c.Row},{c.Column},{c.Symbol}"))))
+                    found.Add(match);
             return found;
         }
 

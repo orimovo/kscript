@@ -114,29 +114,7 @@ namespace KScript.Runtime
 
             if (negative)
             {
-                if (guess != null) throw c.Error("guess: needs every edge to cost 0 or more, and an edge here costs less than nothing.", ErrorTypes.Argument);
-                for (int round = 0; round < n; round++)
-                {
-                    bool changed = false;
-                    for (int a = 0; a < n; a++)
-                    {
-                        if (!reach.Reached(a) || (avoided != null && avoided[a])) continue;
-                        foreach (var e in g.Out[a])
-                        {
-                            if ((avoided != null && avoided[e.To]) || !costs.Keeps(e.Edge)) continue;
-                            double through = reach.Cost[a] + costs.Of(e.Edge);
-                            if (through >= reach.Cost[e.To]) continue;
-                            if (round == n - 1)
-                                throw c.Error($"These edges go round in a loop that costs less than nothing each time, so there is no cheapest route: through {GraphEdge.NodeText(g.Nodes[a])} and {GraphEdge.NodeText(g.Nodes[e.To])}.", ErrorTypes.Value);
-                            reach.Cost[e.To] = through;
-                            reach.Previous[e.To] = a;
-                            reach.By[e.To] = e.Edge;
-                            changed = true;
-                        }
-                    }
-                    if (!changed) break;
-                }
-                return reach;
+                return SearchNegativeEdges(c, g, costs, avoided, guess, reach, n);
             }
 
             double?[] guessed = guess == null ? null : new double?[n];
@@ -169,6 +147,33 @@ namespace KScript.Runtime
                     reach.By[e.To] = e.Edge;
                     queue.Enqueue(e.To, (through + Guess(e.To), order++));
                 }
+            }
+            return reach;
+        }
+
+        private static Reach SearchNegativeEdges(CallContext c, GraphValue.Indexed g, Costs costs, bool[] avoided, ICallable guess, Reach reach, int n)
+        {
+            if (guess != null) throw c.Error("guess: needs every edge to cost 0 or more, and an edge here costs less than nothing.", ErrorTypes.Argument);
+            for (int round = 0; round < n; round++)
+            {
+                bool changed = false;
+                for (int a = 0; a < n; a++)
+                {
+                    if (!reach.Reached(a) || (avoided != null && avoided[a])) continue;
+                    foreach (var e in g.Out[a])
+                    {
+                        if ((avoided != null && avoided[e.To]) || !costs.Keeps(e.Edge)) continue;
+                        double through = reach.Cost[a] + costs.Of(e.Edge);
+                        if (through >= reach.Cost[e.To]) continue;
+                        if (round == n - 1)
+                            throw c.Error($"These edges go round in a loop that costs less than nothing each time, so there is no cheapest route: through {GraphEdge.NodeText(g.Nodes[a])} and {GraphEdge.NodeText(g.Nodes[e.To])}.", ErrorTypes.Value);
+                        reach.Cost[e.To] = through;
+                        reach.Previous[e.To] = a;
+                        reach.By[e.To] = e.Edge;
+                        changed = true;
+                    }
+                }
+                if (!changed) break;
             }
             return reach;
         }
@@ -214,8 +219,18 @@ namespace KScript.Runtime
 
         private static void RegisterGraphMethods(PackageBuilder p)
         {
-            string g = KType.Graph;
+            RegisterGraphNodes(p);
+            RegisterGraphEdges(p);
+            RegisterGraphRoutes(p);
+            RegisterGraphWalk(p);
+            RegisterGraphAnalysis(p);
+            RegisterGraphLayoutMethods(p);
+            RegisterGraphFields(p);
+        }
 
+        private static void RegisterGraphNodes(PackageBuilder p)
+        {
+            string g = KType.Graph;
             p.Method(g, "count", "", "How many nodes the graph has. ->edges()->count() counts its edges.", KType.Number, (t, c) => (double)Graph(t).NodeCount);
             p.Method(g, "is_empty", "", "True when the graph has no nodes.", KType.Bool, (t, c) => Graph(t).NodeCount == 0);
             p.Method(g, "is_directed", "", "True when the graph's edges go one way: a ```graph block of -> lines, or graph(directed).", KType.Bool, (t, c) => Graph(t).Directed);
@@ -251,6 +266,11 @@ namespace KScript.Runtime
                 Changed(Graph(t), Graph(t).Disconnect(c.Need(0), c.Need(1)), c.Bool(2)));
             p.Method(g, "remove", "nodes, new?: bool", "Takes away the node, or each node of a list or set, and every edge that touches them, as $graph - nodes does. Changes the graph; with new, gives a changed copy and leaves the graph as it was.", g, (t, c) =>
                 Changed(Graph(t), Graph(t).RemoveAll(Values.Unwrap(c.Need(0)) is List<object> or SetValue ? SetValue.ItemsOf(c.Need(0)) : new[] { c.Need(0) }), c.Bool(1)));
+        }
+
+        private static void RegisterGraphEdges(PackageBuilder p)
+        {
+            string g = KType.Graph;
             p.Method(g, "neighbours", "of, direction?: outgoing|incoming|both, where?: fn(edge)", "The nodes one edge away from of:, in the order their edges were added. In a one-way graph, direction: says which edges count: outgoing (the default), incoming or both. where: keeps only the edges it is true for.", KType.List, (t, c) =>
             {
                 GraphValue graph = Graph(t);
@@ -289,7 +309,11 @@ namespace KScript.Runtime
                 return edges.Where(e => where == null || Values.Truthy(c.Call(where, e))).Cast<object>().ToList();
             });
             p.Method(g, "edge", "from, to", "The edge from one node to the other (either way round in a two-way graph), or null when there is none.", KType.GraphEdge, (t, c) => Graph(t).Edge(c.Need(0), c.Need(1)));
+        }
 
+        private static void RegisterGraphRoutes(PackageBuilder p)
+        {
+            string g = KType.Graph;
             const string routeHelp = "by: is what an edge costs (.distance, or fn(edge) => ...); plain number edges cost their number, and anything else costs 1 a step. fewest counts steps whatever the edges hold. where: keeps only the edges it is true for, avoid: never passes through those nodes";
             p.Method(g, "path", "from, to, by?: fn(edge), fewest?: bool, longest?: bool, where?: fn(edge), avoid?: list, via?: list, within?: number, guess?: fn(node)",
                 "The best route from one node to another, or null when there is none. " + routeHelp + ", via: passes through those nodes in order, and within: gives null when the best route costs more. longest finds the most costly route instead, in a one-way graph with no cycles (a project's critical path). guess: is a lower guess of the cost left from a node, which makes searches of big graphs such as grids faster without changing the answer. The route has .nodes, .edges, .cost and .steps.",
@@ -312,6 +336,11 @@ namespace KScript.Runtime
                         result[Values.ToStr(gi.Nodes[i])] = reach.Cost[i];
                     return result;
                 });
+        }
+
+        private static void RegisterGraphWalk(PackageBuilder p)
+        {
+            string g = KType.Graph;
             p.Method(g, "walk", "from, order?: breadth|depth, where?: fn(edge), until?: fn(node)",
                 "Every node from: reaches, in the order a search meets them: order: breadth (the default) gives the nearest first, and depth follows each way to its end before turning back. where: keeps only the edges it is true for, and until: stops at the first node it is true for, which is the last one given.",
                 KType.List, (t, c) =>
@@ -358,6 +387,11 @@ namespace KScript.Runtime
                     }
                     return found;
                 });
+        }
+
+        private static void RegisterGraphAnalysis(PackageBuilder p)
+        {
+            string g = KType.Graph;
             p.Method(g, "groups", "strong?: bool",
                 "The separate pieces of the graph, each a list of its nodes, in the order they were added. In a one-way graph, edges count either way, unless strong asks for pieces in which every node can reach every other.",
                 KType.List, (t, c) => Groups(Graph(t), c.Bool(0)).Select(group => (object)group).ToList());
@@ -381,6 +415,11 @@ namespace KScript.Runtime
             p.Method(g, "middle", "by?: fn(edge), where?: fn(edge), measure?: farthest|total|between, all?: bool",
                 "The node in the middle of the graph. measure: farthest (the default) is the node whose farthest node is nearest; total, the node whose costs to every node add up to the least; between, the node the most best routes between other nodes pass through. by: and where: work as for ->path(). Ties go to the node added first, and all gives every tied node as a list.",
                 KType.Any, (t, c) => Middle(c, Graph(t)));
+        }
+
+        private static void RegisterGraphLayoutMethods(PackageBuilder p)
+        {
+            string g = KType.Graph;
             p.Method(g, "reverse", "", "A new graph with every one-way edge turned round. A two-way graph is given back as it is.", g, (t, c) =>
             {
                 GraphValue graph = Graph(t);
@@ -407,7 +446,10 @@ namespace KScript.Runtime
             p.Method(g, "shapes", "mask: any",
                 "Every place a mask's drawing fits the graph. A character the mask's symbols name stands for a node (any, a value, a regex or a fn(node)); any other word is that exact node; and a link symbol (- | / \\) says the nodes at its ends must be joined by an edge. Each group of nodes matches once, as { kind, nodes }, with nodes a map from each drawn name to the node it matched. A graph works as the pattern too: each of its nodes stands for any node, and its edges must be there.",
                 KType.List, (t, c) => GraphLayout.Shapes(c, Graph(t), c.Need(0)));
+        }
 
+        private static void RegisterGraphFields(PackageBuilder p)
+        {
             p.Field(KType.GraphPath, "nodes", KType.List, "The nodes the route passes through, first to last.");
             p.Field(KType.GraphPath, "edges", KType.List, "The edges the route takes, in order.");
             p.Field(KType.GraphPath, "cost", KType.Number, "What the route costs: its edges' costs added up, or its steps when nothing else is counted.");

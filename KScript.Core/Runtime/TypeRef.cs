@@ -206,6 +206,11 @@ namespace KScript.Runtime
             }
             if (DerivedTypes.Canonical(head) is not string name) return null;
             var type = new TypeRef(name, 0, false, null);
+            return ApplySuffixes(type, written);
+        }
+
+        private static TypeRef ApplySuffixes(TypeRef type, TypeText written)
+        {
             foreach (string suffix in written.Suffixes)
             {
                 if (suffix == "[]")

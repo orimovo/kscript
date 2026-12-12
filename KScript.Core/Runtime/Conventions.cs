@@ -732,6 +732,25 @@ namespace KScript.Runtime
                 }
             }
 
+            problems = CheckMethodFamilies(packages, byReceiver, methods, commandNames, problems);
+
+            // Methods are the primary form: no command only repeats a method of its first argument.
+            foreach (CallableInfo command in commands)
+            {
+                string type = FirstArgumentType(command);
+                if (type == null) continue;
+                Repeats(command, type, methods, meanings, Add);
+                if (type != KType.Any) Repeats(command, KType.Any, methods, meanings, Add);
+            }
+            return (IReadOnlyList<string>)problems ?? Array.Empty<string>();
+        }
+
+        private static List<string> CheckMethodFamilies(IReadOnlyList<KScriptPackage> packages,
+            Dictionary<string, List<CallableInfo>> byReceiver, Dictionary<string, CallableInfo> methods,
+            Dictionary<string, CallableInfo> commandNames, List<string> problems)
+        {
+            void Add(string problem) => (problems ??= new List<string>()).Add(problem);
+
             // Things kept by key: get and set come with has and remove, and never delete.
             foreach (var type in byReceiver)
             {
@@ -751,16 +770,7 @@ namespace KScript.Runtime
                         Add(Said(package.Name, Show(e.Info), $"@{twin.Name}() is a command{From(twin.Package, package.Name)}. An action has one form: a command when it takes values and gives a value back, a statement only when it needs a block or prompt text."));
                 }
             }
-
-            // Methods are the primary form: no command only repeats a method of its first argument.
-            foreach (CallableInfo command in commands)
-            {
-                string type = FirstArgumentType(command);
-                if (type == null) continue;
-                Repeats(command, type, methods, meanings, Add);
-                if (type != KType.Any) Repeats(command, KType.Any, methods, meanings, Add);
-            }
-            return (IReadOnlyList<string>)problems ?? Array.Empty<string>();
+            return problems;
         }
 
         private static string From(string other, string package) => other == null || other == package ? string.Empty : " by " + other;
@@ -875,38 +885,14 @@ namespace KScript.Runtime
         /// </summary>
         public static IReadOnlyList<string> Tables(IReadOnlyList<KScriptPackage> packages)
         {
-            // A rename with its first arguments, "convert(from: json", names the method before the bracket.
-            static string MethodName(string rename) => rename.IndexOf('(') is int open and >= 0 ? rename.Substring(0, open) : rename;
+
             var problems = new List<string>();
             List<CallableInfo> methods = packages.SelectMany(p => p.Methods).Select(m => m.Info).ToList();
             List<CallableInfo> commands = packages.SelectMany(p => p.Commands.Values).Select(c => c.Info).ToList();
             List<ElementInfo> elements = packages.SelectMany(p => p.Elements.Values).Select(e => e.Info).ToList();
             var fields = new HashSet<string>(packages.SelectMany(p => p.Fields).Select(f => f.Receiver + "." + f.Name), StringComparer.Ordinal);
 
-            foreach (var r in Retired.RenamedElements)
-            {
-                if (!elements.Any(e => e.Name == r.Value.Rename)) problems.Add($"Retired.RenamedElements: {r.Key} renames to {r.Value.Rename}, which isn't an element.");
-            }
-            foreach (var row in Retired.RenamedAttributes)
-            {
-                List<ElementInfo> named = elements.Where(e => e.Name == row.Element).ToList();
-                if (named.Count == 0) problems.Add($"Retired.RenamedAttributes: {row.Element} isn't an element.");
-                else if (row.New != null && !named.Any(e => e.GetAttribute(row.New) != null)) problems.Add($"Retired.RenamedAttributes: {row.Element} has no {row.New}.");
-            }
-            // RetiredMembers is keyed "type:name". A rename that starts with a dot is a field (->ok() became .is_ok).
-            foreach (var r in RetiredMembers.Methods)
-            {
-                if (r.Value.Rename == null) continue;
-                string type = r.Key.Substring(0, r.Key.IndexOf(':'));
-                bool exists = r.Value.Rename.StartsWith('.')
-                    ? fields.Contains(type + r.Value.Rename)
-                    : methods.Any(m => m.Name == MethodName(r.Value.Rename) && KType.AcceptsMethod(m.ReceiverType, m.Name, type));
-                if (!exists) problems.Add($"RetiredMembers.Methods: {r.Key} renames to {r.Value.Rename}, which {type} doesn't have.");
-            }
-            foreach (RetiredInfo r in Retired.Commands.Values)
-            {
-                if (r.Rename != null && !commands.Any(c => c.Name == r.Rename)) problems.Add($"Retired.Commands: @{r.Name} renames to @{r.Rename}, which isn't a command.");
-            }
+            CheckRenames(methods, commands, elements, fields, problems);
 
             var real = new HashSet<string>(methods.Where(m => m.MaxArgs == 0).Select(Key), StringComparer.Ordinal);
             problems.AddRange(ZeroArgumentMethods.Keys.Where(k => !real.Contains(k)).Select(k => $"Conventions.ZeroArgumentMethods: {k} is no longer a method with no arguments. Take it off the list."));
@@ -942,6 +928,37 @@ namespace KScript.Runtime
             var names = new HashSet<string>(commands.Select(c => c.Name).Intersect(elements.Select(e => e.Name)), StringComparer.Ordinal);
             problems.AddRange(StatementAndCommand.Keys.Where(k => !names.Contains(k)).Select(k => $"Conventions.StatementAndCommand: {k} is no longer both a statement and a command. Remove it."));
             return problems;
+        }
+
+        private static void CheckRenames(List<CallableInfo> methods, List<CallableInfo> commands, List<ElementInfo> elements,
+            HashSet<string> fields, List<string> problems)
+        {
+            // A rename with its first arguments, "convert(from: json", names the method before the bracket.
+            static string MethodName(string rename) => rename.IndexOf('(') is int open and >= 0 ? rename.Substring(0, open) : rename;
+            foreach (var r in Retired.RenamedElements)
+            {
+                if (!elements.Any(e => e.Name == r.Value.Rename)) problems.Add($"Retired.RenamedElements: {r.Key} renames to {r.Value.Rename}, which isn't an element.");
+            }
+            foreach (var row in Retired.RenamedAttributes)
+            {
+                List<ElementInfo> named = elements.Where(e => e.Name == row.Element).ToList();
+                if (named.Count == 0) problems.Add($"Retired.RenamedAttributes: {row.Element} isn't an element.");
+                else if (row.New != null && !named.Any(e => e.GetAttribute(row.New) != null)) problems.Add($"Retired.RenamedAttributes: {row.Element} has no {row.New}.");
+            }
+            // RetiredMembers is keyed "type:name". A rename that starts with a dot is a field (->ok() became .is_ok).
+            foreach (var r in RetiredMembers.Methods)
+            {
+                if (r.Value.Rename == null) continue;
+                string type = r.Key.Substring(0, r.Key.IndexOf(':'));
+                bool exists = r.Value.Rename.StartsWith('.')
+                    ? fields.Contains(type + r.Value.Rename)
+                    : methods.Any(m => m.Name == MethodName(r.Value.Rename) && KType.AcceptsMethod(m.ReceiverType, m.Name, type));
+                if (!exists) problems.Add($"RetiredMembers.Methods: {r.Key} renames to {r.Value.Rename}, which {type} doesn't have.");
+            }
+            foreach (RetiredInfo r in Retired.Commands.Values)
+            {
+                if (r.Rename != null && !commands.Any(c => c.Name == r.Rename)) problems.Add($"Retired.Commands: @{r.Name} renames to @{r.Rename}, which isn't a command.");
+            }
         }
 
         #endregion

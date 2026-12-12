@@ -284,6 +284,23 @@ namespace KScript.Runtime
                     throw e.AtArgument(parameter.Name, i);
                 }
             }
+            object[] raw = ConvertNativeParameters(call, signature, info);
+            for (int i = 0; i < call.Count; i++)
+            {
+                if ((raw?[i] ?? call.Args[i]) is not RefinedValue refined) continue;
+                ParameterInfo parameter = i < signature.Parameters.Count ? signature.Parameters[i] : signature.Parameters.LastOrDefault();
+                if (parameter?.Type is null or "any" || (i >= signature.Parameters.Count && !parameter.Variadic)) continue;
+                (raw ??= call.Args.ToArray())[i] = refined.Value;
+            }
+            return raw == null ? call : new CallContext(call.Interpreter, call.Name, raw, call.Named, call.Scope, call.Module, call.IsMethod, call.Skipped)
+            {
+                ParameterNames = call.ParameterNames,
+                Site = call.Site,
+            };
+        }
+
+        private static object[] ConvertNativeParameters(CallContext call, Signature signature, CallableInfo info)
+        {
             object[] raw = null;
             // Declared types the binder converts (numbers, bools, dates, durations, nonempty text): the handler gets the value it declared.
             if (!info.KeepsArgumentsAsGiven)
@@ -309,18 +326,7 @@ namespace KScript.Runtime
                 for (int i = call.Count; i < signature.Parameters.Count; i++)
                     if (signature.Parameters[i] is { IsNonEmptyText: true, Optional: false, InGroup: false } text) ArgumentTypes.Convert(call, text, null);
             }
-            for (int i = 0; i < call.Count; i++)
-            {
-                if ((raw?[i] ?? call.Args[i]) is not RefinedValue refined) continue;
-                ParameterInfo parameter = i < signature.Parameters.Count ? signature.Parameters[i] : signature.Parameters.LastOrDefault();
-                if (parameter?.Type is null or "any" || (i >= signature.Parameters.Count && !parameter.Variadic)) continue;
-                (raw ??= call.Args.ToArray())[i] = refined.Value;
-            }
-            return raw == null ? call : new CallContext(call.Interpreter, call.Name, raw, call.Named, call.Scope, call.Module, call.IsMethod, call.Skipped)
-            {
-                ParameterNames = call.ParameterNames,
-                Site = call.Site,
-            };
+            return raw;
         }
 
         /// <summary>One argument against its native parameter: its type, its kind (a flag, a number), and a callback's shape.</summary>
@@ -520,13 +526,6 @@ namespace KScript.Runtime
             error = null;
 
             bool hasPatterns = false;
-            object InferredValue(BareWord word, Slot slot)
-            {
-                if (word.IsMoney && slot?.IsEnum != true && infer) return MoneyLiterals.Read(word.Name);
-                if (!infer || slot?.IsEnum == true || Infer(word, call) is not PatternLiteral match) return null;
-                hasPatterns = true;
-                return match;
-            }
 
             // Which argument goes where is the plan's (the editor checks calls with the same plan); the values are ours.
             List<ArgumentShape> shapes = ShapesOf(call, out List<object> values);
@@ -535,7 +534,7 @@ namespace KScript.Runtime
             {
                 KeepBare = keepBare,
                 Lenient = lenient,
-                Infers = (i, slot) => InferredValue((BareWord)values[i], slot >= 0 ? slots[slot] : null) is object value && inferred.TryAdd(i, value),
+                Infers = (i, slot) => InferredValue((BareWord)values[i], slot >= 0 ? slots[slot] : null, call, infer, ref hasPatterns) is object value && inferred.TryAdd(i, value),
             });
             if (!plan.Fits)
             {
@@ -543,6 +542,62 @@ namespace KScript.Runtime
                 return false;
             }
 
+            var bound = BindArguments(plan, shapes, values, inferred, rest, skipped);
+
+            for (int i = 0; i < bound.Count; i++)
+            {
+                if (!(bound[i] is BareList list)) continue;
+                Slot slot = i < slots.Count ? slots[i] : slots.LastOrDefault(s => s.Variadic);
+                bound[i] = BindList(list, slot, call, keepBare, infer, ref hasPatterns, out error);
+                if (error != null) return false;
+            }
+            foreach (string key in rest.Where(r => r.Value is BareList).Select(r => r.Key).ToList())
+            {
+                rest[key] = BindList((BareList)rest[key], null, call, keepBare, infer, ref hasPatterns, out error);
+                if (error != null) return false;
+            }
+
+            if (!ResolveEnumArguments(call, slots, bound, skipped, out error)) return false;
+
+            // Conversion may execute user normalization and validation. Run it once, after this signature succeeds.
+            object Convert(object value)
+            {
+                if (value is PatternLiteral word) return word.Convert(call.Interpreter);
+                if (value is List<object> list && list.Any(item => item is PatternLiteral))
+                    return list.Select(item => item is PatternLiteral w ? w.Convert(call.Interpreter) : item).ToList();
+                return value;
+            }
+            args = hasPatterns ? bound.Select(Convert).ToArray() : bound.ToArray();
+            if (hasPatterns)
+                foreach (string key in rest.Keys.ToList()) rest[key] = Convert(rest[key]);
+            return true;
+        }
+
+        private static bool ResolveEnumArguments(CallContext call, List<Slot> slots, List<object> bound, HashSet<int> skipped,
+            out KScriptException error)
+        {
+            error = null;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                Slot slot = slots[i];
+                bool has = i < bound.Count && !skipped.Contains(i);
+                if (has && slot.IsEnum && Values.Unwrap(bound[i]) is string text)
+                {
+                    if (EnumValue(slot, text) is not string canonical)
+                    {
+                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", ErrorTypes.Argument)
+                            .AtArgument(slot.Name, i);
+                        return false;
+                    }
+                    bound[i] = canonical;
+                }
+            }
+            return true;
+        }
+
+        private static List<object> BindArguments(BindingPlan plan, List<ArgumentShape> shapes, List<object> values,
+            Dictionary<int, object> inferred, ScriptMap rest, HashSet<int> skipped)
+        {
             var bound = new List<object>();
             var given = new HashSet<int>();
             foreach (ArgumentBinding b in plan.Bindings)
@@ -565,81 +620,49 @@ namespace KScript.Runtime
             }
             for (int i = 0; i < bound.Count; i++)
                 if (!given.Contains(i)) skipped.Add(i);
+            return bound;
+        }
 
-            // A list's declared item type takes priority over pattern inference.
-            List<object> BindList(BareList list, Slot slot, out KScriptException problem)
+        private static object InferredValue(BareWord word, Slot slot, CallContext call, bool infer, ref bool hasPatterns)
+        {
+            if (word.IsMoney && slot?.IsEnum != true && infer) return MoneyLiterals.Read(word.Name);
+            if (!infer || slot?.IsEnum == true || Infer(word, call) is not PatternLiteral match) return null;
+            hasPatterns = true;
+            return match;
+        }
+
+        private static List<object> BindList(BareList list, Slot slot, CallContext call, bool keepBare, bool infer,
+            ref bool hasPatterns, out KScriptException problem)
+        {
+            problem = null;
+            if (keepBare && slot?.IsEnumList != true) return list.Items.ToList();
+            var items = new List<object>(list.Items.Count);
+            foreach (object item in list.Items)
             {
-                problem = null;
-                if (keepBare && slot?.IsEnumList != true) return list.Items.ToList();
-                var items = new List<object>(list.Items.Count);
-                foreach (object item in list.Items)
+                if (!(item is BareWord word))
                 {
-                    if (!(item is BareWord word))
-                    {
-                        items.Add(item);
-                        continue;
-                    }
-                    object value;
-                    if (slot?.IsType == true && !word.Negated)
-                        value = word.Name;
-                    else if (slot?.IsEnumList == true)
-                        value = word.Negated ? null : slot.ItemValues.FirstOrDefault(v => string.Equals(v, word.Name.Trim(), StringComparison.OrdinalIgnoreCase));
-                    else if (slot?.RawItemText != null && !word.Negated && (slot.RawItemText == "handle" || !word.Name.StartsWith('@')))
-                        value = word.Name;
-                    else
-                        value = InferredValue(word, null);
-                    if (value == null)
-                    {
-                        problem = slot?.IsEnumList == true
-                            ? new KScriptException($"'{word.Name}' isn't {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", ErrorTypes.Argument)
-                            : NotAValue(call, word, null);
-                        return null;
-                    }
-                    items.Add(value);
+                    items.Add(item);
+                    continue;
                 }
-                return items;
-            }
-            for (int i = 0; i < bound.Count; i++)
-            {
-                if (!(bound[i] is BareList list)) continue;
-                Slot slot = i < slots.Count ? slots[i] : slots.LastOrDefault(s => s.Variadic);
-                bound[i] = BindList(list, slot, out error);
-                if (error != null) return false;
-            }
-            foreach (string key in rest.Where(r => r.Value is BareList).Select(r => r.Key).ToList())
-            {
-                rest[key] = BindList((BareList)rest[key], null, out error);
-                if (error != null) return false;
-            }
-
-            for (int i = 0; i < slots.Count; i++)
-            {
-                Slot slot = slots[i];
-                bool has = i < bound.Count && !skipped.Contains(i);
-                if (has && slot.IsEnum && Values.Unwrap(bound[i]) is string text)
+                object value;
+                if (slot?.IsType == true && !word.Negated)
+                    value = word.Name;
+                else if (slot?.IsEnumList == true)
+                    value = word.Negated ? null : slot.ItemValues.FirstOrDefault(v => string.Equals(v, word.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+                else if (slot?.RawItemText != null && !word.Negated && (slot.RawItemText == "handle" || !word.Name.StartsWith('@')))
+                    value = word.Name;
+                else
+                    value = InferredValue(word, null, call, infer, ref hasPatterns);
+                if (value == null)
                 {
-                    if (EnumValue(slot, text) is not string canonical)
-                    {
-                        error = new KScriptException($"'{text}' isn't " + (slot.TypeName != null ? $"{slot.TypeName}." : $"a valid {slot.Name} for {call.Display}.") + Hint(text, slot.Values) + $" Use {Or(slot.Values)}.", ErrorTypes.Argument)
-                            .AtArgument(slot.Name, i);
-                        return false;
-                    }
-                    bound[i] = canonical;
+                    problem = slot?.IsEnumList == true
+                        ? new KScriptException($"'{word.Name}' isn't {slot.TypeName}." + Hint(word.Name, slot.ItemValues) + $" Use {Or(slot.ItemValues)}.", ErrorTypes.Argument)
+                        : NotAValue(call, word, null);
+                    return null;
                 }
+                items.Add(value);
             }
-
-            // Conversion may execute user normalization and validation. Run it once, after this signature succeeds.
-            object Convert(object value)
-            {
-                if (value is PatternLiteral word) return word.Convert(call.Interpreter);
-                if (value is List<object> list && list.Any(item => item is PatternLiteral))
-                    return list.Select(item => item is PatternLiteral w ? w.Convert(call.Interpreter) : item).ToList();
-                return value;
-            }
-            args = hasPatterns ? bound.Select(Convert).ToArray() : bound.ToArray();
-            if (hasPatterns)
-                foreach (string key in rest.Keys.ToList()) rest[key] = Convert(rest[key]);
-            return true;
+            return items;
         }
 
         /// <summary>The enum value <paramref name="word"/> names (ignoring case and spaces), or null.</summary>

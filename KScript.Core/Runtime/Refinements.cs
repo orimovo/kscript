@@ -394,15 +394,7 @@ namespace KScript.Runtime
             }
             foreach (string key in new[] { "min", "max" })
             {
-                string text = Text(key);
-                if (text == null) continue;
-                if (root == "date")
-                {
-                    if (!Dates.TryRead(text, out _)) yield return new RuleProblem(key, $"{key} on {owner} must be a date, such as 2020-01-01.");
-                    continue;
-                }
-                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || (!numeric && (n < 0 || n != Math.Floor(n))))
-                    yield return new RuleProblem(key, $"{key} on {owner} must be {(numeric ? "a number" : "a whole number (a length or a count)")}, such as {key}: {(key == "min" ? 0 : 100)}.");
+                if (LimitProblem(key, root, owner, numeric) is RuleProblem problem) yield return problem;
             }
             if (root == "password" && (OneOf != null || Not != null))
             {
@@ -412,20 +404,45 @@ namespace KScript.Runtime
             {
                 foreach (string key in new[] { "one_of", "not" })
                 {
-                    if (!(Options.TryGetValue(key, out object listed) && listed is List<object> items)) continue;
-                    List<string> wrong = items.Where(item => !ItemFits(root, item)).Select(item => item is string t ? "'" + t + "'" : Values.ToStr(item)).ToList();
-                    if (wrong.Count == 0) continue;
-                    yield return new RuleProblem(key, $"{key} on {owner} lists {Join(wrong)}, which {(wrong.Count == 1 ? "isn't" : "aren't")} {ValueWords(root, wrong.Count)}. "
-                        + $"{owner} is made from {root}, so every value in {key} must be one.");
+                    if (ListProblem(key, root, owner) is RuleProblem problem) yield return problem;
                 }
             }
             if (Pattern != null && numeric && !PatternCanMatchNumber(Pattern, root))
                 yield return new RuleProblem("pattern", $"pattern {PatternText} on {owner} never matches {ValueWords(root, 1)}'s text (digits, with - for a negative number), so no {owner} could be made.");
-            if (Text("v") is string v && v is not ("4" or "8" or "any") && !(int.TryParse(v, out int version) && version is >= 1 and <= 8))
-                yield return new RuleProblem("v", $"v on {owner} must be a UUID version from 1 to 8, or any.");
+            if (VersionProblem(owner) is RuleProblem version) yield return version;
             if (Text("algorithm") is string a && a.ToLowerInvariant() is not ("argon2id" or "bcrypt")) yield return new RuleProblem("algorithm", $"algorithm on {owner} must be argon2id or bcrypt.");
             if (Options.TryGetValue("domains", out object d) && d is not List<object>) yield return new RuleProblem("domains", $"domains on {owner} must be a list, such as domains: ['example.com'].");
             if (root == "money" && Options.TryGetValue("rates", out object rates) && MoneyType.RatesProblem(rates) is string ratesProblem) yield return new RuleProblem("rates", ratesProblem);
+        }
+
+        private RuleProblem? LimitProblem(string key, string root, string owner, bool numeric)
+        {
+            string text = Text(key);
+            if (text == null) return null;
+            if (root == "date")
+            {
+                if (!Dates.TryRead(text, out _)) return new RuleProblem(key, $"{key} on {owner} must be a date, such as 2020-01-01.");
+                return null;
+            }
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || (!numeric && (n < 0 || n != Math.Floor(n))))
+                return new RuleProblem(key, $"{key} on {owner} must be {(numeric ? "a number" : "a whole number (a length or a count)")}, such as {key}: {(key == "min" ? 0 : 100)}.");
+            return null;
+        }
+
+        private RuleProblem? ListProblem(string key, string root, string owner)
+        {
+            if (!(Options.TryGetValue(key, out object listed) && listed is List<object> items)) return null;
+            List<string> wrong = items.Where(item => !ItemFits(root, item)).Select(item => item is string t ? "'" + t + "'" : Values.ToStr(item)).ToList();
+            if (wrong.Count == 0) return null;
+            return new RuleProblem(key, $"{key} on {owner} lists {Join(wrong)}, which {(wrong.Count == 1 ? "isn't" : "aren't")} {ValueWords(root, wrong.Count)}. "
+                + $"{owner} is made from {root}, so every value in {key} must be one.");
+        }
+
+        private RuleProblem? VersionProblem(string owner)
+        {
+            if (Text("v") is string v && v is not ("4" or "8" or "any") && !(int.TryParse(v, out int version) && version is >= 1 and <= 8))
+                return new RuleProblem("v", $"v on {owner} must be a UUID version from 1 to 8, or any.");
+            return null;
         }
 
         /// <summary>
