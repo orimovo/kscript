@@ -456,15 +456,25 @@ namespace KScript.Runtime
             NormaliseArguments(module, e, info);
             CheckAttributes(module, e, info);
 
+            CheckElementParent(module, e, info);
+
+            if (def.OwnsContent) return;
+
+            CheckElementContent(module, e, info);
+        }
+
+        private void CheckElementParent(Module module, MarkupElement e, ElementInfo info)
+        {
             if (info.MustBeInside != null && info.MustBeInside.Count > 0 && !(info.Name == "catch"
                 ? e.Parent != null && info.MustBeInside.Contains(BareName(e.Parent.Name))
                 : e.Ancestors().Any(a => info.MustBeInside.Contains(BareName(a.Name))
                     || (info.Name == "return" && a.Name == "catch" && a.Parent?.Name is "type" or "model")
                     || (info.MustBeInside.Contains("fn") && module.Elements.TryGetValue(BareName(a.Name), out ElementDefinition outer) && outer.Info.IsFunctionBody))))
                 throw Located(new KScriptException(ContentRules.MustBeInside(info.Name, info.MustBeInside.ToList()), ErrorTypes.Syntax), module, e.NameSpan.Start);
+        }
 
-            if (def.OwnsContent) return;
-
+        private void CheckElementContent(Module module, MarkupElement e, ElementInfo info)
+        {
             DecodedText content = ContentOf(module, e);
             switch (info.Content)
             {
@@ -559,39 +569,12 @@ namespace KScript.Runtime
                     throw Located(new KScriptException(old.Message, ErrorTypes.Syntax), module, old.Span.Start);
                 if (spec == null)
                 {
-                    if (Retired.RenamedAttribute(info, a.Name) is RetiredInfo renamed)
-                        throw Located(new KScriptException(Wording.Prose(renamed.Message($"{module.ElementHint(info.Name)}: '{a.Name}'")), ErrorTypes.Retired), module, a.NameSpan.Start);
-                    if (info.AllowsExtraAttributes || a.Name.StartsWith("on-", StringComparison.Ordinal) && info.Content == ContentKind.Markup) continue;
-                    if (Retired.Attributes.TryGetValue(a.Name, out RetiredInfo r))
-                        throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), ErrorTypes.Retired), module, a.NameSpan.Start);
-                    string close = Spelling.Closest(a.Name, info.Attributes.Select(x => x.Name));
-                    Wording list = info.Attributes.Count == 0 ? Wording.Of($"<{info.Name}> has no attributes.") : Wording.Of($"Its attributes are: {string.Join(", ", info.Attributes.Select(x => x.Name))}.");
-                    throw Located(new KScriptException(Wording.Of($"<{info.Name}> has no attribute '{a.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Syntax), module, a.NameSpan.Start);
+                    CheckExtraAttribute(module, info, a);
+                    continue;
                 }
 
                 if (a.Value == null) continue;
-                switch (spec.Kind)
-                {
-                    case AttributeKind.Expression:
-                        // A typed value may be raw text for its type (size="1920x1080"), read when it runs.
-                        if ((a.Name == "value" || a.Name == "default") && e.GetAttribute("type") != null) break;
-                        GetParse(module, a.Value, ParseMode.Expression, check: true);
-                        break;
-                    case AttributeKind.ExpressionList:
-                        GetParse(module, a.Value, ParseMode.List, check: true);
-                        break;
-                    case AttributeKind.Template:
-                        GetTemplate(module, a.Value, bareReferences: true, check: true, quoted: a.Quote == '"');
-                        break;
-                    case AttributeKind.Enum:
-                        if (spec.Options.Count > 0 && !spec.Options.Contains(a.Value.Value.Trim()) && !a.Value.Value.Contains('{'))
-                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" isn't one of: {string.Join(", ", spec.Options)}.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
-                        break;
-                    case AttributeKind.Bool:
-                        if (Values.ParseBool(a.Value.Value) == null && !a.Value.Value.Contains('{'))
-                            throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" should be true or false.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
-                        break;
-                }
+                CheckAttributeValue(module, e, spec, a);
             }
 
             foreach (AttributeInfo required in info.Attributes.Where(x => x.Required))
@@ -599,6 +582,44 @@ namespace KScript.Runtime
                 if (e.GetAttribute(required.Name) != null) continue;
                 if (required.SatisfiedByContent && ContentOf(module, e) is DecodedText t && t.Value.Trim().Length > 0) continue;
                 throw Located(new KScriptException(Wording.Of($"<{info.Name}> needs a {required.Name} attribute: {Wording.Prose(required.Description)}") + (info.Example != null ? Wording.Of($" For example: {Wording.Snippet(info.Example.Split('\n')[0])}") : null), ErrorTypes.Syntax), module, e.NameSpan.Start);
+            }
+        }
+
+        private void CheckExtraAttribute(Module module, ElementInfo info, MarkupAttribute a)
+        {
+            if (Retired.RenamedAttribute(info, a.Name) is RetiredInfo renamed)
+                throw Located(new KScriptException(Wording.Prose(renamed.Message($"{module.ElementHint(info.Name)}: '{a.Name}'")), ErrorTypes.Retired), module, a.NameSpan.Start);
+            if (info.AllowsExtraAttributes || a.Name.StartsWith("on-", StringComparison.Ordinal) && info.Content == ContentKind.Markup) return;
+            if (Retired.Attributes.TryGetValue(a.Name, out RetiredInfo r))
+                throw Located(new KScriptException(Wording.Prose(r.Message($"{a.Name}=\"...\"")), ErrorTypes.Retired), module, a.NameSpan.Start);
+            string close = Spelling.Closest(a.Name, info.Attributes.Select(x => x.Name));
+            Wording list = info.Attributes.Count == 0 ? Wording.Of($"<{info.Name}> has no attributes.") : Wording.Of($"Its attributes are: {string.Join(", ", info.Attributes.Select(x => x.Name))}.");
+            throw Located(new KScriptException(Wording.Of($"<{info.Name}> has no attribute '{a.Name}'.") + (close != null ? $" Did you mean {close}?" : string.Empty) + " " + list, ErrorTypes.Syntax), module, a.NameSpan.Start);
+        }
+
+        private void CheckAttributeValue(Module module, MarkupElement e, AttributeInfo spec, MarkupAttribute a)
+        {
+            switch (spec.Kind)
+            {
+                case AttributeKind.Expression:
+                    // A typed value may be raw text for its type (size="1920x1080"), read when it runs.
+                    if ((a.Name == "value" || a.Name == "default") && e.GetAttribute("type") != null) break;
+                    GetParse(module, a.Value, ParseMode.Expression, check: true);
+                    break;
+                case AttributeKind.ExpressionList:
+                    GetParse(module, a.Value, ParseMode.List, check: true);
+                    break;
+                case AttributeKind.Template:
+                    GetTemplate(module, a.Value, bareReferences: true, check: true, quoted: a.Quote == '"');
+                    break;
+                case AttributeKind.Enum:
+                    if (spec.Options.Count > 0 && !spec.Options.Contains(a.Value.Value.Trim()) && !a.Value.Value.Contains('{'))
+                        throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" isn't one of: {string.Join(", ", spec.Options)}.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
+                    break;
+                case AttributeKind.Bool:
+                    if (Values.ParseBool(a.Value.Value) == null && !a.Value.Value.Contains('{'))
+                        throw Located(new KScriptException($"{a.Name}=\"{a.Value.Value}\" should be true or false.", ErrorTypes.Syntax), module, a.Value.SourceSpan.Start);
+                    break;
             }
         }
 
@@ -1207,9 +1228,14 @@ namespace KScript.Runtime
             // A body with no declarations in it (most loop and function bodies) skips straight to its statements.
             bool declares = module.DeclaringBodies.GetValue(nodes, list => new StrongBox<bool>(list.Any(n => n is MarkupElement d
                 && (IsFunctionDeclaration(module, d) || IsTypeDeclaration(module, d) || IsExtension(module, d))))).Value;
+            if (declares) ExecuteDeclarations(nodes, scope, module);
+
+            return ExecuteStatementsSignalled(nodes, scope, module, declares, firstStatement);
+        }
+
+        private void ExecuteDeclarations(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module)
+        {
             HashSet<string> functions = null;
-            if (declares)
-            {
             foreach (MarkupNode node in nodes)
             {
                 if (node is MarkupElement fn && IsFunctionDeclaration(module, fn))
@@ -1249,8 +1275,11 @@ namespace KScript.Runtime
             {
                 if (node is MarkupElement extend && IsExtension(module, extend)) ExecuteElement(extend, scope, module, null);
             }
-            }
+        }
 
+        private ControlSignal ExecuteStatementsSignalled(IReadOnlyList<MarkupNode> nodes, Scope scope, Module module, bool declares,
+            int firstStatement)
+        {
             bool? chain = null;
             // A loop among these statements runs compiled when it can, as it would among compiled statements (see
             // FastBlocks.LoopRegion), unless an <else> after it reads whether it looped.
