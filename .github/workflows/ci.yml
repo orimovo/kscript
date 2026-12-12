@@ -147,7 +147,7 @@ jobs:
 
       # How many machines a batch's tests take on each system (.github/scripts/plan-shards.py): enough for about a
       # minute of tests each on Linux and a minute and a half on Windows and macOS, which also build (2.5 minutes).
-      # macOS takes at most 3: the account has 5 macOS runners for every repository, and Native AOT takes one.
+      # Use up to four of the five macOS runners for tests, leaving one for the native job.
       - uses: actions/checkout@v5
         if: steps.filter.outputs.train == 'true'
         with:
@@ -161,7 +161,7 @@ jobs:
         if: steps.filter.outputs.train == 'true'
         run: |
           windows=$(python3 .github/scripts/plan-shards.py windows --target 90 --max 8 --print-matrix)
-          macos=$(python3 .github/scripts/plan-shards.py macos --target 90 --max 3 --print-matrix)
+          macos=$(python3 .github/scripts/plan-shards.py macos --target 90 --max 4 --print-matrix)
           echo "matrix=$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]) + json.loads(sys.argv[2])))' "$windows" "$macos")" >> "$GITHUB_OUTPUT"
 
   # The one Release build of the solution on Linux, then the unit tests and the sample checks with it. It runs on a
