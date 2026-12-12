@@ -8,7 +8,7 @@ namespace KScript.Runtime
     public sealed partial class CorePackage
     {
         /// <summary>The most lists ->combinations() and ->permutations() will build, so a slip like permutations of 20 items stops with an error instead of running out of memory.</summary>
-        private const long MaxArrangements = 1_000_000;
+        internal const int MaxArrangements = 1_000_000;
 
         /// <summary>A number written in text, with an optional decimal part. A minus makes it negative unless a letter or digit comes right before it, so a range like 1-3 reads as 1 and 3, and x=-3 as -3.</summary>
         [GeneratedRegex(@"(?:(?<![\p{L}\p{Nd}_])-)?\d+(?:\.\d+)?", RegexOptions.CultureInvariant, 1000)]
@@ -221,6 +221,95 @@ namespace KScript.Runtime
             double result = 1;
             for (int i = 0; i < k; i++) result *= n - i;
             return result;
+        }
+
+        private static object CountArrangements(int n, int size, bool permutations, CallContext c)
+        {
+            if (size > n) return 0d;
+            if (!permutations) size = Math.Min(size, n - size);
+            var total = System.Numerics.BigInteger.One;
+            for (int i = 1; i <= size; i++)
+            {
+                c.Interpreter.Step();
+                total *= n - i + 1;
+                if (!permutations) total /= i;
+                if (total.GetBitLength() > WholeNumbers.MaxBits) return WholeNumbers.Settle(total);
+            }
+            return WholeNumbers.Settle(total);
+        }
+
+        private static IEnumerable<object> LazyArrangements(IEnumerable<object> source, int? size, bool permutations, CallContext c)
+        {
+            if (size == 0)
+            {
+                yield return new Arrangement(Array.Empty<object>());
+                yield break;
+            }
+
+            // Picks revisit earlier items. A list already allows this; read any other upstream sequence just once.
+            if (source is not List<object> items)
+            {
+                items = new List<object>();
+                foreach (object item in source)
+                {
+                    c.Interpreter.Step();
+                    if (items.Count == MaxArrangements)
+                        throw c.Error($"{c.Display} can buffer at most {MaxArrangements:N0} items. Use ->take() first.", ErrorTypes.Limit);
+                    items.Add(item);
+                }
+            }
+
+            int width = size ?? items.Count;
+            int count = items.Count;
+            if (width > count) yield break;
+            int[] picked = Enumerable.Range(0, width).ToArray();
+            bool[] used = null;
+            do
+            {
+                c.Interpreter.Step(Math.Max(1, width));
+                var pick = new Arrangement(Array.Empty<object>()) { Capacity = width };
+                foreach (int index in picked) pick.Add(items[index]);
+                yield return pick;
+
+                // The first pick needs no bookkeeping, even for permutations of a large list.
+                if (permutations && width > 1 && used == null)
+                {
+                    used = new bool[count];
+                    Array.Fill(used, true, 0, width);
+                }
+            }
+            while (NextArrangement(picked, count, used));
+        }
+
+        // Advance the rightmost position that can change, then fill the suffix with the smallest legal indices.
+        // Combinations increase from left to right. Permutations can use any index outside the retained prefix.
+        private static bool NextArrangement(int[] picked, int count, bool[] used)
+        {
+            for (int at = picked.Length - 1; at >= 0; at--)
+            {
+                int next = picked[at] + 1;
+                if (used == null)
+                {
+                    if (next > count - (picked.Length - at)) continue;
+                    for (int i = at; i < picked.Length; i++) picked[i] = next++;
+                    return true;
+                }
+
+                used[picked[at]] = false;
+                while (next < count && used[next]) next++;
+                if (next == count) continue;
+                picked[at] = next;
+                used[next] = true;
+                int free = 0;
+                for (int i = at + 1; i < picked.Length; i++)
+                {
+                    while (used[free]) free++;
+                    picked[i] = free;
+                    used[free] = true;
+                }
+                return true;
+            }
+            return false;
         }
 
         private static void CheckArrangements(CallContext c, string method, double count)

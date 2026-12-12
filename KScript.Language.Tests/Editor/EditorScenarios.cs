@@ -248,6 +248,34 @@ namespace KScript.Language.Tests.Editor
             };
         }
 
+        private static IEnumerable<EditorScenario> LazySequences()
+        {
+            const string Rows = "$rows = ['tea', 'milk', 'juice']\n";
+            EditorCheck list = Expect.All(EnterWrites(">", "lazy", "lazy()"), EnterWrites(">", "eager", "eager()"), CompletesNone("to_list"));
+            EditorCheck sequence = Expect.All(ShowsAfterTyping(">", "map", "filter", "take", "skip", "first", "find", "sum", "count", "any", "combinations", "permutations", "sort"),
+                EnterWrites(">", "to_list", "to_list()"), EnterWrites(">", "eager", "eager()"), CompletesNone("lazy", "push", "join"));
+            return new List<EditorScenario>
+            {
+                Bare("lazy-list-entry", Rows + "echo $rows->‸", list),
+                Bare("lazy-sequence-methods", Rows + "echo $rows->lazy()->take(1)->‸", sequence),
+                Bare("lazy-materialised-methods", Rows + "echo $rows->lazy()->to_list()->‸", list),
+                Bare("lazy-eager-restores-list", Rows + "echo $rows->lazy()->eager()->‸", list),
+                Bare("lazy-eager-restarts-sequence", Rows + "echo $rows->eager()->lazy()->‸", sequence),
+                Bare("lazy-eager-keeps-items", Rows + "$si‸zes = $rows->eager()->lazy()->map(.count())->eager()\necho $sizes", Expect.All(Hints(": number[]"), ReportsNothing())),
+                Bare("lazy-eager-colour", Rows + "echo $rows->lazy()->‸eager()", Colours("eager", SemanticTokenType.Method)),
+                Bare("lazy-method-colours", Rows + "echo $rows->‸lazy()->to_list()", Expect.All(Colours("lazy", SemanticTokenType.Method), Colours("to_list", SemanticTokenType.Method))),
+                Bare("lazy-index", Rows + "echo $rows->lazy()->filter(fn(row, i) => $i‸ > 0)->count()", Hovers("param $i: number")),
+                Bare("lazy-map-items", Rows + "$si‸zes = $rows->lazy()->skip(1)->filter(.is_empty())->map(.count())->take(2)->to_list()\necho $sizes", Expect.All(Hints(": number[]"), ReportsNothing())),
+                Bare("lazy-pick-callback", Rows + "echo $rows->lazy()->combinations(3)->find(fn(a, b, c) => $c‸ == 'tea')", Expect.All(Hovers("param $c: string"), ReportsNothing())),
+                Bare("lazy-permutation-item", Rows + "$pi‸ck = $rows->lazy()->permutations()->first()\necho $pick", Hints(": string[]")),
+                Bare("lazy-loop-items", Rows + "for i, row in $rows->lazy() {\n  echo $row->‸\n}", Expect.All(ShowsAfterTyping(">", "upper"), CompletesNone("lazy", "eager", "to_list"))),
+                new EditorScenario("lazy-xml-list-entry", "lib/scratch.ks.xml", null, "<kscript><echo>{ ['tea']->‸ }</echo></kscript>", list),
+                new EditorScenario("lazy-xml-methods", "lib/scratch.ks.xml", null, "<kscript><echo>{ ['tea']->lazy()->‸ }</echo></kscript>", sequence),
+                S("lazy-component-list-entry", Card, "{$post.title}", "{['tea']->‸}", list),
+                S("lazy-component-methods", Card, "{$post.title}", "{['tea']->lazy()->‸}", sequence),
+            };
+        }
+
         /// <summary>->common(count?, least), list ->split() and .member() calls in a function's place.</summary>
         private static IEnumerable<EditorScenario> CommonAndSplit()
         {
@@ -262,6 +290,8 @@ namespace KScript.Language.Tests.Editor
                 Bare("common-keeps-text-items", Fruit + "ra‸rest = $fruit->common(1, least)", Hints(": string[]")),
                 Bare("most-common-is-renamed", Fruit + "echo $fruit->most_co‸mmon(2)",
                     Expect.All(Reports("KS5003", DiagnosticSeverity.Error, "->most_common() is no longer part of KScript. Use ->common(count?), or ->common(count?, least) for the rarest first."), Offers("Change to common"))),
+                Bare("identifier-case-styles", "echo 'HTMLParser'->case(‸)", CompletesFirst("style:", "snake", "kebab", "camel", "pascal")),
+                Bare("words-returns-text-list", "$wo‸rds = 'well-known town'->words()\necho $words", Expect.All(Hints(": string[]"), ReportsNothing())),
                 Bare("split-on-a-value", Rows + "$gro‸ups = $rows->split('')\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
                 Bare("split-on-a-dot-check", Rows + "$gro‸ups = $rows->split(.is_empty())\necho $groups", Expect.All(Hints(": string[][]"), ReportsNothing())),
                 Bare("split-on-a-function", Rows + "echo $rows->split(fn(row) => $ro‸w == '')", Hovers("param $row: string")),
@@ -425,7 +455,7 @@ namespace KScript.Language.Tests.Editor
             };
         }
 
-        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(FilePaths()).Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(OperatorScenarios.All()).Concat(CommonAndSplit()).Concat(LeadingDotAudit()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(OperatorScenarios.Ranges()).Concat(OperatorScenarios.Foreign()).Concat(new List<EditorScenario>
+        public static IReadOnlyList<EditorScenario> All { get; } = SuggestionsAudit().Concat(FilePaths()).Concat(ImportOnEnter()).Concat(DotMembers()).Concat(Callbacks()).Concat(LazySequences()).Concat(OperatorScenarios.All()).Concat(CommonAndSplit()).Concat(LeadingDotAudit()).Concat(OperatorScenarios.Particular()).Concat(OperatorScenarios.Chains()).Concat(OperatorScenarios.Ranges()).Concat(OperatorScenarios.Foreign()).Concat(new List<EditorScenario>
         {
             // The project itself is clean: no false errors anywhere.
             S("clean-model", Post, null, null, ReportsNothing()),

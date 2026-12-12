@@ -1381,6 +1381,10 @@
       "microseconds": 7.5,
       "bytes": 5353
     },
+    "list-\u003Eeager": {
+      "microseconds": 0.6,
+      "bytes": 237
+    },
     "list-\u003Efilter": {
       "microseconds": 8.3,
       "bytes": 8736
@@ -1428,6 +1432,10 @@
     "list-\u003Elast": {
       "microseconds": 0.5,
       "bytes": 204
+    },
+    "list-\u003Elazy": {
+      "microseconds": 0.7,
+      "bytes": 289
     },
     "list-\u003Emap": {
       "microseconds": 3.5,
@@ -2500,6 +2508,62 @@
     "semver[]-\u003Elatest": {
       "microseconds": 2.8,
       "bytes": 508
+    },
+    "sequence-\u003Eany": {
+      "microseconds": 16.2,
+      "bytes": 8805
+    },
+    "sequence-\u003Ecombinations": {
+      "microseconds": 3.3,
+      "bytes": 1560
+    },
+    "sequence-\u003Ecount": {
+      "microseconds": 5.1,
+      "bytes": 1801
+    },
+    "sequence-\u003Eeager": {
+      "microseconds": 2.6,
+      "bytes": 3096
+    },
+    "sequence-\u003Efilter": {
+      "microseconds": 1.8,
+      "bytes": 1460
+    },
+    "sequence-\u003Efind": {
+      "microseconds": 9.4,
+      "bytes": 9460
+    },
+    "sequence-\u003Efirst": {
+      "microseconds": 3.5,
+      "bytes": 1659
+    },
+    "sequence-\u003Emap": {
+      "microseconds": 0.8,
+      "bytes": 1217
+    },
+    "sequence-\u003Epermutations": {
+      "microseconds": 3.9,
+      "bytes": 885
+    },
+    "sequence-\u003Eskip": {
+      "microseconds": 1.9,
+      "bytes": 1562
+    },
+    "sequence-\u003Esort": {
+      "microseconds": 8.5,
+      "bytes": 3034
+    },
+    "sequence-\u003Esum": {
+      "microseconds": 1.4,
+      "bytes": 898
+    },
+    "sequence-\u003Etake": {
+      "microseconds": 2.5,
+      "bytes": 1499
+    },
+    "sequence-\u003Eto_list": {
+      "microseconds": 6.1,
+      "bytes": 4494
     },
     "session-\u003Eall": {
       "microseconds": 0.4,

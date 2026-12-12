@@ -1454,7 +1454,8 @@ namespace KScript.Runtime
                 {
                     Scope scope = env.Scope;
                     bool d = declare || (mayDeclare && !scope.Has(name));
-                    object v = value(env);
+                    object v = d && stored == null && op == "=" && NumericList.TryStore(interpreter, scope, ctx, node.Value, true, out object packed)
+                        ? packed : value(env);
                     if (d)
                     {
                         try
@@ -2209,7 +2210,7 @@ namespace KScript.Runtime
         #region Expressions
 
         /// <summary>An expression, compiled where its meaning is plain, else evaluated by the interpreter.</summary>
-        private Expr Compile(ExprNode node, EvalContext ctx, Lex lex, bool iterate = false)
+        private Expr Compile(ExprNode node, EvalContext ctx, Lex lex, bool iterate = false, string pickConsumer = null)
         {
             // A lambda keeps the scope it was made in, so a region's variables would have to be in one.
             if (lex != null && node is LambdaNode lambda && !(lambda.DotName != null && DotField(lambda) != null)
@@ -2217,7 +2218,7 @@ namespace KScript.Runtime
             Expr core;
             try
             {
-                core = CompileCore(node, ctx, lex, iterate);
+                core = CompileCore(node, ctx, lex, iterate, pickConsumer);
             }
             catch (Exception)
             {
@@ -2233,6 +2234,12 @@ namespace KScript.Runtime
             }
             if (node is MethodCallNode { Name: "split" or "contains" } consumer && TextChain(consumer, ctx, lex, core) is { } text) return text;
             if (node is MethodCallNode { Name: "join" or "count" } method && RangeStringsCall(method, ctx, lex, core) is { } packed) return packed;
+            if (node is MethodCallNode pipeline && NumericPipeline.Source(pipeline) is VariableNode input)
+            {
+                int[] slots = lex?.Candidates(input.Name) ?? Array.Empty<int>();
+                return env => NumericPipeline.TryApply(it, ctx, pipeline, Stored(env, slots, input.Name), true, out object result)
+                    ? result : core(env);
+            }
             if (node is MethodCallNode call && NumericList.Source(call, out int receivers, out int callbacks) is VariableNode list)
             {
                 int[] slots = lex?.Candidates(list.Name) ?? Array.Empty<int>();
@@ -2468,7 +2475,7 @@ namespace KScript.Runtime
             return new ScriptMap.ListLiteral((List<object>)items(default));
         }
 
-        private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex, bool iterate)
+        private Expr CompileCore(ExprNode node, EvalContext ctx, Lex lex, bool iterate, string pickConsumer)
         {
             Interpreter interpreter = it;
             if (node is BinaryNode or MemberNode && Interpreter.MayBeCompound(node)) return null;
@@ -2633,7 +2640,12 @@ namespace KScript.Runtime
 
                 case MethodCallNode method:
                 {
-                    Expr target = Compile(method.Target, ctx, lex);
+                    Expr target = Compile(method.Target, ctx, lex, pickConsumer: Interpreter.PickConsumer(method));
+                    if (pickConsumer != null)
+                    {
+                        Expr source = target;
+                        target = env => Interpreter.PickSource(source(env), method.Name, pickConsumer, ctx.Module);
+                    }
                     string name = method.Name;
                     Expr[] args = PlainArguments(method.Arguments, name, ctx, lex);
                     // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
