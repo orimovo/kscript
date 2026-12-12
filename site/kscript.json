@@ -1,6 +1,6 @@
 {
   "name": "kscript-site",
-  "kscript": "0.68.1",
+  "kscript": "0.69.0",
   "providers": {
     "kscript/docker": { "source": "https://github.com/orimovo/kscript-libs/tree/HEAD/providers/docker", "commit": "1ca5052db8ae781cbe670cc766a95f18b14b4752" },
     "kscript/nginx": { "source": "https://github.com/orimovo/kscript-libs/tree/HEAD/providers/nginx", "commit": "1ca5052db8ae781cbe670cc766a95f18b14b4752" },
