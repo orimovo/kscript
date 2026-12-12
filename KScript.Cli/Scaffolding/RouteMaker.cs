@@ -37,33 +37,11 @@ namespace KScript.Scaffolding
             var result = new RouteResult();
 
             // The path: users, /users/{id}, people/[id] (page style) or / for the home page.
-            string raw = (request.Name ?? "").Trim().Replace('\\', '/');
-            if (raw.Length == 0) throw new StubException("Give the route a path, e.g. kscript make route users or kscript make route \"users/{id}\".");
-            string[] segments = raw.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Length > 2 && s[0] == '[' && s[^1] == ']' ? "{" + s.Substring(1, s.Length - 2) + "}" : s)
-                .ToArray();
-            if (segments.Any(s => s == ".." || s == "." || s.Contains(':') || s.Contains('"')))
-                throw new StubException($"'{request.Name}' is not a route path. Use words and {{parameters}}, e.g. users/{{id}}.");
-            // What is written into the routes file must be a path there: a space or a quote would break every route in it.
-            if (segments.Any(s => !Regex.IsMatch(s, @"\A(?:[\w\-.~]+|\{[A-Za-z_]\w*[?*]?\})\z")))
-                throw new StubException($"'{request.Name}' is not a route path. Use words and {{parameters}}, e.g. users/{{id}}.");
-            string routePath = "/" + string.Join("/", segments);
-            var parameters = segments.Where(IsParam).Select(s => s.Trim('{', '}').TrimEnd('?', '*')).ToList();
-            if (parameters.GroupBy(p => p, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
-                throw new StubException($"'{request.Name}' has the parameter {{{twice.Key}}} twice. Give each parameter its own name, e.g. teams/{{team}}/people/{{id}}.");
-            if (options.TryGetValue("name", out var givenName) && !Regex.IsMatch(givenName ?? "", @"\A[\w.\-:]+\z"))
-                throw new StubException($"--name is the route's name for @route('name'), such as users.show: letters, digits, '.', '-', '_' and ':', not '{givenName}'.");
-            if (options.TryGetValue("where", out var rules) && StubTemplate.IsSet(rules))
-            {
-                foreach (string rule in rules.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    Match match = Regex.Match(rule, @"\A(?<name>[A-Za-z_]\w*)\s*:\s*(?<type>[^""<>&]+)\z");
-                    if (!match.Success)
-                        throw new StubException($"--where takes rules such as \"id: int\", not '{rule}'.");
-                    if (!parameters.Contains(match.Groups["name"].Value))
-                        throw new StubException($"--where has a rule for '{match.Groups["name"].Value}', but the path has {(parameters.Count == 0 ? "no parameters" : "only " + string.Join(", ", parameters.Select(p => "{" + p + "}")))}.");
-                }
-            }
+            string[] segments;
+            string routePath;
+            List<string> parameters;
+            ParseRoutePath(request, out segments, out routePath, out parameters);
+            ValidateRouteOptions(options, parameters);
 
             string method = options.TryGetValue("method", out var m) ? m.Trim().ToLowerInvariant() : "get";
             if (!Methods.Contains(method)) throw new StubException($"--method should be one of {string.Join(", ", Methods)}, not '{m}'.");
@@ -76,26 +54,8 @@ namespace KScript.Scaffolding
             if (resource && view != null) throw new StubException("Use --resource or --view, not both.");
 
             // The controller and the function that answers: --to people.list, or --controller and --action, or the path.
-            string controller = null, action = null;
-            if (options.TryGetValue("to", out var to) && StubTemplate.IsSet(to))
-            {
-                int dot = to.LastIndexOf('.');
-                if (dot <= 0 && !resource) throw new StubException($"--to names a controller function, such as people.list, not '{to}'.");
-                controller = dot > 0 ? to.Substring(0, dot) : to;
-                action = dot > 0 ? to.Substring(dot + 1) : null;
-            }
-            if (options.TryGetValue("controller", out var c) && StubTemplate.IsSet(c)) controller = c;
-            if (options.TryGetValue("action", out var a) && StubTemplate.IsSet(a)) action = a;
-            controller = (controller ?? string.Join("/", segments.Where(s => !IsParam(s)))).Replace('\\', '/').Trim('/');
-            if (controller.Length == 0) controller = "home";
-            controller = string.Join("/", controller.Split('/').Select(StubNames.Kebab));
-            action = StubNames.Snake(action ?? method switch
-            {
-                "post" => "store",
-                "put" or "patch" => "update",
-                "delete" => "destroy",
-                _ => parameters.Count > 0 ? "show" : "index",
-            });
+            string controller, action;
+            ResolveRouteTarget(options, segments, parameters, method, resource, out controller, out action);
 
             // The route file, and the import path of the controller from it.
             string routesFile = RoutesFile(root, project, api, format);
@@ -114,32 +74,37 @@ namespace KScript.Scaffolding
             }
 
             // The route line, from the route template.
-            options["route_path"] = routePath;
-            options["method"] = method == "any" ? "Any" : StubNames.Pascal(method);
-            options["action"] = action;
-            options["alias"] = alias ?? "";
-            if (view != null) options["view"] = view;
-            if (options.TryGetValue("name", out var routeName)) { options["route_name"] = routeName; options.Remove("name"); }
-            // The template is rendered as .kscript; for an XML route file the lines are converted below.
-            var routeOptions = new Dictionary<string, string>(options, StringComparer.OrdinalIgnoreCase) { [ScriptFormat.Option] = ScriptFormat.KScript };
-            var route = Scaffolder.Make(new MakeRequest { Type = "route", Name = controller, Root = root, Options = routeOptions, Rendering = true });
-            string line = route.Content.Trim();
-            var lines = new List<string>();
-            if (view == null && ImportedAs(text, options["import"]) == null) lines.Add($"import \"{options["import"]}\" as {alias}");
-            int importCount = lines.Count;
-            lines.AddRange(line.Split('\n').Select(l => l.TrimEnd()));
-            if (xml) lines = ToXmlLines(lines);
-            result.Route = string.Join("\n", lines.Skip(importCount));
-
-            string routeLine = lines.Skip(importCount).First();
-            if (text.Split('\n').Any(l => Normalise(l) == Normalise(routeLine)))
-                throw new StubException($"{routesFile} already has that route: {routeLine.Trim()}");
-            if (!resource && HasRoute(text, method, routePath, xml))
-                throw new StubException($"{routesFile} already has a {method.ToUpperInvariant()} {routePath} route. Pick another path or --method, or edit {routesFile}.");
-
-            text = Insert(text, lines.Take(importCount).ToList(), lines.Skip(importCount).ToList(), xml, routesFile);
+            text = InsertRoute(root, options, result, routePath, method, resource, view, controller, action, routesFile, xml, text, alias);
 
             // The controller: made if it's missing, or given the function if it doesn't have it.
+            WriteRouteHandler(request, root, project, result, parameters, resource, view, controller, action, xml, controllerFile);
+
+            // The new route is laid out as kscript fmt would, so the routes file stays formatted.
+            text = ScriptFormat.Tidy(routesFull, text, global::KScript.Language.Formatting.FormatOptions.From(project));
+            if (!request.DryRun)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(routesFull)!);
+                File.WriteAllText(routesFull, text);
+            }
+            DescribeRoute(project, result, routePath, method, resource, api, routesFile, routesExists);
+            return result;
+        }
+
+        private static void DescribeRoute(Projects.ProjectConfig project, RouteResult result, string routePath, string method, bool resource, bool api, string routesFile, bool routesExists)
+        {
+            result.Files.Insert(0, (routesExists ? "Added to" : "Created", routesFile));
+            result.RoutesFile = routesFile;
+            string url = (api ? (project?.Http?.ApiPrefix ?? "/api").TrimEnd('/') : "") + routePath;
+            result.Hint = resource
+                ? $"kscript routes lists the routes it adds ({url}, {url}/{{id}}). kscript serve answers them."
+                : $"Run kscript serve and {(method == "get" ? "open" : "send " + method.ToUpperInvariant())} {Regex.Replace(url, @"\{[^}]*\}", "1")}. kscript routes lists every route.";
+            string stem = Regex.Replace(routesFile, @"\.(kscript|ks\.xml)$", "");
+            if (project?.Http?.Routes == null && !KScript.Projects.HttpSettings.DefaultRouteNames.Contains(stem))
+                result.Hint += $"\nkscript serve only finds {routesFile} once kscript.json lists it: \"http\": {{ \"routes\": [{{ \"file\": \"{routesFile}\"{(api ? ", \"api\": true" : "")} }}] }}.";
+        }
+
+        private static void WriteRouteHandler(MakeRequest request, string root, Projects.ProjectConfig project, RouteResult result, List<string> parameters, bool resource, string view, string controller, string action, bool xml, string controllerFile)
+        {
             if (view == null)
             {
                 string full = Path.Combine(root, controllerFile);
@@ -183,24 +148,95 @@ namespace KScript.Scaffolding
                     result.Files.Add(("Created", made.RelativePath));
                 }
             }
+        }
 
-            // The new route is laid out as kscript fmt would, so the routes file stays formatted.
-            text = ScriptFormat.Tidy(routesFull, text, global::KScript.Language.Formatting.FormatOptions.From(project));
-            if (!request.DryRun)
+        private static string InsertRoute(string root, Dictionary<string, string> options, RouteResult result, string routePath, string method, bool resource, string view, string controller, string action, string routesFile, bool xml, string text, string alias)
+        {
+            options["route_path"] = routePath;
+            options["method"] = method == "any" ? "Any" : StubNames.Pascal(method);
+            options["action"] = action;
+            options["alias"] = alias ?? "";
+            if (view != null) options["view"] = view;
+            if (options.TryGetValue("name", out var routeName)) { options["route_name"] = routeName; options.Remove("name"); }
+            // The template is rendered as .kscript; for an XML route file the lines are converted below.
+            var routeOptions = new Dictionary<string, string>(options, StringComparer.OrdinalIgnoreCase) { [ScriptFormat.Option] = ScriptFormat.KScript };
+            var route = Scaffolder.Make(new MakeRequest { Type = "route", Name = controller, Root = root, Options = routeOptions, Rendering = true });
+            string line = route.Content.Trim();
+            var lines = new List<string>();
+            if (view == null && ImportedAs(text, options["import"]) == null) lines.Add($"import \"{options["import"]}\" as {alias}");
+            int importCount = lines.Count;
+            lines.AddRange(line.Split('\n').Select(l => l.TrimEnd()));
+            if (xml) lines = ToXmlLines(lines);
+            result.Route = string.Join("\n", lines.Skip(importCount));
+
+            string routeLine = lines.Skip(importCount).First();
+            if (text.Split('\n').Any(l => Normalise(l) == Normalise(routeLine)))
+                throw new StubException($"{routesFile} already has that route: {routeLine.Trim()}");
+            if (!resource && HasRoute(text, method, routePath, xml))
+                throw new StubException($"{routesFile} already has a {method.ToUpperInvariant()} {routePath} route. Pick another path or --method, or edit {routesFile}.");
+
+            text = Insert(text, lines.Take(importCount).ToList(), lines.Skip(importCount).ToList(), xml, routesFile);
+            return text;
+        }
+
+        private static void ParseRoutePath(MakeRequest request, out string[] segments, out string routePath, out List<string> parameters)
+        {
+            string raw = (request.Name ?? "").Trim().Replace('\\', '/');
+            if (raw.Length == 0) throw new StubException("Give the route a path, e.g. kscript make route users or kscript make route \"users/{id}\".");
+            segments = raw.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Length > 2 && s[0] == '[' && s[^1] == ']' ? "{" + s.Substring(1, s.Length - 2) + "}" : s)
+                .ToArray();
+            if (segments.Any(s => s == ".." || s == "." || s.Contains(':') || s.Contains('"')))
+                throw new StubException($"'{request.Name}' is not a route path. Use words and {{parameters}}, e.g. users/{{id}}.");
+            // What is written into the routes file must be a path there: a space or a quote would break every route in it.
+            if (segments.Any(s => !Regex.IsMatch(s, @"\A(?:[\w\-.~]+|\{[A-Za-z_]\w*[?*]?\})\z")))
+                throw new StubException($"'{request.Name}' is not a route path. Use words and {{parameters}}, e.g. users/{{id}}.");
+            routePath = "/" + string.Join("/", segments);
+            parameters = segments.Where(IsParam).Select(s => s.Trim('{', '}').TrimEnd('?', '*')).ToList();
+            if (parameters.GroupBy(p => p, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
+                throw new StubException($"'{request.Name}' has the parameter {{{twice.Key}}} twice. Give each parameter its own name, e.g. teams/{{team}}/people/{{id}}.");
+        }
+
+        private static void ValidateRouteOptions(Dictionary<string, string> options, List<string> parameters)
+        {
+            if (options.TryGetValue("name", out var givenName) && !Regex.IsMatch(givenName ?? "", @"\A[\w.\-:]+\z"))
+                throw new StubException($"--name is the route's name for @route('name'), such as users.show: letters, digits, '.', '-', '_' and ':', not '{givenName}'.");
+            if (options.TryGetValue("where", out var rules) && StubTemplate.IsSet(rules))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(routesFull)!);
-                File.WriteAllText(routesFull, text);
+                foreach (string rule in rules.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    Match match = Regex.Match(rule, @"\A(?<name>[A-Za-z_]\w*)\s*:\s*(?<type>[^""<>&]+)\z");
+                    if (!match.Success)
+                        throw new StubException($"--where takes rules such as \"id: int\", not '{rule}'.");
+                    if (!parameters.Contains(match.Groups["name"].Value))
+                        throw new StubException($"--where has a rule for '{match.Groups["name"].Value}', but the path has {(parameters.Count == 0 ? "no parameters" : "only " + string.Join(", ", parameters.Select(p => "{" + p + "}")))}.");
+                }
             }
-            result.Files.Insert(0, (routesExists ? "Added to" : "Created", routesFile));
-            result.RoutesFile = routesFile;
-            string url = (api ? (project?.Http?.ApiPrefix ?? "/api").TrimEnd('/') : "") + routePath;
-            result.Hint = resource
-                ? $"kscript routes lists the routes it adds ({url}, {url}/{{id}}). kscript serve answers them."
-                : $"Run kscript serve and {(method == "get" ? "open" : "send " + method.ToUpperInvariant())} {Regex.Replace(url, @"\{[^}]*\}", "1")}. kscript routes lists every route.";
-            string stem = Regex.Replace(routesFile, @"\.(kscript|ks\.xml)$", "");
-            if (project?.Http?.Routes == null && !KScript.Projects.HttpSettings.DefaultRouteNames.Contains(stem))
-                result.Hint += $"\nkscript serve only finds {routesFile} once kscript.json lists it: \"http\": {{ \"routes\": [{{ \"file\": \"{routesFile}\"{(api ? ", \"api\": true" : "")} }}] }}.";
-            return result;
+        }
+
+        private static void ResolveRouteTarget(Dictionary<string, string> options, string[] segments, List<string> parameters, string method, bool resource, out string controller, out string action)
+        {
+            controller = null;
+            action = null;
+            if (options.TryGetValue("to", out var to) && StubTemplate.IsSet(to))
+            {
+                int dot = to.LastIndexOf('.');
+                if (dot <= 0 && !resource) throw new StubException($"--to names a controller function, such as people.list, not '{to}'.");
+                controller = dot > 0 ? to.Substring(0, dot) : to;
+                action = dot > 0 ? to.Substring(dot + 1) : null;
+            }
+            if (options.TryGetValue("controller", out var c) && StubTemplate.IsSet(c)) controller = c;
+            if (options.TryGetValue("action", out var a) && StubTemplate.IsSet(a)) action = a;
+            controller = (controller ?? string.Join("/", segments.Where(s => !IsParam(s)))).Replace('\\', '/').Trim('/');
+            if (controller.Length == 0) controller = "home";
+            controller = string.Join("/", controller.Split('/').Select(StubNames.Kebab));
+            action = StubNames.Snake(action ?? method switch
+            {
+                "post" => "store",
+                "put" or "patch" => "update",
+                "delete" => "destroy",
+                _ => parameters.Count > 0 ? "show" : "index",
+            });
         }
 
         private static bool IsParam(string segment) => segment.Length > 2 && segment[0] == '{' && segment[^1] == '}';
