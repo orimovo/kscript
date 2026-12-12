@@ -1,8 +1,6 @@
 name: Stacks
 
-# Keeps stacked pull requests together in the merge queue: registers a chain of pull requests as a GitHub stack,
-# labels its members so none is queued alone, and queues the whole stack from its top once every member is ready.
-# .github/scripts/stacks.sh says how.
+# Register and restack the chain. Mergify watches each member's PR check.
 # pull_request, not pull_request_target: GitHub blocks pull_request_target on public repositories unless an Actions
 # policy allows it. Only pull requests from this repository's own branches are handled (see the job's if:), and those
 # get the repository's secrets on pull_request too. The script is still checked out from master.
