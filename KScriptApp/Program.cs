@@ -217,106 +217,213 @@ namespace KScript
             }
         }
 
-        int Serve(string[] args, bool allowDocs = true, bool watch = true)
+        /// <summary>What kscript serve works out from its arguments, the project and the environment, and carries from one step to the next.</summary>
+        private sealed class ServeRun
         {
-            string folder = null;
-            int? port = null;
-            string host = null;
-            bool? withDocs = null;
-            int? docsPort = null;
-            bool withWorker = false;
-            bool withScheduler = false;
-            bool? withHttps = null;
-            int? httpsPort = null;
-            bool migrate = watch && Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.ServeMigrate) == "1";
-            bool liveReload = Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.LiveReload) != "0";
+            public string Folder;
+            public int? Port;
+            public string Host;
+            public bool? WithDocs;
+            public int? DocsPort;
+            public bool WithWorker;
+            public bool WithScheduler;
+            public bool? WithHttps;
+            public int? HttpsPort;
+            public bool Migrate;
+            public bool LiveReload;
+            public KScript.Projects.ProjectConfig Project;
+            public string Root;
+            public string Env;
+            public bool InDocker;
+            public bool Production;
+            public KScript.Pages.ServeHttps Https;
+        }
 
-            for (int i = 0; i < args.Length; i++)
+        /// <summary>The docs, worker and scheduler that run beside the site, and the way to stop them.</summary>
+        private sealed class ServeCompanions : IDisposable
+        {
+            public System.Threading.Tasks.Task Docs = System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task Worker = System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task Scheduler = System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.CancellationTokenSource StopDocs;
+            public System.Threading.CancellationTokenSource StopWorker;
+
+            public void Stop()
             {
-                switch (args[i])
-                {
-                    case "--port":
-                    case "-p":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], out int p))
-                        {
-                            Error.WriteLine("--port needs a number, e.g. --port 8080");
-                            return ExitCodes.Usage;
-                        }
-                        port = p;
-                        break;
-                    case "--host":
-                        if (i + 1 >= args.Length)
-                        {
-                            Error.WriteLine("--host needs a value, e.g. --host 0.0.0.0");
-                            return ExitCodes.Usage;
-                        }
-                        host = args[++i];
-                        break;
-                    case "--with-docs":
-                        withDocs = true;
-                        break;
-                    case "--https":
-                    case "--no-https":
-                        withHttps = args[i] == "--https";
-                        break;
-                    case "--https-port":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], out int hp) || hp < 0 || hp > 65535)
-                        {
-                            Error.WriteLine("--https-port needs a number, e.g. --https-port 8443");
-                            return ExitCodes.Usage;
-                        }
-                        httpsPort = hp;
-                        withHttps ??= true;
-                        break;
-                    case "--no-docs":
-                        withDocs = false;
-                        break;
-                    case "--with-worker":
-                        withWorker = true;
-                        break;
-                    case "--with-scheduler":
-                        withScheduler = true;
-                        break;
-                    case "--no-reload":
-                        liveReload = false;
-                        break;
-                    case "--migrate":
-                        if (!watch)
-                        {
-                            Error.WriteLine("Apply migrations with kscript db migrate before starting a compiled site.");
-                            return ExitCodes.Usage;
-                        }
-                        migrate = true;
-                        break;
-                    case "--docker":
-                    case "--no-docker":
-                        // Retired with serve.docker: Docker is a run environment's runtime, not a way to serve.
-                        Error.WriteLine($"kscript serve {args[i]} was retired. Run the project in Docker with kscript run --env docker (kscript make docker adds environments/docker.kscript); kscript serve always serves here.");
-                        return ExitCodes.Usage;
-                    case "--docs-port":
-                        if (i + 1 >= args.Length || !int.TryParse(args[++i], out int dp) || dp < 1 || dp > 65535)
-                        {
-                            Error.WriteLine("--docs-port needs a number, e.g. --docs-port 4180");
-                            return ExitCodes.Usage;
-                        }
-                        docsPort = dp;
-                        withDocs ??= true;
-                        break;
-                    default:
-                        if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
-                        {
-                            Error.WriteLine(CliReference.UnknownOption("serve", args[i]));
-                            return ExitCodes.Usage;
-                        }
-                        folder = args[i];
-                        break;
-                }
+                StopDocs.Cancel();
+                Docs.GetAwaiter().GetResult();
+                StopWorker.Cancel();
+                Worker.GetAwaiter().GetResult();
+                Scheduler.GetAwaiter().GetResult();
             }
 
-            KScript.Projects.ProjectConfig project;
+            public void Dispose()
+            {
+                StopWorker.Dispose();
+                StopDocs.Dispose();
+            }
+        }
+
+        int Serve(string[] args, bool allowDocs = true, bool watch = true)
+        {
+            var o = new ServeRun
+            {
+                Migrate = watch && Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.ServeMigrate) == "1",
+                LiveReload = Environment.GetEnvironmentVariable(KScript.Runtime.EnvironmentVariables.LiveReload) != "0",
+            };
+            if (ParseServeArgs(args, o, watch) is int badArgs) return badArgs;
+            if (LoadServeProject(o) is int badProject) return badProject;
+
+            o.Root = o.Project?.Directory ?? Path.GetFullPath(o.Folder ?? ".");
+            o.Env = o.Project?.ConfigOptions(EnvironmentName).Environment ?? EnvironmentName ?? Environment.GetEnvironmentVariable("KSCRIPT_ENV");
+            o.InDocker = InContainer();
+
+            // In production the site runs in a child process that is started again if it crashes (serve.restart).
+            o.Production = string.Equals(o.Env, "production", StringComparison.OrdinalIgnoreCase);
+            if (ServeSupervisor.Wanted(o.Project?.Serve.Restart, o.Production, Environment.GetEnvironmentVariable)
+                && ServeSupervisor.Launcher() is { } launcher)
+            {
+                WriteProjectWarnings(o.Project);
+                return ServeSupervisor.Become(launcher, ServeChildArgs(args, compiled: !watch, o.Env), Error);
+            }
+            if (ServeSupervisor.IsRestart(Environment.GetEnvironmentVariable)) o.Migrate = false;
+
+            // The release kscript has no JIT compiler, so it hands the server to the JIT runtime, which says the rest.
+            if (watch && handoverArgs != null && HandOver(serve: true, o.Root) is int handedOver) return handedOver;
+
+            WriteProjectWarnings(o.Project);
+            ApplyProjectServeSettings(o);
+            if (CheckServeAddress(o) is int badAddress) return badAddress;
+
+            foreach (string warning in ServeWarnings.For(o.Host, o.Env, o.InDocker, Environment.GetEnvironmentVariable)) Error.WriteLine(warning);
+
+            if (o.Migrate)
+            {
+                int code = RunStartupMigrations(o.Root, o.Env);
+                if (code != ExitCodes.Ok) return code;
+            }
+
+            using ServeCompanions companions = StartServeCompanions(o, allowDocs);
+            if (TryServeHttps(o) is int badHttps) return badHttps;
+            using var certificates = o.Https?.Certificates;
+
+            using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            if (servingHooks != null)
+            {
+                int answersOn = o.Port ?? 8080;
+                _ = servingHooks(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
+            }
+            return RunServer(o, watch, companions, watching);
+        }
+
+        private void WriteProjectWarnings(KScript.Projects.ProjectConfig project)
+        {
+            if (project != null)
+                foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
+        }
+
+        /// <summary>Reads the options of kscript serve into <paramref name="o"/>. Returns the exit code when one won't do.</summary>
+        private int? ParseServeArgs(string[] args, ServeRun o, bool watch)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (ParseServeArg(args, ref i, o, watch) is int bad) return bad;
+            }
+            return null;
+        }
+
+        private int? ParseServeArg(string[] args, ref int i, ServeRun o, bool watch)
+        {
+            if (TryServeSwitch(args[i], o, watch, out int? failure)) return failure;
+            switch (args[i])
+            {
+                case "--port":
+                case "-p":
+                    if (i + 1 >= args.Length || !int.TryParse(args[++i], out int p))
+                    {
+                        Error.WriteLine("--port needs a number, e.g. --port 8080");
+                        return ExitCodes.Usage;
+                    }
+                    o.Port = p;
+                    return null;
+                case "--host":
+                    if (i + 1 >= args.Length)
+                    {
+                        Error.WriteLine("--host needs a value, e.g. --host 0.0.0.0");
+                        return ExitCodes.Usage;
+                    }
+                    o.Host = args[++i];
+                    return null;
+                case "--https-port":
+                    if (i + 1 >= args.Length || !int.TryParse(args[++i], out int hp) || hp < 0 || hp > 65535)
+                    {
+                        Error.WriteLine("--https-port needs a number, e.g. --https-port 8443");
+                        return ExitCodes.Usage;
+                    }
+                    o.HttpsPort = hp;
+                    o.WithHttps ??= true;
+                    return null;
+                case "--docs-port":
+                    if (i + 1 >= args.Length || !int.TryParse(args[++i], out int dp) || dp < 1 || dp > 65535)
+                    {
+                        Error.WriteLine("--docs-port needs a number, e.g. --docs-port 4180");
+                        return ExitCodes.Usage;
+                    }
+                    o.DocsPort = dp;
+                    o.WithDocs ??= true;
+                    return null;
+                default:
+                    if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
+                    {
+                        Error.WriteLine(CliReference.UnknownOption("serve", args[i]));
+                        return ExitCodes.Usage;
+                    }
+                    o.Folder = args[i];
+                    return null;
+            }
+        }
+
+        /// <summary>The options that take no value. True when <paramref name="arg"/> is one; <paramref name="failure"/> is then the exit code if it won't do.</summary>
+        private bool TryServeSwitch(string arg, ServeRun o, bool watch, out int? failure)
+        {
+            failure = null;
+            switch (arg)
+            {
+                case "--with-docs": o.WithDocs = true; return true;
+                case "--no-docs": o.WithDocs = false; return true;
+                case "--https":
+                case "--no-https":
+                    o.WithHttps = arg == "--https";
+                    return true;
+                case "--with-worker": o.WithWorker = true; return true;
+                case "--with-scheduler": o.WithScheduler = true; return true;
+                case "--no-reload": o.LiveReload = false; return true;
+                case "--migrate":
+                    if (!watch)
+                    {
+                        Error.WriteLine("Apply migrations with kscript db migrate before starting a compiled site.");
+                        failure = ExitCodes.Usage;
+                        return true;
+                    }
+                    o.Migrate = true;
+                    return true;
+                case "--docker":
+                case "--no-docker":
+                    // Retired with serve.docker: Docker is a run environment's runtime, not a way to serve.
+                    Error.WriteLine($"kscript serve {arg} was retired. Run the project in Docker with kscript run --env docker (kscript make docker adds environments/docker.kscript); kscript serve always serves here.");
+                    failure = ExitCodes.Usage;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Finds the project around the folder. Returns the exit code when its kscript.json is wrong in a way that matters.</summary>
+        private int? LoadServeProject(ServeRun o)
+        {
             try
             {
-                project = KScript.Projects.ProjectConfig.FindAndLoad(folder ?? ".");
+                o.Project = KScript.Projects.ProjectConfig.FindAndLoad(o.Folder ?? ".");
             }
             catch (KScript.Projects.ProjectConfigException ex)
             {
@@ -326,117 +433,104 @@ namespace KScript
 
             // A setting that is wrong in a way that matters (an unknown time zone, cookies for every site) stops the
             // server, as it fails kscript check, instead of serving with it.
+            var project = o.Project;
             if (project != null && project.Errors.Count > 0)
             {
                 foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
                 foreach (string problem in project.Errors) Error.WriteLine($"{project.FilePath}: {problem}");
                 return ExitCodes.Usage;
             }
+            return null;
+        }
 
-            string root = project?.Directory ?? Path.GetFullPath(folder ?? ".");
-            string environment = project?.ConfigOptions(EnvironmentName).Environment ?? EnvironmentName ?? Environment.GetEnvironmentVariable("KSCRIPT_ENV");
-            bool inDocker = InContainer();
+        /// <summary>`kscript serve` (or `kscript serve &lt;project folder&gt;`) serves the project's site root, with its port, host and docs settings.</summary>
+        private static void ApplyProjectServeSettings(ServeRun o)
+        {
+            var project = o.Project;
+            if (project == null) return;
+            // A folder inside the project is served as given, with the project's port and host.
+            string given = o.Folder == null ? null : Path.GetFullPath(o.Folder);
+            if (given == null || string.Equals(given.TrimEnd(Path.DirectorySeparatorChar), project.Directory, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+                o.Folder = project.SiteRoot;
+            o.Port ??= project.Serve.Port;
+            o.Host ??= project.Serve.Host;
+            o.DocsPort ??= project.Serve.DocsPort;
+            o.WithDocs ??= project.Serve.Docs;
+        }
 
-            // In production the site runs in a child process that is started again if it crashes (serve.restart).
-            bool production = string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase);
-            if (ServeSupervisor.Wanted(project?.Serve.Restart, production, Environment.GetEnvironmentVariable)
-                && ServeSupervisor.Launcher() is { } launcher)
-            {
-                if (project != null)
-                    foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
-                return ServeSupervisor.Become(launcher, ServeChildArgs(args, compiled: !watch, environment), Error);
-            }
-            if (ServeSupervisor.IsRestart(Environment.GetEnvironmentVariable)) migrate = false;
-
-            // The release kscript has no JIT compiler, so it hands the server to the JIT runtime, which says the rest.
-            if (watch && handoverArgs != null && HandOver(serve: true, root) is int handedOver) return handedOver;
-
-            if (project != null)
-                foreach (string warning in project.Warnings) Error.WriteLine($"{project.FilePath}: {warning}");
-
-            if (project != null)
-            {
-                // `kscript serve` (or `kscript serve <project folder>`) serves the project's site root. A folder
-                // inside the project is served as given, with the project's port and host.
-                string given = folder == null ? null : Path.GetFullPath(folder);
-                if (given == null || string.Equals(given.TrimEnd(Path.DirectorySeparatorChar), project.Directory, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
-                    folder = project.SiteRoot;
-                port ??= project.Serve.Port;
-                host ??= project.Serve.Host;
-                docsPort ??= project.Serve.DocsPort;
-                withDocs ??= project.Serve.Docs;
-            }
-
-            // Checked here, for --port/--host and kscript.json alike, so a wrong value is explained before anything starts.
-            // (--port 0 is allowed: the system picks a free port.)
-            if (port is int wrongPort && (wrongPort < 0 || wrongPort > 65535))
+        /// <summary>
+        /// Checked here, for --port/--host and kscript.json alike, so a wrong value is explained before anything starts.
+        /// (--port 0 is allowed: the system picks a free port.)
+        /// </summary>
+        private int? CheckServeAddress(ServeRun o)
+        {
+            if (o.Port is int wrongPort && (wrongPort < 0 || wrongPort > 65535))
             {
                 Error.WriteLine($"{wrongPort} isn't a port. Use a number from 1 to 65535, e.g. --port 8080");
                 return ExitCodes.Usage;
             }
+            string host = o.Host;
             if (host != null && host != "localhost" && host != "*" && !System.Net.IPAddress.TryParse(host, out _))
             {
                 Error.WriteLine($"'{host}' isn't an address this computer can listen on. Use localhost, an IP address such as 127.0.0.1, or 0.0.0.0 for every network, e.g. --host 0.0.0.0");
                 return ExitCodes.Usage;
             }
+            return null;
+        }
 
-            foreach (string warning in ServeWarnings.For(host, environment, inDocker, Environment.GetEnvironmentVariable)) Error.WriteLine(warning);
-
-            if (migrate)
+        /// <summary>Starts the docs, worker and scheduler that were asked for.</summary>
+        private ServeCompanions StartServeCompanions(ServeRun o, bool allowDocs)
+        {
+            var companions = new ServeCompanions
             {
-                int code = RunStartupMigrations(root, environment);
-                if (code != ExitCodes.Ok) return code;
-            }
-
+                StopDocs = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation),
+                StopWorker = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation),
+            };
             // The docs (which run examples) are for working on the site: never for a compiled program or in production.
-            System.Threading.Tasks.Task docs = System.Threading.Tasks.Task.CompletedTask;
-            using var stopDocs = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-            if (withDocs == true)
+            if (o.WithDocs == true)
             {
                 if (!allowDocs)
-                    withDocs = false;
-                else if (production)
+                    o.WithDocs = false;
+                else if (o.Production)
                     Error.WriteLine("Docs: not served in the production environment.");
-                else if (Directory.Exists(folder ?? "."))
-                    docs = ServeDocs(folder ?? ".", project, docsPort, port ?? 8080, stopDocs.Token);
+                else if (Directory.Exists(o.Folder ?? "."))
+                    companions.Docs = ServeDocs(o.Folder ?? ".", o.Project, o.DocsPort, o.Port ?? 8080, companions.StopDocs.Token);
             }
 
             // A worker in the server's process runs the jobs routes dispatch, even on the memory connection.
-            System.Threading.Tasks.Task worker = System.Threading.Tasks.Task.CompletedTask;
-            using var stopWorker = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-            if (withWorker && allowDocs)
-                worker = StartWorker(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
+            if (o.WithWorker && allowDocs)
+                companions.Worker = StartWorker(o.Project?.Directory ?? Path.GetFullPath(o.Folder ?? "."), companions.StopWorker.Token);
 
             // The scheduler runs the schedule file's due tasks at the start of every minute while the server runs.
-            System.Threading.Tasks.Task scheduler = System.Threading.Tasks.Task.CompletedTask;
-            if (withScheduler && allowDocs)
-                scheduler = StartScheduler(project?.Directory ?? Path.GetFullPath(folder ?? "."), stopWorker.Token);
+            if (o.WithScheduler && allowDocs)
+                companions.Scheduler = StartScheduler(o.Project?.Directory ?? Path.GetFullPath(o.Folder ?? "."), companions.StopWorker.Token);
+            return companions;
+        }
 
-            KScript.Pages.ServeHttps https;
+        /// <summary>Works out the HTTPS to serve. Returns the exit code when its certificate won't do.</summary>
+        private int? TryServeHttps(ServeRun o)
+        {
             try
             {
-                https = ServeHttpsFor(project, withHttps, httpsPort, port ?? 8080, production);
+                o.Https = ServeHttpsFor(o.Project, o.WithHttps, o.HttpsPort, o.Port ?? 8080, o.Production);
+                return null;
             }
             catch (KScript.Pages.HttpsCertificateException ex)
             {
                 Error.WriteLine(ex.Message);
                 return ExitCodes.Usage;
             }
-            using var certificates = https?.Certificates;
+        }
 
-            using var watching = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-            if (servingHooks != null)
-            {
-                int answersOn = port ?? 8080;
-                _ = servingHooks(() => UntilAnswering(answersOn, watching.Token), () => certificates?.Recheck(), Out, watching.Token);
-            }
+        private int RunServer(ServeRun o, bool watch, ServeCompanions companions, System.Threading.CancellationTokenSource watching)
+        {
             try
             {
                 // A production site serves a release that is never edited where it runs (and is often read-only
                 // to the site's own user), so it keeps no agent docs or other outputs up to date.
-                if (watch && !inDocker && !production) WatchOutputs(root, watching.Token);
-                return KScript.Http.HttpServer.RunAsync(folder ?? ".", project, port ?? 8080, host ?? "localhost", Out, Cancellation,
-                    liveReload: watch && liveReload && !production, production: production, environment: environment, https: https).GetAwaiter().GetResult();
+                if (watch && !o.InDocker && !o.Production) WatchOutputs(o.Root, watching.Token);
+                return KScript.Http.HttpServer.RunAsync(o.Folder ?? ".", o.Project, o.Port ?? 8080, o.Host ?? "localhost", Out, Cancellation,
+                    liveReload: watch && o.LiveReload && !o.Production, production: o.Production, environment: o.Env, https: o.Https).GetAwaiter().GetResult();
             }
             catch (DirectoryNotFoundException ex)
             {
@@ -455,11 +549,7 @@ namespace KScript
             }
             finally
             {
-                stopDocs.Cancel();
-                docs.GetAwaiter().GetResult();
-                stopWorker.Cancel();
-                worker.GetAwaiter().GetResult();
-                scheduler.GetAwaiter().GetResult();
+                companions.Stop();
                 watching.Cancel();
             }
         }
