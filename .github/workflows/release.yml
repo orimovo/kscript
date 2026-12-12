@@ -377,7 +377,7 @@ jobs:
       - name: Send kscript-release to each site
         run: |
           if [ -z "$TOKEN" ]; then echo "::warning::No PR_UPDATE_TOKEN: the sites move at their next daily run."; exit 0; fi
-          for repo in orimovo/orimovo orimovo/orimovo-account orimovo/outcoded "$GITHUB_REPOSITORY"; do
+          for repo in orimovo/orimovo orimovo/orimovo-account orimovo/outcoded orimovo/runner-warden-cloud "$GITHUB_REPOSITORY"; do
             if curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
               "$GITHUB_API_URL/repos/$repo/dispatches" \
               -d "{\"event_type\":\"kscript-release\",\"client_payload\":{\"version\":\"$GITHUB_REF_NAME\"}}"; then
