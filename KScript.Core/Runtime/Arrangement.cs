@@ -17,6 +17,11 @@ namespace KScript.Runtime
         /// function with that many parameters fits a list method's fn(item) callback.
         /// </summary>
         public static bool Fills(object target, int parameters) =>
-            parameters >= 2 && Values.Unwrap(target) is List<object> { Count: > 0 } items && Values.Unwrap(items[0]) is Arrangement first && first.Count == parameters;
+            parameters >= 2 && Values.Unwrap(target) switch
+            {
+                SequenceValue sequence => sequence.PickWidth == parameters || sequence.PickWidth == -1,
+                List<object> { Count: > 0 } items => Values.Unwrap(items[0]) is Arrangement first && first.Count == parameters,
+                _ => false,
+            };
     }
 }

@@ -1516,13 +1516,15 @@ namespace KScript.Runtime
             bool due = n >= stepDue;
             if (due) stepDue = (n | 1023) + 1;
             stepStop = max != null && max.Value + 1 < stepDue ? max.Value + 1 : stepDue;
-            if (due)
-            {
-                Options.Cancellation.ThrowIfCancellationRequested();
-                if (Options.Timeout is TimeSpan limit && (started == default ? (started = DateTime.UtcNow) : DateTime.UtcNow) - started > limit)
-                    throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", ErrorTypes.Limit);
-                if (Options.ShortLived) WatchMemory();
-            }
+            if (due) CheckResources();
+        }
+
+        internal void CheckResources()
+        {
+            Options.Cancellation.ThrowIfCancellationRequested();
+            if (Options.Timeout is TimeSpan limit && (started == default ? (started = DateTime.UtcNow) : DateTime.UtcNow) - started > limit)
+                throw new KScriptException($"The script ran for more than {limit.TotalSeconds:0.#} seconds.", ErrorTypes.Limit);
+            if (Options.ShortLived) WatchMemory();
         }
 
         // What this thread had allocated when the request's first look at memory came, and when the next look is due.

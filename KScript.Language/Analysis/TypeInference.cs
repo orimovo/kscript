@@ -10,7 +10,7 @@ namespace KScript.Language.Analysis
     /// <summary>Works out the shape of an expression's value from the source (literals, declarations, return types).</summary>
     public sealed class TypeInference
     {
-        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
+        private static readonly HashSet<string> SameShapeListMethods = new HashSet<string> { "eager", "filter", "reject", "each", "sort", "reverse", "slice", "unique", "push", "take", "skip", "only", "without",
             "common", "take_while", "skip_while", "difference", "intersect", "union", "rotate", "prepend", "insert", "remove", "remove_at", "replace_at" };
 
         /// <summary>List methods that give lists of the receiver's items: [1, 2, 3]->combinations(2) is a number[][].</summary>
@@ -342,11 +342,11 @@ namespace KScript.Language.Analysis
                 case MethodCallNode m:
                 {
                     TypeShape receiver = Infer(m.Target, region);
-                    // ->map(fn(p) => $p.name) is a list of whatever the lambda returns.
-                    if (receiver.Type == KType.List && m.Name == "map" && m.Arguments.Count == 1 && m.Arguments[0].Value is LambdaNode lambda)
+                    // ->map(fn(p) => $p.name) keeps the container and replaces its item type.
+                    if (receiver.Type is KType.List or KType.Sequence && m.Name == "map" && m.Arguments.Count == 1 && m.Arguments[0].Value is LambdaNode lambda)
                     {
                         TypeShape item = LambdaResult(lambda, region);
-                        return item.Type == KType.Any ? new TypeShape(KType.List) : new TypeShape(KType.List) { Element = item };
+                        return new TypeShape(receiver.Type) { Element = item.Type == KType.Any ? null : item };
                     }
                     // ->flat_map(fn(p) => $p->skip(1)) spreads each result list: a list of its items.
                     if (receiver.Type == KType.List && m.Name == "flat_map" && m.Arguments.FirstOrDefault(a => a.Name == null)?.Value is LambdaNode spread)
@@ -851,8 +851,18 @@ namespace KScript.Language.Analysis
             {
                 return self;
             }
+            if (receiver.Type == KType.Sequence)
+            {
+                // A pick is still a list even when the outer sequence produces one pick at a time.
+                if (method.Name is "combinations" or "permutations")
+                    return new TypeShape(KType.Sequence) { Element = ItemsOf(receiver), Picks = args == null ? -1 : PickSize(args) };
+                if (method.Name is "to_list" or "eager") return new TypeShape(KType.List) { Element = receiver.Element, Picks = receiver.Picks };
+                if (method.Name is "first" or "find") return receiver.Element ?? TypeShape.Unknown;
+                if (method.ReturnType == KType.Sequence && method.Name != "map") return receiver;
+            }
             if (receiver.Type == KType.List)
             {
+                if (method.Name == "lazy") return new TypeShape(KType.Sequence) { Element = receiver.Element, Picks = receiver.Picks };
                 if (SameShapeListMethods.Contains(method.Name))
                 {
                     return receiver.RefinementBase ?? receiver;
