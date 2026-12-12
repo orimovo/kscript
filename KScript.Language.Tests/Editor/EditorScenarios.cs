@@ -201,6 +201,11 @@ namespace KScript.Language.Tests.Editor
             Script("match-arms-check", "$p = Post->find(1)\n$x = match $p.status {\n  'drat'‸ => 1\n  _ => 0\n}\necho $x", ReportsError("so this arm never matches")),
             S("component-compare-offers", Card, "      <h2>{$post.title}</h2>", "      <if test=\"$post.status == '‸'\"></if>", ShowsAfterTyping("'", StatusValues)),
 
+            // Loose numeric comparisons still leave the operands typed as strings.
+            Bare("whole-text-comparison", "$hi‸gher = '-90071992547409930' > '-90071992547409931'\necho $higher", Expect.All(Hints(": bool"), ReportsNothing())),
+            Bare("whole-text-method", "echo 9007199254740993 == '9007199254740993'->to_nu‸", EnterLeavesLine(null, "to_number", "echo 9007199254740993 == '9007199254740993'->to_number()")),
+            Bare("whole-text-inside-literal", "echo 9007199254740993 == '9007199254740993‸'", CompletesNone("to_number")),
+
             // Routes, views and settings.
             S("route-path-parameter-offers", Routes, "/posts/{author}, to: @posts.index", "/posts/{‸}, to: @posts.index", ShowsAfterTyping("{", "author")),
             S("route-methods-offer", Routes, "Get(path: /posts/{author}, to: @posts.index, name: 'posts')", "Route(path: /p/{author}, methods: [get, ‸], to: @posts.index)", ShowsAfterTyping(" ", "post", "put")),

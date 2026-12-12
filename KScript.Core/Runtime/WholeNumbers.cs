@@ -31,6 +31,28 @@ namespace KScript.Runtime
             }
         }
 
+        // Keep numeric text exact for loose equality and ordering without changing arithmetic coercion.
+        // At most 15 decimal digits always fit exactly in a double.
+        internal static bool TryCompare(object a, object b, out int order)
+        {
+            order = 0;
+            if (a is not (BigInteger or string { Length: >= 16 }) && b is not (BigInteger or string { Length: >= 16 })) return false;
+            if (!TryOperand(a, out BigInteger left) || !TryOperand(b, out BigInteger right)) return false;
+            order = left.CompareTo(right);
+            return true;
+
+            static bool TryOperand(object value, out BigInteger whole)
+            {
+                if (value is not string text) return TryWhole(value, out whole);
+                // Only plain signed digits. Fractions and exponents still use the normal number reader.
+                ReadOnlySpan<char> token = text.AsSpan().Trim();
+                ReadOnlySpan<char> digits = !token.IsEmpty && token[0] is '+' or '-' ? token[1..] : token;
+                whole = default;
+                if (digits.IsEmpty || digits.ContainsAnyExceptInRange('0', '9')) return false;
+                return BigInteger.TryParse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out whole);
+            }
+        }
+
         /// <summary>A whole number as a KScript value: a double when it is held exactly, else the big integer.</summary>
         public static object Settle(BigInteger value)
         {
