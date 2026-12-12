@@ -174,28 +174,42 @@ namespace KScript.Language.Features
         }
 
         /// <summary>What one expression region contributes to the token pass.</summary>
-        private sealed class RegionScan
+        private readonly struct RegionScan
         {
             public RegionScan(TokenScan scan, ExpressionRegion region)
             {
                 Scan = scan;
                 Region = region;
                 Text = region.Source.Value;
-                List<ExprNode> nodes = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).ToList();
-                Literals = nodes.OfType<LiteralNode>().Where(l => l.Template?.Expressions.Any() == true).ToList();
-                Casts = nodes.OfType<CastNode>().ToList();
-                // _ => throw Validation "...": throw is a keyword there, and the name after it an error type.
-                Throws = nodes.OfType<ThrowNode>().ToList();
-                CodeSpans = region.CodeSpans.Where(span => !scan.BareQuoted.Contains(region.Source.ToSource(span))).ToList();
+                foreach (ExprNode root in region.Nodes)
+                {
+                    foreach (ExprNode node in root.DescendantsAndSelf())
+                    {
+                        switch (node)
+                        {
+                            case LiteralNode literal when literal.Template?.Expressions.Any() == true:
+                                Literals.Add(literal);
+                                break;
+                            case CastNode cast:
+                                Casts.Add(cast);
+                                break;
+                            case ThrowNode thrown:
+                                Throws.Add(thrown);
+                                break;
+                        }
+                    }
+                }
+                foreach (TextSpan span in region.CodeSpans)
+                    if (!scan.BareQuoted.Contains(region.Source.ToSource(span))) CodeSpans.Add(span);
             }
 
             public TokenScan Scan { get; }
             public ExpressionRegion Region { get; }
             public string Text { get; }
-            public List<LiteralNode> Literals { get; }
-            public List<CastNode> Casts { get; }
-            public List<ThrowNode> Throws { get; }
-            public List<TextSpan> CodeSpans { get; }
+            public List<LiteralNode> Literals { get; } = new();
+            public List<CastNode> Casts { get; } = new();
+            public List<ThrowNode> Throws { get; } = new();
+            public List<TextSpan> CodeSpans { get; } = new();
             /// <summary>Starts of the quoted strings and slash paths the parser split into text and code.</summary>
             public HashSet<int> Interpolated { get; } = new HashSet<int>();
         }
@@ -224,7 +238,7 @@ namespace KScript.Language.Features
             return WithoutOverlaps(tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start));
         }
 
-        private void AddRegionTokens(RegionScan region, List<SemanticToken> tokens)
+        private void AddRegionTokens(in RegionScan region, List<SemanticToken> tokens)
         {
             AddTemplateTokens(region, tokens);
             foreach (TextSpan code in region.CodeSpans)
@@ -235,7 +249,7 @@ namespace KScript.Language.Features
         /// The lexer returns one token for a quoted string or slash path. The parser has already
         /// distinguished its executable parts from literal text (including SQL and escaped braces).
         /// </summary>
-        private static void AddTemplateTokens(RegionScan region, List<SemanticToken> tokens)
+        private static void AddTemplateTokens(in RegionScan region, List<SemanticToken> tokens)
         {
             foreach (LiteralNode literal in region.Literals)
             {
@@ -257,7 +271,7 @@ namespace KScript.Language.Features
             }
         }
 
-        private void AddCodeSpanTokens(RegionScan region, TextSpan code, List<SemanticToken> tokens)
+        private void AddCodeSpanTokens(in RegionScan region, TextSpan code, List<SemanticToken> tokens)
         {
             List<Token> list = Lexer.Tokenize(region.Text, code.Start, Math.Min(code.End, region.Text.Length));
             for (int i = 0; i < list.Count; i++)
@@ -275,7 +289,7 @@ namespace KScript.Language.Features
         }
 
         /// <summary>The colour of the lexer token at <paramref name="i"/>, or false where it takes none.</summary>
-        private bool TryClassifyToken(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        private bool TryClassifyToken(in RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
         {
             Token t = list[i];
             type = SemanticTokenType.String;
@@ -289,8 +303,9 @@ namespace KScript.Language.Features
                 case TokenKind.String:
                     // A quoted value in a native type's form ('application/octet-stream', '/docs', '1.4.2') is coloured as a native.
                     // The token's text is what is inside the quotes.
+                    if (region.Interpolated.Contains(t.Span.Start)) return false;
                     if (NativeLiterals.IsNative(t.Text)) modifiers = SemanticTokenModifiers.Native;
-                    return !region.Interpolated.Contains(t.Span.Start);
+                    return true;
                 case TokenKind.SlashPath:
                 case TokenKind.FilePath:
                 case TokenKind.Email:
@@ -327,7 +342,7 @@ namespace KScript.Language.Features
                 | (r?.IsDeclaration == true ? SemanticTokenModifiers.Declaration : 0);
         }
 
-        private static bool TryClassifyIdentifier(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        private static bool TryClassifyIdentifier(in RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
         {
             Token t = list[i];
             Token prev = i > 0 ? list[i - 1] : default;
@@ -337,7 +352,7 @@ namespace KScript.Language.Features
         }
 
         /// <summary>Identifiers the checker or the keyword list names: pattern literals, throw, cast types, enum words and keywords.</summary>
-        private static bool TryClassifyWord(RegionScan region, Token t, Token prev, Token next, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        private static bool TryClassifyWord(in RegionScan region, Token t, Token prev, Token next, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
         {
             TokenScan scan = region.Scan;
             modifiers = SemanticTokenModifiers.None;
@@ -376,7 +391,7 @@ namespace KScript.Language.Features
         }
 
         /// <summary>Identifiers coloured by what surrounds them: after -> or ., before : ( or ., or a reference to a symbol.</summary>
-        private static bool TryClassifyByPosition(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        private static bool TryClassifyByPosition(in RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
         {
             Token t = list[i];
             Token prev = i > 0 ? list[i - 1] : default;
