@@ -24,6 +24,23 @@ Give `--kscript NAME=PATH` more than once to compare builds (a release and a bui
 
 Each time is the whole process, from start to exit, so it includes starting up.
 
+## Sequence benchmarks
+
+The default run keeps the nine workloads above. Select the sequence workloads explicitly with a build that supports `->lazy()`.
+
+```bash
+python3 benchmarks/run.py --kscript current="$(which kscript)" --only early,pipeline,combinations,permutations --runs 5
+```
+
+| Name | What it does | Expected output |
+| --- | --- | --- |
+| early | Builds a million numbers starting at zero, doubles the first five above 10 and sums them | `130` |
+| pipeline | Builds the same input, triples every even number and sums all the results | `749998500000` |
+| combinations | Searches 1,124,250 unordered pairs from 1,500 numbers for the last pair | `1498 1499` |
+| permutations | Searches 1,124,760 ordered triples from 105 numbers for the last triple | `104 103 102` |
+
+All four times include building the input list. The first two use explicit lazy evaluation in KScript. The two searches use `->find()` directly on generated picks. Each search visits every candidate, so stopping after the first few items cannot hide the cost of a full scan.
+
 ## Web servers
 
 `web/` serves the same three pages from `kscript serve`, Node's `http` module (one process, and one per core), PHP behind nginx and PHP-FPM with opcache, FastAPI on uvicorn (one worker per core, async handlers, Jinja2 for the page) and Go's `net/http`:
