@@ -663,7 +663,7 @@ namespace KScript.Runtime
         {
             if (names == null || it.Options.Compile is not (Compilation.Full or Compilation.Regions)) return Get(nodes, scratch: true);
             if (!functions.TryGetValue(nodes, out Block function))
-                function = functions.GetValue(nodes, list => CompileRegion(list, names));
+                function = functions.GetValue(nodes, list => CompileFunctionRegion(list, names));
             return function is NotCompiled ? Get(nodes, scratch: true) : function;
         }
 
@@ -702,7 +702,9 @@ namespace KScript.Runtime
             }
             if (region is NotCompiled) return null;
             Interpreter interpreter = it;
-            Borrowing borrowing = Borrow(e, nodes);
+            // Loops that append stay in the region tier even under full compilation. They can
+            // borrow the script's variables under the same safeguards as other region loops.
+            Borrowing borrowing = region is RegionBlock ? Borrow(e, nodes) : null;
             // The loop's own statement in the region counts its step and places its errors, so this one doesn't.
             return (env, _) =>
             {
@@ -769,7 +771,7 @@ namespace KScript.Runtime
 
         private Borrowing Borrow(MarkupElement e, MarkupNode[] nodes)
         {
-            if (it.Options.Compile != Compilation.Regions || it.Options.Scripts != null) return null;
+            if (it.Options.Scripts != null) return null;
             var names = new HashSet<string>(StringComparer.Ordinal);
             var assigned = new HashSet<string>(StringComparer.Ordinal);
             var appended = new HashSet<string>(StringComparer.Ordinal);
@@ -871,16 +873,53 @@ namespace KScript.Runtime
             return true;
         }
 
+        private NumberCode TryNumberBody(IReadOnlyList<MarkupNode> nodes, Lex root, int count)
+        {
+            try
+            {
+                return NumberBody(nodes, root, count);
+            }
+            catch (Exception)
+            {
+                // Failure to specialize still leaves the ordinary statements available.
+                return null;
+            }
+        }
+
+        private Block CompileFunctionRegion(IReadOnlyList<MarkupNode> nodes, string[] names)
+        {
+            // Numeric calls pass their arguments in the region's slots. Try that representation
+            // before building a method that would need an object array and a scope per call.
+            if (it.Options.Compile == Compilation.Full && nodes.OfType<MarkupElement>().All(e => e.Name is "if" or "elif" or "else" or "return")
+                && CompileRegion(nodes, names, numericOnly: true) is RegionBlock numeric)
+                return numeric;
+            return CompileRegion(nodes, names);
+        }
+
+        private static (int[] Cells, int[] Facts) BorrowedSlots(Lex root, string[] borrowed)
+        {
+            if (borrowed == null) return (null, null);
+            Region region = root.Region;
+            // Reserve slots for the script variables the loop borrows and their type facts.
+            int[] cells = borrowed.Select(root.Declare).ToArray();
+            region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
+            int[] facts = borrowed.Select(_ => region.Count++).ToArray();
+            region.Facts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < borrowed.Length; i++) region.Facts[borrowed[i]] = facts[i];
+            return (cells, facts);
+        }
+
         private Block CompileRegion(IReadOnlyList<MarkupNode> nodes) => CompileRegion(nodes, null);
 
-        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters, string[] borrowed = null)
+        private Block CompileRegion(IReadOnlyList<MarkupNode> nodes, string[] parameters, string[] borrowed = null, bool numericOnly = false)
         {
             if (!Plain(nodes)) return NotCompiled.Instance;
             var region = new Region();
             var root = new Lex(region, null);
-            // Without the method tier, a function's parameters are the region's first slots, so a call needs no scope.
-            bool slotted = parameters != null && it.Options.Compile == Compilation.Regions
+            // A slotted function's parameters are the region's first slots.
+            bool slotted = parameters != null && (numericOnly || it.Options.Compile == Compilation.Regions)
                 && parameters.Distinct(StringComparer.Ordinal).Count() == parameters.Length;
+            if (numericOnly && !slotted) return NotCompiled.Instance;
             if (slotted)
             {
                 foreach (string parameter in parameters)
@@ -892,50 +931,39 @@ namespace KScript.Runtime
             try
             {
                 if (!Declare(nodes, root)) return NotCompiled.Instance;
-                // Slots of the region's own for the script's variables it borrows (see Borrowing). One a block of the
-                // loop declares too is found there first, and left unset it is passed over, as a name no block holds.
-                int[] borrowedCells = borrowed?.Select(root.Declare).ToArray();
-                int[] factCells = null;
-                if (borrowed != null)
-                {
-                    region.Borrowed = new HashSet<string>(borrowed, StringComparer.Ordinal);
-                    factCells = borrowed.Select(_ => region.Count++).ToArray();
-                    region.Facts = new Dictionary<string, int>(StringComparer.Ordinal);
-                    for (int i = 0; i < borrowed.Length; i++) region.Facts[borrowed[i]] = factCells[i];
-                }
+                var (borrowedCells, factCells) = BorrowedSlots(root, borrowed);
                 if (slotted)
                 {
                     // A parameter the body sets again would part from the scope made for it, so such a body keeps scopes.
-                    if (parameters.Any(p => region.Assigned[p] != 1)) return CompileRegion(nodes, null);
+                    if (parameters.Any(p => region.Assigned[p] != 1)) return numericOnly ? NotCompiled.Instance : CompileRegion(nodes, null);
                     region.Parameters = parameters;
                     region.OwnCell = region.Count++;
                 }
+                NumberCode numbers = slotted ? TryNumberBody(nodes, root, parameters.Length) : null;
+                if (numericOnly && numbers == null) return NotCompiled.Instance;
                 var statements = new List<Statement>();
                 foreach (MarkupNode node in nodes)
                 {
                     if (node is MarkupElement e) statements.Add(CompileStatement(e, root));
                 }
                 if (region.Refused || borrowed != null && region.Opaque) return NotCompiled.Instance;
-                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters) { Borrowed = borrowedCells, Facts = factCells };
-                if (region.Parameters != null)
+                var block = new RegionBlock(statements.ToArray(), region.Count, region.Parameters)
                 {
-                    try
-                    {
-                        block.NumberBody = NumberBody(nodes, root, region.Parameters.Length);
-                    }
-                    catch (Exception)
-                    {
-                        block.NumberBody = null;
-                    }
-                }
-                if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
-                if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
-                return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
+                    Borrowed = borrowedCells, Facts = factCells, NumberBody = numbers
+                };
+                return numericOnly ? block : AddMethodTier(block, region, nodes, parameters);
             }
             catch (Exception)
             {
                 return NotCompiled.Instance;
             }
+        }
+
+        private Block AddMethodTier(RegionBlock block, Region region, IReadOnlyList<MarkupNode> nodes, string[] parameters)
+        {
+            if (!RuntimeFeature.IsDynamicCodeCompiled || it.Options.Compile != Compilation.Full || region.Appends) return block;
+            if (parameters != null) return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), parameters, BuildFunction);
+            return new TieredBlock(block, region.Count, nodes, HasLoop(nodes), BuildTree);
         }
 
         // No imports, functions or types: those the interpreter hoists before the statements run.
