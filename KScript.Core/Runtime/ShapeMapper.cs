@@ -88,61 +88,15 @@ namespace KScript.Runtime
             }
             if (type.ListDepth > 0)
             {
-                // A name sent once in a query or form is one text; sent twice it is a list. Both fit a list.
-                if (FromRequest && Values.Unwrap(value) is string one) value = new List<object> { one };
-                if (Values.Unwrap(value) is not List<object> list)
-                {
-                    Problem(path, field, $"needs a list of {type.Item}, but got {Values.Describe(value)}.");
-                    return null;
-                }
-                TypeRef item = type.Item;
-                var result = new List<object>(list.Count);
-                for (int i = 0; i < list.Count; i++) result.Add(Convert(list[i], true, item, $"{path}[{i}]", field, depth + 1));
-                // Values whose type reads .ahead or .behind learn where they sit; any other list is left alone.
-                Neighbours.Link(result);
-                if (result.Count == 0) ListFilters.RememberEmptyType(result, item.RuntimeName(scope));
-                return result;
+                return ConvertList(value, type, path, field, depth);
             }
             if (type.Name == KType.Set && type.Inline == null)
             {
-                // A set is written as a list (or is a set already): set(of: int) converts each item, then drops repeats.
-                if (FromRequest && Values.Unwrap(value) is string single) value = new List<object> { single };
-                if (SetValue.ItemsOf(value) is not IEnumerable<object> given)
-                {
-                    Problem(path, field, $"needs a set or a list, but got {Values.Describe(value)}.");
-                    return null;
-                }
-                if (type.SetItem == null) return Values.Unwrap(value) as SetValue ?? SetValue.Of(given);
-                var converted = new List<object>();
-                int at = 0;
-                foreach (object item in given) converted.Add(Convert(item, true, type.SetItem, $"{path}[{at++}]", field, depth + 1));
-                return SetValue.Of(converted, type.SetItem.ToString());
+                return ConvertSet(value, type, path, field, depth);
             }
             if (type.Name == KType.Graph && type.Inline == null)
             {
-                // A graph is a graph already, a ```graph block's text, or a list of pairs; graph(of:, edge:) converts each node and edge.
-                object given = Values.Unwrap(value) is string text && !FromRequest ? (object)GraphValue.FromText(text, out _) ?? value : value;
-                bool directed = type.Graph?.Directed == true;
-                if (GraphValue.FromValue(given, directed, listNodes: type.Graph?.Of is { ListDepth: > 0 }, out string why) is not GraphValue graph)
-                {
-                    Problem(path, field, $"needs a graph, or a list of pairs [from, to]: {why ?? "got " + Values.Describe(value)}.");
-                    return null;
-                }
-                if (type.Graph == null) return graph;
-                if (graph.Directed != directed && !directed)
-                {
-                    Problem(path, field, "needs a two-way graph, and this one's edges go one way. Write graph(directed) to keep them one way.");
-                    return null;
-                }
-                // A graph already of this type ($graph = $graph->connect(...) on a graph(directed) variable) is kept as it
-                // is: converting every node and edge again on each assignment made building one edge by edge quadratic.
-                if (graph.Directed == directed && graph.NodeType == type.Graph.Of?.ToString() && graph.EdgeType == type.Graph.Edge?.ToString())
-                    return graph;
-                int at = 0;
-                return graph.Map(
-                    type.Graph.Of == null ? null : node => Convert(node, true, type.Graph.Of, $"{path}.nodes[{at++}]", field, depth + 1),
-                    type.Graph.Edge == null ? null : edge => Convert(edge.Value, true, type.Graph.Edge, $"{path}.edges[{GraphEdge.NodeText(edge.From)} {(edge.Directed ? GraphText.OneWay : GraphText.TwoWay)} {GraphEdge.NodeText(edge.To)}]", field, depth + 1),
-                    type.Graph.Of?.ToString(), type.Graph.Edge?.ToString());
+                return ConvertGraph(value, type, path, field, depth);
             }
             if (type.Args != null && !type.IsDerived) return MapRefined(value, type.Refined(scope, module), path, field, depth, replaceRates: type.Args.ContainsKey("rates"));
             if (type.IsBuiltIn && !type.NoDefaults && TypeDefaults.For(module, type.Name) is TypeRules defaults)
@@ -153,41 +107,111 @@ namespace KScript.Runtime
             }
             if (type.IsBuiltIn)
             {
-                if (type.Name != "any") value = Values.Unwrap(value);
-                // Data that should be text may be a number or a bool, but not a map or a list.
-                if (type.Name == "string" && (value is ScriptMap || value is List<object>))
-                {
-                    Problem(path, field, $"needs a string, but got {Values.Describe(value)}.");
-                    return null;
-                }
-                if (SemanticTypes.IsSemantic(type.Name))
-                {
-                    if (SemanticTypes.TryConvert(type.Name, value, out object converted, out string reason)) return converted;
-                    Problem(path, field, SemanticTypes.Mismatch(type.Name, value, reason) + ".");
-                    return null;
-                }
-                if (FromRequest && Shapes.RequestNumberProblem(type.Name, value) is string wrongNumber)
-                {
-                    Problem(path, field, wrongNumber);
-                    return null;
-                }
-                // Data for an int is a whole number: 12.9 is reported, not cut down to 12.
-                if (string.Equals(type.Name, "int", StringComparison.OrdinalIgnoreCase) && Values.TryNumber(value, out double whole) && whole != Math.Truncate(whole))
-                {
-                    Problem(path, field, $"needs a whole number, but got {Values.Describe(value)}.");
-                    return null;
-                }
-                try
-                {
-                    return Values.ConvertTo(value, type.Name, path);
-                }
-                catch (KScriptException)
-                {
-                    Problem(path, field, $"needs {Article(type)}, but got {Values.Describe(value)}.");
-                    return null;
-                }
+                return ConvertBuiltIn(value, type, path, field);
             }
+            return ConvertDeclared(value, type, path, field, depth);
+        }
 
+        private object ConvertList(object value, TypeRef type, string path, string field, int depth)
+        {
+            // A name sent once in a query or form is one text; sent twice it is a list. Both fit a list.
+            if (FromRequest && Values.Unwrap(value) is string one) value = new List<object> { one };
+            if (Values.Unwrap(value) is not List<object> list)
+            {
+                Problem(path, field, $"needs a list of {type.Item}, but got {Values.Describe(value)}.");
+                return null;
+            }
+            TypeRef item = type.Item;
+            var result = new List<object>(list.Count);
+            for (int i = 0; i < list.Count; i++) result.Add(Convert(list[i], true, item, $"{path}[{i}]", field, depth + 1));
+            // Values whose type reads .ahead or .behind learn where they sit; any other list is left alone.
+            Neighbours.Link(result);
+            if (result.Count == 0) ListFilters.RememberEmptyType(result, item.RuntimeName(scope));
+            return result;
+        }
+
+        private object ConvertSet(object value, TypeRef type, string path, string field, int depth)
+        {
+            // A set is written as a list (or is a set already): set(of: int) converts each item, then drops repeats.
+            if (FromRequest && Values.Unwrap(value) is string single) value = new List<object> { single };
+            if (SetValue.ItemsOf(value) is not IEnumerable<object> given)
+            {
+                Problem(path, field, $"needs a set or a list, but got {Values.Describe(value)}.");
+                return null;
+            }
+            if (type.SetItem == null) return Values.Unwrap(value) as SetValue ?? SetValue.Of(given);
+            var converted = new List<object>();
+            int at = 0;
+            foreach (object item in given) converted.Add(Convert(item, true, type.SetItem, $"{path}[{at++}]", field, depth + 1));
+            return SetValue.Of(converted, type.SetItem.ToString());
+        }
+
+        private object ConvertGraph(object value, TypeRef type, string path, string field, int depth)
+        {
+            // A graph is a graph already, a ```graph block's text, or a list of pairs; graph(of:, edge:) converts each node and edge.
+            object given = Values.Unwrap(value) is string text && !FromRequest ? (object)GraphValue.FromText(text, out _) ?? value : value;
+            bool directed = type.Graph?.Directed == true;
+            if (GraphValue.FromValue(given, directed, listNodes: type.Graph?.Of is { ListDepth: > 0 }, out string why) is not GraphValue graph)
+            {
+                Problem(path, field, $"needs a graph, or a list of pairs [from, to]: {why ?? "got " + Values.Describe(value)}.");
+                return null;
+            }
+            if (type.Graph == null) return graph;
+            if (graph.Directed != directed && !directed)
+            {
+                Problem(path, field, "needs a two-way graph, and this one's edges go one way. Write graph(directed) to keep them one way.");
+                return null;
+            }
+            // A graph already of this type ($graph = $graph->connect(...) on a graph(directed) variable) is kept as it
+            // is: converting every node and edge again on each assignment made building one edge by edge quadratic.
+            if (graph.Directed == directed && graph.NodeType == type.Graph.Of?.ToString() && graph.EdgeType == type.Graph.Edge?.ToString())
+                return graph;
+            int at = 0;
+            return graph.Map(
+                type.Graph.Of == null ? null : node => Convert(node, true, type.Graph.Of, $"{path}.nodes[{at++}]", field, depth + 1),
+                type.Graph.Edge == null ? null : edge => Convert(edge.Value, true, type.Graph.Edge, $"{path}.edges[{GraphEdge.NodeText(edge.From)} {(edge.Directed ? GraphText.OneWay : GraphText.TwoWay)} {GraphEdge.NodeText(edge.To)}]", field, depth + 1),
+                type.Graph.Of?.ToString(), type.Graph.Edge?.ToString());
+        }
+
+        private object ConvertBuiltIn(object value, TypeRef type, string path, string field)
+        {
+            if (type.Name != "any") value = Values.Unwrap(value);
+            // Data that should be text may be a number or a bool, but not a map or a list.
+            if (type.Name == "string" && (value is ScriptMap || value is List<object>))
+            {
+                Problem(path, field, $"needs a string, but got {Values.Describe(value)}.");
+                return null;
+            }
+            if (SemanticTypes.IsSemantic(type.Name))
+            {
+                if (SemanticTypes.TryConvert(type.Name, value, out object converted, out string reason)) return converted;
+                Problem(path, field, SemanticTypes.Mismatch(type.Name, value, reason) + ".");
+                return null;
+            }
+            if (FromRequest && Shapes.RequestNumberProblem(type.Name, value) is string wrongNumber)
+            {
+                Problem(path, field, wrongNumber);
+                return null;
+            }
+            // Data for an int is a whole number: 12.9 is reported, not cut down to 12.
+            if (string.Equals(type.Name, "int", StringComparison.OrdinalIgnoreCase) && Values.TryNumber(value, out double whole) && whole != Math.Truncate(whole))
+            {
+                Problem(path, field, $"needs a whole number, but got {Values.Describe(value)}.");
+                return null;
+            }
+            try
+            {
+                return Values.ConvertTo(value, type.Name, path);
+            }
+            catch (KScriptException)
+            {
+                Problem(path, field, $"needs {Article(type)}, but got {Values.Describe(value)}.");
+                return null;
+            }
+        }
+
+        private object ConvertDeclared(object value, TypeRef type, string path, string field, int depth)
+        {
             if (type.Inline == null && type.Name == MaskContract.Contract && !scope.TryGet(type.Name, out _))
             {
                 // Mask takes any type that extends it, as the type itself (Tree) or one made from it (Tree(symbols: ...)).
@@ -283,6 +307,12 @@ namespace KScript.Runtime
                 return null;
             }
             // A type made from one with a value: rule checks the text its base checked, not what the base reads as.
+            return FinishRefinement(mapped, type, path, field, replaceRates, raw, placed, kept, depth);
+        }
+
+        private object FinishRefinement(object mapped, RefinedType type, string path, string field, bool replaceRates, string raw,
+            RefinedValue placed, RefinedValue kept, int depth)
+        {
             object result = CheckedOf(mapped);
             int before = Problems.Count;
             // A validate rule sees the value as the type, so .group(1) and the type's methods read the checked value.
@@ -407,16 +437,40 @@ namespace KScript.Runtime
             var record = new Record(type);
             var used = new HashSet<string>(StringComparer.Ordinal);
             var mapper = new ShapeMapper(interpreter, type.Closure, type.Module, normalize) { FromRequest = FromRequest };
-            object ConvertField(FieldDefinition field, object raw, bool found, TypeRef target, string fieldPath)
+
+            ReadInputFields(source, type, record, used, mapper, path, depth, missingField);
+            Problems.AddRange(mapper.Problems);
+            mapper.Problems.Clear();
+            if (type.HasConstructor && !Problems.Any(p => p.Path.StartsWith(path, StringComparison.Ordinal)))
+                Construct(record);
+
+            foreach (KeyValuePair<string, object> kv in source)
             {
-                RecordType owner = field.Owner ?? type;
-                if (owner == type) return mapper.Convert(raw, found, target, fieldPath, field.Name, depth + 1);
-                var inherited = new ShapeMapper(interpreter, owner.Closure, owner.Module, normalize) { FromRequest = FromRequest };
-                object result = inherited.Convert(raw, found, target, fieldPath, field.Name, depth + 1);
-                mapper.Problems.AddRange(inherited.Problems);
-                return result;
+                if (used.Contains(kv.Key)) continue;
+                if (type.Extra == ExtraKeys.Keep && !record.ContainsKey(kv.Key)) record[kv.Key] = kv.Value;
+                else if (type.Extra == ExtraKeys.Error) Problem(path + Key(kv.Key), null, $"{type.Name} has no field '{kv.Key}'.");
             }
 
+            foreach (FieldDefinition f in type.Fields.Where(f => f.Computed))
+            {
+                RecordType owner = f.Owner ?? type;
+                Scope s = owner.Closure.Child();
+                foreach (KeyValuePair<string, object> kv in record) s.Declare(kv.Key, kv.Value);
+                object computed = interpreter.EvaluateText(f.ValueText, s, owner.Module);
+                record[f.Name] = ConvertField(type, mapper, depth, f, computed, true, f.Type.WithOptional(true), path + Key(f.Name));
+            }
+            // Rules on the whole record only run once its fields fit, so they can rely on them.
+            if (mapper.Problems.Count == 0 && !Problems.Any(p => p.Path.StartsWith(path, StringComparison.Ordinal)))
+            {
+                foreach (string failure in Shapes.Failures(interpreter, record)) Problem(path, null, failure + ".");
+            }
+            Problems.AddRange(mapper.Problems);
+            return record;
+        }
+
+        private void ReadInputFields(ScriptMap source, RecordType type, Record record, HashSet<string> used, ShapeMapper mapper,
+            string path, int depth, Func<FieldDefinition, object> missingField)
+        {
             foreach (FieldDefinition f in type.Fields.Where(f => !f.Computed))
             {
                 bool found = TryRead(source, f.Path, out object raw, out string at, out string key);
@@ -448,35 +502,19 @@ namespace KScript.Runtime
                 }
                 else if (!found && !f.Optional && missingField != null)
                     raw = missingField(f);
-                record[f.Name] = ConvertField(f, raw, found, f.Type.WithOptional(f.Optional), fieldPath);
+                record[f.Name] = ConvertField(type, mapper, depth, f, raw, found, f.Type.WithOptional(f.Optional), fieldPath);
             }
-            Problems.AddRange(mapper.Problems);
-            mapper.Problems.Clear();
-            if (type.HasConstructor && !Problems.Any(p => p.Path.StartsWith(path, StringComparison.Ordinal)))
-                Construct(record);
+        }
 
-            foreach (KeyValuePair<string, object> kv in source)
-            {
-                if (used.Contains(kv.Key)) continue;
-                if (type.Extra == ExtraKeys.Keep && !record.ContainsKey(kv.Key)) record[kv.Key] = kv.Value;
-                else if (type.Extra == ExtraKeys.Error) Problem(path + Key(kv.Key), null, $"{type.Name} has no field '{kv.Key}'.");
-            }
-
-            foreach (FieldDefinition f in type.Fields.Where(f => f.Computed))
-            {
-                RecordType owner = f.Owner ?? type;
-                Scope s = owner.Closure.Child();
-                foreach (KeyValuePair<string, object> kv in record) s.Declare(kv.Key, kv.Value);
-                object computed = interpreter.EvaluateText(f.ValueText, s, owner.Module);
-                record[f.Name] = ConvertField(f, computed, true, f.Type.WithOptional(true), path + Key(f.Name));
-            }
-            // Rules on the whole record only run once its fields fit, so they can rely on them.
-            if (mapper.Problems.Count == 0 && !Problems.Any(p => p.Path.StartsWith(path, StringComparison.Ordinal)))
-            {
-                foreach (string failure in Shapes.Failures(interpreter, record)) Problem(path, null, failure + ".");
-            }
-            Problems.AddRange(mapper.Problems);
-            return record;
+        private object ConvertField(RecordType type, ShapeMapper mapper, int depth, FieldDefinition field, object raw, bool found,
+            TypeRef target, string fieldPath)
+        {
+            RecordType owner = field.Owner ?? type;
+            if (owner == type) return mapper.Convert(raw, found, target, fieldPath, field.Name, depth + 1);
+            var inherited = new ShapeMapper(interpreter, owner.Closure, owner.Module, normalize) { FromRequest = FromRequest };
+            object result = inherited.Convert(raw, found, target, fieldPath, field.Name, depth + 1);
+            mapper.Problems.AddRange(inherited.Problems);
+            return result;
         }
 
         /// <summary>

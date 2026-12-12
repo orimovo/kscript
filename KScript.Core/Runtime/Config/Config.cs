@@ -102,23 +102,7 @@ namespace KScript.Runtime
             string environment = Clean(options.Environment) ?? Clean(System.Environment.GetEnvironmentVariable("KSCRIPT_ENV"));
             if (environment != null && !Regex.IsMatch(environment, @"^[A-Za-z0-9_.\-]+$"))
                 throw new KScriptException($"The environment name '{environment}' can only use letters, digits, '.', '-' and '_'.", ErrorTypes.Config);
-
-            // A full path (the project folder) is used as it is; the files are still checked against FileRoot below.
-            string root = !string.IsNullOrWhiteSpace(options.Root) && Path.IsPathRooted(options.Root)
-                ? Path.GetFullPath(options.Root)
-                : host.ResolvePath(string.IsNullOrWhiteSpace(options.Root) ? "." : options.Root, directory);
-            var layers = ProjectLayers(options, root, environment, File.Exists, out var missing);
-            if (missing.Count > 0)
-                throw new KScriptException($"There is no config file {string.Join(" or ", missing.Select(m => $"'{m}'"))} in {root}. End a name with ? if it may be missing.", ErrorTypes.Config);
-            // The project's own settings files (kscript.json and the files beside it) may sit above a sandboxed site
-            // folder; files a script names are checked against it.
-            if (options.Files != null)
-            {
-                foreach (var layer in layers) host.CheckPath(layer.Path);
-            }
-            // The person's own settings, in the app's config folder: outside the project, so not checked against FileRoot.
-            string user = string.IsNullOrWhiteSpace(options.UserFolder) ? null : Path.Combine(options.UserFolder, "config.json");
-            if (user != null && File.Exists(user)) layers.Add(new ConfigLayer(user, ConfigLayerKind.Json));
+            var layers = FindLayers(options, host, directory, environment, out string user);
 
             // .env files are read first, so @env() in a config script can use their values.
             var dotenv = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -127,13 +111,7 @@ namespace KScript.Runtime
             {
                 foreach (var pair in DotEnv.Parse(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path), Lookup, Path.GetFileName(layer.Path))) dotenv[pair.Key] = pair.Value;
             }
-            if (options.ExportEnv && host.FileRoot == null)
-            {
-                foreach (var pair in dotenv)
-                {
-                    if (System.Environment.GetEnvironmentVariable(pair.Key) == null) System.Environment.SetEnvironmentVariable(pair.Key, pair.Value);
-                }
-            }
+            ExportDotEnv(options, host, dotenv);
 
             var values = NewMap();
             var sources = new List<ConfigSource>();
@@ -164,21 +142,7 @@ namespace KScript.Runtime
                     sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "env-file" });
                     continue;
                 }
-                object parsed;
-                if (layer.Kind == ConfigLayerKind.Script) parsed = ConfigEvaluation.RunScript(host, layer.Path, environment, dotenv);
-                else if (layer.Kind == ConfigLayerKind.Manifest && IsProjectManifest(fileName))
-                {
-                    // A broken kscript.json reports itself wherever the project is read; $config just gets nothing from it.
-                    try { parsed = Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path)); }
-                    catch (KScriptException) { continue; }
-                }
-                else parsed = ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path), fileName);
-                if (layer.Kind == ConfigLayerKind.Manifest) parsed = ManifestSection(parsed, fileName);
-                if (parsed == null) { sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" }); continue; }
-                if (parsed is not ScriptMap map)
-                    throw new KScriptException($"{Describe(layer, fileName)} should hold settings by name (a map), but holds {Values.Describe(parsed)}.", ErrorTypes.Config);
-                Merge(values, CopySettings(map));
-                sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" });
+                MergeLayer(layer, fileName, host, environment, dotenv, values, sources);
             }
             MergeEnvironment();
             if (!string.IsNullOrEmpty(options.Prefix))
@@ -205,6 +169,58 @@ namespace KScript.Runtime
                 throw new KScriptException($"These settings are required but not set: {string.Join(", ", absent)}. Add them to {SettingsHome(options)}{hint}.", ErrorTypes.Config);
             }
             return (values, sources, environment, dotenv);
+        }
+
+        private static List<ConfigLayer> FindLayers(ConfigOptions options, KScriptHost host, string directory, string environment, out string user)
+        {
+            // A full path (the project folder) is used as it is; the files are still checked against FileRoot below.
+            string root = !string.IsNullOrWhiteSpace(options.Root) && Path.IsPathRooted(options.Root)
+                ? Path.GetFullPath(options.Root)
+                : host.ResolvePath(string.IsNullOrWhiteSpace(options.Root) ? "." : options.Root, directory);
+            var layers = ProjectLayers(options, root, environment, File.Exists, out var missing);
+            if (missing.Count > 0)
+                throw new KScriptException($"There is no config file {string.Join(" or ", missing.Select(m => $"'{m}'"))} in {root}. End a name with ? if it may be missing.", ErrorTypes.Config);
+            // The project's own settings files (kscript.json and the files beside it) may sit above a sandboxed site
+            // folder; files a script names are checked against it.
+            if (options.Files != null)
+            {
+                foreach (var layer in layers) host.CheckPath(layer.Path);
+            }
+            // The person's own settings, in the app's config folder: outside the project, so not checked against FileRoot.
+            user = string.IsNullOrWhiteSpace(options.UserFolder) ? null : Path.Combine(options.UserFolder, "config.json");
+            if (user != null && File.Exists(user)) layers.Add(new ConfigLayer(user, ConfigLayerKind.Json));
+            return layers;
+        }
+
+        private static void ExportDotEnv(ConfigOptions options, KScriptHost host, Dictionary<string, string> dotenv)
+        {
+            if (options.ExportEnv && host.FileRoot == null)
+            {
+                foreach (var pair in dotenv)
+                {
+                    if (System.Environment.GetEnvironmentVariable(pair.Key) == null) System.Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+                }
+            }
+        }
+
+        private static void MergeLayer(ConfigLayer layer, string fileName, KScriptHost host, string environment,
+            Dictionary<string, string> dotenv, ScriptMap values, List<ConfigSource> sources)
+        {
+            object parsed;
+            if (layer.Kind == ConfigLayerKind.Script) parsed = ConfigEvaluation.RunScript(host, layer.Path, environment, dotenv);
+            else if (layer.Kind == ConfigLayerKind.Manifest && IsProjectManifest(fileName))
+            {
+                // A broken kscript.json reports itself wherever the project is read; $config just gets nothing from it.
+                try { parsed = Values.ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path)); }
+                catch (KScriptException) { return; }
+            }
+            else parsed = ParseJson(KScript.Runtime.Dependencies.DependencyTrace.ReadText(layer.Path), fileName);
+            if (layer.Kind == ConfigLayerKind.Manifest) parsed = ManifestSection(parsed, fileName);
+            if (parsed == null) { sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" }); return; }
+            if (parsed is not ScriptMap map)
+                throw new KScriptException($"{Describe(layer, fileName)} should hold settings by name (a map), but holds {Values.Describe(parsed)}.", ErrorTypes.Config);
+            Merge(values, CopySettings(map));
+            sources.Add(new ConfigSource { Name = fileName, Path = layer.Path, Kind = "file" });
         }
 
         /// <summary>
