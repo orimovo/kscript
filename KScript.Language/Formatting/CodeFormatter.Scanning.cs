@@ -64,170 +64,240 @@ namespace KScript.Language.Formatting
                 if (text[i] == '\n') s.LineStarts.Add(i + 1);
             }
 
-            State state = State.Code;
-            Stack<int> open = new Stack<int>();
-            int expressionDepth = 0;
+            var scanner = new Scanner(s);
+            scanner.Run();
+            MarkVerbatim(s);
+            return s;
+        }
+
+        // This state is local to one pass. Keep only the resulting Scan after it finishes.
+        private struct Scanner
+        {
+            private readonly Scan s;
+            private readonly string text;
+            private State state = State.Code;
+            private readonly Stack<int> open = new Stack<int>();
+            private int expressionDepth;
             // The expression depth outside each block function being read, put back at its }.
-            Stack<int> outerDepths = new Stack<int>();
-            bool markedThrowPayloads = false;
-            bool armOpen = false; // inside a match block, before the => of the arm being read
+            private readonly Stack<int> outerDepths = new Stack<int>();
+            private bool markedThrowPayloads;
+            private bool armOpen; // inside a match block, before the => of the arm being read
             // The braces of match expressions' arms (return match $x {), and the arm blocks in them (_ => { }), which hold statements.
-            HashSet<int> matchArms = new HashSet<int>(), armBodies = new HashSet<int>();
-            for (int i = 0; i < text.Length; i++)
+            private readonly HashSet<int> matchArms = new HashSet<int>(), armBodies = new HashSet<int>();
+
+            public Scanner(Scan scan)
+            {
+                s = scan;
+                text = scan.Text;
+            }
+
+            public void Run()
+            {
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    switch (state)
+                    {
+                        case State.Code:
+                            ReadCode(ref i);
+                            break;
+                        case State.Single:
+                        case State.Double:
+                            ReadQuoted(ref i);
+                            break;
+                        case State.LineComment:
+                            if (c == '\n')
+                            {
+                                state = State.Code;
+                                s.States[i] = State.Code;
+                                s.InExpression[i] = expressionDepth > 0;
+                            }
+                            else s.States[i] = State.LineComment;
+                            break;
+                        case State.BlockComment:
+                            s.States[i] = State.BlockComment;
+                            if (c == '*' && Peek(text, i + 1) == '/')
+                            {
+                                s.States[++i] = State.BlockComment;
+                                state = State.Code;
+                            }
+                            break;
+                    }
+                }
+            }
+
+            private void ReadCode(ref int i)
             {
                 char c = text[i];
-                switch (state)
+                s.States[i] = State.Code;
+                s.InExpression[i] = expressionDepth > 0;
+                if (!markedThrowPayloads && c == 't' && expressionDepth == 0) CheckThrowGuard(i);
+                if (expressionDepth == 0 && open.Count > 0 && s.IsMatch[open.Peek()]) ReadMatchArm(i);
+
+                switch (c)
                 {
-                    case State.Code:
-                        s.States[i] = State.Code;
-                        s.InExpression[i] = expressionDepth > 0;
-                        if (!markedThrowPayloads && c == 't' && expressionDepth == 0 && text.AsSpan(i).StartsWith("throw")
-                            && (i == 0 || !Lexer.IsIdentChar(text[i - 1])) && Peek(text, i + 5) is ' ' or '\t')
+                    case '/':
+                        ReadSlash(ref i);
+                        break;
+                    case '.':
+                    case '~':
+                        if (Lexer.RegexCanStart(text, i) && Lexer.FilePathEnd(text, i, text.Length) is int fileEnd && fileEnd > 0)
                         {
-                            int next = SkipSpaces(text, i + 5);
-                            if (text.AsSpan(next).StartsWith("if") && !Lexer.IsIdentChar(Peek(text, next + 2)))
-                            {
-                                // Only the parser knows where a multiline guard ends. A guard with no
-                                // payload must leave the opening brace of the next statement alone.
-                                foreach (MarkupElement thrown in CodeParser.Parse(text).DescendantElements()
-                                    .Where(e => e.Name == "throw" && e.NameSpan.IsEmpty && e.Parent?.Name == "if"))
-                                {
-                                    if (thrown.GetAttribute("value")?.Value is DecodedText map) s.ThrowPayload[map.SourceSpan.Start] = true;
-                                }
-                                markedThrowPayloads = true;
-                            }
+                            // A file path (./data/input.txt, ./days/{ $day }.txt) is one value.
+                            MarkLiteral(ref i, fileEnd, State.Double);
                         }
-                        if (expressionDepth == 0 && open.Count > 0 && s.IsMatch[open.Peek()])
-                        {
-                            if (c == '\n' || c == ',' || c == ';')
-                            {
-                                armOpen = true;
-                            }
-                            else if (armOpen && c == '=' && Peek(text, i + 1) == '>')
-                            {
-                                // 1, 2 => ...: what follows is the arm's statement, or its block.
-                                s.ArmArrow[i] = true;
-                                armOpen = false;
-                            }
-                        }
-                        if (c == '/' && Peek(text, i + 1) == '/' && !KScript.Syntax.Lexer.AfterUrlScheme(text, i))
-                        {
-                            state = State.LineComment;
-                            s.States[i] = State.LineComment;
-                        }
-                        else if (c == '/' && Peek(text, i + 1) == '*')
-                        {
-                            state = State.BlockComment;
-                            s.States[i] = State.BlockComment;
-                            s.States[i + 1] = State.BlockComment;
-                            i++;
-                        }
-                        else if (c is '.' or '~' && Lexer.RegexCanStart(text, i) && Lexer.FilePathEnd(text, i, text.Length) is int fileEnd && fileEnd > 0)
-                        {
-                            // A file path (./data/input.txt, ./days/{ $day }.txt) is one value: its / never divides
-                            // and its braces aren't a block.
-                            for (int j = i; j < fileEnd; j++) s.States[j] = State.Double;
-                            i = fileEnd - 1;
-                        }
-                        else if (c == '/' && PathCanStart(text, i) && KScript.Syntax.Lexer.SlashPathLiteralEnd(text, i, text.Length) is int pathEnd && pathEnd > 0
-                            && text.IndexOf('{', i, pathEnd - i) >= 0)
-                        {
-                            // A slash path with route parameters (/people/{id}) is one value: its braces aren't a block.
-                            for (int j = i; j < pathEnd; j++) s.States[j] = State.Double;
-                            i = pathEnd - 1;
-                        }
-                        else if (c == '/' && Lexer.RegexCanStart(text, i)
-                            && Lexer.SlashPathLiteralEnd(text, i, text.Length) < 0
-                            && Lexer.RegexEnd(text, i, text.Length) is int regexEnd && regexEnd > 0)
-                        {
-                            for (int j = i; j < regexEnd; j++) s.States[j] = State.Regex;
-                            i = regexEnd - 1;
-                        }
-                        else if (c == '"' && NestedStringEnd(text, i) is int nestedEnd && nestedEnd > 0)
-                        {
-                            // "{ @dim("x {$y}") }": a string inside a { } doesn't end this one, so all of it is text.
-                            for (int j = i; j <= nestedEnd; j++) s.States[j] = State.Double;
-                            i = nestedEnd;
-                        }
-                        else if (c == '\'' || c == '"')
-                        {
-                            state = c == '\'' ? State.Single : State.Double;
-                            s.States[i] = state;
-                        }
-                        else if (c == '`' && StringBlock.Read(text, i) is StringBlock fence)
+                        break;
+                    case '\'':
+                    case '"':
+                        StartQuoted(ref i);
+                        break;
+                    case '`':
+                        if (StringBlock.Read(text, i) is StringBlock fence)
                         {
                             // A ``` block reads as one string, fences included.
-                            for (int j = i; j < fence.End; j++) s.States[j] = State.Double;
+                            MarkLiteral(ref i, fence.End, State.Double);
                             s.Blocks.Add(fence);
-                            i = fence.End - 1;
-                        }
-                        else if (c == '(' || c == '[' || c == '{')
-                        {
-                            // fn(n) { ... } inside an expression opens statements again, as a block does.
-                            // _ => { statements } in a match used as a value opens statements too.
-                            bool armBody = c == '{' && open.Count > 0 && matchArms.Contains(open.Peek()) && BlockFunctions.OpensArmBody(text, i);
-                            if (armBody) armBodies.Add(i);
-                            bool body = c == '{' && (armBody || BlockFunctions.OpensBody(text, i));
-                            bool block = c == '{' && (body || expressionDepth == 0 && !s.ThrowPayload[i] && OpensBlock(s, text, i));
-                            s.IsBlock[i] = block;
-                            s.IsMatch[i] = block && !body && OpensMatch(text, i);
-                            if (c == '{' && !s.IsMatch[i] && BlockFunctions.OpensMatchArms(text, text.LastIndexOf('\n', Math.Max(0, i - 1)) + 1, i)) matchArms.Add(i);
-                            if (body)
-                            {
-                                outerDepths.Push(expressionDepth);
-                                expressionDepth = 0;
-                            }
-                            if (!block) expressionDepth++;
-                            open.Push(i);
-                            armOpen = s.IsMatch[i];
-                        }
-                        else if ((c == ')' || c == ']' || c == '}') && open.Count > 0)
-                        {
-                            int o = open.Pop();
-                            s.Match[o] = i;
-                            s.Match[i] = o;
-                            s.IsBlock[i] = s.IsBlock[o];
-                            if (!s.IsBlock[o]) expressionDepth--;
-                            else if ((armBodies.Contains(o) || BlockFunctions.OpensBody(text, o)) && outerDepths.Count > 0) expressionDepth = outerDepths.Pop();
-                            s.InExpression[i] = expressionDepth > 0;
-                            if (s.IsBlock[o]) armOpen = open.Count > 0 && s.IsMatch[open.Peek()];
                         }
                         break;
-                    case State.Single:
-                    case State.Double:
-                        s.States[i] = state;
-                        if (c == '\\' && i + 1 < text.Length && (text[i + 1] == '\n' || text[i + 1] == '\r' || Quotes.IsEscape(text, i, text.Length, state == State.Single ? '\'' : '"')))
-                        {
-                            if (text[i + 1] == '\n') s.Joined[i + 1] = true;
-                            s.States[++i] = state;
-                        }
-                        else if (c == (state == State.Single ? '\'' : '"'))
-                        {
-                            state = State.Code;
-                        }
+                    case '(':
+                    case '[':
+                    case '{':
+                        OpenBracket(i);
                         break;
-                    case State.LineComment:
-                        if (c == '\n')
-                        {
-                            state = State.Code;
-                            s.States[i] = State.Code;
-                            s.InExpression[i] = expressionDepth > 0;
-                        }
-                        else s.States[i] = State.LineComment;
-                        break;
-                    case State.BlockComment:
-                        s.States[i] = State.BlockComment;
-                        if (c == '*' && Peek(text, i + 1) == '/')
-                        {
-                            s.States[++i] = State.BlockComment;
-                            state = State.Code;
-                        }
+                    case ')':
+                    case ']':
+                    case '}':
+                        if (open.Count > 0) CloseBracket(i);
                         break;
                 }
             }
 
-            MarkVerbatim(s);
-            return s;
+            private void CheckThrowGuard(int i)
+            {
+                if (!text.AsSpan(i).StartsWith("throw") || (i > 0 && Lexer.IsIdentChar(text[i - 1])) || Peek(text, i + 5) is not (' ' or '\t')) return;
+                int next = SkipSpaces(text, i + 5);
+                if (!text.AsSpan(next).StartsWith("if") || Lexer.IsIdentChar(Peek(text, next + 2))) return;
+                // Only the parser knows where a multiline guard ends. A guard with no
+                // payload must leave the opening brace of the next statement alone.
+                foreach (MarkupElement thrown in CodeParser.Parse(text).DescendantElements()
+                    .Where(e => e.Name == "throw" && e.NameSpan.IsEmpty && e.Parent?.Name == "if"))
+                {
+                    if (thrown.GetAttribute("value")?.Value is DecodedText map) s.ThrowPayload[map.SourceSpan.Start] = true;
+                }
+                markedThrowPayloads = true;
+            }
+
+            private void ReadMatchArm(int i)
+            {
+                char c = text[i];
+                if (c == '\n' || c == ',' || c == ';')
+                {
+                    armOpen = true;
+                }
+                else if (armOpen && c == '=' && Peek(text, i + 1) == '>')
+                {
+                    // 1, 2 => ...: what follows is the arm's statement, or its block.
+                    s.ArmArrow[i] = true;
+                    armOpen = false;
+                }
+            }
+
+            private void ReadSlash(ref int i)
+            {
+                if (Peek(text, i + 1) == '/' && !Lexer.AfterUrlScheme(text, i))
+                {
+                    state = State.LineComment;
+                    s.States[i] = State.LineComment;
+                }
+                else if (Peek(text, i + 1) == '*')
+                {
+                    state = State.BlockComment;
+                    s.States[i] = State.BlockComment;
+                    s.States[i + 1] = State.BlockComment;
+                    i++;
+                }
+                else if (PathCanStart(text, i) && Lexer.SlashPathLiteralEnd(text, i, text.Length) is int pathEnd && pathEnd > 0
+                    && text.IndexOf('{', i, pathEnd - i) >= 0)
+                {
+                    // A slash path with route parameters (/people/{id}) is one value: its braces aren't a block.
+                    MarkLiteral(ref i, pathEnd, State.Double);
+                }
+                else if (Lexer.RegexCanStart(text, i)
+                    && Lexer.SlashPathLiteralEnd(text, i, text.Length) < 0
+                    && Lexer.RegexEnd(text, i, text.Length) is int regexEnd && regexEnd > 0)
+                {
+                    MarkLiteral(ref i, regexEnd, State.Regex);
+                }
+            }
+
+            // The loop advances i once more after the last character of the literal.
+            private void MarkLiteral(ref int i, int end, State kind)
+            {
+                for (int j = i; j < end; j++) s.States[j] = kind;
+                i = end - 1;
+            }
+
+            private void StartQuoted(ref int i)
+            {
+                char c = text[i];
+                if (c == '"' && NestedStringEnd(text, i) is int nestedEnd && nestedEnd > 0)
+                {
+                    // "{ @dim("x {$y}") }": a string inside a { } doesn't end this one, so all of it is text.
+                    MarkLiteral(ref i, nestedEnd + 1, State.Double);
+                    return;
+                }
+                state = c == '\'' ? State.Single : State.Double;
+                s.States[i] = state;
+            }
+
+            private void ReadQuoted(ref int i)
+            {
+                char c = text[i];
+                s.States[i] = state;
+                if (c == '\\' && i + 1 < text.Length && (text[i + 1] == '\n' || text[i + 1] == '\r' || Quotes.IsEscape(text, i, text.Length, state == State.Single ? '\'' : '"')))
+                {
+                    if (text[i + 1] == '\n') s.Joined[i + 1] = true;
+                    s.States[++i] = state;
+                }
+                else if (c == (state == State.Single ? '\'' : '"'))
+                {
+                    state = State.Code;
+                }
+            }
+
+            private void OpenBracket(int i)
+            {
+                char c = text[i];
+                // fn(n) { ... } inside an expression opens statements again, as a block does.
+                // _ => { statements } in a match used as a value opens statements too.
+                bool armBody = c == '{' && open.Count > 0 && matchArms.Contains(open.Peek()) && BlockFunctions.OpensArmBody(text, i);
+                if (armBody) armBodies.Add(i);
+                bool body = c == '{' && (armBody || BlockFunctions.OpensBody(text, i));
+                bool block = c == '{' && (body || expressionDepth == 0 && !s.ThrowPayload[i] && OpensBlock(s, text, i));
+                s.IsBlock[i] = block;
+                s.IsMatch[i] = block && !body && OpensMatch(text, i);
+                if (c == '{' && !s.IsMatch[i] && BlockFunctions.OpensMatchArms(text, text.LastIndexOf('\n', Math.Max(0, i - 1)) + 1, i)) matchArms.Add(i);
+                if (body)
+                {
+                    outerDepths.Push(expressionDepth);
+                    expressionDepth = 0;
+                }
+                if (!block) expressionDepth++;
+                open.Push(i);
+                armOpen = s.IsMatch[i];
+            }
+
+            private void CloseBracket(int i)
+            {
+                int o = open.Pop();
+                s.Match[o] = i;
+                s.Match[i] = o;
+                s.IsBlock[i] = s.IsBlock[o];
+                if (!s.IsBlock[o]) expressionDepth--;
+                else if ((armBodies.Contains(o) || BlockFunctions.OpensBody(text, o)) && outerDepths.Count > 0) expressionDepth = outerDepths.Pop();
+                s.InExpression[i] = expressionDepth > 0;
+                if (s.IsBlock[o]) armOpen = open.Count > 0 && s.IsMatch[open.Peek()];
+            }
         }
 
         /// <summary>
