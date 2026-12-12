@@ -57,59 +57,7 @@ namespace KScript.Language.Analysis
                 ExprNode node = OnLoopItem(statement as AssignmentNode, region, scope) ?? statement;
                 if (node is AssignmentNode assign)
                 {
-                    if (assign.Name != null && assign.Value is LiteralNode { Template: not null })
-                    {
-                        filledTexts.Add(assign.Name);
-                    }
-                    else if (assign.Name != null && (assign.Operator == "+=" || JoinsText(assign.Value)))
-                    {
-                        joinedTexts.Add(assign.Name);
-                    }
-                    AnalyzeExpr(assign.Value, region, scope, ExprContext.Value);
-                    TypeShape shape = Infer(assign.Value, region);
-                    AnalyzeAssignmentTarget(assign, region, scope);
-                    TextSpan nameSpan = NameSpanOf(assign, region);
-                    int after = region.Source.ToSource(assign.Span.End);
-
-                    if (assign.Name == null)
-                    {
-                        continue;
-                    }
-
-                    bool plain = assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode);
-                    // In a .kscript file, x = 3 in a <do> declares x when it isn't in scope yet.
-                    bool declareNew = !declare && plain && e.Name == "do" && attr == null && result.Markup.Syntax == SourceSyntax.Code
-                        && scope.LookupVariable(assign.Name, nameSpan.Start) == null;
-                    if (declare && plain || declareNew)
-                    {
-                        Symbol symbol = NewVariable(assign.Name, nameSpan, e, SymbolKind.Variable, shape);
-                        scope.Declare(symbol, after);
-                        if (assign.Value is LiteralNode { Kind: LiteralKind.String, Template: null } text)
-                        {
-                            literalTexts[symbol] = text.Value;
-                        }
-                    }
-                    else
-                    {
-                        Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
-                        if (assign.Target is IdentifierNode) CheckOwnFieldWrite(assign.Name, nameSpan, assigned, region);
-                        else if (assign.Target is VariableNode written) CheckOwnFieldWrite(assign.Name, region.Source.ToSource(written.Span), assigned, region);
-                        if (plain && assigned?.DeclaredType is string declaredType)
-                        {
-                            // $count: int = 1, then $count = 'abc': the variable keeps its type, as the run does.
-                            KeepsDeclaredType(assign, declaredType, shape, region, scope);
-                        }
-                        else if (plain)
-                        {
-                            Widen(assigned, shape);
-                        }
-                        else if (assign.Operator == "=" && assign.Target is IndexNode { Target: VariableNode or IdentifierNode }
-                            && assigned?.DeclaredType is string listType && TypeText.ItemOf(TypeText.WithoutOptional(listType).Trim()) is string itemType)
-                        {
-                            // $scores: int[], then $scores[0] = 'high': an item keeps the list's item type, as the run does.
-                            CheckTypedLiteral(assign.Value, itemType, region.Source, scope, region.Source.ToSource(assign.Span.Start));
-                        }
-                    }
+                    AnalyzeStatementAssignment(e, attr, scope, declare, region, assign);
                 }
                 else if (StatementElementOf(node, content, scope) is MarkupElement named)
                 {
@@ -121,74 +69,146 @@ namespace KScript.Language.Analysis
                 {
                     if (attr != null && requireEffect && region.Parse.Nodes.Count == 1 && node is VariableNode toggled)
                     {
-                        // A handler that is one value: on_click: $open flips a bool, on_click: $save calls a function or method.
-                        TextSpan name = VariableNameSpan(toggled, region);
-                        Symbol variable = scope.Lookup(toggled.Name, name.Start);
-                        Symbol called = scope.LookupFunction(toggled.Name, int.MaxValue, includeMethods: true);
-                        if (called?.Kind != SymbolKind.Function && scope.Lookup("this", name.Start)?.Shape is TypeShape self)
-                            self.Methods.TryGetValue(toggled.Name, out called);
-                        if ((variable == null || variable.Kind == SymbolKind.Function) && called?.Kind == SymbolKind.Function)
-                        {
-                            result.References.Add(new SymbolReference(called, name, false, false));
-                            ReportIfDeprecated(called, name);
-                            continue;
-                        }
-                        AnalyzeExpr(node, region, scope, ExprContext.Value);
-                        string type = Infer(node, region).Type;
-                        if (handlerShorthand == HandlerShorthands.Call)
-                        {
-                            if (variable != null && type is not (KType.Fn or KType.Any))
-                                Report(name, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                                    $"call: needs a function or one of the component's methods, and ${toggled.Name} is {type}.");
-                            continue;
-                        }
-                        if (type is KType.Bool)
-                        {
-                            ReferenceVariable(toggled.Name, name, scope, isWrite: true, mustBeMutable: true, offset: name.Start);
-                            if (!attr.IsArgument)
-                            {
-                                // A page handler's value is an action: flipping a bool is toggle: $open.
-                                TextSpan whole = region.Source.ToSource(node.Span);
-                                Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax, HandlerShorthands.BareBoolMessage("$" + toggled.Name),
-                                    new[] { new QuickFix($"Change to toggle: ${toggled.Name}", new TextChange(new TextSpan(whole.Start, 0), HandlerShorthands.Toggle + ": ")) });
-                            }
-                        }
-                        else if (variable != null && type is not (KType.Fn or KType.Any))
-                            Report(name, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
-                                $"A handler that is one value calls a function, and ${toggled.Name} is {type}. Write statements instead, such as {toggled.Name} = ….");
+                        AnalyzeHandlerVariable(attr, scope, region, toggled);
                         continue;
                     }
-                    if (requireEffect)
-                    {
-                        AnalyzeExpr(node, region, scope, ExprContext.Value);
-                    }
-                    ExprNode effect = node;
-                    while (effect is UnaryNode { Operator: "not" } negation) effect = negation.Operand;
-                    // .save() in a method calls the record's own method.
-                    if (effect is LambdaNode { DotName: not null } dotCall) effect = ExpressionParser.DotMethodCalls(dotCall.Body);
-                    // @lib.size or @greet with no brackets names a value or a function without calling it.
-                    bool isCall = effect is CommandCallNode { ArgumentList: not null } or MethodCallNode or CallNode or PipeNode;
-                    if (requireEffect && effect is MethodCallNode dropped && DroppedResult(dropped, region) is string droppedMessage)
-                    {
-                        TextSpan whole = region.Source.ToSource(node.Span);
-                        string target = dropped.Target is VariableNode held ? "$" + held.Name : null;
-                        Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.StatementSyntax, droppedMessage,
-                            target == null ? null : new[] { new QuickFix($"Write {target} = ...", new TextChange(new TextSpan(whole.Start, 0), target + " = ")) });
-                    }
-                    // $x++ and $total + : the syntax error says what's wrong, so "does nothing" would be a second report of it.
-                    if (requireEffect && !isCall && node.DescendantsAndSelf().Any(n => n is ErrorNode)) continue;
-                    if (!requireEffect || !isCall)
-                    {
-                        TextSpan whole = region.Source.ToSource(node.Span);
-                        Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
-                            !requireEffect ? "Expected an assignment such as $x = 3."
-                            : effect is CommandCallNode reference ? NoEffectReference(reference, region, scope)
-                            : effect is BinaryNode { Operator: "==" or "===", Left: VariableNode compared }
-                                ? $"This compares ${compared.Name} and does nothing with the answer. To give ${compared.Name} a value, write ${compared.Name} = ...; to test it, write if ${compared.Name} == ... {{ }}."
-                            : "This statement does nothing. Assign it ($x = ...) or call something.",
-                            requireEffect ? NoEffectFixes(effect, whole) : null);
-                    }
+                    AnalyzeStatementEffect(scope, requireEffect, region, node);
                 }
+            }
+        }
+
+        private void AnalyzeReassignment(Scope scope, ExpressionRegion region, AssignmentNode assign, TypeShape shape, TextSpan nameSpan, bool plain)
+        {
+            Symbol assigned = ReferenceVariable(assign.Name, nameSpan, scope, isWrite: true, mustBeMutable: true, offset: nameSpan.Start);
+            if (assign.Target is IdentifierNode) CheckOwnFieldWrite(assign.Name, nameSpan, assigned, region);
+            else if (assign.Target is VariableNode written) CheckOwnFieldWrite(assign.Name, region.Source.ToSource(written.Span), assigned, region);
+            if (plain && assigned?.DeclaredType is string declaredType)
+            {
+                // $count: int = 1, then $count = 'abc': the variable keeps its type, as the run does.
+                KeepsDeclaredType(assign, declaredType, shape, region, scope);
+            }
+            else if (plain)
+            {
+                Widen(assigned, shape);
+            }
+            else if (assign.Operator == "=" && assign.Target is IndexNode { Target: VariableNode or IdentifierNode }
+                && assigned?.DeclaredType is string listType && TypeText.ItemOf(TypeText.WithoutOptional(listType).Trim()) is string itemType)
+            {
+                // $scores: int[], then $scores[0] = 'high': an item keeps the list's item type, as the run does.
+                CheckTypedLiteral(assign.Value, itemType, region.Source, scope, region.Source.ToSource(assign.Span.Start));
+            }
+        }
+
+        private void AnalyzeStatementAssignment(MarkupElement e, MarkupAttribute attr, Scope scope, bool declare, ExpressionRegion region, AssignmentNode assign)
+        {
+            if (assign.Name != null && assign.Value is LiteralNode { Template: not null })
+            {
+                filledTexts.Add(assign.Name);
+            }
+            else if (assign.Name != null && (assign.Operator == "+=" || JoinsText(assign.Value)))
+            {
+                joinedTexts.Add(assign.Name);
+            }
+            AnalyzeExpr(assign.Value, region, scope, ExprContext.Value);
+            TypeShape shape = Infer(assign.Value, region);
+            AnalyzeAssignmentTarget(assign, region, scope);
+            TextSpan nameSpan = NameSpanOf(assign, region);
+            int after = region.Source.ToSource(assign.Span.End);
+
+            if (assign.Name == null)
+            {
+                return;
+            }
+
+            bool plain = assign.Operator == "=" && (assign.Target is IdentifierNode || assign.Target is VariableNode);
+            // In a .kscript file, x = 3 in a <do> declares x when it isn't in scope yet.
+            bool declareNew = !declare && plain && e.Name == "do" && attr == null && result.Markup.Syntax == SourceSyntax.Code
+                && scope.LookupVariable(assign.Name, nameSpan.Start) == null;
+            if (declare && plain || declareNew)
+            {
+                Symbol symbol = NewVariable(assign.Name, nameSpan, e, SymbolKind.Variable, shape);
+                scope.Declare(symbol, after);
+                if (assign.Value is LiteralNode { Kind: LiteralKind.String, Template: null } text)
+                {
+                    literalTexts[symbol] = text.Value;
+                }
+            }
+            else
+            {
+                AnalyzeReassignment(scope, region, assign, shape, nameSpan, plain);
+            }
+        }
+
+        private void AnalyzeHandlerVariable(MarkupAttribute attr, Scope scope, ExpressionRegion region, VariableNode toggled)
+        {
+            // A handler that is one value: on_click: $open flips a bool, on_click: $save calls a function or method.
+            TextSpan name = VariableNameSpan(toggled, region);
+            Symbol variable = scope.Lookup(toggled.Name, name.Start);
+            Symbol called = scope.LookupFunction(toggled.Name, int.MaxValue, includeMethods: true);
+            if (called?.Kind != SymbolKind.Function && scope.Lookup("this", name.Start)?.Shape is TypeShape self)
+                self.Methods.TryGetValue(toggled.Name, out called);
+            if ((variable == null || variable.Kind == SymbolKind.Function) && called?.Kind == SymbolKind.Function)
+            {
+                result.References.Add(new SymbolReference(called, name, false, false));
+                ReportIfDeprecated(called, name);
+                return;
+            }
+            AnalyzeExpr(toggled, region, scope, ExprContext.Value);
+            string type = Infer(toggled, region).Type;
+            if (handlerShorthand == HandlerShorthands.Call)
+            {
+                if (variable != null && type is not (KType.Fn or KType.Any))
+                    Report(name, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                        $"call: needs a function or one of the component's methods, and ${toggled.Name} is {type}.");
+                return;
+            }
+            if (type is KType.Bool)
+            {
+                ReferenceVariable(toggled.Name, name, scope, isWrite: true, mustBeMutable: true, offset: name.Start);
+                if (!attr.IsArgument)
+                {
+                    // A page handler's value is an action: flipping a bool is toggle: $open.
+                    TextSpan whole = region.Source.ToSource(toggled.Span);
+                    Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax, HandlerShorthands.BareBoolMessage("$" + toggled.Name),
+                        new[] { new QuickFix($"Change to toggle: ${toggled.Name}", new TextChange(new TextSpan(whole.Start, 0), HandlerShorthands.Toggle + ": ")) });
+                }
+            }
+            else if (variable != null && type is not (KType.Fn or KType.Any))
+                Report(name, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
+                    $"A handler that is one value calls a function, and ${toggled.Name} is {type}. Write statements instead, such as {toggled.Name} = ….");
+        }
+
+        private void AnalyzeStatementEffect(Scope scope, bool requireEffect, ExpressionRegion region, ExprNode node)
+        {
+            if (requireEffect)
+            {
+                AnalyzeExpr(node, region, scope, ExprContext.Value);
+            }
+            ExprNode effect = node;
+            while (effect is UnaryNode { Operator: "not" } negation) effect = negation.Operand;
+            // .save() in a method calls the record's own method.
+            if (effect is LambdaNode { DotName: not null } dotCall) effect = ExpressionParser.DotMethodCalls(dotCall.Body);
+            // @lib.size or @greet with no brackets names a value or a function without calling it.
+            bool isCall = effect is CommandCallNode { ArgumentList: not null } or MethodCallNode or CallNode or PipeNode;
+            if (requireEffect && effect is MethodCallNode dropped && DroppedResult(dropped, region) is string droppedMessage)
+            {
+                TextSpan whole = region.Source.ToSource(node.Span);
+                string target = dropped.Target is VariableNode held ? "$" + held.Name : null;
+                Report(whole, DiagnosticSeverity.Warning, DiagnosticCodes.StatementSyntax, droppedMessage,
+                    target == null ? null : new[] { new QuickFix($"Write {target} = ...", new TextChange(new TextSpan(whole.Start, 0), target + " = ")) });
+            }
+            // $x++ and $total + : the syntax error says what's wrong, so "does nothing" would be a second report of it.
+            if (requireEffect && !isCall && node.DescendantsAndSelf().Any(n => n is ErrorNode)) return;
+            if (!requireEffect || !isCall)
+            {
+                TextSpan whole = region.Source.ToSource(node.Span);
+                Report(whole, DiagnosticSeverity.Error, DiagnosticCodes.StatementSyntax,
+                    !requireEffect ? "Expected an assignment such as $x = 3."
+                    : effect is CommandCallNode reference ? NoEffectReference(reference, region, scope)
+                    : effect is BinaryNode { Operator: "==" or "===", Left: VariableNode compared }
+                        ? $"This compares ${compared.Name} and does nothing with the answer. To give ${compared.Name} a value, write ${compared.Name} = ...; to test it, write if ${compared.Name} == ... {{ }}."
+                    : "This statement does nothing. Assign it ($x = ...) or call something.",
+                    requireEffect ? NoEffectFixes(effect, whole) : null);
             }
         }
 

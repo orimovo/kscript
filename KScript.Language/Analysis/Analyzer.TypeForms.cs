@@ -73,46 +73,57 @@ namespace KScript.Language.Analysis
             }
             foreach (ArgumentNode argument in call.Arguments.Except(flags))
             {
-                string expected = symbol.Name;
-                if (argument.Name != null)
-                {
-                    if (instance == null || !instance.Fields.TryGetValue(argument.Name, out FieldInfo field)) continue;
-                    if (field.PrivateTo != null)
-                    {
-                        Report(region.Source.ToSource(argument.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
-                            $"'{argument.Name}' is private to {field.PrivateTo} and can't be passed in.");
-                        continue;
-                    }
-                    if (field.OwnState)
-                    {
-                        Report(region.Source.ToSource(argument.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
-                            $"'{argument.Name}' is {id.Name}'s own state and can't be passed in. construct takes: {string.Join(", ", instance.Fields.Values.Where(f => !f.OwnState).Select(f => f.Name))}.");
-                        continue;
-                    }
-                    expected = field.ValueType;
-                    // Payment(category: .income) or (category: $paid ? .income : .food): the field's enum says what each word is.
-                    if (expected != null && pendingDots.ContainsKey(argument)
-                        && (EnumOf(expected, scope, span.Start) ?? field.Shape?.Enum) is Symbol { EnumValues: not null } fieldEnum)
-                    {
-                        pendingDots.Remove(argument, out var pending);
-                        foreach (LambdaNode dot in pending.Dots)
-                        {
-                            claimedDots.Add(region.Source.ToSource(dot.Span.Start));
-                            CheckDotWord(dot, fieldEnum.Name, fieldEnum.EnumValues, fieldEnum, region.Source, null);
-                        }
-                        continue;
-                    }
-                    if (expected != null && !ExpectsShapeError(region.Element))
-                        CheckTypedLiteral(argument.Value, expected, region.Source, scope, span.Start);
-                }
-                if (expected == null) continue;
-                if (argument.Value is IdentifierNode word && pendingBare.Contains(argument) && RawTextKindOf(expected, scope, span.Start) != null)
-                {
-                    pendingBare.Remove(argument);
-                    CheckLiteralFits(word.Name, expected, region.Source.ToSource(word.Span), scope, span.Start);
-                }
-                ClaimRawListItems(argument, expected, region, scope, span.Start);
+                AnalyzeTypeArgument(id, region, scope, span, symbol, instance, argument);
             }
+            CheckConstructorFields(call, id, region, span, symbol, instance, positional, named, record);
+            return true;
+        }
+
+        private void AnalyzeTypeArgument(IdentifierNode id, ExpressionRegion region, Scope scope, TextSpan span, Symbol symbol, TypeShape instance, ArgumentNode argument)
+        {
+            string expected = symbol.Name;
+            if (argument.Name != null)
+            {
+                if (instance == null || !instance.Fields.TryGetValue(argument.Name, out FieldInfo field)) return;
+                if (field.PrivateTo != null)
+                {
+                    Report(region.Source.ToSource(argument.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
+                        $"'{argument.Name}' is private to {field.PrivateTo} and can't be passed in.");
+                    return;
+                }
+                if (field.OwnState)
+                {
+                    Report(region.Source.ToSource(argument.NameSpan), DiagnosticSeverity.Error, DiagnosticCodes.UnknownParameter,
+                        $"'{argument.Name}' is {id.Name}'s own state and can't be passed in. construct takes: {string.Join(", ", instance.Fields.Values.Where(f => !f.OwnState).Select(f => f.Name))}.");
+                    return;
+                }
+                expected = field.ValueType;
+                // Payment(category: .income) or (category: $paid ? .income : .food): the field's enum says what each word is.
+                if (expected != null && pendingDots.ContainsKey(argument)
+                    && (EnumOf(expected, scope, span.Start) ?? field.Shape?.Enum) is Symbol { EnumValues: not null } fieldEnum)
+                {
+                    pendingDots.Remove(argument, out var pending);
+                    foreach (LambdaNode dot in pending.Dots)
+                    {
+                        claimedDots.Add(region.Source.ToSource(dot.Span.Start));
+                        CheckDotWord(dot, fieldEnum.Name, fieldEnum.EnumValues, fieldEnum, region.Source, null);
+                    }
+                    return;
+                }
+                if (expected != null && !ExpectsShapeError(region.Element))
+                    CheckTypedLiteral(argument.Value, expected, region.Source, scope, span.Start);
+            }
+            if (expected == null) return;
+            if (argument.Value is IdentifierNode word && pendingBare.Contains(argument) && RawTextKindOf(expected, scope, span.Start) != null)
+            {
+                pendingBare.Remove(argument);
+                CheckLiteralFits(word.Name, expected, region.Source.ToSource(word.Span), scope, span.Start);
+            }
+            ClaimRawListItems(argument, expected, region, scope, span.Start);
+        }
+
+        private void CheckConstructorFields(CallNode call, IdentifierNode id, ExpressionRegion region, TextSpan span, Symbol symbol, TypeShape instance, int positional, bool named, bool record)
+        {
             if (record && named && positional == 0 && instance.Table == null && symbol.Shape.Type == KType.Type)
             {
                 // User(login: 'k') for a User that also has id: the run stops, as every field without a default is needed.
@@ -137,7 +148,6 @@ namespace KScript.Language.Analysis
                         SuggestFix(nameSpan, arg.Name, instance.Fields.Keys, n => n));
                 }
             }
-            return true;
         }
 
         private static bool ExpectsShapeError(MarkupElement element)
@@ -218,48 +228,8 @@ namespace KScript.Language.Analysis
 
             var changes = new List<TextChange>();
             // True while every line so far, from the '{' on, was an option: the blank line after them goes too.
-            bool leading = true;
-            int previousEnd = e.ContentSpan.Start;
-            foreach (MarkupAttribute line in lines)
-            {
-                // The whole line goes when the option is all it holds; otherwise only the option and its ';'.
-                int start = line.NameSpan.Start;
-                int end = line.Span.End;
-                while (end < text.Length && text[end] is ' ' or '\t') end++;
-                if (end < text.Length && text[end] == ';')
-                {
-                    end++;
-                    while (end < text.Length && text[end] is ' ' or '\t') end++;
-                }
-                int lineStart = start;
-                while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
-                bool ownLine = (lineStart == 0 || text[lineStart - 1] == '\n') && (end >= text.Length || text[end] is '\n' or '\r');
-                if (ownLine)
-                {
-                    start = lineStart;
-                    if (end < text.Length && text[end] == '\r') end++;
-                    if (end < text.Length && text[end] == '\n') end++;
-                }
-                leading = leading && ownLine && string.IsNullOrWhiteSpace(text.Substring(previousEnd, start - previousEnd));
-                previousEnd = end;
-                changes.Add(new TextChange(TextSpan.FromBounds(start, end), string.Empty));
-            }
-            if (leading)
-            {
-                int blank = previousEnd;
-                while (true)
-                {
-                    int p = blank;
-                    while (p < text.Length && text[p] is ' ' or '\t' or '\r') p++;
-                    if (p >= text.Length || text[p] != '\n') break;
-                    blank = p + 1;
-                }
-                if (blank > previousEnd)
-                {
-                    TextChange last = changes[changes.Count - 1];
-                    changes[changes.Count - 1] = new TextChange(TextSpan.FromBounds(last.Span.Start, blank), string.Empty);
-                }
-            }
+            RemoveOptionLines(e, text, lines, changes, out bool leading, out int previousEnd);
+            RemoveLeadingOptionGap(text, changes, leading, previousEnd);
 
             // model User { }: add the brackets after the name; model User(table: 'people') { }: add to them.
             MarkupAttribute nameAttr = e.GetAttribute("name");
@@ -292,6 +262,56 @@ namespace KScript.Language.Analysis
                 Report(TextSpan.FromBounds(line.NameSpan.Start, line.Span.End), DiagnosticSeverity.Warning, DiagnosticCodes.TypeForm,
                     OldSpellings.ModelOptionsInBrackets(nameAttr.ValueText.Trim(), options),
                     new[] { new QuickFix("Move the options into the brackets", changes.ToArray()) });
+            }
+        }
+
+        private void RemoveOptionLines(MarkupElement e, string text, List<MarkupAttribute> lines, List<TextChange> changes, out bool leading, out int previousEnd)
+        {
+            leading = true;
+            previousEnd = e.ContentSpan.Start;
+            foreach (MarkupAttribute line in lines)
+            {
+                // The whole line goes when the option is all it holds; otherwise only the option and its ';'.
+                int start = line.NameSpan.Start;
+                int end = line.Span.End;
+                while (end < text.Length && text[end] is ' ' or '\t') end++;
+                if (end < text.Length && text[end] == ';')
+                {
+                    end++;
+                    while (end < text.Length && text[end] is ' ' or '\t') end++;
+                }
+                int lineStart = start;
+                while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
+                bool ownLine = (lineStart == 0 || text[lineStart - 1] == '\n') && (end >= text.Length || text[end] is '\n' or '\r');
+                if (ownLine)
+                {
+                    start = lineStart;
+                    if (end < text.Length && text[end] == '\r') end++;
+                    if (end < text.Length && text[end] == '\n') end++;
+                }
+                leading = leading && ownLine && string.IsNullOrWhiteSpace(text.Substring(previousEnd, start - previousEnd));
+                previousEnd = end;
+                changes.Add(new TextChange(TextSpan.FromBounds(start, end), string.Empty));
+            }
+        }
+
+        private void RemoveLeadingOptionGap(string text, List<TextChange> changes, bool leading, int previousEnd)
+        {
+            if (leading)
+            {
+                int blank = previousEnd;
+                while (true)
+                {
+                    int p = blank;
+                    while (p < text.Length && text[p] is ' ' or '\t' or '\r') p++;
+                    if (p >= text.Length || text[p] != '\n') break;
+                    blank = p + 1;
+                }
+                if (blank > previousEnd)
+                {
+                    TextChange last = changes[changes.Count - 1];
+                    changes[changes.Count - 1] = new TextChange(TextSpan.FromBounds(last.Span.Start, blank), string.Empty);
+                }
             }
         }
 

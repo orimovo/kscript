@@ -165,19 +165,25 @@ namespace KScript.Language.Analysis
                     continue;
                 }
                 SymbolReference last = refs[lastIndex];
-                // In a loop, the next turn may read what this one changed.
-                MarkupElement at = result.Markup.FindElementAt(last.Span.Start);
-                bool inLoop = at == null ? false : new[] { at }.Concat(at.Ancestors()).TakeWhile(a => a != fn).Any(a => catalog.GetElement(a.Name)?.IsLoop == true
-                    && refs.Any(r => r != last && a.Span.Contains(r.Span.Start)));
-                if (inLoop)
-                {
-                    continue;
-                }
+                if (ReadOnNextIteration(fn, refs, last)) continue;
                 string message = parameter
                     ? $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and ${s.Name} is this function's own copy of what the caller passed. Return ${s.Name} to keep the change."
                     : $"This change to ${s.Name} is lost: nothing reads ${s.Name} after it, and changing ${s.Name} doesn't change the value it was copied from.";
                 Report(last.Span, DiagnosticSeverity.Warning, DiagnosticCodes.LostChange, message);
             }
+        }
+
+        private bool ReadOnNextIteration(MarkupElement fn, List<SymbolReference> refs, SymbolReference last)
+        {
+            // In a loop, the next turn may read what this one changed.
+            MarkupElement at = result.Markup.FindElementAt(last.Span.Start);
+            bool inLoop = at == null ? false : new[] { at }.Concat(at.Ancestors()).TakeWhile(a => a != fn).Any(a => catalog.GetElement(a.Name)?.IsLoop == true
+                && refs.Any(r => r != last && a.Span.Contains(r.Span.Start)));
+            if (inLoop)
+            {
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -277,20 +283,7 @@ namespace KScript.Language.Analysis
                 return unused;
             }
 
-            List<Symbol> candidates = result.Symbols
-                .Where(s => s.Kind == SymbolKind.Function && s.SourcePath == null && s.DeclaringElement?.Name == "fn" && s.DeclaringElement.Parent?.Name != "extend"
-                    // A component's render and style are called by whatever draws it.
-                    && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
-                    // The entry function (fn main) runs by itself when the script runs.
-                    && !IsEntryFunction(s)
-                    // fn area(): int; has no body to run: the types that write it are what a call runs.
-                    && s.DeclaringElement.GetAttribute("signature") == null
-                    // operator +(other) runs wherever $a + $b has one of the type's records on the left.
-                    && s.DeclaringElement.GetAttribute("operator") == null
-                    // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
-                    && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
-                    && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
-                .ToList();
+            List<Symbol> candidates = UnusedFunctionCandidates();
             if (candidates.Count == 0)
             {
                 return unused;
@@ -337,6 +330,25 @@ namespace KScript.Language.Analysis
                     new[] { RemoveElementFix(fn.DeclaringElement, $"Remove the function {fn.Name}"), PrefixFix(fn) });
             }
             return unused;
+        }
+
+        private List<Symbol> UnusedFunctionCandidates()
+        {
+            List<Symbol> candidates = result.Symbols
+                .Where(s => s.Kind == SymbolKind.Function && s.SourcePath == null && s.DeclaringElement?.Name == "fn" && s.DeclaringElement.Parent?.Name != "extend"
+                    // A component's render and style are called by whatever draws it.
+                    && !(KScript.Runtime.MethodSignature.Component.Any(m => m.Name == s.Name) && ComponentScript.IsComponentType(s.DeclaringElement.Parent))
+                    // The entry function (fn main) runs by itself when the script runs.
+                    && !IsEntryFunction(s)
+                    // fn area(): int; has no body to run: the types that write it are what a call runs.
+                    && s.DeclaringElement.GetAttribute("signature") == null
+                    // operator +(other) runs wherever $a + $b has one of the type's records on the left.
+                    && s.DeclaringElement.GetAttribute("operator") == null
+                    // An environment's build runs when kscript picks it; a provider's methods when an environment uses it.
+                    && s.DeclaringElement.Parent?.Name != "environment" && !ImplementsContract(s)
+                    && !Ignored(s) && s.Doc?.IsPublic != true && !IsRead(s))
+                .ToList();
+            return candidates;
         }
 
         private string ImporterText(ProjectUses uses)
@@ -396,25 +408,7 @@ namespace KScript.Language.Analysis
             List<Symbol> exported = new List<Symbol>();
             foreach (Symbol s in result.Symbols)
             {
-                if ((s.Kind != SymbolKind.Variable && s.Kind != SymbolKind.Constant && s.Kind != SymbolKind.LoopVariable)
-                    || s.SourcePath != null || s.DeclaringElement == null || s.DeclarationSpan.Length == 0 || Ignored(s))
-                {
-                    continue;
-                }
-                // Types and enums are used by name in params and type attributes, which aren't references.
-                if (s.EnumValues != null || s.Shape.Type == KType.Type || s.DeclaringElement.Name == "type" || s.DeclaringElement.Name == "enum" || s.DeclaringElement.Name == "error" || s.DeclaringElement.Name == "job" || s.DeclaringElement.Name == "event")
-                {
-                    continue;
-                }
-                // A page's variables can be read by its layout and components, so only a function's locals are checked there.
-                if (Kind != DocumentKind.Script && s.DeclaringElement.Name != "fn" && !s.DeclaringElement.Ancestors().Any(a => a.Name == "fn"))
-                {
-                    continue;
-                }
-                if (IsRead(s))
-                {
-                    continue;
-                }
+                if (SkipUnusedVariable(s)) continue;
                 // A script's top-level constants are exported, like its functions.
                 if (Kind == DocumentKind.Script && s.IsConst && s.DeclaringElement.Parent == root)
                 {
@@ -436,6 +430,30 @@ namespace KScript.Language.Analysis
                     ReportUnusedVariable(s, uses);
                 }
             }
+        }
+
+        private bool SkipUnusedVariable(Symbol s)
+        {
+            if ((s.Kind != SymbolKind.Variable && s.Kind != SymbolKind.Constant && s.Kind != SymbolKind.LoopVariable)
+                || s.SourcePath != null || s.DeclaringElement == null || s.DeclarationSpan.Length == 0 || Ignored(s))
+            {
+                return true;
+            }
+            // Types and enums are used by name in params and type attributes, which aren't references.
+            if (s.EnumValues != null || s.Shape.Type == KType.Type || s.DeclaringElement.Name == "type" || s.DeclaringElement.Name == "enum" || s.DeclaringElement.Name == "error" || s.DeclaringElement.Name == "job" || s.DeclaringElement.Name == "event")
+            {
+                return true;
+            }
+            // A page's variables can be read by its layout and components, so only a function's locals are checked there.
+            if (Kind != DocumentKind.Script && s.DeclaringElement.Name != "fn" && !s.DeclaringElement.Ancestors().Any(a => a.Name == "fn"))
+            {
+                return true;
+            }
+            if (IsRead(s))
+            {
+                return true;
+            }
+            return false;
         }
 
         private void ReportUnusedVariable(Symbol s, ProjectUses project)
@@ -587,15 +605,7 @@ namespace KScript.Language.Analysis
             {
                 if (e.GetAttribute("package")?.Value is DecodedText package)
                 {
-                    // import KScript.IO twice: the second brings nothing the first didn't.
-                    string name = package.Value.Trim();
-                    if (e.GetAttribute("as") == null && !packages.Add(name))
-                    {
-                        Report(TrimmedSpan(package), DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport,
-                            $"{name} is already imported above, so this import brings nothing new.", new[] { RemoveElementFix(e, "Remove the import") });
-                        continue;
-                    }
-                    CheckPackageImport(e, package);
+                    CheckPackageUse(packages, e, package);
                     continue;
                 }
 
@@ -610,21 +620,39 @@ namespace KScript.Language.Analysis
                 List<Symbol> unusedNames = named.Where(s => !Used(s) && !result.Diagnostics.Any(d => d.Span.Equals(s.DeclarationSpan) && d.Code == DiagnosticCodes.UndefinedFunction)).ToList();
                 bool nothingUsed = (alias == null || aliasUnused) && unusedNames.Count == named.Count;
 
-                if (aliasUnused)
-                {
-                    Report(alias.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport, $"Nothing imported as {alias.Name} is used.",
-                        new[] { nothingUsed ? RemoveElementFix(e, "Remove the import") : RemoveAttributeFix(e.GetAttribute("as"), IsCode ? $"Remove as {alias.Name}" : $"Remove as=\"{alias.Name}\"") });
-                }
-                foreach (Symbol s in unusedNames)
-                {
-                    QuickFix fix = nothingUsed && unusedNames.Count == 1 ? null : RemoveFromListFix(s.DeclarationSpan, $"Remove {s.Name} from the import");
-                    fix ??= nothingUsed ? RemoveElementFix(e, "Remove the import") : RemoveAttributeFix(e.GetAttribute("names"), $"Remove names=\"{s.Name}\"");
-                    Report(s.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport, $"{s.Name} is imported but never used.", new[] { fix });
-                }
+                ReportUnusedImportNames(e, alias, aliasUnused, unusedNames, nothingUsed);
                 if (alias == null && named.Count == 0 && all.Count > 0 && !all.Any(Used) && e.GetAttribute("path")?.Value is DecodedText srcValue)
                 {
                     Report(TrimmedSpan(srcValue), DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport, $"Nothing from {src} is used.", new[] { RemoveElementFix(e, "Remove the import") });
                 }
+            }
+        }
+
+        private void CheckPackageUse(HashSet<string> packages, MarkupElement e, DecodedText package)
+        {
+            // import KScript.IO twice: the second brings nothing the first didn't.
+            string name = package.Value.Trim();
+            if (e.GetAttribute("as") == null && !packages.Add(name))
+            {
+                Report(TrimmedSpan(package), DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport,
+                    $"{name} is already imported above, so this import brings nothing new.", new[] { RemoveElementFix(e, "Remove the import") });
+                return;
+            }
+            CheckPackageImport(e, package);
+        }
+
+        private void ReportUnusedImportNames(MarkupElement e, Symbol alias, bool aliasUnused, List<Symbol> unusedNames, bool nothingUsed)
+        {
+            if (aliasUnused)
+            {
+                Report(alias.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport, $"Nothing imported as {alias.Name} is used.",
+                    new[] { nothingUsed ? RemoveElementFix(e, "Remove the import") : RemoveAttributeFix(e.GetAttribute("as"), IsCode ? $"Remove as {alias.Name}" : $"Remove as=\"{alias.Name}\"") });
+            }
+            foreach (Symbol s in unusedNames)
+            {
+                QuickFix fix = nothingUsed && unusedNames.Count == 1 ? null : RemoveFromListFix(s.DeclarationSpan, $"Remove {s.Name} from the import");
+                fix ??= nothingUsed ? RemoveElementFix(e, "Remove the import") : RemoveAttributeFix(e.GetAttribute("names"), $"Remove names=\"{s.Name}\"");
+                Report(s.DeclarationSpan, DiagnosticSeverity.Warning, DiagnosticCodes.UnusedImport, $"{s.Name} is imported but never used.", new[] { fix });
             }
         }
 

@@ -105,6 +105,11 @@ namespace KScript.Language.Analysis
                     close == null ? null : new[] { new QuickFix($"Change to {close}", new TextChange(span, $"'{close}'")) });
                 return;
             }
+            CheckColumnDefaultType(type, kind, literal, span);
+        }
+
+        private void CheckColumnDefaultType(string type, ColumnKind kind, object literal, TextSpan span)
+        {
             string problem = kind switch
             {
                 ColumnKind.Integer => literal is double d && d == Math.Floor(d) || literal is string t && long.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) ? null : "an int column holds a whole number: default: 0.",

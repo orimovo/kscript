@@ -307,6 +307,11 @@ namespace KScript.Language.Rules
                     return;
                 }
             }
+            AddLayoutRule(statement, args, function);
+        }
+
+        private void AddLayoutRule(MarkupElement statement, Dictionary<string, string> args, RuleFunction function)
+        {
             if (function != null)
             {
                 Invalid(statement.NameSpan, "This Format function does not match its target. Use element with attributes or attribute and value, or statement with arguments.");

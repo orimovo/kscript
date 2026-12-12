@@ -280,12 +280,7 @@ namespace KScript.Language.Analysis
             // An import analysed whole is kept: each file that imports it reuses it until the import, or anything its
             // analysis looked at, changes. A kept entry is always whole, so an import reached through another uses it too.
             bool keep = natives == null && path != null;
-            if (keep && ImportExports.TryGetValue(path, out var known) && known.Catalog == catalog
-                && string.Equals(known.Text, text, StringComparison.Ordinal) && known.Inputs.Unchanged(files))
-            {
-                importCache[path] = known.Exports;
-                return known.Exports;
-            }
+            if (TryCachedImport(path, text, keep, out var exportsFromCache)) return exportsFromCache;
             // An outermost import works its exports out itself, so they are whole; one inside it takes what any other
             // branch of this analysis already worked out (cut cycles and all: that serves this analysis only).
             bool ownCache = nestedImportCache == null;
@@ -316,25 +311,7 @@ namespace KScript.Language.Analysis
                 // Scanning callers while their own imports are being resolved can cache incomplete method uses.
                 RecordingFileSystem inputs = keep ? new RecordingFileSystem(files, keepTexts: true) : null;
                 DocumentAnalysis other = AnalyzeFile(text, path, (IFileSystem)inputs ?? files, catalog);
-                Dictionary<string, ImportedName> exports = new Dictionary<string, ImportedName>(StringComparer.Ordinal);
-                // Top-level names live in the scope of the <kscript> element's content.
-                HashSet<Scope> topLevel = new HashSet<Scope>(other.RootScope.Children.Where(c => other.Markup.RootElements.Any(r => r.ContentSpan.Equals(c.Span)))) { other.RootScope };
-                foreach (Symbol s in other.Symbols.Where(s => s.SourcePath == null && s.DeclaringElement != null))
-                {
-                    if (s.Kind == SymbolKind.Function && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
-                    {
-                        // A parameter's type is named in that file: Status there, which the importing file may not import.
-                        var parameterTypes = s.Parameters.Where(p => p.Type != null)
-                            .Select(p => (p.Name, Type: other.RootScope.Lookup(TypeText.ItemOf(p.Type) ?? TypeText.WithoutOptional(p.Type).Trim(), int.MaxValue)))
-                            .Where(p => p.Type != null && TypeInference.IsTypeSymbol(p.Type))
-                            .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Type, StringComparer.Ordinal);
-                        exports.TryAdd(s.Name, new ImportedName(SymbolKind.Function, s.ReturnShape, s.EscapingErrors, parameterTypes));
-                    }
-                    else if ((s.Kind == SymbolKind.Constant || s.Kind == SymbolKind.Variable) && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
-                    {
-                        exports.TryAdd(s.Name, new ImportedName(s.Kind, s.Shape, Array.Empty<string>()));
-                    }
-                }
+                Dictionary<string, ImportedName> exports = CollectImportedNames(other);
                 importCache[path] = exports;
                 // An import analysed first is whole, and so is one reached through another when no cycle inside it was
                 // cut back to a file above it and it worked out its imports itself. Any other may miss names, so it
@@ -363,6 +340,43 @@ namespace KScript.Language.Analysis
             }
         }
 
+        private Dictionary<string, ImportedName> CollectImportedNames(DocumentAnalysis other)
+        {
+            Dictionary<string, ImportedName> exports = new Dictionary<string, ImportedName>(StringComparer.Ordinal);
+            // Top-level names live in the scope of the <kscript> element's content.
+            HashSet<Scope> topLevel = new HashSet<Scope>(other.RootScope.Children.Where(c => other.Markup.RootElements.Any(r => r.ContentSpan.Equals(c.Span)))) { other.RootScope };
+            foreach (Symbol s in other.Symbols.Where(s => s.SourcePath == null && s.DeclaringElement != null))
+            {
+                if (s.Kind == SymbolKind.Function && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
+                {
+                    // A parameter's type is named in that file: Status there, which the importing file may not import.
+                    var parameterTypes = s.Parameters.Where(p => p.Type != null)
+                        .Select(p => (p.Name, Type: other.RootScope.Lookup(TypeText.ItemOf(p.Type) ?? TypeText.WithoutOptional(p.Type).Trim(), int.MaxValue)))
+                        .Where(p => p.Type != null && TypeInference.IsTypeSymbol(p.Type))
+                        .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First().Type, StringComparer.Ordinal);
+                    exports.TryAdd(s.Name, new ImportedName(SymbolKind.Function, s.ReturnShape, s.EscapingErrors, parameterTypes));
+                }
+                else if ((s.Kind == SymbolKind.Constant || s.Kind == SymbolKind.Variable) && topLevel.Any(scope => scope.Symbols.Any(r => r.Symbol == s)))
+                {
+                    exports.TryAdd(s.Name, new ImportedName(s.Kind, s.Shape, Array.Empty<string>()));
+                }
+            }
+            return exports;
+        }
+
+        private bool TryCachedImport(string path, string text, bool keep, out Dictionary<string, ImportedName> exports)
+        {
+            if (keep && ImportExports.TryGetValue(path, out var known) && known.Catalog == catalog
+                && string.Equals(known.Text, text, StringComparison.Ordinal) && known.Inputs.Unchanged(files))
+            {
+                importCache[path] = known.Exports;
+                exports = known.Exports;
+                return true;
+            }
+            exports = null;
+            return false;
+        }
+
         /// <summary>After a &lt;fn&gt; is walked: works out what it returns from value="..." or its &lt;return&gt; elements.</summary>
         private void RecordReturnShape(MarkupElement fn, IReadOnlyList<TypeShape> typeFallbacks = null)
         {
@@ -374,6 +388,29 @@ namespace KScript.Language.Analysis
 
             string declared = fn.GetAttributeValue("returns")?.Trim();
             List<TypeShape> shapes = typeFallbacks?.ToList() ?? new List<TypeShape>();
+            CollectReturnShapes(fn, typeFallbacks, declared, shapes);
+
+            if (typeFallbacks == null && declared is { Length: > 0 } && !declared.EndsWith("?", StringComparison.Ordinal)
+                && declared is not ("any" or KType.Null or ComponentScript.Contract or ComponentScript.StyleContract)
+                && fn.GetAttributeValue("value") == null && fn.GetAttributeValue("signature") == null
+                && !BlockFunctions.GivesValue(fn))
+            {
+                // fn label(): string { echo 'x' }: the call gets null, which isn't the string it was promised.
+                Report(symbol.DeclarationSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
+                    $"{symbol.Name}() says it returns {declared}, but it never returns a value, so every call gets null. Return one: return ..., or write {declared}? if it may give nothing.");
+            }
+
+            TypeShape returned = declared is ComponentScript.Contract or ComponentScript.StyleContract ? new TypeShape(declared)
+                : (declared != null ? TypeNamed(declared, fn.Span.Start) : null) ?? Unify(shapes);
+            // A recursive function's own call gives nothing; keep what the last pass found rather than forgetting it.
+            if (typeFallbacks != null || returned.Type != KType.Any || symbol.ReturnShape.Type == KType.Any)
+            {
+                symbol.ReturnShape = returned;
+            }
+        }
+
+        private void CollectReturnShapes(MarkupElement fn, IReadOnlyList<TypeShape> typeFallbacks, string declared, List<TypeShape> shapes)
+        {
             foreach (ExpressionRegion region in result.Regions)
             {
                 if (region.Attribute?.Name != "value" || region.Parse?.Root == null)
@@ -406,24 +443,6 @@ namespace KScript.Language.Analysis
                     }
                     shapes.Add(shape);
                 }
-            }
-
-            if (typeFallbacks == null && declared is { Length: > 0 } && !declared.EndsWith("?", StringComparison.Ordinal)
-                && declared is not ("any" or KType.Null or ComponentScript.Contract or ComponentScript.StyleContract)
-                && fn.GetAttributeValue("value") == null && fn.GetAttributeValue("signature") == null
-                && !BlockFunctions.GivesValue(fn))
-            {
-                // fn label(): string { echo 'x' }: the call gets null, which isn't the string it was promised.
-                Report(symbol.DeclarationSpan, DiagnosticSeverity.Error, DiagnosticCodes.TypeMismatch,
-                    $"{symbol.Name}() says it returns {declared}, but it never returns a value, so every call gets null. Return one: return ..., or write {declared}? if it may give nothing.");
-            }
-
-            TypeShape returned = declared is ComponentScript.Contract or ComponentScript.StyleContract ? new TypeShape(declared)
-                : (declared != null ? TypeNamed(declared, fn.Span.Start) : null) ?? Unify(shapes);
-            // A recursive function's own call gives nothing; keep what the last pass found rather than forgetting it.
-            if (typeFallbacks != null || returned.Type != KType.Any || symbol.ReturnShape.Type == KType.Any)
-            {
-                symbol.ReturnShape = returned;
             }
         }
 
