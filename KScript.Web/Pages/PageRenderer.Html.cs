@@ -14,234 +14,56 @@ namespace KScript.Pages
 {
     public static partial class PageRenderer
     {
+        /// <summary>What rendering one HTML element works out from its attributes, and carries from one attribute to the next.</summary>
+        private sealed class HtmlElementContext
+        {
+            public HtmlElementContext(PageElement el, Scope scope, StringBuilder sb, RenderState state)
+            {
+                El = el;
+                Scope = scope;
+                Sb = sb;
+                State = state;
+                HasBinding = el.HasAttr("bind");
+                Option = el.Name == "option" && state.SelectedOptions != null;
+                InputType = el.Name == "input" ? Values.ToStr(el.Attr("type")).ToLowerInvariant() : null;
+                Choice = InputType is "checkbox" or "radio";
+                PasskeyButton = el.HasAttr("passkey");
+            }
+
+            public PageElement El { get; }
+            public Scope Scope { get; }
+            public StringBuilder Sb { get; }
+            public RenderState State { get; }
+            public bool HasBinding { get; }
+            public bool Option { get; }
+            public string InputType { get; }
+            public bool Choice { get; }
+            public bool PasskeyButton { get; }
+            /// <summary>The class names a class-if switched on, or null when the element has none.</summary>
+            public string SwitchedClasses { get; set; }
+            /// <summary>The value of the live state a bind attribute reads.</summary>
+            public object Bound { get; set; }
+            /// <summary>Whether a handler needs the page's local variables signed into the tag.</summary>
+            public bool HasHandler { get; set; }
+        }
+
         private static void RenderHtmlElement(PageElement el, Scope scope, StringBuilder sb, RenderState state)
         {
             sb.Append('<').Append(el.SourceName ?? el.Name);
-            object bound = null;
-            bool hasBinding = el.HasAttr("bind");
-            bool option = el.Name == "option" && state.SelectedOptions != null;
-            string inputType = el.Name == "input" ? Values.ToStr(el.Attr("type")).ToLowerInvariant() : null;
-            bool choice = inputType is "checkbox" or "radio";
-            bool passkeyButton = el.HasAttr("passkey");
-            if (passkeyButton)
+            var c = new HtmlElementContext(el, scope, sb, state);
+            if (c.PasskeyButton)
             {
                 if (el.Name != "button" || el.HasAttr("type") && !string.Equals(el.Attr("type"), "button", StringComparison.OrdinalIgnoreCase))
                     throw new PageException("Use passkey on a <button type=\"button\"> or leave out its type.");
                 if (!el.HasAttr("type")) sb.Append(" type=\"button\"");
             }
-            bool hasHandler = false;
-            string switchedClasses = el.Attr(ClassDirective.Attribute) is string classIf ? SwitchedClasses(classIf, scope, state) : null;
+            c.SwitchedClasses = el.Attr(ClassDirective.Attribute) is string classIf ? SwitchedClasses(classIf, scope, state) : null;
             foreach (var a in el.Attributes)
             {
-                if (a.Name == ClassDirective.Attribute)
-                {
-                    if (!el.HasAttr("class") && switchedClasses.Length > 0)
-                        sb.Append(" class=\"").Append(Values.HtmlEscape(switchedClasses)).Append('"');
-                    continue;
-                }
-                if (a.Name == "class" && switchedClasses != null)
-                {
-                    string own = a.Value == null ? string.Empty : Interpolate(a.Value, scope, state, EscapeMode.None);
-                    string joined = string.Join(" ", (own + " " + switchedClasses).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal));
-                    sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(Values.HtmlEscape(joined)).Append('"');
-                    continue;
-                }
-                if (a.Name == "passkey")
-                {
-                    string action = Values.ToStr(AttributeValue(a, scope, state));
-                    if (action is not ("login" or "register" or "signup")) throw new PageException("passkey must be login, register or signup.");
-                    sb.Append(" data-ks-passkey=\"").Append(action).Append('"');
-                    continue;
-                }
-                if (a.Name == "passkey-redirect" && passkeyButton)
-                {
-                    sb.Append(" data-ks-passkey-redirect=\"").Append(Values.HtmlEscape(Values.ToStr(AttributeValue(a, scope, state)))).Append('"');
-                    continue;
-                }
-                if (a.Name.StartsWith("on-", StringComparison.Ordinal))
-                {
-                    if (state.LiveScope == null || a.HandlerIndex < 0)
-                        throw new PageException($"{a.Name} only works inside a <live> block, e.g. <live id=\"counter\">…</live>.");
-                    sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(a.HandlerIndex).Append('"');
-                    AppendModifiers(sb, a, scope, state);
-                    if (state.ActionScope != null)
-                    {
-                        var locals = LocalVariables(scope, state.LiveScope);
-                        string proof = PageLive.Sign(locals, HandlerScope(state.ActionScope, a));
-                        if (state.Ctx.RouteProof == null) proof = FileLiveToken(proof);
-                        state.VisibleActions?.Add(proof);
-                        sb.Append(" data-ks-args-").Append(a.HandlerIndex).Append("=\"").Append(Values.HtmlEscape(proof)).Append('"');
-                    }
-                    else hasHandler = true;
-                    continue;
-                }
-                if (a.Name == "every" && el.HasAttr("on-tick"))
-                {
-                    // <span on-tick="..." every="200ms">: how often the tick handler runs. A plain number is seconds.
-                    double ms = Duration.Seconds(TryWholeExpression(a.Value ?? string.Empty, out string everyExpr, out _) ? Eval(everyExpr, scope, state) : a.Value, "every") * 1000;
-                    sb.Append(" data-ks-every=\"").Append(Values.ToStr(Math.Max(16, Math.Round(ms)))).Append('"');
-                    continue;
-                }
-                if (a.Name == "bind")
-                {
-                    if (state.LiveScope == null) throw new PageException("bind only works inside a <live> block.");
-                    BindDirective.Reading binding = BindDirective.Read(a.Value);
-                    if (binding.Problems.Count > 0) throw new PageException(binding.Problems[0].Message);
-                    string name = binding.Path;
-                    string[] path = name.Split('.');
-                    if (state.LockedFields?.Contains(path[0]) == true)
-                        throw new PageException($"State ${name} is locked. A browser input cannot bind to it.");
-                    if (state.BoundFields != null) state.BoundFields[name] = true;
-                    if (!TryBinding(state.LiveScope, path, out bound, out _))
-                        throw new PageException($"bind=\"{name}\": ${name} is not defined. Declare ${path[0]} as live state and define its bound fields.");
-                    sb.Append(" data-ks-bind=\"").Append(Values.HtmlEscape(name)).Append('"');
-                    if (inputType == "checkbox")
-                    {
-                        if (Values.Truthy(bound)) sb.Append(" checked");
-                    }
-                    else if (inputType == "radio")
-                    {
-                        if (bound != null && Values.ToStr(bound) == InputChoiceValue(el, scope, state)) sb.Append(" checked");
-                    }
-                    else if (el.Name != "textarea" && el.Name != "select")
-                    {
-                        sb.Append(" value=\"").Append(Values.HtmlEscape(Values.ToStr(bound))).Append('"');
-                    }
-                    if (!el.HasAttr("name")) sb.Append(" name=\"").Append(Values.HtmlEscape(name)).Append('"');
-                    if (binding.Word("on") is string on) sb.Append(" data-ks-bind-on=\"").Append(on).Append('"');
-                    if (binding.Get("debounce") is KScript.Syntax.ExprNode debounce)
-                    {
-                        double wait = Duration.Seconds(Eval(a.Value.Substring(debounce.Span.Start, debounce.Span.Length), scope, state), "debounce") * 1000;
-                        sb.Append(" data-ks-bind-debounce=\"").Append(Values.ToStr(Math.Max(0, Math.Round(wait)))).Append('"');
-                    }
-                    continue;
-                }
-                if (a.Name == "show")
-                {
-                    // @show($open): the tag stays in the page, hidden while the value is false.
-                    if (!Values.Truthy(Eval(a.Value ?? "false", scope, state)) && !el.HasAttr("hidden")) sb.Append(" hidden");
-                    continue;
-                }
-                if (a.Name == "live-disable" && !string.IsNullOrWhiteSpace(a.Value))
-                {
-                    // @live-disable(while: $saving): disabled while the condition holds, as well as while an action runs.
-                    if (state.LiveScope == null) throw new PageException("live-disable only works inside a <live> block.");
-                    (KScript.Syntax.Text.TextSpan? condition, string problem) = LiveAttributes.DisableCondition(a.Value);
-                    if (problem != null) throw new PageException(problem);
-                    sb.Append(" data-ks-live-disable");
-                    if (condition is { } span && Values.Truthy(Eval(a.Value.Substring(span.Start, span.Length), scope, state)) && !el.HasAttr("disabled")) sb.Append(" disabled");
-                    continue;
-                }
-                if (LiveAttributes.Retired.TryGetValue(a.Name, out string retired)) throw new PageException(retired);
-                if (a.Name == "live-upload")
-                {
-                    if (state.LiveScope == null || inputType != "file" || el.Attr("name") is not string field)
-                        throw new PageException("Use live-upload on a named file input inside a <live> block.");
-                    state.UploadFields?.Add(Interpolate(field, scope, state, EscapeMode.None));
-                    sb.Append(" data-ks-live-upload");
-                    continue;
-                }
-                if (a.Name == "sort-item")
-                {
-                    if (state.LiveScope == null) throw new PageException("sort-item only works inside a <live> block.");
-                    string key = Values.ToStr(AttributeValue(a, scope, state));
-                    if (string.IsNullOrEmpty(key)) throw new PageException("sort-item needs a nonempty item key.");
-                    sb.Append(" data-ks-sort-item=\"").Append(Values.HtmlEscape(key)).Append('"');
-                    if (!el.HasAttr("draggable")) sb.Append(" draggable=\"true\"");
-                    if (!el.HasAttr("tabindex")) sb.Append(" tabindex=\"0\"");
-                    continue;
-                }
-                if (a.Name == DragDirective.Attribute)
-                {
-                    if (state.LiveScope == null) throw new PageException("@drag only works in a live component or a <live> block.");
-                    sb.Append(" data-ks-drag=\"").Append(Values.HtmlEscape(DragOptions(a, scope, state))).Append('"');
-                    continue;
-                }
-                if (a.Name is "drop-files" or "drop-class")
-                {
-                    if (state.LiveScope == null) throw new PageException($"@{a.Name} only works in a live component or a <live> block.");
-                    string names = Values.ToStr(AttributeValue(a, scope, state)).Trim();
-                    if (names.Length == 0) throw new PageException(a.Name == "drop-files"
-                        ? "@drop-files needs the name of a live-upload input inside the element, such as @drop-files('upload')."
-                        : "@drop-class needs a class, such as @drop-class('file-over').");
-                    if (a.Name == "drop-class" && names.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(n => !ClassDirective.IsClassName(n)) is string bad)
-                        throw new PageException($"@drop-class: {bad} isn't a class name.");
-                    sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(Values.HtmlEscape(names)).Append('"');
-                    continue;
-                }
-                if (a.Name is "live-stream" or "live-portal" or "live-action" or "live-client")
-                {
-                    if (state.LiveScope == null) throw new PageException($"{a.Name} only works inside a <live> block.");
-                    if (a.Name == "live-portal" && el.Name != "template")
-                        throw new PageException("Use live-portal on a <template>.");
-                    if (a.Name == "live-action" && !el.HasAttr("on-action"))
-                        throw new PageException("A live-action name needs an on-action handler.");
-                    string directiveValue = Values.ToStr(AttributeValue(a, scope, state));
-                    if (string.IsNullOrWhiteSpace(directiveValue)) throw new PageException($"{a.Name} needs a value.");
-                    if (a.Name == "live-stream") state.StreamTargets?.Add(directiveValue);
-                    sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(Values.HtmlEscape(directiveValue)).Append('"');
-                    continue;
-                }
-                if (a.Name is "focus" or "autogrow" or PendingDirective.Attribute)
-                {
-                    if (state.LiveScope == null) throw new PageException($"@{a.Name} only works in a live component or a <live> block.");
-                    if (a.Name == "focus")
-                    {
-                        if (FocusCondition(a, scope, state)) sb.Append(" data-ks-focus");
-                    }
-                    else if (a.Name == "autogrow")
-                    {
-                        if (el.Name != "textarea") throw new PageException("Use @autogrow() on a textarea.");
-                        sb.Append(" data-ks-autogrow");
-                    }
-                    else AppendPending(a, scope, sb, state);
-                    continue;
-                }
-                if (a.Name.StartsWith("live-use-", StringComparison.Ordinal) && state.LiveScope == null)
-                    throw new PageException($"{a.Name} needs a live component or a <live> block.");
-                if (a.Name is "live-loading" or "live-offline" or "live-disable" or "live-key" or "live-replace"
-                    or "live-dirty" or "live-cloak" or "live-ignore" or "live-error")
-                {
-                    if (state.LiveScope == null) throw new PageException($"{a.Name} only works inside a <live> block.");
-                    sb.Append(" data-ks-").Append(a.Name);
-                    if (a.Name is "live-key" || a.Name == "live-dirty" && a.Value != null)
-                        sb.Append("=\"").Append(Values.HtmlEscape(Values.ToStr(AttributeValue(a, scope, state)))).Append('"');
-                    continue;
-                }
-                if (option && a.Name == "selected" || hasBinding && choice && a.Name == "checked" ||
-                    hasBinding && inputType != null && !choice && a.Name == "value") continue;
-                if (a.Value == null) { sb.Append(' ').Append(a.SourceName ?? a.Name); continue; }
-
-                // A value in an attribute the browser runs (onclick, srcdoc) could break out into code, however it is escaped.
-                if (a.Value.IndexOf('{') >= 0 && AttributeSafety.IsCodeAttribute(a.SourceName ?? a.Name))
-                    throw AttributeSafety.CodeAttributeError(a.SourceName ?? a.Name);
-                bool urlFromValue = AttributeSafety.IsUrlAttribute(a.SourceName ?? a.Name) && AttributeSafety.ValueStartsUrl(a.Value);
-                bool style = string.Equals(a.SourceName ?? a.Name, "style", StringComparison.OrdinalIgnoreCase);
-
-                if (TryWholeExpression(a.Value, out string expr, out bool raw))
-                {
-                    object v = Eval(expr, scope, state);
-                    if (v == null || v is bool b && !b) continue;
-                    if (v is bool) { sb.Append(' ').Append(a.SourceName ?? a.Name); continue; }
-                    string s = Values.ToStr(v);
-                    // {! } is the page's word that the value is safe as written, addresses included.
-                    if (urlFromValue && !raw) s = AttributeSafety.SafeUrl(s);
-                    // A style worked out whole is the page's own CSS, but it still can't load or run anything; {! } can.
-                    if (style && !raw && AttributeSafety.LoadsSomething(s)) continue;
-                    sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(raw ? s.Replace("\"", "&quot;") : Values.HtmlEscape(s)).Append('"');
-                    continue;
-                }
-
-                // A value between the page's own CSS (color: { $colour }) can't end the declaration and start its own,
-                // or load anything: one that tries is left out.
-                string value = style
-                    ? state.Ctx.Runtime.Interpolate(a.Value, scope, state.Module, part => AttributeSafety.IsSafeCssValue(part) ? Values.HtmlEscape(part) : string.Empty)
-                    : Interpolate(a.Value, scope, state, EscapeMode.Html);
-                if (urlFromValue) value = AttributeSafety.SafeUrl(value);
-                sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(value.Replace("\"", "&quot;")).Append('"');
+                if (!TryRenderDirective(c, a)) RenderPlainAttribute(c, a);
             }
 
-            if (hasHandler)
+            if (c.HasHandler)
             {
                 var locals = LocalVariables(scope, state.LiveScope);
                 if (locals.Count > 0) sb.Append(" data-ks-args=\"").Append(Values.HtmlEscape(PageLive.Sign(locals))).Append('"');
@@ -250,25 +72,325 @@ namespace KScript.Pages
             if ((el.HasAttr("live-loading") || el.HasAttr("live-offline") || el.HasAttr("live-dirty") || el.HasAttr("live-cloak") ||
                 el.HasAttr("live-error")) &&
                 !el.HasAttr("hidden")) sb.Append(" hidden");
-            if (option && state.SelectedOptions.Contains(OptionValue(el, scope, state))) sb.Append(" selected");
+            if (c.Option && state.SelectedOptions.Contains(OptionValue(el, scope, state))) sb.Append(" selected");
             if (el.Void) { sb.Append('>'); return; }
             sb.Append('>');
-            if (el.Name == "textarea" && hasBinding)
+            RenderHtmlContent(c);
+        }
+
+        /// <summary>An element's children and closing tag, with a bound textarea's text and a bound select's chosen options.</summary>
+        private static void RenderHtmlContent(HtmlElementContext c)
+        {
+            PageElement el = c.El;
+            RenderState state = c.State;
+            if (el.Name == "textarea" && c.HasBinding)
             {
-                sb.Append(Values.HtmlEscape(Values.ToStr(bound))).Append("</textarea>");
+                c.Sb.Append(Values.HtmlEscape(Values.ToStr(c.Bound))).Append("</textarea>");
                 return;
             }
             var childrenState = state;
-            if (el.Name == "select" && hasBinding)
+            if (el.Name == "select" && c.HasBinding)
             {
+                object bound = c.Bound;
                 childrenState = state.With();
                 childrenState.SelectedOptions = bound is List<object> values
                     ? values.Select(Values.ToStr).ToHashSet(StringComparer.Ordinal)
                     : bound == null ? new HashSet<string>(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal) { Values.ToStr(bound) };
             }
-            RenderNodes(el.Children, scope.Child(), sb, childrenState);
-            sb.Append("</").Append(el.SourceName ?? el.Name).Append('>');
-            if (passkeyButton) sb.Append("<span role=\"status\" data-ks-passkey-status></span>");
+            RenderNodes(el.Children, c.Scope.Child(), c.Sb, childrenState);
+            c.Sb.Append("</").Append(el.SourceName ?? el.Name).Append('>');
+            if (c.PasskeyButton) c.Sb.Append("<span role=\"status\" data-ks-passkey-status></span>");
+        }
+
+        /// <summary>Writes an attribute the page gives a meaning of its own (class-if, passkey, on-*, bind, live-*), or returns false for a plain one.</summary>
+        private static bool TryRenderDirective(HtmlElementContext c, PageAttribute a) =>
+            TryClassAttribute(c, a)
+            || TryPasskeyAttribute(c, a)
+            || TryHandlerAttribute(c, a)
+            || TryBindAttribute(c, a)
+            || TryVisibilityAttribute(c, a)
+            || TryUploadOrSortAttribute(c, a)
+            || TryDragAttribute(c, a)
+            || TryLiveValueAttribute(c, a)
+            || TryLiveBehaviourAttribute(c, a)
+            || TryLiveFlagAttribute(c, a);
+
+        private static bool TryClassAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name == ClassDirective.Attribute)
+            {
+                if (!c.El.HasAttr("class") && c.SwitchedClasses.Length > 0)
+                    c.Sb.Append(" class=\"").Append(Values.HtmlEscape(c.SwitchedClasses)).Append('"');
+                return true;
+            }
+            if (a.Name == "class" && c.SwitchedClasses != null)
+            {
+                string own = a.Value == null ? string.Empty : Interpolate(a.Value, c.Scope, c.State, EscapeMode.None);
+                string joined = string.Join(" ", (own + " " + c.SwitchedClasses).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal));
+                c.Sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(Values.HtmlEscape(joined)).Append('"');
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryPasskeyAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name == "passkey")
+            {
+                string action = Values.ToStr(AttributeValue(a, c.Scope, c.State));
+                if (action is not ("login" or "register" or "signup")) throw new PageException("passkey must be login, register or signup.");
+                c.Sb.Append(" data-ks-passkey=\"").Append(action).Append('"');
+                return true;
+            }
+            if (a.Name == "passkey-redirect" && c.PasskeyButton)
+            {
+                c.Sb.Append(" data-ks-passkey-redirect=\"").Append(Values.HtmlEscape(Values.ToStr(AttributeValue(a, c.Scope, c.State)))).Append('"');
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>on-click and the other handlers, and how often an on-tick handler runs.</summary>
+        private static bool TryHandlerAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            StringBuilder sb = c.Sb;
+            RenderState state = c.State;
+            if (a.Name.StartsWith("on-", StringComparison.Ordinal))
+            {
+                if (state.LiveScope == null || a.HandlerIndex < 0)
+                    throw new PageException($"{a.Name} only works inside a <live> block, e.g. <live id=\"counter\">…</live>.");
+                sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(a.HandlerIndex).Append('"');
+                AppendModifiers(sb, a, c.Scope, state);
+                if (state.ActionScope != null)
+                {
+                    var locals = LocalVariables(c.Scope, state.LiveScope);
+                    string proof = PageLive.Sign(locals, HandlerScope(state.ActionScope, a));
+                    if (state.Ctx.RouteProof == null) proof = FileLiveToken(proof);
+                    state.VisibleActions?.Add(proof);
+                    sb.Append(" data-ks-args-").Append(a.HandlerIndex).Append("=\"").Append(Values.HtmlEscape(proof)).Append('"');
+                }
+                else c.HasHandler = true;
+                return true;
+            }
+            if (a.Name == "every" && c.El.HasAttr("on-tick"))
+            {
+                // <span on-tick="..." every="200ms">: how often the tick handler runs. A plain number is seconds.
+                double ms = Duration.Seconds(TryWholeExpression(a.Value ?? string.Empty, out string everyExpr, out _) ? Eval(everyExpr, c.Scope, state) : a.Value, "every") * 1000;
+                sb.Append(" data-ks-every=\"").Append(Values.ToStr(Math.Max(16, Math.Round(ms)))).Append('"');
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryBindAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name != "bind") return false;
+            PageElement el = c.El;
+            StringBuilder sb = c.Sb;
+            RenderState state = c.State;
+            if (state.LiveScope == null) throw new PageException("bind only works inside a <live> block.");
+            BindDirective.Reading binding = BindDirective.Read(a.Value);
+            if (binding.Problems.Count > 0) throw new PageException(binding.Problems[0].Message);
+            string name = binding.Path;
+            string[] path = name.Split('.');
+            if (state.LockedFields?.Contains(path[0]) == true)
+                throw new PageException($"State ${name} is locked. A browser input cannot bind to it.");
+            if (state.BoundFields != null) state.BoundFields[name] = true;
+            bool found = TryBinding(state.LiveScope, path, out object bound, out _);
+            c.Bound = bound;
+            if (!found)
+                throw new PageException($"bind=\"{name}\": ${name} is not defined. Declare ${path[0]} as live state and define its bound fields.");
+            sb.Append(" data-ks-bind=\"").Append(Values.HtmlEscape(name)).Append('"');
+            if (c.InputType == "checkbox")
+            {
+                if (Values.Truthy(bound)) sb.Append(" checked");
+            }
+            else if (c.InputType == "radio")
+            {
+                if (bound != null && Values.ToStr(bound) == InputChoiceValue(el, c.Scope, state)) sb.Append(" checked");
+            }
+            else if (el.Name != "textarea" && el.Name != "select")
+            {
+                sb.Append(" value=\"").Append(Values.HtmlEscape(Values.ToStr(bound))).Append('"');
+            }
+            if (!el.HasAttr("name")) sb.Append(" name=\"").Append(Values.HtmlEscape(name)).Append('"');
+            if (binding.Word("on") is string on) sb.Append(" data-ks-bind-on=\"").Append(on).Append('"');
+            if (binding.Get("debounce") is KScript.Syntax.ExprNode debounce)
+            {
+                double wait = Duration.Seconds(Eval(a.Value.Substring(debounce.Span.Start, debounce.Span.Length), c.Scope, state), "debounce") * 1000;
+                sb.Append(" data-ks-bind-debounce=\"").Append(Values.ToStr(Math.Max(0, Math.Round(wait)))).Append('"');
+            }
+            return true;
+        }
+
+        /// <summary>@show and live-disable: attributes that hide or disable the tag while a condition holds.</summary>
+        private static bool TryVisibilityAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name == "show")
+            {
+                // @show($open): the tag stays in the page, hidden while the value is false.
+                if (!Values.Truthy(Eval(a.Value ?? "false", c.Scope, c.State)) && !c.El.HasAttr("hidden")) c.Sb.Append(" hidden");
+                return true;
+            }
+            if (a.Name == "live-disable" && !string.IsNullOrWhiteSpace(a.Value))
+            {
+                // @live-disable(while: $saving): disabled while the condition holds, as well as while an action runs.
+                if (c.State.LiveScope == null) throw new PageException("live-disable only works inside a <live> block.");
+                (KScript.Syntax.Text.TextSpan? condition, string problem) = LiveAttributes.DisableCondition(a.Value);
+                if (problem != null) throw new PageException(problem);
+                c.Sb.Append(" data-ks-live-disable");
+                if (condition is { } span && Values.Truthy(Eval(a.Value.Substring(span.Start, span.Length), c.Scope, c.State)) && !c.El.HasAttr("disabled")) c.Sb.Append(" disabled");
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryUploadOrSortAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (LiveAttributes.Retired.TryGetValue(a.Name, out string retired)) throw new PageException(retired);
+            RenderState state = c.State;
+            PageElement el = c.El;
+            if (a.Name == "live-upload")
+            {
+                if (state.LiveScope == null || c.InputType != "file" || el.Attr("name") is not string field)
+                    throw new PageException("Use live-upload on a named file input inside a <live> block.");
+                state.UploadFields?.Add(Interpolate(field, c.Scope, state, EscapeMode.None));
+                c.Sb.Append(" data-ks-live-upload");
+                return true;
+            }
+            if (a.Name == "sort-item")
+            {
+                if (state.LiveScope == null) throw new PageException("sort-item only works inside a <live> block.");
+                string key = Values.ToStr(AttributeValue(a, c.Scope, state));
+                if (string.IsNullOrEmpty(key)) throw new PageException("sort-item needs a nonempty item key.");
+                c.Sb.Append(" data-ks-sort-item=\"").Append(Values.HtmlEscape(key)).Append('"');
+                if (!el.HasAttr("draggable")) c.Sb.Append(" draggable=\"true\"");
+                if (!el.HasAttr("tabindex")) c.Sb.Append(" tabindex=\"0\"");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>@drag, @drop-files and @drop-class.</summary>
+        private static bool TryDragAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            RenderState state = c.State;
+            if (a.Name == DragDirective.Attribute)
+            {
+                if (state.LiveScope == null) throw new PageException("@drag only works in a live component or a <live> block.");
+                c.Sb.Append(" data-ks-drag=\"").Append(Values.HtmlEscape(DragOptions(a, c.Scope, state))).Append('"');
+                return true;
+            }
+            if (a.Name is "drop-files" or "drop-class")
+            {
+                if (state.LiveScope == null) throw new PageException($"@{a.Name} only works in a live component or a <live> block.");
+                string names = Values.ToStr(AttributeValue(a, c.Scope, state)).Trim();
+                if (names.Length == 0) throw new PageException(a.Name == "drop-files"
+                    ? "@drop-files needs the name of a live-upload input inside the element, such as @drop-files('upload')."
+                    : "@drop-class needs a class, such as @drop-class('file-over').");
+                if (a.Name == "drop-class" && names.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(n => !ClassDirective.IsClassName(n)) is string bad)
+                    throw new PageException($"@drop-class: {bad} isn't a class name.");
+                c.Sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(Values.HtmlEscape(names)).Append('"');
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>live-stream, live-portal, live-action and live-client: each carries a value the tag must have.</summary>
+        private static bool TryLiveValueAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name is not ("live-stream" or "live-portal" or "live-action" or "live-client")) return false;
+            RenderState state = c.State;
+            if (state.LiveScope == null) throw new PageException($"{a.Name} only works inside a <live> block.");
+            if (a.Name == "live-portal" && c.El.Name != "template")
+                throw new PageException("Use live-portal on a <template>.");
+            if (a.Name == "live-action" && !c.El.HasAttr("on-action"))
+                throw new PageException("A live-action name needs an on-action handler.");
+            string directiveValue = Values.ToStr(AttributeValue(a, c.Scope, state));
+            if (string.IsNullOrWhiteSpace(directiveValue)) throw new PageException($"{a.Name} needs a value.");
+            if (a.Name == "live-stream") state.StreamTargets?.Add(directiveValue);
+            c.Sb.Append(" data-ks-").Append(a.Name).Append("=\"").Append(Values.HtmlEscape(directiveValue)).Append('"');
+            return true;
+        }
+
+        /// <summary>@focus, @autogrow and the pending directive.</summary>
+        private static bool TryLiveBehaviourAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            if (a.Name is not ("focus" or "autogrow" or PendingDirective.Attribute)) return false;
+            if (c.State.LiveScope == null) throw new PageException($"@{a.Name} only works in a live component or a <live> block.");
+            if (a.Name == "focus")
+            {
+                if (FocusCondition(a, c.Scope, c.State)) c.Sb.Append(" data-ks-focus");
+            }
+            else if (a.Name == "autogrow")
+            {
+                if (c.El.Name != "textarea") throw new PageException("Use @autogrow() on a textarea.");
+                c.Sb.Append(" data-ks-autogrow");
+            }
+            else AppendPending(a, c.Scope, c.Sb, c.State);
+            return true;
+        }
+
+        /// <summary>The live-* attributes that are written as data-ks-* flags.</summary>
+        private static bool TryLiveFlagAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            RenderState state = c.State;
+            if (a.Name.StartsWith("live-use-", StringComparison.Ordinal) && state.LiveScope == null)
+                throw new PageException($"{a.Name} needs a live component or a <live> block.");
+            if (a.Name is not ("live-loading" or "live-offline" or "live-disable" or "live-key" or "live-replace"
+                or "live-dirty" or "live-cloak" or "live-ignore" or "live-error")) return false;
+            if (state.LiveScope == null) throw new PageException($"{a.Name} only works inside a <live> block.");
+            c.Sb.Append(" data-ks-").Append(a.Name);
+            if (a.Name is "live-key" || a.Name == "live-dirty" && a.Value != null)
+                c.Sb.Append("=\"").Append(Values.HtmlEscape(Values.ToStr(AttributeValue(a, c.Scope, state)))).Append('"');
+            return true;
+        }
+
+        /// <summary>An ordinary attribute: written as it is, a whole expression worked out, or its text interpolated.</summary>
+        private static void RenderPlainAttribute(HtmlElementContext c, PageAttribute a)
+        {
+            StringBuilder sb = c.Sb;
+            Scope scope = c.Scope;
+            RenderState state = c.State;
+            bool hasBinding = c.HasBinding;
+            if (c.Option && a.Name == "selected" || hasBinding && c.Choice && a.Name == "checked" ||
+                hasBinding && c.InputType != null && !c.Choice && a.Name == "value") return;
+            if (a.Value == null) { sb.Append(' ').Append(a.SourceName ?? a.Name); return; }
+
+            // A value in an attribute the browser runs (onclick, srcdoc) could break out into code, however it is escaped.
+            if (a.Value.IndexOf('{') >= 0 && AttributeSafety.IsCodeAttribute(a.SourceName ?? a.Name))
+                throw AttributeSafety.CodeAttributeError(a.SourceName ?? a.Name);
+            bool urlFromValue = AttributeSafety.IsUrlAttribute(a.SourceName ?? a.Name) && AttributeSafety.ValueStartsUrl(a.Value);
+            bool style = string.Equals(a.SourceName ?? a.Name, "style", StringComparison.OrdinalIgnoreCase);
+
+            if (TryWholeExpression(a.Value, out string expr, out bool raw))
+            {
+                RenderExpressionAttribute(c, a, expr, raw, urlFromValue, style);
+                return;
+            }
+
+            // A value between the page's own CSS (color: { $colour }) can't end the declaration and start its own,
+            // or load anything: one that tries is left out.
+            string value = style
+                ? state.Ctx.Runtime.Interpolate(a.Value, scope, state.Module, part => AttributeSafety.IsSafeCssValue(part) ? Values.HtmlEscape(part) : string.Empty)
+                : Interpolate(a.Value, scope, state, EscapeMode.Html);
+            if (urlFromValue) value = AttributeSafety.SafeUrl(value);
+            sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(value.Replace("\"", "&quot;")).Append('"');
+        }
+
+        /// <summary>An attribute whose value is one expression: left out when it is false or null, bare when true, else its text.</summary>
+        private static void RenderExpressionAttribute(HtmlElementContext c, PageAttribute a, string expr, bool raw, bool urlFromValue, bool style)
+        {
+            StringBuilder sb = c.Sb;
+            object v = Eval(expr, c.Scope, c.State);
+            if (v == null || v is bool b && !b) return;
+            if (v is bool) { sb.Append(' ').Append(a.SourceName ?? a.Name); return; }
+            string s = Values.ToStr(v);
+            // {! } is the page's word that the value is safe as written, addresses included.
+            if (urlFromValue && !raw) s = AttributeSafety.SafeUrl(s);
+            // A style worked out whole is the page's own CSS, but it still can't load or run anything; {! } can.
+            if (style && !raw && AttributeSafety.LoadsSomething(s)) return;
+            sb.Append(' ').Append(a.SourceName ?? a.Name).Append("=\"").Append(raw ? s.Replace("\"", "&quot;") : Values.HtmlEscape(s)).Append('"');
         }
 
         /// <summary>The binding with options (@bind($age, as: int)) of a control in a live block's template, or null.</summary>
