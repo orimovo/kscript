@@ -250,35 +250,7 @@ namespace KScript.Pages
             while (i < text.Length)
             {
                 char c = text[i];
-                if (markdown && KScript.Syntax.Markup.MarkdownCode.EndAt(text, i) is int codeEnd && codeEnd > i)
-                {
-                    FlushText();
-                    stack.Peek().Children.Add(new PageText { Text = text.Substring(i, codeEnd - i), Raw = true, Line = line });
-                    Advance(codeEnd);
-                    continue;
-                }
-
-                // A { expression } in text is kept whole, so '<' inside it (in a string, say) isn't read as a tag.
-                if (c == '{' && i + 1 < text.Length && text[i + 1] != '{')
-                {
-                    int close = TextExpressions.End(text, i + 1);
-                    if (close > 0)
-                    {
-                        if (textBuf.Length == 0) textLine = line;
-                        string chunk = text.Substring(i, close - i + 1);
-                        textBuf.Append(chunk);
-                        line += chunk.Count(ch => ch == '\n');
-                        i = close + 1;
-                        continue;
-                    }
-                }
-                if (c == '{' && i + 1 < text.Length && text[i + 1] == '{')
-                {
-                    if (textBuf.Length == 0) textLine = line;
-                    textBuf.Append("{{");
-                    i += 2;
-                    continue;
-                }
+                if (TryReadInlineCode(c)) continue;
 
                 if (c != '<')
                 {
@@ -289,7 +261,82 @@ namespace KScript.Pages
                     continue;
                 }
 
-                // Comments
+                if (TryReadSpecialTag()) continue;
+
+                // Opening tag
+                if (i + 1 < text.Length && IsNameStart(text[i + 1]))
+                {
+                    int startLine = line;
+                    int j = i + 1;
+                    while (j < text.Length && IsNameChar(text[j])) j++;
+                    string tagName = text.Substring(i + 1, j - i - 1);
+                    var el = new PageElement { Name = tagName.ToLowerInvariant(), SourceName = tagName, Line = startLine, Offset = i };
+
+                    // Attributes, or a shorthand head: <if $ready> means <if test="$ready">.
+                    bool closed = ReadTagAttributes(text, startLine, ref j, el);
+
+                    if (!closed)
+                    {
+                        // Not really a tag (e.g. "a <b" at the end of text): keep it as text.
+                        if (textBuf.Length == 0) textLine = line;
+                        textBuf.Append(c);
+                        i++;
+                        continue;
+                    }
+
+                    FlushText();
+                    Advance(j);
+                    CloseImpliedEnd(stack, el.Name);
+                    stack.Peek().Children.Add(el);
+
+                    if (FinishSpecialElement(el)) continue;
+
+                    stack.Push(el);
+                    continue;
+                }
+
+                // A '<' that doesn't start a tag, e.g. "a < b".
+                if (textBuf.Length == 0) textLine = line;
+                textBuf.Append(c);
+                i++;
+            }
+
+            FlushText();
+            WrapDirectives(root.Children);
+            DedentControlBodies(root.Children, null);
+            TidyWhitespace(root.Children);
+            return root.Children;
+
+            bool FinishSpecialElement(PageElement el)
+            {
+                if (VoidElements.Contains(el.Name) && !ControlElements.Contains(el.Name))
+                {
+                    el.Void = true;
+                    return true;
+                }
+                if (el.SelfClosing) return true;
+
+                if (RawTextElements.Contains(el.Name))
+                {
+                    string closeTag = "</" + el.Name;
+                    int end = text.IndexOf(closeTag, i, StringComparison.OrdinalIgnoreCase);
+                    if (end < 0) end = text.Length;
+                    if (end > i)
+                    {
+                        // A textarea's value can contain interpolations.
+                        el.Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = el.Name != "textarea", Line = line });
+                    }
+                    Advance(end);
+                    int gt = text.IndexOf('>', i);
+                    Advance(gt < 0 ? text.Length : gt + 1);
+                    return true;
+                }
+
+                return false;
+            }
+
+            bool TryReadSpecialTag()
+            {
                 if (string.CompareOrdinal(text, i, "<!--", 0, 4) == 0)
                 {
                     FlushText();
@@ -299,7 +346,7 @@ namespace KScript.Pages
                     if (string.CompareOrdinal(text, i, "<!---", 0, 5) != 0)
                         stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
                     Advance(end);
-                    continue;
+                    return true;
                 }
 
                 // Doctype, CDATA and processing instructions are copied through.
@@ -310,7 +357,7 @@ namespace KScript.Pages
                     end = end < 0 ? text.Length : end + 1;
                     stack.Peek().Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = true, Line = line });
                     Advance(end);
-                    continue;
+                    return true;
                 }
 
                 // Closing tag
@@ -330,142 +377,129 @@ namespace KScript.Pages
                         stack.Pop();
                     }
                     // A stray closing tag with nothing to close is dropped.
-                    continue;
+                    return true;
                 }
 
-                // Opening tag
-                if (i + 1 < text.Length && IsNameStart(text[i + 1]))
-                {
-                    int startLine = line;
-                    int j = i + 1;
-                    while (j < text.Length && IsNameChar(text[j])) j++;
-                    string tagName = text.Substring(i + 1, j - i - 1);
-                    var el = new PageElement { Name = tagName.ToLowerInvariant(), SourceName = tagName, Line = startLine, Offset = i };
-
-                    // Attributes, or a shorthand head: <if $ready> means <if test="$ready">.
-                    bool closed = false;
-                    string shorthand = KScript.Syntax.Markup.ShorthandCondition.AttributeFor(el.Name);
-                    KScript.Syntax.Markup.ShorthandCondition.Head head = default;
-                    bool scanned = shorthand != null && KScript.Syntax.Markup.ShorthandCondition.Scan(text, j, out head);
-                    if (scanned)
-                    {
-                        el.Attributes.Add(new PageAttribute { Name = shorthand, SourceName = shorthand, Value = text.Substring(head.Start, head.End - head.Start), Quote = '"' });
-                        el.SelfClosing = head.SelfClosing;
-                        closed = head.Closed;
-                        j = head.TagEnd;
-                    }
-                    while (!scanned && j < text.Length)
-                    {
-                        while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
-                        if (j >= text.Length) break;
-                        if (text[j] == '>') { j++; closed = true; break; }
-                        if (text[j] == '/' && j + 1 < text.Length && text[j + 1] == '>') { el.SelfClosing = true; j += 2; closed = true; break; }
-
-                        if (text[j] == '@' && LiveAttributeDirective.TryRead(text, j, out var directive))
-                        {
-                            if (directive.Error != null) throw new PageException($"Line {startLine}: {directive.Error}");
-                            AddAttribute(el, new PageAttribute
-                            {
-                                Name = directive.Name,
-                                SourceName = directive.Name,
-                                Value = directive.Value is TextSpan value ? text.Substring(value.Start, value.Length) : null,
-                                Quote = directive.Quote,
-                                IsDirective = true,
-                            });
-                            j = directive.End;
-                            continue;
-                        }
-
-                        int ns = j;
-                        while (j < text.Length && !char.IsWhiteSpace(text[j]) && text[j] != '=' && text[j] != '>' && !(text[j] == '/' && j + 1 < text.Length && text[j + 1] == '>')) j++;
-                        if (j == ns) { j++; continue; }
-                        string attrName = text.Substring(ns, j - ns);
-                        var attr = new PageAttribute { Name = attrName.ToLowerInvariant(), SourceName = attrName };
-                        while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
-                        if (j < text.Length && text[j] == '=')
-                        {
-                            j++;
-                            while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
-                            if (j < text.Length && (text[j] == '"' || text[j] == '\''))
-                            {
-                                char q = text[j];
-                                int close = text.IndexOf(q, j + 1);
-                                if (close < 0) throw new PageException($"Line {startLine}: unclosed {q} in attribute '{attr.Name}' of <{el.Name}>.");
-                                attr.Value = text.Substring(j + 1, close - j - 1);
-                                attr.Quote = q;
-                                j = close + 1;
-                            }
-                            else if (j < text.Length && text[j] == '{' && (j + 1 == text.Length || text[j + 1] != '{'))
-                            {
-                                int from = j + 1;
-                                if (from < text.Length && text[from] == '!') from++;
-                                KScript.Syntax.ExpressionParser.ParseEmbedded(text, from, out int end);
-                                if (end < 0) throw new PageException($"Line {startLine}: '{attr.Name}' is missing its closing brace.");
-                                attr.Value = text.Substring(j, end - j + 1);
-                                j = end + 1;
-                            }
-                            else
-                            {
-                                int vs = j;
-                                while (j < text.Length && !char.IsWhiteSpace(text[j]) && text[j] != '>') j++;
-                                attr.Value = text.Substring(vs, j - vs);
-                            }
-                        }
-                        AddAttribute(el, attr);
-                    }
-
-                    if (!closed)
-                    {
-                        // Not really a tag (e.g. "a <b" at the end of text): keep it as text.
-                        if (textBuf.Length == 0) textLine = line;
-                        textBuf.Append(c);
-                        i++;
-                        continue;
-                    }
-
-                    FlushText();
-                    Advance(j);
-                    CloseImpliedEnd(stack, el.Name);
-                    stack.Peek().Children.Add(el);
-
-                    if (VoidElements.Contains(el.Name) && !ControlElements.Contains(el.Name))
-                    {
-                        el.Void = true;
-                        continue;
-                    }
-                    if (el.SelfClosing) continue;
-
-                    if (RawTextElements.Contains(el.Name))
-                    {
-                        string closeTag = "</" + el.Name;
-                        int end = text.IndexOf(closeTag, i, StringComparison.OrdinalIgnoreCase);
-                        if (end < 0) end = text.Length;
-                        if (end > i)
-                        {
-                            // A textarea's value can contain interpolations.
-                            el.Children.Add(new PageText { Text = text.Substring(i, end - i), Raw = el.Name != "textarea", Line = line });
-                        }
-                        Advance(end);
-                        int gt = text.IndexOf('>', i);
-                        Advance(gt < 0 ? text.Length : gt + 1);
-                        continue;
-                    }
-
-                    stack.Push(el);
-                    continue;
-                }
-
-                // A '<' that doesn't start a tag, e.g. "a < b".
-                if (textBuf.Length == 0) textLine = line;
-                textBuf.Append(c);
-                i++;
+                return false;
             }
 
-            FlushText();
-            WrapDirectives(root.Children);
-            DedentControlBodies(root.Children, null);
-            TidyWhitespace(root.Children);
-            return root.Children;
+            bool TryReadInlineCode(char c)
+            {
+                if (markdown && KScript.Syntax.Markup.MarkdownCode.EndAt(text, i) is int codeEnd && codeEnd > i)
+                {
+                    FlushText();
+                    stack.Peek().Children.Add(new PageText { Text = text.Substring(i, codeEnd - i), Raw = true, Line = line });
+                    Advance(codeEnd);
+                    return true;
+                }
+
+                // A { expression } in text is kept whole, so '<' inside it (in a string, say) isn't read as a tag.
+                if (c == '{' && i + 1 < text.Length && text[i + 1] != '{')
+                {
+                    int close = TextExpressions.End(text, i + 1);
+                    if (close > 0)
+                    {
+                        if (textBuf.Length == 0) textLine = line;
+                        string chunk = text.Substring(i, close - i + 1);
+                        textBuf.Append(chunk);
+                        line += chunk.Count(ch => ch == '\n');
+                        i = close + 1;
+                        return true;
+                    }
+                }
+                if (c == '{' && i + 1 < text.Length && text[i + 1] == '{')
+                {
+                    if (textBuf.Length == 0) textLine = line;
+                    textBuf.Append("{{");
+                    i += 2;
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
+        private static bool ReadTagAttributes(string text, int startLine, ref int j, PageElement el)
+        {
+            string shorthand = KScript.Syntax.Markup.ShorthandCondition.AttributeFor(el.Name);
+            if (shorthand != null && KScript.Syntax.Markup.ShorthandCondition.Scan(text, j, out var head))
+            {
+                el.Attributes.Add(new PageAttribute { Name = shorthand, SourceName = shorthand, Value = text.Substring(head.Start, head.End - head.Start), Quote = '"' });
+                el.SelfClosing = head.SelfClosing;
+                j = head.TagEnd;
+                return head.Closed;
+            }
+
+            while (j < text.Length)
+            {
+                while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
+                if (j >= text.Length) break;
+                if (text[j] == '>') { j++; return true; }
+                if (text[j] == '/' && j + 1 < text.Length && text[j + 1] == '>') { el.SelfClosing = true; j += 2; return true; }
+
+                if (text[j] == '@' && LiveAttributeDirective.TryRead(text, j, out var directive))
+                {
+                    if (directive.Error != null) throw new PageException($"Line {startLine}: {directive.Error}");
+                    AddAttribute(el, new PageAttribute
+                    {
+                        Name = directive.Name,
+                        SourceName = directive.Name,
+                        Value = directive.Value is TextSpan value ? text.Substring(value.Start, value.Length) : null,
+                        Quote = directive.Quote,
+                        IsDirective = true,
+                    });
+                    j = directive.End;
+                    continue;
+                }
+
+                ReadAttribute(text, startLine, ref j, el);
+            }
+            return false;
+        }
+
+        private static void ReadAttribute(string text, int startLine, ref int j, PageElement el)
+        {
+            int ns = j;
+            while (j < text.Length && !char.IsWhiteSpace(text[j]) && text[j] != '=' && text[j] != '>' && !(text[j] == '/' && j + 1 < text.Length && text[j + 1] == '>')) j++;
+            if (j == ns) { j++; return; }
+            string attrName = text.Substring(ns, j - ns);
+            var attr = new PageAttribute { Name = attrName.ToLowerInvariant(), SourceName = attrName };
+            while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
+            if (j < text.Length && text[j] == '=')
+            {
+                j++;
+                ReadAttributeValue(text, startLine, ref j, el, attr);
+            }
+            AddAttribute(el, attr);
+        }
+
+        private static void ReadAttributeValue(string text, int startLine, ref int j, PageElement el, PageAttribute attr)
+        {
+            while (j < text.Length && char.IsWhiteSpace(text[j])) j++;
+            if (j < text.Length && (text[j] == '"' || text[j] == '\''))
+            {
+                char q = text[j];
+                int close = text.IndexOf(q, j + 1);
+                if (close < 0) throw new PageException($"Line {startLine}: unclosed {q} in attribute '{attr.Name}' of <{el.Name}>.");
+                attr.Value = text.Substring(j + 1, close - j - 1);
+                attr.Quote = q;
+                j = close + 1;
+            }
+            else if (j < text.Length && text[j] == '{' && (j + 1 == text.Length || text[j + 1] != '{'))
+            {
+                int from = j + 1;
+                if (from < text.Length && text[from] == '!') from++;
+                KScript.Syntax.ExpressionParser.ParseEmbedded(text, from, out int end);
+                if (end < 0) throw new PageException($"Line {startLine}: '{attr.Name}' is missing its closing brace.");
+                attr.Value = text.Substring(j, end - j + 1);
+                j = end + 1;
+            }
+            else
+            {
+                int vs = j;
+                while (j < text.Length && !char.IsWhiteSpace(text[j]) && text[j] != '>') j++;
+                attr.Value = text.Substring(vs, j - vs);
+            }
         }
 
         private static void AddAttribute(PageElement element, PageAttribute attribute)
@@ -592,6 +626,27 @@ namespace KScript.Pages
         {
             // Decide which control elements start on their own line before changing any text.
             var ownLine = new bool[nodes.Count];
+            MarkOwnLines(nodes, ownLine);
+
+            // Blank lines between control elements (a run of <let>s, say) produce no output.
+            TrimControlLines(nodes, ownLine);
+
+            for (int k = 0; k < nodes.Count; k++)
+            {
+                if (nodes[k] is not PageElement el) continue;
+                TidyWhitespace(el.Children);
+                if (!OwnLine(el.Name)) continue;
+
+                TrimChildEdges(el);
+
+                if (!ownLine[k]) continue;
+
+                TrimAdjacentText(nodes, ownLine, k);
+            }
+        }
+
+        private static void MarkOwnLines(List<PageNode> nodes, bool[] ownLine)
+        {
             for (int k = 0; k < nodes.Count; k++)
             {
                 if (nodes[k] is not PageElement e || !OwnLine(e.Name)) continue;
@@ -607,8 +662,10 @@ namespace KScript.Pages
                     ownLine[k] = false;
                 }
             }
+        }
 
-            // Blank lines between control elements (a run of <let>s, say) produce no output.
+        private static void TrimControlLines(List<PageNode> nodes, bool[] ownLine)
+        {
             bool IsControl(int k) => k >= 0 && k < nodes.Count && nodes[k] is PageElement ce && OwnLine(ce.Name);
             for (int k = 0; k < nodes.Count; k++)
             {
@@ -619,43 +676,40 @@ namespace KScript.Pages
                     if (IsControl(k + 1)) ownLine[k + 1] = true;
                 }
             }
+        }
 
-            for (int k = 0; k < nodes.Count; k++)
+        private static void TrimChildEdges(PageElement el)
+        {
+            if (el.Children.Count > 0 && el.Children[0] is PageText first && !first.Raw)
             {
-                if (nodes[k] is not PageElement el) continue;
-                TidyWhitespace(el.Children);
-                if (!OwnLine(el.Name)) continue;
+                int nl = first.Text.IndexOf('\n');
+                if (nl >= 0 && first.Text.Substring(0, nl).Trim().Length == 0)
+                    first.Text = first.Text.Substring(nl + 1);
+            }
+            if (el.Children.Count > 0 && el.Children[^1] is PageText last && !last.Raw)
+            {
+                int nl = last.Text.LastIndexOf('\n');
+                if (nl >= 0 && last.Text.Substring(nl + 1).Trim().Length == 0)
+                    last.Text = last.Text.Substring(0, nl + 1);
+            }
+        }
 
-                if (el.Children.Count > 0 && el.Children[0] is PageText first && !first.Raw)
+        private static void TrimAdjacentText(List<PageNode> nodes, bool[] ownLine, int k)
+        {
+            if (k > 0 && nodes[k - 1] is PageText before && !before.Raw)
+            {
+                int lastNl = before.Text.LastIndexOf('\n');
+                before.Text = before.Text.Substring(0, lastNl + 1);
+            }
+            if (k + 1 < nodes.Count && nodes[k + 1] is PageText after && !after.Raw)
+            {
+                string t = after.Text;
+                int nl = t.IndexOf('\n');
+                if (nl >= 0 && t.Substring(0, nl).Trim().Length == 0)
                 {
-                    int nl = first.Text.IndexOf('\n');
-                    if (nl >= 0 && first.Text.Substring(0, nl).Trim().Length == 0)
-                        first.Text = first.Text.Substring(nl + 1);
-                }
-                if (el.Children.Count > 0 && el.Children[^1] is PageText last && !last.Raw)
-                {
-                    int nl = last.Text.LastIndexOf('\n');
-                    if (nl >= 0 && last.Text.Substring(nl + 1).Trim().Length == 0)
-                        last.Text = last.Text.Substring(0, nl + 1);
-                }
-
-                if (!ownLine[k]) continue;
-
-                if (k > 0 && nodes[k - 1] is PageText before && !before.Raw)
-                {
-                    int lastNl = before.Text.LastIndexOf('\n');
-                    before.Text = before.Text.Substring(0, lastNl + 1);
-                }
-                if (k + 1 < nodes.Count && nodes[k + 1] is PageText after && !after.Raw)
-                {
-                    string t = after.Text;
-                    int nl = t.IndexOf('\n');
-                    if (nl >= 0 && t.Substring(0, nl).Trim().Length == 0)
-                    {
-                        after.Text = t.Substring(nl + 1);
-                        // The next control element on the following line is on its own line too.
-                        if (k + 2 < nodes.Count && after.Text.Trim().Length == 0 && nodes[k + 2] is PageElement) ownLine[k + 2] = ownLine[k + 2] || ControlElements.Contains(((PageElement)nodes[k + 2]).Name);
-                    }
+                    after.Text = t.Substring(nl + 1);
+                    // The next control element on the following line is on its own line too.
+                    if (k + 2 < nodes.Count && after.Text.Trim().Length == 0 && nodes[k + 2] is PageElement) ownLine[k + 2] = ownLine[k + 2] || ControlElements.Contains(((PageElement)nodes[k + 2]).Name);
                 }
             }
         }
