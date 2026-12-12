@@ -16,7 +16,7 @@ namespace KScript.Runtime
         {
             DivideByZeroException => new KScriptException("Division by zero.", ErrorTypes.Math, ex),
             InsufficientExecutionStackException => new KScriptException("The script went too deep (too much recursion).", ErrorTypes.Limit, ex),
-            OutOfMemoryException => new KScriptException("kscript ran out of memory.", ErrorTypes.Limit, ex),
+            OutOfMemoryException => MemoryGuard.Exhausted(ex),
             NullReferenceException => new KScriptException(Sentence("a value was missing (null) where one was needed"), ErrorReport.InternalType, ex),
             IndexOutOfRangeException => new KScriptException(Sentence("an index was past the end of a list"), ErrorReport.InternalType, ex),
 

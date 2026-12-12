@@ -19,10 +19,14 @@ namespace KScript.Pages
         public string ContentType { get; set; } = "text/html; charset=utf-8";
         public string Body { get; set; } = string.Empty;
         public byte[] BodyBytes { get; set; }
-        public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, string> headers;
+        private List<string> cookies;
+        internal bool HasHeaders => headers?.Count > 0;
+        internal bool HasCookies => cookies?.Count > 0;
+        public Dictionary<string, string> Headers => headers ??= new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Set-Cookie header values, each sent as a header of its own.</summary>
-        public List<string> Cookies { get; } = new List<string>();
+        public List<string> Cookies => cookies ??= new();
 
         /// <summary>For static files: the file to send instead of <see cref="Body"/>.</summary>
         public string FilePath { get; set; }
@@ -92,8 +96,10 @@ namespace KScript.Pages
         /// <summary>For a routed view, why its live blocks could not call back (in plain words), or null when they can.</summary>
         public Func<string> LiveUnavailable { get; set; }
         internal string EntryFile { get; set; }
-        internal List<string> LiveParents { get; } = new();
-        internal List<object> LiveEffects { get; } = new();
+        private List<string> parents;
+        internal List<string> LiveParents => parents ??= new();
+        private List<object> effects;
+        internal List<object> LiveEffects => effects ??= new();
         internal bool InLiveAction { get; set; }
         internal HashSet<string> LiveStreamTargets { get; set; }
         internal string LiveRedirect { get; set; }
@@ -101,7 +107,7 @@ namespace KScript.Pages
         internal bool SkipLiveRender { get; set; }
         internal bool ContainsModelForm;
         internal int LiveCounter;
-        internal Dictionary<(string File, int Line, int Offset, string Tag), int> LiveComponentOccurrences = new();
+        internal Dictionary<(string File, int Line, int Offset, string Tag), int> LiveComponentOccurrences;
         internal int IncludeDepth;
 
         // A model form contains this session's CSRF token and may contain private record values.
@@ -129,8 +135,8 @@ namespace KScript.Pages
         public object TakeRuntime()
         {
             if (runtime == null) return KeptRuntime;
-            if (Live != null || LiveCounter > 0 || ContainsModelForm || routeProof != null || InLiveAction || LiveEffects.Count > 0
-                || LiveParents.Count > 0 || LiveRedirect != null || LiveDownload != null) return null;
+            if (Live != null || LiveCounter > 0 || ContainsModelForm || routeProof != null || InLiveAction || effects?.Count > 0
+                || parents?.Count > 0 || LiveRedirect != null || LiveDownload != null) return null;
             return runtime;
         }
 
@@ -399,6 +405,7 @@ namespace KScript.Pages
             // Room for what the file made last time: the page is then written without growing the builder. The
             // thread's spare builder is taken when there is one (a component drawn inside this page makes its own),
             // as a new one was half of what drawing a page allocated.
+            MemoryGuard.Before((long)(state.Module?.RenderedLength ?? 0) * sizeof(char));
             StringBuilder sb = spareBuilder ?? new StringBuilder(Math.Max(16, state.Module?.RenderedLength ?? 0));
             spareBuilder = null;
             sb.EnsureCapacity(state.Module?.RenderedLength ?? 0);
@@ -427,6 +434,7 @@ namespace KScript.Pages
                     if (style != null) sb.Append(style.Text);
                     RenderNodes(nodes, scope, sb, state);
                 }
+                MemoryGuard.Before((long)sb.Length * sizeof(char));
                 if (state.Module != null) state.Module.RenderedLength = Math.Min(sb.Length + sb.Length / 8, 1 << 20);
                 return sb.ToString();
             }
@@ -510,6 +518,7 @@ namespace KScript.Pages
             if (component.LiveId != null) return component.LiveId;
 
             var site = (component.File, component.Line, component.Offset, component.Tag);
+            ctx.LiveComponentOccurrences ??= new();
             int occurrence = ctx.LiveComponentOccurrences.GetValueOrDefault(site) + 1;
             ctx.LiveComponentOccurrences[site] = occurrence;
             string identity = FormattableString.Invariant(
@@ -939,6 +948,7 @@ namespace KScript.Pages
                 }
                 for (int i = 0; i < plain.Count; i++)
                 {
+                    if ((i & 63) == 0) MemoryGuard.Before((long)sb.Length * sizeof(char));
                     var itemScope = scope.Child();
                     itemScope.Declare(name, plain[i]);
                     if (at != null) itemScope.Declare(at, (double)i);
@@ -951,6 +961,7 @@ namespace KScript.Pages
             int index = 0;
             foreach (var (item, key) in LoopItems(source, names.Length > 1))
             {
+                if ((index & 63) == 0) MemoryGuard.Before((long)sb.Length * sizeof(char));
                 var iter = scope.Child();
                 if (names.Length > 1 && key != null)
                 {
@@ -993,6 +1004,7 @@ namespace KScript.Pages
             {
                 for (int i = 0; i < plain.Count; i++)
                 {
+                    if ((i & 63) == 0) MemoryGuard.Before((long)sb.Length * sizeof(char));
                     bodyScope.Declare(name, plain[i]);
                     RenderPlan(body, bodyScope, sb, state, name, plain[i]);
                 }

@@ -36,6 +36,7 @@ internal sealed class RangeStrings(string[] parts, string prefix, int first, int
 
     internal List<object> Box()
     {
+        MemoryGuard.Before((long)count * IntPtr.Size);
         var result = new List<object>(count + (prefix == null ? 0 : 1));
         if (prefix != null) result.Add(prefix);
         Span<char> buffer = stackalloc char[128];
@@ -57,6 +58,7 @@ internal sealed class RangeStrings(string[] parts, string prefix, int first, int
             + (long)separator.Length * (count - (prefix == null ? 1 : 0));
         result = null;
         if (length > int.MaxValue) return false;
+        MemoryGuard.Before(length * sizeof(char));
         result = string.Create((int)length, (rows: this, separator), static (span, state) => state.rows.Write(span, state.separator));
         return true;
     }

@@ -17,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 using KScript.Output;
+using KScript.Runtime;
 
 namespace KScript.Pages
 {
@@ -84,6 +85,8 @@ namespace KScript.Pages
         /// <summary>The most bytes a request's body may be when it carries no files (http.body_limit).</summary>
         public long BodyLimit { get; set; } = PageServer.DefaultBodyLimit;
 
+        internal long RequestBudget { get; set; } = MemoryGuard.DefaultBudget;
+
         /// <summary>How long one request may run before it is stopped with a 503 (http.timeout); null for no limit.</summary>
         public TimeSpan? RequestTimeout { get; set; } = KScript.Projects.HttpSettings.DefaultTimeout;
 
@@ -124,7 +127,7 @@ namespace KScript.Pages
         /// </summary>
         internal void WriteHeaders(PageResult result, Microsoft.AspNetCore.Http.IHeaderDictionary target)
         {
-            if (Headers.Count == 0 && result.Headers.Count == 0)
+            if (Headers.Count == 0 && !result.HasHeaders)
             {
                 // Most responses: only the defaults, put by the server's own setters rather than looked up by name.
                 target.XContentTypeOptions = NoSniff;
@@ -504,7 +507,9 @@ namespace KScript.Pages
 
             using var errors = ServerErrors.For(site, log);
             ServeHttps redirect = site.Https?.Redirect == true ? site.Https : null;
-            var pipeline = new RequestPipeline(site, app, handler, types, redirect, reload, errors, log, batched, requests);
+            bool supervised = Environment.GetEnvironmentVariable(SiteSupervisor.Variable) is "1" or SiteSupervisor.Restarted;
+            using var memory = new ServerMemory(log, supervised ? app.Lifetime.StopApplication : null);
+            var pipeline = new RequestPipeline(site, app, handler, types, redirect, reload, errors, log, batched, requests, memory);
             app.Run(pipeline.DispatchAsync);
 
             string url = host == "localhost" ? $"http://localhost:{port}" : $"http://{host}:{port}";
@@ -522,13 +527,13 @@ namespace KScript.Pages
                 // Stopped (Ctrl+C) while the server was still starting: that is a normal stop, not an error.
             }
             await app.StopAsync();
-            return 0;
+            return memory.Recycling && !stop.IsCancellationRequested ? ExitCodes.Internal : ExitCodes.Ok;
         }
 
         // The delegate keeps these services for the lifetime of the server, shared by all requests.
         private sealed class RequestPipeline(PageSite site, WebApplication app, Func<HttpRequest, Task<PageResult>> handler,
             FileExtensionContentTypeProvider types, ServeHttps redirect, BrowserReload reload, ServerErrors errors,
-            TextWriter log, BatchedLog batched, CliOutput requests)
+            TextWriter log, BatchedLog batched, CliOutput requests, ServerMemory memory)
         {
             public Task DispatchAsync(HttpContext http)
             {
@@ -536,71 +541,103 @@ namespace KScript.Pages
                 if (http.Request.Path.Value == HealthPath)
                     return AnswerHealthAsync(http.Response);
                 if (redirect != null && TryRedirect(http, redirect)) return Task.CompletedTask;
+                if (!memory.Enter()) return memory.Reject(http);
                 return ProcessRequestAsync(http);
             }
 
             private async Task ProcessRequestAsync(HttpContext http)
             {
-                if (reload != null && await reload.TryHandleAsync(http, app.Lifetime.ApplicationStopping)) return;
-                var liveStream = LiveActionStream.Negotiate(http, site.ServerHeader);
-                string revision = reload?.Revision;
-                var started = DateTime.UtcNow;
-                var timings = KScript.Runtime.Timing.Timings.Recorder;
-                long timedFrom = timings != null ? KScript.Runtime.Timing.TimingRecorder.Now() : 0;
-                PageResult result;
-                // Everything that answers this request stops when its time runs out (http.timeout).
-                using var deadline = KScript.Runtime.RequestDeadline.Start(site.RequestTimeout, http.RequestAborted);
-                // ...and may call only public addresses, unless http.outbound.allow lists the host.
-                KScript.Runtime.OutboundPolicy.Use(site.Outbound);
+                bool serving = true;
                 try
                 {
-                    // The folder kscript serve started in may have been deleted or recreated since: go back to it.
-                    KScript.Runtime.WorkingFolder.CheckNowAndThen();
-                    result = (handler != null ? await handler(http.Request) : null) ?? await HandleAsync(site, http.Request, types);
-                }
-                catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception) when (deadline?.Expired == true)
-                {
-                    var late = new PageException(deadline.Message);
-                    result = TimedOut(deadline, !site.HideErrorDetails);
-                    result.Failure = late;
-                    LogFailure(log, http, late);
-                }
-                catch (Exception ex)
-                {
-                    result = ErrorPage(ex, !site.HideErrorDetails);
-                    LogFailure(log, http, ex);
-                }
+                    if (reload != null && await reload.TryHandleAsync(http, app.Lifetime.ApplicationStopping)) return;
+                    var liveStream = LiveActionStream.Negotiate(http, site.ServerHeader);
+                    string revision = reload?.Revision;
+                    var started = DateTime.UtcNow;
+                    var timings = KScript.Runtime.Timing.Timings.Recorder;
+                    long timedFrom = timings != null ? KScript.Runtime.Timing.TimingRecorder.Now() : 0;
+                    PageResult result;
+                    // Everything that answers this request stops when its time runs out (http.timeout).
+                    using var deadline = RequestDeadline.StartRequest(site.RequestTimeout, http.RequestAborted, site.RequestBudget);
+                    // ...and may call only public addresses, unless http.outbound.allow lists the host.
+                    KScript.Runtime.OutboundPolicy.Use(site.Outbound);
+                    try
+                    {
+                        // The folder kscript serve started in may have been deleted or recreated since: go back to it.
+                        KScript.Runtime.WorkingFolder.CheckNowAndThen();
+                        result = (handler != null ? await handler(http.Request) : null) ?? await HandleAsync(site, http.Request, types);
+                    }
+                    catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex) when (deadline.MemoryExceeded || ServerMemory.OutOfMemory(ex))
+                    {
+                        await memory.Reject(http, deadline, deadline.OutOfMemory || ServerMemory.OutOfMemory(ex));
+                        return;
+                    }
+                    catch (Exception) when (deadline.Expired)
+                    {
+                        var late = new PageException(deadline.Message);
+                        result = TimedOut(deadline, !site.HideErrorDetails);
+                        result.Failure = late;
+                        LogFailure(log, http, late);
+                    }
+                    catch (Exception ex)
+                    {
+                        result = ErrorPage(ex, !site.HideErrorDetails);
+                        LogFailure(log, http, ex);
+                    }
 
-                // A WebSocket the route accepted: the connection is the socket's now, without the request's time limit.
-                if (result.Takeover != null)
-                {
-                    deadline?.Dispose();
-                    if (requests != null) LogEnded(batched, requests, http.Request, (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
-                    try { await result.Takeover(http); }
-                    catch (OperationCanceledException) { }
-                    return;
+                    // Middleware and page rendering can turn a runtime failure into a PageResult.
+                    // Never try to render a custom error page under memory pressure.
+                    if (deadline.MemoryExceeded || deadline.Allocated > deadline.Budget || ServerMemory.OutOfMemory(result.Failure))
+                    {
+                        await memory.Reject(http, deadline, deadline.OutOfMemory || ServerMemory.OutOfMemory(result.Failure));
+                        return;
+                    }
+
+                    // A WebSocket the route accepted: the connection is the socket's now, without the request's time limit.
+                    if (result.Takeover != null)
+                    {
+                        deadline.Dispose();
+                        serving = false;
+                        memory.Leave();
+                        if (requests != null) LogEnded(batched, requests, http.Request, (long)Math.Round((DateTime.UtcNow - started).TotalMilliseconds), 101);
+                        try { await result.Takeover(http); }
+                        catch (OperationCanceledException) { }
+                        return;
+                    }
+
+                    result = ValidateResponse(site, log, http, liveStream, result);
+                    if (ReportFailure(site, http, errors, liveStream, result))
+                    {
+                        result = await ServerErrorPageAsync(site, http.Request, log) ?? result;
+                        if (deadline.MemoryExceeded)
+                        {
+                            await memory.Reject(http, deadline, deadline.OutOfMemory);
+                            return;
+                        }
+                    }
+
+                    try
+                    {
+                        if (liveStream?.Started == true) await liveStream.FinishAsync(result);
+                        else await WriteResponseAsync(site, http, result, revision);
+                    }
+                    catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { return; }
+
+                    // kscript serve --timings: each request is a span of its own, named by its method and path.
+                    timings?.Detached(KScript.Runtime.Timing.TimingKind.Request, $"{http.Request.Method} {http.Request.Path}",
+                        result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), timedFrom);
+
+                    LogRequest(http, batched, requests, started, result);
                 }
-
-                result = ValidateResponse(site, log, http, liveStream, result);
-                if (ReportFailure(site, http, errors, liveStream, result))
-                    result = await ServerErrorPageAsync(site, http.Request, log) ?? result;
-
-                try
+                catch (OutOfMemoryException)
                 {
-                    if (liveStream?.Started == true) await liveStream.FinishAsync(result);
-                    else await WriteResponseAsync(site, http, result, revision);
+                    await memory.Reject(http, exhausted: true);
                 }
-                catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { return; }
-
-                // kscript serve --timings: each request is a span of its own, named by its method and path.
-                timings?.Detached(KScript.Runtime.Timing.TimingKind.Request, $"{http.Request.Method} {http.Request.Path}",
-                    result.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), timedFrom);
-
-                LogRequest(http, batched, requests, started, result);
+                finally { if (serving) memory.Leave(); }
             }
         }
 
@@ -639,7 +676,8 @@ namespace KScript.Pages
             http.Response.StatusCode = result.Status;
             if (site.ServerHeader != null) http.Response.Headers.Server = site.ServerHeader;
             site.WriteHeaders(result, http.Response.Headers);
-            foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
+            if (result.HasCookies)
+                foreach (string cookie in result.Cookies) http.Response.Headers.Append("Set-Cookie", cookie);
             if (result.Status == 304 || (result.Status >= 300 && result.Status < 400 && result.Body.Length == 0 && result.BodyBytes == null))
                 return default;
 
@@ -1038,13 +1076,17 @@ namespace KScript.Pages
         {
             if (result.Status < 100 || result.Status > 999)
                 return $"{result.Status} isn't an HTTP status. Use a status from 100 to 999, such as 200, 302 or 404.";
-            if (result.Headers.TryGetValue("Location", out string location) && location != null && !location.Any(char.IsControl))
-                result.Headers["Location"] = EncodeNonAscii(location);
-            foreach (var header in result.Headers)
-                if (HeaderProblem(header.Key, header.Value) is string problem) return problem;
+            if (result.HasHeaders)
+            {
+                if (result.Headers.TryGetValue("Location", out string location) && location != null && !location.Any(char.IsControl))
+                    result.Headers["Location"] = EncodeNonAscii(location);
+                foreach (var header in result.Headers)
+                    if (HeaderProblem(header.Key, header.Value) is string problem) return problem;
+            }
             if (HeaderProblem("Content-Type", result.ContentType) is string type) return type;
-            foreach (string cookie in result.Cookies)
-                if (HeaderProblem("Set-Cookie", cookie) is string problem) return problem;
+            if (result.HasCookies)
+                foreach (string cookie in result.Cookies)
+                    if (HeaderProblem("Set-Cookie", cookie) is string problem) return problem;
             return null;
         }
 
@@ -1159,8 +1201,11 @@ namespace KScript.Pages
             while ((read = await request.Body.ReadAsync(buffer, request.HttpContext.RequestAborted)) > 0)
             {
                 if (bytes.Length + read > limit) throw new BadHttpRequestException("The request is too large.", 413);
+                if (bytes.Length + read > bytes.Capacity)
+                    MemoryGuard.Before(Math.Max(2L * bytes.Capacity, bytes.Length + read));
                 bytes.Write(buffer, 0, read);
             }
+            MemoryGuard.Before(bytes.Length * sizeof(char));
             using var reader = new StreamReader(new MemoryStream(bytes.GetBuffer(), 0, (int)bytes.Length), Encoding.UTF8);
             return await reader.ReadToEndAsync();
         }
@@ -1188,6 +1233,7 @@ namespace KScript.Pages
                 if (string.IsNullOrEmpty(file.Name)) return null;
                 // A file input left empty still sends a part with no name and no bytes: it isn't an upload.
                 if (file.Length == 0 && string.IsNullOrEmpty(file.FileName)) continue;
+                MemoryGuard.Before(file.Length);
                 var bytes = new byte[(int)file.Length];
                 using (Stream content = file.OpenReadStream())
                     await content.ReadExactlyAsync(bytes, request.HttpContext.RequestAborted);

@@ -1560,11 +1560,16 @@ namespace KScript.Runtime
         private long memoryFrom, memoryLookAt;
 
         /// <summary>
-        /// For an interpreter answering a request: every <see cref="MemoryGuard.Every"/> bytes the thread allocates, it
-        /// stops the request if the server is nearly out of memory (see <see cref="MemoryGuard"/>).
+        /// All interpreters answering one HTTP request share its allocation budget. Embedded
+        /// short-lived interpreters outside the HTTP pipeline still check for pressure.
         /// </summary>
         private void WatchMemory()
         {
+            if (RequestDeadline.Current is { } request)
+            {
+                request.CheckAllocation(0);
+                return;
+            }
             long allocated = GC.GetAllocatedBytesForCurrentThread();
             if (allocated < memoryLookAt) return;
             if (memoryLookAt == 0 || allocated < memoryFrom)

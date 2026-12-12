@@ -1263,6 +1263,7 @@ namespace KScript.Runtime
             // Each number is worked out from the start, so a step such as 0.1 doesn't drift past the end.
             double count = NumberRange.CountOf(start, end, step, range.Inclusive);
             if (double.IsNaN(count) || count > 10_000_000) throw Fail(range, ctx, "The range is too large (more than 10 million numbers).", ErrorTypes.Limit);
+            MemoryGuard.Before((long)count * 32); // reference and boxed number
             var list = new List<object>((int)Math.Ceiling(Math.Max(0, count)));
             if (step is 1 or -1 && count >= 1 && start == Math.Floor(start) && !(start == 0 && double.IsNegative(start))
                 && Math.Min(start, start + (count - 1) * step) >= Boxes.Low && Math.Max(start, start + (count - 1) * step) < Boxes.High)
@@ -1482,7 +1483,11 @@ namespace KScript.Runtime
             if (a is List<object> la && b is List<object> lb)
             {
                 if ((long)la.Count + lb.Count > MaxJoinedItems) throw Fail(node, ctx, $"Joining these lists would make one of more than {MaxJoinedItems} items{Where(node, ctx)}.", ErrorTypes.Limit);
-                return la.Concat(lb).ToList();
+                MemoryGuard.Before(((long)la.Count + lb.Count) * IntPtr.Size);
+                var combined = new List<object>(la.Count + lb.Count);
+                combined.AddRange(la);
+                combined.AddRange(lb);
+                return combined;
             }
             // $mine + $yours: every item of both sets, each once. The right side may be a list.
             if (a is SetValue union) return SetValue.ItemsOf(b) is IEnumerable<object> added ? union.AddAll(added)
@@ -1508,7 +1513,7 @@ namespace KScript.Runtime
                 string left = Values.ToStr(a), right = Values.ToStr(b);
                 // As for '*' and ->repeat(): a few doublings must not fill the memory of a server.
                 if ((long)left.Length + right.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Joining this text would make it longer than {MaxRepeatedLength} characters{Where(node, ctx)}.", ErrorTypes.Limit);
-                return left + right;
+                return Values.Join(left, right);
             }
             // A duration moved the date already (the duration type's operators); nothing else does.
             if (a is DateTime && b is not string) throw Fail(node, ctx, DateMove(b), ErrorTypes.Type);
@@ -1534,7 +1539,7 @@ namespace KScript.Runtime
             if (a is string rs && b is double times)
             {
                 if (times * rs.Length > MaxRepeatedLength) throw Fail(node, ctx, $"Repeating the text {Values.FormatNumber(times)} times would make it too long.", ErrorTypes.Limit);
-                return double.IsNaN(times) || times < 1 ? string.Empty : string.Concat(Enumerable.Repeat(rs, (int)times));
+                return double.IsNaN(times) || times < 1 ? string.Empty : Values.Repeat(rs, (int)times);
             }
             return WholeNumbers.Apply("*", a, b, $"'*'{Where(node, ctx)}");
         }

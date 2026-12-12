@@ -21,7 +21,9 @@ namespace KScript.Http
         public string Body { get; set; }
         public byte[] BodyBytes { get; init; }
         public string ContentType { get; set; }
-        public ScriptMap Headers { get; } = new ScriptMap(StringComparer.OrdinalIgnoreCase);
+        private ScriptMap headers;
+        internal bool HasHeaders => headers?.Count > 0;
+        public ScriptMap Headers => headers ??= new ScriptMap(StringComparer.OrdinalIgnoreCase);
 
         public string TypeName => KType.HttpResponse;
 
