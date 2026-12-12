@@ -256,65 +256,83 @@ namespace KScript.Docs.Translation
                     m = Markup.Match(data, next);
                     continue;
                 }
-                if (!leadingSlash)
+                ReadOpeningTag(comments, blockText, ref current, stack, ref lastText, data, dataEnd, ref leadingSlash, tagName, attributes, closingSlash, tagEnd, ref next);
+                current = ReadClosingTag(current, stack, leadingSlash, tagName, closingSlash);
+                m = next >= data.Length ? Match.Empty : Markup.Match(data, next);
+            }
+            // Elements left open: an element directly inside one of the same name gives its children to the
+            // grandparent; any other gives them to its parent.
+            CloseRemainingTags(stack);
+            return root;
+        }
+
+        private static HtmlElement ReadClosingTag(HtmlElement current, List<HtmlElement> stack, bool leadingSlash, string tagName, bool closingSlash)
+        {
+            if (leadingSlash || closingSlash || (tagName.Length > 0 && new HtmlElement(tagName, null, false).IsVoid))
+            {
+                while (true)
                 {
-                    if (!closingSlash && In(ClosedByOpening, current.Name, tagName))
+                    if (current.Name == tagName)
                     {
                         stack.RemoveAt(stack.Count - 1);
                         current = stack[^1];
+                        break;
                     }
-                    var element = new HtmlElement(tagName, attributes.Length > 0 ? attributes.Substring(1) : string.Empty, comments);
-                    Append(current, element);
-                    current = element;
-                    stack.Add(current);
-                    if (blockText.Contains(tagName, StringComparer.OrdinalIgnoreCase))
+                    if (current.Name != null && In(ClosedByClosing, current.Name, tagName))
                     {
-                        string close = $"</{tagName}>";
-                        int closeIndex = data.IndexOf(close, tagEnd, StringComparison.Ordinal);
-                        int textEnd = closeIndex == -1 ? dataEnd : closeIndex;
-                        string text = data.Substring(tagEnd, textEnd - tagEnd);
-                        if (text.Length > 0 && Regex.IsMatch(text, @"\S")) Append(current, new HtmlText(text));
-                        if (closeIndex == -1) { lastText = data.Length + 1; next = data.Length; }
-                        else
-                        {
-                            lastText = next = closeIndex + close.Length;
-                            leadingSlash = true;
-                        }
+                        stack.RemoveAt(stack.Count - 1);
+                        current = stack[^1];
+                        continue;
                     }
-                }
-                if (leadingSlash || closingSlash || (tagName.Length > 0 && new HtmlElement(tagName, null, false).IsVoid))
-                {
-                    while (true)
+                    if (current.LowerName == "p" && stack.Count > 1)
                     {
-                        if (current.Name == tagName)
-                        {
-                            stack.RemoveAt(stack.Count - 1);
-                            current = stack[^1];
-                            break;
-                        }
-                        if (current.Name != null && In(ClosedByClosing, current.Name, tagName))
+                        HtmlElement container = stack[^2];
+                        if (container.Name != null && container.LowerName == tagName.ToLowerInvariant() && !PExceptions.Contains(tagName.ToLowerInvariant()))
                         {
                             stack.RemoveAt(stack.Count - 1);
                             current = stack[^1];
                             continue;
                         }
-                        if (current.LowerName == "p" && stack.Count > 1)
-                        {
-                            HtmlElement container = stack[^2];
-                            if (container.Name != null && container.LowerName == tagName.ToLowerInvariant() && !PExceptions.Contains(tagName.ToLowerInvariant()))
-                            {
-                                stack.RemoveAt(stack.Count - 1);
-                                current = stack[^1];
-                                continue;
-                            }
-                        }
-                        break;
+                    }
+                    break;
+                }
+            }
+
+            return current;
+        }
+
+        private static void ReadOpeningTag(bool comments, string[] blockText, ref HtmlElement current, List<HtmlElement> stack, ref int lastText, string data, int dataEnd, ref bool leadingSlash, string tagName, string attributes, bool closingSlash, int tagEnd, ref int next)
+        {
+            if (!leadingSlash)
+            {
+                if (!closingSlash && In(ClosedByOpening, current.Name, tagName))
+                {
+                    stack.RemoveAt(stack.Count - 1);
+                    current = stack[^1];
+                }
+                var element = new HtmlElement(tagName, attributes.Length > 0 ? attributes.Substring(1) : string.Empty, comments);
+                Append(current, element);
+                current = element;
+                stack.Add(current);
+                if (blockText.Contains(tagName, StringComparer.OrdinalIgnoreCase))
+                {
+                    string close = $"</{tagName}>";
+                    int closeIndex = data.IndexOf(close, tagEnd, StringComparison.Ordinal);
+                    int textEnd = closeIndex == -1 ? dataEnd : closeIndex;
+                    string text = data.Substring(tagEnd, textEnd - tagEnd);
+                    if (text.Length > 0 && Regex.IsMatch(text, @"\S")) Append(current, new HtmlText(text));
+                    if (closeIndex == -1) { lastText = data.Length + 1; next = data.Length; }
+                    else
+                    {
+                        lastText = next = closeIndex + close.Length;
+                        leadingSlash = true;
                     }
                 }
-                m = next >= data.Length ? Match.Empty : Markup.Match(data, next);
             }
-            // Elements left open: an element directly inside one of the same name gives its children to the
-            // grandparent; any other gives them to its parent.
+        }
+
+        private static void CloseRemainingTags(List<HtmlElement> stack)
+        {
             while (stack.Count > 1)
             {
                 HtmlElement last = stack[^1];
@@ -333,7 +351,6 @@ namespace KScript.Docs.Translation
                     foreach (HtmlNode c in last.Children.ToList()) Append(before, c);
                 }
             }
-            return root;
         }
 
         private static void Append(HtmlElement parent, HtmlNode node)
