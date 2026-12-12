@@ -11,6 +11,29 @@ namespace KScript.Tests;
 /// <summary>Signed links, encryption with the app's secret, rate limits, cache locks and the session's one-shot reads.</summary>
 public sealed class SecurityTests : IDisposable
 {
+    [Fact]
+    public void App_key_readers_get_independent_copies()
+    {
+        byte[] first = AppSecret.Key;
+        byte[] second = AppSecret.Key;
+        Assert.NotSame(first, second);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Signatures_accept_either_hex_case_and_require_the_right_purpose_and_message()
+    {
+        const string message = "test-marker";
+        string signature = AppSecret.Sign("link", message);
+        Assert.True(AppSecret.Verify("link", message, signature.ToUpperInvariant()));
+        Assert.False(AppSecret.Verify("other", message, signature));
+        Assert.False(AppSecret.Verify("link", "changed", signature));
+        Assert.False(AppSecret.Verify("link", message, null));
+        Assert.False(AppSecret.Verify("link", message, signature[..^1]));
+        Assert.False(AppSecret.Verify("link", message, signature + "0"));
+        Assert.False(AppSecret.Verify("link", message, "g" + signature[1..]));
+    }
+
     private readonly TempSite site = new TempSite(
         ("c.kscript", """
             import KScript.Http
