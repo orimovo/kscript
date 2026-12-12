@@ -456,42 +456,7 @@ namespace KScript.Documents.Pdf
 
             // Column widths: relative widths across the text, or sized to the content.
             var widths = new double[columns];
-            if (t.Widths.Count > 0)
-            {
-                double total = Enumerable.Range(0, columns).Sum(c => c < t.Widths.Count ? t.Widths[c] : 1);
-                for (int c = 0; c < columns; c++) widths[c] = f.Width * (c < t.Widths.Count ? t.Widths[c] : 1) / total;
-            }
-            else
-            {
-                var natural = new double[columns];
-                var min = new double[columns];
-                for (int r = 0; r < t.Rows.Count; r++)
-                {
-                    int c = 0;
-                    for (int k = 0; k < t.Rows[r].Cells.Count; k++)
-                    {
-                        int span = Math.Max(1, t.Rows[r].Cells[k].Span);
-                        if (span == 1 && c < columns)
-                        {
-                            natural[c] = Math.Max(natural[c], flows[r][k].NaturalWidth + 2 * padX);
-                            min[c] = Math.Max(min[c], flows[r][k].MinWidth + 2 * padX);
-                        }
-                        c += span;
-                    }
-                }
-                double sum = natural.Sum();
-                if (sum <= f.Width)
-                {
-                    natural.CopyTo(widths, 0);
-                }
-                else
-                {
-                    double minSum = min.Sum();
-                    double spare = Math.Max(0, f.Width - minSum);
-                    double flexible = natural.Zip(min, (n, m) => n - m).Sum();
-                    for (int c = 0; c < columns; c++) widths[c] = min[c] + (flexible > 0 ? spare * (natural[c] - min[c]) / flexible : spare / columns);
-                }
-            }
+            MeasureColumnWidths(t, f, columns, padX, flows, widths);
             double tableWidth = widths.Sum();
             double x0 = f.X + Math.Max(0, (f.Width - tableWidth) / 2);
 
@@ -593,6 +558,46 @@ namespace KScript.Documents.Pdf
             else if (t.Rules == TableRules.Grid) HLine(y, thin);
             y += Lead * 0.6;
             indentNext = false;
+        }
+
+        private static void MeasureColumnWidths(Table t, Frame f, int columns, double padX, List<List<TextFlow>> flows, double[] widths)
+        {
+            if (t.Widths.Count > 0)
+            {
+                double total = Enumerable.Range(0, columns).Sum(c => c < t.Widths.Count ? t.Widths[c] : 1);
+                for (int c = 0; c < columns; c++) widths[c] = f.Width * (c < t.Widths.Count ? t.Widths[c] : 1) / total;
+            }
+            else
+            {
+                var natural = new double[columns];
+                var min = new double[columns];
+                for (int r = 0; r < t.Rows.Count; r++)
+                {
+                    int c = 0;
+                    for (int k = 0; k < t.Rows[r].Cells.Count; k++)
+                    {
+                        int span = Math.Max(1, t.Rows[r].Cells[k].Span);
+                        if (span == 1 && c < columns)
+                        {
+                            natural[c] = Math.Max(natural[c], flows[r][k].NaturalWidth + 2 * padX);
+                            min[c] = Math.Max(min[c], flows[r][k].MinWidth + 2 * padX);
+                        }
+                        c += span;
+                    }
+                }
+                double sum = natural.Sum();
+                if (sum <= f.Width)
+                {
+                    natural.CopyTo(widths, 0);
+                }
+                else
+                {
+                    double minSum = min.Sum();
+                    double spare = Math.Max(0, f.Width - minSum);
+                    double flexible = natural.Zip(min, (n, m) => n - m).Sum();
+                    for (int c = 0; c < columns; c++) widths[c] = min[c] + (flexible > 0 ? spare * (natural[c] - min[c]) / flexible : spare / columns);
+                }
+            }
         }
 
         // ---- title, contents and references --------------------------------------------------------------------

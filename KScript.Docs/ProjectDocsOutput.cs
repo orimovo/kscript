@@ -68,31 +68,10 @@ namespace KScript.Docs
             sb.Append("The docs of this project's own code, written by kscript from its scripts and kept up to date by `kscript watch`, `kscript serve` and saving in the editor. Don't edit it: change the `///` doc comments in the scripts instead. `kscript serve --with-docs` shows the same as a page, next to the KScript docs.\n\n");
 
             sb.Append("## How code is written here\n\n");
-            ProjectConfig project = guide.Project;
-            sb.Append($"- New scripts, routes and tests are `{(guide.Format == "xml" ? ".ks.xml" : ".kscript")}` files.\n");
-            if (project != null)
-            {
-                sb.Append($"- Standard: {string.Join(", ", project.Standard.Select(s => $"`{s}`"))}.\n");
-                if (project.Lint.Rules.Count > 0)
-                    sb.Append($"- Lint rules: {string.Join(", ", project.Lint.Rules.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"`{r.Key}` {r.Value}"))}.\n");
-                if (project.Packages.Count > 0)
-                    sb.Append($"- Every script can use {string.Join(", ", project.Packages.Select(p => $"`{p}`"))} without importing it.\n");
-                string[] kinds = { "routes", "controllers", "lib", "types", "views", "components", "tests" };
-                sb.Append($"- Folders: {string.Join(", ", kinds.Select(k => $"{k} in `{project.PathFor(k)}/`"))}.\n");
-            }
+            AppendProjectSettings(guide, sb);
             sb.Append('\n');
 
-            if (guide.RoutesError != null)
-            {
-                sb.Append($"## Routes\n\nThe routes couldn't be read: {guide.RoutesError}\n\n");
-            }
-            else if (guide.Routes.Count > 0)
-            {
-                sb.Append("## Routes\n\n| Method | Path | Name | Answered by | Middleware | File |\n| --- | --- | --- | --- | --- | --- |\n");
-                foreach (ProjectGuide.RouteRow r in guide.Routes)
-                    sb.Append($"| {Cell(r.Methods)} | `{Cell(r.Path)}` | {(r.Name == null ? "" : $"`{Cell(r.Name)}`")} | {Cell(r.Target)} | {Cell(r.Middleware)} | {Cell(r.File ?? "")} |\n");
-                sb.Append('\n');
-            }
+            AppendProjectRoutes(guide, sb);
 
             if (guide.Files.Count == 0) sb.Append("No script declares a function, type, enum or constant at its top level yet.\n");
             if (guide.Truncated) sb.Append($"The project has more than {ProjectGuide.MaxFiles} scripts; these are the first {ProjectGuide.MaxFiles}.\n\n");
@@ -116,6 +95,37 @@ namespace KScript.Docs
                 }
             }
             return sb.ToString().TrimEnd('\n') + "\n";
+        }
+
+        private static void AppendProjectSettings(ProjectGuide guide, StringBuilder sb)
+        {
+            ProjectConfig project = guide.Project;
+            sb.Append($"- New scripts, routes and tests are `{(guide.Format == "xml" ? ".ks.xml" : ".kscript")}` files.\n");
+            if (project != null)
+            {
+                sb.Append($"- Standard: {string.Join(", ", project.Standard.Select(s => $"`{s}`"))}.\n");
+                if (project.Lint.Rules.Count > 0)
+                    sb.Append($"- Lint rules: {string.Join(", ", project.Lint.Rules.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"`{r.Key}` {r.Value}"))}.\n");
+                if (project.Packages.Count > 0)
+                    sb.Append($"- Every script can use {string.Join(", ", project.Packages.Select(p => $"`{p}`"))} without importing it.\n");
+                string[] kinds = { "routes", "controllers", "lib", "types", "views", "components", "tests" };
+                sb.Append($"- Folders: {string.Join(", ", kinds.Select(k => $"{k} in `{project.PathFor(k)}/`"))}.\n");
+            }
+        }
+
+        private static void AppendProjectRoutes(ProjectGuide guide, StringBuilder sb)
+        {
+            if (guide.RoutesError != null)
+            {
+                sb.Append($"## Routes\n\nThe routes couldn't be read: {guide.RoutesError}\n\n");
+            }
+            else if (guide.Routes.Count > 0)
+            {
+                sb.Append("## Routes\n\n| Method | Path | Name | Answered by | Middleware | File |\n| --- | --- | --- | --- | --- | --- |\n");
+                foreach (ProjectGuide.RouteRow r in guide.Routes)
+                    sb.Append($"| {Cell(r.Methods)} | `{Cell(r.Path)}` | {(r.Name == null ? "" : $"`{Cell(r.Name)}`")} | {Cell(r.Target)} | {Cell(r.Middleware)} | {Cell(r.File ?? "")} |\n");
+                sb.Append('\n');
+            }
         }
 
         /// <summary>A declaration (written as XML) in the project's format.</summary>

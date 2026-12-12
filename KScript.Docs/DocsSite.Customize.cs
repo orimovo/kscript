@@ -199,6 +199,37 @@ namespace KScript.Docs
             var missing = new List<string>();
             var pages = new HashSet<string>(StringComparer.Ordinal);
             var entries = new HashSet<string>(StringComparer.Ordinal);
+            CollectHiddenPages(what, missing, pages, entries);
+            if (pages.Count == 0 && entries.Count == 0) return missing;
+
+            Pages.RemoveAll(p => pages.Contains(p.Path));
+            foreach (DocPage page in Pages) page.Topics.RemoveAll(t => pages.Contains(t.Path));
+            Search.RemoveAll(s =>
+            {
+                int hash = s.Url.IndexOf('#');
+                return pages.Contains(hash < 0 ? s.Url : s.Url.Substring(0, hash)) || entries.Contains(s.Url);
+            });
+            foreach (DocPage page in Pages)
+            {
+                foreach (string entry in entries.Where(e => e.StartsWith(page.Path + "#", StringComparison.Ordinal)))
+                {
+                    string id = entry.Substring(page.Path.Length + 1);
+                    page.Body = Regex.Replace(page.Body, $@"<section class=""entry[^""]*"" id=""{Regex.Escape(id)}"">.*?</section>", string.Empty, RegexOptions.Singleline);
+                    page.Toc.RemoveAll(t => t.Id == id);
+                }
+                page.Body = Link.Replace(page.Body, m =>
+                {
+                    string target = m.Groups[2].Value;
+                    bool gone = pages.Contains(target) || (m.Groups[3].Success && entries.Contains(target + "#" + m.Groups[3].Value));
+                    if (!gone) return m.Value;
+                    return BlockLink.IsMatch(m.Groups[1].Value + m.Groups[4].Value) ? string.Empty : m.Groups[5].Value;
+                });
+            }
+            return missing;
+        }
+
+        private void CollectHiddenPages(List<string> what, List<string> missing, HashSet<string> pages, HashSet<string> entries)
+        {
             foreach (string item in what)
             {
                 if (item == DocsExportOptions.EditLinks)
@@ -230,32 +261,6 @@ namespace KScript.Docs
                     foreach (DocPage topic in page.Topics) pages.Add(topic.Path);
                 }
             }
-            if (pages.Count == 0 && entries.Count == 0) return missing;
-
-            Pages.RemoveAll(p => pages.Contains(p.Path));
-            foreach (DocPage page in Pages) page.Topics.RemoveAll(t => pages.Contains(t.Path));
-            Search.RemoveAll(s =>
-            {
-                int hash = s.Url.IndexOf('#');
-                return pages.Contains(hash < 0 ? s.Url : s.Url.Substring(0, hash)) || entries.Contains(s.Url);
-            });
-            foreach (DocPage page in Pages)
-            {
-                foreach (string entry in entries.Where(e => e.StartsWith(page.Path + "#", StringComparison.Ordinal)))
-                {
-                    string id = entry.Substring(page.Path.Length + 1);
-                    page.Body = Regex.Replace(page.Body, $@"<section class=""entry[^""]*"" id=""{Regex.Escape(id)}"">.*?</section>", string.Empty, RegexOptions.Singleline);
-                    page.Toc.RemoveAll(t => t.Id == id);
-                }
-                page.Body = Link.Replace(page.Body, m =>
-                {
-                    string target = m.Groups[2].Value;
-                    bool gone = pages.Contains(target) || (m.Groups[3].Success && entries.Contains(target + "#" + m.Groups[3].Value));
-                    if (!gone) return m.Value;
-                    return BlockLink.IsMatch(m.Groups[1].Value + m.Groups[4].Value) ? string.Empty : m.Groups[5].Value;
-                });
-            }
-            return missing;
         }
     }
 }

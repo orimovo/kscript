@@ -321,9 +321,93 @@ namespace KScript.Documents.Export
         {
             // A table with no rows (a query that found nothing) has nothing to show, and LaTeX won't take one.
             if (t.Rows.Count == 0) return;
+            bool grid;
+            StringBuilder spec;
+            ColumnSpec(t, out grid, out spec);
+            bool floating = t.Caption != null;
+            // A long table goes in a longtable, which carries on over the page (a tabular can't) and repeats its heading rows.
+            bool breaks = t.Rows.Count > LongTableRows;
+            int headerRows = t.Rows.TakeWhile(r => r.Header).Count();
+            BeginTable(t, spec, floating, breaks);
+            string top = t.Rules switch { TableRules.Booktabs => "\\toprule\n", TableRules.Grid => "\\hline\n", _ => string.Empty };
+            int headStart = sb.Length;
+            sb.Append(top);
+            WriteTableRows(t, grid, breaks, headerRows, headStart);
+            if (t.Rules == TableRules.Booktabs) sb.Append("\\bottomrule\n");
+            if (breaks)
+            {
+                sb.Append("\\end{longtable}\n").Append(t.Scale < 1 ? "}\n\n" : "\n");
+                return;
+            }
+            sb.Append("\\end{tabular}\n");
+            sb.Append(floating ? "\\end{table}\n\n" : "\\end{center}\n\n");
+
+            void WriteTableRows(Table t, bool grid, bool breaks, int headerRows, int headStart)
+            {
+                for (int i = 0; i < t.Rows.Count; i++)
+                {
+                    TableRow row = t.Rows[i];
+                    if (row.RuleAbove && i > 0) sb.Append(t.Rules == TableRules.Booktabs ? "\\midrule\n" : t.Rules == TableRules.None ? "\\hline\n" : string.Empty);
+                    int column = 0;
+                    var cells = new List<string>();
+                    foreach (TableCell cell in row.Cells)
+                    {
+                        string text = Inlines(cell.Inlines);
+                        if (cell.Bold || row.Header) text = "\\textbf{" + text + "}";
+                        int span = Math.Max(1, cell.Span);
+                        if (span > 1)
+                        {
+                            char align = t.AlignOf(column + span - 1) switch { ColumnAlign.Right => 'r', ColumnAlign.Center => 'c', _ => 'l' };
+                            text = "\\multicolumn{" + span + "}{" + (grid ? "|" : string.Empty) + align + (grid ? "|" : string.Empty) + "}{" + text + "}";
+                        }
+                        cells.Add(text);
+                        column += span;
+                    }
+                    sb.Append(string.Join(" & ", cells)).Append(" \\\\\n");
+                    bool lastHeader = row.Header && (i + 1 >= t.Rows.Count || !t.Rows[i + 1].Header);
+                    if (grid) sb.Append("\\hline\n");
+                    else if (lastHeader && t.Rules == TableRules.Booktabs) sb.Append("\\midrule\n");
+                    if (breaks && headerRows > 0 && i == headerRows - 1)
+                    {
+                        // The first page has the caption above the heading rows; the pages after it repeat the heading rows alone.
+                        string head = sb.ToString(headStart, sb.Length - headStart);
+                        sb.Append("\\endfirsthead\n").Append(head).Append("\\endhead\n");
+                    }
+                }
+            }
+
+            void BeginTable(Table t, StringBuilder spec, bool floating, bool breaks)
+            {
+                if (breaks)
+                {
+                    sb.Append(t.Scale < 1 ? "{\\small\n" : string.Empty).Append("\\begin{longtable}{").Append(spec).Append("}\n");
+                    if (floating)
+                    {
+                        sb.Append("\\caption{").Append(Inlines(t.Caption)).Append('}');
+                        Label(t);
+                        sb.Append(" \\\\\n");
+                    }
+                }
+                else
+                {
+                    sb.Append(floating ? "\\begin{table}[htbp]\n\\centering\n" : "\\begin{center}\n");
+                    if (floating)
+                    {
+                        sb.Append("\\caption{").Append(Inlines(t.Caption)).Append('}');
+                        Label(t);
+                        sb.Append('\n');
+                    }
+                    if (t.Scale < 1) sb.Append("\\small\n");
+                    sb.Append("\\begin{tabular}{").Append(spec).Append("}\n");
+                }
+            }
+        }
+
+        private static void ColumnSpec(Table t, out bool grid, out StringBuilder spec)
+        {
             int columns = t.ColumnCount;
-            bool grid = t.Rules == TableRules.Grid;
-            var spec = new StringBuilder(grid ? "|" : string.Empty);
+            grid = t.Rules == TableRules.Grid;
+            spec = new StringBuilder(grid ? "|" : string.Empty);
             double total = t.Widths.Count > 0 ? t.Widths.Take(columns).Sum() : 0;
             for (int c = 0; c < columns; c++)
             {
@@ -340,73 +424,6 @@ namespace KScript.Documents.Export
                 }
                 if (grid) spec.Append('|');
             }
-            bool floating = t.Caption != null;
-            // A long table goes in a longtable, which carries on over the page (a tabular can't) and repeats its heading rows.
-            bool breaks = t.Rows.Count > LongTableRows;
-            int headerRows = t.Rows.TakeWhile(r => r.Header).Count();
-            if (breaks)
-            {
-                sb.Append(t.Scale < 1 ? "{\\small\n" : string.Empty).Append("\\begin{longtable}{").Append(spec).Append("}\n");
-                if (floating)
-                {
-                    sb.Append("\\caption{").Append(Inlines(t.Caption)).Append('}');
-                    Label(t);
-                    sb.Append(" \\\\\n");
-                }
-            }
-            else
-            {
-                sb.Append(floating ? "\\begin{table}[htbp]\n\\centering\n" : "\\begin{center}\n");
-                if (floating)
-                {
-                    sb.Append("\\caption{").Append(Inlines(t.Caption)).Append('}');
-                    Label(t);
-                    sb.Append('\n');
-                }
-                if (t.Scale < 1) sb.Append("\\small\n");
-                sb.Append("\\begin{tabular}{").Append(spec).Append("}\n");
-            }
-            string top = t.Rules switch { TableRules.Booktabs => "\\toprule\n", TableRules.Grid => "\\hline\n", _ => string.Empty };
-            int headStart = sb.Length;
-            sb.Append(top);
-            for (int i = 0; i < t.Rows.Count; i++)
-            {
-                TableRow row = t.Rows[i];
-                if (row.RuleAbove && i > 0) sb.Append(t.Rules == TableRules.Booktabs ? "\\midrule\n" : t.Rules == TableRules.None ? "\\hline\n" : string.Empty);
-                int column = 0;
-                var cells = new List<string>();
-                foreach (TableCell cell in row.Cells)
-                {
-                    string text = Inlines(cell.Inlines);
-                    if (cell.Bold || row.Header) text = "\\textbf{" + text + "}";
-                    int span = Math.Max(1, cell.Span);
-                    if (span > 1)
-                    {
-                        char align = t.AlignOf(column + span - 1) switch { ColumnAlign.Right => 'r', ColumnAlign.Center => 'c', _ => 'l' };
-                        text = "\\multicolumn{" + span + "}{" + (grid ? "|" : string.Empty) + align + (grid ? "|" : string.Empty) + "}{" + text + "}";
-                    }
-                    cells.Add(text);
-                    column += span;
-                }
-                sb.Append(string.Join(" & ", cells)).Append(" \\\\\n");
-                bool lastHeader = row.Header && (i + 1 >= t.Rows.Count || !t.Rows[i + 1].Header);
-                if (grid) sb.Append("\\hline\n");
-                else if (lastHeader && t.Rules == TableRules.Booktabs) sb.Append("\\midrule\n");
-                if (breaks && headerRows > 0 && i == headerRows - 1)
-                {
-                    // The first page has the caption above the heading rows; the pages after it repeat the heading rows alone.
-                    string head = sb.ToString(headStart, sb.Length - headStart);
-                    sb.Append("\\endfirsthead\n").Append(head).Append("\\endhead\n");
-                }
-            }
-            if (t.Rules == TableRules.Booktabs) sb.Append("\\bottomrule\n");
-            if (breaks)
-            {
-                sb.Append("\\end{longtable}\n").Append(t.Scale < 1 ? "}\n\n" : "\n");
-                return;
-            }
-            sb.Append("\\end{tabular}\n");
-            sb.Append(floating ? "\\end{table}\n\n" : "\\end{center}\n\n");
         }
 
         private void Bibliography(Bibliography bib)

@@ -36,50 +36,9 @@ namespace KScript.Documents.Text
                     continue;
                 }
 
-                Match h = Heading.Match(trimmed);
-                if (h.Success)
-                {
-                    int level = h.Groups[1].Value.Length;
-                    while (stack.Count > 1 && stack[^1].Level >= level) stack.RemoveAt(stack.Count - 1);
-                    var section = new Section { Title = Inlines(h.Groups[2].Value), Id = h.Groups[3].Success ? h.Groups[3].Value : null };
-                    Target().Add(section);
-                    stack.Add((level, section.Blocks));
-                    i++;
-                    continue;
-                }
+                if (TryHeading(stack, ref i, trimmed)) continue;
 
-                if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
-                {
-                    string fence = trimmed.Substring(0, 3);
-                    string language = trimmed.Substring(3).Trim();
-                    var code = new StringBuilder();
-                    i++;
-                    while (i < lines.Length && !lines[i].Trim().StartsWith(fence, StringComparison.Ordinal))
-                    {
-                        if (code.Length > 0) code.Append('\n');
-                        code.Append(lines[i]);
-                        i++;
-                    }
-                    i++;
-                    Target().Add(new CodeBlock { Language = language.Length > 0 ? language : null, Text = code.ToString() });
-                    continue;
-                }
-
-                string mathOpen = trimmed.StartsWith("\\[", StringComparison.Ordinal) ? "\\[" : dollarMaths && trimmed.StartsWith("$$", StringComparison.Ordinal) ? "$$" : null;
-                if (mathOpen != null)
-                {
-                    string close = mathOpen == "\\[" ? "\\]" : "$$";
-                    var math = new StringBuilder(trimmed.Substring(2));
-                    while (math.ToString().IndexOf(close, StringComparison.Ordinal) < 0 && ++i < lines.Length) math.Append('\n').Append(lines[i]);
-                    string body = math.ToString();
-                    int end = body.IndexOf(close, StringComparison.Ordinal);
-                    string after = end >= 0 ? body.Substring(end + 2).Trim() : string.Empty;
-                    if (end >= 0) body = body.Substring(0, end);
-                    Match id = Regex.Match(after, @"^\{#([\w:.\-]+)\}$");
-                    Target().Add(new MathBlock { Latex = body.Trim(), Node = MathParser.Parse(body), Id = id.Success ? id.Groups[1].Value : null });
-                    i++;
-                    continue;
-                }
+                if (TryFencedBlock(dollarMaths, lines, stack, ref i, trimmed)) continue;
 
                 if (Regex.IsMatch(trimmed, @"^(-{3,}|\*{3,}|_{3,})$"))
                 {
@@ -88,30 +47,24 @@ namespace KScript.Documents.Text
                     continue;
                 }
 
-                Match img = Image.Match(trimmed);
-                if (img.Success)
+                if (TryImageOrQuote(dollarMaths, lines, stack, ref i, trimmed)) continue;
+
+                if (TryTableOrList(dollarMaths, lines, stack, ref i, line, trimmed)) continue;
+
+                // A paragraph: lines up to a blank line or the start of another block.
+                var para = new StringBuilder(trimmed);
+                i++;
+                while (i < lines.Length && lines[i].Trim().Length > 0 && !StartsBlock(lines[i], dollarMaths))
                 {
-                    string caption = img.Groups[1].Value;
-                    Target().Add(new Figure { Source = img.Groups[2].Value, Caption = caption.Length > 0 ? Inlines(caption) : null, Id = img.Groups[3].Success ? img.Groups[3].Value : null });
+                    para.Append('\n').Append(lines[i].Trim());
                     i++;
-                    continue;
                 }
+                Target().Add(new Paragraph { Inlines = Inlines(para.ToString()) });
+            }
+            return root;
 
-                if (trimmed.StartsWith(">", StringComparison.Ordinal))
-                {
-                    var quoted = new StringBuilder();
-                    while (i < lines.Length && lines[i].Trim().StartsWith(">", StringComparison.Ordinal))
-                    {
-                        string q = lines[i].Trim().Substring(1);
-                        quoted.Append(q.StartsWith(" ", StringComparison.Ordinal) ? q.Substring(1) : q).Append('\n');
-                        i++;
-                    }
-                    var quote = new Quote();
-                    quote.Blocks.AddRange(Parse(quoted.ToString(), dollarMaths));
-                    Target().Add(quote);
-                    continue;
-                }
-
+            bool TryTableOrList(bool dollarMaths, string[] lines, List<(int Level, List<Block> Blocks)> stack, ref int i, string line, string trimmed)
+            {
                 if (trimmed.StartsWith("|", StringComparison.Ordinal) && i + 1 < lines.Length && Regex.IsMatch(lines[i + 1].Trim(), @"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$"))
                 {
                     var table = new Table();
@@ -128,26 +81,101 @@ namespace KScript.Documents.Text
                         i++;
                     }
                     Target().Add(table);
-                    continue;
+                    return true;
                 }
 
                 if (Bullet.IsMatch(line) || Ordered.IsMatch(line))
                 {
                     Target().Add(List(lines, ref i, Indent(line), dollarMaths));
-                    continue;
+                    return true;
                 }
 
-                // A paragraph: lines up to a blank line or the start of another block.
-                var para = new StringBuilder(trimmed);
-                i++;
-                while (i < lines.Length && lines[i].Trim().Length > 0 && !StartsBlock(lines[i], dollarMaths))
-                {
-                    para.Append('\n').Append(lines[i].Trim());
-                    i++;
-                }
-                Target().Add(new Paragraph { Inlines = Inlines(para.ToString()) });
+                return false;
             }
-            return root;
+
+            bool TryImageOrQuote(bool dollarMaths, string[] lines, List<(int Level, List<Block> Blocks)> stack, ref int i, string trimmed)
+            {
+                Match img = Image.Match(trimmed);
+                if (img.Success)
+                {
+                    string caption = img.Groups[1].Value;
+                    Target().Add(new Figure { Source = img.Groups[2].Value, Caption = caption.Length > 0 ? Inlines(caption) : null, Id = img.Groups[3].Success ? img.Groups[3].Value : null });
+                    i++;
+                    return true;
+                }
+
+                if (trimmed.StartsWith(">", StringComparison.Ordinal))
+                {
+                    var quoted = new StringBuilder();
+                    while (i < lines.Length && lines[i].Trim().StartsWith(">", StringComparison.Ordinal))
+                    {
+                        string q = lines[i].Trim().Substring(1);
+                        quoted.Append(q.StartsWith(" ", StringComparison.Ordinal) ? q.Substring(1) : q).Append('\n');
+                        i++;
+                    }
+                    var quote = new Quote();
+                    quote.Blocks.AddRange(Parse(quoted.ToString(), dollarMaths));
+                    Target().Add(quote);
+                    return true;
+                }
+
+                return false;
+            }
+
+            bool TryFencedBlock(bool dollarMaths, string[] lines, List<(int Level, List<Block> Blocks)> stack, ref int i, string trimmed)
+            {
+                if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+                {
+                    string fence = trimmed.Substring(0, 3);
+                    string language = trimmed.Substring(3).Trim();
+                    var code = new StringBuilder();
+                    i++;
+                    while (i < lines.Length && !lines[i].Trim().StartsWith(fence, StringComparison.Ordinal))
+                    {
+                        if (code.Length > 0) code.Append('\n');
+                        code.Append(lines[i]);
+                        i++;
+                    }
+                    i++;
+                    Target().Add(new CodeBlock { Language = language.Length > 0 ? language : null, Text = code.ToString() });
+                    return true;
+                }
+
+                string mathOpen = trimmed.StartsWith("\\[", StringComparison.Ordinal) ? "\\[" : dollarMaths && trimmed.StartsWith("$$", StringComparison.Ordinal) ? "$$" : null;
+                if (mathOpen != null)
+                {
+                    string close = mathOpen == "\\[" ? "\\]" : "$$";
+                    var math = new StringBuilder(trimmed.Substring(2));
+                    while (math.ToString().IndexOf(close, StringComparison.Ordinal) < 0 && ++i < lines.Length) math.Append('\n').Append(lines[i]);
+                    string body = math.ToString();
+                    int end = body.IndexOf(close, StringComparison.Ordinal);
+                    string after = end >= 0 ? body.Substring(end + 2).Trim() : string.Empty;
+                    if (end >= 0) body = body.Substring(0, end);
+                    Match id = Regex.Match(after, @"^\{#([\w:.\-]+)\}$");
+                    Target().Add(new MathBlock { Latex = body.Trim(), Node = MathParser.Parse(body), Id = id.Success ? id.Groups[1].Value : null });
+                    i++;
+                    return true;
+                }
+
+                return false;
+            }
+
+            bool TryHeading(List<(int Level, List<Block> Blocks)> stack, ref int i, string trimmed)
+            {
+                Match h = Heading.Match(trimmed);
+                if (h.Success)
+                {
+                    int level = h.Groups[1].Value.Length;
+                    while (stack.Count > 1 && stack[^1].Level >= level) stack.RemoveAt(stack.Count - 1);
+                    var section = new Section { Title = Inlines(h.Groups[2].Value), Id = h.Groups[3].Success ? h.Groups[3].Value : null };
+                    Target().Add(section);
+                    stack.Add((level, section.Blocks));
+                    i++;
+                    return true;
+                }
+
+                return false;
+            }
         }
 
         private static int Indent(string line) => line.Length - line.TrimStart().Length;

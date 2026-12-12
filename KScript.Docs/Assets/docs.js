@@ -101,6 +101,22 @@
 
   function hlXml(src) {
     var out = '', i = 0, n = src.length;
+
+    function attributes() {
+      while (i < n && src[i] !== '>') {
+        var c = src[i];
+        if (c === '"' || c === "'") {
+          var end = src.indexOf(c, i + 1); end = end < 0 ? n : end + 1;
+          out += span('str', esc(c)) + hlExpr(src.slice(i + 1, end - 1)) + span('str', esc(src[end - 1] === c ? c : ''));
+          i = end; continue;
+        }
+        var a = /^[\w:.-]+/.exec(src.slice(i));
+        if (a) { out += span('attr', a[0]); i += a[0].length; continue; }
+        if (c === '/' || c === '?') { out += span('tag', c); i++; continue; }
+        out += c === ' ' || c === '=' ? c : esc(c); i++;
+      }
+    }
+
     while (i < n) {
       if (src.startsWith('<!--', i)) {
         var e = src.indexOf('-->', i + 4); e = e < 0 ? n : e + 3;
@@ -121,18 +137,7 @@
           if (i < n) { out += span('tag', '&gt;'); i++; }
           continue;
         }
-        while (i < n && src[i] !== '>') {
-          var c = src[i];
-          if (c === '"' || c === "'") {
-            var end = src.indexOf(c, i + 1); end = end < 0 ? n : end + 1;
-            out += span('str', esc(c)) + hlExpr(src.slice(i + 1, end - 1)) + span('str', esc(src[end - 1] === c ? c : ''));
-            i = end; continue;
-          }
-          var a = /^[\w:.-]+/.exec(src.slice(i));
-          if (a) { out += span('attr', esc(a[0])); i += a[0].length; continue; }
-          if (c === '/' || c === '?') { out += span('tag', c); i++; continue; }
-          out += esc(c); i++;
-        }
+        attributes();
         if (i < n) { out += span('tag', '&gt;'); i++; }
         continue;
       }
@@ -252,10 +257,47 @@
     return false;
   }
   function hlCss(src) {
-    var out = '', i = 0, n = src.length, m;
+    var out = '', i = 0, n = src.length;
+
+    function literal(c, rest) {
+      if (rest.startsWith('#{')) {
+        var se = src.indexOf('}', i); se = se < 0 ? n : se + 1;
+        out += span('var', esc(src.slice(i, se))); i = se; return true;
+      }
+      if (c === '"' || c === "'") {
+        var q = src.indexOf(c, i + 1); q = q < 0 ? n : q + 1;
+        out += span('str', esc(src.slice(i, q))); i = q; return true;
+      }
+      return false;
+    }
+
+    function word(c, rest) {
+      var m;
+      if ((m = /^@[A-Za-z-]+/.exec(rest))) { out += span('kw', esc(m[0])); i += m[0].length; return true; }
+      if ((m = /^\$[A-Za-z_][\w-]*/.exec(rest))) { out += span('var', esc(m[0])); i += m[0].length; return true; }
+      if ((m = /^#[0-9a-fA-F]{3,8}\b/.exec(rest)) && !cssInSelector(src, i)) { out += span('num', m[0]); i += m[0].length; return true; }
+      var boundary = !/[\w-]/.test(src[i - 1] || '');
+      if (boundary && (m = /^-?(?:\d*\.)?\d+(?:[a-z]+|%)?/.exec(rest))) {
+        out += span('num', esc(m[0])); i += m[0].length; return true;
+      }
+      if (boundary && (m = /^(?:--|-?[A-Za-z_])[\w-]*/.exec(rest))) {
+        var after = src.slice(i + m[0].length);
+        if (/^\(/.test(after)) out += span('cmd', esc(m[0]));
+        else if (/^\s*:(?!:)/.test(after) && !cssInSelector(src, i)) out += span('attr', esc(m[0]));
+        else if (cssInSelector(src, i)) out += span('tag', esc(m[0]));
+        else out += esc(m[0]);
+        i += m[0].length; return true;
+      }
+      if ((c === '.' || c === '#' || c === ':') && /[A-Za-z_-]/.test(src[i + 1] || '') && cssInSelector(src, i)) {
+        m = /^[.#:]+[\w-]+/.exec(rest);
+        out += span('tag', esc(m[0])); i += m[0].length; return true;
+      }
+      return false;
+    }
+
     while (i < n) {
       var c = src[i], rest = src.slice(i);
-      var lineStart = i === 0 || /^[ \t]*$/.test(src.slice(src.lastIndexOf('\n', i - 1) + 1, i));
+      var lineStart = (c === '/' || c === '<') && (i === 0 || /^[ \t]*$/.test(src.slice(src.lastIndexOf('\n', i - 1) + 1, i)));
       if (rest.startsWith('/*')) {
         var e = src.indexOf('*/', i + 2); e = e < 0 ? n : e + 2;
         out += span('com', esc(src.slice(i, e))); i = e; continue;
@@ -272,32 +314,7 @@
         var close = cssBraceEnd(src, i);
         if (close > 0) { out += span('br', '{') + hlExpr(src.slice(i + 1, close)) + span('br', '}'); i = close + 1; continue; }
       }
-      if (rest.startsWith('#{')) {
-        var se = src.indexOf('}', i); se = se < 0 ? n : se + 1;
-        out += span('var', esc(src.slice(i, se))); i = se; continue;
-      }
-      if (c === '"' || c === "'") {
-        var q = src.indexOf(c, i + 1); q = q < 0 ? n : q + 1;
-        out += span('str', esc(src.slice(i, q))); i = q; continue;
-      }
-      if ((m = /^@[A-Za-z-]+/.exec(rest))) { out += span('kw', esc(m[0])); i += m[0].length; continue; }
-      if ((m = /^\$[A-Za-z_][\w-]*/.exec(rest))) { out += span('var', esc(m[0])); i += m[0].length; continue; }
-      if ((m = /^#[0-9a-fA-F]{3,8}\b/.exec(rest)) && !cssInSelector(src, i)) { out += span('num', m[0]); i += m[0].length; continue; }
-      if (/[\w-]/.test(src[i - 1] || '') === false && (m = /^-?(?:\d*\.)?\d+(?:[a-z]+|%)?/.exec(rest))) {
-        out += span('num', esc(m[0])); i += m[0].length; continue;
-      }
-      if ((m = /^(?:--|-?[A-Za-z_])[\w-]*/.exec(rest)) && /[\w-]/.test(src[i - 1] || '') === false) {
-        var after = src.slice(i + m[0].length);
-        if (/^\(/.test(after)) out += span('cmd', esc(m[0]));
-        else if (/^\s*:(?!:)/.test(after) && !cssInSelector(src, i)) out += span('attr', esc(m[0]));
-        else if (cssInSelector(src, i)) out += span('tag', esc(m[0]));
-        else out += esc(m[0]);
-        i += m[0].length; continue;
-      }
-      if ((c === '.' || c === '#' || c === ':') && /[A-Za-z_-]/.test(src[i + 1] || '') && cssInSelector(src, i)) {
-        m = /^[.#:]+[\w-]+/.exec(rest);
-        out += span('tag', esc(m[0])); i += m[0].length; continue;
-      }
+      if (literal(c, rest) || word(c, rest)) continue;
       out += esc(c); i++;
     }
     return out;
