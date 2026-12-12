@@ -56,6 +56,7 @@ namespace KScript.Runtime
         private long allocated;
         private long nextProbe = MemoryGuard.Every;
         internal long Budget { get; private init; }
+        internal string MemoryReason { get; private set; }
         internal volatile bool MemoryExceeded;
         internal volatile bool OutOfMemory;
         internal long Allocated => Volatile.Read(ref allocated) +
@@ -74,18 +75,22 @@ namespace KScript.Runtime
             long used = Allocated;
             if (pending > MemoryGuard.MaxAllocation)
             {
+                MemoryReason ??= "allocation-limit";
                 MemoryExceeded = true;
                 throw new KScriptException($"This allocation exceeds the server's single allocation limit of {MemoryGuard.MaxAllocation:N0} bytes.", ErrorTypes.Limit);
             }
             if (MemoryExceeded || pending > Budget - used)
             {
+                MemoryReason ??= "request-budget";
                 MemoryExceeded = true;
                 throw new KScriptException($"This request exceeded its allocation budget of {Budget:N0} bytes.", ErrorTypes.Limit);
             }
             if (used + pending < Volatile.Read(ref nextProbe)) return;
             Volatile.Write(ref nextProbe, used + MemoryGuard.Every);
-            if (MemoryGuard.Low() || pending > 0 && pending > MemoryGuard.HeapLimit - GC.GetTotalMemory(false))
+            bool highLoad = MemoryGuard.Low();
+            if (highLoad || pending > 0 && pending > MemoryGuard.HeapLimit - GC.GetTotalMemory(false))
             {
+                MemoryReason ??= highLoad ? "system-pressure" : "heap-pressure";
                 MemoryExceeded = true;
                 throw MemoryGuard.Stopped(used);
             }

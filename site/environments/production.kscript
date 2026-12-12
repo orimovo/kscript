@@ -13,7 +13,7 @@ environment production {
         image: 'ghcr.io/orimovo/kscript-web',
         project: 'kscript-site',
         read_only,
-        memory: '256m',
+        memory: '512m',
         // The download page lists the releases from v/index.json.
         files: { '/app/_releases': 'v' },
       ),

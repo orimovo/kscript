@@ -95,14 +95,109 @@ public sealed class RequestMemoryTests
         Assert.False(memory.Enter());
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("*/*", false)]
+    [InlineData("application/json, text/html;q=0.0", false)]
+    [InlineData("application/json;type=text/html", false)]
+    [InlineData("application/json;profile=\"a,text/html,b\"", false)]
+    [InlineData("text/html;q=0, text/html;level=1;q=1", true)]
+    [InlineData("text/html", true)]
+    [InlineData("application/xhtml+xml, TEXT/HTML; charset=utf-8; q=0.9", true)]
+    public async Task Only_explicit_html_clients_receive_the_prebuilt_busy_page(string accept, bool html)
+    {
+        using var memory = new ServerMemory(null, null, monitor: false);
+        long length = 0;
+        foreach (string method in new[] { "GET", "HEAD" })
+        {
+            var context = new DefaultHttpContext();
+            context.Request.Method = method;
+            context.Request.Path = "/private";
+            if (accept != null) context.Request.Headers.Accept = accept;
+            using var body = new MemoryStream();
+            context.Response.Body = body;
+            await memory.Reject(context);
+            var response = context.Response;
+            Assert.Equal(503, response.StatusCode);
+            Assert.Equal("Accept", response.Headers.Vary.ToString());
+            Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+            Assert.Equal("1", response.Headers.RetryAfter.ToString());
+            Assert.Equal(html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", response.ContentType);
+            if (method == "GET")
+            {
+                length = body.Length;
+                Assert.InRange(length, 1, 2048);
+                string text = System.Text.Encoding.UTF8.GetString(body.ToArray());
+                Assert.DoesNotContain("private", text);
+                if (html) Assert.Contains("<h1>Service temporarily unavailable</h1>", text);
+                else Assert.Equal("Service temporarily unavailable. Please retry shortly.\n", text);
+            }
+            else Assert.Equal(0, body.Length);
+            Assert.Equal(length, response.ContentLength);
+        }
+    }
+
+    [Theory]
+    [InlineData(90, false, "heap-pressure")]
+    [InlineData(10, true, "system-pressure")]
+    public async Task Admission_logs_distinguish_pressure_and_bound_request_data(int heap, bool highLoad, string cause)
+    {
+        using var log = new StringWriter();
+        using var memory = new ServerMemory(log, null, monitor: false);
+        memory.Update(0, heap, 100, highLoad);
+        Assert.True(memory.Enter());
+        Assert.False(memory.Enter());
+        var context = new DefaultHttpContext();
+        context.Request.Method = "GET";
+        context.Request.Path = "/test\r\n" + new string('x', 4096);
+        await memory.Reject(context);
+        memory.Leave();
+        string line = log.ToString().TrimEnd();
+        Assert.StartsWith($"cause={cause} 503 busy: GET /test__", line);
+        Assert.True(line.Length < 512);
+        Assert.Matches(@" allocated=0 budget=0 heap=\d+ limit=\d+ active=1$", line);
+    }
+
+    [Fact]
+    public async Task System_pressure_can_stop_a_request_well_below_its_budget()
+    {
+        using var log = new StringWriter();
+        using var memory = new ServerMemory(log, null, monitor: false);
+        using var request = RequestDeadline.StartRequest(null, default, 256 * MemoryGuard.MiB);
+        var original = MemoryGuard.Memory;
+        try
+        {
+            MemoryGuard.Memory = () => (950, 900);
+            Assert.Throws<KScriptException>(() => request.CheckAllocation(MemoryGuard.Every));
+        }
+        finally { MemoryGuard.Memory = original; }
+        await memory.Reject(new DefaultHttpContext(), request);
+        Assert.True(request.Allocated < request.Budget);
+        Assert.StartsWith("cause=system-pressure 503 request memory limit:", log.ToString());
+    }
+
+    [Fact]
+    public async Task Allocation_limit_survives_a_second_check_and_is_logged_separately()
+    {
+        using var log = new StringWriter();
+        using var memory = new ServerMemory(log, null, monitor: false);
+        using var request = RequestDeadline.StartRequest(null, default, 1024 * 1024);
+        Assert.Throws<KScriptException>(() => MemoryGuard.Before(long.MaxValue));
+        Assert.Throws<KScriptException>(() => MemoryGuard.Before(100000));
+        await memory.Reject(new DefaultHttpContext(), request);
+        Assert.StartsWith("cause=allocation-limit 503 request memory limit:", log.ToString());
+    }
+
     [Fact]
     public async Task Out_of_memory_closes_admission_briefly_and_respects_head()
     {
-        using var memory = new ServerMemory(null, null, monitor: false);
+        using var log = new StringWriter();
+        using var memory = new ServerMemory(log, null, monitor: false);
         var context = new DefaultHttpContext();
         context.Request.Method = "HEAD";
         context.Response.Body = new MemoryStream();
         await memory.Reject(context, exhausted: true);
+        Assert.StartsWith("cause=out-of-memory 503 out of memory: HEAD", log.ToString());
         Assert.Equal(503, context.Response.StatusCode);
         Assert.Equal("1", context.Response.Headers.RetryAfter.ToString());
         Assert.Equal(0, context.Response.Body.Length);
@@ -157,7 +252,7 @@ public sealed class RequestMemoryTests
             stop.Cancel();
             await server;
         }
-        Assert.Contains("/large allocated=", log.ToString());
+        Assert.Contains("cause=request-budget 503 request memory limit: GET /large allocated=", log.ToString());
         Assert.Contains("heap=", log.ToString());
         Assert.Contains("active=", log.ToString());
         Assert.DoesNotContain("private=value", log.ToString());

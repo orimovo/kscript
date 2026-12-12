@@ -1197,13 +1197,9 @@ The server only queues each failure. A thread of its own, started by the first o
 
 ### When memory runs low
 
-Each request's interpreter looks at how much it has allocated every 1,024 steps. Each time it has allocated another 64 MB, it checks how full memory was at the last garbage collection. When the machine, or the container's memory limit, is above 90% full, the request still asking for more is stopped with a `Limit` error, which answers `500` and is reported like any other, and what it held is freed:
+When the memory guard rejects a request, the server sends a small, prebuilt 503 page to browsers that accept HTML and plain text to other clients. It skips templates and records the cause and memory counters in the server log at most once per second.
 
-```text
-Limit: The server was nearly out of memory, so this request was stopped while it was still asking for more (it had allocated 1,216 MB).
-```
-
-Without this, the system would end the whole server to get its memory back, and every visitor would lose their request. Ordinary requests never come near 64 MB, so they never look, and the check costs a few nanoseconds.
+Check the cause in the log before raising a limit. A request can exceed its own allocation budget, ask for too much memory at once, or encounter pressure on the managed heap or the whole system.
 
 ### Starting again after a crash
 

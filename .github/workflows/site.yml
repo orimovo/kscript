@@ -72,7 +72,7 @@ jobs:
         run: kscript check site
 
       # The production environment, as kscript deploy puts it on the server
-      # (the website read-only in 256 MB behind nginx), started here.
+      # (the website read-only in 512 MiB behind nginx), started here.
       - name: Serve the site behind nginx
         run: |
           docker network create orimovo-edge
@@ -116,8 +116,8 @@ jobs:
           echo "$codes" | grep -q '^429$' || { echo "no 429 after 150 quick requests"; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.10' http://localhost:8080/v/nope)" = 404
 
-      # 600 homepages: a server that keeps its requests in memory answers 500, or is
-      # killed, long before that inside 256 MB (one release did after about 380).
+      # Keep checking for retained requests and memory rejections under the production cap.
+      # An earlier release failed after about 380 requests in a 256 MiB container.
       - name: Check the website's memory stays level
         run: |
           for i in $(seq 1 600); do
