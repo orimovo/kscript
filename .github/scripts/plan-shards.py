@@ -60,7 +60,7 @@ def main():
     seconds = estimate(weights(args.system), classes)
     count = max(1, min(args.max, math.ceil(seconds / args.target)))
     shards = [f"{i}/{count}" for i in range(1, count + 1)]
-    # Shard 1 also checks the samples, so it takes half a share less of the tests (KSCRIPT_TEST_SHARD_HEAD_START).
+    # Shard 1 also checks the samples, so it takes a smaller share of the tests (KSCRIPT_TEST_SHARD_HEAD_START).
     matrix = [{"name": f"{args.system}, {s}", "system": args.system, "os": RUNNERS[args.system], "shard": s,
                "samples": i == 0} for i, s in enumerate(shards)]
     print(f"{args.system}: about {seconds:.0f} s of tests on one machine, so {count} machine(s) "

@@ -25,10 +25,10 @@ jobs:
   # Each system splits both test assemblies across machines by class (KSCRIPT_TEST_SHARD, TestShards in
   # KScript.Tests/TimeLimitFramework.cs), weighed by how long each class took on that system
   # (.github/test-weights-<system>.json: KScript.Tests takes 1.7 times as long on Windows as on Linux). Shard 1 also
-  # checks the samples (about a minute), so it takes half a share less of the tests (head start).
+  # checks the samples, so reserve that time when assigning its tests.
   #
   # How many machines each system gets comes from the test weights (.github/scripts/plan-shards.py, in ci.yml's
-  # Changes job): enough for about 90 seconds of tests each. macOS has at most 3: the account has 5 macOS runners for
+  # Changes job): enough for about 90 seconds of tests each. macOS has at most 4: the account has 5 macOS runners for
   # every repository, and Native AOT takes one.
   #
   # Every machine builds for itself (about 2.5 minutes with setting up .NET and the NuGet cache). One build that the
@@ -74,7 +74,8 @@ jobs:
           KSCRIPT_TEST_SHARD: ${{ matrix.shard }}
           # Every runner computes the whole partition. They must all reserve
           # the same allowance for the samples that only shard 1 runs.
-          KSCRIPT_TEST_SHARD_HEAD_START: '0.5'
+          # macOS samples took 71 s against a 170 s share of the runtime suite.
+          KSCRIPT_TEST_SHARD_HEAD_START: ${{ matrix.system == 'macos' && '0.42' || '0.5' }}
           KSCRIPT_TEST_WEIGHTS: ${{ github.workspace }}/.github/test-weights-${{ matrix.system }}.json
         run: >-
           .github/scripts/run-tests.sh KScript.Language.Tests/bin/Release/net11.0/KScript.Language.Tests.dll
