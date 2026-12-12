@@ -136,7 +136,7 @@ namespace KScript.Syntax.Markup
             {
                 return first == '{' && last == '}' && Closes(text, start, end) ? Slice(value, start + 1, end - 1) : value;
             }
-            if (kind == AttributeKind.ExpressionList || (IsList(kind, a) && a?.IsNameList != true))
+            if (kind == AttributeKind.ExpressionList || IsList(kind, a))
             {
                 return first == '[' && last == ']' && Closes(text, start, end) ? Slice(value, start + 1, end - 1) : value;
             }
@@ -149,6 +149,14 @@ namespace KScript.Syntax.Markup
             {
                 return value;
             }
+            return BareText(attr, kind, start, end);
+        }
+
+        private static DecodedText BareText(MarkupAttribute attr, AttributeKind kind, int start, int end)
+        {
+            DecodedText value = attr.Value;
+            string text = value.Value;
+            char first = text[start];
             if (first == '\'' && Quotes.Close(text, start, end) == end - 1
                 && (kind != AttributeKind.Template || text.IndexOfAny(TemplateMarks, start + 1, end - start - 2) < 0))
             {

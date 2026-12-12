@@ -382,66 +382,76 @@ namespace KScript.Syntax.Markup
                 int nameStart = pos;
                 if (IsHtml && c == '@' && LiveAttributeDirective.TryRead(text, pos, out var directive))
                 {
-                    pos = directive.End;
-                    var liveAttribute = new MarkupAttribute
-                    {
-                        Name = directive.Name,
-                        NameSpan = directive.NameSpan,
-                        Span = TextSpan.FromBounds(nameStart, pos),
-                        Quote = directive.Quote,
-                        Value = directive.Value is TextSpan value ? DecodedText.Plain(text.Substring(value.Start, value.Length), value.Start) : null,
-                        Owner = element,
-                        IsDirective = true,
-                    };
-                    if (directive.Error != null) Error(liveAttribute.Span, DiagnosticCodes.InvalidAttribute, directive.Error);
-                    AddAttribute(element, liveAttribute);
+                    AddDirective(element, nameStart, directive);
                     continue;
                 }
-                while (pos < text.Length && !char.IsWhiteSpace(text[pos]) && text[pos] != '=' && text[pos] != '>'
-                       && text[pos] != '<' && !(text[pos] == '/' && Peek(1) == '>') && text[pos] != '"' && text[pos] != '\'')
-                {
-                    pos++;
-                }
-
-                if (pos == nameStart)
-                {
-                    Error(new TextSpan(pos, 1), DiagnosticCodes.InvalidAttribute, $"Unexpected '{text[pos]}' in the start tag.");
-                    pos++;
-                    continue;
-                }
-
-                MarkupAttribute attribute = new MarkupAttribute
-                {
-                    Name = text.Substring(nameStart, pos - nameStart),
-                    NameSpan = TextSpan.FromBounds(nameStart, pos),
-                    Owner = element,
-                };
-
-                if (!IsHtml && !IsValidXmlName(attribute.Name))
-                {
-                    Error(attribute.NameSpan, DiagnosticCodes.InvalidAttribute, $"'{attribute.Name}' is not a valid attribute name.");
-                }
-
-                int afterName = pos;
-                SkipWhitespace();
-                if (pos < text.Length && text[pos] == '=')
-                {
-                    pos++;
-                    SkipWhitespace();
-                    ParseAttributeValue(attribute);
-                }
-                else
-                {
-                    pos = afterName;
-                    if (!IsHtml)
-                    {
-                        Error(attribute.NameSpan, DiagnosticCodes.InvalidAttribute, $"The attribute '{attribute.Name}' needs a value, for example {attribute.Name}=\"...\".");
-                    }
-                }
-
-                attribute.Span = TextSpan.FromBounds(nameStart, pos);
-                AddAttribute(element, attribute);
+                ParseNamedAttribute(element, nameStart);
             }
+        }
+
+        private void AddDirective(MarkupElement element, int nameStart, in LiveAttributeDirective directive)
+        {
+                pos = directive.End;
+                var liveAttribute = new MarkupAttribute
+                {
+                    Name = directive.Name,
+                    NameSpan = directive.NameSpan,
+                    Span = TextSpan.FromBounds(nameStart, pos),
+                    Quote = directive.Quote,
+                    Value = directive.Value is TextSpan value ? DecodedText.Plain(text.Substring(value.Start, value.Length), value.Start) : null,
+                    Owner = element,
+                    IsDirective = true,
+                };
+                if (directive.Error != null) Error(liveAttribute.Span, DiagnosticCodes.InvalidAttribute, directive.Error);
+                AddAttribute(element, liveAttribute);
+        }
+
+        private void ParseNamedAttribute(MarkupElement element, int nameStart)
+        {
+            while (pos < text.Length && !char.IsWhiteSpace(text[pos]) && text[pos] != '=' && text[pos] != '>'
+                   && text[pos] != '<' && !(text[pos] == '/' && Peek(1) == '>') && text[pos] != '"' && text[pos] != '\'')
+            {
+                pos++;
+            }
+
+            if (pos == nameStart)
+            {
+                Error(new TextSpan(pos, 1), DiagnosticCodes.InvalidAttribute, $"Unexpected '{text[pos]}' in the start tag.");
+                pos++;
+                return;
+            }
+
+            MarkupAttribute attribute = new MarkupAttribute
+            {
+                Name = text.Substring(nameStart, pos - nameStart),
+                NameSpan = TextSpan.FromBounds(nameStart, pos),
+                Owner = element,
+            };
+
+            if (!IsHtml && !IsValidXmlName(attribute.Name))
+            {
+                Error(attribute.NameSpan, DiagnosticCodes.InvalidAttribute, $"'{attribute.Name}' is not a valid attribute name.");
+            }
+
+            int afterName = pos;
+            SkipWhitespace();
+            if (pos < text.Length && text[pos] == '=')
+            {
+                pos++;
+                SkipWhitespace();
+                ParseAttributeValue(attribute);
+            }
+            else
+            {
+                pos = afterName;
+                if (!IsHtml)
+                {
+                    Error(attribute.NameSpan, DiagnosticCodes.InvalidAttribute, $"The attribute '{attribute.Name}' needs a value, for example {attribute.Name}=\"...\".");
+                }
+            }
+
+            attribute.Span = TextSpan.FromBounds(nameStart, pos);
+            AddAttribute(element, attribute);
         }
 
         private void AddAttribute(MarkupElement element, MarkupAttribute attribute)

@@ -41,24 +41,7 @@ namespace KScript.Syntax.Markup
             }
             MarkupElement e = Begin(parent, "fn", start, new TextSpan(fnStart, keywordLength));
             SkipSpaces();
-            TextSpan name = isOperator ? ReadOperatorSpan() : ReadNameSpan(allowDash: false);
-            if (name.Length == 0 && isOperator)
-            {
-                // operator ^(...): read past what was written, so the rest of the declaration still reads.
-                int from = pos;
-                while (pos < text.Length && text[pos] is not ('(' or ' ' or '\t' or '\n' or '\r' or '{' or '=')) pos++;
-                Error(TextSpan.FromBounds(from, Math.Max(pos, from)), DiagnosticCodes.MissingAttribute,
-                    $"Write the operator after operator: +, -, *, /, % or **, such as operator +(other: Point): Point => ...");
-                if (pos > from) AddRawAttribute(e, "name", TextSpan.FromBounds(from, pos));
-            }
-            else if (name.Length == 0)
-            {
-                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the function's name: fn greet(who) { }.");
-            }
-            else
-            {
-                AddRawAttribute(e, "name", name);
-            }
+            ParseFunctionName(e, isOperator);
             if (parent.Name == "type" && Peek(0) == '?')
             {
                 AddRawAttribute(e, "optional", new TextSpan(pos++, 1));
@@ -67,42 +50,9 @@ namespace KScript.Syntax.Markup
             {
                 AddAttribute(e, "override", DecodedText.Plain("yes", start), new TextSpan(start, 0));
             }
-            if (Peek(0) == '<')
-            {
-                // fn first<T>(items: T[]): T: the names of the types a call fills in.
-                int open = pos++;
-                int from = pos;
-                while (pos < text.Length && Peek(0) is not ('>' or '(' or '{' or '\n')) pos++;
-                if (Peek(0) == '>')
-                {
-                    if (pos > from) AddRawAttribute(e, "generics", TextSpan.FromBounds(from, pos));
-                    pos++;
-                }
-                else
-                {
-                    Error(new TextSpan(open, 1), DiagnosticCodes.MarkupSyntax, "This < starts the type parameters, and needs a > after the last of them.");
-                }
-            }
+            if (Peek(0) == '<') ParseFunctionGenerics(e);
             SkipSpaces();
-            if (Peek(0) == '(')
-            {
-                int open = pos++;
-                (int s, int end) = ReadExpression(Stop.Group);
-                if (Peek(0) == ')')
-                {
-                    pos++;
-                }
-                else
-                {
-                    Error(new TextSpan(open, 1), DiagnosticCodes.MarkupSyntax, "This ( is missing its closing ).");
-                }
-                if (end > s)
-                {
-                    // fn render(window): a component's render names where it draws, in place of parameters.
-                    bool surface = ComponentScript.IsRender(e) && ComponentScript.Surfaces.Contains(text.Substring(s, end - s));
-                    AddRawAttribute(e, surface ? "surface" : "params", TextSpan.FromBounds(s, end));
-                }
-            }
+            if (Peek(0) == '(') ParseFunctionParameters(e);
             if (doc != null)
             {
                 AddAttribute(e, "description", DecodedText.Plain(doc, pendingDocStart), new TextSpan(e.NameSpan.Start, 0));
@@ -136,6 +86,65 @@ namespace KScript.Syntax.Markup
             }
             ParseHandlers(e);
             Finish(e, start);
+        }
+
+        private void ParseFunctionName(MarkupElement e, bool isOperator)
+        {
+            TextSpan name = isOperator ? ReadOperatorSpan() : ReadNameSpan(allowDash: false);
+            if (name.Length == 0 && isOperator)
+            {
+                // operator ^(...): read past what was written, so the rest of the declaration still reads.
+                int from = pos;
+                while (pos < text.Length && text[pos] is not ('(' or ' ' or '\t' or '\n' or '\r' or '{' or '=')) pos++;
+                Error(TextSpan.FromBounds(from, Math.Max(pos, from)), DiagnosticCodes.MissingAttribute,
+                    $"Write the operator after operator: +, -, *, /, % or **, such as operator +(other: Point): Point => ...");
+                if (pos > from) AddRawAttribute(e, "name", TextSpan.FromBounds(from, pos));
+            }
+            else if (name.Length == 0)
+            {
+                Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, "Write the function's name: fn greet(who) { }.");
+            }
+            else
+            {
+                AddRawAttribute(e, "name", name);
+            }
+        }
+
+        private void ParseFunctionGenerics(MarkupElement e)
+        {
+            // fn first<T>(items: T[]): T: the names of the types a call fills in.
+            int open = pos++;
+            int from = pos;
+            while (pos < text.Length && Peek(0) is not ('>' or '(' or '{' or '\n')) pos++;
+            if (Peek(0) == '>')
+            {
+                if (pos > from) AddRawAttribute(e, "generics", TextSpan.FromBounds(from, pos));
+                pos++;
+            }
+            else
+            {
+                Error(new TextSpan(open, 1), DiagnosticCodes.MarkupSyntax, "This < starts the type parameters, and needs a > after the last of them.");
+            }
+        }
+
+        private void ParseFunctionParameters(MarkupElement e)
+        {
+            int open = pos++;
+            (int s, int end) = ReadExpression(Stop.Group);
+            if (Peek(0) == ')')
+            {
+                pos++;
+            }
+            else
+            {
+                Error(new TextSpan(open, 1), DiagnosticCodes.MarkupSyntax, "This ( is missing its closing ).");
+            }
+            if (end > s)
+            {
+                // fn render(window): a component's render names where it draws, in place of parameters.
+                bool surface = ComponentScript.IsRender(e) && ComponentScript.Surfaces.Contains(text.Substring(s, end - s));
+                AddRawAttribute(e, surface ? "surface" : "params", TextSpan.FromBounds(s, end));
+            }
         }
 
         /// <summary>The operator after <c>operator</c>, one of <see cref="TypeOperators"/>, or an empty span.</summary>
@@ -741,27 +750,9 @@ namespace KScript.Syntax.Markup
         /// </summary>
         private string RuleLineAhead()
         {
-            if (inModel && Lexicon.ModelSettingNames.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length])) is string setting)
-            {
-                int after = pos + setting.Length;
-                while (after < text.Length && (text[after] == ' ' || text[after] == '\t')) after++;
-                if (after < text.Length && text[after] == ':')
-                {
-                    return setting;
-                }
-            }
-            string word = Lexicon.TypeRuleWords.FirstOrDefault(w => Lookahead(w) && pos + w.Length < text.Length && !Lexer.IsIdentChar(text[pos + w.Length]));
-            if (word == null)
-            {
-                return null;
-            }
-            int p = pos + word.Length;
-            while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
-            if (p >= text.Length || text[p] != ':')
-            {
-                return null;
-            }
-            p++;
+            if (inModel && RuleNameAhead(Lexicon.ModelSettingNames, out _) is string setting) return setting;
+            string word = RuleNameAhead(Lexicon.TypeRuleWords, out int p);
+            if (word == null) return null;
             while (p < text.Length && (text[p] == ' ' || text[p] == '\t')) p++;
             if (p >= text.Length || !Lexer.IsIdentStart(text[p]))
             {
@@ -772,6 +763,29 @@ namespace KScript.Syntax.Markup
             {
                 return word;
             }
+            return IsRuleField(word, p, end) ? null : word;
+        }
+
+        private string RuleNameAhead(IReadOnlyList<string> words, out int valueStart)
+        {
+            valueStart = -1;
+            if (pos >= text.Length) return null;
+            for (int i = 0; i < words.Count; i++)
+            {
+                string word = words[i];
+                if (word[0] != text[pos]) continue;
+                int after = pos + word.Length;
+                if (!Lookahead(word) || after >= text.Length || Lexer.IsIdentChar(text[after])) continue;
+                while (after < text.Length && text[after] is ' ' or '\t') after++;
+                if (after >= text.Length || text[after] != ':') return null;
+                valueStart = after + 1;
+                return word;
+            }
+            return null;
+        }
+
+        private bool IsRuleField(string word, int p, int end)
+        {
             int saved = pos;
             pos = end;
             SkipSpaces();
@@ -786,7 +800,7 @@ namespace KScript.Syntax.Markup
                 && dot + 1 < end && char.IsLower(text[dot + 1]);
             bool field = !normalizer && !constant && (AtStatementEnd() || Peek(0) == '=' || TryWord("from"));
             pos = saved;
-            return field ? null : word;
+            return field;
         }
 
         private bool PeekAfterSpaces(char c)
@@ -887,33 +901,8 @@ namespace KScript.Syntax.Markup
             switch (rule)
             {
                 case "validate":
-                {
-                    MarkupElement e = Begin(type, "validate", start, nameSpan);
-                    pos = nameSpan.End;
-                    SkipSpaces();
-                    pos++;
-                    AddExpressionAttribute(e, "test", Stop.Rule);
-                    if (Peek(0) == ',' && RuleValueFollowsComma())
-                    {
-                        pos++;
-                        SkipTrivia(newlines: true);
-                        if (Peek(0) == '\'' || Peek(0) == '"')
-                        {
-                            // The message is text, as message="..." is in XML: its quotes go, and a \ at a line's end
-                            // joins it to the next, as in any string (the formatter breaks long messages that way).
-                            int quoteStart = pos;
-                            SkipQuoted(Peek(0));
-                            TextSpan inner = TextSpan.FromBounds(quoteStart + 1, Math.Max(quoteStart + 1, pos - 1));
-                            AddAttribute(e, "message", DecodedText.Plain(LineJoins.Join(text.Substring(inner.Start, inner.Length)), inner.Start), inner, null, '\0');
-                        }
-                        else
-                        {
-                            AddExpressionAttribute(e, "message", Stop.Rule);
-                        }
-                    }
-                    Finish(e, start);
+                    ParseValidationRule(type, start, nameSpan);
                     return;
-                }
                 case "normalize":
                 case "value":
                 {
@@ -927,32 +916,7 @@ namespace KScript.Syntax.Markup
                 }
             }
 
-            TextSpan value;
-            if (pos >= text.Length || Peek(0) is '\n' or '\r' or '}' or ';')
-            {
-                value = new TextSpan(pos, 0);
-            }
-            else if (Peek(0) == '/' && rule == "pattern")
-            {
-                value = ReadRegexSpan();
-            }
-            else if (rule == "pattern" && Lookahead("^/") && TryMisplacedPatternAnchor(out TextSpan misplaced))
-            {
-                value = misplaced;
-            }
-            else if ((Peek(0) == '\'' || Peek(0) == '"') && rule is "pattern" or "min" or "max")
-            {
-                // pattern: '^[a-z]+$' is the pattern itself, without its quotes.
-                int quoteStart = pos;
-                SkipQuoted(Peek(0));
-                value = TextSpan.FromBounds(quoteStart + 1, Math.Max(quoteStart + 1, pos - 1));
-            }
-            else
-            {
-                bool plainList = rule is "one_of" or "not" && Peek(0) != '[';
-                (int s, int end) = ReadExpression(Lexicon.ModelSettingNames.Contains(rule) || rule == KScript.Metadata.TypeFactory.Rule ? Stop.Line : Stop.Rule, plainList);
-                value = TextSpan.FromBounds(s, end);
-            }
+            TextSpan value = ReadRuleValue(rule);
             if (value.Length == 0)
             {
                 Error(new TextSpan(pos, 0), DiagnosticCodes.MissingAttribute, $"Write the value of {rule}, such as {rule}: {RuleExample(rule)}.");
@@ -964,6 +928,63 @@ namespace KScript.Syntax.Markup
                 return;
             }
             AddAttribute(type, rule, DecodedText.Plain(text.Substring(value.Start, value.Length), value.Start), value, nameSpan, '\0');
+        }
+
+        private void ParseValidationRule(MarkupElement type, int start, TextSpan nameSpan)
+        {
+            MarkupElement e = Begin(type, "validate", start, nameSpan);
+            pos = nameSpan.End;
+            SkipSpaces();
+            pos++;
+            AddExpressionAttribute(e, "test", Stop.Rule);
+            if (Peek(0) == ',' && RuleValueFollowsComma())
+            {
+                pos++;
+                SkipTrivia(newlines: true);
+                if (Peek(0) == '\'' || Peek(0) == '"')
+                {
+                    // The message is text, as message="..." is in XML: its quotes go, and a \ at a line's end
+                    // joins it to the next, as in any string (the formatter breaks long messages that way).
+                    int quoteStart = pos;
+                    SkipQuoted(Peek(0));
+                    TextSpan inner = TextSpan.FromBounds(quoteStart + 1, Math.Max(quoteStart + 1, pos - 1));
+                    AddAttribute(e, "message", DecodedText.Plain(LineJoins.Join(text.Substring(inner.Start, inner.Length)), inner.Start), inner, null, '\0');
+                }
+                else
+                {
+                    AddExpressionAttribute(e, "message", Stop.Rule);
+                }
+            }
+            Finish(e, start);
+        }
+
+        private TextSpan ReadRuleValue(string rule)
+        {
+            if (pos >= text.Length || Peek(0) is '\n' or '\r' or '}' or ';')
+            {
+                return new TextSpan(pos, 0);
+            }
+            else if (Peek(0) == '/' && rule == "pattern")
+            {
+                return ReadRegexSpan();
+            }
+            else if (rule == "pattern" && Lookahead("^/") && TryMisplacedPatternAnchor(out TextSpan misplaced))
+            {
+                return misplaced;
+            }
+            else if ((Peek(0) == '\'' || Peek(0) == '"') && rule is "pattern" or "min" or "max")
+            {
+                // pattern: '^[a-z]+$' is the pattern itself, without its quotes.
+                int quoteStart = pos;
+                SkipQuoted(Peek(0));
+                return TextSpan.FromBounds(quoteStart + 1, Math.Max(quoteStart + 1, pos - 1));
+            }
+            else
+            {
+                bool plainList = rule is "one_of" or "not" && Peek(0) != '[';
+                (int s, int end) = ReadExpression(Lexicon.ModelSettingNames.Contains(rule) || rule == KScript.Metadata.TypeFactory.Rule ? Stop.Line : Stop.Rule, plainList);
+                return TextSpan.FromBounds(s, end);
+            }
         }
 
         // A bare one_of/not list or validate message can continue after a comma, including on
