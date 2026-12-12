@@ -12,6 +12,7 @@ namespace KScript.Metadata
         public const string Number = "number";
         public const string Bool = "bool";
         public const string List = "list";
+        public const string Sequence = "sequence";
         public const string Map = "map";
 
         /// <summary>A set: items that each appear once, from <c>['a', 'b'] as set</c>. <c>set(of: string)</c> is a set of one type.</summary>

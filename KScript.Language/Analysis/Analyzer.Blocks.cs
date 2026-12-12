@@ -24,6 +24,7 @@ namespace KScript.Language.Analysis
             ElementInfo info = catalog.GetElement("for");
             TypeShape itemShape = TypeShape.Unknown;
             TypeShape collection = TypeShape.Unknown;
+            bool indexed = false;
 
             MarkupAttribute inAttr = e.GetAttribute("in");
             if (inAttr?.Value != null)
@@ -32,7 +33,8 @@ namespace KScript.Language.Analysis
                 if (region.Parse.Root != null)
                 {
                     collection = Infer(region.Parse.Root, region);
-                    itemShape = collection.Type is KType.List or KType.Set ? collection.Element ?? TypeShape.Unknown : TypeInference.NativeItems(collection) ?? TypeShape.Unknown;
+                    indexed = collection.Type is KType.List or KType.Set or KType.Sequence;
+                    itemShape = indexed ? collection.Element ?? TypeShape.Unknown : TypeInference.NativeItems(collection) ?? TypeShape.Unknown;
                     // A native type that can't be walked stops the loop when it runs, so say so first.
                     if (KScript.Metadata.NativeTypes.Get(collection.Type) is { Iterates: null } native)
                     {
@@ -53,10 +55,10 @@ namespace KScript.Language.Analysis
                 for (int i = 0; i < names.Count; i++)
                 {
                     // each="key, value": a list's index and item, or a map's key and (for a map of one kind of value, from ->to_map() or ->group_by()) its value.
-                    TypeShape second = collection.Type is KType.List or KType.Set ? itemShape
+                    TypeShape second = indexed ? itemShape
                         : collection.Type == KType.Map && collection.Fields.Count == 0 ? collection.Element ?? TypeShape.Unknown
                         : collection.Type == KType.Map ? SharedFieldShape(collection) : TypeShape.Unknown;
-                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(collection.Type is KType.List or KType.Set ? KType.Number : KType.String) : second) : itemShape;
+                    TypeShape shape = names.Count == 2 ? (i == 0 ? new TypeShape(indexed ? KType.Number : KType.String) : second) : itemShape;
                     Symbol symbol = NewVariable(names[i].Name, names[i].Span, e, SymbolKind.LoopVariable, shape);
                     body.Declare(symbol, e.ContentSpan.Start);
                     // .name in a script loop's body reads the item (the value, in each="key, value").

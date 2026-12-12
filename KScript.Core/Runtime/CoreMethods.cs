@@ -226,29 +226,46 @@ namespace KScript.Runtime
         }
         private static string S(object target) => (string)target;
         /// <summary>The items (or fn of each, when the call passes one) combined with op from seed, exactly for whole numbers: ->sum() and ->product().</summary>
-        private static object Fold(List<object> items, CallContext c, string op, double seed)
+        private static object Fold(IEnumerable<object> items, CallContext c, string op, double seed)
         {
             ICallable fn = c.Has(0) ? c.Fn(0) : null;
-            // Kept as a plain number while every step is one that WholeNumbers.Apply would also give as a plain number.
-            double plain = seed;
-            object total = null;
-            foreach (object item in items)
+            // Keep the list's struct enumerator concrete so the native compiler can inline MoveNext and Current.
+            return items is List<object> list
+                ? FoldItems(list.GetEnumerator(), c, fn, op, seed)
+                : FoldItems(items.GetEnumerator(), c, fn, op, seed);
+        }
+
+        private static object FoldItems<T>(T items, CallContext c, ICallable fn, string op, double seed) where T : IEnumerator<object>
+        {
+            try
             {
-                object value = Values.Unwrap(fn != null ? c.Call(fn, item) : item);
-                if (total == null && value is double y)
+                // Kept as a plain number while every step is one that WholeNumbers.Apply would also give as a plain number.
+                double plain = seed;
+                object total = null;
+                while (items.MoveNext())
                 {
-                    double next = op == "*" ? plain * y : plain + y;
-                    if (Math.Abs(next) < WholeNumbers.SafeLimit)
+                    object item = items.Current;
+                    object value = Values.Unwrap(fn == null ? item : c.Target is SequenceValue && item is Arrangement
+                        ? Apply(c, fn, item, 0) : c.Call(fn, item));
+                    if (total == null && value is double y)
                     {
-                        plain = next;
-                        continue;
+                        double next = op == "*" ? plain * y : plain + y;
+                        if (Math.Abs(next) < WholeNumbers.SafeLimit)
+                        {
+                            plain = next;
+                            continue;
+                        }
                     }
+                    total ??= plain;
+                    if (value is not System.Numerics.BigInteger) value = Values.ToNumber(value, c.Display);
+                    total = WholeNumbers.Apply(op, total, value, c.Display);
                 }
-                total ??= plain;
-                if (value is not System.Numerics.BigInteger) value = Values.ToNumber(value, c.Display);
-                total = WholeNumbers.Apply(op, total, value, c.Display);
+                return total ?? plain;
             }
-            return total ?? plain;
+            finally
+            {
+                items.Dispose();
+            }
         }
 
         /// <summary>
@@ -377,9 +394,28 @@ namespace KScript.Runtime
             RegisterStringMethods(p);
             RegisterNativeMethods(p);
             RegisterSequenceMethods(p);
+            RegisterLazyMethods(p);
             RegisterShapeMethods(p);
             RegisterSetMethods(p);
             RegisterGraphMethods(p);
+        }
+
+        private static List<object> SortItems(List<object> copy, CallContext c)
+        {
+            bool desc = c.Str(2, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
+            if (c.Has(0) && c.Arg(0) != null)
+            {
+                if (c.Has(1) && c.Arg(1) != null) throw c.Error($"{c.Display} takes a compare fn or by:, not both.", ErrorTypes.Argument);
+                ICallable cmp = c.Fn(0);
+                var compare = Comparer<object>.Create((a, b) => Math.Sign(Values.ToNumber(c.Call(cmp, a, b), c.Display)));
+                return (desc ? copy.OrderByDescending(x => x, compare) : copy.OrderBy(x => x, compare)).ToList();
+            }
+            if (c.Has(1) && c.Arg(1) != null)
+            {
+                var keyed = copy.Select(x => (x, k: c.Call(c.Fn(1), x))).ToList();
+                return (desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"))).Select(e => e.x).ToList();
+            }
+            return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
         }
 
         private static void RegisterListMethods(PackageBuilder p)
@@ -461,24 +497,7 @@ namespace KScript.Runtime
                 }
                 return total;
             });
-            p.Method(l, "sort", "compare?: fn(a, b), by?: fn(item), order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) =>
-            {
-                var copy = L(t).ToList();
-                bool desc = c.Str(2, "asc").Equals("desc", StringComparison.OrdinalIgnoreCase);
-                if (c.Has(0) && c.Arg(0) != null)
-                {
-                    if (c.Has(1) && c.Arg(1) != null) throw c.Error($"{c.Display} takes a compare fn or by:, not both.", ErrorTypes.Argument);
-                    ICallable cmp = c.Fn(0);
-                    var compare = Comparer<object>.Create((a, b) => Math.Sign(Values.ToNumber(c.Call(cmp, a, b), c.Display)));
-                    return (desc ? copy.OrderByDescending(x => x, compare) : copy.OrderBy(x => x, compare)).ToList();
-                }
-                if (c.Has(1) && c.Arg(1) != null)
-                {
-                    var keyed = copy.Select(x => (x, k: c.Call(c.Fn(1), x))).ToList();
-                    return (desc ? keyed.OrderByDescending(e => e.k, Values.Comparer("sort")) : keyed.OrderBy(e => e.k, Values.Comparer("sort"))).Select(e => e.x).ToList();
-                }
-                return (desc ? copy.OrderByDescending(x => x, Values.Comparer("sort")) : copy.OrderBy(x => x, Values.Comparer("sort"))).ToList();
-            });
+            p.Method(l, "sort", "compare?: fn(a, b), by?: fn(item), order?: asc|desc", "A sorted copy: by: fn(item) gives the key to sort on, ->sort(by: .name), and order: desc puts the largest first. A compare fn(a, b) gives negative, 0 or positive instead.", l, (t, c) => SortItems(L(t).ToList(), c));
             p.Method(l, "max", "by?: fn(item)", "The largest item, or the item with the largest by: fn(item): ->max(by: .score).", KType.Any, (t, c) =>
                 c.Has(0) && c.Arg(0) != null ? ExtremeBy(t, c, max: true) : L(t).Count == 0 ? null : Extreme(L(t), max: true));
             p.Method(l, "min", "by?: fn(item)", "The smallest item, or the item with the smallest by: fn(item): ->min(by: .price).", KType.Any, (t, c) =>

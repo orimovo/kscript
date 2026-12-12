@@ -651,12 +651,14 @@ namespace KScript.Runtime
         }
 
         /// <summary>Evaluates an expression node.</summary>
-        public object Evaluate(ExprNode node, Scope scope, EvalContext ctx)
+        public object Evaluate(ExprNode node, Scope scope, EvalContext ctx) => Evaluate(node, scope, ctx, null);
+
+        private object Evaluate(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer)
         {
             Step();
             try
             {
-                return EvaluateCore(node, scope, ctx);
+                return EvaluateCore(node, scope, ctx, pickConsumer);
             }
             // Never true: notes the call in the error's call chain when the error is coming out of a function this called.
             catch (Exception ex) when (CallChain.Passing(ex, node, ctx)) { throw; }
@@ -675,7 +677,7 @@ namespace KScript.Runtime
             }
         }
 
-        private object EvaluateCore(ExprNode node, Scope scope, EvalContext ctx)
+        private object EvaluateCore(ExprNode node, Scope scope, EvalContext ctx, string pickConsumer)
         {
             if (MoneyLiterals.TryRead(node, out string moneyName, out string money) && CanBeLiteral(moneyName, scope, ctx.Module))
                 return MoneyLiterals.Read(money);
@@ -786,9 +788,12 @@ namespace KScript.Runtime
                         && RangeStrings.Call(method, out string separator, out string variable)
                         && texts.TryCall(this, method, ctx, variable == null ? separator : scope.PeekStored(variable),
                             1 + method.Arguments.Count, out object joined)) return joined;
+                    if (NumericPipeline.Source(method) is VariableNode input &&
+                        NumericPipeline.TryApply(this, ctx, method, scope.PeekStored(input.Name), false, out object fused)) return fused;
                     if (NumericList.Source(method, out int receivers, out int callbacks) is VariableNode source && scope.PeekNumbers(source.Name) is NumericList numbers
                         && numbers.TryCall(this, method, ctx, receivers, receivers + callbacks, out object packedResult)) return packedResult;
-                    object target = Evaluate(method.Target, scope, ctx);
+                    object target = Evaluate(method.Target, scope, ctx, PickConsumer(method));
+                    if (pickConsumer != null) target = PickSource(target, method.Name, pickConsumer, ctx.Module);
                     // $user?->name(): null for a null user, without reading the arguments.
                     if (target == null && method.NullSafe) return null;
                     // $roads->connect(a, b) changes the graph: one the variable doesn't own yet is copied into it first.
@@ -1660,7 +1665,9 @@ namespace KScript.Runtime
         }
 
         internal void Assign(AssignmentNode node, Scope scope, EvalContext ctx, bool declare) =>
-            AssignValue(node, Evaluate(node.Value, scope, ctx), scope, ctx, declare);
+            AssignValue(node, declare && node.Operator == "=" && node.Target is VariableNode or IdentifierNode
+                && NumericList.TryStore(this, scope, ctx, node.Value, false, out object packed)
+                    ? packed : Evaluate(node.Value, scope, ctx), scope, ctx, declare);
 
         /// <summary>An assignment whose value has been worked out already.</summary>
         internal void AssignValue(AssignmentNode node, object value, Scope scope, EvalContext ctx, bool declare)
@@ -2178,6 +2185,11 @@ namespace KScript.Runtime
             return field != null;
         }
 
+        internal bool CoreSequenceMethod(string name, Module module) =>
+            TryFindMethod(SequenceSample, name, module, out var method) && method is { Package: CorePackage, Receiver: KType.Sequence };
+
+        private static readonly SequenceValue SequenceSample = new(Array.Empty<object>());
+
         private bool TryFindMethod(object target, string name, Module module, out MethodDefinition method)
         {
             method = null;
@@ -2345,6 +2357,32 @@ namespace KScript.Runtime
             List<object> list => Ownership.IsPlainList(list) && list.Count > 0 && NativeTypeRegistry.Of(list[0]) == null,
             _ => false,
         };
+
+        // Only the immediate consumer can see the picks. A saved list, explicit eager boundary,
+        // named/last search or custom method keeps the usual list behaviour.
+        internal static string PickConsumer(MethodCallNode use)
+        {
+            if (use.Target is not MethodCallNode { Name: "combinations" or "permutations", NullSafe: false, ArgumentList: not null } picks
+                || picks.Target is MethodCallNode { Name: "eager" } || use.NullSafe || use.ArgumentList == null) return null;
+            return use.Name switch
+            {
+                "first" or "any" or "count" when use.Arguments.Count == 0 => use.Name,
+                "find" or "any" when use.Arguments is [{ Name: null, Flag: false, Value: LambdaNode }] => use.Name,
+                "take" when use.Arguments is [{ Name: null, Flag: false, Value: LiteralNode { Kind: LiteralKind.Number } }] => use.Name,
+                _ => null,
+            };
+        }
+
+        internal static object PickSource(object target, string name, string consumer, Module module)
+        {
+            if (target is not List<object> list || HasExtensions(module)
+                || !Core("list", name) || !Core("list", consumer) || !Core("sequence", name) || !Core("sequence", consumer))
+                return target;
+            return new SequenceValue((List<object>)Ownership.Share(list), automatic: true);
+
+            bool Core(string receiver, string method) =>
+                module.Methods.TryGetValue(receiver + ":" + method, out var found) && found.Package is CorePackage;
+        }
 
         internal static bool HasExtensions(Module module) =>
             module == null || module.Extensions.Count > 0 || module.ProjectExtensions is { Modules.Count: > 0 };

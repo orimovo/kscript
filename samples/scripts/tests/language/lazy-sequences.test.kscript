@@ -1,0 +1,41 @@
+describe(name: 'Lazy sequences') {
+  test(name: 'only requested items reach later steps') {
+    $items = [1, 2, 3, 4, 5]
+    $evens = $items->lazy()->filter(fn(n) => $n % 2 == 0)
+    expect($evens->map(fn(n, i) => $n + $i)->take(2)->to_list(), same: [2, 5])
+    expect($evens->skip(1)->first(), same: 4)
+    expect($evens->sum(), same: 6)
+    expect($evens->any(fn(n) => $n == 2), same: true)
+    expect($evens->find(fn(n) => $n > 10), same: null)
+    expect($evens->sort(order: desc)->to_list(), same: [4, 2])
+    expect($evens->take(0)->count(), same: 0)
+  }
+
+  test(name: 'saved results can start another sequence') {
+    $items = [1, 2, 3, 4, 5]
+    $saved = $items->lazy()->filter(fn(n) => $n > 1)->eager()
+    expect($saved->lazy()->map(fn(n) => $n * 2)->take(2)->eager(), same: [4, 6])
+    expect($items->eager()->lazy()->first(), same: 1)
+    expect($saved, same: [2, 3, 4, 5])
+    expect(
+      $items->filter(fn(n) => $n > 1)->map(fn(n) => $n * 2)->take(2),
+      same: [4, 6]
+    )
+  }
+
+  test(name: 'a search stops before generating a million pairs') {
+    $items = (1..1500)
+    expect(
+      $items->combinations(2)->find(fn(a, b) => $a + $b == 3),
+      same: [1, 2]
+    )
+    expect(
+      $items->lazy()->combinations(2)->find(fn(a, b) => $a + $b == 3),
+      same: [1, 2]
+    )
+    expect(
+      [1, 2, 3]->lazy()->permutations()->take(2)->to_list(),
+      same: [[1, 2, 3], [1, 3, 2]]
+    )
+  }
+}
