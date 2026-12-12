@@ -456,17 +456,8 @@ namespace KScript.Net
                 throw c.Error($"@api() needs an http:// or https:// address, or a path on this app such as '/api/notes', but got '{url}'.", ErrorTypes.Argument);
 
             string method = options.TryGetValue("method", out object m) && m != null ? Values.ToStr(m).ToUpperInvariant() : "GET";
-            if (!IsToken(method)) throw c.Error($"method '{method}' isn't an HTTP method. Use GET, POST, PUT, PATCH or DELETE.", ErrorTypes.Argument);
-            double retries = options.GetValueOrDefault("retries") is object count ? Values.ToNumber(count, "retries") : 0;
-            if (retries < 0 || retries > 10 || retries != Math.Truncate(retries))
-                throw c.Error("retries must be a whole number from 0 to 10.", ErrorTypes.Argument);
-            if (retries > 0 && method is not ("GET" or "HEAD" or "OPTIONS"))
-                throw c.Error("Automatic retries require GET, HEAD, or OPTIONS.", ErrorTypes.Argument);
-            double seconds = options.TryGetValue("timeout", out object t) && t != null ? Duration.Seconds(t, "timeout") : 100;
-            double delay = options.GetValueOrDefault("retry_delay") is object wait ? Duration.Seconds(wait, "retry_delay") : 0.1;
-            if (delay < 0 || seconds <= 0 || !double.IsFinite(seconds) || !double.IsFinite(delay))
-                throw c.Error("timeout must be positive and retry_delay must be nonnegative.", ErrorTypes.Argument);
-            if (seconds > MaxWait || delay > MaxWait) throw c.Error("timeout and retry_delay can be at most 24 days.", ErrorTypes.Argument);
+            double retries, seconds, delay;
+            ReadRequestLimits(c, options, method, out retries, out seconds, out delay);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Interpreter.Options.Cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
             try
@@ -488,6 +479,21 @@ namespace KScript.Net
             {
                 throw new KScriptException($"{url} didn't answer within {seconds} seconds.", ErrorTypes.Timeout);
             }
+        }
+
+        private static void ReadRequestLimits(CallContext c, ScriptMap options, string method, out double retries, out double seconds, out double delay)
+        {
+            if (!IsToken(method)) throw c.Error($"method '{method}' isn't an HTTP method. Use GET, POST, PUT, PATCH or DELETE.", ErrorTypes.Argument);
+            retries = options.GetValueOrDefault("retries") is object count ? Values.ToNumber(count, "retries") : 0;
+            if (retries < 0 || retries > 10 || retries != Math.Truncate(retries))
+                throw c.Error("retries must be a whole number from 0 to 10.", ErrorTypes.Argument);
+            if (retries > 0 && method is not ("GET" or "HEAD" or "OPTIONS"))
+                throw c.Error("Automatic retries require GET, HEAD, or OPTIONS.", ErrorTypes.Argument);
+            seconds = options.TryGetValue("timeout", out object t) && t != null ? Duration.Seconds(t, "timeout") : 100;
+            delay = options.GetValueOrDefault("retry_delay") is object wait ? Duration.Seconds(wait, "retry_delay") : 0.1;
+            if (delay < 0 || seconds <= 0 || !double.IsFinite(seconds) || !double.IsFinite(delay))
+                throw c.Error("timeout must be positive and retry_delay must be nonnegative.", ErrorTypes.Argument);
+            if (seconds > MaxWait || delay > MaxWait) throw c.Error("timeout and retry_delay can be at most 24 days.", ErrorTypes.Argument);
         }
 
         /// <summary>How long @download may take unless timeout: says otherwise: 30 minutes.</summary>

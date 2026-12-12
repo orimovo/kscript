@@ -91,18 +91,7 @@ namespace KScript.Auth
         {
             string rp = RelyingParty(auth);
             string origin = auth.App.Settings.PasskeyOrigin;
-            if (action is not ("register" or "login" or "signup") || step is not ("options" or "verify") ||
-                (action == "signup" && !auth.App.Settings.PasskeySignup))
-                throw new KScriptException("Unknown passkey operation.", ErrorTypes.NotFound);
-            if (!string.Equals(auth.Header("origin"), origin, StringComparison.Ordinal))
-                throw new KScriptException("This site's origin is required.", ErrorTypes.Forbidden);
-            if (auth.Request.GetValueOrDefault("method") as string != "POST" ||
-                !string.Equals(auth.Header("content-type")?.Split(';')[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase) ||
-                body == null || System.Text.Encoding.UTF8.GetByteCount(body) > MaxBodyBytes)
-                throw new KScriptException("Send a JSON passkey request.", ErrorTypes.Validation);
-
-            if (action == "signup" && auth.SessionUser != null)
-                throw new KScriptException("Sign out before creating another account.", ErrorTypes.Forbidden);
+            ValidatePasskeyRequest(auth, action, step, body, origin);
 
             var store = auth.App.PasskeyStore;
             var user = action == "register" ? Account(auth) : null;
@@ -111,20 +100,15 @@ namespace KScript.Auth
             string userId = user == null ? null : UserStore.IdOf(user, "Passkeys");
             string limitKey = "passkey|" + ClientAddress.Group(AuthApp.Text(auth.Request.GetValueOrDefault("ip")));
             bool begin = step == "options";
-            if (action != "register") auth.App.CheckAttempts(limitKey);
-            if (action == "signup" && begin) auth.App.ReserveAttempt(limitKey + "|signup");
-            string session = auth.PasskeySessionKey(create: false);
-            if (session == null)
-            {
-                if (!begin) throw Rejected();
-                auth.App.ReserveAttempt(limitKey + "|new-session");
-                session = auth.PasskeySessionKey(create: true);
-            }
+            string session = BeginPasskeyAttempt(auth, action, begin, limitKey);
             string binding = AuthApp.KeyOf(string.Join("\n", session, origin, rp, action, userId));
             var fido = new Fido2(new Fido2Configuration
             {
-                RPID = rp, RPName = auth.App.Name, Origins = new HashSet<string> { origin },
-                Timeout = Lifetime * 1000, ChallengeSize = 32,
+                RPID = rp,
+                RPName = auth.App.Name,
+                Origins = new HashSet<string> { origin },
+                Timeout = Lifetime * 1000,
+                ChallengeSize = 32,
             });
             if (begin)
             {
@@ -170,7 +154,9 @@ namespace KScript.Auth
                     string id = PasskeyStore.NewUserId();
                     var profile = new ScriptMap
                     {
-                        ["id"] = id, ["name"] = result.User.DisplayName, ["created_at"] = AuthApp.Stamp(),
+                        ["id"] = id,
+                        ["name"] = result.User.DisplayName,
+                        ["created_at"] = AuthApp.Stamp(),
                     };
                     profile["updated_at"] = profile["created_at"];
                     if (auth.Users.Record(id) != null || !store.CreateUser(rp, profile, credentialId, result.User.Id, result.PublicKey, result.SignCount, result.IsBackupEligible))
@@ -186,6 +172,36 @@ namespace KScript.Auth
                 if (action != "register") auth.App.Failed(limitKey);
                 throw Rejected();
             }
+        }
+
+        private static string BeginPasskeyAttempt(AuthRequest auth, string action, bool begin, string limitKey)
+        {
+            if (action != "register") auth.App.CheckAttempts(limitKey);
+            if (action == "signup" && begin) auth.App.ReserveAttempt(limitKey + "|signup");
+            string session = auth.PasskeySessionKey(create: false);
+            if (session == null)
+            {
+                if (!begin) throw Rejected();
+                auth.App.ReserveAttempt(limitKey + "|new-session");
+                session = auth.PasskeySessionKey(create: true);
+            }
+            return session;
+        }
+
+        private static void ValidatePasskeyRequest(AuthRequest auth, string action, string step, string body, string origin)
+        {
+            if (action is not ("register" or "login" or "signup") || step is not ("options" or "verify") ||
+                            (action == "signup" && !auth.App.Settings.PasskeySignup))
+                throw new KScriptException("Unknown passkey operation.", ErrorTypes.NotFound);
+            if (!string.Equals(auth.Header("origin"), origin, StringComparison.Ordinal))
+                throw new KScriptException("This site's origin is required.", ErrorTypes.Forbidden);
+            if (auth.Request.GetValueOrDefault("method") as string != "POST" ||
+                !string.Equals(auth.Header("content-type")?.Split(';')[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase) ||
+                body == null || System.Text.Encoding.UTF8.GetByteCount(body) > MaxBodyBytes)
+                throw new KScriptException("Send a JSON passkey request.", ErrorTypes.Validation);
+
+            if (action == "signup" && auth.SessionUser != null)
+                throw new KScriptException("Sign out before creating another account.", ErrorTypes.Forbidden);
         }
 
         private static KScriptException Rejected() => new KScriptException("Passkey verification failed. Start again and try your passkey.", ErrorTypes.Unauthorized);

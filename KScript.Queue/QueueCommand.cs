@@ -34,33 +34,45 @@ namespace KScript.Queueing
                 if (queues == null) return Fail(error, "--queue needs queue names, first checked first, e.g. --queue high,default");
                 options.Queues = queues.Split(',').Select(q => q.Trim()).Where(q => q.Length > 0).ToList();
             }
-            if (given.Has("concurrency"))
-            {
-                if (!int.TryParse(Value("concurrency"), out int n) || n < 1 || n > 64) return Fail(error, "--concurrency needs a number from 1 to 64, e.g. --concurrency 4");
-                options.Concurrency = n;
-            }
-            if (given.Has("max-jobs"))
-            {
-                if (!int.TryParse(Value("max-jobs"), out int max) || max < 1) return Fail(error, "--max-jobs needs a number, e.g. --max-jobs 500");
-                options.MaxJobs = max;
-            }
-            if (given.Has("max-time"))
-            {
-                if (ProjectConfig.Seconds(Value("max-time")) is not double seconds) return Fail(error, "--max-time needs a time, e.g. --max-time 1h");
-                options.MaxTime = seconds;
-            }
-            if (given.Has("sleep"))
-            {
-                string sleep = Value("sleep");
-                if (sleep == "0") options.Sleep = 0.05;
-                else if (ProjectConfig.Seconds(sleep) is double s) options.Sleep = s;
-                else return Fail(error, "--sleep needs a time, e.g. --sleep 1s");
-            }
+            if (ReadWorkerLimits(error, options, given) is int usage) return usage;
             options.Once = given.Flag("once") == true;
             options.StopWhenEmpty = given.Flag("stop-when-empty") == true;
             string project = Value("project");
             if (given.Has("project") && project == null) return Fail(error, "--project needs a folder");
 
+            return StartWorker(output, error, stop, workingDirectory, environment, options, project);
+
+            int? ReadWorkerLimits(TextWriter error, WorkerOptions options, CliArgs given)
+            {
+                if (given.Has("concurrency"))
+                {
+                    if (!int.TryParse(Value("concurrency"), out int n) || n < 1 || n > 64) return Fail(error, "--concurrency needs a number from 1 to 64, e.g. --concurrency 4");
+                    options.Concurrency = n;
+                }
+                if (given.Has("max-jobs"))
+                {
+                    if (!int.TryParse(Value("max-jobs"), out int max) || max < 1) return Fail(error, "--max-jobs needs a number, e.g. --max-jobs 500");
+                    options.MaxJobs = max;
+                }
+                if (given.Has("max-time"))
+                {
+                    if (ProjectConfig.Seconds(Value("max-time")) is not double seconds) return Fail(error, "--max-time needs a time, e.g. --max-time 1h");
+                    options.MaxTime = seconds;
+                }
+                if (given.Has("sleep"))
+                {
+                    string sleep = Value("sleep");
+                    if (sleep == "0") options.Sleep = 0.05;
+                    else if (ProjectConfig.Seconds(sleep) is double s) options.Sleep = s;
+                    else return Fail(error, "--sleep needs a time, e.g. --sleep 1s");
+                }
+
+                return null;
+            }
+        }
+
+        private static int StartWorker(TextWriter output, TextWriter error, CancellationToken stop, string workingDirectory, string environment, WorkerOptions options, string project)
+        {
             QueueContext context = Context(project ?? workingDirectory ?? KScript.Runtime.WorkingFolder.Current, environment, error);
             if (context == null) return ExitCodes.Usage;
             var worker = new Worker(context, options, output);

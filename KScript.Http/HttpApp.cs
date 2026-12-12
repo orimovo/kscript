@@ -916,42 +916,7 @@ namespace KScript.Http
             {
                 // What a route's code can name: the request's parts it mentions, then the path's parameters (which win a
                 // clash). A part the code never mentions isn't looked up.
-                bool[] used = route.InlineNames ??= NamesIn(route.Inline);
-                var names = new string[ControllerNames.Length + parameters.Count];
-                var values = new object[names.Length];
-                int count = 0;
-                for (int i = 0; i < ControllerNames.Length; i++)
-                {
-                    if (!used[i]) continue;
-                    names[count] = ControllerNames[i];
-                    values[count++] = ControllerValue(request, i);
-                }
-                foreach (var kv in parameters)
-                {
-                    int at = Array.IndexOf(names, kv.Key, 0, count);
-                    if (at < 0) names[at = count++] = kv.Key;
-                    values[at] = kv.Value;
-                }
-                if (count < names.Length)
-                {
-                    Array.Resize(ref names, count);
-                    Array.Resize(ref values, count);
-                }
-
-                Scope scope = route.Scope.Child();
-                scope.DeclareFresh(names, values);
-                try
-                {
-                    // A return is handed back rather than thrown, which costs far more than the route's own work.
-                    ControlSignal signal = interpreter.ExecuteNodesSignalled(route.Inline.Children, scope, route.Module);
-                    if (signal is ReturnSignal returned) return returned.Value;
-                    if (signal != null) throw signal;
-                }
-                catch (ReturnSignal r)
-                {
-                    return r.Value;
-                }
-                return null;
+                return InvokeInline(interpreter, route, request, parameters);
             }
 
             // The controller's parameters that name a path parameter (which wins a clash) or a part of the request, in
@@ -976,6 +941,46 @@ namespace KScript.Http
             if (named != null && route.Controller is UserFunction whole && PlainArguments(whole, named) is object[] inOrder && interpreter.Options.Debugger == null && whole.TakesPlain(inOrder))
                 return interpreter.CallPlain(whole, inOrder);
             return named == null ? interpreter.Call(route.Controller, new object[] { request }) : interpreter.Call(route.Controller, Array.Empty<object>(), named);
+        }
+
+        private static object InvokeInline(Interpreter interpreter, Route route, ScriptMap request, ScriptMap parameters)
+        {
+            bool[] used = route.InlineNames ??= NamesIn(route.Inline);
+            var names = new string[ControllerNames.Length + parameters.Count];
+            var values = new object[names.Length];
+            int count = 0;
+            for (int i = 0; i < ControllerNames.Length; i++)
+            {
+                if (!used[i]) continue;
+                names[count] = ControllerNames[i];
+                values[count++] = ControllerValue(request, i);
+            }
+            foreach (var kv in parameters)
+            {
+                int at = Array.IndexOf(names, kv.Key, 0, count);
+                if (at < 0) names[at = count++] = kv.Key;
+                values[at] = kv.Value;
+            }
+            if (count < names.Length)
+            {
+                Array.Resize(ref names, count);
+                Array.Resize(ref values, count);
+            }
+
+            Scope scope = route.Scope.Child();
+            scope.DeclareFresh(names, values);
+            try
+            {
+                // A return is handed back rather than thrown, which costs far more than the route's own work.
+                ControlSignal signal = interpreter.ExecuteNodesSignalled(route.Inline.Children, scope, route.Module);
+                if (signal is ReturnSignal returned) return returned.Value;
+                if (signal != null) throw signal;
+            }
+            catch (ReturnSignal r)
+            {
+                return r.Value;
+            }
+            return null;
         }
 
         /// <summary>
