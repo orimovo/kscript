@@ -75,19 +75,26 @@ namespace KScript.Pages
             if (string.IsNullOrWhiteSpace(id) || ctx.LiveParents.Contains(id, StringComparer.Ordinal) || depth == 32)
                 throw new PageException("Live components need distinct, nonempty IDs and no more than 32 parents.");
             if (ctx.LiveUnavailable?.Invoke() is string unavailable) throw new PageException(unavailable);
-            string proof = ctx.RouteProof;
-            bool fileComponent = proof == null && classFields?.Count > 0;
-            string ownerProof = fileComponent ? "file-component\0" + ctx.SiteRoot + "\0" + ctx.EntryFile + "\0" +
-                (ctx.Request.GetValueOrDefault("path") as string ?? "/" + Path.ChangeExtension(ctx.EntryFile, null)) : proof;
-            string actionScope = ownerProof == null ? null : ownerProof + "\0" + state.File + "\0" + id +
-                (depth == 0 ? string.Empty : "\0parents\0" + string.Join("\0", ctx.LiveParents));
+            string proof, actionScope;
+            bool fileComponent;
+            LiveProof(state, classFields, ctx, depth, id, out proof, out fileComponent, out actionScope);
             bool lazy = TemplateContract.IsRequired(el.HasAttr("lazy"), el.Attr("lazy"));
             bool defer = TemplateContract.IsRequired(el.HasAttr("defer"), el.Attr("defer"));
             if (lazy && defer) throw new PageException("A live block uses either lazy or defer.");
             var b = new LiveBlock
             {
-                El = el, Scope = scope, Sb = sb, State = state, Ctx = ctx, InferredId = inferredId, ClassFields = classFields,
-                Depth = depth, Id = id, Proof = proof, FileComponent = fileComponent, ActionScope = actionScope,
+                El = el,
+                Scope = scope,
+                Sb = sb,
+                State = state,
+                Ctx = ctx,
+                InferredId = inferredId,
+                ClassFields = classFields,
+                Depth = depth,
+                Id = id,
+                Proof = proof,
+                FileComponent = fileComponent,
+                ActionScope = actionScope,
                 LoadMode = proof == null ? null : lazy ? "visible" : defer ? "defer" : null,
                 BoundFields = actionScope == null ? null : new ScriptMap(),
                 Handlers = PageLive.Handlers(el),
@@ -98,6 +105,16 @@ namespace KScript.Pages
             };
             if (b.Target && (!b.ExpectedParents || depth != ctx.Live.Parents.Count)) throw new LiveExpiredException();
             return b;
+        }
+
+        private static void LiveProof(RenderState state, IReadOnlySet<string> classFields, PageContext ctx, int depth, string id, out string proof, out bool fileComponent, out string actionScope)
+        {
+            proof = ctx.RouteProof;
+            fileComponent = proof == null && classFields?.Count > 0;
+            string ownerProof = fileComponent ? "file-component\0" + ctx.SiteRoot + "\0" + ctx.EntryFile + "\0" +
+                            (ctx.Request.GetValueOrDefault("path") as string ?? "/" + Path.ChangeExtension(ctx.EntryFile, null)) : proof;
+            actionScope = ownerProof == null ? null : ownerProof + "\0" + state.File + "\0" + id +
+                (depth == 0 ? string.Empty : "\0parents\0" + string.Join("\0", ctx.LiveParents));
         }
 
         /// <summary>Takes the state the browser sent back (the block's own, or its parent's when this is a child of the target), verified.</summary>
@@ -363,31 +380,14 @@ namespace KScript.Pages
             var sessionNames = new Dictionary<string, string>(StringComparer.Ordinal);
             var locked = new HashSet<string>(StringComparer.Ordinal);
             if (waiting) return (stateNames, queryNames, sessionNames, locked);
-            if (instance != null)
-            {
-                foreach (string name in classFields)
-                {
-                    stateNames.Add(name);
-                    liveScope.BindField(instance, name, ctx.Runtime.Interpreter);
-                    if (restored?.TryGetValue(name, out object previous) != true) continue;
-                    try { liveScope.Assign(name, previous); }
-                    catch (KScriptException) { throw new LiveExpiredException(); }
-                }
-            }
+            RestoreClassFields(liveScope, restored, instance, classFields, ctx, stateNames);
             foreach (var st in el.Children.OfType<PageElement>().Where(c => c.Name == "state"))
             {
                 string name = (st.Attr("name") ?? throw new PageException("<state> needs a name, e.g. <state name=\"count\" value=\"0\" />.")).TrimStart('$');
                 stateNames.Add(name);
                 if (TemplateContract.IsRequired(st.HasAttr("locked"), st.Attr("locked"))) locked.Add(name);
                 string session = st.Attr("session");
-                if (st.HasAttr("session"))
-                {
-                    if (string.IsNullOrWhiteSpace(session) || session.Length > 120 || sessionNames.ContainsValue(session) ||
-                        !sessionNames.TryAdd(name, session))
-                        throw new PageException("Session-backed live state needs a unique key of 1–120 characters.");
-                    if (ctx.RouteProof == null)
-                        throw new PageException("Session-backed live state needs a page served by KScript HTTP.");
-                }
+                ReadSessionKey(ctx, sessionNames, st, name, session);
                 string query = st.Attr("query");
                 if (query != null && (query.Length == 0 || query.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_') ||
                     queryNames.ContainsValue(query) || !queryNames.TryAdd(name, query)))
@@ -400,21 +400,55 @@ namespace KScript.Pages
                 string expr = st.Attr("value") ?? (st.Children.OfType<PageText>().Any() ? string.Concat(st.Children.OfType<PageText>().Select(t => t.Text)) : null);
                 object initial = expr == null || expr.Trim().Length == 0 ? null : Eval(expr, liveScope, state);
                 if (session != null && ctx.Runtime.TryGetSessionState(session, out object stored)) initial = stored;
-                if (query != null && ctx.Request.GetValueOrDefault("query") is ScriptMap parameters &&
-                    parameters.TryGetValue(query, out object parameter))
-                {
-                    string text = Values.ToStr(parameter);
-                    initial = initial switch
-                    {
-                        double when Values.TryNumber(text, out double number) && double.IsFinite(number) => number,
-                        bool when bool.TryParse(text, out bool boolean) => boolean,
-                        null or string => text,
-                        _ => initial,
-                    };
-                }
+                initial = ReadQueryValue(ctx, query, initial);
                 liveScope.Declare(name, initial);
             }
             return (stateNames, queryNames, sessionNames, locked);
+        }
+
+        private static void RestoreClassFields(Scope liveScope, ScriptMap restored, Record instance, IReadOnlySet<string> classFields, PageContext ctx, List<string> stateNames)
+        {
+            if (instance != null)
+            {
+                foreach (string name in classFields)
+                {
+                    stateNames.Add(name);
+                    liveScope.BindField(instance, name, ctx.Runtime.Interpreter);
+                    if (restored?.TryGetValue(name, out object previous) != true) continue;
+                    try { liveScope.Assign(name, previous); }
+                    catch (KScriptException) { throw new LiveExpiredException(); }
+                }
+            }
+        }
+
+        private static void ReadSessionKey(PageContext ctx, Dictionary<string, string> sessionNames, PageElement st, string name, string session)
+        {
+            if (st.HasAttr("session"))
+            {
+                if (string.IsNullOrWhiteSpace(session) || session.Length > 120 || sessionNames.ContainsValue(session) ||
+                    !sessionNames.TryAdd(name, session))
+                    throw new PageException("Session-backed live state needs a unique key of 1–120 characters.");
+                if (ctx.RouteProof == null)
+                    throw new PageException("Session-backed live state needs a page served by KScript HTTP.");
+            }
+        }
+
+        private static object ReadQueryValue(PageContext ctx, string query, object initial)
+        {
+            if (query != null && ctx.Request.GetValueOrDefault("query") is ScriptMap parameters &&
+                                parameters.TryGetValue(query, out object parameter))
+            {
+                string text = Values.ToStr(parameter);
+                initial = initial switch
+                {
+                    double when Values.TryNumber(text, out double number) && double.IsFinite(number) => number,
+                    bool when bool.TryParse(text, out bool boolean) => boolean,
+                    null or string => text,
+                    _ => initial,
+                };
+            }
+
+            return initial;
         }
 
         // An old screen may contain controls or loop rows the current user can no longer see. Render its

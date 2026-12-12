@@ -586,26 +586,11 @@ namespace KScript.Pages
                             Volatile.Write(ref Deadline, Math.Min(Volatile.Read(ref Deadline), Environment.TickCount64 + (long)HeadersTimeout.TotalMilliseconds));
                     }
                     Volatile.Write(ref Deadline, 0);
-                    // A head that came whole in one read (a large one fits) is held to the same limit as one still arriving.
-                    if (end - consumed >= MaxHeaderBytes)
-                    {
-                        await RejectAsync(431).ConfigureAwait(false);
-                        return;
-                    }
-
-                    int status = ParseHead(input.AsSpan(consumed, end - consumed));
-                    consumed = end + 4;
+                    int status = BeginRequest(end);
                     if (status != 0)
                     {
                         await RejectAsync(status).ConfigureAwait(false);
                         return;
-                    }
-
-                    // With nothing after this request, a read waits for the next one, and notices the client leaving.
-                    if (!HasBody && consumed == filled && keepAlive)
-                    {
-                        consumed = filled = 0;
-                        watch = WatchAsync();
                     }
 
                     await AnswerOnAsync().ConfigureAwait(false);
@@ -639,6 +624,23 @@ namespace KScript.Pages
                         await SendPendingAsync().ConfigureAwait(false);
                     }
                 }
+            }
+
+            private int BeginRequest(int end)
+            {
+                // A complete head is held to the same limit as one still arriving.
+                if (end - consumed >= MaxHeaderBytes) return 431;
+                int status = ParseHead(input.AsSpan(consumed, end - consumed));
+                consumed = end + 4;
+                if (status != 0) return status;
+
+                // With nothing after this request, a read waits for the next one, and notices the client leaving.
+                if (!HasBody && consumed == filled && keepAlive)
+                {
+                    consumed = filled = 0;
+                    watch = WatchAsync();
+                }
+                return 0;
             }
 
             private ValueTask<int> SocketReceiveAsync(Memory<byte> into, CancellationToken cancel) =>
@@ -754,7 +756,30 @@ namespace KScript.Pages
             private int ParseHead(ReadOnlySpan<byte> head)
             {
                 ResetRequest();
-                int lineEnd = head.IndexOf("\r\n"u8);
+                int status = ParseRequestLine(head, out int lineEnd);
+                if (status != 0) return status;
+                bool host = false;
+                bool? connectionClose = null;
+                string transferEncoding = null;
+                int at = lineEnd < 0 ? head.Length : lineEnd + 2;
+                while (at < head.Length)
+                {
+                    ReadOnlySpan<byte> rest = head[at..];
+                    int end = rest.IndexOf("\r\n"u8);
+                    ReadOnlySpan<byte> header = end < 0 ? rest : rest[..end];
+                    at += (end < 0 ? rest.Length : end) + 2;
+                    if (header.IsEmpty) continue;
+                    if (!ParseHeader(header, out var valueBytes, out string name, out string value)) return 400;
+                    status = ApplyHeader(ref host, ref connectionClose, ref transferEncoding, valueBytes, name, value);
+                    if (status != 0) return status;
+                }
+
+                return ValidateRequestHead(host, connectionClose, transferEncoding);
+            }
+
+            private int ParseRequestLine(ReadOnlySpan<byte> head, out int lineEnd)
+            {
+                lineEnd = head.IndexOf("\r\n"u8);
                 ReadOnlySpan<byte> line = lineEnd < 0 ? head : head[..lineEnd];
                 if (line.Length > 8 * 1024) return 414;
 
@@ -775,65 +800,68 @@ namespace KScript.Pages
                             && version[6] == '.' && char.IsAsciiDigit((char)version[7]) ? 505 : 400;
                 if (!Target(target)) return 400;
                 isHead = ReferenceEquals(method, HttpMethods.Head);
+                return 0;
+            }
 
-                bool host = false;
-                bool? connectionClose = null;
-                string transferEncoding = null;
-                int at = lineEnd < 0 ? head.Length : lineEnd + 2;
-                while (at < head.Length)
+            private bool ParseHeader(ReadOnlySpan<byte> header, out ReadOnlySpan<byte> valueBytes, out string name, out string value)
+            {
+                valueBytes = default;
+                name = value = null;
+                // A folded line (one starting with a space) is refused, as RFC 9112 lets a server do.
+                if (header[0] is (byte)' ' or (byte)'\t') return false;
+                int colon = header.IndexOf((byte)':');
+                if (colon <= 0) return false;
+                ReadOnlySpan<byte> nameBytes = header[..colon];
+                foreach (byte b in nameBytes)
+                    if (b <= ' ' || b >= 0x7F || b is (byte)'(' or (byte)')' or (byte)',' or (byte)'/' or (byte)';' or (byte)'<' or (byte)'=' or (byte)'>' or (byte)'?' or (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'{' or (byte)'}' or (byte)'"')
+                        return false;
+                valueBytes = header[(colon + 1)..].Trim(" \t"u8);
+                foreach (byte b in valueBytes)
+                    if (b < ' ' && b != '\t' || b == 0x7F) return false;
+                name = HeaderName(nameBytes);
+                value = valueBytes.Length == 0 ? string.Empty : Encoding.UTF8.GetString(valueBytes);
+                requestHeaders.Append(name, value);
+                return true;
+            }
+
+            private int ApplyHeader(ref bool host, ref bool? connectionClose, ref string transferEncoding, ReadOnlySpan<byte> valueBytes, string name, string value)
+            {
+                switch (name)
                 {
-                    ReadOnlySpan<byte> rest = head[at..];
-                    int end = rest.IndexOf("\r\n"u8);
-                    ReadOnlySpan<byte> header = end < 0 ? rest : rest[..end];
-                    at += (end < 0 ? rest.Length : end) + 2;
-                    if (header.Length == 0) continue;
-                    // A folded line (one starting with a space) is refused, as RFC 9112 lets a server do.
-                    if (header[0] is (byte)' ' or (byte)'\t') return 400;
-                    int colon = header.IndexOf((byte)':');
-                    if (colon <= 0) return 400;
-                    ReadOnlySpan<byte> nameBytes = header[..colon];
-                    foreach (byte b in nameBytes)
-                        if (b <= ' ' || b >= 0x7F || b is (byte)'(' or (byte)')' or (byte)',' or (byte)'/' or (byte)';' or (byte)'<' or (byte)'=' or (byte)'>' or (byte)'?' or (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'{' or (byte)'}' or (byte)'"')
+                    case "Host":
+                        if (host || !ValidHost(valueBytes)) return 400;
+                        host = true;
+                        break;
+                    case "Content-Length":
+                        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) || contentLength != null && contentLength != length)
                             return 400;
-                    ReadOnlySpan<byte> valueBytes = header[(colon + 1)..].Trim(" \t"u8);
-                    foreach (byte b in valueBytes)
-                        if (b < ' ' && b != '\t' || b == 0x7F) return 400;
-                    string name = HeaderName(nameBytes);
-                    string value = valueBytes.Length == 0 ? string.Empty : Encoding.UTF8.GetString(valueBytes);
-                    requestHeaders.Append(name, value);
-
-                    switch (name)
-                    {
-                        case "Host":
-                            if (host || !ValidHost(valueBytes)) return 400;
-                            host = true;
-                            break;
-                        case "Content-Length":
-                            if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) || contentLength != null && contentLength != length)
-                                return 400;
-                            contentLength = length;
-                            break;
-                        case "Transfer-Encoding":
-                            transferEncoding = transferEncoding == null ? value : transferEncoding + ", " + value;
-                            break;
-                        case "Connection":
-                            foreach (string option in value.Split(','))
-                            {
-                                string word = option.Trim();
-                                if (word.Equals("close", StringComparison.OrdinalIgnoreCase)) connectionClose = true;
-                                else if (word.Equals("keep-alive", StringComparison.OrdinalIgnoreCase)) connectionClose ??= false;
-                                else if (word.Equals("upgrade", StringComparison.OrdinalIgnoreCase)) upgradeWord = true;
-                            }
-                            break;
-                        case "Upgrade":
-                            upgradeHeader = value.Length > 0;
-                            break;
-                        case "Expect":
-                            if (value.Equals("100-continue", StringComparison.OrdinalIgnoreCase)) expectContinue = true;
-                            break;
-                    }
+                        contentLength = length;
+                        break;
+                    case "Transfer-Encoding":
+                        transferEncoding = transferEncoding == null ? value : transferEncoding + ", " + value;
+                        break;
+                    case "Connection":
+                        foreach (string option in value.Split(','))
+                        {
+                            string word = option.Trim();
+                            if (word.Equals("close", StringComparison.OrdinalIgnoreCase)) connectionClose = true;
+                            else if (word.Equals("keep-alive", StringComparison.OrdinalIgnoreCase)) connectionClose ??= false;
+                            else if (word.Equals("upgrade", StringComparison.OrdinalIgnoreCase)) upgradeWord = true;
+                        }
+                        break;
+                    case "Upgrade":
+                        upgradeHeader = value.Length > 0;
+                        break;
+                    case "Expect":
+                        if (value.Equals("100-continue", StringComparison.OrdinalIgnoreCase)) expectContinue = true;
+                        break;
                 }
 
+                return 0;
+            }
+
+            private int ValidateRequestHead(bool host, bool? connectionClose, string transferEncoding)
+            {
                 if (!http10 && !host) return 400;
                 // RFC 9112 3.2.2: with an absolute-form target, its host is the request's host and the Host header is
                 // ignored, so the site never sees a host other than the one the request was sent to.
@@ -1169,21 +1197,7 @@ namespace KScript.Pages
                         if (filled - consumed > 4096 || await MoreAsync(cancel).ConfigureAwait(false) == 0)
                             throw BadChunk();
                     }
-                    ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
-                    // A bare CR or LF (or any control character) in the line could end it for one reader and not
-                    // for another: refused, as a proxy in front might frame the body differently.
-                    if (HasControl(sizeLine, allowTab: true)) throw BadChunk();
-                    int semicolon = sizeLine.IndexOf((byte)';');
-                    // chunk-size is 1*HEXDIG with whitespace (BWS) only before an extension's semicolon (RFC 9112 7.1).
-                    ReadOnlySpan<byte> digits = semicolon < 0 ? sizeLine : sizeLine[..semicolon].TrimEnd(" \t"u8);
-                    if (digits.Length == 0 || digits.Length > 15) throw BadChunk();
-                    long size = 0;
-                    foreach (byte b in digits)
-                    {
-                        if (Hex(b) is not int digit) throw BadChunk();
-                        size = size * 16 + digit;
-                    }
-                    consumed += lineEnd + 2;
+                    long size = ParseChunkSize(lineEnd);
                     if (size > 0)
                     {
                         chunkLeft = size;
@@ -1208,6 +1222,26 @@ namespace KScript.Pages
                     chunksDone = true;
                     return 0;
                 }
+            }
+
+            private long ParseChunkSize(int lineEnd)
+            {
+                ReadOnlySpan<byte> sizeLine = input.AsSpan(consumed, lineEnd);
+                // A bare CR or LF (or any control character) in the line could end it for one reader and not
+                // for another: refused, as a proxy in front might frame the body differently.
+                if (HasControl(sizeLine, allowTab: true)) throw BadChunk();
+                int semicolon = sizeLine.IndexOf((byte)';');
+                // chunk-size is 1*HEXDIG with whitespace (BWS) only before an extension's semicolon (RFC 9112 7.1).
+                ReadOnlySpan<byte> digits = semicolon < 0 ? sizeLine : sizeLine[..semicolon].TrimEnd(" \t"u8);
+                if (digits.Length == 0 || digits.Length > 15) throw BadChunk();
+                long size = 0;
+                foreach (byte b in digits)
+                {
+                    if (Hex(b) is not int digit) throw BadChunk();
+                    size = size * 16 + digit;
+                }
+                consumed += lineEnd + 2;
+                return size;
             }
 
             private async ValueTask<int> MoreAsync(CancellationToken cancel)
