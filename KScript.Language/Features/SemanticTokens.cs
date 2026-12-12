@@ -147,6 +147,59 @@ namespace KScript.Language.Features
             }
         }
 
+        /// <summary>The lookups every token pass shares, built once per document.</summary>
+        private sealed class TokenScan
+        {
+            public TokenScan(DocumentAnalysis analysis)
+            {
+                Analysis = analysis;
+                BareQuoted = analysis.BareQuotedReferences;
+                Money = analysis.MoneyLiterals.Values.Distinct().ToDictionary(span => span.Start);
+                // The words of every enum in reach, and where a word is an error: a bare word the checker accepted is one of them.
+                EnumWords = analysis.Symbols.Where(s => s.EnumValues != null).SelectMany(s => s.EnumValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                ErrorStarts = analysis.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Span.Start).ToHashSet();
+                References = new Dictionary<int, SymbolReference>();
+                foreach (SymbolReference r in analysis.References.Where(reference => !reference.InDocComment))
+                {
+                    References.TryAdd(r.Span.Start, r);
+                }
+            }
+
+            public DocumentAnalysis Analysis { get; }
+            public HashSet<TextSpan> BareQuoted { get; }
+            public Dictionary<int, TextSpan> Money { get; }
+            public HashSet<string> EnumWords { get; }
+            public HashSet<int> ErrorStarts { get; }
+            public Dictionary<int, SymbolReference> References { get; }
+        }
+
+        /// <summary>What one expression region contributes to the token pass.</summary>
+        private sealed class RegionScan
+        {
+            public RegionScan(TokenScan scan, ExpressionRegion region)
+            {
+                Scan = scan;
+                Region = region;
+                Text = region.Source.Value;
+                List<ExprNode> nodes = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).ToList();
+                Literals = nodes.OfType<LiteralNode>().Where(l => l.Template?.Expressions.Any() == true).ToList();
+                Casts = nodes.OfType<CastNode>().ToList();
+                // _ => throw Validation "...": throw is a keyword there, and the name after it an error type.
+                Throws = nodes.OfType<ThrowNode>().ToList();
+                CodeSpans = region.CodeSpans.Where(span => !scan.BareQuoted.Contains(region.Source.ToSource(span))).ToList();
+            }
+
+            public TokenScan Scan { get; }
+            public ExpressionRegion Region { get; }
+            public string Text { get; }
+            public List<LiteralNode> Literals { get; }
+            public List<CastNode> Casts { get; }
+            public List<ThrowNode> Throws { get; }
+            public List<TextSpan> CodeSpans { get; }
+            /// <summary>Starts of the quoted strings and slash paths the parser split into text and code.</summary>
+            public HashSet<int> Interpolated { get; } = new HashSet<int>();
+        }
+
         /// <summary>
         /// Tokens for KScript expressions, page commands, component tags and live directives.
         /// The editor's XML/HTML grammar colours the surrounding markup.
@@ -154,176 +207,222 @@ namespace KScript.Language.Features
         public List<SemanticToken> GetSemanticTokens(DocumentAnalysis analysis)
         {
             List<SemanticToken> tokens = new List<SemanticToken>();
-            var bareQuoted = analysis.BareQuotedReferences;
-            foreach (TextSpan span in bareQuoted)
+            TokenScan scan = new TokenScan(analysis);
+            foreach (TextSpan span in scan.BareQuoted)
                 tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.None));
             foreach (NamedColumn column in analysis.NamedColumns)
                 tokens.Add(new SemanticToken(column.Span, SemanticTokenType.Property, SemanticTokenModifiers.None));
-            var money = analysis.MoneyLiterals.Values.Distinct().ToDictionary(span => span.Start);
-            // The words of every enum in reach, and where a word is an error: a bare word the checker accepted is one of them.
-            HashSet<string> enumWords = analysis.Symbols.Where(s => s.EnumValues != null).SelectMany(s => s.EnumValues).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            HashSet<int> errorStarts = analysis.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Span.Start).ToHashSet();
-            Dictionary<int, SymbolReference> references = new Dictionary<int, SymbolReference>();
-            foreach (SymbolReference r in analysis.References.Where(reference => !reference.InDocComment))
-            {
-                references.TryAdd(r.Span.Start, r);
-            }
-
             foreach (ExpressionRegion region in analysis.Regions)
-            {
-                string text = region.Source.Value;
-                List<ExprNode> nodes = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).ToList();
-                List<CastNode> casts = nodes.OfType<CastNode>().ToList();
-                // _ => throw Validation "...": throw is a keyword there, and the name after it an error type.
-                List<ThrowNode> throws = nodes.OfType<ThrowNode>().ToList();
-                // The lexer returns one token for a quoted string or slash path. The parser has already
-                // distinguished its executable parts from literal text (including SQL and escaped braces).
-                HashSet<int> interpolated = new HashSet<int>();
-                List<TextSpan> codeSpans = region.CodeSpans.Where(span => !bareQuoted.Contains(region.Source.ToSource(span))).ToList();
-                foreach (LiteralNode literal in nodes.OfType<LiteralNode>().Where(l => l.Template?.Expressions.Any() == true))
-                {
-                    List<TemplateSegment> parts = literal.Template.Segments;
-                    // Segment spans omit the opening quote. Unlike the literal node's span, they also
-                    // exclude any parentheses around the literal, so this is the lexer's token start.
-                    interpolated.Add(parts[0].Span.Start - (literal.Kind == LiteralKind.String ? 1 : 0));
-                    foreach (TemplateSegment part in parts)
-                    {
-                        if (part.Kind == TemplateSegmentKind.Text)
-                        {
-                            tokens.Add(new SemanticToken(region.Source.ToSource(part.Span), SemanticTokenType.String, SemanticTokenModifiers.None));
-                        }
-                        else if (part.Node != null && !bareQuoted.Contains(region.Source.ToSource(part.Span)))
-                        {
-                            codeSpans.Add(part.Node.Span);
-                        }
-                    }
-                }
-                foreach (TextSpan code in codeSpans)
-                {
-                    List<Token> list = Lexer.Tokenize(text, code.Start, Math.Min(code.End, text.Length));
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        Token t = list[i];
-                        Token prev = i > 0 ? list[i - 1] : default;
-                        Token next = i + 1 < list.Count ? list[i + 1] : default;
-                        TextSpan span = region.Source.ToSource(t.Span);
-                        if (money.TryGetValue(span.Start, out TextSpan amount))
-                        {
-                            tokens.Add(new SemanticToken(amount, SemanticTokenType.Number, SemanticTokenModifiers.None));
-                            while (i + 1 < list.Count && region.Source.ToSource(list[i + 1].Span.Start) < amount.End) i++;
-                            continue;
-                        }
+                AddRegionTokens(new RegionScan(scan, region), tokens);
+            AddReferenceTokens(analysis, scan.BareQuoted, tokens);
+            AddMarkupElementTokens(analysis, tokens);
+            AddTypeNameTokens(analysis, tokens);
+            AddMaskLayoutTokens(analysis, tokens);
+            AddCodeCallTokens(analysis, tokens);
+            AddOneOfTokens(analysis, tokens);
+            AddSignatureTokens(analysis, tokens);
+            return WithoutOverlaps(tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start));
+        }
 
-                        switch (t.Kind)
-                        {
-                            case TokenKind.Number:
-                            case TokenKind.Duration:
-                                tokens.Add(new SemanticToken(span, SemanticTokenType.Number, SemanticTokenModifiers.None));
-                                break;
-                            case TokenKind.String:
-                                if (!interpolated.Contains(t.Span.Start))
-                                {
-                                    // A quoted value in a native type's form ('application/octet-stream', '/docs', '1.4.2') is coloured as a native.
-                                    bool native = NativeLiterals.IsNative(t.Text); // the token's text is what is inside the quotes
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, native ? SemanticTokenModifiers.Native : SemanticTokenModifiers.None));
-                                }
-                                break;
-                            case TokenKind.SlashPath:
-                            case TokenKind.FilePath:
-                            case TokenKind.Email:
-                            case TokenKind.Uuid:
-                            case TokenKind.Url:
-                                if (!interpolated.Contains(t.Span.Start))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.Native));
-                                }
-                                break;
-                            case TokenKind.Regex:
-                                // No token: one token would paint the whole regex one colour over the grammar, which
-                                // colours its parts (anchors, groups, classes, quantifiers) as VS Code colours a JS regex.
-                                break;
-                            case TokenKind.Variable:
-                            {
-                                references.TryGetValue(span.Start + 1, out SymbolReference r);
-                                tokens.Add(new SemanticToken(span, r?.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter : SemanticTokenType.Variable,
-                                    (r?.Symbol.IsConst == true ? SemanticTokenModifiers.Readonly : 0)
-                                    | (r?.Symbol.Kind == SymbolKind.BuiltIn ? SemanticTokenModifiers.DefaultLibrary : 0)
-                                    | (r?.IsDeclaration == true ? SemanticTokenModifiers.Declaration : 0)));
-                                break;
-                            }
-                            case TokenKind.Command:
-                            {
-                                bool builtIn = Catalog.GetCommand(t.Text) != null && analysis.RootScope.LookupFunction(t.Text, int.MaxValue) == null;
-                                tokens.Add(new SemanticToken(span, SemanticTokenType.Function, builtIn ? SemanticTokenModifiers.DefaultLibrary : 0));
-                                break;
-                            }
-                            case TokenKind.Identifier:
-                                if (references.TryGetValue(span.Start, out SymbolReference literal) && literal.IsPatternLiteral)
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.String, SemanticTokenModifiers.Native));
-                                }
-                                else if (t.Text == "throw" && throws.Any(n => n.Span.Start == t.Span.Start))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Keyword, SemanticTokenModifiers.None));
-                                }
-                                else if (throws.Any(n => n.ErrorType != null && n.ErrorTypeSpan.Start == t.Span.Start))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Type, SemanticTokenModifiers.None));
-                                }
-                                else if (prev.Text == "as" && casts.Any(c => c.TypeSpan.Start == t.Span.Start))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Type, SemanticTokenModifiers.None));
-                                }
-                                else if (enumWords.Contains(t.Text) && IsBareValue(prev, next) && !references.ContainsKey(span.Start) && !errorStarts.Contains(span.Start))
-                                {
-                                    // $kind: RuleKind = at, @label(in), [at, from]: a value of an enum, written bare.
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.EnumMember, SemanticTokenModifiers.None));
-                                }
-                                else if (Lexer.Keywords.Contains(t.Text) || (t.Text == "as" && casts.Any(c => c.OperatorSpan.Start == t.Span.Start)))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Keyword, SemanticTokenModifiers.None));
-                                }
-                                else if (prev.Is("->") || prev.Is("?->") || (prev.Is("!") && i >= 2 && (list[i - 2].Is("->") || list[i - 2].Is("?->"))))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Method, SemanticTokenModifiers.DefaultLibrary));
-                                }
-                                else if (prev.Is(".") || prev.Is("?."))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Property, SemanticTokenModifiers.None));
-                                }
-                                else if (next.Is(":"))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Property, SemanticTokenModifiers.Key));
-                                }
-                                else if (next.Is("("))
-                                {
-                                    tokens.Add(new SemanticToken(span, analysis.RootScope.LookupFunction(t.Text, int.MaxValue) != null ? SemanticTokenType.Function : SemanticTokenType.Method, SemanticTokenModifiers.None));
-                                }
-                                else if (next.Is("."))
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Namespace, SemanticTokenModifiers.None));
-                                }
-                                else if (references.TryGetValue(span.Start, out SymbolReference r))
-                                {
-                                    // Post->where(...): a type or model by name is a type, as where it is declared.
-                                    SemanticTokenType kind = r.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter
-                                        : r.Symbol.IsTypeDeclaration || r.Symbol.Shape.Type == KType.Type || r.Symbol.EnumValues != null ? SemanticTokenType.Type
-                                        : SemanticTokenType.Variable;
-                                    tokens.Add(new SemanticToken(span, kind, r.IsDeclaration ? SemanticTokenModifiers.Declaration : 0));
-                                }
-                                break;
-                            case TokenKind.Punctuation:
-                                if (!"()[]{},;:".Contains(t.Text) || t.Text == ":" && false)
-                                {
-                                    tokens.Add(new SemanticToken(span, SemanticTokenType.Operator, SemanticTokenModifiers.None));
-                                }
-                                break;
-                        }
+        private void AddRegionTokens(RegionScan region, List<SemanticToken> tokens)
+        {
+            AddTemplateTokens(region, tokens);
+            foreach (TextSpan code in region.CodeSpans)
+                AddCodeSpanTokens(region, code, tokens);
+        }
+
+        /// <summary>
+        /// The lexer returns one token for a quoted string or slash path. The parser has already
+        /// distinguished its executable parts from literal text (including SQL and escaped braces).
+        /// </summary>
+        private static void AddTemplateTokens(RegionScan region, List<SemanticToken> tokens)
+        {
+            foreach (LiteralNode literal in region.Literals)
+            {
+                List<TemplateSegment> parts = literal.Template.Segments;
+                // Segment spans omit the opening quote. Unlike the literal node's span, they also
+                // exclude any parentheses around the literal, so this is the lexer's token start.
+                region.Interpolated.Add(parts[0].Span.Start - (literal.Kind == LiteralKind.String ? 1 : 0));
+                foreach (TemplateSegment part in parts)
+                {
+                    if (part.Kind == TemplateSegmentKind.Text)
+                    {
+                        tokens.Add(new SemanticToken(region.Region.Source.ToSource(part.Span), SemanticTokenType.String, SemanticTokenModifiers.None));
+                    }
+                    else if (part.Node != null && !region.Scan.BareQuoted.Contains(region.Region.Source.ToSource(part.Span)))
+                    {
+                        region.CodeSpans.Add(part.Node.Span);
                     }
                 }
             }
+        }
 
-            // Names declared in attributes (name="x", each="p", params="a, b") and function references.
+        private void AddCodeSpanTokens(RegionScan region, TextSpan code, List<SemanticToken> tokens)
+        {
+            List<Token> list = Lexer.Tokenize(region.Text, code.Start, Math.Min(code.End, region.Text.Length));
+            for (int i = 0; i < list.Count; i++)
+            {
+                TextSpan span = region.Region.Source.ToSource(list[i].Span);
+                if (region.Scan.Money.TryGetValue(span.Start, out TextSpan amount))
+                {
+                    tokens.Add(new SemanticToken(amount, SemanticTokenType.Number, SemanticTokenModifiers.None));
+                    while (i + 1 < list.Count && region.Region.Source.ToSource(list[i + 1].Span.Start) < amount.End) i++;
+                    continue;
+                }
+                if (TryClassifyToken(region, list, i, span, out SemanticTokenType type, out SemanticTokenModifiers modifiers))
+                    tokens.Add(new SemanticToken(span, type, modifiers));
+            }
+        }
+
+        /// <summary>The colour of the lexer token at <paramref name="i"/>, or false where it takes none.</summary>
+        private bool TryClassifyToken(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        {
+            Token t = list[i];
+            type = SemanticTokenType.String;
+            modifiers = SemanticTokenModifiers.None;
+            switch (t.Kind)
+            {
+                case TokenKind.Number:
+                case TokenKind.Duration:
+                    type = SemanticTokenType.Number;
+                    return true;
+                case TokenKind.String:
+                    // A quoted value in a native type's form ('application/octet-stream', '/docs', '1.4.2') is coloured as a native.
+                    // The token's text is what is inside the quotes.
+                    if (NativeLiterals.IsNative(t.Text)) modifiers = SemanticTokenModifiers.Native;
+                    return !region.Interpolated.Contains(t.Span.Start);
+                case TokenKind.SlashPath:
+                case TokenKind.FilePath:
+                case TokenKind.Email:
+                case TokenKind.Uuid:
+                case TokenKind.Url:
+                    modifiers = SemanticTokenModifiers.Native;
+                    return !region.Interpolated.Contains(t.Span.Start);
+                case TokenKind.Variable:
+                    ClassifyVariable(region.Scan, span, out type, out modifiers);
+                    return true;
+                case TokenKind.Command:
+                    bool builtIn = Catalog.GetCommand(t.Text) != null && region.Scan.Analysis.RootScope.LookupFunction(t.Text, int.MaxValue) == null;
+                    type = SemanticTokenType.Function;
+                    modifiers = builtIn ? SemanticTokenModifiers.DefaultLibrary : 0;
+                    return true;
+                case TokenKind.Identifier:
+                    return TryClassifyIdentifier(region, list, i, span, out type, out modifiers);
+                case TokenKind.Punctuation:
+                    type = SemanticTokenType.Operator;
+                    return !"()[]{},;:".Contains(t.Text);
+                default:
+                    // Regex: no token. One token would paint the whole regex one colour over the grammar, which
+                    // colours its parts (anchors, groups, classes, quantifiers) as VS Code colours a JS regex.
+                    return false;
+            }
+        }
+
+        private static void ClassifyVariable(TokenScan scan, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        {
+            scan.References.TryGetValue(span.Start + 1, out SymbolReference r);
+            type = r?.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter : SemanticTokenType.Variable;
+            modifiers = (r?.Symbol.IsConst == true ? SemanticTokenModifiers.Readonly : 0)
+                | (r?.Symbol.Kind == SymbolKind.BuiltIn ? SemanticTokenModifiers.DefaultLibrary : 0)
+                | (r?.IsDeclaration == true ? SemanticTokenModifiers.Declaration : 0);
+        }
+
+        private static bool TryClassifyIdentifier(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        {
+            Token t = list[i];
+            Token prev = i > 0 ? list[i - 1] : default;
+            Token next = i + 1 < list.Count ? list[i + 1] : default;
+            if (TryClassifyWord(region, t, prev, next, span, out type, out modifiers)) return true;
+            return TryClassifyByPosition(region, list, i, span, out type, out modifiers);
+        }
+
+        /// <summary>Identifiers the checker or the keyword list names: pattern literals, throw, cast types, enum words and keywords.</summary>
+        private static bool TryClassifyWord(RegionScan region, Token t, Token prev, Token next, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        {
+            TokenScan scan = region.Scan;
+            modifiers = SemanticTokenModifiers.None;
+            if (scan.References.TryGetValue(span.Start, out SymbolReference literal) && literal.IsPatternLiteral)
+            {
+                type = SemanticTokenType.String;
+                modifiers = SemanticTokenModifiers.Native;
+            }
+            else if (t.Text == "throw" && region.Throws.Any(n => n.Span.Start == t.Span.Start))
+            {
+                type = SemanticTokenType.Keyword;
+            }
+            else if (region.Throws.Any(n => n.ErrorType != null && n.ErrorTypeSpan.Start == t.Span.Start))
+            {
+                type = SemanticTokenType.Type;
+            }
+            else if (prev.Text == "as" && region.Casts.Any(c => c.TypeSpan.Start == t.Span.Start))
+            {
+                type = SemanticTokenType.Type;
+            }
+            else if (scan.EnumWords.Contains(t.Text) && IsBareValue(prev, next) && !scan.References.ContainsKey(span.Start) && !scan.ErrorStarts.Contains(span.Start))
+            {
+                // $kind: RuleKind = at, @label(in), [at, from]: a value of an enum, written bare.
+                type = SemanticTokenType.EnumMember;
+            }
+            else if (Lexer.Keywords.Contains(t.Text) || (t.Text == "as" && region.Casts.Any(c => c.OperatorSpan.Start == t.Span.Start)))
+            {
+                type = SemanticTokenType.Keyword;
+            }
+            else
+            {
+                type = default;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Identifiers coloured by what surrounds them: after -> or ., before : ( or ., or a reference to a symbol.</summary>
+        private static bool TryClassifyByPosition(RegionScan region, List<Token> list, int i, TextSpan span, out SemanticTokenType type, out SemanticTokenModifiers modifiers)
+        {
+            Token t = list[i];
+            Token prev = i > 0 ? list[i - 1] : default;
+            Token next = i + 1 < list.Count ? list[i + 1] : default;
+            modifiers = SemanticTokenModifiers.None;
+            if (prev.Is("->") || prev.Is("?->") || (prev.Is("!") && i >= 2 && (list[i - 2].Is("->") || list[i - 2].Is("?->"))))
+            {
+                type = SemanticTokenType.Method;
+                modifiers = SemanticTokenModifiers.DefaultLibrary;
+            }
+            else if (prev.Is(".") || prev.Is("?."))
+            {
+                type = SemanticTokenType.Property;
+            }
+            else if (next.Is(":"))
+            {
+                type = SemanticTokenType.Property;
+                modifiers = SemanticTokenModifiers.Key;
+            }
+            else if (next.Is("("))
+            {
+                type = region.Scan.Analysis.RootScope.LookupFunction(t.Text, int.MaxValue) != null ? SemanticTokenType.Function : SemanticTokenType.Method;
+            }
+            else if (next.Is("."))
+            {
+                type = SemanticTokenType.Namespace;
+            }
+            else if (region.Scan.References.TryGetValue(span.Start, out SymbolReference r))
+            {
+                // Post->where(...): a type or model by name is a type, as where it is declared.
+                type = r.Symbol.Kind == SymbolKind.Parameter ? SemanticTokenType.Parameter
+                    : r.Symbol.IsTypeDeclaration || r.Symbol.Shape.Type == KType.Type || r.Symbol.EnumValues != null ? SemanticTokenType.Type
+                    : SemanticTokenType.Variable;
+                modifiers = r.IsDeclaration ? SemanticTokenModifiers.Declaration : 0;
+            }
+            else
+            {
+                type = default;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Names declared in attributes (name="x", each="p", params="a, b") and function references.</summary>
+        private static void AddReferenceTokens(DocumentAnalysis analysis, HashSet<TextSpan> bareQuoted, List<SemanticToken> tokens)
+        {
             HashSet<int> covered = new HashSet<int>(tokens.Select(t => t.Span.Start));
             TextSpan[] suppressed = bareQuoted.OrderBy(span => span.Start).ToArray();
             int suppressedIndex = 0;
@@ -350,7 +449,11 @@ namespace KScript.Language.Features
                 tokens.Add(new SemanticToken(r.Span, type,
                     (r.IsDeclaration ? SemanticTokenModifiers.Declaration : 0) | (r.Symbol.IsConst ? SemanticTokenModifiers.Readonly : 0)));
             }
+        }
 
+        /// <summary>Component and page-command tags, and the live directives on their attributes.</summary>
+        private static void AddMarkupElementTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
             var pages = analysis.ComponentMarkup.Select(fragment => fragment.Markup);
             if (analysis.Kind != DocumentKind.Script) pages = pages.Prepend(analysis.Markup);
             var components = analysis.Links.Where(link => link.Kind == "component").Select(link => link.Span).ToHashSet();
@@ -358,52 +461,63 @@ namespace KScript.Language.Features
             {
                 bool component = components.Contains(element.NameSpan);
                 bool command = global::KScript.Pages.PageElementNames.KScript.Contains(element.Name);
-                foreach (MarkupAttribute attribute in element.Attributes)
-                {
-                    bool directive = component
-                        ? attribute.Name.Equals("live-id", StringComparison.OrdinalIgnoreCase) || global::KScript.Pages.TemplateContract.IsLoadCallback(attribute.Name)
-                        : !command && global::KScript.Pages.LiveAttributes.IsDirective(attribute.Name);
-                    if (directive)
-                        tokens.Add(new SemanticToken(attribute.NameSpan, SemanticTokenType.Keyword, SemanticTokenModifiers.DefaultLibrary));
-                    else if (component)
-                        tokens.Add(new SemanticToken(attribute.NameSpan, SemanticTokenType.Property, SemanticTokenModifiers.None));
-                }
+                AddAttributeTokens(element, component, command, tokens);
                 if (!component && !command) continue;
                 var type = component ? SemanticTokenType.Type : SemanticTokenType.Keyword;
                 var modifiers = component ? SemanticTokenModifiers.None : SemanticTokenModifiers.DefaultLibrary;
                 tokens.Add(new SemanticToken(element.NameSpan, type, modifiers));
                 if (element.EndNameSpan is TextSpan end) tokens.Add(new SemanticToken(end, type, modifiers));
             }
-            AddTypeNameTokens(analysis, tokens);
-            AddMaskLayoutTokens(analysis, tokens);
+        }
 
-            // A .kscript statement written as a call (Index(columns: [...]), Get(path: ...), Field(...)) is coloured as
-            // the built-in function it reads as. Lower-case statements (if, for, echo) are keywords the grammar colours.
-            if (analysis.Markup.Syntax == SourceSyntax.Code)
+        private static void AddAttributeTokens(MarkupElement element, bool component, bool command, List<SemanticToken> tokens)
+        {
+            foreach (MarkupAttribute attribute in element.Attributes)
             {
-                foreach (MarkupElement element in analysis.Markup.DescendantElements())
+                bool directive = component
+                    ? attribute.Name.Equals("live-id", StringComparison.OrdinalIgnoreCase) || global::KScript.Pages.TemplateContract.IsLoadCallback(attribute.Name)
+                    : !command && global::KScript.Pages.LiveAttributes.IsDirective(attribute.Name);
+                if (directive)
+                    tokens.Add(new SemanticToken(attribute.NameSpan, SemanticTokenType.Keyword, SemanticTokenModifiers.DefaultLibrary));
+                else if (component)
+                    tokens.Add(new SemanticToken(attribute.NameSpan, SemanticTokenType.Property, SemanticTokenModifiers.None));
+            }
+        }
+
+        /// <summary>
+        /// A .kscript statement written as a call (Index(columns: [...]), Get(path: ...), Field(...)) is coloured as
+        /// the built-in function it reads as. Lower-case statements (if, for, echo) are keywords the grammar colours.
+        /// </summary>
+        private void AddCodeCallTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
+            if (analysis.Markup.Syntax != SourceSyntax.Code) return;
+            foreach (MarkupElement element in analysis.Markup.DescendantElements())
+            {
+                if (element.NameSpan.Length > 0 && char.IsUpper(element.Name[0]) && Catalog.GetElement(element.Name) != null
+                    && analysis.Source.Text.AsSpan(element.NameSpan.Start, element.NameSpan.Length).SequenceEqual(element.Name))
+                    tokens.Add(new SemanticToken(element.NameSpan, SemanticTokenType.Function, SemanticTokenModifiers.DefaultLibrary));
+            }
+        }
+
+        /// <summary>One-of groups (add|remove: file) share one colour: their names where declared and passed, and their bars.</summary>
+        private static void AddOneOfTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
+            if (analysis.OneOfSpans.Count == 0) return;
+            var oneOf = analysis.OneOfSpans.GroupBy(span => span.Start).ToDictionary(g => g.Key, g => g.First());
+            var marked = new HashSet<int>();
+            for (int i = 0; i < tokens.Count; i++)
+                if (oneOf.TryGetValue(tokens[i].Span.Start, out TextSpan part) && tokens[i].Span.Length == part.Length)
                 {
-                    if (element.NameSpan.Length > 0 && char.IsUpper(element.Name[0]) && Catalog.GetElement(element.Name) != null
-                        && analysis.Source.Text.AsSpan(element.NameSpan.Start, element.NameSpan.Length).SequenceEqual(element.Name))
-                        tokens.Add(new SemanticToken(element.NameSpan, SemanticTokenType.Function, SemanticTokenModifiers.DefaultLibrary));
+                    tokens[i] = new SemanticToken(tokens[i].Span, tokens[i].Type, (tokens[i].Modifiers & ~SemanticTokenModifiers.Key) | SemanticTokenModifiers.OneOf);
+                    marked.Add(part.Start);
                 }
-            }
+            foreach (TextSpan part in oneOf.Values.Where(p => !marked.Contains(p.Start)))
+                tokens.Add(new SemanticToken(part, part.Length == 1 ? SemanticTokenType.Operator : SemanticTokenType.Parameter, SemanticTokenModifiers.OneOf));
+        }
 
-            // One-of groups (add|remove: file) share one colour: their names where declared and passed, and their bars.
-            if (analysis.OneOfSpans.Count > 0)
-            {
-                var oneOf = analysis.OneOfSpans.GroupBy(span => span.Start).ToDictionary(g => g.Key, g => g.First());
-                var marked = new HashSet<int>();
-                for (int i = 0; i < tokens.Count; i++)
-                    if (oneOf.TryGetValue(tokens[i].Span.Start, out TextSpan part) && tokens[i].Span.Length == part.Length)
-                    {
-                        tokens[i] = new SemanticToken(tokens[i].Span, tokens[i].Type, (tokens[i].Modifiers & ~SemanticTokenModifiers.Key) | SemanticTokenModifiers.OneOf);
-                        marked.Add(part.Start);
-                    }
-                foreach (TextSpan part in oneOf.Values.Where(p => !marked.Contains(p.Start)))
-                    tokens.Add(new SemanticToken(part, part.Length == 1 ? SemanticTokenType.Operator : SemanticTokenType.Parameter, SemanticTokenModifiers.OneOf));
-            }
-            // Method signatures (fn label(): string;) are shown in italics, so a method with no body stands out from one with a body.
+        /// <summary>Method signatures (fn label(): string;) are shown in italics, so a method with no body stands out from one with a body.</summary>
+        private static void AddSignatureTokens(DocumentAnalysis analysis, List<SemanticToken> tokens)
+        {
             foreach (MarkupElement fn in analysis.Markup.DescendantElements().Where(e => e.Name == "fn" && e.GetAttribute("signature") != null))
             {
                 TextSpan whole = fn.Span;
@@ -413,7 +527,6 @@ namespace KScript.Language.Features
                 if (fn.GetAttribute("name") is { Value: not null } name && !tokens.Any(t => t.Span.Start == name.Value.SourceSpan.Start))
                     tokens.Add(new SemanticToken(name.Value.SourceSpan, SemanticTokenType.Method, SemanticTokenModifiers.Declaration | SemanticTokenModifiers.Signature));
             }
-            return WithoutOverlaps(tokens.Where(t => t.Span.Length > 0).GroupBy(t => t.Span.Start).Select(g => g.First()).OrderBy(t => t.Span.Start));
         }
 
         /// <summary>
