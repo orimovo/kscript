@@ -99,14 +99,7 @@ namespace KScript.Runtime
             object rowArg = call.Arg(0, "row"), columnArg = call.Arg(2, "column");
             bool hasRow = rowArg != null, hasColumn = columnArg != null;
             bool allRows = Values.Truthy(call.Arg(1, "rows")), allColumns = Values.Truthy(call.Arg(3, "columns"));
-            if (hasRow && allRows)
-                throw call.Error("->cells() takes row: or rows, not both: row: 0 picks one row, and rows gives every row.", ErrorTypes.Argument);
-            if (hasColumn && allColumns)
-                throw call.Error("->cells() takes column: or columns, not both: column: 0 picks one column, and columns gives every column.", ErrorTypes.Argument);
-            if (allRows && allColumns)
-                throw call.Error("rows and columns read the same cells two ways, so give one: ->cells(rows) is a list of rows, and ->cells(columns) a list of columns.", ErrorTypes.Argument);
-            if (hasRow && allColumns)
-                throw call.Error($"A row's cells are already one a column, so columns adds nothing: use ->cells(row: {Values.ToStr(rowArg)}), or ->cells(row: {Values.ToStr(rowArg)}, column: 0) for one cell.", ErrorTypes.Argument);
+            CheckCellOptions(call, hasRow, allRows, hasColumn, allColumns, rowArg);
 
             if (hasRow)
             {
@@ -137,6 +130,23 @@ namespace KScript.Runtime
                 return names == null ? columns.Cast<object>().ToList()
                     : names.Zip(columns).ToScriptMap(column => column.First, column => (object)column.Second, StringComparer.Ordinal);
             }
+            return ReadCellRows(call, rows, names, hasRow);
+        }
+
+        private static void CheckCellOptions(CallContext call, bool hasRow, bool allRows, bool hasColumn, bool allColumns, object rowArg)
+        {
+            if (hasRow && allRows)
+                throw call.Error("->cells() takes row: or rows, not both: row: 0 picks one row, and rows gives every row.", ErrorTypes.Argument);
+            if (hasColumn && allColumns)
+                throw call.Error("->cells() takes column: or columns, not both: column: 0 picks one column, and columns gives every column.", ErrorTypes.Argument);
+            if (allRows && allColumns)
+                throw call.Error("rows and columns read the same cells two ways, so give one: ->cells(rows) is a list of rows, and ->cells(columns) a list of columns.", ErrorTypes.Argument);
+            if (hasRow && allColumns)
+                throw call.Error($"A row's cells are already one a column, so columns adds nothing: use ->cells(row: {Values.ToStr(rowArg)}), or ->cells(row: {Values.ToStr(rowArg)}, column: 0) for one cell.", ErrorTypes.Argument);
+        }
+
+        private static object ReadCellRows(CallContext call, List<(long Line, string[] Fields)> rows, string[] names, bool hasRow)
+        {
             var result = new List<object>();
             foreach ((long line, string[] fields) in rows)
             {
