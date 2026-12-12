@@ -247,6 +247,41 @@ namespace KScript.Compile
             if (source != null && script == null && !Directory.Exists(source)) throw new CompileException($"There is no script or folder at '{source}'.") { Usage = true };
             // What the program runs: the script named, else app.main, else the site, else main.kscript or index.kscript.
             string folder = project?.Directory ?? Path.GetFullPath(source ?? ".");
+            string siteRoot = DiscoverEntryPoints(source, project, ref script, folder);
+
+            // Everything in the project (or, without one, the script's or site's folder) goes in, so imports and data work.
+            sourceFolder = project?.Directory ?? (script != null ? Path.GetDirectoryName(script) : siteRoot);
+            if (script != null && !IsInside(script, sourceFolder)) sourceFolder = Path.GetDirectoryName(script);
+            if (siteRoot != null && !IsInside(siteRoot, sourceFolder)) sourceFolder = siteRoot;
+
+            plan.Packages.Add("KScript.Core");
+            foreach (string p in project?.Packages ?? new List<string>()) plan.Packages.Add(PackageRegistry.Normalise(p));
+            AddEntryDependencies(sourceFolder, project, plan, script, siteRoot);
+
+            var skipped = new List<string>();
+            var tests = new List<string>();
+            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped, tests);
+            KeepNamedTests(sourceFolder, plan, tests);
+            if (skipped.Count > 0) log.WriteLine($"Left out {string.Join(", ", skipped)}: secrets don't belong in a program. Set them as environment variables where it runs.");
+            CollectSiteAssets(plan);
+            AddRequired(plan.Packages);
+
+            string defaultName = script == null ? project?.Name ?? Path.GetFileName(siteRoot.TrimEnd(Path.DirectorySeparatorChar))
+                : plan.Kind == ProgramKind.Window ? TitleFromFile(script) : StemOf(script);
+            plan.Name = SafeName(name ?? project?.App.Name ?? (plan.Kind == ProgramKind.Window ? project?.Name : null) ?? defaultName);
+            plan.FileName = plan.Name.Replace(' ', '-');
+            plan.Id = project?.App.Id ?? "app.kscript." + new string(plan.Name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+            plan.Version = project?.App.Version ?? "1.0.0";
+            if (project?.App.Icon != null)
+            {
+                plan.IconPath = Path.GetFullPath(Path.Combine(project.Directory, project.App.Icon));
+                if (!File.Exists(plan.IconPath)) throw new CompileException($"app.icon: there is no file at '{plan.IconPath}'.") { Usage = true };
+            }
+            return plan;
+        }
+
+        private static string DiscoverEntryPoints(string source, ProjectConfig project, ref string script, string folder)
+        {
             if (script == null && project?.App.Main != null)
             {
                 try { script = EntryScript.Find(folder, project); }
@@ -265,13 +300,11 @@ namespace KScript.Compile
                 }
             }
 
-            // Everything in the project (or, without one, the script's or site's folder) goes in, so imports and data work.
-            sourceFolder = project?.Directory ?? (script != null ? Path.GetDirectoryName(script) : siteRoot);
-            if (script != null && !IsInside(script, sourceFolder)) sourceFolder = Path.GetDirectoryName(script);
-            if (siteRoot != null && !IsInside(siteRoot, sourceFolder)) sourceFolder = siteRoot;
+            return siteRoot;
+        }
 
-            plan.Packages.Add("KScript.Core");
-            foreach (string p in project?.Packages ?? new List<string>()) plan.Packages.Add(PackageRegistry.Normalise(p));
+        private static void AddEntryDependencies(string sourceFolder, ProjectConfig project, ProgramPlan plan, string script, string siteRoot)
+        {
             if (script != null)
             {
                 var options = new InterpreterOptions();
@@ -292,12 +325,10 @@ namespace KScript.Compile
                 plan.Main = Relative(sourceFolder, siteRoot);
                 foreach (string p in new[] { "KScript.Http", "KScript.Web", "KScript.IO", "KScript.Style" }) plan.Packages.Add(p);
             }
+        }
 
-            var skipped = new List<string>();
-            var tests = new List<string>();
-            Collect(sourceFolder, sourceFolder, outDir == null ? null : Path.GetFullPath(outDir), plan, skipped, tests);
-            KeepNamedTests(sourceFolder, plan, tests);
-            if (skipped.Count > 0) log.WriteLine($"Left out {string.Join(", ", skipped)}: secrets don't belong in a program. Set them as environment variables where it runs.");
+        private static void CollectSiteAssets(ProgramPlan plan)
+        {
             if (plan.Kind == ProgramKind.Site)
             {
                 // A site can reach source libraries through pages, routes or other scripts.
@@ -316,20 +347,6 @@ namespace KScript.Compile
                         plan.Packages.Add(PackageRegistry.Normalise(m.Groups[1].Value));
                 }
             }
-            AddRequired(plan.Packages);
-
-            string defaultName = script == null ? project?.Name ?? Path.GetFileName(siteRoot.TrimEnd(Path.DirectorySeparatorChar))
-                : plan.Kind == ProgramKind.Window ? TitleFromFile(script) : StemOf(script);
-            plan.Name = SafeName(name ?? project?.App.Name ?? (plan.Kind == ProgramKind.Window ? project?.Name : null) ?? defaultName);
-            plan.FileName = plan.Name.Replace(' ', '-');
-            plan.Id = project?.App.Id ?? "app.kscript." + new string(plan.Name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-            plan.Version = project?.App.Version ?? "1.0.0";
-            if (project?.App.Icon != null)
-            {
-                plan.IconPath = Path.GetFullPath(Path.Combine(project.Directory, project.App.Icon));
-                if (!File.Exists(plan.IconPath)) throw new CompileException($"app.icon: there is no file at '{plan.IconPath}'.") { Usage = true };
-            }
-            return plan;
         }
 
         /// <summary>
