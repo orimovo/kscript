@@ -92,15 +92,21 @@ namespace KScript.Language.Formatting
             {
                 if (!Editable(s, i)) continue;
                 char c = text[i];
-                if (c is ',' or '(') { typed = false; inDefault = false; continue; }
-                if (c == ')') { inDefault = false; continue; }
-                if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':') { typed = true; continue; }
-                if (c == '=' && Peek(text, i + 1) is not ('>' or '=') && Peek(text, i - 1) is not ('!' or '<' or '>' or '=')) { inDefault = true; continue; }
+                if (UpdateUnionContext(text, ref typed, ref inDefault, i, c)) continue;
                 if (c != '|' || inDefault || Peek(text, i + 1) is '>' or '|' || Peek(text, i - 1) == '|') continue;
                 bool member = groups && typed && StartsMember(text, i + 1);
                 if (member) typed = false;
                 SpaceUnionBar(text, edits, span, i, member ? " " : string.Empty);
             }
+        }
+
+        private static bool UpdateUnionContext(string text, ref bool typed, ref bool inDefault, int i, char c)
+        {
+            if (c is ',' or '(') { typed = false; inDefault = false; return true; }
+            if (c == ')') { inDefault = false; return true; }
+            if (c == ':' && Peek(text, i + 1) != ':' && Peek(text, i - 1) != ':') { typed = true; return true; }
+            if (c == '=' && Peek(text, i + 1) is not ('>' or '=') && Peek(text, i - 1) is not ('!' or '<' or '>' or '=')) { inDefault = true; return true; }
+            return false;
         }
 
         private static void SpaceUnionBar(string text, Edits edits, TextSpan span, int i, string side)
@@ -356,12 +362,11 @@ namespace KScript.Language.Formatting
             while (p >= 0 && (text[p] == ' ' || text[p] == '\t')) p--;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] is '\'' or '"' && ClosesString(s, p)) return true;
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == ']' && ComputedKeyBefore(text, p)) return true;
-            if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
-            if (text[p] == '?') p--;
-            int end = p;
-            while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '-')) p--;
-            if (p == end) return false;
-            if (p >= 0 && (text[p] == '$' || text[p] == '@' || text[p] == '.')) return false;
+            return AfterIdentifierKey(at, s, text, p);
+        }
+
+        private static bool FollowsMapDelimiter(int at, Scan s, string text, int p)
+        {
             while (p >= 0 && text[p] is ' ' or '\t') p--;
             // A new line separates braced map entries, so there needn't be a comma before this key.
             if (s.InExpression[at] && text[at] == ':' && p >= 0 && text[p] == '\n') return true;
@@ -372,6 +377,17 @@ namespace KScript.Language.Formatting
             if (c == '(' || c == ',') return s.InExpression[at];
             if (c == '{') return true;
             return false;
+        }
+
+        private static bool AfterIdentifierKey(int at, Scan s, string text, int p)
+        {
+            if (p < 0 || !(Lexer.IsIdentChar(text[p]) || text[p] == '?')) return false;
+            if (text[p] == '?') p--;
+            int end = p;
+            while (p >= 0 && (Lexer.IsIdentChar(text[p]) || text[p] == '-')) p--;
+            if (p == end) return false;
+            if (p >= 0 && (text[p] == '$' || text[p] == '@' || text[p] == '.')) return false;
+            return FollowsMapDelimiter(at, s, text, p);
         }
 
         #endregion

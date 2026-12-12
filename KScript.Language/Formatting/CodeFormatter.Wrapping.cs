@@ -33,68 +33,79 @@ namespace KScript.Language.Formatting
                 bool? layout = model ? (rules.WrapModel(name?.ValueText) ? true : null) : rules.WrapStatement(declaration);
                 if (layout == null && (!model || !options.WrapAttributes)) continue;
 
-                MarkupAttribute[] args = declaration.Attributes.Where(a => a.Span.Start > open && a.Span.End <= close).ToArray();
-                if (layout == false)
-                {
-                    if (CanJoin(open, close, args))
-                    {
-                        string joined = string.Join(", ", args.Select(arg => text.Substring(arg.Span.Start, arg.Span.Length)));
-                        if (text.Substring(open + 1, close - open - 1) != joined)
-                            edits.Replace(open + 1, close - open - 1, joined);
-                        LayoutEmptyBody(close, multiline: false);
-                    }
-                    continue;
-                }
-                if (args.Length == 0) continue;
-                List<int> commas = TopLevelCommas(scan, open, close);
-                if (layout != true && text.IndexOf('\n', open, close - open) < 0)
-                {
-                    int start = text.LastIndexOf('\n', open) + 1;
-                    int end = text.IndexOf('\n', close);
-                    if (end < 0) end = text.Length;
-                    int headerWidth = Columns(text.Substring(start, end - start), options) + end - start - LeadingWidth(text, start, end);
-                    if (headerWidth <= options.PrintWidth) continue;
-                }
-
-                for (int i = 0; i < args.Length; i++)
-                {
-                    TextSpan arg = args[i].Span;
-                    BreakBefore(arg.Start);
-                    int next = i + 1 < args.Length ? args[i + 1].Span.Start : close;
-                    if (!commas.Any(comma => comma >= arg.End && comma < next)) edits.Insert(arg.End, ",");
-                }
-                BreakBefore(close);
-                if (!model && layout == true) LayoutEmptyBody(close, multiline: true);
+                LayoutDeclarationArguments(text, options, scan, edits, declaration, model, open, close, layout);
             }
             return edits.Apply(text);
+        }
 
-            bool CanJoin(int open, int close, MarkupAttribute[] args)
+        private static bool FitsOnOneLine(string text, FormatOptions options, int open, int close, bool? layout)
+        {
+            if (layout != true && text.IndexOf('\n', open, close - open) < 0)
             {
-                for (int at = open + 1; at < close; at++)
+                int start = text.LastIndexOf('\n', open) + 1;
+                int end = text.IndexOf('\n', close);
+                if (end < 0) end = text.Length;
+                int headerWidth = Columns(text.Substring(start, end - start), options) + end - start - LeadingWidth(text, start, end);
+                if (headerWidth <= options.PrintWidth) return true;
+            }
+            return false;
+        }
+
+        private static void LayoutEmptyBody(string text, Scan scan, Edits edits, int close, bool multiline)
+        {
+            int brace = SkipAllSpaces(text, close + 1);
+            if (Peek(text, brace) != '{' || !scan.IsBlock[brace]) return;
+            int end = scan.Match[brace];
+            if (end <= brace || scan.Verbatim[end] || !string.IsNullOrWhiteSpace(text.Substring(brace + 1, end - brace - 1))) return;
+            if (multiline && text.IndexOf('\n', brace, end - brace) < 0)
+                edits.Replace(brace + 1, end - brace - 1, "\n");
+            else if (!multiline && end > brace + 1)
+                edits.Replace(brace + 1, end - brace - 1, string.Empty);
+        }
+
+        private static bool CanJoinArguments(Scan scan, string text, int open, int close, MarkupAttribute[] args)
+        {
+            for (int at = open + 1; at < close; at++)
+            {
+                if (scan.States[at] is State.LineComment or State.BlockComment) return false;
+            }
+            return args.All(arg => text.IndexOf('\n', arg.Span.Start, arg.Span.Length) < 0);
+        }
+
+        private static void BreakBeforeArgument(Edits edits, string text, int token)
+        {
+            int before = token;
+            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+            if (before > 0 && text[before - 1] != '\n') edits.Replace(before, token - before, "\n");
+        }
+
+        private static void LayoutDeclarationArguments(string text, FormatOptions options, Scan scan, Edits edits, MarkupElement declaration, bool model, int open, int close, bool? layout)
+        {
+            MarkupAttribute[] args = declaration.Attributes.Where(a => a.Span.Start > open && a.Span.End <= close).ToArray();
+            if (layout == false)
+            {
+                if (CanJoinArguments(scan, text, open, close, args))
                 {
-                    if (scan.States[at] is State.LineComment or State.BlockComment) return false;
+                    string joined = string.Join(", ", args.Select(arg => text.Substring(arg.Span.Start, arg.Span.Length)));
+                    if (text.Substring(open + 1, close - open - 1) != joined)
+                        edits.Replace(open + 1, close - open - 1, joined);
+                    LayoutEmptyBody(text, scan, edits, close, multiline: false);
                 }
-                return args.All(arg => text.IndexOf('\n', arg.Span.Start, arg.Span.Length) < 0);
+                return;
             }
+            if (args.Length == 0) return;
+            List<int> commas = TopLevelCommas(scan, open, close);
+            if (FitsOnOneLine(text, options, open, close, layout)) return;
 
-            void LayoutEmptyBody(int close, bool multiline)
+            for (int i = 0; i < args.Length; i++)
             {
-                int brace = SkipAllSpaces(text, close + 1);
-                if (Peek(text, brace) != '{' || !scan.IsBlock[brace]) return;
-                int end = scan.Match[brace];
-                if (end <= brace || scan.Verbatim[end] || !string.IsNullOrWhiteSpace(text.Substring(brace + 1, end - brace - 1))) return;
-                if (multiline && text.IndexOf('\n', brace, end - brace) < 0)
-                    edits.Replace(brace + 1, end - brace - 1, "\n");
-                else if (!multiline && end > brace + 1)
-                    edits.Replace(brace + 1, end - brace - 1, string.Empty);
+                TextSpan arg = args[i].Span;
+                BreakBeforeArgument(edits, text, arg.Start);
+                int next = i + 1 < args.Length ? args[i + 1].Span.Start : close;
+                if (!commas.Any(comma => comma >= arg.End && comma < next)) edits.Insert(arg.End, ",");
             }
-
-            void BreakBefore(int token)
-            {
-                int before = token;
-                while (before > 0 && text[before - 1] is ' ' or '\t') before--;
-                if (before > 0 && text[before - 1] != '\n') edits.Replace(before, token - before, "\n");
-            }
+            BreakBeforeArgument(edits, text, close);
+            if (!model && layout == true) LayoutEmptyBody(text, scan, edits, close, multiline: true);
         }
 
         /// <summary>
@@ -112,71 +123,85 @@ namespace KScript.Language.Formatting
             for (int line = 0; line < s.LineStarts.Count; line++)
             {
                 int start = s.LineStarts[line], end = s.LineEnd(line);
-                if (options.WrapChains && start < text.Length && !s.Verbatim[start] && ContinuesABrokenChain(s, start, end) is int arrow)
-                {
-                    edits.Insert(arrow, "\n");
-                    continue;
-                }
-                if (start >= text.Length || s.Verbatim[start] || Columns(text.Substring(start, end - start), options) + (end - start) - LeadingWidth(text, start, end) <= options.PrintWidth)
-                {
-                    continue;
-                }
-                bool joined = start > 0 && s.Joined[start - 1];
-                if (start > 0 && s.States[start - 1] != State.Code && s.States[start - 1] != State.LineComment && !joined) continue;
+                if (!ShouldWrapLine(text, options, s, edits, start, end, out bool joined)) continue;
 
-                if (options.WrapComments && !keepComment[line] && WrapComment(s, line, keepComment, options, edits)) continue;
-                if (!joined && options.WrapBodies && WrapBody(s, start, end, edits)) continue;
-                if (!joined && options.WrapBodies && WrapTernary(s, start, end, edits)) continue;
-                // A statement that starts with a call to a type (Backups(keep: 7)->provide($setup)) keeps that call on
-                // its line: broken over lines, or ended there, it would read as an element, Backups(...) { }.
-                int typeCallEnd = joined ? -1 : TypeCallAtStart(s, start, end);
-                if (!joined && typeCallEnd < 0 && options.WrapChains && WrapChain(s, start, end, options, edits)) continue;
-
-                bool wrapped = false;
-                for (int i = start; i < end && options.WrapAttributes; i++)
-                {
-                    char c = text[i];
-                    if (i <= typeCallEnd) continue;
-                    if (!Editable(s, i) || !(c == '(' || c == '[' || (c == '{' && !s.IsBlock[i]))) continue;
-                    int close = s.Match[i];
-                    if (close < 0 || close > end) continue;
-                    // Only a list that itself runs past the width: wrapping (a, b) "long text" wouldn't help.
-                    if (Columns(text.Substring(start, end - start), options) + (close + 1 - start) - LeadingWidth(text, start, end) <= options.PrintWidth) continue;
-                    List<int> commas = TopLevelCommas(s, i, close);
-                    if (commas.Count == 0 && c == '(' && IsLoneLambda(s, i, close))
-                    {
-                        // $list->filter(fn(item) => ...) moves the whole callback down a level, between the brackets,
-                        // like dart format: the callback reads in one piece, and its body only breaks if it still doesn't fit.
-                        edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
-                        int last = close - 1;
-                        while (last > i && (text[last] == ' ' || text[last] == '\t')) last--;
-                        edits.Replace(last + 1, close - last - 1, "\n");
-                        wrapped = true;
-                        break;
-                    }
-                    if (commas.Count == 0 || commas.Any(k => !Editable(s, k))) continue;
-
-                    edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
-                    foreach (int k in commas)
-                    {
-                        edits.Replace(k + 1, SkipAllSpaces(text, k + 1) - (k + 1), "\n");
-                    }
-                    int before = close - 1;
-                    while (before > i && (text[before] == ' ' || text[before] == '\t')) before--;
-                    edits.Replace(before + 1, close - before - 1, "\n");
-                    wrapped = true;
-                    break;
-                }
-                if (!wrapped && !joined && options.WrapBodies && WrapBody(s, start, end, edits, nested: true))
-                {
-                    wrapped = true;
-                }
-                if (!wrapped && options.WrapStrings)
-                {
-                    WrapString(s, start, end, options, edits);
-                }
+                WrapLongLine(text, options, s, edits, keepComment, line, start, end, joined);
             }
             return edits.Apply(text);
+        }
+
+        private static bool WrapArgumentList(string text, Scan s, Edits edits, int i, char c, int close)
+        {
+            List<int> commas = TopLevelCommas(s, i, close);
+            if (commas.Count == 0 && c == '(' && IsLoneLambda(s, i, close))
+            {
+                // $list->filter(fn(item) => ...) moves the whole callback down a level, between the brackets,
+                // like dart format: the callback reads in one piece, and its body only breaks if it still doesn't fit.
+                edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
+                int last = close - 1;
+                while (last > i && (text[last] == ' ' || text[last] == '\t')) last--;
+                edits.Replace(last + 1, close - last - 1, "\n");
+                return true;
+            }
+            if (commas.Count == 0 || commas.Any(k => !Editable(s, k))) return false;
+
+            edits.Replace(i + 1, SkipAllSpaces(text, i + 1) - (i + 1), "\n");
+            foreach (int k in commas)
+            {
+                edits.Replace(k + 1, SkipAllSpaces(text, k + 1) - (k + 1), "\n");
+            }
+            int before = close - 1;
+            while (before > i && (text[before] == ' ' || text[before] == '\t')) before--;
+            edits.Replace(before + 1, close - before - 1, "\n");
+            return true;
+        }
+
+        private static bool WrapLongList(string text, FormatOptions options, Scan s, Edits edits, int start, int end, int typeCallEnd)
+        {
+            for (int i = start; i < end && options.WrapAttributes; i++)
+            {
+                char c = text[i];
+                if (i <= typeCallEnd) continue;
+                if (!Editable(s, i) || !(c == '(' || c == '[' || (c == '{' && !s.IsBlock[i]))) continue;
+                int close = s.Match[i];
+                if (close < 0 || close > end) continue;
+                // Only a list that itself runs past the width: wrapping (a, b) "long text" wouldn't help.
+                if (Columns(text.Substring(start, end - start), options) + (close + 1 - start) - LeadingWidth(text, start, end) <= options.PrintWidth) continue;
+                if (WrapArgumentList(text, s, edits, i, c, close)) return true;
+            }
+            return false;
+        }
+
+        private static bool ShouldWrapLine(string text, FormatOptions options, Scan s, Edits edits, int start, int end, out bool joined)
+        {
+            joined = false;
+            if (options.WrapChains && start < text.Length && !s.Verbatim[start] && ContinuesABrokenChain(s, start, end) is int arrow)
+            {
+                edits.Insert(arrow, "\n");
+                return false;
+            }
+            if (start >= text.Length || s.Verbatim[start] || Columns(text.Substring(start, end - start), options) + (end - start) - LeadingWidth(text, start, end) <= options.PrintWidth)
+            {
+                return false;
+            }
+            joined = start > 0 && s.Joined[start - 1];
+            if (start > 0 && s.States[start - 1] != State.Code && s.States[start - 1] != State.LineComment && !joined) return false;
+            return true;
+        }
+
+        private static void WrapLongLine(string text, FormatOptions options, Scan s, Edits edits, bool[] keepComment, int line, int start, int end, bool joined)
+        {
+            if (options.WrapComments && !keepComment[line] && WrapComment(s, line, keepComment, options, edits)) return;
+            if (!joined && options.WrapBodies && WrapBody(s, start, end, edits)) return;
+            if (!joined && options.WrapBodies && WrapTernary(s, start, end, edits)) return;
+            // A statement that starts with a call to a type (Backups(keep: 7)->provide($setup)) keeps that call on
+            // its line: broken over lines, or ended there, it would read as an element, Backups(...) { }.
+            int typeCallEnd = joined ? -1 : TypeCallAtStart(s, start, end);
+            if (!joined && typeCallEnd < 0 && options.WrapChains && WrapChain(s, start, end, options, edits)) return;
+
+            if (WrapLongList(text, options, s, edits, start, end, typeCallEnd)) return;
+            if (!joined && options.WrapBodies && WrapBody(s, start, end, edits, nested: true)) return;
+            if (options.WrapStrings) WrapString(s, start, end, options, edits);
         }
 
         /// <summary>
@@ -232,13 +257,7 @@ namespace KScript.Language.Formatting
 
             int braces = 0;
             int best = -1;
-            bool inBrackets = false;
-            if (start > 0 && s.Joined[start - 1])
-            {
-                int q = start - 1;
-                while (q > 0 && !IsQuote(s, q)) q--;
-                inBrackets = s.InExpression[q];
-            }
+            bool inBrackets = StartsInQuotedExpression(s, start);
             for (int i = start + leadingChars; i < end; i++)
             {
                 State state = s.States[i];
@@ -258,11 +277,7 @@ namespace KScript.Language.Formatting
                 }
                 if (state == State.Double && c == '{') braces++;
                 else if (state == State.Double && c == '}' && braces > 0) braces--;
-                // Break after a space that is inside the string, followed by more of the string (not its closing quote).
-                if (c != ' ' || braces > 0 || i + 1 >= end || text[i + 1] == ' ' || text[i + 1] == '\\' || s.States[i + 1] != state || ClosesString(s, i + 1) || IsQuote(s, i)) continue;
-                if (i == start + leadingChars || s.States[i - 1] != state || IsQuote(s, i - 1)) continue;
-                // Not just inside maths: \( x \) stays together where it can.
-                if (i >= 2 && text[i - 2] == '\\' && (text[i - 1] == '(' || text[i - 1] == '[')) continue;
+                if (!CanBreakString(s, start, end, text, leadingChars, braces, i, state, c)) continue;
                 // Only a break that makes the line fit: if the string starts past the width, wrapping it won't help.
                 if (Column(i + 1) + 1 > options.PrintWidth) break;
                 best = i;
@@ -271,6 +286,21 @@ namespace KScript.Language.Formatting
             int indent = (start > 0 && s.Joined[start - 1] ? leadingColumns : leadingColumns + options.IndentSize);
             if (Column(best + 1) <= indent + 1) return; // breaking here wouldn't make the line any shorter
             edits.Replace(best + 1, 0, "\\\n" + Indent(indent, options));
+            JoinWrappedString(s, end, edits, text);
+        }
+
+        private static bool CanBreakString(Scan s, int start, int end, string text, int leadingChars, int braces, int i, State state, char c)
+        {
+            // Break after a space that is inside the string, followed by more of the string (not its closing quote).
+            if (c != ' ' || braces > 0 || i + 1 >= end || text[i + 1] == ' ' || text[i + 1] == '\\' || s.States[i + 1] != state || ClosesString(s, i + 1) || IsQuote(s, i)) return false;
+            if (i == start + leadingChars || s.States[i - 1] != state || IsQuote(s, i - 1)) return false;
+            // Not just inside maths: \( x \) stays together where it can.
+            if (i >= 2 && text[i - 2] == '\\' && (text[i - 1] == '(' || text[i - 1] == '[')) return false;
+            return true;
+        }
+
+        private static void JoinWrappedString(Scan s, int end, Edits edits, string text)
+        {
             // When this line already joins the next one, the words that move down go to the start of that line
             // instead of a short line of their own; the next pass wraps that line if it is now too long.
             if (end < text.Length && end > 0 && s.Joined[end] && text[end - 1] == '\\' && !s.Verbatim[end] && !IsInBlock(s, end))
@@ -278,6 +308,18 @@ namespace KScript.Language.Formatting
                 int next = SkipAllSpaces(text, end + 1);
                 edits.Replace(end - 1, next - (end - 1), string.Empty);
             }
+        }
+
+        private static bool StartsInQuotedExpression(Scan s, int start)
+        {
+            bool inBrackets = false;
+            if (start > 0 && s.Joined[start - 1])
+            {
+                int q = start - 1;
+                while (q > 0 && !IsQuote(s, q)) q--;
+                inBrackets = s.InExpression[q];
+            }
+            return inBrackets;
         }
 
         /// <summary>
@@ -327,26 +369,7 @@ namespace KScript.Language.Formatting
                 int body = SkipAllSpaces(text, i + 2);
                 if (nested && (body >= end || !Editable(s, body) || text[body] == '{')) continue;
                 if (body >= end || !Editable(s, body) || text[body] == '{' || s.States[body] == State.LineComment) return false;
-                // The arrow must close a function's head: fn name(...) => or fn(...) =>.
-                int close = i - 1;
-                while (close > start && (text[close] == ' ' || text[close] == '\t')) close--;
-                if (text[close] != ')' || s.Match[close] < start)
-                {
-                    if (nested) continue;
-                    return false;
-                }
-                int open = s.Match[close] - 1;
-                while (open > start && (text[open] == ' ' || text[open] == '\t')) open--;
-                int word = open;
-                while (word >= start && (char.IsLetterOrDigit(text[word]) || text[word] == '_')) word--;
-                string name = text.Substring(word + 1, open - word);
-                bool isFn = name == "fn";
-                if (!isFn && name.Length > 0)
-                {
-                    int before = word;
-                    while (before > start && (text[before] == ' ' || text[before] == '\t')) before--;
-                    isFn = before >= start + 1 && text.Substring(before - 1, 2) == "fn" && (before - 2 < start || !char.IsLetterOrDigit(text[before - 2]));
-                }
+                bool isFn = FollowsFunctionHead(s, start, text, i);
                 if (!isFn)
                 {
                     if (nested) continue;
@@ -356,6 +379,30 @@ namespace KScript.Language.Formatting
                 return true;
             }
             return false;
+        }
+
+        private static bool FollowsFunctionHead(Scan s, int start, string text, int i)
+        {
+            // The arrow must close a function's head: fn name(...) => or fn(...) =>.
+            int close = i - 1;
+            while (close > start && (text[close] == ' ' || text[close] == '\t')) close--;
+            if (text[close] != ')' || s.Match[close] < start)
+            {
+                return false;
+            }
+            int open = s.Match[close] - 1;
+            while (open > start && (text[open] == ' ' || text[open] == '\t')) open--;
+            int word = open;
+            while (word >= start && (char.IsLetterOrDigit(text[word]) || text[word] == '_')) word--;
+            string name = text.Substring(word + 1, open - word);
+            bool isFn = name == "fn";
+            if (!isFn && name.Length > 0)
+            {
+                int before = word;
+                while (before > start && (text[before] == ' ' || text[before] == '\t')) before--;
+                isFn = before >= start + 1 && text.Substring(before - 1, 2) == "fn" && (before - 2 < start || !char.IsLetterOrDigit(text[before - 2]));
+            }
+            return isFn;
         }
 
         /// <summary>
@@ -416,31 +463,7 @@ namespace KScript.Language.Formatting
                 if (text[open] != '(' || !top[open - start] || !Editable(s, open) || !s.IsCode(open)) continue;
                 int close = s.Match[open];
                 if (close < 0 || close >= end) continue;
-                int question = -1, colon = -1, depth = 0;
-                bool comma = false;
-                for (int i = open + 1; i < close; i++)
-                {
-                    if (!s.IsCode(i) || !Editable(s, i)) continue;
-                    char c = text[i];
-                    if ((c == '(' || c == '[' || c == '{') && s.Match[i] > i)
-                    {
-                        i = s.Match[i];
-                        continue;
-                    }
-                    bool spaced = text[i - 1] == ' ' && i + 1 < close && text[i + 1] == ' ';
-                    if (c == ',') comma = true;
-                    else if (c == '?' && spaced)
-                    {
-                        if (question < 0) question = i;
-                        else if (colon < 0) depth++;
-                    }
-                    else if (c == ':' && spaced && question >= 0 && colon < 0)
-                    {
-                        if (depth == 0) colon = i;
-                        else depth--;
-                    }
-                }
-                if (question < 0 || colon < 0 || comma) continue;
+                if (!FindTernary(s, text, open, close, out int question, out int colon)) continue;
                 int previous = open - 1;
                 while (previous >= start && text[previous] is ' ' or '\t') previous--;
                 bool call = previous >= start && (char.IsLetterOrDigit(text[previous]) || text[previous] is '_' or ')' or ']');
@@ -463,6 +486,36 @@ namespace KScript.Language.Formatting
             return false;
         }
 
+        private static bool FindTernary(Scan s, string text, int open, int close, out int question, out int colon)
+        {
+            question = colon = -1;
+            int depth = 0;
+            bool comma = false;
+            for (int i = open + 1; i < close; i++)
+            {
+                if (!s.IsCode(i) || !Editable(s, i)) continue;
+                char c = text[i];
+                if ((c == '(' || c == '[' || c == '{') && s.Match[i] > i)
+                {
+                    i = s.Match[i];
+                    continue;
+                }
+                bool spaced = text[i - 1] == ' ' && i + 1 < close && text[i + 1] == ' ';
+                if (c == ',') comma = true;
+                else if (c == '?' && spaced)
+                {
+                    if (question < 0) question = i;
+                    else if (colon < 0) depth++;
+                }
+                else if (c == ':' && spaced && question >= 0 && colon < 0)
+                {
+                    if (depth == 0) colon = i;
+                    else depth--;
+                }
+            }
+            return question >= 0 && colon >= 0 && !comma;
+        }
+
         /// <summary>
         /// A <c>|&gt;</c> pipe or a <c>-&gt;</c> call chain on a line that is too long: each step starts its own line, one
         /// level in from where the chain starts. A pipe is broken before a chain. A single call is moved down only when
@@ -478,6 +531,26 @@ namespace KScript.Language.Formatting
                 if (top[i - start] && text[i] == '{' && s.IsBlock[i]) return false;
             }
             int first = SkipAllSpaces(text, from);
+            if (WrapPipeChain(s, start, end, edits, text, top, first)) return true;
+
+            (List<int> best, int bestStart) = LongestChain(s, start, end, text, top, first);
+            if (best == null) return false;
+            string receiver = text.Substring(bestStart, best[0] - bestStart);
+            bool plainName = receiver.TrimStart('$', '@').All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.');
+            if (plainName)
+            {
+                // One call on a plain name ($user->save(...)) is left for its arguments to wrap, and the first call
+                // stays with a name no wider than an indent ($x->a()->b()), like Prettier's z.object().
+                if (best.Count == 1) return false;
+                if (receiver.Length <= options.IndentSize + 1) best = best.Skip(1).ToList();
+            }
+            if (best.Count == 0) return false;
+            foreach (int a in best) edits.Insert(a, "\n");
+            return true;
+        }
+
+        private static bool WrapPipeChain(Scan s, int start, int end, Edits edits, string text, bool[] top, int first)
+        {
             List<int> pipes = new List<int>();
             for (int i = first + 1; i + 1 < end; i++)
             {
@@ -493,7 +566,11 @@ namespace KScript.Language.Formatting
                 }
                 return true;
             }
+            return false;
+        }
 
+        private static (List<int>, int) LongestChain(Scan s, int start, int end, string text, bool[] top, int first)
+        {
             // Runs of code with no space between them at the line's level: a chain is one such run.
             List<int> best = null;
             int bestStart = -1;
@@ -515,19 +592,7 @@ namespace KScript.Language.Formatting
                 }
                 if (top[i - start] && text[i] == '-' && i + 1 < end && text[i + 1] == '>' && Editable(s, i + 1) && i > runStart) arrows.Add(i);
             }
-            if (best == null) return false;
-            string receiver = text.Substring(bestStart, best[0] - bestStart);
-            bool plainName = receiver.TrimStart('$', '@').All(c => char.IsLetterOrDigit(c) || c == '_' || c == '.');
-            if (plainName)
-            {
-                // One call on a plain name ($user->save(...)) is left for its arguments to wrap, and the first call
-                // stays with a name no wider than an indent ($x->a()->b()), like Prettier's z.object().
-                if (best.Count == 1) return false;
-                if (receiver.Length <= options.IndentSize + 1) best = best.Skip(1).ToList();
-            }
-            if (best.Count == 0) return false;
-            foreach (int a in best) edits.Insert(a, "\n");
-            return true;
+            return (best, bestStart);
         }
 
         /// <summary>
@@ -591,6 +656,26 @@ namespace KScript.Language.Formatting
             if (slashes - first > 3) return false; // a //// rule line
             int words = SkipAllSpaces(text, slashes);
             if (words >= end) return false;
+            string hang = CommentHangingIndent(text, start, end, first, slashes, words);
+            int leadingColumns = Columns(text.Substring(start, end - start), options);
+
+            int best = CommentBreak(options, text, end, first, slashes, words, leadingColumns);
+            if (best < 0) return false;
+            string prefix = text.Substring(first, slashes - first) + (slashes < words ? " " : string.Empty) + hang;
+            // Breaking must make the line shorter than the text that moves down would start at, and the word that
+            // moves down must fit on its new line (a long link would only move, not fit).
+            if (leadingColumns + (best + 1 - first) <= leadingColumns + prefix.Length + 1) return false;
+            int wordEnd = text.IndexOf(' ', best + 1);
+            if (wordEnd < 0 || wordEnd > end) wordEnd = end;
+            if (leadingColumns + prefix.Length + (wordEnd - best - 1) > options.PrintWidth) return false;
+            edits.Replace(best, 1, "\n" + Indent(leadingColumns, options) + prefix);
+
+            JoinCommentParagraph(s, line, keep, edits, first, slashes, prefix);
+            return true;
+        }
+
+        private static string CommentHangingIndent(string text, int start, int end, int first, int slashes, int words)
+        {
             string body = text.Substring(words, end - words);
             string hang = string.Empty;
             if (slashes - first == 3 && body.StartsWith("@", StringComparison.Ordinal)) hang = "  ";
@@ -600,27 +685,13 @@ namespace KScript.Language.Formatting
                 // A line that already hangs under a tag or list item keeps the same indentation.
                 hang = text.Substring(slashes, words - slashes).Length > 1 ? text.Substring(slashes + 1, words - slashes - 1) : string.Empty;
             }
-            int leadingColumns = Columns(text.Substring(start, end - start), options);
-            int Column(int i) => leadingColumns + (i - first);
-            int best = -1;
-            for (int i = words + 1; i < end; i++)
-            {
-                if (text[i] != ' ' || text[i - 1] == ' ' || i + 1 >= end || text[i + 1] == ' ') continue;
-                if (Column(i) > options.PrintWidth) break;
-                // The words that move down must still read as the rest of this line, not as a tag, list item or directive.
-                if (StartsSomethingElse(text.Substring(i + 1, end - i - 1), slashes - first == 3)) continue;
-                best = i;
-            }
-            if (best < 0) return false;
-            string prefix = text.Substring(first, slashes - first) + (slashes < words ? " " : string.Empty) + hang;
-            // Breaking must make the line shorter than the text that moves down would start at, and the word that
-            // moves down must fit on its new line (a long link would only move, not fit).
-            if (Column(best + 1) <= leadingColumns + prefix.Length + 1) return false;
-            int wordEnd = text.IndexOf(' ', best + 1);
-            if (wordEnd < 0 || wordEnd > end) wordEnd = end;
-            if (leadingColumns + prefix.Length + (wordEnd - best - 1) > options.PrintWidth) return false;
-            edits.Replace(best, 1, "\n" + Indent(leadingColumns, options) + prefix);
+            return hang;
+        }
 
+        private static void JoinCommentParagraph(Scan s, int line, bool[] keep, Edits edits, int first, int slashes, string prefix)
+        {
+            string text = s.Text;
+            int start = s.LineStarts[line], end = s.LineEnd(line);
             // The words that move down join the next line when it carries on the same paragraph, so a comment is
             // reflowed rather than left with a short line in the middle (the next pass wraps that line if needed).
             if (end < text.Length && line + 1 < keep.Length && !keep[line + 1])
@@ -641,7 +712,20 @@ namespace KScript.Language.Formatting
                     && !System.Text.RegularExpressions.Regex.IsMatch(nextBody, @"^([-*+]|\d+[.)]) |^[|#>]|^```");
                 if (sameParagraph) edits.Replace(end, nextWords - end, " ");
             }
-            return true;
+        }
+
+        private static int CommentBreak(FormatOptions options, string text, int end, int first, int slashes, int words, int leadingColumns)
+        {
+            int best = -1;
+            for (int i = words + 1; i < end; i++)
+            {
+                if (text[i] != ' ' || text[i - 1] == ' ' || i + 1 >= end || text[i + 1] == ' ') continue;
+                if (leadingColumns + (i - first) > options.PrintWidth) break;
+                // The words that move down must still read as the rest of this line, not as a tag, list item or directive.
+                if (StartsSomethingElse(text.Substring(i + 1, end - i - 1), slashes - first == 3)) continue;
+                best = i;
+            }
+            return best;
         }
 
         /// <summary>The doc tag (without @) a doc line starts with at an index, or null: @param, not @greet('Kyle').</summary>
