@@ -1,6 +1,6 @@
 name: CI
 # A merge train's run is named for its riders, so it stands out in the list of runs.
-run-name: "${{ inputs.train && format('Merge train: {0}', inputs.train) || github.event.pull_request.title || 'CI' }}"
+run-name: "${{ inputs.tests_only && 'CI (all test shards)' || inputs.train && format('Merge train: {0}', inputs.train) || github.event.pull_request.title || 'CI' }}"
 
 on:
   # Mergify tests the combined candidate before landing it. Closing its
@@ -9,6 +9,7 @@ on:
     types: [ opened, synchronize, reopened ]
   workflow_dispatch:
     inputs:
+      tests_only: { type: boolean, default: false, description: 'Run all test shards without native publishing or compile smoke jobs' }
       train: { type: string, required: false, description: 'Set by the merge queue: the pull requests on the train' }
 
 # New commits supersede older runs. merge-last.yml uses the same group
@@ -84,7 +85,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BASE: ${{ github.base_ref || 'master' }}
-          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || startsWith(github.head_ref, 'mergify/merge-queue/') || inputs.train != '' }}
+          TRAIN: ${{ startsWith(github.head_ref || github.ref_name, 'train/') || startsWith(github.head_ref, 'mergify/merge-queue/') || inputs.train != '' || inputs.tests_only }}
+          TESTS_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.tests_only }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -130,6 +132,7 @@ jobs:
           else
             full=$dotnet
           fi
+          if [ "$TESTS_ONLY" = true ]; then dotnet=true; full=true; fi
           if [ "$full" = true ] || [ -n "$vscode_files" ]; then vscode=true; else vscode=false; fi
           if [ -n "$version_file" ]; then release=true; else release=false; fi
           if [ "$count" -eq 0 ] || [ "$count" -ge 300 ] || [ -n "$docs_files" ]; then docs=true; else docs=false; fi
@@ -505,6 +508,7 @@ jobs:
     uses: ./.github/workflows/ci-train-own-build.yml
     with:
       full: ${{ needs.changes.outputs.full == 'true' }}
+      tests_only: ${{ github.event_name == 'workflow_dispatch' && inputs.tests_only }}
       release: ${{ needs.changes.outputs.release == 'true' }}
       matrix: ${{ needs.changes.outputs.own-matrix || '[]' }}
 
