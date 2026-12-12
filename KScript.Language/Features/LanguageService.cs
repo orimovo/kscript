@@ -56,30 +56,10 @@ namespace KScript.Language.Features
 
             foreach (MarkupElement e in markup.ElementsAround(offset))
             {
-                // A .kscript statement has no closing '>': a value that ends the line (a: |) is still inside it.
-                bool inStart = offset > e.StartTagSpan.Start && (offset < e.StartTagSpan.End || (offset == e.StartTagSpan.End
-                    && (!e.StartTagClosed || (code && e.Attributes.Any(a => a.Value.SourceSpan.End == offset)))))
-                    // Inside a block function's { } the caret is in one of its statements, not in this one's expression.
-                    && !e.FunctionBlocks.Any(b => b.ContentSpan.Start <= offset && offset <= b.ContentSpan.End);
+                bool inStart = InsideStartTag(offset, code, e);
                 if (inStart)
                 {
-                    c.TagElement = e;
-                    c.InStartTag = true;
-                    c.InElementName = offset >= e.NameSpan.Start && offset <= e.NameSpan.End;
-                    foreach (MarkupAttribute a in e.Attributes)
-                    {
-                        // An attribute a keyword implies (a field's type after ':', or <if $ready>'s test) has no name to complete.
-                        if (offset >= a.NameSpan.Start && offset <= a.NameSpan.End && (a.NameSpan.Length > 0 || a.Value == null || !(code || a.IsShorthand)))
-                        {
-                            c.Attribute = a;
-                            c.InAttributeName = true;
-                        }
-                        else if (a.Value != null && offset >= a.Value.SourceSpan.Start && offset <= a.Value.SourceSpan.End)
-                        {
-                            c.Attribute = a;
-                            c.InAttributeValue = true;
-                        }
-                    }
+                    LocateStartTag(offset, c, code, e);
                 }
                 else if (e.EndNameSpan.HasValue && offset >= e.EndNameSpan.Value.Start && offset <= e.EndNameSpan.Value.End)
                 {
@@ -102,6 +82,37 @@ namespace KScript.Language.Features
                 c.InCode = c.LocalIndex >= 0 && region.CodeSpans.Any(s => c.LocalIndex >= s.Start && c.LocalIndex <= s.End);
             }
             return c;
+        }
+
+        private static void LocateStartTag(int offset, Cursor c, bool code, MarkupElement e)
+        {
+            c.TagElement = e;
+            c.InStartTag = true;
+            c.InElementName = offset >= e.NameSpan.Start && offset <= e.NameSpan.End;
+            foreach (MarkupAttribute a in e.Attributes)
+            {
+                // An attribute a keyword implies (a field's type after ':', or <if $ready>'s test) has no name to complete.
+                if (offset >= a.NameSpan.Start && offset <= a.NameSpan.End && (a.NameSpan.Length > 0 || a.Value == null || !(code || a.IsShorthand)))
+                {
+                    c.Attribute = a;
+                    c.InAttributeName = true;
+                }
+                else if (a.Value != null && offset >= a.Value.SourceSpan.Start && offset <= a.Value.SourceSpan.End)
+                {
+                    c.Attribute = a;
+                    c.InAttributeValue = true;
+                }
+            }
+        }
+
+        private static bool InsideStartTag(int offset, bool code, MarkupElement e)
+        {
+            // A .kscript statement has no closing '>': a value that ends the line (a: |) is still inside it.
+            bool inStart = offset > e.StartTagSpan.Start && (offset < e.StartTagSpan.End || (offset == e.StartTagSpan.End
+                && (!e.StartTagClosed || (code && e.Attributes.Any(a => a.Value.SourceSpan.End == offset)))))
+                // Inside a block function's { } the caret is in one of its statements, not in this one's expression.
+                && !e.FunctionBlocks.Any(b => b.ContentSpan.Start <= offset && offset <= b.ContentSpan.End);
+            return inStart;
         }
 
         /// <summary>The innermost expression node at a local index in a region.</summary>

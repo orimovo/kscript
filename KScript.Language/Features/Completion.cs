@@ -168,6 +168,21 @@ namespace KScript.Language.Features
 
         private List<CompletionItem> GetCompletionsCore(DocumentAnalysis analysis, int offset, string trigger)
         {
+            if (CompletionSlots(analysis, offset, trigger) is List<CompletionItem> slot) return slot;
+            List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
+            if (PageCursorCompletions(analysis, offset) is List<CompletionItem> page) return page;
+            // $minutes + ‸: the values that fit on the right.
+            if (declarationOptions == null && AfterOperatorCompletions(analysis, offset, trigger) is List<CompletionItem> afterOperator) return afterOperator;
+            // f(a, ‸ and f( ‸: a space after the comma or bracket shows what the comma or bracket would.
+            char? separator = trigger == " " ? SeparatorBeforeSpaces(analysis.Source.Text, offset) : null;
+            if (separator is ',' or '(') trigger = separator.ToString();
+            if (SeparatorCompletions(analysis, offset, trigger, declarationOptions, separator) is List<CompletionItem> separated) return separated;
+            if (SpaceCompletions(analysis, offset, trigger, declarationOptions, separator) is List<CompletionItem> space) return space;
+            return FilterTriggeredCompletions(analysis, offset, trigger, declarationOptions);
+        }
+
+        private List<CompletionItem> CompletionSlots(DocumentAnalysis analysis, int offset, string trigger)
+        {
             if (InCodeComment(analysis, offset) || InCodeBesideSteps(analysis, offset)) return new List<CompletionItem>();
             // $lights: Graph = [‸]: a list where one value goes is the mistake (the checker says so), so nothing in it fits.
             if (InListThatNeverFits(analysis, offset)) return new List<CompletionItem>();
@@ -189,7 +204,11 @@ namespace KScript.Language.Features
             if (MaskValueCompletions(analysis, offset) is List<CompletionItem> maskValues) return maskValues;
             if (RecordKeyCompletions(analysis, offset) is List<CompletionItem> keys) return keys;
             if (LeadingDotCompletions(analysis, offset) is List<CompletionItem> dotMembers) return dotMembers;
-            List<CompletionItem> declarationOptions = InheritanceCompletionsAt(analysis, offset) ?? ModelOptionCompletionsAt(analysis, offset);
+            return null;
+        }
+
+        private List<CompletionItem> PageCursorCompletions(DocumentAnalysis analysis, int offset)
+        {
             if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
             {
                 Cursor cursor = Locate(analysis, offset);
@@ -209,11 +228,11 @@ namespace KScript.Language.Features
                     return PageAttributePosition(analysis.Source.Text, offset)
                         ? AttributeCompletions(analysis, cursor.TagElement, offset) : new List<CompletionItem>();
             }
-            // $minutes + ‸: the values that fit on the right.
-            if (declarationOptions == null && AfterOperatorCompletions(analysis, offset, trigger) is List<CompletionItem> afterOperator) return afterOperator;
-            // f(a, ‸ and f( ‸: a space after the comma or bracket shows what the comma or bracket would.
-            char? separator = trigger == " " ? SeparatorBeforeSpaces(analysis.Source.Text, offset) : null;
-            if (separator is ',' or '(') trigger = separator.ToString();
+            return null;
+        }
+
+        private List<CompletionItem> SeparatorCompletions(DocumentAnalysis analysis, int offset, string trigger, List<CompletionItem> declarationOptions, char? separator)
+        {
             // name: ‸ where only some values fit (type: string|int, on_delete:, a table's name): those values.
             // extends ‸, as ‸, catch ‸: the types that fit.
             if (trigger == " " && separator == null && declarationOptions == null && TypeKeywordBeforeSpaces(analysis.Source.Text, offset))
@@ -229,6 +248,11 @@ namespace KScript.Language.Features
                 return afterName.All(i => i.Kind is CompletionKind.Value or CompletionKind.Function) ? afterName
                     : afterName.Where(i => i.Kind == CompletionKind.Value).ToList();
             }
+            return null;
+        }
+
+        private List<CompletionItem> SpaceCompletions(DocumentAnalysis analysis, int offset, string trigger, List<CompletionItem> declarationOptions, char? separator)
+        {
             if (trigger == " " && declarationOptions == null && analysis.MarkupAt(offset).Syntax != SourceSyntax.Code
                 && Locate(analysis, offset) is { InStartTag: true, InElementName: false, InAttributeValue: false } tag && tag.TagElement != null)
             {
@@ -240,6 +264,11 @@ namespace KScript.Language.Features
                 return GetCompletionsAt(analysis, offset).Where(i => i.Kind == CompletionKind.Keyword && i.Detail == "flag").ToList();
             if (trigger == " " && declarationOptions == null && ExpectedSlotAt(analysis, offset) is not { OnlyFitting: true })
                 return new List<CompletionItem>();
+            return null;
+        }
+
+        private List<CompletionItem> FilterTriggeredCompletions(DocumentAnalysis analysis, int offset, string trigger, List<CompletionItem> declarationOptions)
+        {
             List<CompletionItem> items = declarationOptions ?? GetCompletionsAt(analysis, offset);
             bool typedField = trigger is "[" or "," && ExpectedSlotAt(analysis, offset) is { OnlyFitting: true };
             if (trigger == "[" && offset > 0 && analysis.Source.Text[offset - 1] == '['
@@ -277,6 +306,33 @@ namespace KScript.Language.Features
             string text = analysis.Source.Text;
             // The caret's line starts after the line break before it; at the very start of the file there is none.
             int lineStart = offset == 0 ? 0 : text.LastIndexOf('\n', offset - 1) + 1;
+            if (DeclaredTypeCompletions(analysis, offset, text, lineStart) is List<CompletionItem> type) return type;
+            if (SpecializedCompletions(analysis, offset, cursor, text) is List<CompletionItem> specialized) return specialized;
+            if (QuotedValueCompletions(analysis, offset, cursor) is List<CompletionItem> quoted) return quoted;
+            if (ArgumentAndMemberCompletions(analysis, offset) is List<CompletionItem> arguments) return arguments;
+
+            int wordStart = WordStart(text, offset);
+            if (ContextualCompletions(analysis, offset, cursor, text, wordStart) is List<CompletionItem> contextual) return contextual;
+
+            if (TagCompletions(analysis, offset, cursor, text) is List<CompletionItem> tags) return tags;
+
+            if (cursor.Region != null)
+            {
+                return ExpressionCompletions(analysis, cursor.Region, cursor.LocalIndex, cursor.InCode);
+            }
+
+            // Plain script text: bare $ and @ references still complete.
+            if (wordStart > 0 && (text[wordStart - 1] == '$' || text[wordStart - 1] == '@') && analysis.MarkupAt(offset).Kind == DocumentKind.Script)
+            {
+                return text[wordStart - 1] == '$'
+                    ? VariableCompletions(analysis, offset, TextSpan.FromBounds(wordStart, offset), withSigil: false)
+                    : CommandCompletions(analysis, TextSpan.FromBounds(wordStart, offset), withSigil: false);
+            }
+            return new List<CompletionItem>();
+        }
+
+        private List<CompletionItem> DeclaredTypeCompletions(DocumentAnalysis analysis, int offset, string text, int lineStart)
+        {
             if (analysis.Markup.Syntax == SourceSyntax.Code && ReturnTypeBeforeCaret.Match(text, lineStart, offset - lineStart) is { Success: true } returns)
             {
                 // fn total(): ‸: the type it returns.
@@ -291,6 +347,11 @@ namespace KScript.Language.Features
                 while (end < text.Length && Lexer.IsIdentChar(text[end])) end++;
                 return TypeCompletions(analysis, TextSpan.FromBounds(declared.Groups[1].Index, end));
             }
+            return null;
+        }
+
+        private List<CompletionItem> SpecializedCompletions(DocumentAnalysis analysis, int offset, Cursor cursor, string text)
+        {
             if (MatchArmCompletions(analysis, offset) is { Count: > 0 } arms)
             {
                 return arms;
@@ -331,6 +392,11 @@ namespace KScript.Language.Features
             {
                 return dateFormat;
             }
+            return null;
+        }
+
+        private List<CompletionItem> QuotedValueCompletions(DocumentAnalysis analysis, int offset, Cursor cursor)
+        {
             if (cursor.InCode && cursor.Region != null
                 && DbTableCompletions(analysis, cursor.Region, cursor.LocalIndex) is List<CompletionItem> dbTables)
             {
@@ -352,6 +418,11 @@ namespace KScript.Language.Features
             {
                 return new List<CompletionItem>();
             }
+            return null;
+        }
+
+        private List<CompletionItem> ArgumentAndMemberCompletions(DocumentAnalysis analysis, int offset)
+        {
             if (AliasMemberCompletions(analysis, offset) is List<CompletionItem> members)
             {
                 return members;
@@ -376,8 +447,11 @@ namespace KScript.Language.Features
             {
                 return expected;
             }
+            return null;
+        }
 
-            int wordStart = WordStart(text, offset);
+        private List<CompletionItem> ContextualCompletions(DocumentAnalysis analysis, int offset, Cursor cursor, string text, int wordStart)
+        {
             int before = wordStart;
             while (before > 0 && text[before - 1] is ' ' or '\t')
             {
@@ -400,7 +474,11 @@ namespace KScript.Language.Features
             {
                 return context;
             }
+            return null;
+        }
 
+        private List<CompletionItem> TagCompletions(DocumentAnalysis analysis, int offset, Cursor cursor, string text)
+        {
             if (cursor.InEndTagName)
             {
                 return new List<CompletionItem>
@@ -442,20 +520,7 @@ namespace KScript.Language.Features
                     new CompletionItem { Label = open.Name, Kind = CompletionKind.Element, InsertText = open.Name + ">", ReplaceSpan = new TextSpan(offset, 0) },
                 };
             }
-
-            if (cursor.Region != null)
-            {
-                return ExpressionCompletions(analysis, cursor.Region, cursor.LocalIndex, cursor.InCode);
-            }
-
-            // Plain script text: bare $ and @ references still complete.
-            if (wordStart > 0 && (text[wordStart - 1] == '$' || text[wordStart - 1] == '@') && analysis.MarkupAt(offset).Kind == DocumentKind.Script)
-            {
-                return text[wordStart - 1] == '$'
-                    ? VariableCompletions(analysis, offset, TextSpan.FromBounds(wordStart, offset), withSigil: false)
-                    : CommandCompletions(analysis, TextSpan.FromBounds(wordStart, offset), withSigil: false);
-            }
-            return new List<CompletionItem>();
+            return null;
         }
 
         private static MarkupElement PreviousSibling(MarkupElement e)
@@ -578,6 +643,20 @@ namespace KScript.Language.Features
             {
                 return false;
             }
+            if (!FitsParent(e, parent)) return false;
+            if (e.MustFollow != null && e.MustFollow.Count > 0 && (previous == null || !e.MustFollow.Contains(previous.Name)))
+            {
+                return false;
+            }
+            if (e.Name == "break" || e.Name == "continue")
+            {
+                return InsideLoop(parent);
+            }
+            return true;
+        }
+
+        private bool FitsParent(ElementInfo e, MarkupElement parent)
+        {
             if (e.MustBeInside != null && e.MustBeInside.Count > 0)
             {
                 bool inside = (e.Name != "catch" && e.MustBeInside.Contains("fn")) || e.InsideAnyAncestor
@@ -588,22 +667,19 @@ namespace KScript.Language.Features
                     return false;
                 }
             }
-            if (e.MustFollow != null && e.MustFollow.Count > 0 && (previous == null || !e.MustFollow.Contains(previous.Name)))
-            {
-                return false;
-            }
-            if (e.Name == "break" || e.Name == "continue")
-            {
-                for (MarkupElement a = parent; a != null && a.Name != "fn"; a = a.Parent)
-                {
-                    if (Catalog.GetElement(a.Name)?.IsLoop == true)
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
             return true;
+        }
+
+        private bool InsideLoop(MarkupElement parent)
+        {
+            for (MarkupElement a = parent; a != null && a.Name != "fn"; a = a.Parent)
+            {
+                if (Catalog.GetElement(a.Name)?.IsLoop == true)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -749,35 +825,7 @@ namespace KScript.Language.Features
                 if (start > 0 && text[start - 1] == '@') start--;
                 AddLiveAttributeCompletions(analysis, e, file != null && !wrapper, start, offset, items);
                 if (start < offset && text[start] == '@') return items;
-                if (file != null)
-                {
-                    var declared = TemplateContracts.Read(Files, file).DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
-                    IEnumerable<string> inferredProps = wrapper ? Array.Empty<string>() : ComponentProps(file);
-                    foreach (string inferred in inferredProps)
-                        if (!declared.Any(p => p.Name.Equals(inferred, StringComparison.OrdinalIgnoreCase))) declared.Add((inferred, false));
-
-                    foreach ((string name, bool required) in declared)
-                    {
-                        if (e.Attributes.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && a.NameSpan.Start != start)) continue;
-                        items.Add(new CompletionItem
-                        {
-                            Label = name, Kind = CompletionKind.Attribute,
-                            Detail = required ? "Required template prop" : "Template prop",
-                            Documentation = $"Available in {Path.GetFileName(file)} as ${KScript.Pages.TemplateContract.VariableName(name)} or $.{KScript.Pages.TemplateContract.VariableName(name)}.",
-                            InsertText = name + "=\"$1\"", IsSnippet = true,
-                            ReplaceSpan = TextSpan.FromBounds(start, offset), SortText = (required ? "0" : "1") + name,
-                        });
-                    }
-
-                    if (!wrapper && !ScriptFiles.IsScript(file) && !e.Attributes.Any(a => global::KScript.Pages.TemplateContract.IsLoadCallback(a.Name) && a.NameSpan.Start != start))
-                        items.Add(new CompletionItem
-                        {
-                            Label = "onLoad", Kind = CompletionKind.Attribute, Detail = "Component lifecycle callback",
-                            Documentation = "Runs on the server with the result of the component's load function.",
-                            InsertText = "onLoad={fn(data) => $1}", IsSnippet = true,
-                            ReplaceSpan = TextSpan.FromBounds(start, offset), SortText = "1onLoad",
-                        });
-                }
+                AddComponentAttributes(e, offset, items, start, wrapper, file);
             }
             if (info == null && analysis.MarkupAt(offset).Kind == DocumentKind.Script
                 && ComponentInputCompletions(analysis, e, start, offset) is List<CompletionItem> inputs) return inputs;
@@ -791,6 +839,44 @@ namespace KScript.Language.Features
                 return Files.FileExists(full) ? full : null;
             }
 
+            return AddCatalogAttributes(e, analysis, offset, info, items, start);
+        }
+
+        private void AddComponentAttributes(MarkupElement e, int offset, List<CompletionItem> items, int start, bool wrapper, string file)
+        {
+            if (file != null)
+            {
+                var declared = TemplateContracts.Read(Files, file).DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                IEnumerable<string> inferredProps = wrapper ? Array.Empty<string>() : ComponentProps(file);
+                foreach (string inferred in inferredProps)
+                    if (!declared.Any(p => p.Name.Equals(inferred, StringComparison.OrdinalIgnoreCase))) declared.Add((inferred, false));
+
+                foreach ((string name, bool required) in declared)
+                {
+                    if (e.Attributes.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && a.NameSpan.Start != start)) continue;
+                    items.Add(new CompletionItem
+                    {
+                        Label = name, Kind = CompletionKind.Attribute,
+                        Detail = required ? "Required template prop" : "Template prop",
+                        Documentation = $"Available in {Path.GetFileName(file)} as ${KScript.Pages.TemplateContract.VariableName(name)} or $.{KScript.Pages.TemplateContract.VariableName(name)}.",
+                        InsertText = name + "=\"$1\"", IsSnippet = true,
+                        ReplaceSpan = TextSpan.FromBounds(start, offset), SortText = (required ? "0" : "1") + name,
+                    });
+                }
+
+                if (!wrapper && !ScriptFiles.IsScript(file) && !e.Attributes.Any(a => global::KScript.Pages.TemplateContract.IsLoadCallback(a.Name) && a.NameSpan.Start != start))
+                    items.Add(new CompletionItem
+                    {
+                        Label = "onLoad", Kind = CompletionKind.Attribute, Detail = "Component lifecycle callback",
+                        Documentation = "Runs on the server with the result of the component's load function.",
+                        InsertText = "onLoad={fn(data) => $1}", IsSnippet = true,
+                        ReplaceSpan = TextSpan.FromBounds(start, offset), SortText = "1onLoad",
+                    });
+            }
+        }
+
+        private List<CompletionItem> AddCatalogAttributes(MarkupElement e, DocumentAnalysis analysis, int offset, ElementInfo info, List<CompletionItem> items, int start)
+        {
             bool code = analysis.MarkupAt(offset).Syntax == SourceSyntax.Code;
             foreach (AttributeInfo a in code ? CodeStatementHelp.Options(info) : info.Attributes)
             {
@@ -832,20 +918,7 @@ namespace KScript.Language.Features
                 return cursor.Region != null ? null : new List<CompletionItem>();
             }
 
-            if (a.Kind == AttributeKind.Text && a.Type != null && !a.IsNameList && a.ListWords == null
-                && AcceptedValues(analysis, a.Type, value.Value.Substring(0, Math.Max(0, Math.Min(index, value.Value.Length)))) is { Count: > 0 } typedValues)
-            {
-                // cron: '‸' (a cron schedule): the values its type offers, in the quotes, or with them in a .kscript call.
-                int s0 = value.SourceSpan.Start;
-                bool inQuotes = s0 > 0 && analysis.Source.Text[s0 - 1] is '\'' or '"';
-                bool addQuotes = !inQuotes && analysis.Markup.Syntax == SourceSyntax.Code;
-                return typedValues.Select((v, i) => new CompletionItem
-                {
-                    Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation,
-                    InsertText = addQuotes ? "'" + v.Value + "'" : v.Value, FilterText = v.Value,
-                    ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End), SortText = i.ToString("D3"),
-                }).ToList();
-            }
+            if (TypedTextCompletions(analysis, a, value, index) is List<CompletionItem> options) return options;
             switch (a.Kind)
             {
                 case AttributeKind.Enum:
@@ -854,17 +927,11 @@ namespace KScript.Language.Features
                 case AttributeKind.TypeName:
                 case AttributeKind.TypeNames:
                 {
-                    // A list of types (with: [Tag, ‸]) replaces the word typed; a single type, the whole value.
-                    TextSpan whole = a.Kind == AttributeKind.TypeNames ? replace : TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End);
-                    return a.Options.Concat(TypeNames(analysis)).Distinct().Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = whole })
-                        .Concat(ProjectTypeCompletions(analysis, whole)).ToList();
+                    return AttributeTypeNames(analysis, a, value, replace);
                 }
 
                 case AttributeKind.ErrorType:
-                    var errors = ErrorTypeCompletions(analysis, cursor.Offset, replace);
-                    if (analysis.Markup.Syntax == SourceSyntax.Code && cursor.TagElement.Name == "throw")
-                        errors.Add(ConditionalThrowCompletion(replace, cursor.TagElement.Parent, includeThrow: false));
-                    return errors;
+                    return AttributeErrorTypes(analysis, cursor, replace);
 
                 case AttributeKind.Bool:
                     // A boolean is true or false (KS6011); the flag on its own is offered with the argument names.
@@ -873,30 +940,7 @@ namespace KScript.Language.Features
                 case AttributeKind.FunctionReference:
                 case AttributeKind.FunctionReferences:
                 {
-                    // Functions, functions of imported scripts (people.show), and built-in middleware (KScript.Http).
-                    List<CompletionItem> items = FunctionSymbolCompletions(analysis, replace, a.FunctionSignature);
-                    foreach (Symbol import in analysis.Symbols.Where(s => s.Kind == SymbolKind.Import))
-                    {
-                        foreach (FieldInfo field in import.Shape.Fields.Values.Where(f => f.Shape.Type == KType.Fn))
-                        {
-                            if (a.FunctionSignature is Signature contract)
-                            {
-                                if (import.Members.TryGetValue(field.Name, out Symbol function) && function.Kind == SymbolKind.Function
-                                    && !function.PositionalSignature.AcceptsPositionalCall(contract)) continue;
-                                if (import.Package is string package && Catalog.GetCommand(field.Name) is CallableInfo command && command.Package == package
-                                    && !command.Signatures.Any(s => s.AcceptsPositionalCall(contract))) continue;
-                            }
-                            items.Add(new CompletionItem { Label = import.Name + "." + field.Name, Kind = CompletionKind.Function, Detail = field.Description, ReplaceSpan = replace });
-                        }
-                    }
-                    if (analysis.Markup.Syntax == SourceSyntax.Code && CodeArguments.TakesFunctions(ElementInfo.BareName(cursor.TagElement.Name), a)
-                        && !(wordStart > 0 && before[wordStart - 1] == '@'))
-                    {
-                        // In .kscript a function is named as @name: fn: @send, to: @people.show.
-                        items = items.Select(i => new CompletionItem { Label = i.Label, Kind = i.Kind, Detail = i.Detail, InsertText = "@" + i.Label, ReplaceSpan = i.ReplaceSpan }).ToList();
-                    }
-                    items.AddRange(a.Options.Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, Detail = "built-in middleware", ReplaceSpan = replace }));
-                    return items;
+                    return FunctionReferenceCompletions(analysis, cursor, a, before, wordStart, replace);
                 }
 
                 case AttributeKind.VariableReference:
@@ -913,30 +957,7 @@ namespace KScript.Language.Features
                 case AttributeKind.ExpressionList:
                 case AttributeKind.Statements:
                 case AttributeKind.Template:
-                    if (cursor.Region == null && a.Name == "value" && string.IsNullOrWhiteSpace(before)
-                        && DeclaredTypeValueCompletions(cursor.TagElement, replace) is { Count: > 0 } typed)
-                    {
-                        // <let type="duration" value="‸">: the values a native type offers.
-                        return typed.Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
-                    }
-                    if (QuotedOptionCompletions(analysis, cursor) is List<CompletionItem> quotedOptions) return quotedOptions;
-                    if (a.Type != null && a.Kind == AttributeKind.Expression && string.IsNullOrWhiteSpace(before.Substring(0, wordStart))
-                        && AcceptedValues(analysis, a.Type, before.Substring(wordStart)) is { Count: > 0 } accepted)
-                    {
-                        // backoff: ‸ (a duration): the values the type offers, then anything else that gives one.
-                        return accepted.Select((v, i) => new CompletionItem
-                        {
-                            Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation, ReplaceSpan = replace,
-                            FilterText = v.Value, SortText = "000" + i.ToString("D4"),
-                        }).Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
-                    }
-                    if (cursor.Region == null && a.Kind == AttributeKind.Template && a.Options.Count > 0)
-                    {
-                        // Text with fixed words of its own (paper: a4, letter... or any size in quotes) offers those words first.
-                        return a.Options.Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End) })
-                            .Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: true)).ToList();
-                    }
-                    return cursor.Region != null ? null : ExpressionStartCompletions(analysis, cursor.Offset, replace, a.Kind == AttributeKind.Template);
+                    return ExpressionAttributeCompletions(analysis, cursor, a, value, before, wordStart, replace);
 
                 default:
                     if (a.ListWords is IReadOnlyList<string> words)
@@ -948,6 +969,97 @@ namespace KScript.Language.Features
                     }
                     return new List<CompletionItem>();
             }
+        }
+
+        private List<CompletionItem> FunctionReferenceCompletions(DocumentAnalysis analysis, Cursor cursor, AttributeInfo a, string before, int wordStart, TextSpan replace)
+        {
+            // Functions, functions of imported scripts (people.show), and built-in middleware (KScript.Http).
+            List<CompletionItem> items = FunctionSymbolCompletions(analysis, replace, a.FunctionSignature);
+            foreach (Symbol import in analysis.Symbols.Where(s => s.Kind == SymbolKind.Import))
+            {
+                foreach (FieldInfo field in import.Shape.Fields.Values.Where(f => f.Shape.Type == KType.Fn))
+                {
+                    if (a.FunctionSignature is Signature contract)
+                    {
+                        if (import.Members.TryGetValue(field.Name, out Symbol function) && function.Kind == SymbolKind.Function
+                            && !function.PositionalSignature.AcceptsPositionalCall(contract)) continue;
+                        if (import.Package is string package && Catalog.GetCommand(field.Name) is CallableInfo command && command.Package == package
+                            && !command.Signatures.Any(s => s.AcceptsPositionalCall(contract))) continue;
+                    }
+                    items.Add(new CompletionItem { Label = import.Name + "." + field.Name, Kind = CompletionKind.Function, Detail = field.Description, ReplaceSpan = replace });
+                }
+            }
+            if (analysis.Markup.Syntax == SourceSyntax.Code && CodeArguments.TakesFunctions(ElementInfo.BareName(cursor.TagElement.Name), a)
+                && !(wordStart > 0 && before[wordStart - 1] == '@'))
+            {
+                // In .kscript a function is named as @name: fn: @send, to: @people.show.
+                items = items.Select(i => new CompletionItem { Label = i.Label, Kind = i.Kind, Detail = i.Detail, InsertText = "@" + i.Label, ReplaceSpan = i.ReplaceSpan }).ToList();
+            }
+            items.AddRange(a.Options.Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, Detail = "built-in middleware", ReplaceSpan = replace }));
+            return items;
+        }
+
+        private List<CompletionItem> ExpressionAttributeCompletions(DocumentAnalysis analysis, Cursor cursor, AttributeInfo a, DecodedText value, string before, int wordStart, TextSpan replace)
+        {
+            if (cursor.Region == null && a.Name == "value" && string.IsNullOrWhiteSpace(before)
+                && DeclaredTypeValueCompletions(cursor.TagElement, replace) is { Count: > 0 } typed)
+            {
+                // <let type="duration" value="‸">: the values a native type offers.
+                return typed.Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
+            }
+            if (QuotedOptionCompletions(analysis, cursor) is List<CompletionItem> quotedOptions) return quotedOptions;
+            if (a.Type != null && a.Kind == AttributeKind.Expression && string.IsNullOrWhiteSpace(before.Substring(0, wordStart))
+                && AcceptedValues(analysis, a.Type, before.Substring(wordStart)) is { Count: > 0 } accepted)
+            {
+                // backoff: ‸ (a duration): the values the type offers, then anything else that gives one.
+                return accepted.Select((v, i) => new CompletionItem
+                {
+                    Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation, ReplaceSpan = replace,
+                    FilterText = v.Value, SortText = "000" + i.ToString("D4"),
+                }).Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: false)).ToList();
+            }
+            if (cursor.Region == null && a.Kind == AttributeKind.Template && a.Options.Count > 0)
+            {
+                // Text with fixed words of its own (paper: a4, letter... or any size in quotes) offers those words first.
+                return a.Options.Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End) })
+                    .Concat(ExpressionStartCompletions(analysis, cursor.Offset, replace, template: true)).ToList();
+            }
+            return cursor.Region != null ? null : ExpressionStartCompletions(analysis, cursor.Offset, replace, a.Kind == AttributeKind.Template);
+        }
+
+        private List<CompletionItem> TypedTextCompletions(DocumentAnalysis analysis, AttributeInfo a, DecodedText value, int index)
+        {
+            if (a.Kind == AttributeKind.Text && a.Type != null && !a.IsNameList && a.ListWords == null
+                && AcceptedValues(analysis, a.Type, value.Value.Substring(0, Math.Max(0, Math.Min(index, value.Value.Length)))) is { Count: > 0 } typedValues)
+            {
+                // cron: '‸' (a cron schedule): the values its type offers, in the quotes, or with them in a .kscript call.
+                int s0 = value.SourceSpan.Start;
+                bool inQuotes = s0 > 0 && analysis.Source.Text[s0 - 1] is '\'' or '"';
+                bool addQuotes = !inQuotes && analysis.Markup.Syntax == SourceSyntax.Code;
+                return typedValues.Select((v, i) => new CompletionItem
+                {
+                    Label = v.Value, Kind = CompletionKind.Value, Detail = v.Detail ?? a.Type, Documentation = v.Documentation,
+                    InsertText = addQuotes ? "'" + v.Value + "'" : v.Value, FilterText = v.Value,
+                    ReplaceSpan = TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End), SortText = i.ToString("D3"),
+                }).ToList();
+            }
+            return null;
+        }
+
+        private List<CompletionItem> AttributeErrorTypes(DocumentAnalysis analysis, Cursor cursor, TextSpan replace)
+        {
+            var errors = ErrorTypeCompletions(analysis, cursor.Offset, replace);
+            if (analysis.Markup.Syntax == SourceSyntax.Code && cursor.TagElement.Name == "throw")
+                errors.Add(ConditionalThrowCompletion(replace, cursor.TagElement.Parent, includeThrow: false));
+            return errors;
+        }
+
+        private List<CompletionItem> AttributeTypeNames(DocumentAnalysis analysis, AttributeInfo a, DecodedText value, TextSpan replace)
+        {
+            // A list of types (with: [Tag, ‸]) replaces the word typed; a single type, the whole value.
+            TextSpan whole = a.Kind == AttributeKind.TypeNames ? replace : TextSpan.FromBounds(value.SourceSpan.Start, value.SourceSpan.End);
+            return a.Options.Concat(TypeNames(analysis)).Distinct().Select(o => new CompletionItem { Label = o, Kind = CompletionKind.Value, ReplaceSpan = whole })
+                .Concat(ProjectTypeCompletions(analysis, whole)).ToList();
         }
 
         /// <summary><c>paper: 'a‸'</c>: an attribute's fixed words, inside the quotes typed. Null anywhere else.</summary>
@@ -1231,32 +1343,62 @@ namespace KScript.Language.Features
 
             if (!inCode)
             {
-                // Literal text of a template: only bare references (in scripts) and the start of { }.
-                bool allowBare = region.Kind == RegionKind.Template && analysis.Kind == DocumentKind.Script && region.Attribute == null;
-                if (allowBare && before == '$')
-                {
-                    return VariableCompletions(analysis, offset, replace, withSigil: false);
-                }
-                if (allowBare && before == '@')
-                {
-                    return CommandCompletions(analysis, replace, withSigil: false);
-                }
-                if (allowBare && before == '>' && wordStart >= 2 && text[wordStart - 2] == '-')
-                {
-                    return BareMemberCompletions(analysis, region, wordStart - 2, replace, method: true);
-                }
-                if (allowBare && before == '.')
-                {
-                    return BareMemberCompletions(analysis, region, wordStart - 1, replace, method: false);
-                }
-                if (allowBare && wordStart == index)
-                {
-                    // Asked for in the text itself (Ctrl+Space): the $variables and @commands it can show.
-                    return ExpressionStartCompletions(analysis, offset, replace, template: false).Where(i => i.Kind != CompletionKind.Keyword).ToList();
-                }
-                return new List<CompletionItem>();
+                return TemplateExpressionCompletions(analysis, region, index, text, wordStart, replace, offset, before);
             }
 
+            if (ImmediateAccessCompletions(analysis, region, index, text, wordStart, replace, offset, before) is List<CompletionItem> member) return member;
+
+            if (FollowingWordCompletions(analysis, region, text, wordStart, replace, offset) is List<CompletionItem> word) return word;
+
+            List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel, out bool takesValue);
+            if (!takesValue || parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
+            {
+                // Link(‸): a record is made from its fields by name, so the fields are what goes here. And where no value
+                // fits (->shapes(Tree, rotated, ‸)), the call's remaining names and flags are all there is to write, and
+                // when every one is written, nothing is.
+                return parameterNames;
+            }
+            List<CompletionItem> namedValues = NamedValueCompletions(analysis, region, wordStart, replace, out bool namedModel);
+            bool preferModels = positionalModel || namedModel;
+            List<CompletionItem> start = ExpressionStartCompletions(analysis, offset, replace, template: false, preferModels: preferModels);
+            start.InsertRange(0, parameterNames);
+            start.InsertRange(0, namedValues);
+            start.InsertRange(0, DeclaredTypeValueCompletions(region, wordStart, replace));
+            start.InsertRange(0, WordArgumentCompletions(analysis, region, wordStart, replace));
+            start.InsertRange(0, ListItemCompletions(analysis, region, wordStart, replace));
+            return preferModels ? start.OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal).ToList() : start;
+        }
+
+        private List<CompletionItem> TemplateExpressionCompletions(DocumentAnalysis analysis, ExpressionRegion region, int index, string text, int wordStart, TextSpan replace, int offset, char before)
+        {
+            // Literal text of a template: only bare references (in scripts) and the start of { }.
+            bool allowBare = region.Kind == RegionKind.Template && analysis.Kind == DocumentKind.Script && region.Attribute == null;
+            if (allowBare && before == '$')
+            {
+                return VariableCompletions(analysis, offset, replace, withSigil: false);
+            }
+            if (allowBare && before == '@')
+            {
+                return CommandCompletions(analysis, replace, withSigil: false);
+            }
+            if (allowBare && before == '>' && wordStart >= 2 && text[wordStart - 2] == '-')
+            {
+                return BareMemberCompletions(analysis, region, wordStart - 2, replace, method: true);
+            }
+            if (allowBare && before == '.')
+            {
+                return BareMemberCompletions(analysis, region, wordStart - 1, replace, method: false);
+            }
+            if (allowBare && wordStart == index)
+            {
+                // Asked for in the text itself (Ctrl+Space): the $variables and @commands it can show.
+                return ExpressionStartCompletions(analysis, offset, replace, template: false).Where(i => i.Kind != CompletionKind.Keyword).ToList();
+            }
+            return new List<CompletionItem>();
+        }
+
+        private List<CompletionItem> ImmediateAccessCompletions(DocumentAnalysis analysis, ExpressionRegion region, int index, string text, int wordStart, TextSpan replace, int offset, char before)
+        {
             if (before == '$')
             {
                 return VariableCompletions(analysis, offset, replace, withSigil: false);
@@ -1286,7 +1428,11 @@ namespace KScript.Language.Features
             {
                 return FieldCompletions(analysis, region, wordStart - 1, replace);
             }
+            return null;
+        }
 
+        private List<CompletionItem> FollowingWordCompletions(DocumentAnalysis analysis, ExpressionRegion region, string text, int wordStart, TextSpan replace, int offset)
+        {
             int p = wordStart;
             while (p > 0 && char.IsWhiteSpace(text[p - 1]))
             {
@@ -1312,24 +1458,7 @@ namespace KScript.Language.Features
                 // _ => throw ‸: the error types. A caught error ($err) to throw again comes up when $ is typed.
                 return ErrorTypeCompletions(analysis, offset, replace);
             }
-
-            List<CompletionItem> parameterNames = ParameterNameCompletions(analysis, region, wordStart, replace, out bool positionalModel, out bool takesValue);
-            if (!takesValue || parameterNames.Count > 0 && RecordConstructorAt(analysis, region, wordStart))
-            {
-                // Link(‸): a record is made from its fields by name, so the fields are what goes here. And where no value
-                // fits (->shapes(Tree, rotated, ‸)), the call's remaining names and flags are all there is to write, and
-                // when every one is written, nothing is.
-                return parameterNames;
-            }
-            List<CompletionItem> namedValues = NamedValueCompletions(analysis, region, wordStart, replace, out bool namedModel);
-            bool preferModels = positionalModel || namedModel;
-            List<CompletionItem> start = ExpressionStartCompletions(analysis, offset, replace, template: false, preferModels: preferModels);
-            start.InsertRange(0, parameterNames);
-            start.InsertRange(0, namedValues);
-            start.InsertRange(0, DeclaredTypeValueCompletions(region, wordStart, replace));
-            start.InsertRange(0, WordArgumentCompletions(analysis, region, wordStart, replace));
-            start.InsertRange(0, ListItemCompletions(analysis, region, wordStart, replace));
-            return preferModels ? start.OrderBy(i => i.SortText ?? i.Label, StringComparer.Ordinal).ToList() : start;
+            return null;
         }
 
         /// <summary>True when the word before <paramref name="wordStart"/> (past spaces) is <paramref name="word"/>.</summary>
@@ -1505,23 +1634,7 @@ namespace KScript.Language.Features
             }
             else
             {
-                // An incomplete arrow can take the next line's first word as its method name. Match the receiver
-                // to the current arrow instead of relying on the recovered method name's position.
-                target = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
-                    .FirstOrDefault(m => m.NameSpan.Start >= operatorIndex + 2 && m.Target.Span.End <= operatorIndex
-                        && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim() is var gap
-                        // $user?->‸: the ? of the null-safe arrow sits between the value and the -> found.
-                        && (gap.IsEmpty || m.NullSafe && gap.SequenceEqual("?")))?.Target;
-                // $x -> ‸ past the region's end: nothing of the name is written yet, so the replace span stays as it is.
-                if (replace.End <= region.SourceSpan.End)
-                {
-                    int nameEnd = region.Source.FromSource(replace.End);
-                    while (nameEnd < text.Length && Lexer.IsIdentChar(text[nameEnd])) nameEnd++;
-                    replace = TextSpan.FromBounds(replace.Start, region.Source.ToSource(nameEnd));
-                    int arguments = nameEnd;
-                    while (arguments < text.Length && text[arguments] is ' ' or '\t') arguments++;
-                    existingArguments = arguments < text.Length && text[arguments] == '(';
-                }
+                target = FindArrowReceiver(region, operatorIndex, ref replace, text, ref existingArguments);
             }
 
             TypeShape receiver = target == null ? TypeShape.Unknown : InferAt(analysis, region, target);
@@ -1563,20 +1676,47 @@ namespace KScript.Language.Features
 
             if (pipe)
             {
-                items.AddRange(analysis.VisibleFunctions(replace.Start)
-                    .Select(s => new CompletionItem
-                    {
-                        Label = s.Name,
-                        Kind = CompletionKind.Function,
-                        Detail = s.TypedSignature,
-                        InsertText = s.Name + (s.Parameters.Count <= 1 ? "()" : "($1)"),
-                        IsSnippet = true,
-                        ReplaceSpan = replace,
-                        SortText = "0" + s.Name,
-                    }));
-                items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
+                AddPipeCommands(analysis, replace, items);
             }
             return items;
+        }
+
+        private ExprNode FindArrowReceiver(ExpressionRegion region, int operatorIndex, ref TextSpan replace, string text, ref bool existingArguments)
+        {
+            // An incomplete arrow can take the next line's first word as its method name. Match the receiver
+            // to the current arrow instead of relying on the recovered method name's position.
+            ExprNode target = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
+                .FirstOrDefault(m => m.NameSpan.Start >= operatorIndex + 2 && m.Target.Span.End <= operatorIndex
+                    && text.AsSpan(m.Target.Span.End, operatorIndex - m.Target.Span.End).Trim() is var gap
+                    // $user?->‸: the ? of the null-safe arrow sits between the value and the -> found.
+                    && (gap.IsEmpty || m.NullSafe && gap.SequenceEqual("?")))?.Target;
+            // $x -> ‸ past the region's end: nothing of the name is written yet, so the replace span stays as it is.
+            if (replace.End <= region.SourceSpan.End)
+            {
+                int nameEnd = region.Source.FromSource(replace.End);
+                while (nameEnd < text.Length && Lexer.IsIdentChar(text[nameEnd])) nameEnd++;
+                replace = TextSpan.FromBounds(replace.Start, region.Source.ToSource(nameEnd));
+                int arguments = nameEnd;
+                while (arguments < text.Length && text[arguments] is ' ' or '\t') arguments++;
+                existingArguments = arguments < text.Length && text[arguments] == '(';
+            }
+            return target;
+        }
+
+        private void AddPipeCommands(DocumentAnalysis analysis, TextSpan replace, List<CompletionItem> items)
+        {
+            items.AddRange(analysis.VisibleFunctions(replace.Start)
+                .Select(s => new CompletionItem
+                {
+                    Label = s.Name,
+                    Kind = CompletionKind.Function,
+                    Detail = s.TypedSignature,
+                    InsertText = s.Name + (s.Parameters.Count <= 1 ? "()" : "($1)"),
+                    IsSnippet = true,
+                    ReplaceSpan = replace,
+                    SortText = "0" + s.Name,
+                }));
+            items.AddRange(CommandCompletions(analysis, replace, withSigil: true));
         }
 
         /// <summary>
@@ -1782,13 +1922,7 @@ namespace KScript.Language.Features
             if (wordStart == 0 || (wordStart < offset && !Lexer.IsIdentStart(text[wordStart]))) return null;
             bool scoped = wordStart >= 2 && text[wordStart - 2] == '$' && text[wordStart - 1] == '.';
             int sigilOffset = wordStart - (scoped ? 2 : 1);
-            if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
-            {
-                if (!scoped) return null; // Use page-aware suggestions for the ordinary sigils.
-                var region = analysis.RegionAt(sigilOffset);
-                int local = region?.Source.FromSource(sigilOffset) ?? -1;
-                if (region == null || !region.CodeSpans.Any(span => span.Start <= local && local <= span.End)) return null;
-            }
+            if (OutsideScriptCode(analysis, offset, scoped, sigilOffset)) return null;
             char sigil = text[sigilOffset];
             // joan@example.com and a$b are text, not a command or a variable.
             if ((sigil != '@' && sigil != '$') || (sigilOffset > 0 && (Lexer.IsIdentChar(text[sigilOffset - 1]) || text[sigilOffset - 1] == '@' || text[sigilOffset - 1] == '$')))
@@ -1803,6 +1937,23 @@ namespace KScript.Language.Features
                 string expectedType = slot?.Type ?? CallArgumentTypeAt(analysis, sigilOffset);
                 return RankVariables(analysis, offset, variables, expectedType, matchingOnly: slot?.OnlyFitting == true);
             }
+            return ExpectedCommands(analysis, offset, replace, slot);
+        }
+
+        private bool OutsideScriptCode(DocumentAnalysis analysis, int offset, bool scoped, int sigilOffset)
+        {
+            if (analysis.MarkupAt(offset).Kind != DocumentKind.Script)
+            {
+                if (!scoped) return true; // Use page-aware suggestions for the ordinary sigils.
+                var region = analysis.RegionAt(sigilOffset);
+                int local = region?.Source.FromSource(sigilOffset) ?? -1;
+                if (region == null || !region.CodeSpans.Any(span => span.Start <= local && local <= span.End)) return true;
+            }
+            return false;
+        }
+
+        private List<CompletionItem> ExpectedCommands(DocumentAnalysis analysis, int offset, TextSpan replace, ExpectedValueSlot? slot)
+        {
             if (slot is { Type: string expected } && SplitType(expected).Name == "handle")
             {
                 return null;
@@ -1904,6 +2055,17 @@ namespace KScript.Language.Features
             string typed = text.Substring(start, offset - start);
             TextSpan replace = TextSpan.FromBounds(start, Math.Min(RawValueEnd(text, offset), fieldAttribute?.Value.SourceSpan.End ?? text.Length));
             ExpectedValueSlot? expected = ExpectedSlotAt(analysis, start);
+            ReadQuotedValue(analysis, offset, text, ref start, ref quoted, ref typed, ref replace, ref expected);
+            // $total, @sum(...) and -$total are values of their own, whose names or members are being typed.
+            string signed = typed.TrimStart('-', '+', '!', ' ');
+            if (expected is not ExpectedValueSlot slot || (!quoted && signed.Length > 0 && signed[0] is '$' or '@')) return null;
+            // .items->‸ and $list |> ‸: a method of the value is due, which the arrow's completion gives.
+            if (!quoted && (typed.Contains("->", StringComparison.Ordinal) || typed.Contains("|>", StringComparison.Ordinal))) return null;
+            return CompleteExpectedValue(analysis, offset, text, quoted, typed, replace, slot);
+        }
+
+        private void ReadQuotedValue(DocumentAnalysis analysis, int offset, string text, ref int start, ref bool quoted, ref string typed, ref TextSpan replace, ref ExpectedValueSlot? expected)
+        {
             if ((expected == null || typed.StartsWith('\'') || typed.StartsWith('"')) && QuotedValueAt(analysis, offset) is Token token)
             {
                 start = token.Span.Start;
@@ -1928,11 +2090,10 @@ namespace KScript.Language.Features
                     break;
                 }
             }
-            // $total, @sum(...) and -$total are values of their own, whose names or members are being typed.
-            string signed = typed.TrimStart('-', '+', '!', ' ');
-            if (expected is not ExpectedValueSlot slot || (!quoted && signed.Length > 0 && signed[0] is '$' or '@')) return null;
-            // .items->‸ and $list |> ‸: a method of the value is due, which the arrow's completion gives.
-            if (!quoted && (typed.Contains("->", StringComparison.Ordinal) || typed.Contains("|>", StringComparison.Ordinal))) return null;
+        }
+
+        private List<CompletionItem> CompleteExpectedValue(DocumentAnalysis analysis, int offset, string text, bool quoted, string typed, TextSpan replace, ExpectedValueSlot slot)
+        {
             List<CompletionItem> items = ValueItems(analysis, slot, typed, replace, quoted);
             if (quoted) return items;
             TextSpan word = TextSpan.FromBounds(WordStart(text, offset), offset);
@@ -2079,6 +2240,11 @@ namespace KScript.Language.Features
             bool reference = (wordEnd < text.Length && text[wordEnd] == '(')
                 || (p >= 3 && text.Substring(p - 3, 3) == "to:") || (p >= 4 && text.Substring(p - 4, 4) == "to=\"");
 
+            return ListAliasMembers(analysis, import, replace, reference);
+        }
+
+        private List<CompletionItem> ListAliasMembers(DocumentAnalysis analysis, Symbol import, TextSpan replace, bool reference)
+        {
             List<CompletionItem> items = new List<CompletionItem>();
             foreach (Symbol m in import.Members.Values)
             {

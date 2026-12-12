@@ -187,16 +187,15 @@ namespace KScript.Language.Features
                         : AssignedFieldSlot(analysis, previous.Span.Start);
                 if (previous.Is("[") || previous.Is(","))
                 {
-                    int open = previous.Is("[") ? index - 1 : EnclosingDelimiter(index - 1);
-                    if (open < 0 || !tokens[open].Is("[") || SlotBefore(open, depth + 1) is not ExpectedValueSlot list) return null;
-                    if (list.NoList) return list;
-                    TypeRef type = TypeRef.Parse(list.Type);
-                    if (type?.ListDepth > 0) return new ExpectedValueSlot(type.Item.ToString(), list.InMap, true, list.OnlyFitting, list.Shape?.Element);
-                    // $lights: Graph = [‸]: a list where one Graph goes. The list is the mistake, so nothing in it fits.
-                    return list.Values == null && ListNeverFits(analysis, list.Type, start) ? list with { NoList = true } : null;
+                    return ListSlot(index, depth, previous);
                 }
                 if (!previous.Is(":") || index < 3) return null;
 
+                return FieldSlot(index, depth);
+            }
+
+            ExpectedValueSlot? FieldSlot(int index, int depth)
+            {
                 Token key = tokens[index - 2];
                 if (key.Kind is not (TokenKind.Identifier or TokenKind.String)) return null;
                 int container = EnclosingDelimiter(index - 2);
@@ -223,6 +222,17 @@ namespace KScript.Language.Features
 
                 return record?.Fields.TryGetValue(key.Text, out FieldInfo field) == true && field.ValueType is string valueType
                     ? new ExpectedValueSlot(valueType, opening.Is("{"), true, OnlyFitting: true, field.Shape) : null;
+            }
+
+            ExpectedValueSlot? ListSlot(int index, int depth, Token previous)
+            {
+                int open = previous.Is("[") ? index - 1 : EnclosingDelimiter(index - 1);
+                if (open < 0 || !tokens[open].Is("[") || SlotBefore(open, depth + 1) is not ExpectedValueSlot list) return null;
+                if (list.NoList) return list;
+                TypeRef type = TypeRef.Parse(list.Type);
+                if (type?.ListDepth > 0) return new ExpectedValueSlot(type.Item.ToString(), list.InMap, true, list.OnlyFitting, list.Shape?.Element);
+                // $lights: Graph = [‸]: a list where one Graph goes. The list is the mistake, so nothing in it fits.
+                return list.Values == null && ListNeverFits(analysis, list.Type, start) ? list with { NoList = true } : null;
             }
 
             int EnclosingDelimiter(int index)
@@ -285,14 +295,7 @@ namespace KScript.Language.Features
             MarkupElement element = analysis.Markup.FindElementAt(before - 1);
             int from = element?.Span.Start ?? Math.Max(0, line);
             List<Token> tokens = Lexer.Tokenize(text, from, before);
-            int depth = 0, open = -1;
-            for (int i = tokens.Count - 1; i >= 0 && open < 0; i--)
-            {
-                Token t = tokens[i];
-                if (t.Is("]") || t.Is("}") || t.Is(")")) depth++;
-                else if (t.Is("[") || t.Is("(")) { if (depth == 0) return null; depth--; }
-                else if (t.Is("{")) { if (depth == 0) open = i; else depth--; }
-            }
+            int open = FindRecordStart(tokens);
             if (open < 0) return null;
             int brace = tokens[open].Span.Start;
             int valueStart = brace;
@@ -301,18 +304,7 @@ namespace KScript.Language.Features
             if (type == null || type.ListDepth > 0) return null;
             TypeShape record = slot.Shape?.Fields.Count > 0 ? slot.Shape : analysis.ScopeAt(offset).Lookup(type.Name, offset)?.Shape.Instance;
             if (record == null || record.Fields.Count == 0 || record.RefinementBase != null) return null;
-            // Keys this map already has, at its own level.
-            var written = new HashSet<string>(StringComparer.Ordinal);
-            int level = 0;
-            for (int i = open + 1; i < tokens.Count; i++)
-            {
-                Token t = tokens[i];
-                if (t.Is("[") || t.Is("{") || t.Is("(")) level++;
-                else if (t.Is("]") || t.Is("}") || t.Is(")")) level--;
-                else if (level == 0 && t.Kind is TokenKind.Identifier or TokenKind.String && i + 1 < tokens.Count && tokens[i + 1].Is(":")
-                    && (tokens[i - 1].Is("{") || tokens[i - 1].Is(",")))
-                    written.Add(t.Kind == TokenKind.String ? t.Text.Trim('\'', '"') : t.Text);
-            }
+            HashSet<string> written = WrittenRecordKeys(tokens, open);
             TextSpan replace = TextSpan.FromBounds(wordStart, offset);
             return record.Fields.Values.Where(f => !written.Contains(f.Name)).Select((f, i) => new CompletionItem
             {
@@ -326,6 +318,36 @@ namespace KScript.Language.Features
                 SortText = "000" + i.ToString("D4"),
                 SuggestAgain = true,
             }).ToList();
+        }
+
+        private int FindRecordStart(List<Token> tokens)
+        {
+            int depth = 0, open = -1;
+            for (int i = tokens.Count - 1; i >= 0 && open < 0; i--)
+            {
+                Token t = tokens[i];
+                if (t.Is("]") || t.Is("}") || t.Is(")")) depth++;
+                else if (t.Is("[") || t.Is("(")) { if (depth == 0) return -1; depth--; }
+                else if (t.Is("{")) { if (depth == 0) open = i; else depth--; }
+            }
+            return open;
+        }
+
+        private HashSet<string> WrittenRecordKeys(List<Token> tokens, int open)
+        {
+            // Keys this map already has, at its own level.
+            var written = new HashSet<string>(StringComparer.Ordinal);
+            int level = 0;
+            for (int i = open + 1; i < tokens.Count; i++)
+            {
+                Token t = tokens[i];
+                if (t.Is("[") || t.Is("{") || t.Is("(")) level++;
+                else if (t.Is("]") || t.Is("}") || t.Is(")")) level--;
+                else if (level == 0 && t.Kind is TokenKind.Identifier or TokenKind.String && i + 1 < tokens.Count && tokens[i + 1].Is(":")
+                    && (tokens[i - 1].Is("{") || tokens[i - 1].Is(",")))
+                    written.Add(t.Kind == TokenKind.String ? t.Text.Trim('\'', '"') : t.Text);
+            }
+            return written;
         }
     }
 }
