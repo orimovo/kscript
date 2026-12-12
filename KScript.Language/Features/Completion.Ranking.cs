@@ -50,23 +50,29 @@ namespace KScript.Language.Features
                     : i.Detail?.Contains("component", StringComparison.OrdinalIgnoreCase) == true ? 0
                     : Array.IndexOf(CommonElements, i.Label) is int at and >= 0 ? 1 + at : 20;
             }
-            else if (items.Count(i => i.Kind == CompletionKind.Method) * 2 > items.Count && items.Any(i => i.Label == "where") && Common(items, CommonQueryMethods) >= 3)
-            {
-                tier = i => Array.IndexOf(CommonQueryMethods, i.Label) is int at and >= 0 ? at : 50;
-            }
-            else if (items.Any(i => i.Label.TrimEnd(':') == "equals") && items.Any(i => i.Label.TrimEnd(':') == "throws") && Common(items, CommonMatchers) >= 4)
-            {
-                tier = i => Array.IndexOf(CommonMatchers, i.Label.TrimEnd(':')) is int at and >= 0 ? at : 50;
-            }
-            else if (items.Count(i => i.Kind is CompletionKind.Folder or CompletionKind.File) * 2 > items.Count && Common(items, ScriptFolders) >= 2)
-            {
-                tier = i => Array.IndexOf(ScriptFolders, i.Label) is int at and >= 0 ? at : 50;
-            }
+            else tier = CommonMemberRanking(items);
             if (tier == null) return items;
             List<CompletionItem> ordered = items.Select((item, index) => (item, index))
                 .OrderBy(x => x.item.SortText ?? x.item.Label, StringComparer.Ordinal).Select((x, rank) => (x.item, rank))
                 .OrderBy(x => tier(x.item)).ThenBy(x => x.rank).Select(x => x.item).ToList();
             return ordered.Select((i, n) => Resorted(i, n.ToString("D4", System.Globalization.CultureInfo.InvariantCulture))).ToList();
+        }
+
+        private static Func<CompletionItem, int> CommonMemberRanking(List<CompletionItem> items)
+        {
+            if (items.Count(i => i.Kind == CompletionKind.Method) * 2 > items.Count && items.Any(i => i.Label == "where") && Common(items, CommonQueryMethods) >= 3)
+            {
+                return i => Array.IndexOf(CommonQueryMethods, i.Label) is int at and >= 0 ? at : 50;
+            }
+            if (items.Any(i => i.Label.TrimEnd(':') == "equals") && items.Any(i => i.Label.TrimEnd(':') == "throws") && Common(items, CommonMatchers) >= 4)
+            {
+                return i => Array.IndexOf(CommonMatchers, i.Label.TrimEnd(':')) is int at and >= 0 ? at : 50;
+            }
+            if (items.Count(i => i.Kind is CompletionKind.Folder or CompletionKind.File) * 2 > items.Count && Common(items, ScriptFolders) >= 2)
+            {
+                return i => Array.IndexOf(ScriptFolders, i.Label) is int at and >= 0 ? at : 50;
+            }
+            return null;
         }
 
         private static CompletionItem Resorted(CompletionItem i, string sort) => new CompletionItem

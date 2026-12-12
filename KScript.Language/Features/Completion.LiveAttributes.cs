@@ -31,24 +31,7 @@ namespace KScript.Language.Features
                 if (!FitsLiveElement(name, element, tag, component, live) || element.Attributes.Any(a => a != current && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
                 bool directive = prefix.StartsWith('@') || (prefix.Length == 0 && current == null);
                 string label = directive ? "@" + name : name;
-                string insert = name;
-                var kind = LiveAttributes.ArgumentFor(name);
-                if (directive)
-                {
-                    insert = kind switch
-                    {
-                        LiveDirectiveArgument.Flag => label + "()",
-                        LiveDirectiveArgument.Statements => label + "($1)",
-                        LiveDirectiveArgument.OptionalText => label + "()",
-                        _ => label + "('$1')",
-                    };
-                    if (name == "live-use-") insert = "@live-use-${1:name}()";
-                    if (name == "live-action") insert = label + "('${1:name}')";
-                }
-                else if (kind != LiveDirectiveArgument.Flag && name != "live-dirty")
-                    insert = name == "live-use-" ? "live-use-${1:name}=\"$2\"" : name + "=\"$1\"";
-                if (name == "live-action" && element.GetAttribute("on-action") == null)
-                    insert += directive ? " @on-action(@${2:handler}(\\$event.data))" : " on-action=\"@${2:handler}(\\$event.data)\"";
+                string insert = LiveAttributeInsert(element, name, directive, label);
                 if (!label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
                 items.Add(new CompletionItem
                 {
@@ -59,6 +42,29 @@ namespace KScript.Language.Features
                     SuggestAgain = !keepValue && (name == "bind" || attribute.Kind == AttributeKind.Enum),
                 });
             }
+        }
+
+        private string LiveAttributeInsert(MarkupElement element, string name, bool directive, string label)
+        {
+            string insert = name;
+            var kind = LiveAttributes.ArgumentFor(name);
+            if (directive)
+            {
+                insert = kind switch
+                {
+                    LiveDirectiveArgument.Flag => label + "()",
+                    LiveDirectiveArgument.Statements => label + "($1)",
+                    LiveDirectiveArgument.OptionalText => label + "()",
+                    _ => label + "('$1')",
+                };
+                if (name == "live-use-") insert = "@live-use-${1:name}()";
+                if (name == "live-action") insert = label + "('${1:name}')";
+            }
+            else if (kind != LiveDirectiveArgument.Flag && name != "live-dirty")
+                insert = name == "live-use-" ? "live-use-${1:name}=\"$2\"" : name + "=\"$1\"";
+            if (name == "live-action" && element.GetAttribute("on-action") == null)
+                insert += directive ? " @on-action(@${2:handler}(\\$event.data))" : " on-action=\"@${2:handler}(\\$event.data)\"";
+            return insert;
         }
 
         private bool HasLiveOwner(DocumentAnalysis analysis, MarkupElement element, int offset) =>

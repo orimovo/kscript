@@ -36,15 +36,7 @@ namespace KScript.Language.Features
             if (op != null)
             {
                 // $line->type() == ‸: the call just before the operator.
-                int opStart = before - op.Length;
-                region = analysis.InnermostRegion(r => r.SourceSpan.Start <= opStart && opStart < r.SourceSpan.End, opStart);
-                if (region == null) return null;
-                int opIndex = region.Source.FromSource(opStart);
-                if (opIndex < 0 || !IsOperatorToken(region, opIndex, op)) return null;
-                string value = region.Source.Value;
-                typeCall = region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
-                    .Where(m => IsTypeCall(m) && m.Span.End <= opIndex && string.IsNullOrWhiteSpace(value.Substring(m.Span.End, opIndex - m.Span.End)))
-                    .OrderByDescending(m => m.Span.Length).FirstOrDefault();
+                typeCall = ComparedTypeCall(analysis, before, out region, op);
             }
             else
             {
@@ -66,6 +58,24 @@ namespace KScript.Language.Features
 
             List<string> names = TypesFor(analysis, InferAt(analysis, region, typeCall.Target)).Where(n => !used.Contains(n)).ToList();
             // An arm ends its type with =>, unless the line goes on (AtLine, ‸ =>).
+            return InsertTypeNames(text, wordStart, end, before, arm, names);
+        }
+
+        private MethodCallNode ComparedTypeCall(DocumentAnalysis analysis, int before, out ExpressionRegion region, string op)
+        {
+            int opStart = before - op.Length;
+            region = analysis.InnermostRegion(r => r.SourceSpan.Start <= opStart && opStart < r.SourceSpan.End, opStart);
+            if (region == null) return null;
+            int opIndex = region.Source.FromSource(opStart);
+            if (opIndex < 0 || !IsOperatorToken(region, opIndex, op)) return null;
+            string value = region.Source.Value;
+            return region.Nodes.SelectMany(n => n.DescendantsAndSelf()).OfType<MethodCallNode>()
+                .Where(m => IsTypeCall(m) && m.Span.End <= opIndex && string.IsNullOrWhiteSpace(value.Substring(m.Span.End, opIndex - m.Span.End)))
+                .OrderByDescending(m => m.Span.Length).FirstOrDefault();
+        }
+
+        private List<CompletionItem> InsertTypeNames(string text, int wordStart, int end, int before, bool arm, List<string> names)
+        {
             string rest = text.Substring(end, (text.IndexOf('\n', end) is int nl and >= 0 ? nl : text.Length) - end);
             string after = arm && string.IsNullOrWhiteSpace(rest) ? " => " : string.Empty;
             // Straight after the operator or comma, the pick goes after a space, as the formatter writes it.
