@@ -164,6 +164,31 @@ namespace KScript.Syntax
 
         private Token NextToken()
         {
+            int comment = SkipTrivia();
+            if (comment >= 0)
+                return new Token(TokenKind.EndOfInput, string.Empty, TextSpan.FromBounds(comment, end), "This comment is missing its closing */.");
+            if (Position >= end)
+            {
+                return new Token(TokenKind.EndOfInput, string.Empty, new TextSpan(end, 0));
+            }
+
+            int start = Position;
+            char c = text[Position];
+
+            if (c is '.' or '~' or '/' && ValueCanStart() && TryReadPathOrRegex(start, c, out Token path)) return path;
+            if (char.IsLetterOrDigit(c) && TryReadNativeLiteral(start, out Token literal)) return literal;
+            if (char.IsDigit(c)) return ReadNumber(start);
+            if (c is '\'' or '"') return ReadQuotedString(start, c);
+            if (c == '`' && StringBlock.Read(text, start, end) is StringBlock block)
+            {
+                Position = block.End;
+                return new Token(TokenKind.String, block.Value, TextSpan.FromBounds(start, block.End), block.Error, block.Tag, block.Error != null ? block.ErrorSpan : null);
+            }
+            return ReadNameOrOperator(start, c);
+        }
+
+        private int SkipTrivia()
+        {
             while (Position < end)
             {
                 if (char.IsWhiteSpace(text[Position]))
@@ -179,7 +204,7 @@ namespace KScript.Syntax
                     {
                         int at = Position;
                         Position = end;
-                        return new Token(TokenKind.EndOfInput, string.Empty, TextSpan.FromBounds(at, end), "This comment is missing its closing */.");
+                        return at;
                     }
                     Position = close + 2;
                     continue;
@@ -195,22 +220,19 @@ namespace KScript.Syntax
                 }
                 break;
             }
+            return -1;
+        }
 
-            if (Position >= end)
-            {
-                return new Token(TokenKind.EndOfInput, string.Empty, new TextSpan(end, 0));
-            }
-
-            int start = Position;
-            char c = text[Position];
-
-            if (c is '.' or '~' && ValueCanStart() && FilePathEnd(text, start, end) is int fileEnd && fileEnd > 0)
+        private bool TryReadPathOrRegex(int start, char c, out Token token)
+        {
+            if (c is '.' or '~' && FilePathEnd(text, start, end) is int fileEnd && fileEnd > 0)
             {
                 Position = fileEnd;
-                return Make(TokenKind.FilePath, start);
+                token = Make(TokenKind.FilePath, start);
+                return true;
             }
 
-            if (c == '/' && ValueCanStart())
+            if (c == '/')
             {
                 // /^[a-z]+$/i is a regex and /docs/start is a slash path. A regex wins when it reaches at least as far
                 // and its flags are real ones, so /blog/ and /a/i stay regexes; /a/b/c, /docs/start (flags "start")
@@ -218,100 +240,103 @@ namespace KScript.Syntax
                 int pathEnd = SlashPathLiteralEnd(text, start, end);
                 if (pathEnd < 0 && ReadRegex(start) is Token regex)
                 {
-                    return regex;
+                    token = regex;
+                    return true;
                 }
                 if (pathEnd > 0)
                 {
                     Position = pathEnd;
-                    return Make(TokenKind.SlashPath, start);
+                    token = Make(TokenKind.SlashPath, start);
+                    return true;
                 }
                 Position = start;
             }
+            token = default;
+            return false;
+        }
 
+        private bool TryReadNativeLiteral(int start, out Token token)
+        {
             // kyle@example.com and 3f2a8c1e-...: never valid code before these were literals, so nothing changes meaning.
-            if (char.IsLetterOrDigit(c) && !(previous.Kind == TokenKind.Punctuation && previous.Text is "." or "?." or "->" or "?->"))
+            if (!(previous.Kind == TokenKind.Punctuation && previous.Text is "." or "?." or "->" or "?->"))
             {
                 int literalEnd = UuidEnd(start);
                 if (literalEnd > 0)
                 {
                     Position = literalEnd;
-                    return Make(TokenKind.Uuid, start);
+                    token = Make(TokenKind.Uuid, start);
+                    return true;
                 }
                 literalEnd = UrlEnd(text, start, end);
                 if (literalEnd > 0)
                 {
                     Position = literalEnd;
-                    return Make(TokenKind.Url, start);
+                    token = Make(TokenKind.Url, start);
+                    return true;
                 }
                 literalEnd = EmailEnd(start);
                 if (literalEnd > 0)
                 {
                     Position = literalEnd;
-                    return Make(TokenKind.Email, start);
+                    token = Make(TokenKind.Email, start);
+                    return true;
                 }
             }
+            token = default;
+            return false;
+        }
 
-            if (char.IsDigit(c))
+        private Token ReadNumber(int start)
+        {
+            // 30s, 500ms, 1h30m: a number with a unit was never valid code, so nothing changes meaning.
+            int durationEnd = DurationEnd(text, start, end);
+            if (durationEnd > 0)
             {
-                // 30s, 500ms, 1h30m: a number with a unit was never valid code, so nothing changes meaning.
-                int durationEnd = DurationEnd(text, start, end);
-                if (durationEnd > 0)
-                {
-                    Position = durationEnd;
-                    return Make(TokenKind.Duration, start);
-                }
+                Position = durationEnd;
+                return Make(TokenKind.Duration, start);
+            }
+            while (Position < end && char.IsDigit(text[Position]))
+            {
+                Position++;
+            }
+            if (Position + 1 < end && text[Position] == '.' && char.IsDigit(text[Position + 1]))
+            {
+                Position++;
                 while (Position < end && char.IsDigit(text[Position]))
                 {
                     Position++;
                 }
-                if (Position + 1 < end && text[Position] == '.' && char.IsDigit(text[Position + 1]))
-                {
-                    Position++;
-                    while (Position < end && char.IsDigit(text[Position]))
-                    {
-                        Position++;
-                    }
-                }
-                return Make(TokenKind.Number, start);
             }
+            return Make(TokenKind.Number, start);
+        }
 
-            if (c == '\'' || c == '"')
+        private Token ReadQuotedString(int start, char c)
+        {
+            int close = Quotes.Close(text, start, end);
+            if (close < 0)
             {
-                int close = Quotes.Close(text, start, end);
-                if (close < 0)
-                {
-                    Position = end;
-                    return new Token(TokenKind.String, Quotes.Decode(text, start + 1, end, c), TextSpan.FromBounds(start, end),
-                        $"This string is missing its closing {c}.");
-                }
-                Position = close + 1;
-                // A backslash at the end of a line joins it to the next one: the break isn't part of the string.
-                return new Token(TokenKind.String, Quotes.Decode(text, start + 1, close, c), TextSpan.FromBounds(start, Position));
+                Position = end;
+                return new Token(TokenKind.String, Quotes.Decode(text, start + 1, end, c), TextSpan.FromBounds(start, end),
+                    $"This string is missing its closing {c}.");
             }
+            Position = close + 1;
+            // A backslash at the end of a line joins it to the next one: the break isn't part of the string.
+            return new Token(TokenKind.String, Quotes.Decode(text, start + 1, close, c), TextSpan.FromBounds(start, Position));
+        }
 
-            if (c == '`' && StringBlock.Read(text, start, end) is StringBlock block)
-            {
-                Position = block.End;
-                return new Token(TokenKind.String, block.Value, TextSpan.FromBounds(start, block.End), block.Error, block.Tag, block.Error != null ? block.ErrorSpan : null);
-            }
-
+        private Token ReadNameOrOperator(int start, char c)
+        {
             int nameOffset = c == '$' && Position + 1 < end && text[Position + 1] == '.' ? 2 : 1;
             if ((c == '$' || c == '@') && Position + nameOffset < end && IsIdentStart(text[Position + nameOffset]))
             {
                 Position += nameOffset;
                 int nameStart = Position;
-                while (Position < end && IsIdentChar(text[Position]))
-                {
-                    Position++;
-                }
+                SkipName();
                 // @math.sqrt(2): a command from a package (or script) imported with as="math".
                 while (c == '@' && Position + 1 < end && text[Position] == '.' && IsIdentStart(text[Position + 1]))
                 {
                     Position++;
-                    while (Position < end && IsIdentChar(text[Position]))
-                    {
-                        Position++;
-                    }
+                    SkipName();
                 }
                 return new Token(c == '$' ? TokenKind.Variable : TokenKind.Command, text.Substring(nameStart, Position - nameStart),
                     TextSpan.FromBounds(start, Position));
@@ -320,26 +345,32 @@ namespace KScript.Syntax
             if (c == '~' && Position + 1 < end && IsIdentStart(text[Position + 1]))
             {
                 Position++;
-                while (Position < end && IsIdentChar(text[Position]))
-                {
-                    Position++;
-                }
+                SkipName();
                 return new Token(TokenKind.Error, text.Substring(start, Position - start), TextSpan.FromBounds(start, Position),
                     $"'~' is no longer used for arrays. Write ${text.Substring(start + 1, Position - start - 1)}.");
             }
 
             if (IsIdentStart(c))
             {
-                while (Position < end && IsIdentChar(text[Position]))
-                {
-                    Position++;
-                }
+                SkipName();
                 return Make(TokenKind.Identifier, start);
             }
+            return ReadOperator(start, c);
+        }
 
+        private void SkipName()
+        {
+            while (Position < end && IsIdentChar(text[Position]))
+            {
+                Position++;
+            }
+        }
+
+        private Token ReadOperator(int start, char c)
+        {
             foreach (string op in Operators)
             {
-                if (Position + op.Length <= end && string.CompareOrdinal(text, Position, op, 0, op.Length) == 0)
+                if (op[0] == c && Position + op.Length <= end && string.CompareOrdinal(text, Position, op, 0, op.Length) == 0)
                 {
                     Position += op.Length;
                     return Make(TokenKind.Punctuation, start);

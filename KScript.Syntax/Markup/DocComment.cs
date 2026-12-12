@@ -122,93 +122,90 @@ namespace KScript.Syntax.Markup
             DocComment doc = new DocComment();
             StringBuilder summary = new StringBuilder();
             StringBuilder current = summary;
-            Action<string> finish = null;
-            bool inTag = false;
-            bool inExample = false;
-
-            void Close()
-            {
-                finish?.Invoke(current.ToString());
-                finish = null;
-            }
-
+            string activeTag = null, name = null;
             foreach (string raw in Dedent(text.Replace("\r\n", "\n").Split('\n')))
             {
                 string line = raw.TrimEnd();
                 string trimmed = line.TrimStart();
-                string tag = trimmed.StartsWith("@", StringComparison.Ordinal) ? Tags.FirstOrDefault(t => trimmed.Length > t.Length + 1
-                    ? trimmed.Substring(1).StartsWith(t, StringComparison.Ordinal) && char.IsWhiteSpace(trimmed[t.Length + 1])
-                    : trimmed.Substring(1) == t) : null;
+                string tag = ReadTag(trimmed);
                 if (tag == null)
                 {
                     if (current.Length > 0 || line.Length > 0)
                     {
                         // A tag's text may wrap onto indented lines; examples keep their indentation.
-                        current.Append(inTag && !inExample ? line.Trim() : line).Append('\n');
+                        current.Append(activeTag != null && activeTag != "example" ? line.Trim() : line).Append('\n');
                     }
                     continue;
                 }
 
-                Close();
-                inTag = true;
-                inExample = tag == "example";
+                doc.FinishTag(activeTag, name, current);
+                activeTag = FindTag(tag).AliasOf ?? tag;
                 string rest = trimmed.Length > tag.Length + 1 ? trimmed.Substring(tag.Length + 1).Trim() : string.Empty;
                 current = new StringBuilder();
-                switch (FindTag(tag).AliasOf ?? tag)
-                {
-                    case "throws":
-                    case "param":
-                        {
-                            int space = rest.IndexOfAny(new[] { ' ', '\t' });
-                            string name = (space < 0 ? rest : rest.Substring(0, space)).TrimStart('$');
-                            current.Append(space < 0 ? string.Empty : rest.Substring(space + 1).Trim()).Append('\n');
-                            var entries = tag == "throws" ? doc.throwsList : doc.paramList;
-                            finish = t => { if (tag != "throws" || name.Length > 0) entries.Add((name, Clean(t))); };
-                            break;
-                        }
-                    case "returns":
-                        current.Append(rest).Append('\n');
-                        finish = t => doc.Returns = Clean(t);
-                        break;
-                    case "deprecated":
-                        current.Append(rest).Append('\n');
-                        finish = t => doc.Deprecated = Clean(t);
-                        break;
-                    case "public":
-                        doc.IsPublic = true;
-                        break;
-                    case "see":
-                        current.Append(rest).Append('\n');
-                        finish = t => doc.see.Add(Clean(t));
-                        break;
-                    case "llm":
-                        current.Append(rest).Append('\n');
-                        finish = t => doc.Llm = OneLine(t);
-                        break;
-                    case "prefer":
-                    case "avoid":
-                    case "pitfall":
-                        {
-                            List<string> into = tag == "prefer" ? doc.prefer : tag == "avoid" ? doc.avoid : doc.pitfalls;
-                            current.Append(rest).Append('\n');
-                            finish = t => into.Add(OneLine(t));
-                            break;
-                        }
-                    case "agent":
-                        doc.AgentHidden |= string.Equals(rest, "hide", StringComparison.OrdinalIgnoreCase);
-                        break;
-                    case "example":
-                        if (rest.Length > 0)
-                        {
-                            current.Append(rest).Append('\n');
-                        }
-                        finish = t => doc.examples.Add(string.Join("\n", Dedent(t.TrimEnd().Split('\n'))).Trim('\n'));
-                        break;
-                }
+                name = doc.StartTag(activeTag, rest, current);
             }
-            Close();
+            doc.FinishTag(activeTag, name, current);
             doc.Summary = Clean(summary.ToString());
             return doc.IsEmpty ? null : doc;
+        }
+
+        private static string ReadTag(string trimmed)
+        {
+            if (!trimmed.StartsWith("@", StringComparison.Ordinal)) return null;
+            ReadOnlySpan<char> word = trimmed.AsSpan(1);
+            foreach (string tag in Tags)
+            {
+                if (word.StartsWith(tag, StringComparison.Ordinal) && (word.Length == tag.Length || char.IsWhiteSpace(word[tag.Length])))
+                    return tag;
+            }
+            return null;
+        }
+
+        private string StartTag(string tag, string rest, StringBuilder current)
+        {
+            switch (tag)
+            {
+                case "param":
+                case "throws":
+                    int space = rest.AsSpan().IndexOfAny(' ', '\t');
+                    current.Append(space < 0 ? string.Empty : rest.Substring(space + 1).Trim()).Append('\n');
+                    return (space < 0 ? rest : rest.Substring(0, space)).TrimStart('$');
+                case "public":
+                    IsPublic = true;
+                    break;
+                case "agent":
+                    AgentHidden |= string.Equals(rest, "hide", StringComparison.OrdinalIgnoreCase);
+                    break;
+                case "example" when rest.Length == 0:
+                    break;
+                default:
+                    current.Append(rest).Append('\n');
+                    break;
+            }
+            return null;
+        }
+
+        private void FinishTag(string tag, string name, StringBuilder current)
+        {
+            if (tag is null or "agent" or "public") return;
+            string text = current.ToString();
+            switch (tag)
+            {
+                case "throws":
+                    if (name.Length > 0) throwsList.Add((name, Clean(text)));
+                    break;
+                case "param": paramList.Add((name, Clean(text))); break;
+                case "returns": Returns = Clean(text); break;
+                case "deprecated": Deprecated = Clean(text); break;
+                case "see": see.Add(Clean(text)); break;
+                case "llm": Llm = OneLine(text); break;
+                case "prefer": prefer.Add(OneLine(text)); break;
+                case "avoid": avoid.Add(OneLine(text)); break;
+                case "pitfall": pitfalls.Add(OneLine(text)); break;
+                case "example":
+                    examples.Add(string.Join("\n", Dedent(text.TrimEnd().Split('\n'))).Trim('\n'));
+                    break;
+            }
         }
 
         /// <summary>Joins a tag's lines into one paragraph unless they hold Markdown structure.</summary>

@@ -57,24 +57,7 @@ namespace KScript.Syntax.Markup
             var reading = new Reading();
             text ??= string.Empty;
             int comma = TopLevelComma(text);
-            int start = 0, end = comma < 0 ? text.Length : comma;
-            while (start < end && char.IsWhiteSpace(text[start])) start++;
-            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
-            int written = start, writtenEnd = end;
-            if (end - start >= 2 && text[start] is '\'' or '"' && text[end - 1] == text[start])
-            {
-                start++;
-                end--;
-            }
-            if (start < end && text[start] == '$' && written == start) start++;
-            else if (start < end)
-            {
-                reading.OldPathSpan = TextSpan.FromBounds(written, writtenEnd);
-                reading.Problems.Add((TextSpan.FromBounds(written, writtenEnd), $"@bind names its field with $: @bind(${text[start..end].TrimStart('$')})."));
-                if (text[start] == '$') start++;
-            }
-            reading.PathSpan = TextSpan.FromBounds(start, end);
-            reading.Path = text[start..end];
+            ReadPath(reading, text, comma < 0 ? text.Length : comma);
             if (comma < 0) return reading;
 
             string rest = text[(comma + 1)..];
@@ -108,6 +91,28 @@ namespace KScript.Syntax.Markup
                     reading.Problems.Add((option.Value.Span, "trim is a yes/no option: write trim on its own, or not trim."));
             }
             return reading;
+        }
+
+        private static void ReadPath(Reading reading, string text, int end)
+        {
+            int start = 0;
+            while (start < end && char.IsWhiteSpace(text[start])) start++;
+            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+            int written = start, writtenEnd = end;
+            if (end - start >= 2 && text[start] is '\'' or '"' && text[end - 1] == text[start])
+            {
+                start++;
+                end--;
+            }
+            if (start < end && text[start] == '$' && written == start) start++;
+            else if (start < end)
+            {
+                reading.OldPathSpan = TextSpan.FromBounds(written, writtenEnd);
+                reading.Problems.Add((TextSpan.FromBounds(written, writtenEnd), $"@bind names its field with $: @bind(${text[start..end].TrimStart('$')})."));
+                if (text[start] == '$') start++;
+            }
+            reading.PathSpan = TextSpan.FromBounds(start, end);
+            reading.Path = text[start..end];
         }
 
         /// <summary>An option as written with a value, from the end of its description: on: blur.</summary>

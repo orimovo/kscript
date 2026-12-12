@@ -73,39 +73,50 @@ namespace KScript.Syntax.Text
                 p++;
             }
 
+            if (!block.ReadTag(text, p, limit, ticks)) return block;
+            var lines = new List<(int Start, int End)>();
+            string indent = block.ReadLines(text, limit, ticks, lines);
+            block.DecodeLines(text, lines, indent);
+            return block;
+        }
+
+        private bool ReadTag(string text, int p, int limit, int ticks)
+        {
             // The tag: the rest of the opening line.
             int lineEnd = p;
             while (lineEnd < limit && text[lineEnd] != '\n') lineEnd++;
             int tagStart = p, tagEnd = lineEnd;
             while (tagStart < tagEnd && (text[tagStart] == ' ' || text[tagStart] == '\t')) tagStart++;
             while (tagEnd > tagStart && char.IsWhiteSpace(text[tagEnd - 1])) tagEnd--;
-            block.Tag = text.Substring(tagStart, tagEnd - tagStart);
-            block.TagSpan = TextSpan.FromBounds(tagStart, tagEnd);
+            Tag = text.Substring(tagStart, tagEnd - tagStart);
+            TagSpan = TextSpan.FromBounds(tagStart, tagEnd);
 
-            if (block.Tag.Contains('`'))
+            if (Tag.Contains('`'))
             {
-                block.End = lineEnd;
-                block.ContentStart = block.ContentEnd = lineEnd;
-                block.Fail(new TextSpan(pos, lineEnd - pos), "A ``` block holds several lines: put its text on the lines after the opening fence, and the closing fence on a line of its own.");
-                return block;
+                End = lineEnd;
+                ContentStart = ContentEnd = lineEnd;
+                Fail(TextSpan.FromBounds(Start, lineEnd), "A ``` block holds several lines: put its text on the lines after the opening fence, and the closing fence on a line of its own.");
+                return false;
             }
             if (lineEnd >= limit)
             {
-                block.End = limit;
-                block.ContentStart = block.ContentEnd = limit;
-                block.Fail(new TextSpan(pos, ticks), "Start the text of a ``` block on the line after the fence.");
-                return block;
+                End = limit;
+                ContentStart = ContentEnd = limit;
+                Fail(new TextSpan(Start, ticks), "Start the text of a ``` block on the line after the fence.");
+                return false;
             }
-            if (!ValidTag(block.Tag))
+            if (!ValidTag(Tag))
             {
-                block.Fail(block.TagSpan, $"'{block.Tag}' isn't a language, file extension or <Type>. Write ```sql, ```<Repo> or nothing after the fence.");
+                Fail(TagSpan, $"'{Tag}' isn't a language, file extension or <Type>. Write ```sql, ```<Repo> or nothing after the fence.");
             }
+            ContentStart = lineEnd + 1;
+            return true;
+        }
+
+        private string ReadLines(string text, int limit, int ticks, List<(int Start, int End)> lines)
+        {
             // The lines of the block, up to the closing fence.
-            int contentStart = lineEnd + 1;
-            block.ContentStart = contentStart;
-            List<(int Start, int End)> lines = new List<(int, int)>();
-            int lineStart = contentStart;
-            int closeLine = -1, indentEnd = -1;
+            int lineStart = ContentStart;
             while (lineStart <= limit)
             {
                 int end = lineStart;
@@ -116,36 +127,29 @@ namespace KScript.Syntax.Text
                 while (first + run < end && text[first + run] == '`') run++;
                 if (run >= ticks)
                 {
-                    closeLine = lineStart;
-                    indentEnd = first;
-                    block.End = first + run;
-                    break;
+                    ContentEnd = lineStart;
+                    End = first + run;
+                    return text.Substring(lineStart, first - lineStart);
                 }
                 lines.Add((lineStart, end));
                 if (end >= limit) break;
                 lineStart = end + 1;
             }
 
-            if (closeLine < 0)
-            {
-                block.End = limit;
-                block.ContentEnd = limit;
-                block.Fail(new TextSpan(pos, ticks), $"This ``` block is missing its closing {new string('`', ticks)}.");
-                indentEnd = limit;
-                closeLine = limit;
-            }
-            else
-            {
-                block.ContentEnd = closeLine;
-            }
+            End = ContentEnd = limit;
+            Fail(new TextSpan(Start, ticks), $"This ``` block is missing its closing {new string('`', ticks)}.");
+            return string.Empty;
+        }
 
-            string indent = closeLine < limit ? text.Substring(closeLine, indentEnd - closeLine) : string.Empty;
+        private void DecodeLines(string text, List<(int Start, int End)> lines, string indent)
+        {
             StringBuilder value = new StringBuilder();
             List<int> map = new List<int>();
+            int lineContentEnd = ContentStart;
             for (int i = 0; i < lines.Count; i++)
             {
                 (int s, int e) = lines[i];
-                int lineContentEnd = e > s && text[e - 1] == '\r' ? e - 1 : e;
+                lineContentEnd = e > s && text[e - 1] == '\r' ? e - 1 : e;
                 if (i > 0)
                 {
                     map.Add(lines[i - 1].End);
@@ -165,7 +169,7 @@ namespace KScript.Syntax.Text
                     int f = s;
                     while (f < lineContentEnd && f - s < indent.Length && text[f] == indent[f - s]) f++;
                     from = f;
-                    block.Fail(TextSpan.FromBounds(s, f), "This line is indented less than the closing fence of its ``` block.");
+                    Fail(TextSpan.FromBounds(s, f), "This line is indented less than the closing fence of its ``` block.");
                 }
                 for (int c = from; c < lineContentEnd; c++)
                 {
@@ -173,10 +177,9 @@ namespace KScript.Syntax.Text
                     value.Append(text[c]);
                 }
             }
-            map.Add(lines.Count > 0 ? (lines[lines.Count - 1].End > lines[lines.Count - 1].Start && text[lines[lines.Count - 1].End - 1] == '\r' ? lines[lines.Count - 1].End - 1 : lines[lines.Count - 1].End) : contentStart);
-            block.Value = value.ToString();
-            block.Map = map.ToArray();
-            return block;
+            map.Add(lineContentEnd);
+            Value = value.ToString();
+            Map = map.ToArray();
         }
 
         private static bool IsBlank(string text, int start, int end)
