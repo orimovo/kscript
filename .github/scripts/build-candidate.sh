@@ -14,10 +14,11 @@ git archive HEAD | docker run --rm -i -w /src \
     apt-get install -y --no-install-recommends clang zlib1g-dev curl ca-certificates libicu72 git
     export PATH=/usr/share/dotnet:$PATH
     bash .github/scripts/publish-native.sh linux-x64 "$1"
-    mkdir /out/native /out/lean
+    bash .github/scripts/publish-runtime.sh linux-x64 "$1"
+    mkdir /out/native /out/lean /out/runtime
+    cp runtime/KScript /out/runtime/
     find native -maxdepth 1 -type f ! -name "*.dbg" ! -name "*.pdb" -exec cp {} /out/native/ \;
     cp lean/KScriptLean /out/lean/
   ' bash "$version"
 cp -r candidate/native native
 cp -r candidate/lean lean
-echo "artifact=linux-x64-aot-$(git rev-parse 'HEAD^{tree}')-$(dotnet --version)-$version" >> "$GITHUB_OUTPUT"

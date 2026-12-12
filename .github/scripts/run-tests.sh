@@ -10,6 +10,11 @@ folder="${KSCRIPT_TEST_TIMES_DIR:?Set KSCRIPT_TEST_TIMES_DIR to the folder the t
 # Git Bash on Windows: a C:\ path doesn't glob, so use its /c/ form.
 if command -v cygpath > /dev/null; then folder=$(cygpath -u "$folder"); fi
 mkdir -p "$folder"
+if [[ -n "${CI_WEIGHTS:-}" ]]; then
+  printf '%s\n' "$CI_WEIGHTS" > "$folder/weights.json" || exit 1
+  export KSCRIPT_TEST_WEIGHTS="$KSCRIPT_TEST_TIMES_DIR/weights.json"
+  unset CI_WEIGHTS
+fi
 every="${KSCRIPT_TEST_PROGRESS_SECONDS:-20}"
 shard="${KSCRIPT_TEST_SHARD:+, shard $KSCRIPT_TEST_SHARD}"
 
