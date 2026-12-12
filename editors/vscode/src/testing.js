@@ -113,9 +113,7 @@ function registerTestExplorer(vscode, context, server, client) {
     });
   }
 
-  async function runHandler(request, token) {
-    const run = controller.createTestRun(request);
-    const found = server();
+  function selectedFiles(request) {
     // What to run in each file: null for the whole file, or the one test or group that was asked for.
     const byFile = new Map();
     const include = request.include || (() => {
@@ -130,6 +128,13 @@ function registerTestExplorer(vscode, context, server, client) {
       else if (item === file || asked === null) byFile.set(file, null);
       else asked.push(item);
     }
+    return byFile;
+  }
+
+  async function runHandler(request, token) {
+    const run = controller.createTestRun(request);
+    const found = server();
+    const byFile = selectedFiles(request);
     const excluded = new Set(request.exclude || []);
 
     for (const [file, asked] of byFile) {
@@ -145,28 +150,32 @@ function registerTestExplorer(vscode, context, server, client) {
       const { results, output, failed } = await runFile(found, file, only, token);
       if (output) run.appendOutput(output.replace(/\r?\n/g, '\r\n'));
       const broken = failed || loadError(results);
-      for (const item of scope) {
-        const result = broken ? null : outcomeOf(tests.get(item), results);
-        if (broken) {
-          run.errored(item, new vscode.TestMessage(broken));
-        } else if (!result || result.outcome === 'skipped') {
-          run.skipped(item);
-        } else if (result.outcome === 'passed') {
-          run.passed(item, result.seconds * 1000);
-        } else {
-          const message = new vscode.TestMessage(result.message || 'The test failed.');
-          const at = result.location;
-          if (at && path.basename(at.file) === path.basename(file.uri.fsPath)) {
-            message.location = new vscode.Location(file.uri, new vscode.Position(at.line - 1, Math.max(0, at.column - 1)));
-          } else if (item.range) {
-            message.location = new vscode.Location(file.uri, item.range.start);
-          }
-          if (result.outcome === 'failed') run.failed(item, message, result.seconds * 1000);
-          else run.errored(item, message, result.seconds * 1000);
-        }
-      }
+      reportResults(run, file, scope, results, broken);
     }
     run.end();
+  }
+
+  function reportResults(run, file, scope, results, broken) {
+    for (const item of scope) {
+      const result = broken ? null : outcomeOf(tests.get(item), results);
+      if (broken) {
+        run.errored(item, new vscode.TestMessage(broken));
+      } else if (!result || result.outcome === 'skipped') {
+        run.skipped(item);
+      } else if (result.outcome === 'passed') {
+        run.passed(item, result.seconds * 1000);
+      } else {
+        const message = new vscode.TestMessage(result.message || 'The test failed.');
+        const at = result.location;
+        if (at && path.basename(at.file) === path.basename(file.uri.fsPath)) {
+          message.location = new vscode.Location(file.uri, new vscode.Position(at.line - 1, Math.max(0, at.column - 1)));
+        } else if (item.range) {
+          message.location = new vscode.Location(file.uri, item.range.start);
+        }
+        if (result.outcome === 'failed') run.failed(item, message, result.seconds * 1000);
+        else run.errored(item, message, result.seconds * 1000);
+      }
+    }
   }
 
   controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, runHandler, true);

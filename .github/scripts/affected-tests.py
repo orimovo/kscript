@@ -145,6 +145,48 @@ def map_picks(test_map, path):
     return picks, placed
 
 
+def pick_by_name(path, root, tests, picked):
+    words, literals = words_for(path, root)
+    if not words and not literals:
+        return
+    pattern = re.compile(r"(?<![\w])(" + "|".join(re.escape(w) for w in sorted(words)) + r")(?![\w])") if words else None
+    for test_path, (text, classes) in tests.items():
+        if not classes:
+            continue
+        m = pattern.search(text) if pattern else None
+        found = m.group(1) if m else next((l for l in sorted(literals) if l in text), None)
+        if found:
+            for c in classes:
+                picked.setdefault(c, f"it names {found} ({path})")
+
+
+def pick_changed_tests(changed, root, tests, test_map, picked):
+    for path in changed:
+        if ALL.match(path):
+            return f"{path} can affect any test: every test."
+        if path.startswith(TEST_PROJECTS):
+            if path not in tests:
+                continue  # deleted, or not C#
+            text, classes = tests[path]
+            if GLOBAL_TEST_CODE.search(path):
+                return f"{path} sets up every test: every test."
+            for c in classes:
+                picked.setdefault(c, f"its file {path} changed")
+            if classes:
+                continue
+            # Code some tests share (helpers, scenario lists): picked below by the names it declares.
+        if IGNORED.match(path) and not path.startswith(TEST_PROJECTS):
+            continue
+        if test_map and path.endswith(".cs"):
+            picks, placed = map_picks(test_map, path)
+            for c, why in picks.items():
+                picked.setdefault(c, why)
+            if placed:
+                continue
+        pick_by_name(path, root, tests, picked)
+    return None
+
+
 def main():
     root = os.getcwd()
     map_path = sys.argv[sys.argv.index("--map") + 1] if "--map" in sys.argv else None
@@ -173,40 +215,9 @@ def main():
     all_classes = set(test_map["classes"]) if test_map else {c for _, classes in tests.values() for c in classes}
 
     picked = {}
-    for path in changed:
-        if ALL.match(path):
-            return done("all", why=f"{path} can affect any test: every test.")
-        if path.startswith(TEST_PROJECTS):
-            if path not in tests:
-                continue  # deleted, or not C#
-            text, classes = tests[path]
-            if GLOBAL_TEST_CODE.search(path):
-                return done("all", why=f"{path} sets up every test: every test.")
-            for c in classes:
-                picked.setdefault(c, f"its file {path} changed")
-            if classes:
-                continue
-            # Code some tests share (helpers, scenario lists): picked below by the names it declares.
-        if IGNORED.match(path) and not path.startswith(TEST_PROJECTS):
-            continue
-        if test_map and path.endswith(".cs"):
-            picks, placed = map_picks(test_map, path)
-            for c, why in picks.items():
-                picked.setdefault(c, why)
-            if placed:
-                continue
-        words, literals = words_for(path, root)
-        if not words and not literals:
-            continue
-        pattern = re.compile(r"(?<![\w])(" + "|".join(re.escape(w) for w in sorted(words)) + r")(?![\w])") if words else None
-        for test_path, (text, classes) in tests.items():
-            if not classes:
-                continue
-            m = pattern.search(text) if pattern else None
-            found = m.group(1) if m else next((l for l in sorted(literals) if l in text), None)
-            if found:
-                for c in classes:
-                    picked.setdefault(c, f"it names {found} ({path})")
+    reason = pick_changed_tests(changed, root, tests, test_map, picked)
+    if reason:
+        return done("all", why=reason)
 
     if test_map:
         # Classes picked by their own file or by name are short names: give them the map's full names, so each class
