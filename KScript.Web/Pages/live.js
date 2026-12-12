@@ -409,13 +409,8 @@
     var targetValue = targetBind ? controlValue(target) : null;
 
     const queued = (queues[id] || Promise.resolve()).then(async function () {
-      flush(id); // start from the newest HTML, even if it was waiting for the pointer
-      var current = document.querySelector('[data-ks-live="' + CSS.escape(id) + '"]');
-      if (!current || lifecycle.get(current) !== mounting) return;
-      if (current.hasAttribute("data-ks-expired")) {
-        if (!modelForms.keepExpiredDraft(document)) location.reload();
-        return;
-      }
+      const current = currentComponent(id, mounting);
+      if (!current) return;
       var checkpoint = modelForms.checkpoint(current);
       var b = binds(current);
       // The input that fired wins over other inputs bound to the same name.
@@ -424,11 +419,7 @@
       setBusy(current, true);
       const pendingClasses = markPending(current, handler);
       var route = current.getAttribute("data-ks-route");
-      var headers = { "Content-Type": "application/json" };
-      if (route) {
-        headers["X-KScript-Live"] = route;
-        headers["X-KScript-Stream"] = "1";
-      }
+      const headers = requestHeaders(route);
       let body = JSON.stringify({
         page: renderedUrl,
         block: id,
@@ -439,13 +430,7 @@
         binds: b,
         event: eventInfo,
       });
-      if (route && uploads.length) {
-        const form = new FormData();
-        form.set("state", body);
-        for (const [field, file] of uploads) form.append(field, file);
-        delete headers["Content-Type"];
-        body = form;
-      }
+      if (route && uploads.length) body = uploadForm(headers, body, uploads);
       const controller = new AbortController();
       const stream = liveStream.updates(current, owned(current, "[data-ks-live-stream]"));
       const url = route ? renderedUrl : "/_ks/live";
@@ -460,33 +445,16 @@
         const result = streamed ? await liveStream.read(res, frame => {
           if (current.isConnected && lifecycle.get(current) === mounting) stream.apply(frame);
         }) : { status: res.status, fragment: res.headers.get("X-KScript-Fragment") === "1", html: await res.text() };
-        if (controller.signal.aborted || !current.isConnected || lifecycle.get(current) !== mounting) return false;
+        if (!isCurrentRequest(controller, current, mounting)) return false;
         const ok = result.status >= 200 && result.status < 300;
         liveHooks.emit("response", { component: current, response: res, status: result.status, streamed, event: eventInfo });
-        if (streamed && result.status >= 300 && result.status < 400 && result.status !== 304 && result.location) {
-          const destination = new URL(result.location, location.href);
-          if (destination.origin === location.origin) {
-            location.assign(destination.href);
-            return true;
-          }
-        }
-        if (result.status === 409 || res.type === "opaqueredirect" || (route && ok && !result.fragment)) {
-          stream.restore();
-          if (modelForms.keepExpiredDraft(document)) {
-            current.setAttribute("data-ks-expired", "");
-            setBusy(current, false);
-            clearTimeout(ticks[id]);
-            delete pending[id];
-          } else location.reload();
+        if (streamed && followStreamRedirect(result)) return true;
+        if (responseExpired(result, res, route, ok)) {
+          expireComponent(current, id, stream);
           return false;
         }
         if (!ok) {
-          stream.restore();
-          console.error("KScript:", result.html);
-          setBusy(current, false);
-          showError(current, uploads.length && result.status === 413 ? "The upload is too large." : "The action failed. Try again.");
-          liveHooks.emit("error", { component: current, status: result.status, event: eventInfo });
-          scheduleTick(current);
+          failAction(current, stream, result, uploads, eventInfo);
           return false;
         }
         // While typing, keep what is in the box; after an action (Add, Reset…) show what the server set.
@@ -495,7 +463,7 @@
         else swap(current, result.html, keepValue, checkpoint, b, hop);
         return true;
       } catch (error) {
-        if (!controller.signal.aborted && current.isConnected && lifecycle.get(current) === mounting) {
+        if (isCurrentRequest(controller, current, mounting)) {
           stream.restore();
           console.error("KScript:", error);
           setBusy(current, false);
@@ -515,6 +483,72 @@
     queues[id] = queued;
     queued.then(() => { if (queues[id] === queued) delete queues[id]; });
     return queued;
+  }
+
+  function currentComponent(id, mounting) {
+    flush(id); // start from the newest HTML, even if it was waiting for the pointer
+    var current = document.querySelector('[data-ks-live="' + CSS.escape(id) + '"]');
+    if (!current || lifecycle.get(current) !== mounting) return;
+    if (current.hasAttribute("data-ks-expired")) {
+      if (!modelForms.keepExpiredDraft(document)) location.reload();
+      return;
+    }
+    return current;
+  }
+
+  function requestHeaders(route) {
+    var headers = { "Content-Type": "application/json" };
+    if (route) {
+      headers["X-KScript-Live"] = route;
+      headers["X-KScript-Stream"] = "1";
+    }
+    return headers;
+  }
+
+  function uploadForm(headers, body, uploads) {
+    const form = new FormData();
+    form.set("state", body);
+    for (const [field, file] of uploads) form.append(field, file);
+    delete headers["Content-Type"];
+    return form;
+  }
+
+  function isCurrentRequest(controller, current, mounting) {
+    return !controller.signal.aborted && current.isConnected && lifecycle.get(current) === mounting;
+  }
+
+  function followStreamRedirect(result) {
+    if (result.status >= 300 && result.status < 400 && result.status !== 304 && result.location) {
+      const destination = new URL(result.location, location.href);
+      if (destination.origin === location.origin) {
+        location.assign(destination.href);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function responseExpired(result, res, route, ok) {
+    return result.status === 409 || res.type === "opaqueredirect" || (route && ok && !result.fragment);
+  }
+
+  function expireComponent(current, id, stream) {
+    stream.restore();
+    if (modelForms.keepExpiredDraft(document)) {
+      current.setAttribute("data-ks-expired", "");
+      setBusy(current, false);
+      clearTimeout(ticks[id]);
+      delete pending[id];
+    } else location.reload();
+  }
+
+  function failAction(current, stream, result, uploads, eventInfo) {
+    stream.restore();
+    console.error("KScript:", result.html);
+    setBusy(current, false);
+    showError(current, uploads.length && result.status === 413 ? "The upload is too large." : "The action failed. Try again.");
+    liveHooks.emit("error", { component: current, status: result.status, event: eventInfo });
+    scheduleTick(current);
   }
 
   // Replace the block, keeping focus, caret and what the user is typing.
@@ -544,19 +578,7 @@
     var previousQuery = block.getAttribute("data-ks-query");
     var nextQuery = fresh.getAttribute("data-ks-query");
     if (fresh.hasAttribute("data-ks-live-preserve")) {
-      for (const name of ["data-ks-state", "data-ks-route", "data-ks-query", "data-ks-events", "data-ks-download"]) {
-        if (fresh.hasAttribute(name)) block.setAttribute(name, fresh.getAttribute(name));
-        else block.removeAttribute(name);
-      }
-      const state = lifecycle.get(block);
-      if (state) state.baseline = { ...state.baseline, ...submitted };
-      setBusy(block, false);
-      updateDirty(block, state?.baseline);
-      syncQuery(previousQuery, nextQuery);
-      scheduleTick(block);
-      emitEvents(block, hop);
-      download(block);
-      liveHooks.emit("commit", { component: block, renderless: true });
+      commitPreserved(block, fresh, submitted, previousQuery, nextQuery, hop);
       return;
     }
     const nested = livePortals.query(block, "[data-ks-live]");
@@ -588,14 +610,7 @@
       emitEvents(fresh, hop);
       download(fresh);
       committed = true;
-      if (!keep || (active.form?.hasAttribute("data-ks-model-form") && !modelFocus)) return;
-      var el = modelFocus || (keep.bind
-        ? owned(fresh, '[data-ks-bind="' + CSS.escape(keep.bind) + '"]')[0]
-        : keep.id ? document.getElementById(keep.id) : null);
-      if (!el) return;
-      if (!modelFocus && keepValue && keep.bind && "value" in el && el.type !== "checkbox") el.value = keep.value;
-      el.focus();
-      try { if (keep.start != null) el.setSelectionRange(keep.start, keep.end); } catch (e) { /* not a text input */ }
+      restoreFocus(active, keep, fresh, modelFocus, keepValue);
     } finally {
       restoringFocus = false;
       if (committed) {
@@ -604,6 +619,33 @@
         liveHooks.emit("commit", { component: fresh, renderless: false });
       }
     }
+  }
+
+  function commitPreserved(block, fresh, submitted, previousQuery, nextQuery, hop) {
+    for (const name of ["data-ks-state", "data-ks-route", "data-ks-query", "data-ks-events", "data-ks-download"]) {
+      if (fresh.hasAttribute(name)) block.setAttribute(name, fresh.getAttribute(name));
+      else block.removeAttribute(name);
+    }
+    const state = lifecycle.get(block);
+    if (state) state.baseline = { ...state.baseline, ...submitted };
+    setBusy(block, false);
+    updateDirty(block, state?.baseline);
+    syncQuery(previousQuery, nextQuery);
+    scheduleTick(block);
+    emitEvents(block, hop);
+    download(block);
+    liveHooks.emit("commit", { component: block, renderless: true });
+  }
+
+  function restoreFocus(active, keep, fresh, modelFocus, keepValue) {
+    if (!keep || (active.form?.hasAttribute("data-ks-model-form") && !modelFocus)) return;
+    var el = modelFocus || (keep.bind
+      ? owned(fresh, '[data-ks-bind="' + CSS.escape(keep.bind) + '"]')[0]
+      : keep.id ? document.getElementById(keep.id) : null);
+    if (!el) return;
+    if (!modelFocus && keepValue && keep.bind && "value" in el && el.type !== "checkbox") el.value = keep.value;
+    el.focus();
+    try { if (keep.start != null) el.setSelectionRange(keep.start, keep.end); } catch (e) { /* not a text input */ }
   }
 
   function handle(e) {
@@ -616,22 +658,14 @@
     if (type === "compositionend") setTimeout(function () { Object.keys(pending).forEach(flush); }, 0);
     if (type === "compositionstart" || type === "compositionend" || e.isComposing) return;
     if (!block) return;
-    if (type === "click" && !e.defaultPrevented) {
-      const action = target.closest?.("[data-ks-live-client]");
-      if (action && blockOf(action) === block && liveHooks.invokeAction(action.getAttribute("data-ks-live-client"),
-          { component: block, element: action, event: e, call: (name, data) => call(block, name, data) })) {
-        e.preventDefault();
-        return;
-      }
-    }
+    if (handleClientAction(e, type, target, block)) return;
     if (type === "pointerdown" && liveDrag.start(e, block)) return;
     if (type === "input" || type === "change") updateDirty(block, lifecycle.get(block)?.baseline);
-    if (liveSort.handle(e, block, (container, details) => {
-      const handler = Number(container.getAttribute("data-ks-on-sort"));
-      send(block, handler, handlerArgs(container, handler), container, details);
-    })) return;
-    if ((type === "dragenter" || type === "dragover" || type === "dragleave" || type === "drop") && dropFiles(e, type, block)) return;
-    if (type === "dragenter" || type === "dragover" || type === "dragleave") return;
+    if (handleDragOrSort(e, type, block)) return;
+    dispatchEventHandler(e, type, target, block);
+  }
+
+  function dispatchEventHandler(e, type, target, block) {
     var el = target.closest ? target.closest("[data-ks-on-" + type + "]") : null;
     if (type === "keydown" && !el) {
       var shortcut = e.key === "Enter" ? "enter" : e.key === "Escape" ? "escape" : null;
@@ -642,43 +676,76 @@
     }
 
     if (el && blockOf(el) === block) {
-      // A handler's modifiers (key:, prevent:, once:, confirm:, debounce:, throttle:), from its shorthands.
-      var mods = modifiers(el, type);
-      if (mods.self && e.target !== el) return;
-      if (mods.key && !keyMatches(mods, e)) return;
-      if (mods.prevent) e.preventDefault();
-      if (mods.once) {
-        if (el.hasAttribute("data-ks-ran-" + type)) return;
-        el.setAttribute("data-ks-ran-" + type, "");
-      }
-      if (mods.confirm != null && !window.confirm(mods.confirm)) {
-        e.preventDefault();
-        return;
-      }
-      if (type === "submit" || type === "enter" || type === "drop" || (type === "click" && el.tagName === "A")) e.preventDefault();
-      if (type === "drop") setDropClass(el, false);
-      e.handlerElement = el;
-      var handler = parseInt(el.getAttribute("data-ks-on-" + type), 10);
-      var args = handlerArgs(el, handler);
-      if (mods.throttle) {
-        var last = throttled.get(el)?.[type] || 0;
-        if (Date.now() - last < mods.throttle) return;
-        throttled.set(el, Object.assign(throttled.get(el) || {}, { [type]: Date.now() }));
-      }
-      if (mods.debounce) {
-        var waiting = debounced.get(el) || {};
-        clearTimeout(waiting[type]);
-        waiting[type] = setTimeout(function () { send(blockOf(el) || block, handler, args, target, e); }, mods.debounce);
-        debounced.set(el, waiting);
-      } else if (type === "input") {
-        clearTimeout(timers[block.getAttribute("data-ks-live")]);
-        timers[block.getAttribute("data-ks-live")] = setTimeout(function () { send(blockOf(target) || block, handler, args, target, e); }, 120);
-      } else {
-        send(block, handler, args, target, e);
-      }
+      handleAction(e, type, target, block, el);
       return;
     }
+    handleBinding(e, type, target, block);
+  }
 
+  function handleClientAction(e, type, target, block) {
+    if (type === "click" && !e.defaultPrevented) {
+      const action = target.closest?.("[data-ks-live-client]");
+      if (action && blockOf(action) === block && liveHooks.invokeAction(action.getAttribute("data-ks-live-client"),
+          { component: block, element: action, event: e, call: (name, data) => call(block, name, data) })) {
+        e.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleDragOrSort(e, type, block) {
+    if (liveSort.handle(e, block, (container, details) => {
+      const handler = Number(container.getAttribute("data-ks-on-sort"));
+      send(block, handler, handlerArgs(container, handler), container, details);
+    })) return true;
+    const dragging = type === "dragenter" || type === "dragover" || type === "dragleave";
+    if (dragging || type === "drop") return dropFiles(e, type, block) || dragging;
+    return false;
+  }
+
+  function handleAction(e, type, target, block, el) {
+    // A handler's modifiers (key:, prevent:, once:, confirm:, debounce:, throttle:), from its shorthands.
+    var mods = modifiers(el, type);
+    if (mods.self && e.target !== el) return;
+    if (mods.key && !keyMatches(mods, e)) return;
+    if (mods.prevent) e.preventDefault();
+    if (mods.once) {
+      if (el.hasAttribute("data-ks-ran-" + type)) return;
+      el.setAttribute("data-ks-ran-" + type, "");
+    }
+    if (mods.confirm != null && !window.confirm(mods.confirm)) {
+      e.preventDefault();
+      return;
+    }
+    if (type === "submit" || type === "enter" || type === "drop" || (type === "click" && el.tagName === "A")) e.preventDefault();
+    if (type === "drop") setDropClass(el, false);
+    e.handlerElement = el;
+    sendAction(e, type, target, block, el, mods);
+  }
+
+  function sendAction(e, type, target, block, el, mods) {
+    var handler = parseInt(el.getAttribute("data-ks-on-" + type), 10);
+    var args = handlerArgs(el, handler);
+    if (mods.throttle) {
+      var last = throttled.get(el)?.[type] || 0;
+      if (Date.now() - last < mods.throttle) return;
+      throttled.set(el, Object.assign(throttled.get(el) || {}, { [type]: Date.now() }));
+    }
+    if (mods.debounce) {
+      var waiting = debounced.get(el) || {};
+      clearTimeout(waiting[type]);
+      waiting[type] = setTimeout(function () { send(blockOf(el) || block, handler, args, target, e); }, mods.debounce);
+      debounced.set(el, waiting);
+    } else if (type === "input") {
+      clearTimeout(timers[block.getAttribute("data-ks-live")]);
+      timers[block.getAttribute("data-ks-live")] = setTimeout(function () { send(blockOf(target) || block, handler, args, target, e); }, 120);
+    } else {
+      send(block, handler, args, target, e);
+    }
+  }
+
+  function handleBinding(e, type, target, block) {
     // A binding without an event handler can update immediately, on change, or when focus leaves the field.
     if (target.hasAttribute?.("data-ks-bind") && !target.matches(":disabled") &&
         (target.type !== "radio" || target.checked)) {
