@@ -116,57 +116,8 @@ namespace KScript.Docs
                 return ExitCodes.Usage;
             }
             if (options.Has("translate")) return Translate(options, output, error);
-            foreach (string translateOnly in new[] { "locales", "langs", "missing", "import", "prune", "check" })
-            {
-                if (options.Has(translateOnly))
-                {
-                    error.WriteLine($"--{translateOnly} goes with --translate, e.g. kscript docs --translate kscript-docs --locales locales --{translateOnly} ...");
-                    return ExitCodes.Usage;
-                }
-            }
-            foreach (string exportOnly in new[] { "versions", "stylesheet", "config", "hide", "published" })
-            {
-                if (options.Has(exportOnly) && !options.Has("export-to"))
-                {
-                    error.WriteLine($"--{exportOnly} goes with --export-to, e.g. kscript docs --export-to kscript-docs --{exportOnly} ...");
-                    return ExitCodes.Usage;
-                }
-            }
-            if (options.Has("export-to"))
-            {
-                string target = options.Value("export-to");
-                if (string.IsNullOrWhiteSpace(target) || target == "true")
-                {
-                    error.WriteLine("--export-to needs a folder, e.g. --export-to kscript-docs");
-                    return ExitCodes.Usage;
-                }
-                if (options.Has("project"))
-                {
-                    error.WriteLine("--export-to writes the KScript docs and --project writes this project's docs: use one at a time.");
-                    return ExitCodes.Usage;
-                }
-                string here = KScript.Runtime.WorkingFolder.Current;
-                DocsExportOptions export;
-                try
-                {
-                    export = options.Has("config") ? DocsExportOptions.Read(Path.GetFullPath(options.Value("config"), here)) : new DocsExportOptions();
-                }
-                catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
-                {
-                    error.WriteLine(ex is FormatException ? ex.Message : $"Could not read {options.Value("config")}: {ex.Message}");
-                    return ExitCodes.Usage;
-                }
-                if (options.Has("hide")) export.Hide.AddRange(options.Value("hide").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-                if (options.Flag("published") is bool published) export.Published = published;
-                if (options.Has("versions")) export.VersionsUrl = options.Value("versions");
-                if (options.Has("stylesheet")) export.Stylesheet = options.Value("stylesheet");
-                if (format == null && export.Syntax != null && (format = NormalizeFormat(export.Syntax)) == null)
-                {
-                    error.WriteLine("\"syntax\" in the config needs kscript or xml.");
-                    return ExitCodes.Usage;
-                }
-                return Export(Path.GetFullPath(target, here), format ?? ProjectFormat(here), output, error, export);
-            }
+            if (ReadDocsOptions(error, options) is int usage) return usage;
+            if (ExportSite(output, error, options, ref format) is int exitCode) return exitCode;
             if (options.Flag("project") == true) return ProjectDocsOutput.Start(KScript.Runtime.WorkingFolder.Current, output, error);
             bool openBrowser = options.Flag("open") != false;
             // The words in the order given, methods (->map) among them.
@@ -187,6 +138,11 @@ namespace KScript.Docs
 
             // Docs this same kscript is already serving (kscript docs, or kscript serve --with-docs) open where they
             // are, so "Open docs" from the editor doesn't start a second server each time. --port asks for a new one.
+            return ServeDocumentation(output, error, stop, open, port, format, openBrowser, query, siteFormat);
+        }
+
+        private static int ServeDocumentation(TextWriter output, TextWriter error, CancellationToken stop, Action<string> open, int? port, string format, bool openBrowser, string query, string siteFormat)
+        {
             if (port == null && RunningDocs(siteFormat, mustMatchFormat: format != null) is string running)
             {
                 var cli = new KScript.Output.CliOutput(output);
@@ -232,6 +188,69 @@ namespace KScript.Docs
                 Unregister(chosen);
                 TryDelete(folder);
             }
+        }
+
+        private static int? ExportSite(TextWriter output, TextWriter error, CliArgs options, ref string format)
+        {
+            if (options.Has("export-to"))
+            {
+                string target = options.Value("export-to");
+                if (string.IsNullOrWhiteSpace(target) || target == "true")
+                {
+                    error.WriteLine("--export-to needs a folder, e.g. --export-to kscript-docs");
+                    return ExitCodes.Usage;
+                }
+                if (options.Has("project"))
+                {
+                    error.WriteLine("--export-to writes the KScript docs and --project writes this project's docs: use one at a time.");
+                    return ExitCodes.Usage;
+                }
+                string here = KScript.Runtime.WorkingFolder.Current;
+                DocsExportOptions export;
+                try
+                {
+                    export = options.Has("config") ? DocsExportOptions.Read(Path.GetFullPath(options.Value("config"), here)) : new DocsExportOptions();
+                }
+                catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
+                {
+                    error.WriteLine(ex is FormatException ? ex.Message : $"Could not read {options.Value("config")}: {ex.Message}");
+                    return ExitCodes.Usage;
+                }
+                if (options.Has("hide")) export.Hide.AddRange(options.Value("hide").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                if (options.Flag("published") is bool published) export.Published = published;
+                if (options.Has("versions")) export.VersionsUrl = options.Value("versions");
+                if (options.Has("stylesheet")) export.Stylesheet = options.Value("stylesheet");
+                if (format == null && export.Syntax != null && (format = NormalizeFormat(export.Syntax)) == null)
+                {
+                    error.WriteLine("\"syntax\" in the config needs kscript or xml.");
+                    return ExitCodes.Usage;
+                }
+                return Export(Path.GetFullPath(target, here), format ?? ProjectFormat(here), output, error, export);
+            }
+
+            return null;
+        }
+
+        private static int? ReadDocsOptions(TextWriter error, CliArgs options)
+        {
+            foreach (string translateOnly in new[] { "locales", "langs", "missing", "import", "prune", "check" })
+            {
+                if (options.Has(translateOnly))
+                {
+                    error.WriteLine($"--{translateOnly} goes with --translate, e.g. kscript docs --translate kscript-docs --locales locales --{translateOnly} ...");
+                    return ExitCodes.Usage;
+                }
+            }
+            foreach (string exportOnly in new[] { "versions", "stylesheet", "config", "hide", "published" })
+            {
+                if (options.Has(exportOnly) && !options.Has("export-to"))
+                {
+                    error.WriteLine($"--{exportOnly} goes with --export-to, e.g. kscript docs --export-to kscript-docs --{exportOnly} ...");
+                    return ExitCodes.Usage;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
