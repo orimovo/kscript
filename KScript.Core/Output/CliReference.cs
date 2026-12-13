@@ -504,6 +504,7 @@ namespace KScript
             o.Definitions(ExitCodes.All.Select(c => (c.Code.ToString(), c.Meaning)), nameWidth: width);
             o.NewLine();
             o.Comment("  kscript help <command> shows a command's options and examples.");
+            o.Comment("  kscript help [command] --output json lists command forms and options for editors.");
         }
 
         /// <summary><c>kscript help &lt;command&gt;</c>: its description, usage, options and examples, as artisan's help.</summary>
