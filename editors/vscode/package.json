@@ -246,6 +246,12 @@
         "category": "KScript"
       },
       {
+        "command": "kscript.runCommand",
+        "title": "Run Command…",
+        "category": "KScript",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "kscript.run",
         "title": "Run Script",
         "category": "KScript",
@@ -463,6 +469,11 @@
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "kscript.runCommand",
+          "when": "view == kscript.makePane",
+          "group": "navigation@1"
+        },
         {
           "command": "kscript.make.refresh",
           "when": "view == kscript.makePane",
@@ -1069,7 +1080,7 @@
     ]
   },
   "scripts": {
-    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js && node --check src/docs.js && node --check src/make.js",
+    "check": "node --check extension.js && node --check src/server.js && node --check src/site.js && node --check src/blocks.js && node --check src/watch.js && node --check src/comments.js && node --check src/autoclose.js && node --check src/run.js && node --check src/commands.js && node --check src/commandPicker.js && node --check src/starter.js && node --check src/testing.js && node --check src/debug.js && node --check src/docs.js && node --check src/make.js",
     "test": "node --test test/unit/*.test.js",
     "smoke": "node test/smoke.js",
     "package": "vsce package --no-dependencies --skip-license -o kscript-vscode.vsix",

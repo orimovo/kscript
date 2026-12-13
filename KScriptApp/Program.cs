@@ -1015,6 +1015,24 @@ namespace KScript
         /// <summary>kscript --version, --help and help [command], and kscript command --help.</summary>
         private int? TryShowHelp(string[] args)
         {
+            // Accept the same JSON envelope for the whole catalog and for a single command.
+            if (args is ["help" or "--help" or "-h", "--output", "json"])
+            {
+                CommandHelpJson.Write(Out);
+                return 0;
+            }
+            if (args is ["help" or "--help" or "-h", _, "--output", "json"] or [_, "--help" or "-h", "--output", "json"])
+            {
+                string name = args[1] is "--help" or "-h" ? args[0] : args[1];
+                if (CliReference.Find(name) is not CliCommand entry)
+                {
+                    new KScript.Output.CliOutput(Error).Error($"There is no command '{name}'. kscript --help lists them.");
+                    return ExitCodes.Usage;
+                }
+                CommandHelpJson.Write(Out, entry);
+                return 0;
+            }
+
             if (args[0] == "version")
             {
                 return KScript.Updates.VersionCommand.Run(args.Skip(1).ToArray(), Out, Error);
