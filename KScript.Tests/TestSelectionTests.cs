@@ -313,25 +313,37 @@ public sealed class TestSelectionTests : IDisposable
                 string Read() { lock (shared) return output.ToString(); }
                 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
                 Task<int> watching = Task.Run(() => TestCommand.Run(new[] { "--watch" }, shared, shared, stop.Token, colour, site.Root));
-                await Until(() => Read().Contains("Watching for changes"));
-                Assert.Equal(-1, Read().IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal));
-                Edit("services/billing.kscript", colour ? "* 2" : "* 2 + 0", colour ? "* 2 + 0" : "* 2");
-                await Until(() => Read().Split("Watching for changes").Length == 3);
-                stop.Cancel();
-                Assert.Equal(0, await watching);
+                // macOS can deliver events from site setup after the first prompt. Check each
+                // completed run separately, even when more than one finishes between polls.
+                const string prompt = "Watching for changes";
+                const string clear = KScript.Output.CliOutput.ClearScreenCode;
+                string[] Runs() => Read().Split(prompt)[..^1];
+                try
+                {
+                    await Until(() => Runs().Length > 0);
+                    int beforeEdit = Runs().Length;
+                    Edit("services/billing.kscript", colour ? "* 2" : "* 2 + 0", colour ? "* 2 + 0" : "* 2");
+                    await Until(() => Runs().Skip(beforeEdit).Any(run =>
+                        run.Split('\n').Any(line => line.Contains("Changed: ") && line.Contains("services/billing.kscript"))
+                        && run.Contains("Duration:")));
+                }
+                finally
+                {
+                    stop.Cancel();
+                    Assert.Equal(0, await watching);
+                }
 
-                // At a terminal the screen is cleared before each later run, so the summary shows once; otherwise runs pile up.
-                string text = Read();
-                int clear = text.IndexOf(KScript.Output.CliOutput.ClearScreenCode, StringComparison.Ordinal);
-                Assert.Equal(colour, clear >= 0);
-                // The edited file is on the Changed: line, perhaps beside another file whose event the watcher saw late,
-                // and that file can sort first; so find the line, then the file on it.
-                int changedAt = text.IndexOf("Changed: ", StringComparison.Ordinal);
-                Assert.True(changedAt >= 0, text);
-                string changedLine = text[changedAt..].Split('\n')[0];
-                Assert.Contains("services/billing.kscript", changedLine);
-                if (colour) Assert.True(clear < changedAt, text);
-                Assert.Equal(2, text.Split("Duration:").Length - 1);
+                string[] runs = Runs();
+                Assert.DoesNotContain(clear, runs[0]);
+                foreach (string run in runs.Skip(1))
+                {
+                    int changed = run.IndexOf("Changed: ", StringComparison.Ordinal);
+                    Assert.True(changed >= 0, run);
+                    int cleared = run.IndexOf(clear, StringComparison.Ordinal);
+                    Assert.Equal(colour, cleared >= 0);
+                    if (colour) Assert.True(cleared < changed, run);
+                }
+                Assert.All(runs, run => Assert.Equal(1, run.Split("Duration:").Length - 1));
             }
         }
         finally
