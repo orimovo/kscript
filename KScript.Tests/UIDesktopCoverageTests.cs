@@ -46,8 +46,20 @@ internal static class AvaloniaThread
 [Collection("KScript.UI")]
 public class UIDesktopCoverageTests
 {
+    [Fact]
+    public void DesktopAppsProvideTheirOwnMenuBeforeOpeningAWindow()
+    {
+        AvaloniaThread.Run(() =>
+        {
+            AvaloniaThread.Start();
+            var menu = NativeMenu.GetMenu(Application.Current);
+            Assert.NotNull(menu);
+            Assert.DoesNotContain(menu.Items.OfType<NativeMenuItem>(), item => item.Header == "About Avalonia");
+        });
+    }
+
     /// <summary>Runs a window script; <paramref name="use"/> gets the session and its real window on the UI thread.</summary>
-    private static string WithWindow(string xml, Action<UISession, WindowView> use)
+    private static string WithWindow(string xml, Action<UISession, WindowView> use, string path = null)
     {
         UIPackage.Host = s => AvaloniaThread.Run(() =>
         {
@@ -63,12 +75,101 @@ public class UIDesktopCoverageTests
         });
         try
         {
-            return ScriptRunner.Run(xml);
+            return ScriptRunner.Run(xml, path: path);
         }
         finally
         {
             UIPackage.Host = null;
         }
+    }
+
+    [Fact]
+    public void WindowOptionsAndMenuCommandsSurviveRedraw()
+    {
+        WithWindow("""
+            import KScript.UI
+
+            Window(title: 'Notes', min_width: 320, max_width: 640, min_height: 240, max_height: 400,
+                   titlebar: border, not taskbar, not minimizable, not maximizable) {
+              $count = 0
+              Menu(title: 'File') {
+                MenuItem(increment: $count) "New {$count}"
+                MenuSeparator()
+                MenuItem(disabled: $count == 0, on_click: @close_window()) "Close"
+              }
+              Text "{$count}"
+            }
+            """, (s, view) =>
+        {
+            var window = view.Window;
+            Assert.Equal(320, window.MinWidth);
+            Assert.Equal(240, window.MinHeight);
+            Assert.Equal(640, window.MaxWidth);
+            Assert.Equal(400, window.MaxHeight);
+            Assert.Equal(SystemDecorations.BorderOnly, window.SystemDecorations);
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanMaximize);
+            Assert.False(window.ShowInTaskbar);
+            var file = Assert.IsType<NativeMenuItem>(Assert.Single(NativeMenu.GetMenu(window).Items));
+            var add = Assert.IsType<NativeMenuItem>(file.Menu.Items[0]);
+            Assert.IsType<NativeMenuItemSeparator>(file.Menu.Items[1]);
+            var close = Assert.IsType<NativeMenuItem>(file.Menu.Items[2]);
+            Assert.False(close.IsEnabled);
+            window.Width = 500;
+            ((INativeMenuItemExporterEventsImplBridge)add).RaiseClicked();
+            Assert.Equal("New 1", add.Header);
+            Assert.True(close.IsEnabled);
+            Assert.Equal(500, window.Width);
+            Assert.Equal("1", Control<TextBlock>(view, s.Find("Text", "1")).Text);
+        }, "notes.kscript");
+    }
+
+    [Fact]
+    public void ApplicationCommandsLeaveStandardItemsAloneEvenOnTheLastRedraw()
+    {
+        WithWindow("""
+            <KScript.Window>
+              <Menu title="Notes" application="true">
+                <MenuItem on_click="@close_window()">Close</MenuItem>
+              </Menu>
+            </KScript.Window>
+            """, (session, _) =>
+        {
+            var app = new NativeMenu();
+            var quit = new NativeMenuItem { Header = "Quit" };
+            app.Items.Add(quit);
+            var window = new Window();
+            var menus = new WindowMenus(session, window, new DockPanel(), app);
+            menus.Update(session.Tree);
+            Assert.Equal("Close", Assert.IsType<NativeMenuItem>(app.Items[0]).Header);
+            Assert.Empty(NativeMenu.GetMenu(window).Items);
+            window.Show();
+            window.Close();
+            menus.Update(session.Tree);
+            Assert.Same(quit, Assert.Single(app.Items));
+        });
+    }
+
+    [Fact]
+    public void WindowIconUsesProjectRootOrAnExplicitScriptRelativePath()
+    {
+        var project = Directory.CreateTempSubdirectory();
+        try
+        {
+            var script = Path.Combine(project.CreateSubdirectory("src").FullName, "notes.ks.xml");
+            var settings = Path.Combine(project.FullName, "kscript.json");
+            File.WriteAllText(settings, """{"app":{"name":"Notes","icon":"app.png"}}""");
+            var icon = Path.Combine(project.FullName, "app.png");
+            File.WriteAllBytes(icon, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+            WithWindow("<KScript.Window />", (_, view) =>
+            {
+                Assert.Equal("Notes", Application.Current.Name);
+                Assert.NotNull(view.Window.Icon);
+            }, script);
+            File.Move(icon, Path.Combine(project.FullName, "src", "local.png"));
+            WithWindow("""<KScript.Window icon="local.png" />""", (_, view) => Assert.NotNull(view.Window.Icon), script);
+        }
+        finally { project.Delete(true); }
     }
 
     private static T Control<T>(WindowView view, UINode node) where T : Control => (T)view.ControlFor(node);

@@ -5,6 +5,7 @@
 "1hIO4Tpnbu1Vxe0hXUrAUT":"<a class=\"prev\" href=\"../../guide/desktop/layout.html\"><span>上一页</span>布局</a><a class=\"next\" href=\"../../guide/compile.html\"><span>下一页</span>程序：kscript compile</a>",
 "1p9TOSew7uCj6P6XI9QLZx":"bind: $name 会将 TextBox、CheckBox、Select 或 Slider 与一个状态变量绑定。当用户更改输入时，变量随之更改，窗口会重新绘制。在 on_change 中……",
 "3RStWHZe3m2iYDzKB59GG3":"窗口尺寸为 280×160，且不可调整大小。在深色主题下，时间显示为金色；将鼠标悬停在圆角的 <strong>开始</strong> 按钮上会显示 <em>开始冲泡</em>。点击后，文字会变为 <code>Brewing</code>。",
+"3sadP4MP6WBMXL3CgPi1T7":"无论是脚本还是编译后的应用，<code>icon: 'notes.png'</code> 都会覆盖项目的 <code>app.icon</code> 设置，仅对打开的窗口生效。可执行文件和程序坞使用 <code>app.icon</code>。窗口设置在打开窗口时生效。每次操作后都会更新标题和菜单。",
 "4Dz0V_715LcP4eZFg55wA6":"<a href=\"../../guide/desktop/how-a-window-works.html\" aria-current=\"page\">窗口的工作方式</a>",
 "5DP4jfMo-LTOO54Kf8eTsM":"<a class=\"prev\" href=\"../../guide/desktop/inputs.html\"><span>上一页</span>输入</a><a class=\"next\" href=\"../../guide/desktop/building-the-app.html\"><span>下一页</span>构建应用</a>",
 "6W41m36hObiiDJlEm8vCne":"窗口的工作方式类似于页面中的 <live> 块。直接位于 Window 内的变量和 fn 函数只运行一次，并保存窗口的状态。其他内容都属于布局。",
@@ -30,6 +31,7 @@
 "O8vXXbn21Y-Pmhy9r1Os2A":"<a href=\"../guide/desktop.html\" aria-current=\"page\">桌面应用</a>",
 "OOE4pIFWKTiTxarjjCXQJU":"<a href=\"../guide/desktop/handling-events.html\">处理事件</a>",
 "PbRQX1WUEpTP0120A05uQX":"<code>TextBox</code> 接受与页面上 <code>@bind</code> 相同的绑定选项。<code>on:</code> 为 <code>input</code>（输入时即更新，默认值）、<code>change</code>，或 <code>blur</code>（焦点离开或按下 Enter 时更新）。<code>trim</code> 会去除首尾空格，<code>as:</code>（<code>string</code>、<code>int</code>、<code>number</code> 或 <code>bool</code>）会将值读取为该类型，并在值无效时显示错误：",
+"QakRy7IW0ADSJ57zEQkTcB":"<a href=\"#menus-and-window-frames\">菜单和窗口边框</a>",
 "QeBoNp6cssJITupsCj-FZT":"<code>kscript make project my-app</code> 会创建一个已完成桌面应用设置的项目：<code>desktop.kscript</code> 以及 <code>kscript.json</code> 的 <code>app</code> 部分。使用 <code>--no-desktop</code> 可省略这些设置。",
 "Rdf27vHQ-V0u6cVAfnAULc":"<code>Timer</code> 会在 <code>when</code> 为真时，按计时器运行其 <code>on_tick</code> 处理程序：",
 "RxgKCC0evWFnZz4dNUg7ls":"<a class=\"prev\" href=\"../../guide/desktop/introduction.html\"><span>上一页</span>简介</a><a class=\"next\" href=\"../../guide/desktop/handling-events.html\"><span>下一页</span>处理事件</a>",
@@ -61,6 +63,7 @@
 "hVns13GIdUH4mYul1eOlVE":"<a href=\"../guide/desktop/building-the-app.html\">构建应用</a>",
 "hh1a1xNnM3nJZFfSWP0NGq":"处理事件",
 "hzsNbACGQ-lEOWpE5lRTwy":"桌面应用：KScript.UI",
+"jnTg9jZYesftuNjzjBRyYh":"将 <code>Menu</code> 直接放在 <code>Window</code> 内。在 macOS 上，<code>application: true</code> 会将命令添加到应用菜单。其他菜单显示在菜单栏中。在没有全局菜单的桌面环境中，菜单栏显示在窗口内。",
 "kQ0O0TFNK982Z8WK-ts0sC":"除<code>Spacer</code>和<code>Timer</code>外，每个元素都接受<code>width</code>、<code>height</code>、<code>padding</code>、<code>margin</code>、<code>background</code>、<code>radius</code>和<code>tooltip</code>。颜色使用名称，例如<code>&quot;teal&quot;</code>或<code>&quot;#rrggbb&quot;</code>。",
 "l6bjEqyW0SX29qmsEyW5wM":"布局 · KScript 文档",
 "l7xTmLuL-oNImV4qOK44T_":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>是一个完整示例：带可点击棋盘、计时器和控件的生命游戏，它与终端版和浏览器版共享相同的规则。",
@@ -69,6 +72,7 @@
 "pL2s5KYvDNr-vUYCeuT1w-":"<a href=\"../../guide/desktop/handling-events.html\">处理事件</a>",
 "pr8BrSzSvYllGdzt-jtl_i":"<a href=\"#how-a-window-works\">窗口的工作原理</a>",
 "pzPLnGtPEK1UMJF0EelMbP":"<code>Text</code>接受<code>size</code>、<code>weight</code>、<code>color</code>、<code>wrap</code>和<code>text_align</code>。<code>Button</code>接受<code>on_click</code>、<code>variant: primary</code>和<code>disabled</code>。",
+"qsSNCpBLkpFtVNn5mMVlGE":"<code>titlebar</code> 可设为 <code>system</code>、<code>border</code> 或 <code>none</code>。如果没有标题栏，请提供关闭窗口的方式。在支持的系统上，将 <code>minimizable</code>、<code>maximizable</code> 或 <code>taskbar</code> 设为 <code>false</code> 可隐藏相应的按钮或任务栏条目。",
 "rKz4GWZ_fvCBwz4Gw3yXLp":"<a href=\"#components\">组件</a>",
 "rmLIMRXJw4s0A7uopGhkhH":"处理程序包含语句，或一个要调用的函数。<code>on_click: $save</code> 会调用函数 <code>save</code>：",
 "rwlVCzec9VnBHvQ4dN4hx3":"处理程序包含语句，或一个要调用的函数。on_click: $save 会调用函数 save：",
@@ -78,5 +82,6 @@
 "w5sQBEFqPtpEv4VFlWqgjJ":"<code>Column</code>从上到下排列其内容，<code>Row</code>并排排列，<code>Grid</code>按等宽列排列。<code>Column</code>接受<code>gap</code>、<code>align</code>和<code>scroll</code>，<code>Row</code>接受<code>gap</code>、<code>align</code>和<code>wrap</code>，<code>Grid</code>接受<code>columns</code>和<code>gap</code>。<code>Box</code>是一个矩形，例如单元格、卡片或面板，可容纳其他元素，并接受<code>on_click</code>和<code>border</code>。<code>Spacer(size)</code>用于添加空白：",
 "wCbn-A8hej8KGfVlzHYmUy":"KScript.UI 让脚本在 macOS、Windows 或 Linux 上打开原生窗口。你在脚本中描述窗口的布局和状态，由 KScript 负责绘制。无需编写其他内容：不需要 Swift、C#、XAML 或 shell 脚本。",
 "xSClx53UH04sUyKx1060R5":"<code>bind: $name</code> 会将 <code>TextBox</code>、<code>CheckBox</code>、<code>Select</code> 或 <code>Slider</code> 与一个状态变量绑定。当用户更改输入时，变量随之更改，窗口会重新绘制。在 <code>on_change</code> 中，<code>$event.value</code> 保存新值：",
+"xYLUN67OQ0GtQwaO7-_f9h":"菜单和窗口边框",
 "xeQcnM_0tVeV_hQ2VdBBfx":"<a href=\"#layout\">布局</a>"
 }

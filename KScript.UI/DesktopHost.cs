@@ -15,10 +15,35 @@ namespace KScript.UI
     /// <summary>The Avalonia application behind KScript windows.</summary>
     internal sealed class UIApplication : Application
     {
+        public UIApplication()
+        {
+            // A null application menu makes Avalonia create its own About dialog on macOS.
+            // An explicit menu still receives the standard Hide and Quit commands.
+            NativeMenu.SetMenu(this, new NativeMenu());
+        }
+
         public override void Initialize()
         {
             Styles.Add(new FluentTheme());
-            Name = "KScript";
+            // Keep Fluent's theme colours, focus and high-contrast states. Match the local
+            // control metrics without overriding a script's explicit padding or font size.
+            if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
+            {
+                bool mac = OperatingSystem.IsMacOS();
+                Resources["ControlCornerRadius"] = new CornerRadius(mac ? 6 : 8);
+                Styles.Add(new Style(x => x.OfType<Window>())
+                {
+                    Setters = { new Setter(TemplatedControl.FontSizeProperty, mac ? 13d : 15d) }
+                });
+                Styles.Add(new Style(x => x.OfType<Button>())
+                {
+                    Setters =
+                    {
+                        new Setter(Layoutable.MinHeightProperty, mac ? 24d : 34d),
+                        new Setter(TemplatedControl.PaddingProperty, new Thickness(mac ? 12 : 16, mac ? 2 : 5)),
+                    }
+                });
+            }
         }
     }
 
@@ -28,10 +53,12 @@ namespace KScript.UI
         private static bool started;
 
         /// <summary>Starts Avalonia for this process. Tests call it with a headless platform first.</summary>
-        public static void Start(Func<AppBuilder, AppBuilder> platform = null)
+        public static void Start(Func<AppBuilder, AppBuilder> platform = null) => Start(platform, "KScript");
+
+        private static void Start(Func<AppBuilder, AppBuilder> platform, string name)
         {
             if (started) return;
-            AppBuilder builder = AppBuilder.Configure<UIApplication>();
+            AppBuilder builder = AppBuilder.Configure(() => new UIApplication { Name = name });
             builder = platform != null ? platform(builder) : builder.UsePlatformDetect();
             builder.SetupWithoutStarting();
             started = true;
@@ -58,7 +85,7 @@ namespace KScript.UI
         /// <summary>Opens the window and blocks until it is closed.</summary>
         internal static void Show(UISession session)
         {
-            WindowView view = Open(session, () => Start());
+            WindowView view = Open(session, () => Start(null, session.AppName));
             UIElements.CloseRequested = () => view.Window.Close();
             try
             {
@@ -140,6 +167,32 @@ namespace KScript.UI
         private readonly StackPanel content;
         private readonly List<(DispatcherTimer Timer, UINode Node)> timers = new List<(DispatcherTimer, UINode)>();
         private bool patching;
+        private readonly WindowMenus menus;
+
+        private static (double Min, double Max, double Initial) Size(UINode w, string dimension, double initial)
+        {
+            double min = w.Number("min_" + dimension) ?? 0;
+            double max = w.Number("max_" + dimension) ?? double.PositiveInfinity;
+            if (!double.IsFinite(min) || min < 0 || !(max > 0) || max < min)
+                throw new KScriptException($"Invalid window {dimension} limits: min_{dimension} must be non-negative and max_{dimension} positive and at least min_{dimension}.", ErrorTypes.UI);
+            return (min, max, Math.Clamp(w.Number(dimension) ?? initial, min, max));
+        }
+
+        private static WindowIcon Icon(UISession session, UINode w)
+        {
+            string icon = w.String("icon") ?? session.Project?.App.Icon;
+            if (icon == null || (!w.Has("icon") && icon.EndsWith(".icns", StringComparison.OrdinalIgnoreCase))) return null;
+            try
+            {
+                string path = session.Interpreter.Host.ResolvePath(icon, w.Has("icon") ? session.Module.Directory : session.Project.Directory);
+                using var stream = File.OpenRead(path);
+                return new WindowIcon(stream);
+            }
+            catch (Exception ex) when (ex is not KScriptException)
+            {
+                throw new KScriptException($"Cannot load window icon '{icon}': {ex.Message}", ErrorTypes.UI);
+            }
+        }
 
         public WindowView(UISession session)
         {
@@ -159,20 +212,33 @@ namespace KScript.UI
             root.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
 
             UINode w = session.Tree;
+            var width = Size(w, "width", 800);
+            var height = Size(w, "height", 600);
+            var icon = Icon(session, w);
+            Application.Current.Name = session.AppName;
             Window = new Window
             {
                 Title = w.String("title") ?? "KScript",
-                Width = w.Number("width") ?? 800,
-                Height = w.Number("height") ?? 600,
+                MinWidth = width.Min, MaxWidth = width.Max, Width = width.Initial,
+                MinHeight = height.Min, MaxHeight = height.Max, Height = height.Initial,
+                SystemDecorations = w.String("titlebar") switch
+                {
+                    "border" => SystemDecorations.BorderOnly,
+                    "none" => SystemDecorations.None,
+                    _ => SystemDecorations.Full,
+                },
+                CanMinimize = !w.Has("minimizable") || w.Flag("minimizable"),
+                CanMaximize = (!w.Has("maximizable") || w.Flag("maximizable")) && (!w.Has("resizable") || w.Flag("resizable")),
+                ShowInTaskbar = !w.Has("taskbar") || w.Flag("taskbar"),
                 CanResize = !w.Props.ContainsKey("resizable") || w.Flag("resizable"),
                 Content = root,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
             };
+            if (icon != null) Window.Icon = icon;
+            menus = new WindowMenus(session, Window, root,
+                OperatingSystem.IsMacOS() ? NativeMenu.GetMenu(Application.Current) : null);
             string theme = w.String("theme");
-            if (Application.Current != null)
-            {
-                Application.Current.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : theme == "light" ? ThemeVariant.Light : ThemeVariant.Default;
-            }
+            Application.Current.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : theme == "light" ? ThemeVariant.Light : ThemeVariant.Default;
             session.Redrawn += () =>
             {
                 if (Dispatcher.UIThread.CheckAccess()) Update();
@@ -209,7 +275,8 @@ namespace KScript.UI
                 double padding = w.Number("padding") ?? 16;
                 content.Margin = new Thickness(padding);
                 content.Spacing = w.Number("gap") ?? 12;
-                PatchChildren(content.Children, w.Children.Where(n => n.Type != "Timer").ToList());
+                menus.Update(w);
+                PatchChildren(content.Children, w.Children.Where(n => n.Type is not ("Timer" or "Menu")).ToList());
                 foreach (Control child in content.Children) child.HorizontalAlignment = HorizontalAlignment.Left;
                 errorBar.Text = session.Error;
                 errorBar.IsVisible = session.Error != null;
@@ -368,7 +435,7 @@ namespace KScript.UI
 
                 case TextBlock text:
                     text.Text = n.Text ?? string.Empty;
-                    text.FontSize = n.Number("size") ?? 14;
+                    if (n.Number("size") is double fontSize) text.FontSize = fontSize; else text.ClearValue(TextBlock.FontSizeProperty);
                     text.FontWeight = n.String("weight") switch { "bold" => FontWeight.Bold, "light" => FontWeight.Light, _ => FontWeight.Normal };
                     if (n.Has("color")) text.Foreground = Brush(n.String("color")); else text.ClearValue(TextBlock.ForegroundProperty);
                     if (n.Has("background")) text.Background = Brush(n.String("background")); else text.ClearValue(TextBlock.BackgroundProperty);

@@ -58,7 +58,6 @@
 "MfoERY037jSfx3akB2Qp5e":"<a href=\"#cmd-document\">@document</a>",
 "O7YZqXlNQOgHZgg26J6Jlp":"El título (por defecto Invoice).",
 "OBEf26TtxmUIvkCHJafBt0":"En valores <a href=\"../reference/methods/latex.html\">latex</a>: <a href=\"../reference/methods/latex.html#m-find\"><code>-&gt;find()</code></a>, <a href=\"../reference/methods/latex.html#m-replace\"><code>-&gt;replace()</code></a>, <a href=\"../reference/methods/latex.html#m-insert\"><code>-&gt;insert()</code></a>, <a href=\"../reference/methods/latex.html#m-save\"><code>-&gt;save()</code></a>, <a href=\"../reference/methods/latex.html#m-pages\"><code>-&gt;pages()</code></a>, <a href=\"../reference/methods/latex.html#m-words\"><code>-&gt;words()</code></a>",
-"OO8gce3rNJBj4JUCjEDCYI":"<code>title</code> <span class=\"req\">obligatorio</span>",
 "OYjqpC9e7OBNsSiqsGulBz":"<a href=\"#cmd-document-templates\">@document_templates</a>",
 "OcUVpiKALlOUhWCx046xku":"<a href=\"#el-section\"><span class=\"f-xml\">&lt;Section&gt;</span><span class=\"f-ks\">Sección</span></a>",
 "PW0Yd1CD71tExZjptFF37L":"Dónde guardarlo, según la extensión: paper.pdf, paper.tex, paper.docx, paper.md o paper.html. Para guardar varios, usa una lista: [paper.pdf, paper.docx].",
