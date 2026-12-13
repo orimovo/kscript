@@ -5,6 +5,7 @@
 "2X5kC0giaK3PkCDL5BAwBG":"Gestire gli eventi",
 "2nE5AKmDFEQ_z7v2Ff3aYr":"<code>Window</code> può anche stare nel mezzo di uno script. Lo script attende mentre la finestra è aperta, poi prosegue con le modifiche della finestra.",
 "3bSTksDtGjj1dFMS5GtaUS":"Come funziona una finestra · Documentazione KScript",
+"44SCfrpTaKvgviltE9ePKr":"<a href=\"#menus-and-window-frames\">Menu e cornici delle finestre</a>",
 "513j6MxMNBdEQdCRcQGLRi":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a> è un esempio completo: il Gioco della Vita con una scacchiera cliccabile, un timer e dei controlli, che condivide le sue regole tra una versione da terminale e una versione per il browser.",
 "5GZRObEVtizJTg7u2hD2tn":"<a href=\"../guide/desktop/handling-events.html\">Gestione degli eventi</a>",
 "5S1dY2yi3uSoHLPZB39QnT":"kscript compile trasforma uno script con finestra in un'app che gira su computer senza kscript:",
@@ -39,6 +40,7 @@
 "S351AKgu_Sh2N8t5OdLKuF":"Dopo l'esecuzione di ogni handler, KScript ridisegna il layout a partire dalle variabili. <code>if</code>, <code>for</code> e <code>{ }</code> funzionano come altrove. I controlli restano lo stesso oggetto da un disegno all'altro, quindi la digitazione e il focus non si perdono:",
 "S73EhQj-vrWmHcaPqWUaFp":"App desktop: KScript.UI",
 "Tu-bB6EyaO2qPGGmBtmYHW":"<a href=\"../../guide/desktop/building-the-app.html\" aria-current=\"page\">Creare l'app</a>",
+"UZphP49Hbqvik1jEFG0ZRD":"Inserisci <code>Menu</code> direttamente in <code>Window</code>. Su macOS, <code>application</code> aggiunge comandi al menu dell’app. Gli altri menu appaiono nella barra dei menu. Sui desktop senza menu globale, la barra appare nella finestra.",
 "V-78sizDbycM4AXbb_cXzL":"<a href=\"../guide/desktop/inputs.html\">Input</a>",
 "WQfMIrccfNLP2-7Pg79luy":"KScript.UI permette a uno script di aprire una finestra nativa su macOS, Windows o Linux. Descrivi nello script il layout della finestra e il suo stato, e KScript la disegna. Non serve altro…",
 "WXxYORBs2uuARpM5CzCO_k":"La finestra è 280 per 160 e non può essere ridimensionata. L'orario è dorato nel tema scuro, e passando sopra il pulsante arrotondato <strong>Start</strong> compare <em>Start brewing</em>. Un clic cambia il testo in <code>Brewing</code>.",
@@ -47,6 +49,7 @@
 "ZQru49RdpkZpj9-8-XKU43":"bind: $name collega un TextBox, CheckBox, Select o Slider a una variabile di stato. Quando la persona modifica l'input, la variabile cambia e la finestra viene ridisegnata. In on_change …",
 "Zm3LvzaLoGl186YMlq9rCF":"<code>kscript make project my-app</code> avvia un progetto con un'app desktop già configurata: <code>desktop.kscript</code> e la sezione <code>app</code> di <code>kscript.json</code>. Escludile con <code>--no-desktop</code>.",
 "aONFFjj9nQ6fjbCqOl-ggR":"Un pulsante o un box accetta anche le <a href=\"../../guide/components.html#handler-shorthands\">scorciatoie degli handler</a> direttamente, come <code>Button(toggle: $open) &quot;Details&quot;</code>. <code>@close_window()</code> in un handler chiude la finestra.",
+"bCXPzdFTYy4dsO7h4IHJxb":"Sia negli script sia nelle app compilate, <code>icon: 'notes.png'</code> sostituisce l’impostazione <code>app.icon</code> del progetto per la finestra aperta. Usa <code>app.icon</code> per l’eseguibile e il Dock. Le impostazioni si applicano all’apertura della finestra. Titoli e menu si aggiornano dopo ogni azione.",
 "cH2my4P1nSF1Js_QoBcKX3":"<a href=\"#how-a-window-works\">Come funziona una finestra</a>",
 "cgfVGBsRMg7Lv0Yh3u6UjU":"<a href=\"../../guide/desktop/introduction.html\" aria-current=\"page\">Introduzione</a>",
 "dalyLSopb-2JP0RhMBcKDJ":"<a href=\"../../guide/desktop/layout.html\" aria-current=\"page\">Layout</a>",
@@ -69,6 +72,7 @@
 "oonr3JeGzECuE5khp9z19E":"Creare l'app · Documentazione KScript",
 "poLWuIq6R5_xQ95rnk7xnB":"<a href=\"#handling-events\">Gestione degli eventi</a>",
 "pp4P5acTCB2QYl15hEIEbV":"<code>Window</code> accetta <code>title</code>, <code>width</code>, <code>height</code>, <code>theme</code> (<code>dark</code>, <code>light</code> o <code>system</code>), <code>background</code>, <code>padding</code>, <code>gap</code> e <code>resizable</code>.",
+"q_GmeQUyDD76zkNrARccfY":"<code>titlebar</code> accetta <code>system</code>, <code>border</code> o <code>none</code>. Senza barra del titolo, prevedi un modo per chiudere la finestra. Imposta <code>minimizable</code>, <code>maximizable</code> o <code>taskbar</code> su <code>false</code> per nascondere questi pulsanti o la voce nella barra delle applicazioni, se supportato.",
 "rG6qEpe-c_van6O14YzRC4":"Column dispone i suoi contenuti dall'alto verso il basso, Row affiancati, e Grid in colonne di uguale larghezza. Column accetta gap, align e scroll, Row accetta gap, align e wrap, e Grid accetta…",
 "rxNroZYYFA709rp3_dfV1E":"KScript.UI permette a uno script di aprire una finestra nativa su macOS, Windows o Linux. Descrivi nello script il layout della finestra e il suo stato, e KScript la disegna. Non c'è nient'altro da scrivere: niente Swift, XAML o script di shell.",
 "sGOkVYbBsN070AWX5OAwI-":"Creare l'app",
@@ -78,5 +82,6 @@
 "vs4uuGgKqRiR-gzteQOSEb":"Per iniziare, importa il pacchetto e scrivi un blocco <code>Window { }</code> (<code>&lt;KScript.Window&gt;</code> in XML):",
 "ysb63pGIsr3vX3zQEBJ57W":"Una finestra funziona come un blocco <code>&lt;live&gt;</code> in una pagina. Le variabili e le funzioni <code>fn</code> definite direttamente dentro <code>Window</code> vengono eseguite una volta e mantengono lo stato della finestra. Tutto il resto è il layout.",
 "zFdmkiRYcuka2Yai7gXIGM":"<a class=\"prev\" href=\"../guide/http/how-it-runs.html\"><span>Precedente</span>Come funziona</a><a class=\"next\" href=\"../guide/desktop/introduction.html\"><span>Successivo</span>Introduzione</a>",
-"zLJu3bwhFRM0UsTpdsfLlE":"<a class=\"prev\" href=\"../../guide/desktop/how-a-window-works.html\"><span>Precedente</span>Come funziona una finestra</a><a class=\"next\" href=\"../../guide/desktop/inputs.html\"><span>Successivo</span>Input</a>"
+"zLJu3bwhFRM0UsTpdsfLlE":"<a class=\"prev\" href=\"../../guide/desktop/how-a-window-works.html\"><span>Precedente</span>Come funziona una finestra</a><a class=\"next\" href=\"../../guide/desktop/inputs.html\"><span>Successivo</span>Input</a>",
+"zju5CY6FrJDkws70l_6ITl":"Menu e cornici delle finestre"
 }

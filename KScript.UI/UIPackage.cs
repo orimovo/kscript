@@ -81,11 +81,41 @@ namespace KScript.UI
                 new A("background", K.Template, "The window's colour."),
                 new A("padding", K.Expression, "Space around the layout, in pixels (default 16)."),
                 new A("gap", K.Expression, "Space between the window's top-level items (default 12)."),
+                new A("min_width", K.Expression, "Minimum window width."),
+                new A("min_height", K.Expression, "Minimum window height."),
+                new A("max_width", K.Expression, "Maximum window width."),
+                new A("max_height", K.Expression, "Maximum window height."),
+                new A("titlebar", K.Enum, "Window frame: system, border or none.") { Type = "system|border|none" },
+                new A("minimizable", K.Bool, "Allow minimising."),
+                new A("maximizable", K.Bool, "Allow maximising."),
+                new A("taskbar", K.Bool, "Show in the taskbar."),
+                new A("icon", K.Template, "Window icon relative to the script (PNG or ICO)."),
                 new A("resizable", K.Bool, "false fixes the size."))
             {
                 Context = ElementContext.Script,
                 Example = "<KScript.Window title=\"Counter\" width=\"300\" height=\"200\">\n  <let name=\"count\" value=\"0\" />\n  <Text size=\"32\">{$count}</Text>\n  <Button on_click=\"$count += 1\">Add one</Button>\n</KScript.Window>",
             }, UIElements.Window);
+
+            p.Element(new ElementInfo("Menu", "A menu in the menu bar.", ContentKind.Statements,
+                new A("title", K.Template, "Menu title.", true),
+                new A("application", K.Bool, "Put these items in the macOS application menu."))
+            {
+                Context = ElementContext.Script,
+                Example = "<Menu title=\"File\"><MenuItem on_click=\"@close_window()\">Close</MenuItem></Menu>",
+            }, run => UIElements.Node(run, "Menu", text: false));
+
+            p.Element(new ElementInfo("MenuItem", "A menu command.", ContentKind.Template,
+                new[] { new A("on_click", K.Statements, "Runs when it is clicked."), Disabled }.Concat(Shorthands("on_click")).ToArray())
+            {
+                Context = ElementContext.Script,
+                Example = "<MenuItem on_click=\"@close_window()\">Close</MenuItem>",
+            }, run => UIElements.Node(run, "MenuItem", text: true));
+
+            p.Element(new ElementInfo("MenuSeparator", "A line between menu commands.", ContentKind.Empty)
+            {
+                Context = ElementContext.Script,
+                Example = "<MenuSeparator />",
+            }, run => UIElements.Node(run, "MenuSeparator", text: false));
 
             Layout(p, "Column", "Stacks its items top to bottom.", Gap, Align, new A("scroll", K.Bool, "true adds a scroll bar when the items don't fit."));
             Layout(p, "Row", "Puts its items side by side.", Gap, Align, new A("wrap", K.Bool, "true moves items to a new line when they don't fit."));
