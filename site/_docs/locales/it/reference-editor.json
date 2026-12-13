@@ -37,6 +37,7 @@
 "cYAL81QBKMv9FWYwkvYWwR":"Esegue <code>kscript fmt</code> sull'intero progetto.",
 "dTCEhoWZUqdLuoxEoBb4W9":"<strong>KScript: Open Docs</strong>",
 "dgNrRDCazXFg-xvFknvTIr":"Mostra <strong>Run</strong> sopra uno script, <strong>Run test</strong> sopra ogni test e quante volte ogni funzione viene usata.",
+"eijTHWUffzkFrveeN6QUd9":"<strong>KScript: Esegui comando…</strong>",
 "fyxJTHYbLSFtIT3GCZ1DR1":"<strong>KScript: Ricarica ciò che Make può creare</strong>",
 "mDor0-eEmYYy2pNpxWFs0K":"Aggiunge il tag di chiusura quando finisci di scrivere un tag di apertura in uno script <code>.ks.xml</code>: <code>&lt;echo&gt;</code> diventa <code>&lt;echo&gt;&lt;/echo&gt;</code>.",
 "nfte1wXrV2agNw9N1DRnQl":"Comandi e impostazioni di VS Code",
@@ -46,6 +47,7 @@
 "pm1o_IAhOh0awnzLGTmQ8s":"Ogni comando e impostazione dell'estensione KScript per VS Code, con le relative chiavi e i valori predefiniti.",
 "sO3Yi9Kf-nv9QGTXZnRM_L":"<a class=\"prev\" href=\"../reference/directives.html\"><span>Previous</span>Direttive e handler di pagina</a><a class=\"next\" href=\"../reference/environment.html\"><span>Next</span>Variabili d'ambiente</a>",
 "sU0za5j_HCehji7Xl_1p4S":"<strong>KScript: Riavvia language server</strong>",
+"t-xCNdxlwA_6kVVfJDf34-":"Consente di scegliere un comando, impostarne le opzioni ed eseguirlo nella cartella del progetto.",
 "tbv2Pq3VxXxACV_DoTnB7R":"L'eseguibile <code>kscript</code> che avvia il language server. Lascia vuoto per usare il KScript installato (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, poi il tuo <code>PATH</code>). Funziona anche un kscript compilato dai sorgenti. <code>~</code> e <code>${env:NAME}</code> vengono espansi.",
 "uOPrybscALGl2elrifFtXd":"<strong>KScript: Run Project (main.kscript)</strong>",
 "xq-LHmJaenBz0GlkKUmx0O":"Apre il pannello <strong>KScript Docs</strong> nella barra delle attività, che cerca in questa documentazione mentre scrivi. Fai clic su un risultato per aprirne la pagina in una scheda, con ogni esempio eseguibile. <strong>Cmd+clic</strong> (<strong>Ctrl+clic</strong>) su un elemento integrato come <code>Shape</code>, <code>echo</code> o <code>-&gt;count</code> mostra invece la sua documentazione in un popup accanto alla parola, con <strong>Open full page</strong> per la stessa scheda."
