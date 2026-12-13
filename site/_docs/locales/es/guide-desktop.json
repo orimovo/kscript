@@ -66,7 +66,6 @@
 "qkd7UoJheJpf2hPptEXB5d":"<a class=\"prev\" href=\"../../guide/desktop/layout.html\"><span>Anterior</span>Diseño</a><a class=\"next\" href=\"../../guide/compile.html\"><span>Siguiente</span>Programas: kscript compile</a>",
 "qmpfnJsymraT4kQF4BqVyB":"bind: $name vincula un TextBox, CheckBox, Select o Slider a una variable de estado. Cuando la persona cambia la entrada, la variable cambia y la ventana se vuelve a dibujar. En on_change …",
 "r0PFrCMwNeQa0UtVidQwKH":"Entradas · Documentación de KScript",
-"rzaAu6elUQo07EBqCMb0ZT":"Coloca <code>Menu</code> directamente dentro de <code>Window</code>. En macOS, <code>application: true</code> añade comandos al menú de la aplicación. Los demás menús aparecen en la barra de menús. En escritorios sin menú global, la barra aparece dentro de la ventana.",
 "s0NDPj7_OHw8EQn1AvsoCI":"Un <a href=\"../../guide/components.html#components-in-windows-and-the-terminal\">componente</a> con una ventana <code>render</code> se dibuja escribiéndolo como una sentencia, como <code>NoteCard(title: 'Milk')</code>. Cada uno mantiene su propio estado.",
 "s8SALv-PAsk76mYPsn8Bbg":"Si un controlador falla, el error se muestra en la parte superior de la ventana y la ventana sigue funcionando.",
 "sHXnH6ZtGimclkqDCLawtF":"Un controlador contiene instrucciones o una función que llamar. on_click: $save llama a la función save :",
@@ -82,6 +81,7 @@
 "y1ctKvlE1E6xhLk8_WHoyZ":" En un proyecto, la sección <a href=\"../../guide/projects.html#project-settings-kscriptjson\"><code>app</code> de <code>kscript.json</code></a> indica el script principal y el nombre, la versión y el icono de la aplicación, así que <code>kscript compile</code> no necesita argumentos. Consulta <a href=\"../../guide/compile.html\">Programas</a> para los destinos, iconos y firma.",
 "ydkaXL0PHLuPU8xqiUfH_J":"<a class=\"prev\" href=\"../guide/http/how-it-runs.html\"><span>Anterior</span>Cómo se ejecuta</a><a class=\"next\" href=\"../guide/desktop/introduction.html\"><span>Siguiente</span>Introducción</a>",
 "zc8zT58pvE7OVotzQzi-QR":"KScript.UI permite que un script abra una ventana nativa en macOS, Windows o Linux. Describes el diseño de la ventana y su estado en el script, y KScript la dibuja. No hay nada más que escribir: ni Swift, ni XAML, ni scripts de shell.",
+"zkJlxpIVbxd15WCE_KVi7Z":"Coloca <code>Menu</code> directamente dentro de <code>Window</code>. En macOS, <code>application</code> añade comandos al menú de la aplicación. Los demás menús aparecen en la barra de menús. En escritorios sin menú global, la barra aparece dentro de la ventana.",
 "zoT2wwUc_K9duNo42UlPXi":"Un botón o un cuadro también admite los <a href=\"../../guide/components.html#handler-shorthands\">atajos de controladores</a> directamente, como <code>Button(toggle: $open) &quot;Details&quot;</code>. <code>@close_window()</code> en un controlador cierra la ventana.",
 "zysFHzXok-rRdq4LdfXgpb":"<a href=\"../../guide/desktop/layout.html\">Diseño</a>"
 }

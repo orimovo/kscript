@@ -63,7 +63,6 @@
 "hVns13GIdUH4mYul1eOlVE":"<a href=\"../guide/desktop/building-the-app.html\">构建应用</a>",
 "hh1a1xNnM3nJZFfSWP0NGq":"处理事件",
 "hzsNbACGQ-lEOWpE5lRTwy":"桌面应用：KScript.UI",
-"jnTg9jZYesftuNjzjBRyYh":"将 <code>Menu</code> 直接放在 <code>Window</code> 内。在 macOS 上，<code>application: true</code> 会将命令添加到应用菜单。其他菜单显示在菜单栏中。在没有全局菜单的桌面环境中，菜单栏显示在窗口内。",
 "kQ0O0TFNK982Z8WK-ts0sC":"除<code>Spacer</code>和<code>Timer</code>外，每个元素都接受<code>width</code>、<code>height</code>、<code>padding</code>、<code>margin</code>、<code>background</code>、<code>radius</code>和<code>tooltip</code>。颜色使用名称，例如<code>&quot;teal&quot;</code>或<code>&quot;#rrggbb&quot;</code>。",
 "l6bjEqyW0SX29qmsEyW5wM":"布局 · KScript 文档",
 "l7xTmLuL-oNImV4qOK44T_":"<a href=\"https://github.com/orimovo/kscript/blob/master/samples/life-lab/desktop.kscript\"><code>samples/life-lab/desktop.kscript</code></a>是一个完整示例：带可点击棋盘、计时器和控件的生命游戏，它与终端版和浏览器版共享相同的规则。",
@@ -81,6 +80,7 @@
 "vJtA-wDQ69T1Ka2PxzGXeS":"<code>Window</code> 也可以放在脚本中间。窗口打开期间脚本会等待，然后在窗口中的更改完成后继续运行。",
 "w5sQBEFqPtpEv4VFlWqgjJ":"<code>Column</code>从上到下排列其内容，<code>Row</code>并排排列，<code>Grid</code>按等宽列排列。<code>Column</code>接受<code>gap</code>、<code>align</code>和<code>scroll</code>，<code>Row</code>接受<code>gap</code>、<code>align</code>和<code>wrap</code>，<code>Grid</code>接受<code>columns</code>和<code>gap</code>。<code>Box</code>是一个矩形，例如单元格、卡片或面板，可容纳其他元素，并接受<code>on_click</code>和<code>border</code>。<code>Spacer(size)</code>用于添加空白：",
 "wCbn-A8hej8KGfVlzHYmUy":"KScript.UI 让脚本在 macOS、Windows 或 Linux 上打开原生窗口。你在脚本中描述窗口的布局和状态，由 KScript 负责绘制。无需编写其他内容：不需要 Swift、C#、XAML 或 shell 脚本。",
+"wUKLNPsSN2VN6IKHEe4OSW":"将 <code>Menu</code> 直接放在 <code>Window</code> 内。在 macOS 上，<code>application</code> 会将命令添加到应用菜单。其他菜单显示在菜单栏中。在没有全局菜单的桌面环境中，菜单栏显示在窗口内。",
 "xSClx53UH04sUyKx1060R5":"<code>bind: $name</code> 会将 <code>TextBox</code>、<code>CheckBox</code>、<code>Select</code> 或 <code>Slider</code> 与一个状态变量绑定。当用户更改输入时，变量随之更改，窗口会重新绘制。在 <code>on_change</code> 中，<code>$event.value</code> 保存新值：",
 "xYLUN67OQ0GtQwaO7-_f9h":"菜单和窗口边框",
 "xeQcnM_0tVeV_hQ2VdBBfx":"<a href=\"#layout\">布局</a>"
