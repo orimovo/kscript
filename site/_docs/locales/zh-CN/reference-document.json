@@ -113,7 +113,6 @@
 "kbQPnYKF19qTmQSeTr1E_A":"说话者。",
 "kgYEWsSBSlzQ_HeeSmrFPm":"<a href=\"#el-document\"><span class=\"f-xml\">&lt;KScript.Document&gt;</span><span class=\"f-ks\">文档</span></a>",
 "lGL2hHzTogolcooNjXXgYW":"<a href=\"#el-pagebreak\"><span class=\"f-xml\">&lt;PageBreak&gt;</span><span class=\"f-ks\">分页符</span></a>",
-"lccDJ3T7SZgFoEOf2HOZRn":"<code>title</code> <span class=\"req\">必填</span>",
 "lkoLzO6VP_lri-Lc7m39Kk":"客户的姓名和地址。",
 "m69160WFLQ7QToFBQGUtkd":"LaTeX 格式的独立公式，除非设置 numbered: false，否则带编号。其文本按原样使用，因此花括号遵循 LaTeX 的语法。在 matrix、cases 和 aligned 中，换行即表示一行的结束。",
 "mqmTASdLCrX7GOAPNxhCb6":"项目行：一个由映射组成的列表，每项包含 description、quantity（默认为 1）和 price（或 amount）。",

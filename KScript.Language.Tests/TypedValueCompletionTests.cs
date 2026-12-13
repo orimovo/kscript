@@ -26,6 +26,38 @@ namespace KScript.Language.Tests
             return Service.GetCompletions(a, offset);
         }
 
+        [Theory]
+        [InlineData("import KScript.UI\n\nWindow(titlebar: ‸) {\n}\n", "main.kscript")]
+        [InlineData("<KScript.Window titlebar=\"‸\"></KScript.Window>", "main.ks.xml")]
+        public void Window_frame_choices_are_specific_to_titlebar(string source, string file)
+        {
+            var (text, offset) = TestHelpers.WithCaret(source);
+            var path = Path.Combine(Folder, file);
+            var items = Service.GetCompletions(Service.Analyze(text, path), offset);
+            Assert.Equal(new[] { "system", "border", "none" }, items.Where(i => i.Kind == CompletionKind.Value).Select(i => i.Label));
+            var border = Assert.Single(items, i => i.Label == "border");
+            Assert.Equal(text.Insert(offset, "border"), text.Remove(border.ReplaceSpan.Start, border.ReplaceSpan.Length)
+                .Insert(border.ReplaceSpan.Start, border.InsertText ?? border.Label));
+            var (nearby, caret) = TestHelpers.WithCaret(source.Replace("titlebar", "title"));
+            Assert.DoesNotContain(Service.GetCompletions(Service.Analyze(nearby, path), caret), i => i.Label == "border");
+        }
+
+        [Theory]
+        [InlineData("import KScript.UI\nWindow {\n  Menu(title: 'File') {\n    MenuI‸\n  }\n}", "main.kscript")]
+        [InlineData("<KScript.Window><Menu title=\"File\"><MenuI‸</Menu></KScript.Window>", "main.ks.xml")]
+        public void Menu_commands_complete_at_the_statement_not_in_the_title(string source, string file)
+        {
+            var (text, offset) = TestHelpers.WithCaret(source);
+            var path = Path.Combine(Folder, file);
+            var items = Service.GetCompletions(Service.Analyze(text, path), offset);
+            var item = Assert.Single(items, i => i.Label == "MenuItem");
+            var accepted = text.Remove(item.ReplaceSpan.Start, item.ReplaceSpan.Length)
+                .Insert(item.ReplaceSpan.Start, item.InsertText ?? item.Label);
+            Assert.Contains(file.EndsWith(".xml") ? "<MenuItem" : "    MenuItem", accepted);
+            var (nearby, caret) = TestHelpers.WithCaret(source.Replace("MenuI‸", "").Replace("File", "MenuI‸"));
+            Assert.DoesNotContain(Service.GetCompletions(Service.Analyze(nearby, path), caret), i => i.Label == "MenuItem");
+        }
+
         [Fact]
         public void A_typed_variable_offers_its_types_values_first()
         {

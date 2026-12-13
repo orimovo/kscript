@@ -30,7 +30,6 @@
 "CMCHgnn_liYgIUk4-7PQx9":"LaTeX, à partir de son texte, d'une valeur latex ou d'un fichier .tex, lu comme le fait un élément de document : sections, paragraphes, listes, formules, citations, figures et les commandes de texte habituelles. Son texte est utilisé tel quel, les accolades sont celles de LaTeX.",
 "Ck-in5fjdQI1MPusCOpwAj":"Articles, rapports, lettres et factures avec des formules LaTeX, enregistrés en PDF, LaTeX, Word, Markdown ou HTML sans installation de TeX.",
 "Ed0mbNpsxrsQa7GP-548He":"Lieu de travail ou d'études.",
-"EfFkZBGo3MzXE_JqbjGoKX":"<code>title</code> <span class=\"req\">obligatoire</span>",
 "FaOkPNn7H4dUrBEi1icS_H":"Le titre (par défaut References).",
 "Fs3ctCpbpseOukl7Jebm0y":"<a class=\"anchor\" href=\"#cmd-document-templates\">#</a><code>@<span class=\"name\">document_templates</span>()</code> <span class=\"returns\">→ <a class=\"type\" href=\"../reference/methods/map.html\">map</a></span>",
 "GPR8WJXTgj4I4pJoymGrwc":"Le premier numéro, par exemple 3.",

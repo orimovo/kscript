@@ -1,3 +1,4 @@
+using KScript.Projects;
 using KScript.Runtime;
 using KScript.Syntax.Markup;
 
@@ -20,6 +21,9 @@ namespace KScript.UI
         private static UISession current;
 
         private readonly ElementRun run;
+        private readonly Lazy<ProjectConfig> project;
+        internal ProjectConfig Project => project.Value;
+        internal string AppName => Project?.App.Name ?? Project?.Name ?? Tree.String("title") ?? "KScript";
         private readonly List<MarkupNode> layout;
 
         /// <summary>The components drawn as elements, kept between draws so each keeps its state.</summary>
@@ -30,6 +34,13 @@ namespace KScript.UI
         private UISession(ElementRun run)
         {
             this.run = run;
+            project = new Lazy<ProjectConfig>(() =>
+            {
+                // Never walk up outside a restricted script's file root.
+                if (run.Host.FileRoot != null || run.Module.Directory == null) return null;
+                try { return ProjectConfig.FindAndLoad(run.Module.Directory); }
+                catch (ProjectConfigException) { return null; }
+            });
             State = run.Scope.Child();
             layout = run.Element.Children.Where(n => !(n is MarkupElement e && SetupElements.Contains(e.Name))).ToList();
         }

@@ -9,7 +9,6 @@
 "2Q9cNkHBsM-qs0-D0d1qKx":"後で ->save()、->pages()、->convert(to: markdown) に使用するため、ドキュメントを受け取る変数です。",
 "2doVQiZM6DrY_YSFcriqMU":"テーブルの行。セルは | で区切られ、各セルは段落のテキストと同様です。セル内の | は | と表示されます。",
 "36HdLMFFlf4q-wwebJrQ3L":"段落。テキストには<strong>太字</strong>、<em>斜体</em>、<code>code</code>、<a href=\"https://...\">リンク</a>、( 数式 )、[@key]による引用、[#id]による相互参照、^[脚注]を含めることができます。空行で新しい段落が始まります。",
-"3K8aT-psp6xWVk0OnsKyoV":"<code>title</code> <span class=\"req\">必須</span>",
 "3KI2QpkYbDaXnNjWt8kjmN":"LaTeXブロックを返す関数などが生成するlatexの値。",
 "43YBiMULWXusAMWX94UwUM":"通貨コード（GBP、USD、EUR、JPYなど）または記号（既定値：GBP）。",
 "49bQxiwfRLdgAGzsksoql4":"<a href=\"#el-section\"><span class=\"f-xml\">&lt;Section&gt;</span><span class=\"f-ks\">Section</span></a>",

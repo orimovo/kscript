@@ -5,7 +5,6 @@
 "-UAE5D0kJeDBBmKlheZ03g":"<a href=\"../reference/document.html\" aria-current=\"page\">KScript.Document</a>",
 "0UJjW0CRFnsIUm0LvIzFyb":"<a href=\"#el-section\"><span class=\"f-xml\">&lt;Section&gt;</span><span class=\"f-ks\">Section</span></a>",
 "0kO2wfaBQ3WtytrpvEPkP4":"Il linguaggio, come python, per Markdown e HTML.",
-"1C0AU2YtnZdfLffmKjlmtR":"<code>title</code> <span class=\"req\">obbligatorio</span>",
 "1INilyGjeN_MR2PP9FocCu":"Un'equazione in LaTeX su una riga a sé, numerata a meno che numbered sia false. Il testo viene usato così com'è, quindi le graffe sono quelle di LaTeX. Dentro matrix, cases e aligned, un a capo termina una riga.",
 "20eWsX-YMa8cuFNe5rSoWp":"Un nome per i riferimenti incrociati [#id], come id: &quot;intro&quot;.",
 "22c4Q3-hYzS0ElBELslBde":"<a href=\"#el-invoice\"><span class=\"f-xml\">&lt;Invoice&gt;</span><span class=\"f-ks\">Invoice</span></a>",
