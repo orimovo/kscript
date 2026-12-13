@@ -2,7 +2,6 @@ using System.Data;
 
 using KScript.Metadata;
 using KScript.Runtime;
-using KScript.Syntax.Markup;
 
 using A = KScript.Metadata.AttributeInfo;
 using K = KScript.Metadata.AttributeKind;
@@ -525,76 +524,15 @@ namespace KScript.Data
         /// </summary>
         internal static SqlStatement Bind(CallContext call, string sql, Dialect dialect)
         {
-            var w = new SqlWriter(dialect);
-            var text = new System.Text.StringBuilder();
-            for (int i = 0; i < sql.Length; i++)
-            {
-                char ch = sql[i];
-                if (ch == '{' && i + 1 < sql.Length && sql[i + 1] == '{')
-                {
-                    text.Append('{');
-                    i++;
-                    continue;
-                }
-                if (ch == '}' && i + 1 < sql.Length && sql[i + 1] == '}')
-                {
-                    text.Append('}');
-                    i++;
-                    continue;
-                }
-                if (ch != '{')
-                {
-                    text.Append(ch);
-                    continue;
-                }
-                int depth = 1;
-                int j = i + 1;
-                char quote = '\0';
-                for (; j < sql.Length && depth > 0; j++)
-                {
-                    char x = sql[j];
-                    if (quote != '\0')
-                    {
-                        if (x == quote) quote = '\0';
-                        continue;
-                    }
-                    if (x is '\'' or '"') quote = x;
-                    else if (x == '{') depth++;
-                    else if (x == '}') depth--;
-                }
-                if (depth > 0) throw new KScriptException("This @sql has a { without its }. Write {{ for a brace.", ErrorTypes.Syntax);
-                string expression = sql.Substring(i + 1, j - i - 2).Trim();
-                if (expression.Length == 0) throw new KScriptException("This @sql has an empty { }. Write {{ }} for braces.", ErrorTypes.Syntax);
-                object value = call.Interpreter.EvaluateText(DecodedText.Plain(expression, 0), call.Scope, call.Module);
-                w.Append(text.ToString());
-                text.Clear();
-                if (Values.Unwrap(value) is List<object> list)
-                {
-                    // {$ids} in "where id in {$ids}" is a list of parameters.
-                    w.Append("(");
-                    for (int k = 0; k < list.Count; k++)
-                    {
-                        if (k > 0) w.Append(", ");
-                        w.Value(Rows.ToDb(list[k], null, dialect));
-                    }
-                    if (list.Count == 0) w.Append("NULL");
-                    w.Append(")");
-                }
-                else
-                {
-                    w.Value(Rows.ToDb(value, null, dialect));
-                }
-                i = j - 1;
-            }
-            w.Append(text.ToString());
-            return w.Build();
+            if (!sql.Contains('{') && !sql.Contains("}}", StringComparison.Ordinal))
+                return new SqlStatement(sql, Array.Empty<object>());
+            return dialect.Template(sql).Bind(call);
         }
 
         private static object RunSql(CallContext call, Database db, string sql, object type)
         {
             object result = db.Run(call.Interpreter, Bind(call, sql, db.Dialect));
-            if (result is not List<ScriptMap> rows) return result;
-            List<object> maps = rows.Select(r => (object)Rows.Map(r)).ToList();
+            if (result is not List<object> maps) return result;
             return type == null ? maps : Shapes.MapAs(call.Interpreter, maps, type, "The rows", call.Scope, call.Module);
         }
 
