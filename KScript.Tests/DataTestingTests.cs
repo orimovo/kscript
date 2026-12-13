@@ -271,6 +271,22 @@ public sealed class DataTestingTests : DataFixture
     }
 
     [Fact]
+    public void QueryBindingsAreSnapshotsEvenWhenTheCallerEditsTheResult()
+    {
+        string output = Run("""
+            $id = 41
+            @sql("select {$id} as n")
+            $id = 42
+            @sql("select {$id} as n")
+            $log = @queries()
+            $log[0].bindings[0] = 99
+            echo @queries()[0].bindings[0]
+            echo @queries()[1].bindings[0]
+            """);
+        Assert.Equal("41\n42", output.Trim());
+    }
+
+    [Fact]
     public void QueriesOutsideATestAreTheRunsSoFar()
     {
         string output = Run("""

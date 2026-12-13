@@ -910,6 +910,64 @@ public sealed class DataQueryTests : DataFixture
 public sealed class DataSqlTests : DataFixture
 {
     [Fact]
+    public void RepeatedSqlDoesNotGrowTheSharedScriptParseCache()
+    {
+        var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter()));
+        var module = interpreter.CreateModule(null, new[] { "KScript.Data" });
+        var scope = new Scope();
+        scope.Declare("id", 0d);
+        var call = new CallContext(interpreter, "sql", null, scope: scope, module: module);
+        int kept = module.ParseCache.Count;
+        for (int i = 0; i < 100; i++)
+        {
+            scope.Assign("id", (double)i);
+            var sql = DataPackage.Bind(call, "select {$id + 1}", PostgresDialect.Instance);
+            Assert.Equal(i + 1L, Assert.Single(sql.Parameters));
+            DataPackage.Bind(call, "select {$id} as col" + i, SqliteDialect.Instance);
+        }
+        Assert.Equal(kept, module.ParseCache.Count);
+    }
+
+    [Fact]
+    public void SharedSqlRebindsScalarsAndExpandsListsInEachScope()
+    {
+        const string text = "select {$id}, {$items}, {$id}, {$other}";
+        Parallel.For(0, 32, i =>
+        {
+            var interpreter = new Interpreter(KScriptHost.ForText(new StringWriter()));
+            var module = interpreter.CreateModule(null, new[] { "KScript.Data" });
+            var scope = new Scope();
+            scope.Declare("id", (double)i);
+            scope.Declare("items", new List<object> { "a", "b" });
+            scope.Declare("other", new List<object>());
+            var call = new CallContext(interpreter, "sql", null, scope: scope, module: module);
+            var expanded = DataPackage.Bind(call, text, PostgresDialect.Instance);
+            Assert.Equal("select @p1, (@p2, @p3), @p4, (NULL)", expanded.Text);
+            Assert.Equal(new object[] { (long)i, "a", "b", (long)i }, expanded.Parameters);
+            scope.Assign("items", "one");
+            scope.Assign("other", "two");
+            var scalar = DataPackage.Bind(call, text, PostgresDialect.Instance);
+            Assert.Equal("select @p1, @p2, @p3, @p4", scalar.Text);
+            Assert.Equal(new object[] { (long)i, "one", (long)i, "two" }, scalar.Parameters);
+        });
+    }
+
+    [Fact]
+    public void PlainSqlRowsKeepLastDuplicateAndIndependentMaps()
+    {
+        string[] lines = Lines("""
+            $rows = @sql('select 1 as x, 2 as x union all select 3, 4')
+            echo $rows[0].x
+            echo $rows[1].x
+            $rows = @sql('select 1 as x union all select 2 union all select 3')
+            $rows[1].extra = 99
+            echo $rows[2].x
+            echo $rows[2].extra ?? 'missing'
+            """);
+        Assert.Equal(new[] { "2", "4", "3", "missing" }, lines);
+    }
+
+    [Fact]
     public void SqlTextInDoubleQuotesIsNotFilledInBeforeItIsBound()
     {
         // "double quotes" fill in values everywhere else, but text given straight to sql keeps its { } as parameters.
