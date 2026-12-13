@@ -14,7 +14,9 @@ namespace KScript.Data
 
         private static readonly ConditionalWeakTable<Interpreter, QueryLog> Logs = new ConditionalWeakTable<Interpreter, QueryLog>();
 
-        private readonly Queue<ScriptMap> entries = new Queue<ScriptMap>();
+        // Keep a snapshot of the bindings, but only construct script maps if @queries() is called.
+        private readonly record struct Entry(string Sql, string Database, object[] Bindings);
+        private readonly Queue<Entry> entries = new();
 
         /// <summary>True once the running test has started its own list.</summary>
         private bool inTest;
@@ -23,15 +25,13 @@ namespace KScript.Data
         {
             if (interpreter == null) return;
             QueryLog log = For(interpreter);
+            var parameters = statement.Parameters;
+            var bindings = parameters.Count == 0 ? Array.Empty<object>() : new object[parameters.Count];
+            for (int i = 0; i < bindings.Length; i++) bindings[i] = Shown(parameters[i]);
             lock (log.entries)
             {
                 if (log.entries.Count == Limit) log.entries.Dequeue();
-                log.entries.Enqueue(new ScriptMap(StringComparer.Ordinal)
-                {
-                    ["sql"] = statement.Text,
-                    ["bindings"] = statement.Parameters.Select(Shown).ToList(),
-                    ["database"] = database.Name,
-                });
+                log.entries.Enqueue(new Entry(statement.Text, database.Name, bindings));
             }
         }
 
@@ -49,7 +49,18 @@ namespace KScript.Data
         public static List<object> Of(Interpreter interpreter)
         {
             QueryLog log = For(interpreter);
-            lock (log.entries) return log.entries.Select(e => (object)new ScriptMap(e, StringComparer.Ordinal)).ToList();
+            lock (log.entries)
+            {
+                var result = new List<object>(log.entries.Count);
+                foreach (Entry entry in log.entries)
+                    result.Add(new ScriptMap(3)
+                    {
+                        ["sql"] = entry.Sql,
+                        ["bindings"] = new List<object>(entry.Bindings),
+                        ["database"] = entry.Database,
+                    });
+                return result;
+            }
         }
 
         private static QueryLog For(Interpreter interpreter)

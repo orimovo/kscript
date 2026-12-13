@@ -23,6 +23,22 @@ public sealed class DatabaseServerTests : DataFixture
         DatabaseSettings.FromOptions("main", options, Path.GetTempPath());
 
     [Fact]
+    public void ServerSettingsFollowUrlAndConnectionNameChanges()
+    {
+        var host = KScriptHost.ForText(new StringWriter());
+        var options = new ScriptMap { ["url"] = "postgres://localhost/first" };
+        ConfigValue.For(host, Project).Values["database"] = new ScriptMap
+        {
+            ["connections"] = new ScriptMap { ["main"] = options, ["other"] = options }
+        };
+        var first = DatabaseSettings.Resolve(host, Project, "main");
+        Assert.Same(first, DatabaseSettings.Resolve(host, Project, "main"));
+        Assert.Equal("other", DatabaseSettings.Resolve(host, Project, "other").Name);
+        options["url"] = "postgres://localhost/second";
+        Assert.Equal("second", DatabaseSettings.Resolve(host, Project, "main").Address.Database);
+    }
+
+    [Fact]
     public void PostgresUrlsBecomeConnectionStrings()
     {
         DatabaseSettings s = Settings("postgres://kyle:p%40ss;word@db.example.com:6543/app?sslmode=require&Timeout=5");
