@@ -29,11 +29,11 @@ namespace KScript.Pages
         [ThreadStatic] private static BatchedLog mineFor;
         [ThreadStatic] private static System.Collections.Concurrent.ConcurrentQueue<Entry> mine;
 
-        // A batch's lines, each queue's in a run of its own (runs holds where each ends), then put in time order in sorted.
+        // A batch's lines, each queue's in a run of its own (runs holds where each ends), then put in sequence order in sorted.
         private readonly System.Collections.Generic.List<Entry> pending = new();
         private readonly System.Collections.Generic.List<Entry> sorted = new();
         private readonly System.Collections.Generic.List<int> runs = new();
-        // Lines taken from the queues that were logged after this batch began, kept in time order for the next one.
+        // Lines taken from the queues that were logged after this batch began, kept in sequence order for the next one.
         private readonly System.Collections.Generic.List<Entry> carried = new();
 
         /// <summary>A queued line: written text, or a request whose line is made when the batch is written.</summary>
@@ -47,6 +47,10 @@ namespace KScript.Pages
         private readonly Thread writer;
         private volatile bool stopped;
         private int writing;
+
+        // Clock readings can tie across threads. Give each line a unique order
+        // and snapshot the same counter at the start of each flush.
+        private long sequence;
 
         /// <summary>How often queued lines are written, in milliseconds.</summary>
         internal const int Every = 20;
@@ -84,7 +88,7 @@ namespace KScript.Pages
 
         /// <summary>A request that ended: its line is made with the batch, away from the thread that answered it.</summary>
         public void Request(string time, string method, string path, string query, long took, int status) =>
-            Mine().Enqueue(new Entry(System.Diagnostics.Stopwatch.GetTimestamp(), null, time, method, path ?? string.Empty, query ?? string.Empty, took, status));
+            Mine().Enqueue(new Entry(Interlocked.Increment(ref sequence), null, time, method, path ?? string.Empty, query ?? string.Empty, took, status));
 
         public override void WriteLine(string value) => Add(value ?? string.Empty);
 
@@ -92,7 +96,7 @@ namespace KScript.Pages
 
         public override void Write(string value) => Add(value ?? string.Empty);
 
-        private void Add(string text) => Mine().Enqueue(new Entry(System.Diagnostics.Stopwatch.GetTimestamp(), text, null, null, null, null, 0, 0));
+        private void Add(string text) => Mine().Enqueue(new Entry(Interlocked.Increment(ref sequence), text, null, null, null, null, 0, 0));
 
         /// <summary>This thread's queue, made the first time it logs.</summary>
         private System.Collections.Concurrent.ConcurrentQueue<Entry> Mine()
@@ -120,7 +124,7 @@ namespace KScript.Pages
                 // The queues are emptied one after another, so a line can land in one already emptied while a line
                 // logged after it lands in one not yet reached. Only lines logged before the batch began go now: a line
                 // the batch missed was queued after that, so every line logged after it is later too and waits with it.
-                long upTo = all ? long.MaxValue : System.Diagnostics.Stopwatch.GetTimestamp();
+                long upTo = all ? long.MaxValue : Volatile.Read(ref sequence);
                 pending.Clear();
                 runs.Clear();
                 pending.AddRange(carried);

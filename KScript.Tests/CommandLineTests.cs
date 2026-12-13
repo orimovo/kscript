@@ -104,6 +104,33 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Json_help_lists_commands_forms_and_editor_fields()
+    {
+        var result = Kscript("help", "--output", "json", "--no-ansi");
+        Assert.Equal(0, result.Code);
+        Assert.Empty(result.Err);
+        using var document = System.Text.Json.JsonDocument.Parse(result.Out);
+        Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        var commands = document.RootElement.GetProperty("commands").EnumerateArray().ToDictionary(c => c.GetProperty("name").GetString());
+        Assert.Equal(CliReference.Commands.Count, commands.Count);
+        foreach (var command in commands.Values)
+            Assert.NotEmpty(command.GetProperty("forms").EnumerateArray());
+        var fields = commands["serve"].GetProperty("forms")[0].GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("name").GetString());
+        Assert.Equal("integer", fields["port"].GetProperty("type").GetString());
+        Assert.Equal("8080", fields["port"].GetProperty("default").GetString());
+        Assert.Equal("with-docs", fields["docs-port"].GetProperty("parent").GetString());
+        Assert.Equal("no-https", fields["https-port"].GetProperty("conflicts")[0].GetString());
+        Assert.Equal("json", commands["check"].GetProperty("forms")[0].GetProperty("fields").EnumerateArray().Last().GetProperty("choices")[1].GetString());
+        Assert.Contains(commands["db"].GetProperty("forms").EnumerateArray(), f => f.GetProperty("action").GetString() == "fresh");
+        var single = Kscript("help", "serve", "--output", "json");
+        Assert.Equal(single.Out, Kscript("serve", "--help", "--output", "json").Out);
+        Assert.Equal(Kscript("help", "version", "--output", "json").Out, Kscript("version", "--help", "--output", "json").Out);
+        using var one = System.Text.Json.JsonDocument.Parse(single.Out);
+        Assert.Equal("serve", Assert.Single(one.RootElement.GetProperty("commands").EnumerateArray()).GetProperty("name").GetString());
+        Assert.NotEqual(0, Kscript("help", "unknown", "--output", "json").Code);
+    }
+
+    [Fact]
     public void Usage_version_and_unknown_options()
     {
         var none = Kscript();
