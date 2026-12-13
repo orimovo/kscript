@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -23,6 +24,15 @@ namespace KScript.Data
         public virtual string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
         public virtual string Parameter(int number) => "@p" + number.ToString(CultureInfo.InvariantCulture);
+
+        // SQL literals live as long as their scripts. Dynamically built SQL must be collectible.
+        private readonly ConditionalWeakTable<string, SqlTemplate> templates = new();
+
+        internal SqlTemplate Template(string sql)
+        {
+            if (templates.TryGetValue(sql, out var template)) return template;
+            return templates.GetValue(sql, text => new SqlTemplate(text, this));
+        }
 
         public abstract DbConnection Open(DatabaseSettings settings);
 
