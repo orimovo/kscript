@@ -579,6 +579,7 @@
 "7AnFUWDHzchqq6JLB3tnNn":"パスワードの推測されにくさを、{ score(0から4)、label、ok、problems }で返します。ルールは、最小の長さ(8)、最大の長さ、大文字、小文字、数字、記号、common(trueの場合、よく知られたパスワードを拒否)などです。",
 "7AnUTv-WuvtzOnmn2ULFhl":"graph_path.edges",
 "7CGhPH9itPNvmrYixYdH20":"手紙と請求書",
+"7CPcwKKlC0yVhRs5BJ6P3U":"KScript: コマンドを実行…",
 "7DR217W88shFB5ZSqMkUrL":"個々の整形ルールは、{ \"statement_per_line\": false } のように無効にできます。リストに記載されていないルールは、すべて有効です。ファイルの一部を整形の対象外にするには、<!-- kscript-fmt: off --> ... <!-- kscript-fmt: on --> で囲みます。",
 "7DTRlW_6HwU62zss2sLRe6":"date.is_today",
 "7EN9G3neBU326lC7TQkDhG":"domain のメソッド",

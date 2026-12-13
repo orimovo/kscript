@@ -43,6 +43,7 @@
 "kNlSDb5S3yAxGZOCXE2W7F":"Ejecuta las pruebas del archivo de pruebas abierto (<code>*.test.kscript</code> o <code>*.test.ks.xml</code>). Cada prueba también aparece en la vista Pruebas, donde puedes ejecutarla por separado.",
 "lZnMQ3C2prgAMJ9e3WOkAL":"Cambia estos en la configuración de VS Code (<code>Ctrl+,</code>), o en <code>.vscode/settings.json</code> para un solo proyecto. Las reglas de lint y formato que usa un proyecto están en <a href=\"../reference/settings.html\">kscript.json</a> en su lugar, para que todos los que trabajan en el proyecto tengan las mismas.",
 "mTJDuV2ocZESpOKWsQGq0k":"<strong>KScript: Comprobar proyecto</strong>",
+"nIKOkPk9-JZEPttCI25D1u":"<strong>KScript: Ejecutar comando…</strong>",
 "oaIvuFhTh2Mx32W2ydrRBY":"Dibuja una línea fina entre los bloques de nivel superior de un script (funciones, bucles y secciones con encabezado de comentario), como las celdas de un cuaderno.",
 "u630Crz7Sl5BrrfdFlfclC":"<strong>KScript: Nuevo proyecto…</strong>",
 "uVxZEA_o86dfxUpVyJUvkg":"Muestra <strong>Ejecutar</strong> encima de un script, <strong>Ejecutar prueba</strong> encima de cada prueba y cuántas veces se usa cada función.",

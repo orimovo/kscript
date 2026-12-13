@@ -4433,6 +4433,7 @@
 "z_fGqbA3yHDWLE8JbuGhy4":"서로 일치하는 셀: same",
 "zbX6zOt4roljwa-9BRWmwW":"list->flatten()",
 "zcLHX3OuPeYymgOs_g5VWK":"slash_path->join()",
+"zcgB-FFZZ5prgRpYUSCbUO":"KScript: 명령 실행…",
 "zdadE6QWDUcEHK_iX6Y7DW":"로그 포인트",
 "zdw8vJQlvgkZZGivgWJVQe":"이 금액의 통화로 다른 금액을 뺍니다. 외화 금액은 ->add()와 같은 방식으로 환산합니다. rate, 그다음 환율표, @set_exchange_rate() 순서로 적용됩니다.",
 "zeat4z_k_63U7W3N_Qn-ud":"키에 해당하는 값이고, 없으면 기본값이에요.",

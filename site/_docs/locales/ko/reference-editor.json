@@ -36,6 +36,7 @@
 "eErapadtIPpU3sRguvpTTG":"<strong>KScript: Check Project</strong>",
 "eUpuCpseEdSHxuWuRO67Jb":"프로젝트 전체에 <code>kscript check</code>을 실행하고, 발견한 내용을 Problems에 나열합니다.",
 "f9vIOhv-NAUPHey7JHvMLB":"<code>kscript docs</code>를 실행해 이 문서를 브라우저에서 엽니다. 호버의 <strong>Open docs</strong> 링크는 호버가 다루는 내용의 문서를 엽니다. 에디터, 터미널 또는 <code>kscript serve --with-docs</code>에서 문서가 이미 실행 중이면 새 서버를 시작하지 않고 그것을 엽니다.",
+"nXP2Jhmk8xRMuo9VZxF023":"<strong>KScript: 명령 실행…</strong>",
 "nt6gbAoG5Hi0c5gg72CIpj":"<strong>KScript: Make로 만들 수 있는 항목 새로 고침</strong>",
 "oBrTm64zaYRe01FPgOjiPf":"<strong>KScript: Format Project</strong>",
 "p-d2nO5tBDd6laBwNEH08i":"KScript VS Code 확장 기능의 모든 명령과 설정을 키와 기본값과 함께 정리했습니다.",

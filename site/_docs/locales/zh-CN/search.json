@@ -1641,6 +1641,7 @@
 "MXTfSRgjzoaG6jf5f2e2Un":"对方网站的退出登录地址，在 @logout() 之后重定向到该地址，以便该用户也在对方网站上退出登录，并返回到 logout_redirect_uri。提供方没有此地址时为 null。",
 "MXy0E_fH4IDKyWBIZR-dlr":"将 .env 文本(NAME=value 格式的行)解析为一个映射。${NAME} 会使用前面定义的行或环境变量。",
 "MXyzuBCFz2PY0Rwxj0QWYN":"当前区域设置，例如 fr 或 en-GB。",
+"MYc3vqkov3SwdGZb5UPcf_":"KScript: 运行命令…",
 "MZ7u5KOxoqYeKtyLr5YDIs":"@pending",
 "M_18GQoBUY2Ng_VERs1wjb":"kscript make page",
 "M_Stt-b-2tbxBLJ6XRd75x":"map->is_empty()",

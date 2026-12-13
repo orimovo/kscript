@@ -1813,6 +1813,7 @@
 "PQ_c6I1sSpUI7LOCjvgWwU":"set->count_by()",
 "PQshawu0kEKYso4yNBWjwb":"Quita un valor de un campo de lista: remove: $tag, from: $tags.",
 "PRKUYtN5env692d49objzW":"métodos de phone",
+"PRW4lQbW1Cza0t3Yi_U0M5":"KScript: Ejecutar comando…",
 "PRjN43Ax1xT2F6lB6EYAp2":"El controlador de base de datos",
 "PSFlgDj2lNR3tS4rpTRtsm":"Los nodos de un grafo de un solo sentido en un orden en el que cada arista apunta hacia delante: cada nodo después de todos los nodos con una arista hacia él (un orden topológico). Los nodos que podrían ir en cualquier…",
 "PSRr5pSnmPYxRusXfjYW2p":"queue.worker.concurrency",

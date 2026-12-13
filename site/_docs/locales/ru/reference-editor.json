@@ -38,6 +38,7 @@
 "l9HBIQqVQhOclWGgnR_QM8":"Открывает панель <strong>KScript Docs</strong> на панели действий, которая ищет по этой документации прямо во время ввода. Нажми на результат, чтобы открыть его страницу во вкладке, где каждый пример можно запустить. <strong>Cmd+щелчок</strong> (<strong>Ctrl+щелчок</strong>) по встроенному элементу, например <code>Shape</code>, <code>echo</code> или <code>-&gt;count</code>, вместо этого показывает его документацию во всплывающем окне прямо у слова, с <strong>Open full page</strong> для той же вкладки.",
 "mNy4rEPNAbjWt_wcgyMTLQ":"<strong>KScript: Restart Language Server</strong>",
 "mgoSvaNplIXXiFsmh3Bgqc":"<strong>KScript: Run Project (main.kscript)</strong>",
+"nOyu8vSjoDBnr4A8D0rLEw":"<strong>KScript: Выполнить команду…</strong>",
 "o2kEwFghjfg3mDU0DYTval":"<strong>KScript: Search Docs</strong>",
 "p5fxBVzOnnn2a9pGiV260w":"<strong>KScript: Show Language Server Output</strong>",
 "p6IvGaSDV9LqBis49iqFQF":"Запускайте их из палитры команд (<code>Ctrl+Shift+P</code>, а на macOS — <code>Cmd+Shift+P</code>). В рабочей области с несколькими папками команды проекта используют папку открытого файла и сначала сохраняют его изменённые файлы.",

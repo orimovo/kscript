@@ -48,5 +48,6 @@
 "vRce-A2iATOIy9ygTnnvkO":"<strong>KScript : Nouveau projet…</strong>",
 "vu81mZPkpC4lnrXsLOL44U":"L'exécutable <code>kscript</code> qui lance le serveur de langage. Laissez vide pour utiliser le KScript installé (<code>~/.kscript/bin</code>, <code>%LOCALAPPDATA%\\Programs\\kscript</code>, puis votre <code>PATH</code>). Un kscript compilé depuis les sources fonctionne aussi. <code>~</code> et <code>${env:NAME}</code> sont développés.",
 "wGtrfN4rOoFVeaC04Z4USm":"<strong>KScript : Nouveau script</strong>",
+"xE919pnzmmZOy_KHOBioDG":"<strong>KScript : Exécuter une commande…</strong>",
 "zpJhoOh8kbGDXg1bTAGYhF":"<strong>KScript : Vérifier le projet</strong>"
 }

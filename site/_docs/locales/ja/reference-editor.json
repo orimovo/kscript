@@ -21,6 +21,7 @@
 "JTh2dKqeG2VcA4N3q7-eed":"<a href=\"../reference/editor.html\" aria-current=\"page\">VS Code</a>",
 "MP6A2OyzC8D64-70VelBUE":"<code>kscript make --list --output json</code> から <strong>Make</strong> ビューの種類を再読み込みします。プロジェクトに独自のテンプレートを追加した後に使います。",
 "NlxW2nhXZBKNqe5ZVCVkji":"プロジェクトのフォルダーで <code>kscript serve</code> を実行します。",
+"NtyyCWoBmm2UBi82LqfV-U":"<strong>KScript: コマンドを実行…</strong>",
 "ONEju_Sof0u2bOTeTcN0K3":"言語サーバーを再起動します。設定を変更した後などに使います。<code>kscript</code> が更新されると自動的に再起動します。",
 "U1cIeXIslMKt576M6h6hcc":"プロジェクト全体に対して <code>kscript check</code> を実行し、見つかった内容を Problems に一覧表示します。",
 "UWAa6ptCcRhKnblX41q-MR":"そのまま実行できる短いスクリプトを開き、作業の出発点にします。<strong>File &gt; New File…</strong> からも作成できます。",
